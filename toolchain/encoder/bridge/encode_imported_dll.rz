@@ -10,7 +10,7 @@ export int rzc_encode_imported_dll(byte image[], EncoderInstruction instructions
                                    EncoderPeLibrary libraries[], EncoderPeImport imports[], byte import_names[], bool window_program) {
     EncoderLayout layout;
     layout.code_offset = PE64_FILE_ALIGNMENT;
-    layout.code_rva = PE64_CODE_RVA;
+    layout.code_rva = PE64_PAGE_ALIGNMENT;
     layout.file_alignment = PE64_FILE_ALIGNMENT;
     layout.page_alignment = PE64_PAGE_ALIGNMENT;
     layout.supports_bss = true;

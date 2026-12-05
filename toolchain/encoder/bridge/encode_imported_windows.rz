@@ -7,7 +7,7 @@ export int rzc_encode_imported_windows(byte image[], EncoderInstruction instruct
                                        EncoderPeLibrary libraries[], EncoderPeImport imports[], byte names[], bool window_program) {
     EncoderLayout layout;
     layout.code_offset = PE64_FILE_ALIGNMENT;
-    layout.code_rva = PE64_CODE_RVA;
+    layout.code_rva = PE64_PAGE_ALIGNMENT;
     layout.file_alignment = PE64_FILE_ALIGNMENT;
     layout.page_alignment = PE64_PAGE_ALIGNMENT;
     layout.supports_bss = true;

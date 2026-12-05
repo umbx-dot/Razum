@@ -55,7 +55,7 @@ int pe64_imported_image(byte image[], int end, EncoderInstruction instructions[]
     int import_size = layout.end - layout.start;
     int import_raw = (import_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
     int image_size = layout.rva + ((import_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT);
-    int sections = pe64_image_header(image, code_raw, readonly_raw + data_raw + import_raw, code.bss_size, image_size,
+    int sections = pe64_image_header(image, code.code_rva, code_raw, readonly_raw + data_raw + import_raw, code.bss_size, image_size,
                                      directories != null, data_size > 0, readonly_raw != 0, code.window_program);
     if (directories != null) {
         pe64_write_dll_directories(image, directories);
@@ -66,7 +66,7 @@ int pe64_imported_image(byte image[], int end, EncoderInstruction instructions[]
     encoder_write_le(image, optional + 208, (uint)(layout.rva + layout.iat - layout.start), 4);
     encoder_write_le(image, optional + 212, (uint)(slots * 8), 4);
     pe64_section(image, sections, ".text", (uint)(code.code_end - code.code_offset),
-                 PE64_CODE_RVA, (uint)code_raw, (uint)code.code_offset, 0x60000020);
+                 (uint)code.code_rva, (uint)code_raw, (uint)code.code_offset, 0x60000020);
     int section = pe64_readonly_section(image, sections + 40, code);
     if (code.bss_size > 0) {
         pe64_section(image, section, ".bss", (uint)code.bss_size, (uint)code.bss_rva, 0, 0, 0xc0000080);

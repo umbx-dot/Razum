@@ -446,7 +446,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `src/codegen/internal/generated_runtime_supported.c` | Selects supported bundled runtime units and validates source assembly units before native encoding |
 | `src/codegen/internal/generated_foreign_imports.c` | Selects the import layout, groups imported symbols by DLL, and assigns thunk slots |
 | `toolchain/encoder/bridge/encode_imported_windows.rz`, `encode_imported_dll.rz` | Emit PE images that import qualified foreign symbols |
-| `toolchain/encoder/pe/imported_image.rz`, `import_layout.rz` | Place PE code, data and variable-sized import sections |
+| `toolchain/encoder/pe/imported_image.rz`, `import_layout.rz` | Place adjacent PE code, data and variable-sized import sections |
 | `toolchain/encoder/pe/write_imports.rz`, `import_records.rz`, `copy_import_name.rz`, `fix_import_references.rz` | Fill DLL descriptors, names and thunks and resolve calls and imported pointer loads |
 | `toolchain/encoder/pe/dll_directories.rz` | Shares export and base relocation directories between the two DLL layouts |
 | `src/codegen/emit_new.c` | Validates counts before byte-size arithmetic and passes the checked request to the bundled heap |
@@ -506,7 +506,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `installer/linux/` | Installs and uninstalls the tools and the editor extension. `make_setup.sh` bundles `rzc`, `rz`, `RazumConfig.cmake` and the optional `.vsix` into `build/razum-setup.sh`. |
 | `editors/vscode/package.sh`, `package.ps1` | Build the Linux and Windows VSIX files with the compiler, project driver and license notices. |
 | `build.sh`, `build.ps1` | Build with a supplied seed or create a recovery seed, configure the encoder with CMake, and optionally test and install |
-| `.github/workflows/ci.yml` | GitHub Actions runs the encoder-enabled build and tests on Ubuntu and on Windows with MSYS2 |
+| `.github/workflows/ci.yml` | GitHub Actions runs the encoder-enabled build and tests on Ubuntu and on Windows with MSYS2. Ubuntu uses Weston with Pixman for the Wayland smoke test and pins NASM 3.02 for reference comparisons. |
 | `tests/test_cli.sh` | Temporary assembly and output collisions, exit codes, module lookup, Unicode Windows paths |
 | `tests/test_filesystem.sh`, `tests/filesystem/replace.rz` | Linux copy and move behaviour for aliased paths, failed writes, and cross-filesystem symlinks |
 | `tests/test_installer_linux.sh` | Install from a relative prefix, run the installed compiler from PATH, and uninstall |

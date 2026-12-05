@@ -36,7 +36,7 @@ int pe64_dll(byte image[], int end, EncoderInstruction instructions[], int label
         return -1;
     }
 
-    int sections = pe64_image_header(image, code_raw, PE64_FILE_ALIGNMENT + readonly_raw + data_raw, layout.bss_size,
+    int sections = pe64_image_header(image, layout.code_rva, code_raw, PE64_FILE_ALIGNMENT + readonly_raw + data_raw, layout.bss_size,
                                      (int)image_size, true, true, readonly_raw != 0, layout.window_program);
     const int optional = PE64_OPTIONAL_OFFSET;
     pe64_write_dll_directories(image, &directories);

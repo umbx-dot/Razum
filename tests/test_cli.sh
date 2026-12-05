@@ -132,7 +132,7 @@ else
     printf 'import neighbor;\nint main() { return value(); }\n' > '漢字/入力.rz'
     "$rzc" '漢字/入力.rz' -o '漢字/出力.exe' --asm --run
     [ "$?" -eq 42 ] && [ -s '漢字/出力.asm' ]
-    report "Unicode source, directory and output paths work through NASM" $?
+    report "Unicode source, directory and output paths work through Rasm" $?
 fi
 
 exit $failures

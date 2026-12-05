@@ -23,6 +23,25 @@ EXAMPLES = [
      NEWLINE.join(("First line", "", "Grüße 🌐", "Last line", "")).encode(), 37),
 ]
 
+def check_pe_layout(image):
+    pe, = struct.unpack_from("<I", image, 60)
+    section_count, = struct.unpack_from("<H", image, pe + 6)
+    optional_size, = struct.unpack_from("<H", image, pe + 20)
+    optional = pe + 24
+    entry, code = struct.unpack_from("<II", image, optional + 16)
+    alignment, = struct.unpack_from("<I", image, optional + 32)
+    image_size, header_size = struct.unpack_from("<II", image, optional + 56)
+    align = lambda size: ((size + alignment - 1) // alignment) * alignment
+    next_rva = align(header_size)
+    assert entry == code == next_rva
+    for index in range(section_count):
+        section = optional + optional_size + index * 40
+        virtual_size, rva = struct.unpack_from("<II", image, section + 8)
+        assert virtual_size > 0 and rva == next_rva
+        next_rva += align(virtual_size)
+    assert image_size == next_rva
+
+
 with tempfile.TemporaryDirectory(prefix="razum-internal-test-") as directory:
     work = Path(directory)
     output = work / f"native{EXE}"
@@ -256,10 +275,12 @@ with tempfile.TemporaryDirectory(prefix="razum-internal-test-") as directory:
         subprocess.run([COMPILER, caller, "--target", "windows", *flags, "-o", imports_app],
                        env=WITHOUT_NASM, check=True)
         executable = imports_app.read_bytes()
+        check_pe_layout(executable)
         assert b"kernel32.dll" + bytes(1) in executable and b"mathlib.dll" + bytes(1) in executable
         subprocess.run([COMPILER, ROOT / "tests/dll/imports/plugin.rz", "--target", "windows", "--dll",
                         *flags, "-o", plug], env=WITHOUT_NASM, check=True)
         library = plug.read_bytes()
+        check_pe_layout(library)
         assert b"GetCurrentProcessId" + bytes(1) in library and b"user32.dll" + bytes(1) in library
     if WINDOWS:
         subprocess.run([COMPILER, ROOT / "tests/dll/mathlib.rz", "--dll", "-o", work / "mathlib.dll"],

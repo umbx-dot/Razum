@@ -28,7 +28,7 @@ int pe64_dll_directories(byte image[], int end, EncoderInstruction instructions[
         return -1;
     }
     int relocations = (exports_end + 3) & -4;
-    int reloc_end = pe64_dll_relocations(image, relocations, instructions, data_rva);
+    int reloc_end = pe64_dll_relocations(image, relocations, instructions, layout.code_rva, data_rva);
     if (reloc_end < 0 || reloc_end > 0x7fff0000) {
         return -1;
     }

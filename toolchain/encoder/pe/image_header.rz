@@ -4,7 +4,7 @@ import pe.layout;
 const int PE64_HEADER_OFFSET = 64;
 const int PE64_OPTIONAL_OFFSET = PE64_HEADER_OFFSET + 24;
 
-int pe64_image_header(byte image[], int code_raw, int initialized_raw, int bss_size, int image_size, bool dll, bool has_data, bool has_readonly, bool window_program) {
+int pe64_image_header(byte image[], int code_rva, int code_raw, int initialized_raw, int bss_size, int image_size, bool dll, bool has_data, bool has_readonly, bool window_program) {
     const int pe = PE64_HEADER_OFFSET;
     const int optional = PE64_OPTIONAL_OFFSET;
     int sections = 2 + (has_data ? 1 : 0) + (has_readonly ? 1 : 0) + (bss_size > 0 ? 1 : 0);
@@ -22,8 +22,8 @@ int pe64_image_header(byte image[], int code_raw, int initialized_raw, int bss_s
     encoder_write_le(image, optional + 4, (uint)code_raw, 4);
     encoder_write_le(image, optional + 8, (uint)initialized_raw, 4);
     encoder_write_le(image, optional + 12, (uint)bss_size, 4);
-    encoder_write_le(image, optional + 16, PE64_CODE_RVA, 4);
-    encoder_write_le(image, optional + 20, PE64_CODE_RVA, 4);
+    encoder_write_le(image, optional + 16, (uint)code_rva, 4);
+    encoder_write_le(image, optional + 20, (uint)code_rva, 4);
     encoder_write_le(image, optional + 24, dll ? PE64_DLL_BASE : PE64_IMAGE_BASE, 8);
     encoder_write_le(image, optional + 32, PE64_PAGE_ALIGNMENT, 4);
     encoder_write_le(image, optional + 36, PE64_FILE_ALIGNMENT, 4);

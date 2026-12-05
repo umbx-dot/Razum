@@ -53,7 +53,7 @@ int pe64_executable(byte image[], int end, byte imports[], int import_mode, Enco
         image[index] = 0;
     }
 
-    int sections = pe64_image_header(image, code_raw_size, PE64_FILE_ALIGNMENT + readonly_raw + data_raw_size,
+    int sections = pe64_image_header(image, layout.code_rva, code_raw_size, PE64_FILE_ALIGNMENT + readonly_raw + data_raw_size,
                                      bss_size, image_size, false, data_size > 0, readonly_size > 0, layout.window_program);
     const int optional = PE64_OPTIONAL_OFFSET;
     int import_count = import_mode == PE64_IMPORT_STDIO ? 5 : import_mode == PE64_IMPORT_ARGUMENTS ? 4 : 1;

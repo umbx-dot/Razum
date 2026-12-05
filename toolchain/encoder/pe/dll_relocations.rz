@@ -2,7 +2,7 @@ import bridge.instruction;
 import bytes.write_le;
 import pe.layout;
 
-int pe64_dll_relocations(byte image[], int at, EncoderInstruction instructions[], int data_rva) {
+int pe64_dll_relocations(byte image[], int at, EncoderInstruction instructions[], int code_rva, int data_rva) {
     int cursor = at;
     int page = -1;
     int block = at;
@@ -39,7 +39,7 @@ int pe64_dll_relocations(byte image[], int at, EncoderInstruction instructions[]
         if (at > image.length - 12) {
             return -1;
         }
-        encoder_write_le(image, at, (uint)PE64_CODE_RVA, 4);
+        encoder_write_le(image, at, (uint)code_rva, 4);
         encoder_write_le(image, at + 4, 12, 4);
         encoder_write_le(image, at + 8, 0, 4);
         return at + 12;

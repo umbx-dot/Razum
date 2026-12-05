@@ -8,6 +8,10 @@ MSYS Git reads a Windows `file:///D:/...` URI as the POSIX path `/D:/...`. Windo
 
 NASM 3.01 rejects `$`-escaped names in ELF `global` directives. The emitter uses plain symbol names in `global` and keeps escaping the actual labels, including names such as `eax`. [NASM ELF exports](https://www.nasm.us/doc/nasm09.html#section-9.10.5)
 
+## Native Windows image loading
+
+The variable-sized PE import layout puts `.text` first. Its virtual address starts at the page-aligned end of the headers, 0x1000 with the current header size. The compact layout still maps `.idata` at 0x1000 and `.text` at 0x2000. Native Windows rejected variable-import images with the old gap under error 193, while Wine loaded them. The regression checks PE header and section addresses in executables and DLLs on both build hosts. [PE section table](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers)
+
 ## Project build performance
 
 Measured on a Ryzen 7 5700X with Windows 11 and Fedora 45 under WSL 2. The manifest example builds a report and shared library on both systems, plus a DLL client on Windows. The cold build fetches a tagged CSV package from a local Git repository into an empty cache, and the warm build reuses the outputs with `--offline`. The first four rows are medians of five runs. The mixed-language example uses one fresh build directory and one offline repeat. The native link time comes from Ninja. The Arch Linux project timings are seven-run medians, with one fresh native integration build and one warm repeat. The initial native total includes downloading and building Lua.

@@ -15,7 +15,11 @@ done
 env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET timeout 10 "$work/gui_backend" none
 
 if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    result="$(env -u DISPLAY timeout 10 "$work/gui_backend" wayland)"
+    result="$(env -u DISPLAY timeout 10 "$work/gui_backend" wayland)" || {
+        status=$?
+        echo "FAIL native Wayland GUI: exit $status"
+        exit 1
+    }
     [ "$result" = wayland ]
     echo "ok   native Wayland GUI"
 else
@@ -25,7 +29,11 @@ fi
 
 case "${DISPLAY:-}" in
     :* | unix:*)
-        result="$(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET timeout 10 "$work/gui_backend" x11)"
+        result="$(env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET timeout 10 "$work/gui_backend" x11)" || {
+            status=$?
+            echo "FAIL X11 GUI: exit $status"
+            exit 1
+        }
         [ "$result" = x11 ]
         echo "ok   X11 GUI"
         ;;
