@@ -5,7 +5,6 @@
 
 #define CLASSES L"Software\\Classes\\"
 #define PROG_ID L"razum.source"
-#define FILE_EXTS L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.rz\\"
 
 static bool delete_tree(const wchar_t *key) {
     LSTATUS status = RegDeleteTreeW(HKEY_CURRENT_USER, key);
@@ -28,12 +27,6 @@ bool register_file_type(const InstallPaths *paths, const VsCode *vscode) {
                       RegSetKeyValueW(HKEY_CURRENT_USER, CLASSES L".rz\\OpenWithProgids", PROG_ID, REG_NONE, NULL, 0) == ERROR_SUCCESS;
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
     return registered;
-}
-
-bool forget_open_with_choice(void) {
-    bool forgotten = delete_tree(FILE_EXTS L"UserChoice") && delete_tree(FILE_EXTS L"UserChoiceLatest");
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
-    return forgotten;
 }
 
 void unregister_file_type(void) {

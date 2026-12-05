@@ -1,0 +1,20 @@
+#include <windows.h>
+#include "resource_ids.h"
+
+INSTALL_DIALOG DIALOGEX 0, 0, 321, 177
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Razum Setup"
+FONT 9, "Segoe UI"
+BEGIN
+    ICON RESOURCE_APP_ICON, -1, 13, 14, 20, 20
+    LTEXT "Install Razum", INSTALL_TITLE, 42, 12, 258, 15
+    LTEXT "The compiler and project tools will be installed for this user.", -1, 42, 28, 265, 13
+    LTEXT "Install location", -1, 13, 51, 100, 11
+    EDITTEXT INSTALL_DESTINATION, 13, 63, 295, 15, ES_AUTOHSCROLL | ES_READONLY
+    CONTROL "Add Razum to the user PATH", INSTALL_PATH, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 13, 87, 292, 12
+    CONTROL "Register .rz files with Razum", INSTALL_FILE_TYPE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 13, 101, 292, 12
+    CONTROL "Register Razum with CMake", INSTALL_CMAKE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 13, 115, 292, 12
+    CONTROL "Install the Visual Studio Code extension", INSTALL_VSCODE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 13, 129, 292, 12
+    DEFPUSHBUTTON "Install", IDOK, 202, 151, 51, 16
+    PUSHBUTTON "Cancel", IDCANCEL, 257, 151, 51, 16
+END

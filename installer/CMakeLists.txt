@@ -40,7 +40,7 @@ set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/setup.rc PROPERTIES
     OBJECT_DEPENDS "${VSIX};${FILE_ICON};${CMAKE_CURRENT_SOURCE_DIR}/rz-icon-LICENSE.txt;${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake;${RAZUM_LICENSE};${GUI_NOTICES};${CMAKE_BINARY_DIR}/rz.exe;${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE")
 
 file(GLOB SETUP_SOURCES CONFIGURE_DEPENDS src/*.c)
-add_executable(razum-setup WIN32 EXCLUDE_FROM_ALL ${SETUP_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/setup.rc)
+add_executable(razum-setup WIN32 EXCLUDE_FROM_ALL ${SETUP_SOURCES} src/install_options.rc ${CMAKE_CURRENT_BINARY_DIR}/setup.rc)
 target_include_directories(razum-setup PRIVATE src)
 target_compile_definitions(razum-setup PRIVATE UNICODE _UNICODE $<$<C_COMPILER_ID:MSVC>:_CRT_SECURE_NO_WARNINGS> $<$<COMPILE_LANGUAGE:C>:RAZUM_VERSION=L"${PROJECT_VERSION}">)
 target_compile_options(razum-setup PRIVATE $<$<COMPILE_LANGUAGE:C>:${INSTALLER_WARNINGS}>)

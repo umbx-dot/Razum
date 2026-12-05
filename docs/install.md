@@ -4,20 +4,26 @@ Use the released installer to get the compiler (`rzc`) and project driver (`rz`)
 
 ## Windows
 
-Razum 0.2.0 supports Windows 10 and 11 on x86-64. Download `razum-setup.exe` and compare its SHA-256 hash with the entry in `SHA256SUMS`.
+Razum supports Windows 10 and 11 on x86-64. Download `razum-setup.exe` and compare its SHA-256 hash with the entry in `SHA256SUMS`.
 
 ```powershell
 Get-FileHash .\razum-setup.exe -Algorithm SHA256
 .\razum-setup.exe
 ```
 
-The installer adds `%LOCALAPPDATA%\Programs\razum\bin` to your user PATH. It offers to install the VS Code extension if VS Code is present. Open a new PowerShell terminal and run `rzc --help` and `rz --help`.
+The setup window shows the per-user destination and offers separate checkboxes for PATH, the `.rz` file type, CMake registration and the VS Code extension. The compiler and project driver install under `%LOCALAPPDATA%\Programs\razum\bin`. Choose **Add Razum to the user PATH** to run them by name. Open a new PowerShell terminal and run `rzc --help` and `rz --help`.
 
-For a quiet install without the editor extension, run `.\razum-setup.exe --quiet --no-vscode | Out-Host`. To remove the installation, use **Settings → Apps → Installed apps**, or run `.\razum-setup.exe --uninstall --quiet | Out-Host`.
+Quiet mode also accepts `--no-path`, `--no-file-association` and `--no-cmake`. For a quiet install without the editor extension, run `.\razum-setup.exe --quiet --no-vscode | Out-Host`. To remove the installation, use **Settings → Apps → Installed apps**, or run `.\razum-setup.exe --uninstall --quiet | Out-Host`.
 
 ## Linux
 
-The Razum 0.2.0 Linux release runs on x86-64 with glibc 2.34 or later.
+The Razum 0.3.0 Linux package runs on x86-64 with glibc 2.35 or later. This command downloads the release installer, checks its SHA-256 hash against the release manifest, and installs it for the current user without root.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.0/installer/linux/install.sh | sh
+```
+
+The one-liner skips the VS Code extension. For a manual or interactive installation, download the shell installer and checksum from the release.
 
 ```sh
 sha256sum --ignore-missing --check SHA256SUMS

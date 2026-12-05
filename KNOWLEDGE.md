@@ -8,6 +8,10 @@ MSYS Git reads a Windows `file:///D:/...` URI as the POSIX path `/D:/...`. Windo
 
 NASM 3.01 rejects `$`-escaped names in ELF `global` directives. The emitter uses plain symbol names in `global` and keeps escaping the actual labels, including names such as `eax`. [NASM ELF exports](https://www.nasm.us/doc/nasm09.html#section-9.10.5)
 
+## Release packages
+
+Windows builds the native setup dialog with the same C toolchain and embeds the two command-line tools and VS Code extension. The Ubuntu 22.04 packaging job targets glibc 2.35 and tests the actual packaged binaries before upload. The pinned Linux bootstrap validates the release manifest before launching the installer. [Install Razum](docs/install.md)
+
 ## Native Windows image loading
 
 The variable-sized PE import layout puts `.text` first. Its virtual address starts at the page-aligned end of the headers, 0x1000 with the current header size. The compact layout still maps `.idata` at 0x1000 and `.text` at 0x2000. Native Windows rejected variable-import images with the old gap under error 193, while Wine loaded them. The regression checks PE header and section addresses in executables and DLLs on both build hosts. [PE section table](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers)

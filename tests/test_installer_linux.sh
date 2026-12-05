@@ -33,3 +33,27 @@ bash "$installer" --quiet --prefix "$prefix" --uninstall
 [ ! -L "$folder/$prefix/bin/rzc" ]
 [ ! -L "$folder/$prefix/bin/rz" ]
 echo "ok   relative installer prefix installs both tools and uninstalls cleanly"
+
+mkdir -p download tools
+cp "$installer" download/razum-setup.sh
+(cd download && sha256sum razum-setup.sh > SHA256SUMS)
+export RZ_TEST_DOWNLOAD="$folder/download"
+cat > tools/curl <<'SH'
+#!/bin/sh
+set -eu
+while [ "$#" -gt 2 ]; do shift; done
+cp "$RZ_TEST_DOWNLOAD/${2##*/}" "$1"
+SH
+chmod +x tools/curl
+PATH="$folder/tools:$PATH" sh "$root/installer/linux/install.sh" --prefix bootstrap
+"$folder/bootstrap/bin/rzc" --help > /dev/null
+"$folder/bootstrap/bin/rz" --help > /dev/null
+cmp "$folder/bootstrap/bin/rzc" "$folder/bootstrap/share/razum/bin/rzc"
+bash "$installer" --quiet --prefix bootstrap --uninstall
+printf 'corrupt\n' >> download/razum-setup.sh
+if PATH="$folder/tools:$PATH" sh "$root/installer/linux/install.sh" --prefix corrupt > check.log 2>&1; then
+    echo "FAIL bootstrap accepted a corrupted download"
+    exit 1
+fi
+[ ! -e "$folder/corrupt" ]
+echo "ok   release bootstrap verifies the archive before installation"

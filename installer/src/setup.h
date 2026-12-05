@@ -19,7 +19,15 @@ typedef struct {
     wchar_t executable[PATH_SIZE];
 } VsCode;
 
-void install(bool include_vscode);
+typedef struct {
+    bool path;
+    bool file_type;
+    bool cmake;
+    bool vscode;
+} InstallOptions;
+
+bool choose_install_options(const InstallPaths *paths, InstallOptions *options);
+void install(const InstallPaths *paths, InstallOptions options);
 void uninstall(void);
 
 bool install_paths(InstallPaths *paths);
@@ -33,10 +41,11 @@ bool remove_from_user_path(const wchar_t *directory);
 
 bool set_user_string(const wchar_t *key, const wchar_t *name, const wchar_t *value);
 bool register_file_type(const InstallPaths *paths, const VsCode *vscode);
-bool forget_open_with_choice(void);
 void unregister_file_type(void);
 bool register_uninstall_entry(const InstallPaths *paths);
 void unregister_uninstall_entry(void);
+bool record_setup_extension(void);
+bool setup_installed_extension(void);
 bool register_cmake_package(const InstallPaths *paths);
 void unregister_cmake_package(void);
 

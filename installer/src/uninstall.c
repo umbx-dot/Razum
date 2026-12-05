@@ -31,14 +31,14 @@ void uninstall(void) {
     }
     bool path_removed = remove_from_user_path(paths.bin);
     unregister_file_type();
-    unregister_uninstall_entry();
     unregister_cmake_package();
     VsCode vscode;
-    if (find_vscode(&vscode)) {
+    if (setup_installed_extension() && find_vscode(&vscode)) {
         wchar_t command[2 * PATH_SIZE];
         swprintf(command, 2 * PATH_SIZE, L"cmd.exe /c \"\"%ls\" --uninstall-extension idom.razum\"", vscode.command);
         run_hidden(command);
     }
+    unregister_uninstall_entry();
     delete_installed(paths.bin, L"rzc.exe");
     delete_installed(paths.bin, L"rz.exe");
     delete_installed(paths.bin, L"nasm.exe");

@@ -35,6 +35,24 @@ jobs:
           ./build.sh --installer
           bash tests/test_installer_linux.sh build/razum-setup.sh
 
+  linux-package:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libcurl4-openssl-dev zip
+      - name: Build and verify Linux package
+        run: |
+          ./build.sh --installer
+          bash tests/test_installer_linux.sh build/razum-setup.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: razum-linux-x86_64
+          path: build/razum-setup.sh
+          if-no-files-found: error
+
   windows:
     runs-on: windows-latest
     defaults:
@@ -90,3 +108,9 @@ jobs:
                   if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed with exit code $($uninstall.ExitCode)" }
               }
           }
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: razum-windows-x86_64
+          path: build/installer/razum-setup.exe
+          if-no-files-found: error

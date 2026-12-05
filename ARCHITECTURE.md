@@ -292,6 +292,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `make_icon.ps1`, `rz.ico`, `rz-icon-LICENSE.txt` | Takes VS Code's `cpp.ico` (the template of the other file icons), erases the C++ logo at every size and draws an orange "rz" in its box; writes a PNG-compressed `.ico`. The MIT notice of the template ships next to the icon |
 | `src/setup.h`, `src/resource_ids.h` | Declarations; resource numbers shared with `setup.rc` |
 | `src/main.c` | `--uninstall` runs `uninstall`, anything else `install`; `--quiet` and `--no-vscode` set the mode |
+| `src/choose_install_options.c`, `src/install_options.rc` | Native Windows setup dialog and its installation choice controls |
 | `src/install.c`, `src/uninstall.c` | The two flows, with their questions and final messages |
 | `src/install_paths.c` | `%LOCALAPPDATA%\Programs\razum` and its `bin` |
 | `src/extract_resource.c` | Write one embedded file to disk |
@@ -532,6 +533,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `website/public/js/benchmarks.js` | Renders elapsed-time charts and the expandable report, including commands to reproduce the results |
 | `website/public/js/benchmark_data.js` | Reads the measurement tables. Complete Arch Linux rows take priority over earlier compiler comparisons. Each comparison uses timings from one run, and library charts omit platforms without timings |
 | `docs/` | Installation, tutorial, language, library, project, platform, CMake, code generation and optimizer references |
+| `installer/linux/install.sh` | Checks the pinned release download and launches the per-user Linux installer |
 | `docs/install.md` | Installer verification, Windows and Linux setup, and source build commands |
 | `docs/command-line.md` | Compiler options, project commands, environment variables and exit status |
 

@@ -25,3 +25,14 @@ bool register_uninstall_entry(const InstallPaths *paths) {
 void unregister_uninstall_entry(void) {
     RegDeleteTreeW(HKEY_CURRENT_USER, UNINSTALL_KEY);
 }
+
+bool record_setup_extension(void) {
+    return set_number(L"InstalledExtension", 1);
+}
+
+bool setup_installed_extension(void) {
+    DWORD value = 0;
+    DWORD size = sizeof value;
+    return RegGetValueW(HKEY_CURRENT_USER, UNINSTALL_KEY, L"InstalledExtension",
+                        RRF_RT_REG_DWORD, NULL, &value, &size) == ERROR_SUCCESS && value == 1;
+}

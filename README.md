@@ -26,7 +26,7 @@ int main() {
 .\build\rzc.exe examples\hello.rz --run
 ```
 
-The source branch includes Rasm and [checked memory with ownership and borrowing](docs/language.md#owned-values-and-borrows). The existing v0.2.0 installers predate these features. [Build the current tools](docs/install.md#build-from-source)
+Razum 0.3.0 includes Rasm and [checked memory with ownership and borrowing](docs/language.md#owned-values-and-borrows). [Install Razum](docs/install.md)
 
 A hello world is a 1,328-byte `.exe` on Windows and a 728-byte executable on Linux. `rzc` is written in C17. Its standard libraries are written in razum itself, with `asm { }` blocks where they need the machine directly, and are embedded into `rzc.exe`.
 
@@ -76,6 +76,12 @@ Use `import archive;` to create ZIP, TAR, TAR.GZ and 7z archives, read RAR files
 ## Install (Linux)
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.0/installer/linux/install.sh | sh
+```
+
+To build the installer from a checkout:
+
+```sh
 ./build.sh --installer
 ./build/razum-setup.sh
 ```
@@ -94,6 +100,8 @@ Options: `--quiet` (yes to everything), `--prefix FOLDER` (instead of `~/.local`
 
 ## Install (Windows)
 
+Download [razum-setup.exe](https://github.com/umbx-dot/Razum/releases/latest/download/razum-setup.exe) and open it to choose the setup options. To build it from a checkout:
+
 ```powershell
 cmake --build build --target razum-setup
 ```
@@ -105,8 +113,8 @@ This builds `build\installer\razum-setup.exe` with `rzc.exe`, `rz.exe`, the VS C
 | Asks to install | Into `%LOCALAPPDATA%\Programs\razum`. The `bin` directory holds `rzc.exe` and `rz.exe`. |
 | PATH | Adds `bin\` to your user PATH, so `rzc` works in any new terminal |
 | CMake | Puts `RazumConfig.cmake` into `cmake\` and registers it, so `find_package(Razum)` works in any CMake project |
-| `.rz` files | Registers the file type `razum.source`: the orange "rz" icon in File Explorer, double-click opens VS Code (Notepad without VS Code). It replaces an earlier "always open `.rz` with" choice, because Windows takes the icon from that choice |
-| VS Code | If VS Code is installed, asks whether to install the razum extension |
+| `.rz` files | Registers the file type `razum.source`: the orange "rz" icon in File Explorer, double-click opens VS Code (Notepad without VS Code). An existing Windows default-app choice takes precedence |
+| VS Code | Select the extension checkbox if Visual Studio Code is installed |
 | Uninstall | Adds razum to Settings > Apps > Installed apps; uninstalling removes everything above |
 
 Nothing outside your user account changes.
