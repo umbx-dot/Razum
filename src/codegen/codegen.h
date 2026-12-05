@@ -179,6 +179,8 @@ void emit_store_floating(FunctionContext *context, const Symbol *symbol);
 bool place_text(const Expression *expression, char *text, size_t size);
 void emit_address(FunctionContext *context, Expression *expression);
 void emit_array_bounds(FunctionContext *context, const Expression *access);
+void emit_array_value(FunctionContext *context, Expression *value);
+void emit_array_binding(FunctionContext *context, const Symbol *symbol, Expression *value, bool replaces_owner);
 void emit_array_parameter_bounds(FunctionContext *context, TextBuffer *output);
 bool plan_index_range(IndexRange *range, const Statement *loop);
 void emit_length(FunctionContext *context, const Expression *expression);

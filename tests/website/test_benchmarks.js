@@ -111,9 +111,14 @@ const warm = source.match(/^\| Project warm build \| (\d+\.\d+ ms) \| (\d+\.\d+ 
 const warmChart = view.innerHTML.split("<h3>Project warm build</h3>")[1]?.split("</article>")[0];
 assert.ok(warm && warmChart?.includes(warm[1]) && warmChart.includes(warm[2]));
 assert.ok(warmChart.includes(warm[3]));
-const noOp = source.split("## Native project cache performance\n")[1]?.match(/^\| No-op rebuild \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \|/m);
-const noOpChart = view.innerHTML.split("<h3>64-target no-op rebuild on Arch Linux</h3>")[1]?.split("</article>")[0];
-assert.ok(noOp && noOpChart?.includes(noOp[1]) && noOpChart.includes(noOp[2]));
+const parallelReport = source.split("## Parallel project compilation\n")[1];
+for (const workload of ["Cold build", "No-op rebuild", "One-file rebuild"]) {
+    const row = parallelReport?.split("\n").find((line) => line.startsWith(`| ${workload} |`));
+    const timings = row?.match(/\d+\.\d+ ms/g) ?? [];
+    const chart = view.innerHTML.split(`<h3>64-target ${workload.toLowerCase()} on Arch Linux</h3>`)[1]?.split("</article>")[0];
+    assert.equal(timings.length, 3);
+    assert.ok(timings.every((timing) => chart?.includes(timing)));
+}
 assert.match(view.innerHTML, /<h3>Mandelbrot<\/h3><code>Zen 3 · Arch Linux<\/code>/);
 assert.match(view.innerHTML, /Discord transport regression/);
 

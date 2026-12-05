@@ -11,8 +11,10 @@ else
     echo "Python is needed for project driver tests" >&2
     exit 1
 fi
-if [ "$host" = windows ]; then
-    "$python" "$(cygpath -m "$root/tests/project/test_projects.py")" "$(cygpath -m "$build/rz$exe")"
-else
-    "$python" "$root/tests/project/test_projects.py" "$build/rz$exe"
-fi
+for suite in test_projects test_parallel; do
+    if [ "$host" = windows ]; then
+        "$python" "$(cygpath -m "$root/tests/project/$suite.py")" "$(cygpath -m "$build/rz$exe")"
+    else
+        "$python" "$root/tests/project/$suite.py" "$build/rz$exe"
+    fi
+done

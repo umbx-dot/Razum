@@ -107,6 +107,7 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
         bool by_reference = parameter->kind == TYPE_STRUCT && argument->type == TYPE_STRUCT && same_shape(argument->shape, parameter);
         bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX || argument->kind == EXPRESSION_FIELD;
         bool by_array = parameter->kind == TYPE_ARRAY && is_place && argument->type == TYPE_ARRAY &&
+                        !managed_array(argument->shape) &&
                         same_shape(argument->shape->element, parameter->element);
         if (!through_pointer && !by_reference && !by_array && !can_store_shape(parameter, argument)) {
             compile_error(argument->line, argument->column, "argument %d must be %s, not %s", index + 1, describe_shape(parameter),
@@ -141,6 +142,9 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     Function *function = find_function(checker->program, call->call.name);
     if (function == NULL) {
+        if (strcmp(call->call.name, "slice") == 0) {
+            return check_slice(checker, call);
+        }
         if (strcmp(call->call.name, "printf") == 0) {
             return check_print(checker, call, false);
         }
@@ -155,7 +159,10 @@ ValueType check_call(Checker *checker, Expression *call) {
         Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
         ValueType type = check_expression(checker, argument);
         store_text_as_char(parameter->shape, argument);
-        if (is_aggregate(parameter->type)) {
+        if (is_aggregate(parameter->type) && !managed_array(parameter->shape)) {
+            if (managed_array(argument->shape)) {
+                compile_error(argument->line, argument->column, "a managed array needs a checked array parameter");
+            }
             reject_readonly_borrow(argument);
             check_aggregate_argument(argument, parameter, function, index);
             if (is_aggregate(type) && (function->body == NULL || function->extern_dll != NULL)) {

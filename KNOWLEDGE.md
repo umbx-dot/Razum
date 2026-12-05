@@ -84,6 +84,18 @@ Both drivers rebuilt one target after the edit. The driver now hashes NASM and t
 
 The December 4 Arch run used the same nine-run workload with NASM and the system linker unavailable. The medians were 115.92 ms cold, 3.78 ms with no changes and 10.91 ms after editing one target. Only that target rebuilt.
 
+## Parallel project compilation
+
+The Arch benchmark has 64 executable targets, 1,024 module files, and 16 common imports per target. The results are medians of nine runs after one warm-up. All rows use the same compiler, and each one-file edit rebuilt exactly one target. The release driver ran sequential compiler processes. `--jobs 1` uses bounded batches and a shared token cache in each compiler process. The default uses up to eight workers.
+
+| Workload | 0.3.0 driver | Batched serial | Batched parallel |
+|---|---:|---:|---:|
+| Cold build | 117.08 ms | 47.83 ms | 17.35 ms |
+| No-op rebuild | 4.00 ms | 3.84 ms | 3.77 ms |
+| One-file rebuild | 11.41 ms | 10.95 ms | 10.73 ms |
+
+Run `python3 benchmarks/run_projects.py build/rz --compiler build/rzc --large --runs 9`. Add `--jobs 1` to measure batching without concurrent workers. Each compiler worker reuses tokens only when the source bytes match. It still parses and checks each target independently and records the source files it actually read. [Project builds](docs/projects.md#parallel-builds)
+
 ## Library performance
 
 Use `benchmarks/run_libraries.py` with `--baseline PATH` to run the previous and current portable `-O` builds in alternating order. It discards a warm-up and checks each run's result. The suite covers all 18 bundled modules across Windows and Linux. The `linux` API runs on Linux. The `windows` and `winsock` API probes run on Windows. An older baseline skips modules it does not include.

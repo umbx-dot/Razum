@@ -41,7 +41,7 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 
 | File | Job |
 |---|---|
-| `arena.h`, `arena_alloc.c` | Bump allocator: zeroed memory from 64 KiB chunks, never freed |
+| `arena.h`, `arena_alloc.c` | Bump allocator with selectable arenas for per-target compiler state and shared tokens |
 | `arena_copy_text.c` | Copy text into the arena with a closing 0 |
 | `diagnostics.h`, `compile_error.c`, `diagnostic_try.c` | Report `file:line:column: error: ...`, count it, and jump back to the nearest recovery point (`diagnostic_try`); exit 1 when there is none or after 100 errors; `diagnostic_source_path` names the file being checked |
 | `fatal_error.c` | Report a usage or system problem and exit 2 |
@@ -61,6 +61,7 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `vocabulary.h`, `vocabulary.c` | Keywords, type names, operators, escapes, character classes |
 | `lexing.h` | Lexer functions |
 | `tokenize.c` | Read a whole file into tokens |
+| `tokenize_module.c` | Reuse immutable tokens within one project compiler worker after a content match |
 | `skip_trivia.c` | Skip whitespace and comments |
 | `scan_word.c` | Names and keywords; hands `asm` to `scan_asm_block` |
 | `scan_asm_block.c` | The raw text of `asm { ... }` up to the matching `}`, ignoring braces in `;` comments and quotes |
@@ -518,7 +519,10 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `rz/targets/fingerprint.c` | Hashes the manifest, compiler and dependencies for native input receipts. The conservative fallback fingerprint additionally hashes NASM, the system linker and all source contents. |
 | `src/driver/record_input.c` | Records bytes read by the compiler and import candidates that were absent |
 | `rz/targets/inputs_match.c` | Validates per-target input receipts and shares each path check and file digest within an invocation |
-| `rz/targets/build_targets.c` | Selects stale targets and stages their artifacts in the selected platform and profile directories |
+| `rz/targets/build_targets.c` | Selects stale targets and publishes staged artifacts and receipts |
+| `rz/targets/schedule_targets.c` | Groups stale targets by prerequisite completion and prepares their compile arguments |
+| `rz/targets/compile_wave.c` | Starts bounded compiler workers, waits for completion and drains workers on error |
+| `src/driver/compile_project_batch.c`, `src/project/batch_format.h` | Read bounded compiler jobs with individual arguments and receipt paths |
 | `src/common/input_list_hash.c`, `src/driver/record_input.c` | Hash sorted input listings and record them alongside source files and missing candidates |
 | `rz/targets/inputs_match.c` | Validates file contents and directory membership once per distinct request in each build |
 | `rz/support/{linux,windows}/list_inputs.c` | Collects and sorts Razum and assembly inputs in one traversal per tree |
@@ -534,6 +538,8 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `website/public/js/benchmark_data.js` | Reads the measurement tables. Complete Arch Linux rows take priority over earlier compiler comparisons. Each comparison uses timings from one run, and library charts omit platforms without timings |
 | `docs/` | Installation, tutorial, language, library, project, platform, CMake, code generation and optimizer references |
 | `installer/linux/install.sh` | Checks the pinned release download and launches the per-user Linux installer |
+| `src/checking/check_slice.c` | Resolves the slice source and validates its integer bounds before loan checking |
+| `src/codegen/emit_array_value.c`, `emit_array_binding.c` | Evaluate and store managed array addresses and lengths |
 | `docs/install.md` | Installer verification, Windows and Linux setup, and source build commands |
 | `docs/command-line.md` | Compiler options, project commands, environment variables and exit status |
 

@@ -38,7 +38,7 @@ static void append_quoted(TextBuffer *line, const char *argument) {
     text_append(line, "\"");
 }
 
-int run_process_output(const char *const *arguments, const char *directory, const char *output) {
+static uintptr_t start_redirected(const char *const *arguments, const char *directory, const char *output) {
     TextBuffer line = {0};
     for (int index = 0; arguments[index] != NULL; index++) {
         if (index > 0) {
@@ -56,7 +56,7 @@ int run_process_output(const char *const *arguments, const char *directory, cons
     DWORD length = GetFullPathNameA(arguments[0], sizeof application, application, NULL);
     if (length == 0 || length >= sizeof application) {
         free(line.data);
-        return -1;
+        return 0;
     }
     HANDLE capture = INVALID_HANDLE_VALUE;
     if (output != NULL) {
@@ -64,7 +64,7 @@ int run_process_output(const char *const *arguments, const char *directory, cons
         capture = CreateFileA(output, GENERIC_WRITE, FILE_SHARE_READ, &inheritable, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
         if (capture == INVALID_HANDLE_VALUE) {
             free(line.data);
-            return -1;
+            return 0;
         }
         startup.hStdOutput = capture;
     }
@@ -75,14 +75,36 @@ int run_process_output(const char *const *arguments, const char *directory, cons
         CloseHandle(capture);
     }
     if (!started) {
+        return 0;
+    }
+    CloseHandle(process.hThread);
+    return (uintptr_t)process.hProcess;
+}
+
+uintptr_t start_process(const char *const *arguments, const char *directory) {
+    return start_redirected(arguments, directory, NULL);
+}
+
+int finish_process(uintptr_t process) {
+    if (process == 0) {
         return -1;
     }
-    WaitForSingleObject(process.hProcess, INFINITE);
-    DWORD exit_code = 1;
-    GetExitCodeProcess(process.hProcess, &exit_code);
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return (int)exit_code;
+    HANDLE handle = (HANDLE)process;
+    DWORD status = 1;
+    BOOL exited = WaitForSingleObject(handle, INFINITE) == WAIT_OBJECT_0 && GetExitCodeProcess(handle, &status);
+    CloseHandle(handle);
+    return exited ? (int)status : -1;
+}
+
+int process_worker_count(void) {
+    SYSTEM_INFO system;
+    GetSystemInfo(&system);
+    DWORD processors = system.dwNumberOfProcessors;
+    return processors == 0 ? 1 : processors > 64 ? 64 : (int)processors;
+}
+
+int run_process_output(const char *const *arguments, const char *directory, const char *output) {
+    return finish_process(start_redirected(arguments, directory, output));
 }
 
 int run_process(const char *const *arguments, const char *directory) {

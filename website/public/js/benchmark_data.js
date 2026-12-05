@@ -80,10 +80,16 @@ export function projectBenchmarks(report) {
         const bars = timings([["Windows", row.Windows], ["WSL", row.WSL], ["Arch Linux", row["Arch Linux"]]]).filter(([, value]) => value !== undefined);
         return / (cold|warm) build$/.test(row.Workload) && bars.length ? [{ name: row.Workload, bars }] : [];
     });
-    const noOp = table(report, "Native project cache performance").find((row) => row.Workload === "No-op rebuild");
-    const bars = timings([["Previous driver", noOp?.["Previous driver"]], ["Native fingerprints", noOp?.["Native fingerprints"]]]);
-    if (complete(bars)) {
-        platforms.push({ name: "64-target no-op rebuild on Arch Linux", bars });
+    const large = table(report, "Parallel project compilation");
+    for (const row of large) {
+        const bars = timings([
+            ["0.3.0 driver", row["0.3.0 driver"]],
+            ["Batched serial", row["Batched serial"]],
+            ["Batched parallel", row["Batched parallel"]],
+        ]);
+        if (row.Workload && complete(bars)) {
+            platforms.push({ name: `64-target ${row.Workload.toLowerCase()} on Arch Linux`, bars });
+        }
     }
     return platforms;
 }

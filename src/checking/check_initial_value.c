@@ -40,7 +40,7 @@ static void check_list(Checker *checker, Shape *shape, Expression *list, const c
 }
 
 void check_initial_value(Checker *checker, Shape *shape, Expression *initial, const char *name) {
-    if (!is_aggregate(shape->kind)) {
+    if (!is_aggregate(shape->kind) || managed_array(shape)) {
         if (initial->kind == EXPRESSION_LIST) {
             compile_error(initial->line, initial->column, "a { } list needs an array or struct, but '%s' is %s", name, type_with_article(shape->kind));
         }

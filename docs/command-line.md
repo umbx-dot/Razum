@@ -62,7 +62,7 @@ By default `rz` uses the nearest `razum.toml` above the current directory. Every
 
 | Command | Effect |
 |---|---|
-| `rz build` | Build the enabled targets for the host. Select a target with `--target NAME` and a profile with `--profile NAME`. The default profile is `dev`. |
+| `rz build` | Build the enabled targets for the host. Select a target with `--target NAME` and a profile with `--profile NAME`. Use `--jobs N` to select the maximum number of concurrent Razum compiler processes. The default profile is `dev`. |
 | `rz fetch` | Resolve and download source dependencies without compiling targets. Use `--locked` to keep the recorded commits. |
 | `rz add OWNER/REPO[@TAG]` | Add a GitHub source package. Omit the tag to select the newest stable version. |
 | `rz update ALIAS[@TAG]` | Update a direct dependency by its manifest alias. Omit the tag to select the newest eligible stable version. |

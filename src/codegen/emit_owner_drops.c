@@ -19,6 +19,21 @@ void emit_owner_return(FunctionContext *context, const Statement *statement) {
         return;
     }
     ValueType type = context->function->return_type;
+    if (type == TYPE_ARRAY) {
+        emit_array_value(context, statement->return_value);
+        if (drops != NULL) {
+            Operand address = acquire_temp(context);
+            Operand length = acquire_temp(context);
+            emit(context, "mov %s, rax", address.text);
+            emit(context, "mov %s, rdx", length.text);
+            emit_owner_drops(context, drops);
+            emit(context, "mov rax, %s", address.text);
+            emit(context, "mov rdx, %s", length.text);
+            release_temp(context);
+            release_temp(context);
+        }
+        return;
+    }
     emit_value(context, statement->return_value, type);
     const char *move = is_floating(type) ? "movsd" : "mov";
     const char *result = is_floating(type) ? "xmm0" : "rax";

@@ -55,8 +55,9 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     symbol->shape = shape;
     symbol->label = local_label(name, next_label_use(scopes, name));
     symbol->index = index;
-    symbol->is_reference = kind == SYMBOL_PARAMETER && is_aggregate(shape->kind);
-    symbol->size = is_aggregate(shape->kind) && !symbol->is_reference ? (shape_size(shape) + 7) / 8 * 8 : 8;
+    bool storage_pair = managed_array(shape);
+    symbol->is_reference = storage_pair || (kind == SYMBOL_PARAMETER && is_aggregate(shape->kind));
+    symbol->size = storage_pair ? 16 : is_aggregate(shape->kind) && !symbol->is_reference ? (shape_size(shape) + 7) / 8 * 8 : 8;
     if (symbol->is_reference && shape->kind == TYPE_ARRAY && shape->count < 0) {
         size_t size = strlen(symbol->label) + 8;
         char *length_label = arena_alloc(size);

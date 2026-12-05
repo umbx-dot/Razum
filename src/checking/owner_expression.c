@@ -4,6 +4,12 @@
 #include "common/diagnostics.h"
 
 static void owner_call(Ownership *check, OwnerState state, Expression *call) {
+    if (call->call.is_slice) {
+        if (check->report) {
+            compile_error(call->line, call->column, "bind a slice to a borrow or pass it to a checked array parameter");
+        }
+        return;
+    }
     const Function *target = call->call.target;
     bool builtin = call->call.is_print;
     if (check->report && !check->unsafe_region && !builtin &&
@@ -53,7 +59,8 @@ void owner_transfer(Ownership *check, OwnerState state, Expression *value) {
     if (!state.reachable || value == NULL) {
         return;
     }
-    if (value->kind == EXPRESSION_NEW && value->allocation.count == NULL) {
+    if (value->kind == EXPRESSION_NEW) {
+        owner_expression(check, state, value->allocation.count, false);
         value->allocation.checked = true;
     } else if (value->kind == EXPRESSION_CALL && pointer_mode(value->shape) == POINTER_OWNED) {
         owner_call(check, state, value);
@@ -121,7 +128,7 @@ void owner_expression(Ownership *check, OwnerState state, Expression *value, boo
             owner_pointer_access(check, state, value->unary.operand, write);
             return;
         case EXPRESSION_FIELD:
-            if (value->field.base->type == TYPE_POINTER) {
+            if (value->field.base->type == TYPE_POINTER || managed_array(value->field.base->shape)) {
                 owner_pointer_access(check, state, value->field.base, write);
             } else {
                 owner_expression(check, state, value->field.base, write);
@@ -132,7 +139,7 @@ void owner_expression(Ownership *check, OwnerState state, Expression *value, boo
                 compile_error(value->line, value->column, "unchecked string indexing requires an unsafe block");
             }
             owner_expression(check, state, value->index.index, false);
-            if (value->index.base->type == TYPE_POINTER) {
+            if (value->index.base->type == TYPE_POINTER || managed_array(value->index.base->shape)) {
                 owner_pointer_access(check, state, value->index.base, write);
             } else {
                 owner_expression(check, state, value->index.base, write);

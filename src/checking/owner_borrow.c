@@ -29,7 +29,17 @@ static const Symbol *borrow_root(Ownership *check, OwnerState state, Expression 
             return place->name.symbol;
         case EXPRESSION_INDEX:
             owner_expression(check, state, place->index.index, false);
-            return place->index.base->type == TYPE_ARRAY ? borrow_root(check, state, place->index.base) : NULL;
+            if (place->index.base->type != TYPE_ARRAY) {
+                return NULL;
+            }
+            if (managed_array(place->index.base->shape)) {
+                Expression *array = place->index.base;
+                if (array->kind != EXPRESSION_NAME || pointer_mode(array->shape) != POINTER_OWNED) {
+                    return NULL;
+                }
+                owner_read(check, state, array->name.symbol, place);
+            }
+            return borrow_root(check, state, place->index.base);
         case EXPRESSION_FIELD:
             if (place->field.base->type == TYPE_STRUCT) {
                 return borrow_root(check, state, place->field.base);
@@ -58,7 +68,26 @@ void owner_borrow(Ownership *check, OwnerState state, Expression *value, Pointer
     }
     const OwnerLoan *source = NULL;
     const Symbol *root = NULL;
-    if (value->kind == EXPRESSION_ADDRESS) {
+    if (value->kind == EXPRESSION_CALL && value->call.is_slice) {
+        owner_expression(check, state, LIST_AT(value->call.arguments, Expression, 1), false);
+        owner_expression(check, state, LIST_AT(value->call.arguments, Expression, 2), false);
+        value = LIST_AT(value->call.arguments, Expression, 0);
+    }
+    if (value->kind == EXPRESSION_NAME && value->type == TYPE_ARRAY) {
+        const Symbol *symbol = value->name.symbol;
+        PointerMode array_mode = pointer_mode(value->shape);
+        if (array_mode == POINTER_OWNED) {
+            owner_read(check, state, symbol, value);
+            root = symbol;
+        } else if (array_mode == POINTER_RAW && symbol->kind == SYMBOL_LOCAL && value->shape->count >= 0) {
+            root = symbol;
+        } else if (array_mode != POINTER_RAW) {
+            source = owner_find_loan(check, symbol);
+            if (source != NULL && (source->mode == POINTER_SHARED || binding == NULL)) {
+                root = source->root;
+            }
+        }
+    } else if (value->kind == EXPRESSION_ADDRESS) {
         root = borrow_root(check, state, value->unary.operand);
     } else if (value->kind == EXPRESSION_NAME) {
         source = owner_find_loan(check, value->name.symbol);

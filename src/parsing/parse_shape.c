@@ -72,12 +72,20 @@ Shape *parse_shape(TokenStream *stream) {
     PointerMode mode = managed_prefix(stream);
     if (mode != POINTER_RAW) {
         stream_advance(stream);
-        Shape *pointer = parse_shape(stream);
-        if (pointer->kind != TYPE_POINTER || pointer->pointer_mode != POINTER_RAW) {
+        Shape *shape = parse_shape(stream);
+        if (shape->pointer_mode != POINTER_RAW ||
+            (shape->kind != TYPE_POINTER && !stream_is_operator(stream, "[", 0))) {
             compile_error(token->line, token->column, "%s requires a pointer type as in %s int *", token->text, token->text);
         }
-        pointer->pointer_mode = mode;
-        return pointer;
+        if (stream_accept_operator(stream, "[")) {
+            stream_expect_operator(stream, "]");
+            Shape *array = new_shape(TYPE_ARRAY, token->line, token->column);
+            array->element = shape;
+            array->count = -1;
+            shape = array;
+        }
+        shape->pointer_mode = mode;
+        return shape;
     }
     if (stream_accept_keyword(stream, "fn")) {
         return parse_function_shape(stream, token);

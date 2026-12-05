@@ -32,7 +32,7 @@ bash razum-setup.sh
 
 The default executable directory is `~/.local/bin`. Open a new login shell or add that directory to your current PATH, then run `rzc --help` and `rz --help`.
 
-Use `--prefix DIRECTORY` to choose a different install root, `--quiet` for noninteractive installation and `--no-vscode` to skip the editor extension. Run `bash razum-setup.sh --uninstall` to remove a default installation. Pass the same prefix to uninstall a custom installation.
+Use `--prefix DIRECTORY` to choose a different install root, `--quiet` for noninteractive installation and `--no-vscode` to skip the editor extension. Run `bash razum-setup.sh --uninstall` to remove a default installation. Pass the same prefix to uninstall a custom installation. With the curl command, replace `| sh` with `| sh -s -- --uninstall`.
 
 ## Verify the installation
 

@@ -143,7 +143,11 @@ void emit_call(FunctionContext *context, Expression *call) {
         Expression *argument = LIST_AT(call->call.arguments, Expression, index);
         Argument *slot = &arguments[positions++];
         slot->is_floating = is_floating(shape->kind);
-        if (is_aggregate(shape->kind) && argument->type == TYPE_POINTER) {
+        if (managed_array(shape)) {
+            emit_array_value(context, argument);
+            slot->operand = into_temp(context, "mov", "rax", &temps);
+            arguments[positions++] = (Argument){into_temp(context, "mov", "rdx", &temps), false};
+        } else if (is_aggregate(shape->kind) && argument->type == TYPE_POINTER) {
             slot->operand = scalar_operand(context, argument, TYPE_POINTER, &temps);
         } else if (is_aggregate(shape->kind)) {
             slot->operand = address_operand(context, argument, &temps);

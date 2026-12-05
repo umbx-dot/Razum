@@ -24,6 +24,46 @@ else:
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
+MANAGED_CASES = (
+    ("""
+int main() {
+    owned int[] values = new int[4];
+    for (int i = 0; i < values.length; i++) {
+        values = new int[0];
+        return values[i];
+    }
+    return 0;
+}
+""", TRAP),
+    ("""
+int main() {
+    owned int[] values = new int[3];
+    borrow int[] view = slice(values, 0, 1);
+    return view[1];
+}
+""", TRAP),
+    ("""
+int main() {
+    owned int[] values = new int[3];
+    borrow int[] view = slice(values, 3, 18446744073709551615);
+    return view.length;
+}
+""", TRAP),
+    ("""
+int main() {
+    owned int[] values = new int[3];
+    borrow int[] view = slice(values, -1, 0);
+    return view.length;
+}
+""", TRAP),
+    ("""
+int main() {
+    owned int[] values = new int[2147483648];
+    return values.length;
+}
+""", TRAP),
+)
+
 CASES = (
     ("""
 int read(int index) {
@@ -161,6 +201,15 @@ with tempfile.TemporaryDirectory(prefix="razum-bounds-") as directory:
             if b"Built-in encoder enabled" in help_text:
                 compile_program(source, flags, executable, WITHOUT_NASM)
                 check_run(executable, expected)
+    managed_loop = BOUNDED_LOOP.replace("int values[])", "borrow int[] values)")
+    for source, expected in (*MANAGED_CASES, (managed_loop, 20)):
+        for flags in ([], ["-O"], ["-march=znver3"]):
+            compile_program(source, flags, executable, WITHOUT_NASM)
+            check_run(executable, expected)
+    compile_program(managed_loop, ["-S"], assembly)
+    assert "jae .@bounds_failure" in assembly.read_text()
+    compile_program(managed_loop, ["-O", "-S"], assembly)
+    assert ".@bounds_failure" not in assembly.read_text()
     compile_program(BOUNDED_LOOP, ["-S"], assembly)
     assert "jae .@bounds_failure" in assembly.read_text()
     compile_program(BOUNDED_LOOP, ["-O", "-S"], assembly)

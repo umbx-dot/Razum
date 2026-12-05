@@ -20,6 +20,8 @@
 
 The compiler retains the Windows x64 calling convention on both platforms. Calls, writes through pointers, and floating-point rounding limit which computations can be moved or combined. Without `-O` or a CPU target, the assembly stays in the original style.
 
+The counted-loop proof also applies to owned arrays and checked slices. If a body can bind the owner to a different allocation, code generation keeps the dynamic element check. [Owned arrays and checked slices](language.md#owned-arrays-and-checked-slices)
+
 ## Benchmarks
 
 Run the same six workloads against GCC, G++, and Rust with the same target:

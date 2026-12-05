@@ -3,6 +3,8 @@
 #include "lexing/source_cursor.h"
 #include "lexing/token.h"
 
+void enable_module_token_cache(void);
+TokenArray tokenize_module(const char *text, size_t length);
 TokenArray tokenize(const char *text, size_t length);
 
 void skip_trivia(SourceCursor *cursor);

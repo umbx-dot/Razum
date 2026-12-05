@@ -53,6 +53,7 @@ void store_text_as_char(const Shape *target, Expression *value);
 ValueType check_expression(Checker *checker, Expression *expression);
 ValueType check_any_expression(Checker *checker, Expression *expression);
 ValueType check_call(Checker *checker, Expression *call);
+ValueType check_slice(Checker *checker, Expression *call);
 Function *find_function(const Program *program, const char *name);
 bool check_dll_main(const Program *program);
 

@@ -49,6 +49,9 @@ static int emit_frame(TextBuffer *output, const Function *function, const Functi
         int width = frame_local_width(local);
         offset = frame_local_offset(offset, width);
         text_line(output, "%s equ %d", local->label, offset);
+        if (local->length_label != NULL) {
+            text_line(output, "%s equ %d", local->length_label, offset + SLOT_SIZE);
+        }
         offset += width;
     }
     offset = frame_local_offset(offset, SLOT_SIZE);

@@ -1,0 +1,3 @@
+owned_arrays.rz:7:5: error: cannot write through shared borrow 'view'
+owned_arrays.rz:13:16: error: owned value 'data' was moved on a reachable path
+owned_arrays.rz:19:5: error: cannot access 'data' while a conflicting borrow is active

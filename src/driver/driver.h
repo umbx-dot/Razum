@@ -69,3 +69,6 @@ void record_input_list(TextBuffer **inputs, char kind, const char *path, PathKin
 void print_symbols(const Program *program);
 bool print_embedded_source(const char *path);
 LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target);
+
+int compile_command(int argc, char **argv, const char *receipt_path);
+int compile_project_batch(const char *path);

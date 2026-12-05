@@ -21,10 +21,9 @@ def run(args, cwd, env=None):
 
 
 def metrics(output):
-    return (
-        float(re.search(r"Dependencies: ([\d.]+) ms", output)[1]),
-        sum(float(value) for value in re.findall(r"Compiling .*?\n  ([\d.]+) ms", output)),
-    )
+    legacy = re.findall(r"Compiling .*?\n  ([\d.]+) ms", output)
+    waves = re.findall(r"  \d+ Razum target\(s\) in ([\d.]+) ms", output)
+    return float(re.search(r"Dependencies: ([\d.]+) ms", output)[1]), sum(map(float, legacy + waves))
 
 
 def make_csv(remote):
@@ -85,7 +84,7 @@ def measure_native(driver, directory):
     print("Native warm link        " + ("reused" if "no work to do" in warm_output else "rebuilt"))
 
 
-def measure_large(driver, compiler, directory, count):
+def measure_large(driver, compiler, directory, count, jobs):
     target_count = 64
     module_count = 1024
     shared_count = 16
@@ -94,6 +93,8 @@ def measure_large(driver, compiler, directory, count):
     rebuild_counts = set()
     environment = {**os.environ, "RZC": str(compiler)}
     command = [driver, "build", "--profile", "release", "--offline"]
+    if jobs is not None:
+        command.extend(["--jobs", str(jobs)])
     for iteration in range(count + 1):
         project = directory / f"large-{iteration}"
         sources = project / "src"
@@ -139,6 +140,7 @@ def main():
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument("--native", action="store_true")
     workload.add_argument("--large", action="store_true", help="measure a synthetic multi-target Razum project")
+    parser.add_argument("--jobs", type=int, help="override compiler concurrency for the large-project workload")
     parser.add_argument("--compiler", type=Path, help="rzc used by the large-project workload")
     args = parser.parse_args()
     if args.runs < 1:
@@ -147,7 +149,7 @@ def main():
         temp = Path(directory)
         if args.large:
             compiler = args.compiler or (args.driver.parent / ("rzc.exe" if os.name == "nt" else "rzc"))
-            measure_large(args.driver.resolve(), compiler.resolve(), temp, args.runs)
+            measure_large(args.driver.resolve(), compiler.resolve(), temp, args.runs, args.jobs)
             return
         measure(args.driver.resolve(), temp, args.runs)
         if args.native:

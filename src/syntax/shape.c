@@ -19,7 +19,7 @@ bool is_aggregate(ValueType type) {
 
 int shape_size(const Shape *shape) {
     switch (shape->kind) {
-        case TYPE_ARRAY: return shape->count * shape_size(shape->element);
+        case TYPE_ARRAY: return managed_array(shape) ? 16 : shape->count * shape_size(shape->element);
         case TYPE_STRUCT: return shape->structure->size;
         default: return type_info(shape->kind)->size;
     }
@@ -50,7 +50,8 @@ bool same_shape(const Shape *left, const Shape *right) {
         return false;
     }
     switch (left->kind) {
-        case TYPE_ARRAY: return left->count == right->count && same_shape(left->element, right->element);
+        case TYPE_ARRAY: return left->pointer_mode == right->pointer_mode && left->count == right->count &&
+                                same_shape(left->element, right->element);
         case TYPE_STRUCT: return left->structure == right->structure;
         case TYPE_POINTER: return left->pointer_mode == right->pointer_mode && same_shape(left->element, right->element);
         case TYPE_FUNCTION: return same_signature(left, right);
@@ -96,6 +97,16 @@ static void describe_into(const Shape *shape, char *text, size_t size) {
     } else {
         const char *name = base->enumeration != NULL ? base->enumeration->name : type_name(base->kind);
         snprintf(text, size, "%s", base->kind == TYPE_STRUCT ? base->struct_name : name);
+    }
+    if (managed_array(shape)) {
+        const char *prefix = shape->pointer_mode == POINTER_OWNED ? "owned " :
+                             shape->pointer_mode == POINTER_SHARED ? "borrow " : "borrow_mut ";
+        size_t length = strlen(prefix);
+        size_t used = strlen(text);
+        if (used + length < size) {
+            memmove(text + length, text, used + 1);
+            memcpy(text, prefix, length);
+        }
     }
     for (const Shape *level = shape; level->kind == TYPE_ARRAY; level = level->element) {
         size_t used = strlen(text);

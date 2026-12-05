@@ -110,6 +110,13 @@ static void check_assignment(Checker *checker, Statement *statement) {
         statement->assignment.value = value->binary.right;
     }
     Operator operator = statement->assignment.operator;
+    if (managed_array(target->shape)) {
+        if (operator != OP_ASSIGN || target->kind != EXPRESSION_NAME) {
+            compile_error(target->line, target->column, "managed arrays can only be moved into a binding");
+        }
+        check_store(checker, target->shape, statement->assignment.value, name);
+        return;
+    }
     if (is_aggregate(type)) {
         if (operator != OP_ASSIGN) {
             compile_error(statement->line, statement->column, "'%s=' needs a number, but '%s' is %s", operator_text(operator), name, describe_shape(target->shape));

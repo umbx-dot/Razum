@@ -136,7 +136,9 @@ static void emit_increment(FunctionContext *context, const Symbol *symbol, bool 
 void emit_assignment(FunctionContext *context, Statement *statement) {
     switch (statement->kind) {
         case STATEMENT_DECLARATION:
-            if (is_aggregate(statement->declaration.type)) {
+            if (managed_array(statement->declaration.shape)) {
+                emit_array_binding(context, statement->declaration.symbol, statement->declaration.initial, false);
+            } else if (is_aggregate(statement->declaration.type)) {
                 emit_aggregate_declaration(context, statement);
             } else if (statement->declaration.initial == NULL && statement->declaration.type == TYPE_STRING) {
                 emit(context, "lea rax, %s", string_address(context, "", 0).text);
@@ -159,6 +161,10 @@ void emit_assignment(FunctionContext *context, Statement *statement) {
     }
     Expression *target = statement->assignment.target;
     Operator operator = statement->assignment.operator;
+    if (managed_array(target->shape)) {
+        emit_array_binding(context, target->name.symbol, statement->assignment.value, statement->replaces_owner);
+        return;
+    }
     if (statement->replaces_owner) {
         const Symbol *symbol = target->name.symbol;
         emit_int(context, statement->assignment.value);

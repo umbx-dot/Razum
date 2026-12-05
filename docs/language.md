@@ -212,6 +212,35 @@ Razum releases a live owner when its scope ends, including on `return`, `break`,
 
 A `borrow T *` can read its value. A `borrow_mut T *` can read and write it and requires exclusive access. Borrow a live local with `&value` or borrow an owner's value with `&*owner`. A named borrow lasts until its block ends. A borrow made for an argument lasts through the call. Borrowers cannot be returned, reassigned, or stored in fields, arrays or globals. Moving or replacing an owner while a borrow is active is an error.
 
+### Owned arrays and checked slices
+
+Use `owned T[]` for a heap array and initialize it with `new T[count]`. The array stores its length with its data pointer. It starts zero-initialized, moves when assigned or passed to an owned parameter, and frees its allocation when its last owner leaves scope. A function can return an owned array. Counts from zero through 2,147,483,647 are valid. Invalid counts or failed allocations stop execution.
+
+A `borrow T[]` reads elements, and a `borrow_mut T[]` can also write them. Borrow a fixed local array, an owned array, or an existing compatible view. Use `slice(array, start, count)` to borrow a subrange. The start is zero-based, and a zero-length slice can start just after the last element. The compiler checks the range at runtime and rejects conflicting borrows, access to a moved owner, and writes through a shared slice.
+
+```rz
+checked;
+import stdio;
+
+void fill(borrow_mut int[] view) {
+    for (int i = 0; i < view.length; i++) {
+        view[i] = i + 1;
+    }
+}
+
+int main() {
+    owned int[] data = new int[8];
+    fill(slice(data, 2, 4));
+    borrow int[] middle = slice(data, 2, 4);
+    print(middle[0]);
+    return 0;
+}
+```
+
+Name a view before reading `.length` or indexing it. Only a function argument can temporarily reborrow a mutable view. A named borrow lasts to the end of its block. Slices cannot be returned or reassigned. Array elements must be plain values without reference fields. Managed arrays use internal Razum calling conventions and cannot cross a foreign or exported interface directly.
+
+With `-O`, a loop that starts from a known nonnegative index and tests `i < view.length` can omit the per-element bounds checks. Changing the index or rebinding the array in the loop keeps the checks in place.
+
 ### Checked functions and unsafe blocks
 
 A function that uses managed values gets checked memory rules. Write `checked int compute(...)` to use these rules even in a function with only scalar arguments. Calls with unchecked interfaces, foreign or indirect calls, raw pointer operations, mutable globals and inline assembly require an `unsafe { ... }` block in checked functions.

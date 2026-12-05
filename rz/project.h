@@ -28,6 +28,7 @@ typedef struct {
     PointerList needs;
     PointerList imports;
     int visiting;
+    int build_wave;
     bool dirty;
 } RzTarget;
 
@@ -58,6 +59,7 @@ typedef struct {
     int platform;
     bool offline;
     bool locked;
+    int jobs;
 } RzOptions;
 
 enum { RZ_WINDOWS = 1, RZ_LINUX = 2 };
@@ -121,6 +123,14 @@ const char *rz_latest_tag(const RzProject *project, const char *url, const char 
 const char *rz_toml_position(const char *source, toml_datum_t value);
 bool rz_tag_name(const char *tag);
 RzPackage *rz_find_package(PointerList packages, const char *name);
+typedef struct {
+    const char *name;
+    const char *receipt;
+    PointerList arguments;
+} RzCompileJob;
+
+void rz_compile_wave(PointerList *jobs, const char *directory, const char *stage, int workers, bool batch);
+
 void rz_build(const RzProject *project, const RzOptions *options, PointerList imports);
 void rz_build_cmake(const RzProject *project, const RzTarget *target, const RzOptions *options, const char *stage);
 void rz_stage_native_inputs(const RzProject *project, const RzTarget *target, const char *stage, const char *dir);

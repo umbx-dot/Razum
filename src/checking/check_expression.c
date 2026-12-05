@@ -131,6 +131,11 @@ static ValueType check_conditional(Checker *checker, Expression *expression) {
         expression->shape = when_true->shape != NULL ? when_true->shape : when_false->shape;
         return left == TYPE_FUNCTION || right == TYPE_FUNCTION ? TYPE_FUNCTION : TYPE_POINTER;
     }
+    if (left == TYPE_ARRAY && right == TYPE_ARRAY && pointer_mode(when_true->shape) == POINTER_OWNED &&
+        same_shape(when_true->shape, when_false->shape)) {
+        expression->shape = when_true->shape;
+        return TYPE_ARRAY;
+    }
     if (left == right && !is_aggregate(left)) {
         bool same_enum = when_true->shape != NULL && when_false->shape != NULL && when_true->shape->enumeration != NULL &&
                          when_true->shape->enumeration == when_false->shape->enumeration;

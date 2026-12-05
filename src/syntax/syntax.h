@@ -105,6 +105,10 @@ static inline PointerMode pointer_mode(const Shape *shape) {
     return shape != NULL ? shape->pointer_mode : POINTER_RAW;
 }
 
+static inline bool managed_array(const Shape *shape) {
+    return shape != NULL && shape->kind == TYPE_ARRAY && shape->pointer_mode != POINTER_RAW;
+}
+
 typedef struct {
     const char *name;
     int64_t value;
@@ -233,6 +237,7 @@ struct Expression {
             Function *target;
             bool is_free;
             bool is_print;
+            bool is_slice;
             Expression *callee;
         } call;
         struct {

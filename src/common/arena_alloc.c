@@ -6,21 +6,48 @@
 
 enum { ARENA_CHUNK_SIZE = 64 * 1024, ARENA_ALIGNMENT = 16 };
 
-static unsigned char *chunk;
-static size_t chunk_used;
-static size_t chunk_size;
+struct ArenaBlock {
+    ArenaBlock *previous;
+    unsigned char *data;
+    size_t used;
+    size_t capacity;
+};
+
+static Arena default_arena;
+static Arena *active_arena = &default_arena;
+
+Arena *arena_select(Arena *arena) {
+    Arena *previous = active_arena;
+    active_arena = arena;
+    return previous;
+}
+
+void arena_clear(Arena *arena) {
+    while (arena->block != NULL) {
+        ArenaBlock *block = arena->block;
+        arena->block = block->previous;
+        free(block->data);
+        free(block);
+    }
+}
 
 void *arena_alloc(size_t size) {
     size_t aligned = (size + ARENA_ALIGNMENT - 1) & ~(size_t)(ARENA_ALIGNMENT - 1);
-    if (chunk == NULL || chunk_used + aligned > chunk_size) {
-        chunk_size = aligned > ARENA_CHUNK_SIZE ? aligned : ARENA_CHUNK_SIZE;
-        chunk = calloc(1, chunk_size);
-        if (chunk == NULL) {
+    ArenaBlock *block = active_arena->block;
+    if (block == NULL || aligned > block->capacity - block->used) {
+        size_t capacity = aligned > ARENA_CHUNK_SIZE ? aligned : ARENA_CHUNK_SIZE;
+        ArenaBlock *next = malloc(sizeof *next);
+        if (next == NULL) {
             fatal_error("out of memory");
         }
-        chunk_used = 0;
+        *next = (ArenaBlock){.previous = block, .data = calloc(1, capacity), .capacity = capacity};
+        if (next->data == NULL) {
+            fatal_error("out of memory");
+        }
+        active_arena->block = next;
+        block = next;
     }
-    void *result = chunk + chunk_used;
-    chunk_used += aligned;
+    void *result = block->data + block->used;
+    block->used += aligned;
     return result;
 }

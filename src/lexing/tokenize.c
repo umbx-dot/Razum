@@ -1,5 +1,6 @@
 #include "lexing/lexing.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "common/list.h"
@@ -45,5 +46,6 @@ TokenArray tokenize(const char *text, size_t length) {
     for (int index = 0; index < tokens.count; index++) {
         result.items[index] = *LIST_AT(tokens, Token, index);
     }
+    free(tokens.items);
     return result;
 }

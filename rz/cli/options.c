@@ -5,7 +5,7 @@
 
 RzOptions rz_options(int argc, char **argv) {
     static const char usage[] =
-        "rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--offline|--locked]\n"
+        "rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--jobs N] [--offline|--locked]\n"
         "rz fetch [--manifest FILE] [--offline|--locked]\n"
         "rz add OWNER/REPO[@TAG] [--manifest FILE]\n"
         "rz update ALIAS[@TAG] [--manifest FILE]\n"
@@ -34,6 +34,14 @@ RzOptions rz_options(int argc, char **argv) {
             result.locked = true;
         } else if (strcmp(arg, "--manifest") == 0 && index + 1 < argc) {
             result.manifest = argv[++index];
+        } else if (build && strcmp(arg, "--jobs") == 0 && index + 1 < argc) {
+            const char *value = argv[++index];
+            char *end = NULL;
+            long jobs = strtol(value, &end, 10);
+            if (*end != '\0' || jobs < 1 || jobs > 64) {
+                rz_error("--jobs needs an integer from 1 to 64");
+            }
+            result.jobs = (int)jobs;
         } else if ((build || flags) && strcmp(arg, "--profile") == 0 && index + 1 < argc) {
             result.profile = argv[++index];
         } else if ((build || flags) && strcmp(arg, "--target") == 0 && index + 1 < argc) {

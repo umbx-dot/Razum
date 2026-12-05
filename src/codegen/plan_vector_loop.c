@@ -23,6 +23,9 @@ static bool record_array_bound(VectorLoop *loop, const Symbol *base) {
     if (base->type != TYPE_ARRAY) {
         return true;
     }
+    if (managed_array(base->shape)) {
+        return false;
+    }
     int count = base->shape->count;
     if (count >= 0) {
         if (loop->fixed_array_limit < 0 || count < loop->fixed_array_limit) {

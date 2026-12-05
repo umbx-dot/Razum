@@ -17,6 +17,9 @@ ValueType check_index(Checker *checker, Expression *expression) {
     if (!is_integer(index_type)) {
         compile_error(index->line, index->column, "an array index must be an integer, not %s", type_with_article(index_type));
     }
+    if (base_type == TYPE_ARRAY && base->shape->count < 0 && base->kind != EXPRESSION_NAME) {
+        compile_error(base->line, base->column, "bind the array before indexing it");
+    }
     expression->index.needs_bounds_check = base_type == TYPE_ARRAY;
     if (base_type == TYPE_POINTER) {
         if (pointer_mode(base->shape) != POINTER_RAW) {
@@ -79,6 +82,9 @@ ValueType check_field(Checker *checker, Expression *expression) {
     }
     ValueType base_type = check_any_expression(checker, base);
     if (base_type == TYPE_ARRAY && strcmp(name, "length") == 0) {
+        if (base->shape->count < 0 && base->kind != EXPRESSION_NAME) {
+            compile_error(base->line, base->column, "bind the array before reading its length");
+        }
         expression->field.is_length = true;
         return TYPE_INT;
     }

@@ -15,6 +15,7 @@ static const char USAGE[] =
     "             also writes <name>.def and <name>.h for C and C++\n"
 #ifdef RAZUM_INTERNAL_ENCODER
     "  Built-in encoder enabled (Rasm, x86-64).\n"
+    "  Project compile batches v1 enabled.\n"
 #endif
     "  --object   build a native x64 object and a C ABI header\n"
     "  --shared   build a Windows DLL or Linux shared object and a C ABI header\n"

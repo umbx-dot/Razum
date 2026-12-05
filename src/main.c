@@ -9,6 +9,7 @@
 #include "driver/driver.h"
 #include "platform/filesystem.h"
 #include "platform/process.h"
+#include "project/batch_format.h"
 
 static void write_output(const char *path, const char *text) {
     if (!write_file(path, text, strlen(text))) {
@@ -70,7 +71,15 @@ static int run_output(const Options *options, const char *output_path) {
     return exit_code;
 }
 
-int main(int argc, char **argv) {
+static void release_compiled_output(CompiledProgram *compiled) {
+    free((void *)compiled->assembly);
+    free((void *)compiled->definitions);
+    free((void *)compiled->header);
+    free(compiled->inputs.data);
+    free(compiled->assembly_inputs.items);
+}
+
+int compile_command(int argc, char **argv, const char *receipt_path) {
     Options options;
     if (!parse_options(argc, argv, &options)) {
         return 2;
@@ -100,7 +109,7 @@ int main(int argc, char **argv) {
     const char *output_path = options.output_path != NULL ? options.output_path
                                                           : replace_extension(options.source_path, extension);
     bool use_encoder = !options.asm_only;
-    const char *receipt = use_encoder && !options.read_stdin && !options.check_only ? getenv("RZ_BUILD_INPUTS") : NULL;
+    const char *receipt = use_encoder && !options.read_stdin && !options.check_only ? receipt_path : NULL;
     bool trace_inputs = receipt != NULL && receipt[0] != '\0';
     const char *artifact_name = file_name_of(output_path);
     CompiledProgram compiled = compile_source(options.source_path, source, length, options.target, options.check_only,
@@ -108,6 +117,7 @@ int main(int argc, char **argv) {
                                               options.window_program,
                                               options.optimize, options.zen3, object_code, use_encoder, options.keep_asm, trace_inputs);
     if (options.check_only) {
+        release_compiled_output(&compiled);
         return 0;
     }
 #ifdef RAZUM_INTERNAL_ENCODER
@@ -139,6 +149,7 @@ int main(int argc, char **argv) {
                 fatal_error("cannot write %s", receipt);
             }
         }
+        release_compiled_output(&compiled);
         return run_output(&options, output_path);
     }
 #endif
@@ -163,5 +174,13 @@ int main(int argc, char **argv) {
     if (header_path != NULL) {
         write_output(header_path, compiled.header);
     }
+    release_compiled_output(&compiled);
     return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], RZ_BATCH_OPTION) == 0) {
+        return compile_project_batch(argv[2]);
+    }
+    return compile_command(argc, argv, getenv("RZ_BUILD_INPUTS"));
 }

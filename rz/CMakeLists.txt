@@ -6,7 +6,7 @@ set(RZ_SHARED_SOURCE
     arena_alloc arena_copy_text fatal_error input_list_hash list_push read_file write_file text_append text_append_bytes text_line text_append_formatted)
 list(TRANSFORM RZ_SHARED_SOURCE PREPEND "${PROJECT_SOURCE_DIR}/src/common/")
 list(TRANSFORM RZ_SHARED_SOURCE APPEND ".c")
-set(RZ_PLATFORM_SOURCE find_program list_files make_executable path_kind process_id run_process)
+set(RZ_PLATFORM_SOURCE find_program list_files make_executable path_kind process_id run_process same_file)
 list(TRANSFORM RZ_PLATFORM_SOURCE PREPEND "${PROJECT_SOURCE_DIR}/src/platform/${RAZUM_HOST}/")
 list(TRANSFORM RZ_PLATFORM_SOURCE APPEND ".c")
 

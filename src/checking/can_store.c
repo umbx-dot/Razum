@@ -38,6 +38,18 @@ static bool points_to(const Shape *pointer, ValueType element) {
 bool can_store_shape(const Shape *target, const Expression *value) {
     PointerMode wanted_mode = pointer_mode(target);
     PointerMode value_mode = pointer_mode(value->shape);
+    if (managed_array(target)) {
+        if (value->shape == NULL || value->shape->element == NULL || !same_shape(target->element, value->shape->element)) {
+            return false;
+        }
+        if (wanted_mode == POINTER_OWNED) {
+            return (value->type == TYPE_ARRAY && value_mode == POINTER_OWNED) ||
+                   (value->kind == EXPRESSION_NEW && value->allocation.count != NULL);
+        }
+        return value->type == TYPE_ARRAY &&
+               (value->kind == EXPRESSION_NAME || (value->kind == EXPRESSION_CALL && value->call.is_slice)) &&
+               (wanted_mode == POINTER_SHARED || value_mode != POINTER_SHARED);
+    }
     if (wanted_mode != POINTER_RAW) {
         if (value->type != TYPE_POINTER || value->shape == NULL || !same_shape(target->element, value->shape->element)) {
             return false;

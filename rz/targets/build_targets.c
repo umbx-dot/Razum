@@ -1,4 +1,4 @@
-#include "project.h"
+#include "targets/build_target.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -20,29 +20,11 @@ static void remove_stage(void) {
     }
     PointerList assembly = {0};
     list_files(unfinished_stage, ".asm", false, &assembly);
+    list_files(unfinished_stage, ".batch", false, &assembly);
     for (int index = 0; index < assembly.count; index++) {
         remove(LIST_AT(assembly, const char, index));
     }
     rz_remove_directory(unfinished_stage);
-}
-
-static void compile_target(const RzProject *project, const RzTarget *target, const char *compiler,
-                           const char *stage, PointerList imports) {
-    PointerList arguments = {0};
-    rz_add_argument(&arguments, compiler);
-    rz_add_argument(&arguments, rz_join(project->root, target->source));
-    rz_add_argument(&arguments, "-o");
-    rz_add_argument(&arguments, rz_join(stage, rz_target_filename(target, project->platform)));
-    if (target->kind == RZ_DLL || target->kind == RZ_OBJECT || target->kind == RZ_SHARED) {
-        const char *mode = target->kind == RZ_DLL ? "--dll" : target->kind == RZ_OBJECT ? "--object" : "--shared";
-        rz_add_argument(&arguments, mode);
-    }
-    rz_compiler_args(project, target, &arguments);
-    for (int index = 0; index < imports.count; index++) {
-        rz_add_argument(&arguments, "-I");
-        rz_add_argument(&arguments, LIST_AT(imports, const char, index));
-    }
-    rz_run(arguments, project->root);
 }
 
 static void add_output(PointerList *outputs, const char *entry) {
@@ -80,12 +62,6 @@ static PointerList target_outputs(const RzProject *project, const RzTarget *targ
     }
     return outputs;
 }
-
-typedef struct {
-    RzTarget *target;
-    PointerList files;
-    const char *stamp;
-} BuildTarget;
 
 static bool matches_stamp(const char *stamp, const char *kind, const char *fingerprint, const RzTarget *target) {
     return fingerprint != NULL && stamp != NULL && strcmp(stamp, rz_format("%s%s %s", kind, fingerprint, target->name)) == 0;
@@ -192,34 +168,28 @@ void rz_build(const RzProject *project, const RzOptions *options, PointerList im
             rz_add_argument(&published, name);
             rz_add_argument(&unfinished_files, name);
         }
-        const char *receipt = NULL;
         if (!native && common != NULL && target->needs.count == 0) {
             const char *name = rz_format(".inputs-%s", target->name);
-            receipt = rz_join(stage, name);
+            build->receipt = rz_join(stage, name);
             rz_add_argument(&unfinished_files, name);
         }
-        double before = rz_milliseconds();
-        printf("%s %s\n", target->kind == RZ_CMAKE ? "Building with CMake" : "Compiling", target->name);
-        fflush(stdout);
-        if (target->kind == RZ_CMAKE) {
-            rz_build_cmake(project, target, options, stage);
-        } else {
-            rz_build_inputs_environment(receipt);
-            compile_target(project, target, compiler, stage, imports);
-            rz_build_inputs_environment(NULL);
+    }
+    rz_compile_targets(project, options, stage, compiler, imports, targets, order.count);
+    for (int index = 0; index < order.count; index++) {
+        BuildTarget *build = &targets[index];
+        const RzTarget *target = build->target;
+        if (!target->dirty || target->kind == RZ_CMAKE) {
+            continue;
         }
-        printf("  %.1f ms\n", rz_milliseconds() - before);
-        if (target->kind != RZ_CMAKE) {
-            size_t receipt_size = 0;
-            const char *data = receipt == NULL ? NULL : read_file(receipt, &receipt_size);
-            const char *stamp = data != NULL && receipt_size > 0 && data[0] == 'F' ? rz_format("P%s %s\n%s", common, target->name, data)
-                              : wide != NULL ? rz_format("B%s %s", wide, target->name) : "";
-            rz_add_argument(&unfinished_files, build->stamp);
-            if (!write_file(rz_join(stage, build->stamp), stamp, strlen(stamp))) {
-                rz_error("cannot stage the build stamp for '%s'", target->name);
-            }
-            rz_add_argument(&published, build->stamp);
+        size_t receipt_size = 0;
+        const char *data = build->receipt == NULL ? NULL : read_file(build->receipt, &receipt_size);
+        const char *stamp = data != NULL && receipt_size > 0 && data[0] == 'F' ? rz_format("P%s %s\n%s", common, target->name, data)
+                          : wide != NULL ? rz_format("B%s %s", wide, target->name) : "";
+        rz_add_argument(&unfinished_files, build->stamp);
+        if (!write_file(rz_join(stage, build->stamp), stamp, strlen(stamp))) {
+            rz_error("cannot stage the build stamp for '%s'", target->name);
         }
+        rz_add_argument(&published, build->stamp);
     }
     rz_publish_outputs(stage, output, published);
     printf("Built %s in %.1f ms\n", output, rz_milliseconds() - started);

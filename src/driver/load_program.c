@@ -92,7 +92,7 @@ static void parse_template(Loader *loader, const char *path, const char *text, b
     for (int index = 0; index < TEMPLATE_TYPE_COUNT; index++) {
         if (!integers_only || TEMPLATE_TYPES[index].is_integer) {
             char *instance = instantiate_template(text, &TEMPLATE_TYPES[index]);
-            parse_file(tokenize(instance, strlen(instance)), loader->program, path, instance, true);
+            parse_file(tokenize_module(instance, strlen(instance)), loader->program, path, instance, true);
         }
     }
 }
@@ -121,7 +121,7 @@ static void parse_source(Loader *loader, const char *path, const char *text, siz
     diagnostic_source_path = path;
     TemplateSet set = template_set(path);
     if (set == NOT_A_TEMPLATE) {
-        parse_file(tokenize(text, length), loader->program, path, text, is_library);
+        parse_file(is_library ? tokenize_module(text, length) : tokenize(text, length), loader->program, path, text, is_library);
     } else {
         parse_template(loader, path, text, set == TEMPLATE_FOR_INTEGERS);
     }
@@ -336,7 +336,7 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
         }
         Program sibling = {0};
         diagnostic_source_path = path;
-        parse_file(tokenize(text, text_length), &sibling, path, text, true);
+        parse_file(tokenize_module(text, text_length), &sibling, path, text, true);
         if (defines_main(&sibling)) {
             continue;
         }

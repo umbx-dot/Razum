@@ -52,6 +52,14 @@ The build tools use `build/` for outputs and state. Keep project sources and imp
 
 For pure Razum targets, `rz` checks the manifest, locked dependencies, source contents, and the relevant build tools before reusing outputs. A project with native CMake targets lets CMake and its build tool track their own inputs. Unchanged Razum artifacts keep their timestamps when handed to CMake.
 
+## Parallel builds
+
+`rz build` compiles independent stale targets together and starts dependents after the prerequisites have completed. The default is up to eight compiler processes, bounded by the host CPU count. Use `rz build --jobs 1` for one process at a time or `--jobs N` for a different limit from 1 to 64. CMake continues to manage concurrency inside its own native targets.
+
+When `rz` and `rzc` are installed together, a worker can compile up to eight targets and reuse tokens from shared imports. Each target still resolves imports, checks types and produces its own dependency receipt. A custom `RZC` can compile in parallel through the regular compiler command line.
+
+The driver keeps outputs in a staging directory. A failed worker causes the driver to wait for active workers and discard the staged outputs. Previously published programs and input receipts remain available. [Measurements](../KNOWLEDGE.md#parallel-project-compilation)
+
 ## Install a source package
 
 ```text

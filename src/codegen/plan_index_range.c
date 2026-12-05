@@ -29,6 +29,9 @@ bool plan_index_range(IndexRange *range, const Statement *loop) {
     } else if (bound->kind == EXPRESSION_FIELD && bound->field.is_length &&
                bound->field.base->kind == EXPRESSION_NAME) {
         range->array = bound->field.base->name.symbol;
+        if (managed_array(range->array->shape) && statement_writes_symbol(loop->for_statement.body, range->array)) {
+            return false;
+        }
         range->limit = range->array->shape->count;
     } else {
         return false;
