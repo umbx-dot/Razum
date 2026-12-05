@@ -1,0 +1,50 @@
+import stdio;
+
+struct Slot {
+    int *first;
+    int *second;
+}
+
+int stable = 3;
+
+bool capture_first(Slot output, int *value) {
+    output.first = value;
+    return true;
+}
+
+void copy_slot(Slot output, Slot source) {
+    output = source;
+}
+
+void capture_pointer(int **output, int *value) {
+    *output = value;
+}
+
+int *unrelated_field() {
+    int local = 8;
+    Slot output = {&stable, &stable};
+    capture_first(output, &local);
+    return output.second;
+}
+
+int *overwritten_field() {
+    int local = 8;
+    Slot output = {&stable, &stable};
+    capture_first(output, &local);
+    output.first = &stable;
+    return output.first;
+}
+
+int main() {
+    int source = 7;
+    Slot a = {&source, &stable};
+    Slot b;
+    copy_slot(b, a);
+    int *value;
+    capture_pointer(&value, b.first);
+    if (false && capture_first(b, &source)) {
+        return 1;
+    }
+    print(*value + *b.second + *unrelated_field() + *overwritten_field());
+    return 0;
+}

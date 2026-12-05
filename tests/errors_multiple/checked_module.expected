@@ -1,0 +1,1 @@
+checked_module.rz:4:5: error: declaring raw storage requires an unsafe block

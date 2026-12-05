@@ -1,0 +1,39 @@
+int main() {
+    asm {
+        push r12
+        sub rsp, 16
+        mov qword [rsp], 7
+        push qword [rsp]
+        pop rdx
+        push -128
+        pop [rsp + 8]
+        mov rcx, [rsp + 8]
+        push 128
+        pop rax
+        add rax, rcx
+        add eax, edx
+        cmp eax, 7
+        jne .bad
+        push word 0x8000
+        pop r12w
+        push r12w
+        pop ax
+        cmp ax, 0x8000
+        jne .bad
+        push strict word 1
+        pop word [rsp]
+        push word [rsp]
+        pop dx
+        cmp dx, 1
+        jne .bad
+        push strict qword 42
+        pop qword [rsp + 8]
+        mov eax, [rsp + 8]
+        jmp .done
+    .bad:
+        mov eax, 1
+    .done:
+        add rsp, 16
+        pop r12
+    }
+}

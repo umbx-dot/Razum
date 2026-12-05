@@ -1,0 +1,23 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_INTERNAL_ENCODER
+bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op) {
+    int offset = internal_local(program, symbol);
+    if (offset < 0) {
+        return false;
+    }
+    if (value == NULL) {
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    } else if (!internal_expression(program, value)) {
+        return false;
+    }
+    if (op != OP_ASSIGN) {
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, (uint32_t)offset);
+        if (!internal_arithmetic(program, op)) {
+            return false;
+        }
+    }
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)offset);
+    return true;
+}
+#endif

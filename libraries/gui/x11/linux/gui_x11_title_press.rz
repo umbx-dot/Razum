@@ -1,0 +1,30 @@
+import gui.state;
+import gui.titlebar;
+import time;
+
+void gui_x11_title_press(double x, int root_x, int root_y, int button) {
+    if (button != 1) {
+        return;
+    }
+    int control = gui_titlebar_control(x, gui.width);
+    if (control == GUI_TITLE_CLOSE) {
+        gui.quit = true;
+        return;
+    }
+    if (control == GUI_TITLE_MINIMIZE) {
+        gui_x11_client_message(gui_desktop.x_change_state, 3, 0, 0, 0, 0);
+        gui.bar_last_click = 0;
+        return;
+    }
+    long now = time_monotonic_ns();
+    bool double_click = control == -1 && gui.bar_last_click != 0 && now - gui.bar_last_click < 400000000;
+    gui.bar_last_click = control == -1 ? now : 0;
+    if (control == GUI_TITLE_MAXIMIZE || double_click) {
+        uint action = (uint)(gui.bar_maximized ? 0 : 1);
+        gui_x11_client_message(gui_desktop.x_net_state, action, gui_desktop.x_net_maximized_vert,
+                               gui_desktop.x_net_maximized_horz, 1, 0);
+        gui.bar_maximized = action != 0;
+        return;
+    }
+    gui_x11_client_message(gui_desktop.x_net_moveresize, (uint)root_x, (uint)root_y, 8, 1, 1);
+}

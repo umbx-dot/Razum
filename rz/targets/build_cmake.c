@@ -1,5 +1,6 @@
 #include "project.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "common/files.h"
@@ -8,7 +9,7 @@
 void rz_build_cmake(const RzProject *project, const RzTarget *target, const RzOptions *options, const char *stage) {
     const char *cmake = rz_tool("cmake", NULL);
     const char *source = rz_join(project->root, target->source);
-    const char *build = rz_join(project->root, rz_format("build/.cmake/%s/%s/%s", rz_platform(), options->profile, target->name));
+    const char *build = rz_join(project->root, rz_format("build/.cmake/%s/%s/%s", rz_platform(project->platform), options->profile, target->name));
     const char *inputs = rz_join(build, "razum-inputs");
     rz_stage_native_inputs(project, target, stage, inputs);
     const char *configuration = strcmp(options->profile, "release") == 0 ? "Release" : "Debug";
@@ -17,6 +18,20 @@ void rz_build_cmake(const RzProject *project, const RzTarget *target, const RzOp
     if (target->preset != NULL) {
         rz_add_argument(&configure, "--preset");
         rz_add_argument(&configure, target->preset);
+    }
+    if (project->platform != RZ_HOST) {
+        const char *toolchain = getenv("CMAKE_TOOLCHAIN_FILE");
+        if (target->preset == NULL && (toolchain == NULL || toolchain[0] == 0)) {
+            rz_error("target '%s': cross builds need a CMake preset or CMAKE_TOOLCHAIN_FILE", target->name);
+        }
+        if (toolchain != NULL && toolchain[0] != 0) {
+            const char *path = rz_absolute(toolchain);
+            if (path_kind(path) != PATH_FILE) {
+                rz_error("target '%s': CMake toolchain file not found: %s", target->name, path);
+            }
+            rz_add_argument(&configure, rz_format("-DCMAKE_TOOLCHAIN_FILE:FILEPATH=%s", path));
+        }
+        rz_add_argument(&configure, project->platform == RZ_WINDOWS ? "-DCMAKE_SYSTEM_NAME=Windows" : "-DCMAKE_SYSTEM_NAME=Linux");
     }
     rz_add_argument(&configure, "-S");
     rz_add_argument(&configure, source);
@@ -38,7 +53,7 @@ void rz_build_cmake(const RzProject *project, const RzTarget *target, const RzOp
     size_t size = 0;
     const char *artifact = rz_join(build, target->artifact);
     const char *contents = read_file(artifact, &size);
-    const char *destination = rz_join(stage, rz_target_filename(target));
+    const char *destination = rz_join(stage, rz_target_filename(target, project->platform));
     if (contents == NULL || !write_file(destination, contents, size) || !make_executable(destination)) {
         rz_error("target '%s': cannot stage CMake artifact %s", target->name, artifact);
     }

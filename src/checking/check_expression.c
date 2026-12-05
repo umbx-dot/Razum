@@ -92,6 +92,9 @@ static ValueType check_cast(Checker *checker, Expression *expression) {
     ValueType source = check_expression(checker, expression->cast.operand);
     resolve_shape(checker->program, expression->cast.shape);
     ValueType target = expression->cast.shape->kind;
+    if (pointer_mode(expression->cast.shape) != POINTER_RAW || pointer_mode(expression->cast.operand->shape) != POINTER_RAW) {
+        compile_error(expression->line, expression->column, "managed pointers cannot be cast");
+    }
     expression->cast.target = target;
     if (expression->cast.shape->enumeration != NULL) {
         expression->shape = expression->cast.shape;
@@ -188,6 +191,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             }
             Function *function = symbol == NULL ? find_function(checker->program, expression->name.name) : NULL;
             if (function != NULL) {
+                if (function->managed_signature) {
+                    compile_error(expression->line, expression->column, "a function with managed pointers must be called directly");
+                }
                 expression->kind = EXPRESSION_FUNCTION;
                 expression->function_value = function;
                 function->address_taken = true;

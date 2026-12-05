@@ -1,0 +1,21 @@
+import bytes.write_le;
+import x64.branch;
+
+int x64_jump_to(byte code[], int at, long target) {
+    if (at < 0 || at > code.length - 2) {
+        return -1;
+    }
+    long next = (long)at + 2;
+    if (target >= next - 128 && target <= next + 127) {
+        code[at] = 0xeb;
+        code[at + 1] = (byte)(target - next);
+        return at + 2;
+    }
+    next = (long)at + 5;
+    if (at > code.length - 5 || target < next - 2147483648 || target > next + 2147483647) {
+        return -1;
+    }
+    code[at] = (byte)X64Branch.JMP;
+    encoder_write_le(code, at + 1, (uint)(target - next), 4);
+    return at + 5;
+}

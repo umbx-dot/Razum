@@ -1,0 +1,32 @@
+import gui;
+import math;
+
+void ack_tabs(int x, int y, int width, int height) {
+    string labels[4] = {"Combat", "Movement", "Visuals", "FFlags"};
+    double starts[4];
+    double sizes[4];
+    double cursor = x + 12;
+    for (int i = 0; i < labels.length; i++) {
+        starts[i] = cursor;
+        sizes[i] = floor(ack_measure(labels[i]) + 16);
+        int id = gui_next_id();
+        bool hover = gui_hovered(id, cursor, y - 22, sizes[i], 22);
+        if (gui_clicked(id, hover)) {
+            ack_tab = i;
+        }
+        if (hover) {
+            gui.cursor = GUI_CURSOR_HAND;
+        }
+        cursor += sizes[i] + 4;
+    }
+    ack_box(x, y, width, height, ack_colors[1]);
+    double tab_x = starts[ack_tab];
+    double tab_w = sizes[ack_tab];
+    ack_box(tab_x, y - 22, tab_w, 26, ack_colors[1]);
+    gui_fill(tab_x + 2, y - 21, tab_w - 4, 1, 0, ack_colors[0]);
+    gui_fill(tab_x + 2, y - 2, tab_w - 4, 6, 0, ack_colors[1]);
+    for (int i = 0; i < labels.length; i++) {
+        ack_label(floor(starts[i] + (sizes[i] - ack_measure(labels[i])) / 2), y - 19, labels[i],
+                  ack_colors[i == ack_tab ? 6 : 7]);
+    }
+}

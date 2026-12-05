@@ -1,4 +1,4 @@
-bool is_prime(long value) {
+checked bool is_prime(long value) {
     if (value < 2) {
         return false;
     }

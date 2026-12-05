@@ -7,6 +7,25 @@ import gui.input;
 import windows;
 
 long gui_window_procedure(long window, uint message, ulong wparam, long lparam) {
+    if (message == WM_HOTKEY && wparam == 1) {
+        gui.hidden = !gui.hidden;
+        if (gui.hidden) {
+            ShowWindow(window, SW_HIDE);
+            gui.mouse_inside = false;
+            gui.mouse_down = false;
+            gui.active = -1;
+            gui.focus = -1;
+        } else {
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        return 0;
+    }
+    if (message == WM_NCHITTEST && (gui.window_flags & GUI_WINDOW_TOPMOST) != 0 && !gui.click_through) {
+        POINT position = {(int)(short)lparam, (int)(short)(lparam >> 16)};
+        if (ScreenToClient(window, position) != 0 && gui_overlay_drag_hit(position.x / gui.scale, position.y / gui.scale)) {
+            return HTCAPTION;
+        }
+    }
     if (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
         gui.mouse_x = (double)(short)lparam / gui.scale;
         gui.mouse_y = (double)(short)(lparam >> 16) / gui.scale;
@@ -29,6 +48,7 @@ long gui_window_procedure(long window, uint message, ulong wparam, long lparam) 
         return 0;
     }
     if (message == WM_LBUTTONDOWN) {
+        gui.shift_key = (wparam & 4) != 0;
         gui.mouse_down = true;
         gui.pressed = true;
         if (window != 0) {
@@ -49,7 +69,11 @@ long gui_window_procedure(long window, uint message, ulong wparam, long lparam) 
         return 0;
     }
     if (message == WM_KEYDOWN) {
-        gui_push_event(-(int)wparam);
+        int key = (int)wparam;
+        gui_note_key(key);
+        if (!gui_edit_command(key, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0)) {
+            gui_push_event(-key);
+        }
         return 0;
     }
     if (message == WM_SETCURSOR && (lparam & 0xFFFF) == HTCLIENT) {
@@ -64,7 +88,9 @@ long gui_window_procedure(long window, uint message, ulong wparam, long lparam) 
     if (message == WM_PAINT) {
         PAINTSTRUCT paint;
         long dc = BeginPaint(window, paint);
-        BitBlt(dc, 0, 0, gui.buffer_width, gui.buffer_height, gui.memory_dc, 0, 0, SRCCOPY);
+        if (!gui.transparent) {
+            BitBlt(dc, 0, 0, gui.buffer_width, gui.buffer_height, gui.memory_dc, 0, 0, SRCCOPY);
+        }
         EndPaint(window, paint);
         return 0;
     }

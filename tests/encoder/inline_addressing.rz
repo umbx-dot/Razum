@@ -1,0 +1,87 @@
+int main() {
+    asm {
+        push r12
+        mov eax, 5
+        mov r12d, 3
+        lea r8, [rax * 4 + 7]
+        cmp r8, 27
+        jne .bad
+        lea r9, [7 + 4 * rax]
+        cmp r8, r9
+        jne .bad
+        lea rdx, [nosplit rax * 2]
+        cmp rdx, 10
+        jne .bad
+        lea r9, [nosplit rsp * 1]
+        cmp r9, rsp
+        jne .bad
+        lea r9, [nosplit r12 * 1]
+        cmp r9, r12
+        jne .bad
+        lea r11, [rax * 3 - 1]
+        cmp r11, 14
+        jne .bad
+        lea r8, [r12 * 8 - 7]
+        cmp r8, 17
+        jne .bad
+        lea rcx, [abs -2147483648]
+        cmp rcx, -2147483648
+        jne .bad
+        lea r8, [rsp + rdx]
+        lea r9, [rdx + rsp]
+        cmp r8, r9
+        jne .bad
+        lea r8, [4 * rax + rdx]
+        cmp r8, 30
+        jne .bad
+        lea r8, [byte rax]
+        cmp r8, 5
+        jne .bad
+        lea r9, [dword rax]
+        cmp r8, r9
+        jne .bad
+        lea r11, [byte r12 + 127]
+        cmp r11, 130
+        jne .bad
+        lea r10, [byte r12 - 128]
+        cmp r10, -125
+        jne .bad
+        lea r8, [dword nosplit rax * 2]
+        cmp r8, 10
+        jne .bad
+        lea r8, [dword rdx + rax * 4]
+        cmp r8, 30
+        jne .bad
+        lea rcx, [dword rel .done]
+        lea r11, [rel .done]
+        cmp r11, rcx
+        jne .bad
+        mov r10, 0x100000005
+        lea r8, [r10d + r12d * 4 + 8]
+        cmp r8, 25
+        jne .bad
+        lea r8, [r12d * 4 + 8]
+        cmp r8, 20
+        jne .bad
+        lea r8, [r10d + 0xffffffff]
+        cmp r8, 4
+        jne .bad
+        lea r8, [dword r10d]
+        cmp r8, 5
+        jne .bad
+        lea r8, [r10d + 0x80000000]
+        mov r9d, 0x80000005
+        cmp r8, r9
+        jne .bad
+        mov eax, 58
+        jmp .done
+        mov ax, [r12d]
+        lock add word [esp], 1
+        movdqu xmm0, [eax]
+        vmovdqu ymm0, [eax]
+    .bad:
+        mov eax, 1
+    .done:
+        pop r12
+    }
+}

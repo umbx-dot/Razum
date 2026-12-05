@@ -1,0 +1,31 @@
+import linux;
+
+int gui_font_read(string path, byte **result) {
+    long file = system_call(SYS_OPEN, (long)path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0, 0);
+    if (file < 0) {
+        return 0;
+    }
+    long size = system_call(SYS_LSEEK, file, 0, SEEK_END, 0);
+    byte *bytes = null;
+    if (size >= 12 && size <= 16777216 && system_call(SYS_LSEEK, file, 0, SEEK_SET, 0) == 0) {
+        bytes = new byte[size];
+    }
+    long used = 0;
+    while (bytes != null && used < size) {
+        long count = system_call(SYS_READ, file, (long)&bytes[used], size - used, 0);
+        if (count == EINTR) {
+            continue;
+        }
+        if (count <= 0) {
+            break;
+        }
+        used += count;
+    }
+    system_call(SYS_CLOSE, file, 0, 0, 0);
+    if (bytes == null || used != size) {
+        free(bytes);
+        return 0;
+    }
+    *result = bytes;
+    return (int)size;
+}

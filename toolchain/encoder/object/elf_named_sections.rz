@@ -1,0 +1,40 @@
+import object.elf_section;
+import object.elf_symbol;
+
+int elf64_named_section_names(EncoderLayout *layout, byte names[]) {
+    int total = 0;
+    for (int index = 0; index < layout.named_count; index++) {
+        EncoderObjectSection section = layout.named_sections[index];
+        if (section.name < 0 || section.name_length <= 0 || section.name_length > names.length - section.name ||
+            section.name_length > (2147483640 - total) / 2) {
+            return -1;
+        }
+        total += 7 + 2 * section.name_length;
+    }
+    return total;
+}
+
+void elf64_named_sections(byte image[], EncoderLayout *layout, byte names[], int table, int first_section,
+                          int symbol_table, int first_named_symbol, int strings, int name) {
+    for (int index = 0; index < layout.named_count; index++) {
+        EncoderObjectSection section = layout.named_sections[index];
+        int section_number = first_section + 2 * index;
+        int header = table + 64 * section_number;
+        elf64_object_section(image, header, name, 1, (int)section.flags, section.offset, section.size, 0, 0, section.alignment, 0);
+        for (int offset = 0; offset < section.name_length; offset++) {
+            image[strings + name + offset] = names[section.name + offset];
+        }
+        name += section.name_length + 1;
+        elf64_object_section(image, header + 64, name, 4, 0x40, section.reloc_offset, section.reloc_size, 5, section_number, 8, 24);
+        string prefix = ".rela";
+        for (int offset = 0; offset < 5; offset++) {
+            image[strings + name + offset] = (byte)prefix[offset];
+        }
+        name += 5;
+        for (int offset = 0; offset < section.name_length; offset++) {
+            image[strings + name + offset] = names[section.name + offset];
+        }
+        name += section.name_length + 1;
+        elf64_object_symbol(image, symbol_table + (first_named_symbol + index) * 24, 0, 3, 0, section_number, 0, 0);
+    }
+}

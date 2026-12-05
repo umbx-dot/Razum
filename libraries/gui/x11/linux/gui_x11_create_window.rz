@@ -1,0 +1,23 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_create_window() {
+    int y = gui_desktop.x_window_y;
+    int x = gui_desktop.x_window_x;
+    int height = gui.height + gui.bar_height;
+    uint origin = (uint)((x & 65535) | ((y & 65535) << 16));
+    uint size = (uint)(gui.width | (height << 16));
+    const uint EVENTS = 0x22807D;
+    if (!gui.transparent) {
+        uint request[10] = {0x000A0001, gui_desktop.x_window, gui_desktop.x_root, origin,
+                            size, 0x00010000, 0, 0x802, 0, EVENTS};
+        return gui_send((long)&request[0], 40);
+    }
+    uint visual = gui_desktop.x_argb_visual;
+    uint colormap = gui_desktop.x_resource | 3;
+    uint make_colormap[4] = {0x0004004E, colormap, gui_desktop.x_root, visual};
+    uint request[12] = {0x000C2001, gui_desktop.x_window, gui_desktop.x_root, origin,
+                        size, 0x00010000, visual, 0x280A, 0, 0, EVENTS, colormap};
+    gui_desktop.x_depth = 32;
+    return gui_send((long)&make_colormap[0], 16) && gui_send((long)&request[0], 48);
+}

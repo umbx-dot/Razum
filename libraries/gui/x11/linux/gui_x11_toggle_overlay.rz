@@ -1,0 +1,11 @@
+import gui.state;
+import gui.wire;
+
+void gui_x11_toggle_overlay() {
+    gui.hidden = !gui.hidden;
+    uint words[2] = {(uint)((gui.hidden ? 10 : 8) | (2 << 16)), gui_desktop.x_window};
+    gui_send((long)&words[0], 8);
+    if (!gui.hidden) {
+        gui_x11_raise();
+    }
+}

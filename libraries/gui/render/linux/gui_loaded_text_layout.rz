@@ -1,0 +1,49 @@
+import gui.state;
+import gui.font;
+
+double gui_loaded_text_layout(int role, int start, int length, double max_width, int x, int y, uint color, bool draw) {
+    double widest = 0;
+    double position = 0;
+    int row = 0;
+    int line_height = (int)gui.line_heights[role];
+    int baseline = gui_font_baselines[role];
+    for (int index = 0; index < length; index++) {
+        int codepoint = gui.text[start + index];
+        if (codepoint >= 0xD800 && codepoint <= 0xDBFF && index + 1 < length) {
+            int trail = gui.text[start + index + 1];
+            if (trail >= 0xDC00 && trail <= 0xDFFF) {
+                codepoint = ((codepoint - 0xD800) << 10) + trail - 0xDC00 + 0x10000;
+                index++;
+            }
+        }
+        if (codepoint == 13) {
+            continue;
+        }
+        if (codepoint == 10) {
+            widest = widest > position ? widest : position;
+            position = 0;
+            row++;
+            continue;
+        }
+        GuiFontGlyph *glyph = gui_font_cached_glyph(role, codepoint == 9 ? 32 : codepoint);
+        double advance = glyph.advance * (codepoint == 9 ? 4 : 1);
+        if (max_width > 0 && position != 0 && position + advance > max_width) {
+            widest = widest > position ? widest : position;
+            position = 0;
+            row++;
+            if (codepoint == 32 || codepoint == 9) {
+                continue;
+            }
+        }
+        if (draw && codepoint != 9) {
+            if (glyph.width < 0) {
+                gui_glyph(x + (int)(position + 0.5), y + row * line_height + 1, (ushort)63, role, color);
+            } else {
+                gui_draw_font_glyph(glyph, x + (int)(position + 0.5), y + row * line_height + baseline, color);
+            }
+        }
+        position += advance;
+    }
+    gui.measured_height = (row + 1) * line_height;
+    return widest > position ? widest : position;
+}

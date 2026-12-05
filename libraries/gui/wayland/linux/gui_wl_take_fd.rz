@@ -1,0 +1,13 @@
+import gui.state;
+
+long gui_wl_take_fd() {
+    if (gui_desktop.fd_count == 0) {
+        return -1;
+    }
+    long fd = gui_desktop.fds[0];
+    for (int i = 1; i < gui_desktop.fd_count; i++) {
+        gui_desktop.fds[i - 1] = gui_desktop.fds[i];
+    }
+    gui_desktop.fd_count--;
+    return fd;
+}

@@ -1,0 +1,28 @@
+import gui.state;
+import linux;
+import time;
+
+void gui_wl_clipboard_paste() {
+    if (gui_desktop.wl_paste_fd_plus_one > 0 || gui_desktop.wl_selection_mime == 0) {
+        return;
+    }
+    int fds[2];
+    if (system_call(SYS_PIPE2, (long)&fds[0], O_CLOEXEC, 0, 0) < 0) {
+        return;
+    }
+    uint words[12];
+    words[0] = gui_desktop.wl_selection_offer;
+    string type = gui_desktop.wl_selection_mime == 2 ? "text/plain;charset=utf-8" : "text/plain";
+    int at = gui_wl_put_text((byte *)&words[0], 8, type);
+    words[1] = (uint)((at << 16) | 1);
+    bool began = system_call(SYS_FCNTL, fds[0], 4, O_NONBLOCK, 0) >= 0 &&
+                 gui_wl_send_rights((long)&words[0], at, fds[1]);
+    system_call(SYS_CLOSE, fds[1], 0, 0, 0);
+    if (!began) {
+        system_call(SYS_CLOSE, fds[0], 0, 0, 0);
+        return;
+    }
+    gui.paste_length = 0;
+    gui_desktop.wl_paste_fd_plus_one = fds[0] + 1;
+    gui_desktop.wl_paste_until = time_monotonic_ns() + 2000000000;
+}

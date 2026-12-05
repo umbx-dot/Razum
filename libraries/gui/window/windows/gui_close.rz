@@ -17,6 +17,7 @@ void gui_close() {
     if (gui.dib != 0) {
         DeleteObject(gui.dib);
     }
+    gui_release_font();
     for (int i = 0; i < gui.fonts.length; i++) {
         if (gui.fonts[i] != 0) {
             GdipDeleteFont(gui.fonts[i]);

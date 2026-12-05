@@ -1,0 +1,7 @@
+import gui.state;
+
+void gui_clear_keys() {
+    for (int index = 0; index < gui.key_bits.length; index++) {
+        gui.key_bits[index] = 0;
+    }
+}

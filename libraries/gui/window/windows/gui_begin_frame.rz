@@ -23,6 +23,7 @@ void gui_begin_frame() {
     gui.text_used = 0;
     gui.next_id = 0;
     gui.animating = false;
+    gui.wake_delay = 0;
     gui.focus_claimed = false;
     gui.cursor = IDC_ARROW;
     gui_step_theme();

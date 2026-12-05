@@ -4,7 +4,7 @@ import linux;
 bool gui_wl_buffers() {
     gui_wl_drop_buffers();
     int width = gui.buffer_width;
-    int height = gui.buffer_height + GUI_TITLE_HEIGHT;
+    int height = gui.buffer_height + gui.bar_height;
     int pixels = width * height * 4;
     int size = pixels * 2;
     long fd = system_call(SYS_MEMFD_CREATE, (long)"razum-gui", MFD_CLOEXEC, 0, 0);
@@ -31,7 +31,7 @@ bool gui_wl_buffers() {
         uint id = gui_desktop.wl_next;
         gui_desktop.wl_next++;
         gui_desktop.wl_buffers[i].id = id;
-        uint buffer[8] = {0, 0, id, (uint)(i * pixels), (uint)width, (uint)height, (uint)(width * 4), 1};
+        uint buffer[8] = {0, 0, id, (uint)(i * pixels), (uint)width, (uint)height, (uint)(width * 4), (uint)(gui_desktop.wl_argb ? 0 : 1)};
         good = gui_wl_request(pool, 0, buffer);
     }
     uint destroy[2];

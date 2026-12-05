@@ -9,12 +9,22 @@ export HOME="$folder/home"
 mkdir "$HOME"
 cd "$folder"
 
+payload=$(awk '/^__RAZUM_PAYLOAD__$/ { print NR + 1; exit }' "$installer")
+tail -n +"$payload" "$installer" | tar -tzf - > "$folder/payload"
+if grep -Eq '(^|/)nasm([.-]|$)' "$folder/payload"; then
+    echo "FAIL installer contains NASM"
+    exit 1
+fi
+
 prefix='relative $prefix'
 bash "$installer" --quiet --no-vscode --prefix "$prefix"
 cmp "$root/LICENSE" "$folder/$prefix/share/razum/LICENSE.txt"
 cmp "$root/docs/linux-gui-notices.md" "$folder/$prefix/share/razum/linux-gui-NOTICES.txt"
 "$folder/$prefix/bin/rzc" --help > /dev/null
 "$folder/$prefix/bin/rz" --help > /dev/null
+env -i HOME="$HOME" PATH="$folder/$prefix/bin" RZ_NASM=/missing \
+    "$folder/$prefix/bin/rzc" "$root/examples/hello.rz" -o "$folder/hello"
+[ "$("$folder/hello")" = "Hello from razum!" ]
 cmp "$root/rz/vendor/tomlc17/LICENSE" "$folder/$prefix/share/razum/tomlc17-LICENSE.txt"
 source "$HOME/.profile"
 [ "$(command -v rzc)" = "$folder/$prefix/bin/rzc" ]

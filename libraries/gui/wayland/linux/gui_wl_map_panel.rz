@@ -1,0 +1,26 @@
+import gui.state;
+
+bool gui_wl_map_panel(int width, int height) {
+    if (width <= 0 || height <= 0) {
+        return false;
+    }
+    gui_desktop.wl_overlay_width = width;
+    gui_desktop.wl_overlay_height = height;
+    bool canvas = (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0;
+    if (canvas) {
+        if (width > GUI_MAX_EDGE || height > GUI_MAX_EDGE) {
+            return false;
+        }
+        gui.width = width;
+        gui.height = height;
+        gui_wl_panel_position(0, 0);
+    } else {
+        gui_wl_panel_position(gui_desktop.wl_overlay_placed ? gui_desktop.wl_overlay_x : width - gui.width - 16,
+                              gui_desktop.wl_overlay_placed ? gui_desktop.wl_overlay_y : 16);
+    }
+    gui_desktop.wl_overlay_placed = true;
+    uint destination[4] = {0, 0, (uint)width, (uint)height};
+    uint attach[5] = {0, 0, gui_desktop.wl_overlay_blank, 0, 0};
+    return gui_wl_request(gui_desktop.wl_overlay_viewport, 2, destination) &&
+           gui_wl_request(gui_desktop.wl_surface, 1, attach) && gui_wl_commit_panel(true);
+}

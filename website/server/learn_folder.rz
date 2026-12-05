@@ -1,24 +1,28 @@
 import text;
 import filesystem;
-import windows;
 
-bool learn_folder(char folder[], string name, string relative, string checkout) {
-    ushort wide[1024];
-    uint count = GetModuleFileNameW(0, wide, (uint)wide.length);
-    if (count > 0 && count < wide.length && from_utf16(folder, wide) >= 0) {
-        long slash = find_last_char(folder, "\\");
+bool learn_folder(char folder[], string program, string name, string relative, string checkout) {
+    char base[1024];
+    char joined[1024];
+    if (full_path(base, program) > 0) {
+        long slash = find_last_char(base, "/");
+        long backslash = find_last_char(base, "\\");
+        if (backslash > slash) {
+            slash = backslash;
+        }
         if (slash >= 0) {
-            folder[slash + 1] = "\0";
-            if (slash + 1 + length(name) < folder.length) {
+            base[slash + 1] = "\0";
+            if (length(base) + length(name) < folder.length) {
+                copy(folder, base);
                 concat(folder, name);
                 if (is_directory(folder)) {
                     return true;
                 }
             }
-            folder[slash + 1] = "\0";
-            if (length(relative) > 0 && slash + 1 + length(relative) < folder.length) {
-                concat(folder, relative);
-                if (full_path(folder, folder) > 0 && is_directory(folder)) {
+            if (length(relative) > 0 && length(base) + length(relative) < folder.length) {
+                copy(joined, base);
+                concat(joined, relative);
+                if (full_path(folder, joined) > 0 && is_directory(folder)) {
                     return true;
                 }
             }

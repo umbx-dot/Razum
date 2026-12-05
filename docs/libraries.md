@@ -2,9 +2,40 @@
 
 Add an `import` for the library you want to use. The compiler ships with these libraries and links only the code and data your executable needs. Most libraries work on both Windows and Linux. Use [windows](#windows) or [winsock](#winsock) for Windows APIs and [linux](#linux) for Linux kernel APIs.
 
-Built in: [stdio](#stdio) · [array](#array) · [text](#text) · [json](#json) · [time](#time) · [math](#math) · [filesystem](#filesystem) · [windows](#windows) · [winsock](#winsock) · [linux](#linux) · [gui](#gui) · [threads](#threads) · [net](#net) · [http](#http) · [crypt](#crypt) · [process](#process) · [program](#program).
+Built in: [stdio](#stdio) · [array](#array) · [text](#text) · [json](#json) · [time](#time) · [math](#math) · [filesystem](#filesystem) · [archive](#archive) · [windows](#windows) · [winsock](#winsock) · [linux](#linux) · [gui](#gui) · [threads](#threads) · [net](#net) · [http](#http) · [crypt](#crypt) · [process](#process) · [program](#program).
 
 `import math;` makes all of `math` available. `import math.real;` brings in only the floating-point part. Imported functions share the same namespace as your own functions. If names clash, `rzc` reports both declarations.
+
+## archive
+
+Use `import archive;` in a standalone Razum program. Create ZIP, TAR, TAR.GZ and 7z archives from explicit files. List or extract entries from those formats and ordinary RAR4 and RAR5 archives. Use the GZIP functions for a compressed file without an archive directory.
+
+| Function | Result |
+|---|---|
+| `int archive_pack(string destination, int format, ArchiveFile files[])` | Create an archive from the `source` path and `name` of each file. Use `ARCHIVE_ZIP`, `ARCHIVE_TAR`, `ARCHIVE_TAR_GZIP` or `ARCHIVE_7Z`. |
+| `int archive_list(string source, ArchiveEntry entries[])` | Return the number of entries written, or a negative status. Each entry has `name`, `size` in bytes (`-1` if unknown), and `kind` (`ARCHIVE_FILE`, `ARCHIVE_DIRECTORY`, or `ARCHIVE_OTHER`). |
+| `int archive_extract_file(string source, string name, string destination, long limit)` | Extract the first regular file with that exact entry name to the path you supply. `limit` is the maximum number of output bytes. |
+| `int gzip_compress(string source, string destination)` | Compress a file to a standalone `.gz`. |
+| `int gzip_decompress(string source, string destination, long limit)` | Decompress a `.gz` with a maximum output size. |
+
+```c
+import archive;
+
+int main() {
+    ArchiveFile files[1];
+    files[0].source = "report.txt";
+    files[0].name = "reports/report.txt";
+    int result = archive_pack("backup.zip", ARCHIVE_ZIP, files);
+    if (result != ARCHIVE_OK) { return 1; }
+    return archive_extract_file("backup.zip", "reports/report.txt", "restored.txt", 1048576) == ARCHIVE_OK ? 0 : 2;
+}
+```
+
+Every write publishes a new file only after success. An existing destination returns `ARCHIVE_EXISTS`. Entry names never determine a destination path automatically. Directory, link and encrypted entries are metadata only. Use forward slashes in archive names. The writer accepts up to 1,024 regular files and about 64 KiB of combined path and name text per call. Listed names fit in 1,024 bytes including the terminator.
+
+Other statuses are `ARCHIVE_INVALID` for invalid arguments, `ARCHIVE_IO` for file or output errors, `ARCHIVE_FORMAT` for unreadable or malformed archives, `ARCHIVE_LIMIT` for exceeded capacity, `ARCHIVE_MISSING` for an absent entry, `ARCHIVE_BACKEND` for an unavailable backend and `ARCHIVE_UNSUPPORTED` for unsupported operations or entries.
+
+Programs embed a small native helper only when they use the archive API. It uses the system `archiveint.dll` on supported Windows builds and `libarchive.so.13` on Linux. The generated program needs no command-line archiver. RAR writing, encrypted and split archives are outside this API. GZIP decoding follows libarchive's trailer behavior, which checks stream structure and truncation and leaves CRC and size trailer validation to higher layers. [Supported libarchive formats](https://github.com/libarchive/libarchive#supported-formats) · [GZIP decoder source](https://github.com/libarchive/libarchive/blob/v3.8.1/libarchive/archive_read_support_filter_gzip.c#L378-L408)
 
 ## stdio
 
@@ -67,7 +98,9 @@ Output is buffered in 64 KiB. It is sent when the buffer fills, when the program
 | `int read_int()`, `long read_long()` | one line as an integer: leading spaces, an optional sign, digits; 0 if there is no number or input ended |
 | `double read_double()` | one line as a floating number (`1.5`, `-2e3`, `.5`); 0.0 likewise |
 
-Each call reads one whole line of up to 255 characters (`read_input`: up to the array's size); the rest of a longer line is skipped.
+The numeric readers store up to 255 bytes from a line. `read_input` stores up to the array capacity minus one byte and writes a trailing NUL. Both discard the rest of a longer line. A zero-capacity buffer returns `false` without reading from the stream.
+
+`read_int`, `read_long`, `read_double`, `write_long`, `write_double` and `write_char` have checked scalar interfaces. The runtime assembly stays inside the library's unsafe blocks. [Checked functions](language.md#checked-functions-and-unsafe-blocks)
 
 ### Errors and console
 
@@ -137,7 +170,7 @@ Invalid sequences become U+FFFD (`�`) when converting.
 | `bool equals(string left, string right)` | the texts are the same |
 | `int compare_ignore_case(...)`, `bool equals_ignore_case(...)` | the same, ignoring ASCII letter case |
 | `long find(string text, string part)` | index of the first `part` in `text`, or -1 |
-| `long find_char(string text, char wanted)` / `find_last_char` | byte index of the first / last `wanted`, or `-1`. `find_char` stops at the first match or the terminating zero. |
+| `long find_char(string text, char wanted)` / `long find_last_char(string text, char wanted)` | byte index of the first / last `wanted`, or `-1`. `find_char` stops at the first match or the terminating zero. |
 | `bool contains(string text, string part)` | `find(...) >= 0` |
 | `bool starts_with(string text, string prefix)` / `ends_with(string text, string suffix)` | checks the start or end of the byte string |
 | `long copy(char target[], string source)` | copies `source` into `target` and returns the number of bytes copied |
@@ -148,7 +181,7 @@ Invalid sequences become U+FFFD (`�`) when converting.
 | `long split_part(char target[], string text, char separator, long index)` | copies part `index` (from 0) of `text` split at `separator`, as in CSV fields; -1 if there is no such part |
 | `void to_upper(char text[])` / `to_lower(char text[])` | changes ASCII letters in place |
 | `void reverse(char text[])` | reverses the text in place |
-| `long int_to_text(char target[], long value)` / `ulong_to_text` / `hex_to_text` / `double_to_text` | writes a number as text; returns its length |
+| `long int_to_text(char target[], long value)` / `long ulong_to_text(char target[], ulong value)` / `long hex_to_text(char target[], ulong value)` / `long double_to_text(char target[], double value)` | writes a number as text; returns its length |
 | `long parse_int(string text)` / `double parse_double(string text)` | the number at the start of `text` after spaces; 0 if there is none |
 | `bool is_digit(char)`, `is_letter(char)`, `is_space(char)` | ASCII character tests |
 | `char upper_char(char)`, `lower_char(char)` | one character in the other case |
@@ -161,10 +194,13 @@ Functions that write into a `char` array never go past its end: they cut the tex
 
 ### math.integer
 
+The integer math functions have checked interfaces and can be called from a checked function without an unsafe block.
+
 | Function | Result |
 |---|---|
 | `long abs(long value)`, `long sign(long value)` | value without sign; -1, 0 or 1 |
-| `long min(long a, long b)`, `long max(long a, long b)`, `long clamp(long value, long low, long high)` | |
+| `long min(long a, long b)`, `long max(long a, long b)` | Return the smaller or larger argument, respectively. |
+| `long clamp(long value, long low, long high)` | Restrict `value` to the inclusive interval from `low` to `high`. Pass `low <= high`. |
 | `long power(long base, long exponent)` | `base` to the power `exponent` (≥ 0), wrapping on overflow |
 | `long gcd(long a, long b)`, `long lcm(long a, long b)` | greatest common divisor, least common multiple |
 | `bool is_prime(long value)` | trial division |
@@ -175,11 +211,18 @@ They take `long`, so any integer except `ulong` can be passed; store the result 
 
 | Function | Result |
 |---|---|
-| `sqrt`, `fabs`, `fmin`, `fmax`, `hypot(x, y)` | square root (`sqrtsd`), absolute value, smaller, larger, `sqrt(x*x + y*y)` |
-| `floor`, `ceil`, `trunc`, `round` | down, up, toward zero, to nearest with halves away from zero (`round(2.5)` is 3.0); exact for every `double` |
-| `fmod(value, divisor)` | remainder with the sign of `value` |
-| `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)` | in radians |
-| `exp`, `exp2`, `log`, `log2`, `log10`, `pow(base, exponent)` | `pow` of a negative base needs a whole exponent, else NaN |
+| `double sqrt(double value)`, `double fabs(double value)` | Square root and absolute value. |
+| `double fmin(double a, double b)`, `double fmax(double a, double b)` | Return the smaller or larger value, respectively. |
+| `double hypot(double x, double y)` | Return the length of the vector `(x, y)`. |
+| `double floor(double value)`, `double ceil(double value)` | Round toward negative or positive infinity, respectively. |
+| `double trunc(double value)`, `double round(double value)` | Round toward zero, or to the nearest integer with halves away from zero, respectively. |
+| `double fmod(double value, double divisor)` | Remainder with the sign of `value`. |
+| `double sin(double value)`, `double cos(double value)`, `double tan(double value)` | Sine, cosine, and tangent of an angle in radians. |
+| `double asin(double value)`, `double acos(double value)`, `double atan(double value)` | Inverse trigonometric functions. Results are in radians. |
+| `double atan2(double y, double x)` | Angle of `(x, y)` in radians, with signs selecting the quadrant. |
+| `double exp(double value)`, `double exp2(double value)` | Return `e` or 2 raised to `value`, respectively. |
+| `double log(double value)`, `double log2(double value)`, `double log10(double value)` | Logarithm in base `e`, 2, or 10, respectively. |
+| `double pow(double base, double exponent)` | Raise `base` to `exponent`. A negative base with a fractional exponent returns NaN. |
 | `PI`, `TAU`, `E` | global `double` constants |
 
 The trigonometric, logarithm and exponent functions use the x87 floating-point unit (`fsin`, `fyl2x`, `f2xm1`, ...): about 15 correct digits; `sin`, `cos` and `tan` need `|x| < 2^63`.
@@ -480,14 +523,14 @@ int main() {
 
 [examples/gui_demo.rz](../examples/gui_demo.rz) is a complete two-panel window.
 
-The same widget and layout calls work on Windows and Linux. On Linux, the library tries Wayland first using `xdg-shell` and presents a double-buffered software surface through `wl_shm`. When no Wayland display opens, it tries a local X11 socket using `DISPLAY` and `XAUTHORITY`. X11 window decorations come from the window manager. The Wayland client draws a title bar and asks the compositor to move or resize the window. [Desktop compatibility](platforms.md#linux-desktop-sessions)
+The same widget and layout calls work on Windows and Linux. On Linux, the library tries Wayland first using `xdg-shell` and presents a double-buffered software surface through `wl_shm`. The Wayland client draws a title bar with minimize, maximize or restore, and close buttons, hover feedback, and double-click maximize; it asks the compositor to move or resize the window. When no Wayland display opens, it tries a local X11 socket using `DISPLAY` and `XAUTHORITY`. On X11, `GUI_TITLEBAR_CLIENT` removes the window manager decorations and draws the same bar; otherwise decorations come from the window manager. [Desktop compatibility](platforms.md#linux-desktop-sessions)
 
 How it looks and behaves:
 
-- Both platforms draw into an offscreen buffer. Windows uses anti-aliased GDI+ and ClearType with Segoe UI. Linux draws the same commands in software with an embedded Latin-1 bitmap font and uses a replacement glyph for other characters.
+- Both platforms draw into an offscreen buffer with antialiased shapes. The default fonts are Segoe UI on Windows and a bundled bitmap font on Linux. Call `gui_set_font` to select a local TrueType font.
 - Rounded corners, soft panel shadows, hover and press states, and eased motion: buttons, switches, checkboxes, sliders, progress bars and focus rings move between states instead of jumping. A theme change fades over a quarter of a second.
 - Both platforms expose light and dark themes. Windows starts with the system app mode and scales for each monitor. Linux starts with the light theme and uses one pixel per layout unit, so the compositor may scale the surface on high-DPI displays.
-- Text buffers are UTF-8. Linux uses the compositor keyboard map on Wayland and the server key map on X11. Basic keys, modifiers, and Wayland layout groups are supported. Input method composition, key repeat on Wayland, and full Unicode font rendering remain open.
+- Text fields use UTF-8. Wayland and X11 read the desktop keyboard map. Text selection, clipboard shortcuts and held-key repetition are available. [Editing text](gui.md#editing-text)
 - Idle frames wait for input or a text caret blink. Windows animations follow the display refresh, and Linux animations are scheduled at roughly 60 frames per second when there is no input.
 
 ### Window and frame
@@ -495,12 +538,27 @@ How it looks and behaves:
 | Function | Does |
 |---|---|
 | `bool gui_open(string title, int width, int height)` | Opens a window with a client area of `width` × `height` units; `false` if the display or renderer cannot be opened |
+| `bool gui_open_ex(string title, int width, int height, GuiWindowOptions options)` | Opens a window with the requested title-bar mode and window flags; `false` if the backend cannot honor them |
+| `bool gui_open_overlay(string title, int width, int height, int key, uint modifiers)` | Opens an always-on-top overlay window and grabs the `key` + `modifiers` global hotkey that hides and shows it; `key` 0 disables the hotkey |
+| `bool gui_open_overlay_ex(string title, int width, int height, int key, uint modifiers, uint flags)` | The same with window flags, including transparency and click-through. `GUI_WINDOW_SCREEN_CANVAS` sizes a transparent overlay to an output |
+| `int gui_titlebar_height()` | Height of the library-drawn title bar: 28 on Wayland and on the X11 client bar, 0 with the system title bar or with `GUI_TITLEBAR_NONE` |
+| `void gui_wake_after(int milliseconds)` | Schedules a frame within the given time for polling, playback or other timed work. Input can start a frame sooner |
 | `bool gui_frame()` | Draws the previous frame, waits for input or the next animation step, and starts a new frame; `false` once the user closes the window |
 | `void gui_close()` | Destroys the window and frees everything; `gui_open` may be called again |
 | `void gui_set_dark(bool dark)` | Switches the theme (with a fade once frames run); `gui.dark` holds the current choice |
 | `void gui_set_accent(uint color)` | Sets the accent colour, as `0xAARRGGBB` (default `0xFF6366F1`) |
 | `bool gui_open_offscreen(int width, int height)` | The same without a window, for tests and image rendering; `gui_frame` then never waits |
 | `uint gui_pixel(int x, int y)` | A pixel of the last drawn frame, as `0xAARRGGBB`; `0` outside the buffer |
+
+`GuiWindowOptions` holds `flags`, `titlebar` and `background`. The available title bars are `GUI_TITLEBAR_SYSTEM`, `GUI_TITLEBAR_CLIENT` and `GUI_TITLEBAR_NONE`. The client title bar is supported on Wayland and X11. `gui_open_ex` returns `false` for unsupported flag combinations. [Window and overlay compatibility](gui.md#windows-and-overlays)
+
+| Function | Does |
+|---|---|
+| `void gui_set_overlay_drag_rect(double x, double y, double width, double height)` | Sets the area that moves an overlay. A zero width disables the default drag area |
+| `bool gui_set_overlay_input_regions(GuiInputRect rects[], int count)` | Sets the effective pointer area on Wayland and X11 overlays. Each rectangle has `x`, `y`, `width` and `height` in client units. A count of zero creates an empty input area |
+| `int gui_content_width()`, `int gui_content_height()` | Client size in logical units at the current display scale |
+| `bool gui_set_font(string path, double body_size)` | Loads a TrueType font from disk and sets the body size between 8 and 48 layout units |
+| `bool gui_image(int x, int y, int width, int height, uint pixels[])` | Draws a native-size image from row-major `0xAARRGGBB` pixels with straight alpha. Keep the pixel array valid until the next `gui_frame` call finishes |
 
 ### Layout
 
@@ -532,12 +590,38 @@ A `width` of `0` (or more than fits) means all the remaining width. After each e
 | `bool gui_switch(string label, bool *value)` | A toggle switch with a sliding knob | `true` when `*value` was toggled |
 | `bool gui_slider(double *value, double minimum, double maximum)` | A track and a draggable knob | `true` while dragging changes `*value` |
 | `bool gui_input(char text[], string placeholder)` | A one-line text field editing the `char` array in place | `true` when the text changed |
+| `bool gui_input_at(char text[], string placeholder, double x, double y, double width, double height)` | The same one-line field at explicit client coordinates | `true` when the text changed |
 | `void gui_progress(double fraction)` | A bar filled to `fraction` (0 to 1), easing to new values | |
 | `void gui_separator()` | A thin line | |
 
-`gui_input` supports typing, Backspace, Delete, Left, Right, Home and End, and clicking to place the caret; Enter or Escape, or a click elsewhere, ends editing. The array's size limits the text.
+`gui_input` and `gui_input_at` share caret movement, selection and clipboard editing. The array’s size limits the text. [Editing text](gui.md#editing-text)
 
 Each element's hover and animation state is kept by its position in the frame (the first element is 0, the next 1, ...), so a program should call the same elements in the same order every frame, adding or removing them only at the end or between frames where a brief animation jump does not matter.
+
+### Keys
+
+`bool gui_key_pressed(int key)` reports a key that went down since the previous frame. A press is reported for one frame, so check it once per `gui_frame`. The constants `GUI_KEY_ESCAPE`, `GUI_KEY_TAB`, `GUI_KEY_ENTER`, `GUI_KEY_SPACE`, `GUI_KEY_BACKSPACE`, `GUI_KEY_DELETE`, `GUI_KEY_HOME`, `GUI_KEY_END`, `GUI_KEY_PAGE_UP`, `GUI_KEY_PAGE_DOWN`, `GUI_KEY_LEFT`, `GUI_KEY_UP`, `GUI_KEY_RIGHT`, `GUI_KEY_DOWN`, `GUI_KEY_F1` through `GUI_KEY_F12`, `GUI_KEY_0` through `GUI_KEY_9` and `GUI_KEY_A` through `GUI_KEY_Z` cover the common keys. A letter reports its uppercase ASCII code, so `GUI_KEY_A` is 65.
+
+Use it for application shortcuts, including hiding or closing the interface, without a built-in behaviour:
+
+```c
+bool visible = true;
+while (gui_frame()) {
+    if (gui_key_pressed(GUI_KEY_F1)) {
+        visible = !visible;
+    }
+    if (visible) {
+        gui_heading("Settings");
+        gui_text("F1 hides this panel.");
+    }
+    if (gui_key_pressed(GUI_KEY_ESCAPE)) {
+        break;
+    }
+}
+gui_close();
+```
+
+The key is reported even while a text field has focus, so check a global shortcut before the field consumes it. Hiding a panel keeps the window; to destroy the window, leave the frame loop and call `gui_close()`. `gui_open_ex` opens it again.
 
 ## threads
 
@@ -1086,6 +1170,15 @@ int main() {
 | `limits.max_memory`, `limits.max_processes` | Memory per process in bytes and processes at once (0: no limit), enforced by a Windows job object, which also ends every process it started when the run ends |
 | `void process_free(ProcessResult result)` | Frees the output |
 | `bool process_getenv(string key, char output[])` | Copy a nonempty environment variable. Clears the output and returns false if the name is missing or the value does not fit. |
+
+Use `ProcessStream` to read incremental child output. A zero-initialized stream can be opened or reopened after closing it. The stream captures standard output and standard error together and supplies EOF on standard input.
+
+| Function | Does |
+|---|---|
+| `bool process_stream_open(ProcessStream stream, string command)` | Starts a child using the same command line rules as `process_run` |
+| `int process_stream_read(ProcessStream stream, byte *bytes, int capacity)` | Reads up to `capacity` bytes without waiting. Returns the byte count, zero when temporarily empty, or `-1` when the pipe closes or fails |
+| `void process_stream_close(ProcessStream stream)` | Closes the pipe and ends the child or its process group or job if it is still running |
+
 
 ## program
 

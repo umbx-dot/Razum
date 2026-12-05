@@ -1,0 +1,5 @@
+import archive.unpack.entry;
+
+int gzip_decompress(string source, string destination, long limit) {
+    return archive_unpack(source, "", destination, limit, true);
+}

@@ -4,6 +4,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 compiler="${1:?usage: package.sh RZC OUTPUT_DIRECTORY}"
 output="${2:?usage: package.sh RZC OUTPUT_DIRECTORY}"
+driver="$(dirname "$compiler")/rz"
+[ -x "$driver" ] || { echo "package.sh: build rz beside rzc first" >&2; exit 1; }
 command -v zip > /dev/null || { echo "package.sh: zip is missing" >&2; exit 1; }
 field() {
     python3 -c "import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$here/package.json" "$1"
@@ -17,9 +19,11 @@ engine="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['engi
 staging="$output/vscode-package"
 rm -rf "$staging"
 mkdir -p "$staging/extension/bin"
-cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.js" "$here/icons" "$here/syntaxes" "$here/snippets" "$staging/extension/"
+cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.js" "$here/project.js" "$here/icons" "$here/syntaxes" "$here/snippets" "$staging/extension/"
 cp "$compiler" "$staging/extension/bin/rzc"
+cp "$driver" "$staging/extension/bin/rz"
 cp "$here/../../LICENSE" "$staging/extension/LICENSE.txt"
+cp "$here/../../rz/vendor/tomlc17/LICENSE" "$staging/extension/tomlc17-LICENSE.txt"
 cp "$here/../../docs/linux-gui-notices.md" "$staging/extension/linux-gui-NOTICES.txt"
 cat > "$staging/[Content_Types].xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>

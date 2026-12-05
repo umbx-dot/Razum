@@ -20,13 +20,20 @@ int main(string args[]) {
         return 1;
     }
     char public_folder[1024];
-    if (!learn_folder(public_folder, "public", "", "website\\public")) {
-        print("Cannot find the website's public folder; run from the repository or keep public\\ next to the program.");
+    string program = "";
+    if (args.length > 0) {
+        program = args[0];
+    }
+    if (!learn_folder(public_folder, program, "public", "", "website/public")) {
+        print("Cannot find the website's public folder; run from the repository or keep public/ next to the program.");
         return 1;
     }
     char docs_folder[1024];
-    bool has_docs = learn_folder(docs_folder, "docs", "..\\docs", "docs");
-    string benchmark_file = "\\..\\KNOWLEDGE.md";
+    bool has_docs = learn_folder(docs_folder, program, "docs", "../docs", "docs");
+    string benchmark_file = "/../KNOWLEDGE.md";
+    if (find_last_char(docs_folder, "\\") >= 0) {
+        benchmark_file = "\\..\\KNOWLEDGE.md";
+    }
     if (has_docs && length(docs_folder) + length(benchmark_file) < learn_benchmark_source.length) {
         copy(learn_benchmark_source, docs_folder);
         concat(learn_benchmark_source, benchmark_file);

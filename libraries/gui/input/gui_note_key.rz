@@ -1,0 +1,8 @@
+import gui.state;
+
+void gui_note_key(int key) {
+    if (key < 0 || key >= 128) {
+        return;
+    }
+    gui.key_bits[key / 32] = gui.key_bits[key / 32] | ((uint)1 << (key % 32));
+}

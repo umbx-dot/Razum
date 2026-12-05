@@ -1,0 +1,24 @@
+int gui_font_crossings(GuiFontOutline *outline, double y) {
+    int count = 0;
+    for (int i = 0; i < outline.count; i++) {
+        GuiFontEdge edge = outline.edges[i];
+        bool ascending = edge.y1 <= y && edge.y2 > y;
+        bool descending = edge.y2 <= y && edge.y1 > y;
+        if (!ascending && !descending) {
+            continue;
+        }
+        if (count == outline.crossings.length) {
+            return -1;
+        }
+        double x = edge.x1 + (edge.x2 - edge.x1) * (y - edge.y1) / (edge.y2 - edge.y1);
+        int j = count;
+        while (j > 0 && outline.crossings[j - 1].x > x) {
+            outline.crossings[j] = outline.crossings[j - 1];
+            j--;
+        }
+        GuiFontCrossing event = {x, ascending ? 1 : -1};
+        outline.crossings[j] = event;
+        count++;
+    }
+    return count;
+}

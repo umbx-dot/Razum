@@ -1,0 +1,5 @@
+import constant_table;
+
+int main() {
+    return table_result();
+}

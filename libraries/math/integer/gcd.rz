@@ -1,4 +1,4 @@
-long gcd(long a, long b) {
+checked long gcd(long a, long b) {
     a = abs(a);
     b = abs(b);
     while (b != 0) {

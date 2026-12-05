@@ -1,0 +1,32 @@
+struct AckControl {
+    string label;
+    string value;
+    int style;
+    double amount;
+}
+
+AckControl ack_combat_left[] = {
+    {"Aimbot", "None", 1, 0}, {"Aim mode", "Mouse", 2, 0}, {"Smoothing", "", 1, 0},
+    {"Smoothness", "5.0", 3, 0.05}, {"Silent aim", "None", 1, 0}, {"Silent mode", "Raycast", 2, 0},
+    {"Hitbox expander", "None", 1, 0}, {"Size", "5.0", 3, 0.05}, {"Desync", "None", 1, 0}
+};
+AckControl ack_combat_right[] = {
+    {"Selection", "Closest cursor", 2, 0}, {"Aim point", "Head", 2, 0},
+    {"Team check", "", 1, 0}, {"Dead check", "", 1, 0}, {"FOV", "#706080", 1, 0},
+    {"Radius", "150", 3, 0.075}, {"Anchor", "Mouse position", 2, 0}, {"Aim tracer", "#706080", 1, 0}
+};
+AckControl ack_movement_left[] = {
+    {"WalkSpeed", "None", 1, 0}, {"Speed", "16", 3, 0.016}, {"JumpPower", "None", 1, 0},
+    {"Power", "50", 3, 0.05}, {"Set tickrate", "", 1, 0}, {"Tickrate", "240", 3, 0.24},
+    {"Noclip", "None", 1, 0}, {"Fly", "None", 1, 0}, {"Fly mode", "CFrame", 2, 0},
+    {"Speed", "50", 3, 0.05}, {"Infinite jump", "None", 1, 0}
+};
+AckControl ack_visuals_left[] = {
+    {"Box", "#FFFFFF", 1, 0}, {"Name", "#FFFFFF", 1, 0}, {"Health bar", "#00FF00", 1, 0},
+    {"Distance", "#FFFFFF", 1, 0}, {"Skeleton", "#FFFFFF", 1, 0}, {"Tracers", "#FFFFFF", 1, 0},
+    {"Chams", "#B399CC", 1, 0}, {"Radar", "", 1, 0}
+};
+AckControl ack_visuals_right[] = {
+    {"Team check", "", 1, 0}, {"Dead check", "", 1, 0}, {"Visibility colors", "", 1, 0},
+    {"Maximum distance", "1000", 3, 0.5}
+};

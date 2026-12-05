@@ -1,0 +1,47 @@
+import bytes.write_le;
+import pe.copy_import_name;
+import pe.import_layout;
+import pe.import_records;
+
+bool pe64_write_imports(byte image[], EncoderPeLibrary libraries[], EncoderPeImport imports[], byte names[],
+                        PeImportLayout *layout) {
+    int start = layout.start;
+    int rva = layout.rva;
+    int cursor = layout.strings;
+    int slot_count = (layout.lookup - layout.iat) / 8;
+    int first_slot = 0;
+    for (int index = 0; index < libraries.length; index++) {
+        EncoderPeLibrary library = libraries[index];
+        if (library.first_slot != first_slot || library.count <= 0 || library.count >= slot_count - first_slot) {
+            return false;
+        }
+        int descriptor = start + 20 * index;
+        encoder_write_le(image, descriptor, (uint)(rva + layout.lookup - start + 8 * first_slot), 4);
+        encoder_write_le(image, descriptor + 12, (uint)(rva + cursor - start), 4);
+        encoder_write_le(image, descriptor + 16, (uint)(rva + layout.iat - start + 8 * first_slot), 4);
+        cursor = pe64_copy_import_name(image, cursor, names, library.name, layout.end);
+        if (cursor < 0) {
+            return false;
+        }
+        first_slot += library.count + 1;
+    }
+    if (first_slot != slot_count) {
+        return false;
+    }
+    for (int index = 0; index < imports.length; index++) {
+        EncoderPeImport entry = imports[index];
+        if (entry.slot < 0 || entry.slot >= slot_count) {
+            return false;
+        }
+        cursor = (cursor + 1) & -2;
+        uint target = (uint)(rva + cursor - start);
+        cursor = pe64_copy_import_name(image, cursor + 2, names, entry.name, layout.end);
+        if (cursor < 0) {
+            return false;
+        }
+        encoder_write_le(image, layout.iat + 8 * entry.slot, target, 8);
+        encoder_write_le(image, layout.lookup + 8 * entry.slot, target, 8);
+    }
+    layout.end = cursor;
+    return true;
+}

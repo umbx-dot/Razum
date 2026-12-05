@@ -1,0 +1,5 @@
+int assembly_value() {
+    asm {
+        call rz@encoder_directive_probe
+    }
+}

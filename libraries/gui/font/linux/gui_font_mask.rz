@@ -1,0 +1,65 @@
+import math.real;
+
+bool gui_font_mask(GuiFontOutline *outline, GuiFontGlyph *glyph) {
+    if (outline.count == 0) {
+        return true;
+    }
+    GuiFontEdge first = outline.edges[0];
+    double left = first.x1;
+    double right = first.x1;
+    double top = first.y1;
+    double bottom = first.y1;
+    for (int i = 0; i < outline.count; i++) {
+        GuiFontEdge edge = outline.edges[i];
+        double min_x = edge.x1 < edge.x2 ? edge.x1 : edge.x2;
+        double max_x = edge.x1 > edge.x2 ? edge.x1 : edge.x2;
+        double min_y = edge.y1 < edge.y2 ? edge.y1 : edge.y2;
+        double max_y = edge.y1 > edge.y2 ? edge.y1 : edge.y2;
+        left = left < min_x ? left : min_x;
+        right = right > max_x ? right : max_x;
+        top = top < min_y ? top : min_y;
+        bottom = bottom > max_y ? bottom : max_y;
+    }
+    glyph.left = (int)floor(left);
+    glyph.top = (int)floor(top);
+    glyph.width = (int)ceil(right) - glyph.left;
+    glyph.height = (int)ceil(bottom) - glyph.top;
+    if (glyph.width <= 0 || glyph.height <= 0) {
+        return true;
+    }
+    if (glyph.width > 256 || glyph.height > 256) {
+        return false;
+    }
+    glyph.pixels = new byte[glyph.width * glyph.height];
+    if (glyph.pixels == null) {
+        return false;
+    }
+    for (int row = 0; row < glyph.height * 4; row++) {
+        double y = glyph.top + ((double)row + 0.5) * 0.25;
+        int count = gui_font_crossings(outline, y);
+        if (count < 0) {
+            return false;
+        }
+        int winding = 0;
+        double begin = 0;
+        for (int i = 0; i < count; i++) {
+            double x = outline.crossings[i].x;
+            if (winding == 0) {
+                begin = x;
+            }
+            winding += outline.crossings[i].step;
+            if (winding == 0 && x > begin) {
+                int start = (int)ceil((begin - glyph.left) * 4 - 0.5);
+                int stop = (int)ceil((x - glyph.left) * 4 - 0.5);
+                start = start < 0 ? 0 : start;
+                stop = stop > glyph.width * 4 ? glyph.width * 4 : stop;
+                int base = (row / 4) * glyph.width;
+                for (int subpixel = start; subpixel < stop; subpixel++) {
+                    int pixel = base + subpixel / 4;
+                    glyph.pixels[pixel] = (byte)(glyph.pixels[pixel] + 1);
+                }
+            }
+        }
+    }
+    return true;
+}

@@ -16,12 +16,15 @@ void gui_finish_frame() {
     if (gui.pressed || gui.released || gui.event_count > 0) {
         gui.animating = true;
     }
-    gui_render();
-    gui_present();
+    if (!gui.hidden) {
+        gui_render();
+        gui_present();
+    }
     if (gui.window != 0 && gui.mouse_inside) {
         SetCursor(LoadCursorA(0, gui.cursor));
     }
     gui.pressed = false;
     gui.released = false;
     gui.event_count = 0;
+    gui_clear_keys();
 }

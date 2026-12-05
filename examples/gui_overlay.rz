@@ -1,0 +1,29 @@
+import gui;
+
+int main() {
+    bool open = gui_open_overlay_ex("Razum overlay", 420, 260, GUI_KEY_F1, GUI_MOD_ALT, GUI_WINDOW_TRANSPARENT);
+    if (!open) {
+        open = gui_open_overlay("Razum overlay", 420, 260, GUI_KEY_F1, GUI_MOD_ALT);
+    }
+    if (!open) {
+        return 1;
+    }
+    while (gui_frame()) {
+        gui.animating = true;
+        gui_begin_panel(0);
+        gui_heading("Overlay");
+        gui_text("Alt+F1 hides or shows this window. Escape closes it.");
+        gui_begin_row();
+        gui_button("Continue");
+        if (gui_button_quiet("Quit")) {
+            break;
+        }
+        gui_end();
+        gui_end();
+        if (gui_key_pressed(GUI_KEY_ESCAPE)) {
+            break;
+        }
+    }
+    gui_close();
+    return 0;
+}

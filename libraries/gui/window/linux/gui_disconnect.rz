@@ -12,6 +12,13 @@ void gui_disconnect() {
     gui.quit = true;
     gui_wl_drop_buffers();
     free(gui_desktop.x_keys);
+    free((uint *)gui_desktop.x_titlebar);
+    if (gui_desktop.wl_paste_fd_plus_one > 0) {
+        system_call(SYS_CLOSE, gui_desktop.wl_paste_fd_plus_one - 1, 0, 0, 0);
+    }
+    if ((gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0 && gui_desktop.backend == GUI_WAYLAND) {
+        gui.pixels = 0;
+    }
     GuiDesktop empty;
     gui_desktop = empty;
     gui_desktop.socket = -1;

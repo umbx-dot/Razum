@@ -1,0 +1,17 @@
+import gui.state;
+import linux;
+
+bool gui_wl_create_blank() {
+    long fd = system_call(SYS_MEMFD_CREATE, (long)"razum-overlay", MFD_CLOEXEC, 0, 0);
+    if (fd < 0) {
+        return false;
+    }
+    uint pool = gui_desktop.wl_next;
+    gui_desktop.wl_overlay_blank = pool + 1;
+    gui_desktop.wl_next += 2;
+    bool good = system_call(SYS_FTRUNCATE, fd, 4, 0, 0) >= 0 && gui_wl_send_fd(gui_desktop.wl_shm, pool, 4, fd);
+    system_call(SYS_CLOSE, fd, 0, 0, 0);
+    uint buffer[8] = {0, 0, gui_desktop.wl_overlay_blank, 0, 1, 1, 4, 0};
+    uint destroy[2];
+    return good && gui_wl_request(pool, 0, buffer) && gui_wl_request(pool, 1, destroy);
+}

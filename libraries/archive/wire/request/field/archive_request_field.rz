@@ -1,0 +1,21 @@
+import archive.types;
+
+bool archive_request_field(char *request, long *used, string value, long maximum) {
+    if ((long)value == 0) { return false; }
+    long offset = *used;
+    long size = 0;
+    while (value[size] != "\0") {
+        char next = value[size];
+        if (next == "\r" || next == "\n" || size >= maximum || offset + size >= ARCHIVE_REQUEST_SIZE - 2) {
+            return false;
+        }
+        request[offset + size] = next;
+        size++;
+    }
+    if (size == 0 || offset + size >= ARCHIVE_REQUEST_SIZE - 1) { return false; }
+    offset += size;
+    request[offset] = "\n";
+    request[offset + 1] = "\0";
+    *used = offset + 1;
+    return true;
+}

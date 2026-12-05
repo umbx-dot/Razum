@@ -52,7 +52,7 @@ bool same_shape(const Shape *left, const Shape *right) {
     switch (left->kind) {
         case TYPE_ARRAY: return left->count == right->count && same_shape(left->element, right->element);
         case TYPE_STRUCT: return left->structure == right->structure;
-        case TYPE_POINTER: return same_shape(left->element, right->element);
+        case TYPE_POINTER: return left->pointer_mode == right->pointer_mode && same_shape(left->element, right->element);
         case TYPE_FUNCTION: return same_signature(left, right);
         default: return left->enumeration == right->enumeration;
     }
@@ -67,6 +67,16 @@ static void describe_into(const Shape *shape, char *text, size_t size) {
         describe_into(base->element, text, size);
         size_t used = strlen(text);
         snprintf(text + used, size - used, "*");
+        if (base->pointer_mode != POINTER_RAW) {
+            const char *prefix = base->pointer_mode == POINTER_OWNED ? "owned " :
+                                 base->pointer_mode == POINTER_SHARED ? "borrow " : "borrow_mut ";
+            size_t length = strlen(prefix);
+            used = strlen(text);
+            if (used + length < size) {
+                memmove(text + length, text, used + 1);
+                memcpy(text, prefix, length);
+            }
+        }
     } else if (base->kind == TYPE_FUNCTION) {
         snprintf(text, size, "fn(");
         for (int index = 0; index < base->parameters.count; index++) {

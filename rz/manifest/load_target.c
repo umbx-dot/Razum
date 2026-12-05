@@ -39,7 +39,7 @@ static int read_platforms(toml_datum_t table, RzKind kind) {
     return mask;
 }
 
-RzTarget *rz_load_target(toml_datum_t table) {
+RzTarget *rz_load_target(toml_datum_t table, int platform) {
     static const char *const keys[] = {
         "name", "kind", "source", "platforms", "subsystem", "depends_on", "import_dirs", "optimize",
         "keep_asm", "cpu", "cmake_target", "artifact", "preset", NULL
@@ -73,7 +73,7 @@ RzTarget *rz_load_target(toml_datum_t table) {
     if (target->kind == RZ_CMAKE) {
         if (target->artifact == NULL) {
             target->artifact = rz_format("%s%s", target->cmake_target != NULL ? target->cmake_target : target->name,
-                                         rz_exe_suffix());
+                                         rz_exe_suffix(platform));
         }
         if (!rz_relative(target->artifact) || (target->preset != NULL && !rz_name(target->preset)) ||
             (target->cmake_target != NULL && !rz_name(target->cmake_target)) || imports.type != TOML_UNKNOWN ||

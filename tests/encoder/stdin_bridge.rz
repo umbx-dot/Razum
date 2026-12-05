@@ -1,0 +1,5 @@
+import stdio;
+
+export bool read_into(char buffer[]) {
+    return read_input(buffer);
+}

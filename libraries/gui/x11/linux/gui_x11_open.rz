@@ -29,22 +29,65 @@ bool gui_x11_open(string title) {
     }
     gui_desktop.x_protocols = gui_x11_atom("WM_PROTOCOLS");
     gui_desktop.x_delete = gui_x11_atom("WM_DELETE_WINDOW");
+    gui_desktop.x_net_state = gui_x11_atom("_NET_WM_STATE");
+    gui_desktop.x_net_maximized_vert = gui_x11_atom("_NET_WM_STATE_MAXIMIZED_VERT");
+    gui_desktop.x_net_maximized_horz = gui_x11_atom("_NET_WM_STATE_MAXIMIZED_HORZ");
+    gui_desktop.x_net_moveresize = gui_x11_atom("_NET_WM_MOVERESIZE");
+    gui_desktop.x_change_state = gui_x11_atom("WM_CHANGE_STATE");
+    gui_desktop.x_motif = gui_x11_atom("_MOTIF_WM_HINTS");
     uint utf8 = gui_x11_atom("UTF8_STRING");
+    gui_desktop.x_utf8 = utf8;
+    gui_desktop.x_clipboard = gui_x11_atom("CLIPBOARD");
+    gui_desktop.x_targets = gui_x11_atom("TARGETS");
+    gui_desktop.x_paste_property = gui_x11_atom("RAZUM_GUI_CLIPBOARD");
     uint title_atom = gui_x11_atom("_NET_WM_NAME");
-    if (gui_desktop.x_delete == 0 || gui_desktop.x_protocols == 0 || utf8 == 0 || title_atom == 0) {
+    if (gui_desktop.x_delete == 0 || gui_desktop.x_protocols == 0 || utf8 == 0 || title_atom == 0 ||
+        gui_desktop.x_net_state == 0 || gui_desktop.x_net_maximized_vert == 0 ||
+        gui_desktop.x_net_maximized_horz == 0 || gui_desktop.x_net_moveresize == 0 ||
+        gui_desktop.x_change_state == 0 || gui_desktop.x_motif == 0) {
         return false;
     }
     uint window = gui_desktop.x_resource | 1;
     uint context = gui_desktop.x_resource | 2;
+    bool overlay = (gui.window_flags & GUI_WINDOW_TOPMOST) != 0;
     gui_desktop.x_window = window;
     gui_desktop.x_context = context;
-    const uint EVENTS = 0x22807D;
-    uint create[10] = {0x000A0001, window, gui_desktop.x_root, 0, (uint)(gui.width | (gui.height << 16)),
-                       0x00010000, 0, 0x802, 0, EVENTS};
+    gui_desktop.x_overlay = overlay;
+    if (overlay) {
+        gui_desktop.x_shape_opcode = gui_x11_extension("SHAPE");
+        if (gui_desktop.x_shape_opcode != 0 && !gui_x11_shape_input_supported()) {
+            gui_desktop.x_shape_opcode = 0;
+        }
+    }
+    bool canvas = (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0;
+    if ((gui.transparent && (gui_desktop.x_argb_visual == 0 || !gui_x11_has_compositor())) ||
+        ((canvas || gui.click_through) && gui_desktop.x_shape_opcode == 0)) {
+        return false;
+    }
+    GuiInputRect placement = {32, 32, gui.width, gui.height};
+    if (canvas) {
+        if (!gui_x11_monitor(&placement)) {
+            return false;
+        }
+        gui.width = placement.width;
+        gui.height = placement.height;
+    }
+    gui_desktop.x_window_x = overlay ? placement.x : 0;
+    gui_desktop.x_window_y = overlay ? placement.y : 0;
+    if (!gui_x11_create_window()) {
+        return false;
+    }
     uint paint[4] = {0x00040037, context, window, 0};
     uint protocol[7] = {0x00070012, window, gui_desktop.x_protocols, 4, 32, 1, gui_desktop.x_delete};
     uint map[2] = {0x00020008, window};
-    return gui_send((long)&create[0], 40) && gui_send((long)&paint[0], 16) &&
-           gui_send((long)&protocol[0], 28) && gui_x11_title(title, title_atom, utf8) && gui_x11_title(title, 39, 31) &&
-           gui_send((long)&map[0], 8);
+    bool good = gui_send((long)&paint[0], 16) &&
+                gui_send((long)&protocol[0], 28) &&
+                (overlay ? gui_x11_override() : (gui.titlebar == GUI_TITLEBAR_SYSTEM || gui_x11_motif(false))) &&
+                gui_x11_title(title, title_atom, utf8) && gui_x11_title(title, 39, 31) &&
+                (!gui.click_through || gui_x11_apply_input()) && gui_send((long)&map[0], 8);
+    if (good && overlay) {
+        good = gui_x11_raise() && gui_x11_grab_key();
+    }
+    gui.bar_active = true;
+    return good;
 }

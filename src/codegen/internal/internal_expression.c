@@ -1,0 +1,34 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_INTERNAL_ENCODER
+#include "checking/checking.h"
+
+bool internal_expression(InternalProgram *program, const Expression *value) {
+    if (internal_constant(value)) {
+        const Expression *folded = fold_constant(value);
+        if (folded != NULL && folded->kind == EXPRESSION_INT) {
+            uint32_t bits = (uint32_t)folded->int_literal.value;
+            internal_instruction(program, bits == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RAX, bits);
+            return true;
+        }
+    }
+    if (value->kind == EXPRESSION_NAME) {
+        int offset = internal_local(program, value->name.symbol);
+        if (offset < 0) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
+        return true;
+    }
+    if (value->kind == EXPRESSION_UNARY && value->type == TYPE_INT && value->unary.operator == OP_NEGATE) {
+        if (!internal_expression(program, value->unary.operand)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+        return internal_arithmetic(program, OP_SUBTRACT);
+    }
+    return value->kind == EXPRESSION_BINARY && value->binary.operation == TYPE_INT &&
+           internal_pair(program, value->binary.left, value->binary.right) &&
+           internal_arithmetic(program, value->binary.operator);
+}
+#endif

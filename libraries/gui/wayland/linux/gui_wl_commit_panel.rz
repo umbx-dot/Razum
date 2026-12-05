@@ -1,0 +1,17 @@
+import gui.state;
+
+bool gui_wl_commit_panel(bool update_input) {
+    int x = gui_desktop.wl_overlay_x;
+    int y = gui_desktop.wl_overlay_y;
+    uint position[4] = {0, 0, (uint)x, (uint)y};
+    uint commit[2];
+    gui_desktop.wl_overlay_moved = false;
+    bool input = true;
+    if (update_input) {
+        input = gui_desktop.wl_drag ?
+                gui_wl_input_region(gui_desktop.wl_surface, 0, 0, gui_desktop.wl_overlay_width, gui_desktop.wl_overlay_height) :
+                gui_wl_apply_panel_input(x, y);
+    }
+    return input && gui_wl_request(gui_desktop.wl_overlay_subsurface, 1, position) &&
+           gui_wl_request(gui_desktop.wl_surface, 6, commit);
+}

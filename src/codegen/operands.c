@@ -25,7 +25,8 @@ bool int_operand(const Expression *expression, Operand *operand) {
         snprintf(operand->text, sizeof operand->text, "%" PRId64, expression->int_literal.value);
         return true;
     }
-    if (expression->kind == EXPRESSION_NAME && !is_floating(expression->type) && !is_aggregate(expression->type) &&
+    if (expression->kind == EXPRESSION_NAME && !expression->name.moves_owner &&
+        !is_floating(expression->type) && !is_aggregate(expression->type) &&
         !is_memory_symbol(expression->name.symbol)) {
         *operand = memory_operand(expression->name.symbol);
         return true;
@@ -58,5 +59,6 @@ bool is_immediate(const Operand *operand) {
 }
 
 bool is_memory_symbol(const Symbol *symbol) {
-    return symbol->address_taken && is_integer(symbol->type) && type_info(symbol->type)->size < 8;
+    return (symbol->address_taken || (symbol->compact_integer && symbol->register_name == NULL)) &&
+           is_integer(symbol->type) && type_info(symbol->type)->size < 8;
 }

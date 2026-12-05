@@ -1,0 +1,44 @@
+import x64.register;
+import bytes.write_le;
+
+enum X64MemoryOp {
+    LOAD = 0x8b,
+    STORE = 0x89,
+    ADDRESS = 0x8d
+}
+
+int x64_memory_reg(byte code[], int at, X64MemoryOp op, bool wide, X64Register reg, X64Register base, int displacement) {
+    if ((uint)reg > 15 || (uint)base > 15 ||
+        (op != X64MemoryOp.LOAD && op != X64MemoryOp.STORE && op != X64MemoryOp.ADDRESS)) {
+        return -1;
+    }
+    int base_bits = (int)base & 7;
+    int mode = 0;
+    int width = 0;
+    if (displacement != 0 || base_bits == 5) {
+        if (displacement >= -128 && displacement <= 127) {
+            mode = 1;
+            width = 1;
+        } else {
+            mode = 2;
+            width = 4;
+        }
+    }
+    int rex = ((int)wide << 3) | (((int)reg >> 3) << 2) | ((int)base >> 3);
+    bool sib = base_bits == 4;
+    int size = 2 + (int)(rex != 0) + (int)sib + width;
+    if (at < 0 || at > code.length - size) {
+        return -1;
+    }
+    if (rex != 0) {
+        code[at] = (byte)(0x40 | rex);
+        at++;
+    }
+    code[at] = (byte)op;
+    code[at + 1] = (byte)((mode << 6) | (((int)reg & 7) << 3) | base_bits);
+    if (sib) {
+        code[at + 2] = 0x24;
+    }
+    encoder_write_le(code, at + 2 + (int)sib, (uint)displacement, width);
+    return at + 2 + (int)sib + width;
+}

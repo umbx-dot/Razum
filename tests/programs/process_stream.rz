@@ -1,0 +1,29 @@
+import process;
+import text;
+import threads;
+import time;
+
+int main() {
+    ProcessStream io;
+    if (process_stream_open(io, "razum-process-stream-missing-test") ||
+        (!process_stream_open(io, "printf stream") && !process_stream_open(io, "cmd.exe /d /c echo stream"))) {
+        return 1;
+    }
+    char result[32];
+    int used = 0;
+    int count = 0;
+    long limit = time_monotonic_ns() + 3000000000;
+    while (used < 31 && time_monotonic_ns() < limit) {
+        count = process_stream_read(io, (byte *)&result[used], 31 - used);
+        if (count < 0) {
+            break;
+        }
+        used += count;
+        if (count == 0) {
+            thread_sleep(2);
+        }
+    }
+    process_stream_close(io);
+    process_stream_close(io);
+    return count < 0 && starts_with(result, "stream") && io.child == 0 ? 0 : 2;
+}

@@ -1,0 +1,25 @@
+import gui.state;
+import gui.typography;
+
+void gui_text_drag(char text[], double position_x) {
+    int position = gui_caret_at(text, position_x);
+    if (gui.text_click_count >= 2) {
+        if (position > 0 && position_x < gui_prefix_width(text, position)) {
+            position = gui_step(text, position, -1);
+        }
+        int left = 0;
+        int right = 0;
+        gui_word_bounds(text, position, &left, &right);
+        if (position < gui.text_word_left) {
+            gui.selection_anchor = gui.text_word_right;
+            position = left;
+        } else {
+            gui.selection_anchor = gui.text_word_left;
+            position = right > gui.text_word_right ? right : gui.text_word_right;
+        }
+    }
+    if (position != gui.caret) {
+        gui.caret = position;
+        gui.caret_since = gui.time;
+    }
+}

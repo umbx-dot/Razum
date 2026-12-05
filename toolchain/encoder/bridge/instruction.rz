@@ -1,0 +1,38 @@
+struct EncoderInstruction {
+    int operation;
+    int first;
+    uint second;
+    int fixup;
+    uint extra;
+    int symbol;
+}
+
+enum EncoderOperation {
+    LABEL, MOV_IMM, MOV_REG32, ZERO_REG32, CALL, JUMP, RET, SYSCALL, DATA_ADDRESS,
+    TEST_REG64, ADD_REG64, SUB_REG64, CMP_IMM8, JUMP_IF, SUB_RSP, CALL_RIP, ADD_RSP, MOV_REG64,
+    PUSH, POP, STORE_STACK64, LOAD_STACK32, ADDRESS_STACK, LOAD_RIP, CALL_REG,
+    MUL_REG64, CMP_REG64, TEST_REG32, STORE_STACK32, ADD_REG32, SUB_REG32, MUL_REG32, CMP_REG32,
+    SCALAR, MOV_LITERAL, CDQ, CQO, BMI_SHIFT, DATA_LABEL, DATA_POINTER, AVX_SCALAR, TRAP, PAUSE, REP_STOSB, CALL_IMPORT, RDTSC, CLC, STC, CODE_LITERAL, CODE_ALIGN, VZEROUPPER, REP_MOVSB, LOCKED_SCALAR, REP_STOSD, REP_MOVSD, CPUID, SSE_MAPPED, LOAD_IMPORT, NOP, BSS_SIZE, BSS_LABEL, READONLY_START, READONLY_LABEL, DATA_ALIGNMENT, READONLY_ALIGN, COUNTER_BRANCH, EXTERNAL_BRANCH, OBJECT_SECTION_START, OBJECT_SECTION_BRANCH
+}
+
+const uint ENCODER_BRANCH_SHORT = 1;
+const uint ENCODER_BRANCH_NEAR = 2;
+const int ENCODER_SCALAR_ADDRESS32 = 8;
+
+const uint ENCODER_SECTION_ALIGNMENT = 1;
+const int ENCODER_SECTION_BSS = 1;
+const int ENCODER_SECTION_READONLY = 2;
+
+int x64_payload_sections(EncoderInstruction instructions[]) {
+    int sections = 0;
+    for (int index = 0; index < instructions.length; index++) {
+        int operation = instructions[index].operation;
+        if (operation == (int)EncoderOperation.BSS_SIZE) {
+            sections |= ENCODER_SECTION_BSS;
+        } else if (operation == (int)EncoderOperation.READONLY_START) {
+            sections |= ENCODER_SECTION_READONLY;
+            break;
+        }
+    }
+    return sections;
+}

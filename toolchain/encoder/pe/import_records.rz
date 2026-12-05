@@ -1,0 +1,10 @@
+struct EncoderPeLibrary {
+    int name;
+    int count;
+    int first_slot;
+}
+
+struct EncoderPeImport {
+    int name;
+    int slot;
+}

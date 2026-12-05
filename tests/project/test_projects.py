@@ -6,6 +6,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "encoder"))
+from legacy import assemble_legacy
+
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVER = Path(sys.argv[1]).resolve()
@@ -67,6 +70,153 @@ def project_builds(temp):
     manifest.write_text(original.replace('import_dirs =', 'improt_dirs ='), encoding="utf-8")
     run(DRIVER, "build", cwd=project, error="unknown setting")
     print("ok   project targets, profile arguments, rebuilds and prior artifacts")
+
+
+def assemblerless_build(temp):
+    compiler = Path(os.environ.get("RZC") or DRIVER.with_name(f"rzc{SUFFIX}")).resolve()
+    if not compiler.is_file() or "Built-in encoder enabled" not in run(compiler, "--help", cwd=temp):
+        return
+    project = temp / "encoder project"
+    project.mkdir()
+    (project / "razum.toml").write_text(
+        'manifest_version = 1\n[project]\nname = "encoder"\nversion = "0.1.0"\n'
+        '[[target]]\nname = "program"\nkind = "exe"\nsource = "main.rz"\n',
+        encoding="ascii",
+    )
+    source = project / "main.rz"
+    source.write_text("int main() { return 0; }\n", encoding="ascii")
+    output = project / "build" / PLATFORM / "dev" / f"program{SUFFIX}"
+    environment = {**os.environ, "RZC": str(compiler), "RZ_NASM": str(project / "missing-nasm"), "PATH": ""}
+    assert "Compiling program" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    assert "Up to date" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    old = output.read_bytes()
+    (project / "unused.asm").write_text("rz@unused:\n    ret\n", encoding="ascii")
+    assert "Up to date" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    assert output.read_bytes() == old
+    shutil.copyfile(ROOT / "tests/encoder/data_program.rz", source)
+    assert "Compiling program" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    assert subprocess.run([output], cwd=project, env=environment, timeout=10).returncode == 39
+    assert "Up to date" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    source.write_text("int main() { asm {\n %define v 42\n mov eax, v\n } }\n", encoding="ascii")
+    assert "Compiling program" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    assert subprocess.run([output], cwd=project, env=environment, timeout=10).returncode == 42
+    assert "Up to date" in run(DRIVER, "build", "--offline", cwd=project, env=environment)
+    generated = output.read_bytes()
+    source.write_text("int main() { asm {\n %line 11+1 fallback.asm\n } return 7; }\n", encoding="ascii")
+    run(DRIVER, "build", "--offline", cwd=project, env=environment, error="Rasm cannot encode")
+    assert output.read_bytes() == generated
+    print("ok   assembler-free project reuses builds and preserves output on unsupported assembly")
+
+    source.write_text("int main() { return 7; }\n", encoding="ascii")
+    cross = "linux" if WINDOWS else "windows"
+    cross_platform = "linux-x64" if WINDOWS else "windows-x64"
+    cross_output = project / "build" / cross_platform / "dev" / ("program" if WINDOWS else "program.exe")
+    cross_build = (DRIVER, "build", "--offline", "--platform", cross)
+    assert "Compiling program" in run(*cross_build, cwd=project, env=environment)
+    assert cross_output.read_bytes().startswith(b"\x7fELF" if WINDOWS else b"MZ")
+    assert output.read_bytes() == generated
+    assert "Up to date" in run(*cross_build, cwd=project, env=environment)
+    flags = run(DRIVER, "compiler-args", "--target", "program", "--platform", cross, cwd=project, env=environment)
+    assert flags.splitlines()[:2] == ["--target", cross]
+    run(DRIVER, "build", "--platform", "arm", cwd=project, env=environment, error="--platform needs windows or linux")
+    print("ok   cross-target project output and cache are separate from the host build")
+
+    manifest = project / "razum.toml"
+    manifest.write_text(manifest.read_text(encoding="ascii") +
+                        '\n[[target]]\nname = "plugin"\nkind = "shared"\nsource = "module/plugin.rz"\nplatforms = ["linux"]\n',
+                        encoding="ascii")
+    module = project / "module"
+    module.mkdir()
+    (module / "plugin.rz").write_text("export int value() { return sibling(); }\n", encoding="ascii")
+    sibling = module / "sibling.rz"
+    sibling.write_text("int sibling() { return 73; }\n", encoding="ascii")
+    strict = {**environment, "RZ_CC": str(project / "missing-cc")}
+    args = (DRIVER, "build", "--platform", "linux", "--target", "plugin", "--offline")
+    assert "Compiling plugin" in run(*args, cwd=project, env=strict)
+    library_path = project / "build/linux-x64/dev/plugin.so"
+    assert library_path.read_bytes().startswith(b"\x7fELF")
+    assert "Up to date" in run(*args, cwd=project, env=strict)
+    source.write_text("int main() { return 11; }\n", encoding="ascii")
+    assert "Up to date" in run(*args, cwd=project, env=strict)
+    sibling.write_text("int sibling() { return 77; }\n", encoding="ascii")
+    assert "Compiling plugin" in run(*args, cwd=project, env=strict)
+    if not WINDOWS:
+        assert ctypes.CDLL(str(library_path)).value() == 77
+    print("ok   shared target tracks its module siblings and builds without external tools")
+
+
+
+def per_target_builds(temp):
+    compiler = Path(os.environ.get("RZC") or DRIVER.with_name(f"rzc{SUFFIX}")).resolve()
+    if not compiler.is_file() or "Built-in encoder enabled" not in run(compiler, "--help", cwd=temp):
+        return
+    project = temp / "target inputs"
+    (project / "one").mkdir(parents=True)
+    (project / "shared").mkdir()
+    (project / "razum.toml").write_text(
+        'manifest_version = 1\n[project]\nname = "inputs"\nversion = "0.1.0"\n'
+        '[[target]]\nname = "one"\nkind = "exe"\nsource = "one/main.rz"\nimport_dirs = ["shared"]\n'
+        '[[target]]\nname = "two"\nkind = "exe"\nsource = "two.rz"\n', encoding="ascii",
+    )
+    (project / "one/main.rz").write_text("import helper; int main() { return answer(); }\n")
+    (project / "shared/helper.rz").write_text("import leaf; int answer() { return value(); }\n")
+    leaf = project / "shared/leaf.rz"
+    leaf.write_text("int value() { return 11; }\n")
+    unrelated = project / "two.rz"
+    unrelated.write_text("int main() { return 20; }\n")
+    env = {**os.environ, "RZC": str(compiler), "RZ_NASM": "missing-nasm", "PATH": ""}
+    outputs = project / "build" / PLATFORM / "dev"
+    build = (DRIVER, "build", "--offline")
+    assert run(*build, cwd=project, env=env).count("Compiling ") == 2
+    assert "Up to date" in run(*build, "--target", "one", cwd=project, env=env)
+
+    leaf.write_text("int value() { return 13; }\n")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 13
+
+    directory = project / "one/helper"
+    directory.mkdir()
+    part = directory / "part.rz"
+    part.write_text("int answer() { return 15; }\n")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 15
+
+    part.write_text("int answer() { return 16; }\n", encoding="ascii")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 16
+
+    extra = directory / "extra.asm"
+    extra.write_text("rz@unreferenced:\n    ret\n", encoding="ascii")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert "Up to date" in run(*build, cwd=project, env=env)
+    extra.unlink()
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    part.unlink()
+    directory.rmdir()
+
+    shadow = project / "one/helper.rz"
+    shadow.write_text("int answer() { return 17; }\n")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 17
+
+    shadow.write_text("int answer() { return 19; }\n")
+    unrelated.write_text("int", encoding="ascii")
+    run(*build, cwd=project, env=env, error="error")
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 17
+    assert not list(outputs.glob(".build-*-*"))
+
+    unrelated.write_text("int main() { return 20; }\n")
+    changed = run(*build, cwd=project, env=env)
+    assert "Compiling one" in changed and "Compiling two" not in changed
+    assert subprocess.run([outputs / f"one{SUFFIX}"]).returncode == 19
+    assert "Up to date" in run(*build, cwd=project, env=env)
+    print("ok   per-target inputs, transitive edits, import shadowing, scope reuse and rollback")
 
 
 def git(folder, *args):
@@ -139,6 +289,144 @@ def package_builds(temp):
     print("ok   published CSV tag, commit pin, locked refetch and offline build")
 
 
+def assembly_include_builds(temp):
+    compiler = Path(os.environ.get("RZC") or DRIVER.with_name(f"rzc{SUFFIX}")).resolve()
+    if "Built-in encoder enabled" not in run(compiler, "--help", cwd=temp):
+        return
+    project = temp / "assembly includes"
+    project.mkdir()
+    (project / "razum.toml").write_text(
+        'manifest_version = 1\n[project]\nname = "includes"\nversion = "0.1.0"\n[profile.dev]\nkeep_asm = true\n'
+        '[[target]]\nname = "program"\nkind = "exe"\nsource = "main.rz"\n'
+        '[[target]]\nname = "module-app"\nkind = "exe"\nsource = "module_app.rz"\n'
+        '[[target]]\nname = "unrelated"\nkind = "exe"\nsource = "other.rz"\n',
+        encoding="ascii",
+    )
+    (project / "other.rz").write_text("int main() { return 0; }\n", encoding="ascii")
+    (project / "main.rz").write_text(
+        'int main() {\n    asm {\n'
+        '        %ifdef MISSING_FEATURE MISSING_ALTERNATE\n'
+        '        call rz@unsupported_inactive_entry\n'
+        '        %include "inactive.inc"\n'
+        '        %elifndef MISSING_ALTERNATE MISSING_FEATURE\n'
+        '        %include "asm parts/outer.inc"\n'
+        '        %include "asm parts/outer.inc"\n'
+        '        %else\n'
+        '        mov eax, 255\n'
+        '        %endif\n'
+        '    }\n}\n',
+        encoding="ascii",
+    )
+    folder = project / "asm parts"
+    folder.mkdir()
+    outer = folder / "outer.inc"
+    outer.write_bytes(b'%ifndef DISABLED_GUARD OUTER_GUARD\r\n%define OUTER_GUARD\r\n%include \'values.inc\'\r\n'
+                      b'%if SUM(2, 3) == 5 && SUM(1) == 1\r\nmov RESULT_REGISTER, SUM(SCALE(RETURN_ALIAS), 1)\r\n%endif\r\n%endif')
+    values = project / "values.inc"
+    value_macros = (
+        "%define RESULT_REGISTER eax\n"
+        "%define RETURN_ALIAS (RETURN_VALUE + 1)\n"
+        "%define SUM(a, b) ((a) + (b))\n"
+        "%define SUM(a) (a)\n"
+        "%define SCALE(value) ((value) * 2)\n"
+        "; iat@not_an_import and rz@not_a_library_label\n"
+    )
+    values.write_text("%define RETURN_VALUE 12\n" + value_macros, encoding="ascii")
+    (project / "module_app.rz").write_text("import module; int main() { return from_assembly(); }\n", encoding="ascii")
+    assembly = project / "module" / "assembly"
+    assembly.mkdir(parents=True)
+    (assembly.parent / "bridge.rz").write_text("int from_assembly() { asm {\n call rz@include_entry\n } }\n", encoding="ascii")
+    (assembly / "entry.asm").write_text(
+        'rz@include_entry:\n %push MODULE_CONTEXT\n %include "asm parts/entry.inc"\n ret\n', encoding="ascii",
+    )
+    (assembly / "value.asm").write_text(
+        'rz@include_value:\n %ifnctx module_context\n call rz@unsupported_context_entry\n %endif\n'
+        ' jmp %$apply\n mov eax, 255\n%$apply:\n %include "asm parts/module-guard.inc"\n'
+        ' MODULE_APPLY eax, MODULE_BIAS, 9\n %pop module_context\n ret\n', encoding="ascii",
+    )
+    (folder / "module-guard.inc").write_text(
+        '%ifndef UNUSED_MODULE_GUARD MODULE_GUARD\n%define MODULE_GUARD\n%define MODULE_ADD(reg, x, y) add reg, ((x) + (y))\n'
+        '%macro MODULE_APPLY 3\n%if %3 != 9\n call rz@unsupported_macro_entry\n%else\n'
+        ' jmp %%body\n mov %1, 255\n%%body:\n MODULE_ADD(%1, %2, %3)\n%endif\n%endmacro\n'
+        'add eax, 100\n%endif\n', encoding="ascii",
+    )
+    (folder / "entry.inc").write_text(
+        '%define ENTRY_CHOICE\n%ifdef UNUSED_ENTRY_CHOICE ENTRY_CHOICE\n%include "module-value.inc"\n%elifdef ENTRY_CHOICE\n'
+        'call rz@unsupported_inactive_module_entry\n%endif\n%undef ENTRY_CHOICE\n'
+        '%if 1\n%define MODULE_BIAS 8\n%endif\njmp .done\nmov eax, 255\n.done:\n', encoding="ascii",
+    )
+    module_value = project / "module-value.inc"
+    module_value.write_text('xor eax, eax\n%include "asm parts/module-guard.inc"\ncall rz@include_value\nadd eax, 4\n', encoding="ascii")
+    target = project / "build" / PLATFORM / "dev" / f"program{SUFFIX}"
+    module_target = target.with_name(f"module-app{SUFFIX}")
+    strict = {**os.environ, "RZC": str(compiler), "RZ_NASM": str(project / "missing-nasm"), "PATH": ""}
+    args = (DRIVER, "build", "--offline")
+    initial = run(*args, cwd=project, env=strict)
+    assert all(f"Compiling {target}" in initial for target in ("program", "module-app", "unrelated"))
+    assert '%include "asm parts/outer.inc"' in target.with_suffix(".asm").read_text(encoding="ascii")
+    assert subprocess.run([target], cwd=project, env=strict, timeout=10).returncode == 27
+    assert subprocess.run([module_target], cwd=project, env=strict, timeout=10).returncode == 121
+    assert "Up to date" in run(*args, cwd=project, env=strict)
+    assert "Up to date" in run(*args, cwd=folder, env=strict)
+    (project / "inactive.inc").write_text("mov eax, 255\n", encoding="ascii")
+    assert "Up to date" in run(*args, cwd=project, env=strict)
+
+    baseline = project / f"legacy{SUFFIX}"
+    assemble_legacy([compiler, "main.rz", "-o", baseline], cwd=project)
+    assert '%include "asm parts/outer.inc"' in baseline.with_suffix(".asm").read_text(encoding="ascii")
+    assert subprocess.run([baseline], cwd=project, timeout=10).returncode == 27
+    assemble_legacy([compiler, "module_app.rz", "-o", baseline], cwd=project)
+    assert '%include "asm parts/entry.inc"' in baseline.with_suffix(".asm").read_text(encoding="ascii")
+    assert subprocess.run([baseline], cwd=project, timeout=10).returncode == 121
+    saved = values.read_bytes()
+    run(compiler, "main.rz", "-o", values, cwd=project, env=strict, error="overwrite an assembly include")
+    assert values.read_bytes() == saved
+
+    values.write_text("%define RETURN_VALUE 25\n" + value_macros, encoding="ascii")
+    rebuilt = run(*args, cwd=project / "asm parts", env=strict)
+    assert "Compiling program" in rebuilt and "Compiling module-app" not in rebuilt and "Compiling unrelated" not in rebuilt
+    assert subprocess.run([target], cwd=project, env=strict, timeout=10).returncode == 53
+    module_value.write_text('xor eax, eax\n%include "asm parts/module-guard.inc"\ncall rz@include_value\nadd eax, 9\n', encoding="ascii")
+    rebuilt = run(*args, cwd=project, env=strict)
+    assert "Compiling module-app" in rebuilt and "Compiling program" not in rebuilt and "Compiling unrelated" not in rebuilt
+    assert subprocess.run([module_target], cwd=project, env=strict, timeout=10).returncode == 126
+    previous = target.read_bytes()
+    main = project / "main.rz"
+    main.write_text(main.read_text(encoding="ascii").replace("call rz@unsupported_inactive_entry", "nop"), encoding="ascii")
+    values.write_text('%include "values.inc"\n', encoding="ascii")
+    run(*args, cwd=project, env=strict, error="Rasm cannot encode")
+    assert target.read_bytes() == previous
+    values.unlink()
+    run(*args, cwd=project, env=strict, error="Rasm cannot encode")
+    assert target.read_bytes() == previous
+    print("ok   assembly includes, guards and parameterized macros match NASM, invalidate only dependent targets and preserve old outputs")
+
+
+def assembler_fingerprint(temp):
+    compiler = Path(os.environ.get("RZC") or DRIVER.with_name(f"rzc{SUFFIX}")).resolve()
+    if "Built-in encoder enabled" not in run(compiler, "--help", cwd=temp):
+        return
+    project = temp / "assembler fingerprint"
+    project.mkdir()
+    (project / "razum.toml").write_text(
+        'manifest_version = 1\n[project]\nname = "fingerprint"\nversion = "0.1.0"\n'
+        '[[target]]\nname = "native"\nkind = "exe"\nsource = "native.rz"\n'
+        '[[target]]\nname = "shared"\nkind = "shared"\nsource = "shared.rz"\n',
+        encoding="ascii",
+    )
+    (project / "native.rz").write_text("int main() { return 31; }\n", encoding="ascii")
+    (project / "shared.rz").write_text("export int answer() { return 27; }\n", encoding="ascii")
+    original = {**os.environ, "RZC": str(compiler), "RZ_NASM": str(project / "missing-nasm")}
+    args = (DRIVER, "build", "--offline")
+    run(*args, cwd=project, env=original)
+    assert "Up to date" in run(*args, cwd=project, env=original)
+
+    changed = {**original, "RZ_NASM": str(project / "another-missing-nasm")}
+    status = run(*args, cwd=project, env=changed)
+    assert "Up to date" in status and "Compiling " not in status, status
+    print("ok   external assembler settings leave the Rasm build cache valid")
+
+
 def package_updates(temp, env, revision, replacement):
     project = temp / "updates"
     project.mkdir()
@@ -167,4 +455,8 @@ def package_updates(temp, env, revision, replacement):
 
 with tempfile.TemporaryDirectory(prefix="razum-project-tests-") as folder:
     project_builds(Path(folder))
+    assemblerless_build(Path(folder))
+    assembly_include_builds(Path(folder))
+    assembler_fingerprint(Path(folder))
+    per_target_builds(Path(folder))
     package_builds(Path(folder))

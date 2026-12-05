@@ -34,6 +34,21 @@ int main() {
         gui_desktop.keys[24 * 16 + 6] != 0x10020AC) {
         return 5;
     }
+    gui_clear_keys();
+    gui_input_symbol(0xFFBE);
+    if (!gui_key_pressed(GUI_KEY_F1)) {
+        return 6;
+    }
+    gui_clear_keys();
+    gui_input_symbol(0xFF1B);
+    if (!gui_key_pressed(GUI_KEY_ESCAPE)) {
+        return 7;
+    }
+    gui_clear_keys();
+    gui_input_symbol(0xFF55);
+    if (!gui_key_pressed(GUI_KEY_PAGE_UP)) {
+        return 8;
+    }
     gui_close();
     if (!gui_open_offscreen(80, 80) || !gui_frame()) {
         return 4;

@@ -3,11 +3,14 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "common/text_buffer.h"
+#include "common/input_list_hash.h"
 #include "syntax/syntax.h"
 
 typedef struct {
     const char *source_path;
     const char *output_path;
+    Target target;
     bool asm_only;
     bool keep_asm;
     bool check_only;
@@ -28,6 +31,10 @@ typedef struct {
     const char *assembly;
     const char *definitions;
     const char *header;
+    const char *binary;
+    size_t binary_length;
+    TextBuffer inputs;
+    PointerList assembly_inputs;
 } CompiledProgram;
 
 typedef struct {
@@ -53,11 +60,12 @@ char *instantiate_template(const char *text, const TemplateType *type);
 
 extern PointerList import_folders;
 
-LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, bool allow_module);
-CompiledProgram compile_source(const char *source_path, const char *text, size_t length, bool check_only, const char *dll_name,
-                               int window_program, bool optimize, bool zen3, bool object);
-void assemble_file(const char *asm_path, const char *output_path, bool object);
-int link_shared_object(const char *object_path, const char *output_path, const char *soname);
+LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, bool allow_module, TextBuffer *inputs);
+CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, bool check_only,
+                               const char *dll_name, const char *shared_name, int window_program, bool optimize,
+                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs);
+void record_input(TextBuffer **inputs, char kind, const char *path, const char *text, size_t size);
+void record_input_list(TextBuffer **inputs, char kind, const char *path, PathKind status, const PointerList *paths, int first);
 void print_symbols(const Program *program);
 bool print_embedded_source(const char *path);
-LoadedProgram analyze_source(const char *source_path, const char *text, size_t length);
+LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target);

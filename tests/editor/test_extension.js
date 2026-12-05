@@ -57,7 +57,7 @@ const diagnostics = extension.toDiagnostics(document, `${file}:3:5: error: first
 console.log(diagnostics.length === 2 ? "ok   two diagnostics from two error lines" : "FAIL diagnostics " + diagnostics.length);
 const vscode = require("vscode");
 vscode.workspace.getWorkspaceFolder = () => ({ uri: { fsPath: "project" } });
-const args = extension.sourceArgs({ fileName: "project/ui/show.rz", uri: {} }, "--check").join(" ");
+const args = extension.sourceArgs({ fileName: "project/ui/show.rz", uri: {} }, [], "--check").join(" ");
 const argsOk = args === "project/ui/show.rz -I project --stdin --check";
 if (!argsOk) failures++;
 console.log(argsOk ? "ok   the workspace folder is passed as -I" : "FAIL source arguments: " + args);

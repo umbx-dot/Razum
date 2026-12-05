@@ -7,9 +7,9 @@ import gui.input;
 bool gui_frame() {
     if (gui.started) {
         gui_finish_frame();
+        gui_wait();
     }
     gui.started = true;
-    gui_wait();
     if (gui.quit) {
         return false;
     }

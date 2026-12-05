@@ -1,0 +1,87 @@
+struct Slot {
+    int *value;
+}
+
+int *pointer;
+string text;
+Slot slot;
+
+bool keep(int *value) {
+    pointer = value;
+    return true;
+}
+
+void keep_slot(int *value) {
+    Slot local = {value};
+    slot = local;
+}
+
+void keep_text(string value) {
+    text = value;
+}
+
+void keep_first(int values[]) {
+    pointer = &values[0];
+}
+
+int *same(int *value) {
+    return value;
+}
+
+void relay(int *value, int count) {
+    if (count == 0) {
+        keep(value);
+    } else {
+        relay(value, count - 1);
+    }
+}
+
+void direct() {
+    int local;
+    keep(&local);
+}
+
+void transitive() {
+    int local;
+    int *alias = &local;
+    relay(alias, 3);
+}
+
+void argument_call() {
+    int local;
+    keep(same(&local));
+}
+
+void in_record() {
+    int number;
+    keep_slot(&number);
+}
+
+void in_array() {
+    int values[] = {1, 2};
+    keep_first(values);
+}
+
+void in_string() {
+    char buffer[] = "short";
+    keep_text(buffer);
+}
+
+void in_condition() {
+    int local;
+    if (keep(&local)) {
+        return;
+    }
+}
+
+void in_do_test() {
+    int local;
+    int *alias = null;
+    do {
+        alias = &local;
+    } while (keep(alias));
+}
+
+int main() {
+    return 0;
+}

@@ -2,20 +2,24 @@ import gui.state;
 import gui.wire;
 import text;
 
-void gui_wl_event() {
+bool gui_wl_event() {
     uint words[16384];
     if (!gui_receive((long)&words[0], 8)) {
-        return;
+        return false;
     }
     int size = (int)(words[1] >> 16);
     int opcode = (int)(words[1] & 65535);
     uint object = words[0];
     if (size < 8 || (size & 3) != 0 || (size > 8 && !gui_receive((long)&words[2], size - 8))) {
         gui.quit = true;
-        return;
+        return false;
     }
+    bool redraw = false;
     if (object == 1 && opcode == 0) {
         gui.quit = true;
+    } else if (object == 1 && opcode == 1 && size >= 12 && words[2] == gui_desktop.wl_frame_id) {
+        gui_desktop.wl_frame_available = true;
+        redraw = gui_desktop.wl_present_pending && !gui.hidden;
     } else if (object == gui_desktop.wl_barrier && opcode == 0) {
         gui_desktop.wl_barrier = 0;
     } else if (object == gui_desktop.wl_registry && opcode == 0 && size >= 24 && words[3] > 0 &&
@@ -24,34 +28,94 @@ void gui_wl_event() {
         if (name[words[3] - 1] != "\0") {
             gui.quit = true;
         } else if (equals(name, "wl_compositor") && gui_desktop.wl_compositor == 0) {
-            gui_desktop.wl_compositor = gui_wl_bind(words[2], name);
+            gui_desktop.wl_compositor = gui_wl_bind(words[2], name, 1);
+        } else if (equals(name, "wl_subcompositor") && gui_desktop.wl_subcompositor == 0) {
+            gui_desktop.wl_subcompositor = gui_wl_bind(words[2], name, 1);
+        } else if (equals(name, "wp_viewporter") && gui_desktop.wl_viewporter == 0) {
+            gui_desktop.wl_viewporter = gui_wl_bind(words[2], name, 1);
+        } else if (equals(name, "wl_output") && gui_desktop.wl_output == 0) {
+            gui_desktop.wl_output = gui_wl_bind(words[2], name, 1);
         } else if (equals(name, "wl_shm") && gui_desktop.wl_shm == 0) {
-            gui_desktop.wl_shm = gui_wl_bind(words[2], name);
+            gui_desktop.wl_shm = gui_wl_bind(words[2], name, 1);
         } else if (equals(name, "wl_seat") && gui_desktop.wl_seat == 0) {
-            gui_desktop.wl_seat = gui_wl_bind(words[2], name);
+            uint version = words[4 + (words[3] + 3) / 4];
+            gui_desktop.wl_seat = gui_wl_bind(words[2], name, version >= 4 ? 4 : version);
+        } else if (equals(name, "wl_data_device_manager") && gui_desktop.wl_data_manager == 0) {
+            gui_desktop.wl_data_manager = gui_wl_bind(words[2], name, 1);
         } else if (equals(name, "xdg_wm_base") && gui_desktop.wl_shell == 0) {
-            gui_desktop.wl_shell = gui_wl_bind(words[2], name);
+            gui_desktop.wl_shell = gui_wl_bind(words[2], name, 1);
+        } else if (equals(name, "zwlr_layer_shell_v1") && gui_desktop.wl_layer_shell == 0) {
+            uint advertised = words[4 + (words[3] + 3) / 4];
+            gui_desktop.wl_layer_version = advertised >= 4 ? 4 : advertised;
+            gui_desktop.wl_layer_shell = gui_wl_bind(words[2], name, gui_desktop.wl_layer_version);
+        } else if (equals(name, "hyprland_global_shortcuts_manager_v1") && gui_desktop.wl_shortcut_manager == 0) {
+            gui_desktop.wl_shortcut_manager = gui_wl_bind(words[2], name, 1);
+        } else if (equals(name, "wp_cursor_shape_manager_v1") && gui_desktop.wl_cursor_manager == 0) {
+            gui_desktop.wl_cursor_manager = gui_wl_bind(words[2], name, 1);
         }
+    } else if (object == gui_desktop.wl_layer_surface && opcode == 0 && size >= 20) {
+        redraw = true;
+        uint serial = words[2];
+        int width = (int)words[3];
+        int height = (int)words[4];
+        uint ack[3] = {0, 0, serial};
+        gui_desktop.wl_ready = gui_wl_request(gui_desktop.wl_layer_surface, 6, ack);
+        if (!gui.hidden && gui_desktop.wl_overlay_child != 0) {
+            gui_desktop.wl_ready = gui_desktop.wl_ready && gui_wl_map_panel(width, height);
+            gui.quit = !gui_desktop.wl_ready;
+        } else if (gui_desktop.wl_overlay_child == 0) {
+            if (width > 0 && width <= GUI_MAX_EDGE) {
+                gui.width = width;
+            }
+            if (height > 0 && height <= GUI_MAX_EDGE) {
+                gui.height = height;
+            }
+        }
+    } else if (object == gui_desktop.wl_layer_surface && opcode == 1) {
+        gui.quit = true;
+    } else if (object == gui_desktop.wl_shortcut && opcode == 0) {
+        redraw = true;
+        gui_wl_toggle_overlay();
     } else if (object == gui_desktop.wl_shell && opcode == 0 && size >= 12) {
         uint pong[3] = {0, 0, words[2]};
         gui_wl_request(object, 3, pong);
     } else if (object == gui_desktop.wl_seat && opcode == 0 && size >= 12) {
         gui_wl_seat(words[2]);
+    } else if (object == gui_desktop.wl_data_device || object == gui_desktop.wl_pending_offer) {
+        gui_wl_selection_event(object, opcode, words, size);
     } else if (object == gui_desktop.wl_pointer) {
+        redraw = true;
         gui_wl_pointer(opcode, words, size);
     } else if (object == gui_desktop.wl_keyboard) {
+        redraw = true;
         gui_wl_key(opcode, words, size);
     } else if (object == gui_desktop.wl_role && opcode == 0 && size >= 12) {
+        redraw = true;
         uint ack[3] = {0, 0, words[2]};
         gui_desktop.wl_ready = gui_wl_request(object, 4, ack);
     } else if (object == gui_desktop.wl_window && opcode == 0 && size >= 20) {
         int width = (int)words[2];
-        int height = (int)words[3] - GUI_TITLE_HEIGHT;
+        int height = (int)words[3] - gui.bar_height;
         if (width > 0 && width <= GUI_MAX_EDGE) {
             gui.width = width;
         }
         if (height > 0 && height <= GUI_MAX_EDGE) {
             gui.height = height;
+        }
+        gui.bar_maximized = false;
+        gui.bar_active = false;
+        int states = (int)words[4] / 4;
+        int available = (size - 20) / 4;
+        if (states > available) {
+            states = available;
+        }
+        for (int index = 0; index < states; index++) {
+            uint state = words[5 + index];
+            if (state == 1) {
+                gui.bar_maximized = true;
+            } else if (state == 4) {
+                gui.bar_active = true;
+            }
         }
     } else if (object == gui_desktop.wl_window && opcode == 1) {
         gui.quit = true;
@@ -59,7 +123,16 @@ void gui_wl_event() {
         for (int i = 0; i < gui_desktop.wl_buffers.length; i++) {
             if (object == gui_desktop.wl_buffers[i].id) {
                 gui_desktop.wl_buffers[i].busy = false;
+                redraw = gui_desktop.wl_present_pending;
+            }
+        }
+    } else if (opcode == 1 || opcode == 2) {
+        for (int i = 0; i < gui_desktop.wl_clipboards.length; i++) {
+            if (object == gui_desktop.wl_clipboards[i].source) {
+                gui_wl_clipboard_event(&gui_desktop.wl_clipboards[i], opcode);
+                break;
             }
         }
     }
+    return redraw;
 }

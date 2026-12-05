@@ -1,18 +1,31 @@
 import gui.state;
+import gui.theme;
+import math.real;
 
 void gui_draw_segment(GuiCommand *command) {
+    double x = command.x;
+    double y = command.y;
     double dx = command.width;
     double dy = command.height;
-    double ax = dx < 0 ? -dx : dx;
-    double ay = dy < 0 ? -dy : dy;
-    int steps = (int)(ax > ay ? ax : ay) + 1;
-    int size = (int)(command.stroke + 0.5);
-    size = size > 0 ? size : 1;
-    for (int i = 0; i < steps; i++) {
-        int x = (int)(command.x + i * dx / steps) - size / 2;
-        int y = (int)(command.y + i * dy / steps) - size / 2;
-        for (int row = y; row < y + size; row++) {
-            gui_span(x, x + size, row, command.color);
+    double length_sq = dx * dx + dy * dy;
+    double extent = command.stroke / 2 + 0.5;
+    int top = (int)fmax((double)gui_clip.top, floor(fmin(y, y + dy) - extent));
+    int bottom = (int)fmin((double)gui_clip.bottom, ceil(fmax(y, y + dy) + extent));
+    for (int row = top; row < bottom; row++) {
+        double distance_y = row + 0.5 - y;
+        double first = dy == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_y - extent) / dy));
+        double last = dy == 0 ? 1 : fmax(0.0, fmin(1.0, (distance_y + extent) / dy));
+        int left = (int)fmax((double)gui_clip.left, floor(x + fmin(first * dx, last * dx) - extent));
+        int right = (int)fmin((double)gui_clip.right, ceil(x + fmax(first * dx, last * dx) + extent));
+        for (int column = left; column < right; column++) {
+            double distance_x = column + 0.5 - x;
+            double projection = length_sq == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_x * dx + distance_y * dy) / length_sq));
+            double px = distance_x - projection * dx;
+            double py = distance_y - projection * dy;
+            double coverage = extent - sqrt(px * px + py * py);
+            if (coverage > 0) {
+                gui_span(column, column + 1, row, gui_fade(command.color, fmin(1.0, coverage)));
+            }
         }
     }
 }

@@ -21,10 +21,10 @@ static RzFlags select_profile(toml_datum_t table, const char *profile) {
     return rz_read_flags(selected, (RzFlags){release, 0, 1});
 }
 
-RzProject rz_load_project(const char *path, const char *profile) {
+RzProject rz_load_project(const char *path, const char *profile, int platform) {
     static const char *const root_keys[] = {"manifest_version", "project", "profile", "target", "dependencies", NULL};
     static const char *const project_keys[] = {"name", "version", NULL};
-    RzProject project = {0};
+    RzProject project = {.platform = platform};
     project.file = path;
     project.root = rz_parent(path);
     toml_result_t parsed = rz_read_toml(path, &project.manifest_text);
@@ -46,7 +46,7 @@ RzProject rz_load_project(const char *path, const char *profile) {
     project.flags = select_profile(rz_toml_field(top, "profile", TOML_TABLE, false), profile);
     toml_datum_t targets = rz_toml_field(top, "target", TOML_ARRAY, false);
     for (int index = 0; index < targets.u.arr.size; index++) {
-        RzTarget *target = rz_load_target(targets.u.arr.elem[index]);
+        RzTarget *target = rz_load_target(targets.u.arr.elem[index], platform);
         if (rz_find_target(&project, target->name) != NULL) {
             rz_error("duplicate target '%s'", target->name);
         }

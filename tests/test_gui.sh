@@ -3,6 +3,14 @@ set -eu
 
 source "$(dirname "$0")/environment.sh"
 
+for case in keymap_symbols raster_edges text_editing; do
+    "$rzc" "$root/tests/gui/$case.rz" -O -o "$work/gui_$case"
+    "$work/gui_$case"
+done
+
+"$rzc" "$root/examples/gui_ack_preview/main.rz" -O -o "$work/gui_ack_preview"
+"$work/gui_ack_preview" --check "$root/examples/gui_ack_preview/assets/Inconsolata.ttf"
+
 "$rzc" "$root/tests/gui/backend.rz" -O -o "$work/gui_backend"
 env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET timeout 10 "$work/gui_backend" none
 

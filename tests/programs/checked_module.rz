@@ -1,0 +1,16 @@
+checked;
+
+import stdio;
+import math.integer;
+
+long normalize() {
+    return clamp(read_long(), 0, 100);
+}
+
+int main() {
+    long result = normalize();
+    write_long(result);
+    write_char(" ");
+    print(gcd(result, 24));
+    return 0;
+}

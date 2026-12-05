@@ -1,0 +1,28 @@
+import bytes.write_le;
+
+enum X64Branch {
+    CALL = 0xe8,
+    JMP = 0xe9
+}
+
+int x64_branch(byte code[], int at, X64Branch op) {
+    if (at < 0 || at > code.length - 5 || (op != X64Branch.CALL && op != X64Branch.JMP)) {
+        return -1;
+    }
+    code[at] = (byte)op;
+    encoder_write_le(code, at + 1, 0, 4);
+    return at + 5;
+}
+
+int x64_counter_branch(byte code[], int at, uint opcode, bool address32) {
+    if (opcode < 0xe0 || opcode > 0xe3 || at < 0 || at > code.length - 2 - (int)address32) {
+        return -1;
+    }
+    if (address32) {
+        code[at] = 0x67;
+        at++;
+    }
+    code[at] = (byte)opcode;
+    code[at + 1] = 0;
+    return at + 2;
+}

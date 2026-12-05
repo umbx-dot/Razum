@@ -2,6 +2,8 @@
 
 #include "codegen/codegen.h"
 
+enum { VECTOR_ARRAY_LIMIT = 8 };
+
 typedef struct {
     const Symbol *index;
     const Symbol *sum;
@@ -11,6 +13,9 @@ typedef struct {
     ValueType comparison;
     int width;
     int lanes;
+    int fixed_array_limit;
+    const Symbol *array_parameters[VECTOR_ARRAY_LIMIT];
+    int array_parameter_count;
     bool avx;
     bool uses_index;
     bool nonnegative_index;

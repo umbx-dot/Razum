@@ -1,0 +1,12 @@
+import gui.state;
+import windows;
+
+void gui_draw_image(GuiCommand *command) {
+    int width = (int)command.width;
+    int height = (int)command.height;
+    long bitmap = 0;
+    if (GdipCreateBitmapFromScan0(width, height, width * 4, 0x26200A, (long)command.image, &bitmap) == 0) {
+        GdipDrawImageI(gui.graphics, bitmap, (int)command.x, (int)command.y);
+        GdipDisposeImage(bitmap);
+    }
+}

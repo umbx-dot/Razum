@@ -1,0 +1,17 @@
+import windows;
+
+int process_stream_read(ProcessStream stream, byte *data, int capacity) {
+    if (stream.child == 0 || data == null || capacity <= 0) {
+        return -1;
+    }
+    uint available = 0;
+    if (PeekNamedPipe(stream.output, 0, 0, null, &available, null) == 0) {
+        return -1;
+    }
+    if (available == 0) {
+        return WaitForSingleObject(stream.child, 0) == WAIT_TIMEOUT ? 0 : -1;
+    }
+    uint read = 0;
+    uint amount = available < (uint)capacity ? available : (uint)capacity;
+    return ReadFile(stream.output, (char *)data, amount, &read, 0) != 0 && read > 0 ? (int)read : -1;
+}

@@ -1,0 +1,16 @@
+import gui.state;
+import gui.input;
+
+bool gui_symbol_edit(uint symbol, bool control, bool shift) {
+    int key = -1;
+    switch (symbol) {
+        case 0x41, 0x61: key = GUI_KEY_A; break;
+        case 0x43, 0x63: key = GUI_KEY_C; break;
+        case 0x56, 0x76: key = GUI_KEY_V; break;
+        case 0xFF50: key = GUI_KEY_HOME; break;
+        case 0xFF51: key = GUI_KEY_LEFT; break;
+        case 0xFF53: key = GUI_KEY_RIGHT; break;
+        case 0xFF57: key = GUI_KEY_END; break;
+    }
+    return gui_edit_command(key, control, shift);
+}

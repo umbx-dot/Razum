@@ -1,0 +1,38 @@
+bool gui_font_cmap(byte *data, GuiFontTable cmap, GuiFontTable *best) {
+    int rank = 0;
+    int count = gui_font_u16(data, cmap.offset + 2);
+    if (count > (cmap.size - 4) / 8) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        int record = cmap.offset + 4 + 8 * i;
+        int platform = gui_font_u16(data, record);
+        int encoding = gui_font_u16(data, record + 2);
+        uint local = gui_font_u32(data, record + 4);
+        if ((platform != 0 && (platform != 3 || (encoding != 1 && encoding != 10))) ||
+            local > (uint)(cmap.size - 4)) {
+            continue;
+        }
+        int remaining = cmap.size - (int)local;
+        int at = cmap.offset + (int)local;
+        int format = gui_font_u16(data, at);
+        if (format == 12 && rank < 2 && remaining >= 16) {
+            uint length = gui_font_u32(data, at + 4);
+            uint groups = gui_font_u32(data, at + 12);
+            if (length >= 16 && length <= (uint)remaining && groups <= (length - 16) / 12) {
+                best.offset = at;
+                best.size = (int)length;
+                rank = 2;
+            }
+        } else if (format == 4 && rank == 0 && remaining >= 16) {
+            int length = gui_font_u16(data, at + 2);
+            int segments = gui_font_u16(data, at + 6) / 2;
+            if (segments > 0 && length >= 16 && length <= remaining && segments <= (length - 16) / 8) {
+                best.offset = at;
+                best.size = length;
+                rank = 1;
+            }
+        }
+    }
+    return rank != 0;
+}

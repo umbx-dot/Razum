@@ -18,6 +18,20 @@ void gui_span(int left, int right, int y, uint color) {
     }
     uint keep = 255 - alpha;
     uint rb = (color & 0xFF00FF) * alpha;
+    if (gui.transparent) {
+        uint source_green = ((color >> 8) & 255) * alpha;
+        for (int i = start; i < start + right - left; i++) {
+            uint old = pixels[i];
+            uint mixed_rb = rb + (old & 0xFF00FF) * keep + 0x800080;
+            uint mixed_green = source_green + ((old >> 8) & 255) * keep + 128;
+            uint coverage = (old >> 24) * keep + 128;
+            uint opacity = alpha + ((coverage + (coverage >> 8)) >> 8);
+            mixed_rb = ((mixed_rb + ((mixed_rb >> 8) & 0xFF00FF)) >> 8) & 0xFF00FF;
+            mixed_green = ((mixed_green + (mixed_green >> 8)) >> 8) << 8;
+            pixels[i] = (opacity << 24) | mixed_rb | mixed_green;
+        }
+        return;
+    }
     uint green = (color & 0x00FF00) * alpha;
     for (int i = start; i < start + right - left; i++) {
         uint old = pixels[i];

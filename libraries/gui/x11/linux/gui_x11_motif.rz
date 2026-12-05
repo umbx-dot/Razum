@@ -1,0 +1,18 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_motif(bool decorated) {
+    uint words[11];
+    words[0] = (uint)(18 | (11 << 16));
+    words[1] = gui_desktop.x_window;
+    words[2] = gui_desktop.x_motif;
+    words[3] = gui_desktop.x_motif;
+    words[4] = 32;
+    words[5] = 5;
+    words[6] = 2;
+    words[7] = 0;
+    words[8] = (uint)(decorated ? 1 : 0);
+    words[9] = 0;
+    words[10] = 0;
+    return gui_send((long)&words[0], 44);
+}

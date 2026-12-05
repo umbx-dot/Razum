@@ -1,13 +1,13 @@
 #include "project.h"
 
+#include "common/input_hash.h"
+#include "platform/filesystem.h"
+
 #include <stdint.h>
 #include <string.h>
 
 static void hash_bytes(uint64_t *hash, const void *data, size_t size) {
-    const unsigned char *bytes = data;
-    for (size_t index = 0; index < size; index++) {
-        *hash = (*hash ^ bytes[index]) * UINT64_C(1099511628211);
-    }
+    *hash = input_hash(*hash, data, size);
 }
 
 static bool hash_file(uint64_t *hash, const char *path) {
@@ -28,26 +28,25 @@ static bool hash_file(uint64_t *hash, const char *path) {
 }
 
 static bool hash_sources(uint64_t *hash, const char *folder, const char *excluded) {
-    static const char *const extensions[] = {".rz", ".asm", NULL};
-    for (int kind = 0; extensions[kind] != NULL; kind++) {
-        PointerList files = {0};
-        if (!rz_list_inputs(folder, excluded, extensions[kind], &files)) {
+    PointerList files = {0};
+    if (!rz_list_inputs(folder, excluded, &files)) {
+        return false;
+    }
+    for (int index = 0; index < files.count; index++) {
+        if (!hash_file(hash, LIST_AT(files, const char, index))) {
             return false;
-        }
-        for (int index = 0; index < files.count; index++) {
-            if (!hash_file(hash, LIST_AT(files, const char, index))) {
-                return false;
-            }
         }
     }
     return true;
 }
 
-const char *rz_build_fingerprint(const RzProject *project, const RzOptions *options, const char *compiler,
-                                 const char *linker, PointerList imports) {
-    uint64_t hash = UINT64_C(14695981039346656037);
-    hash_bytes(&hash, "rz build v1", sizeof "rz build v1");
+const char *rz_common_fingerprint(const RzProject *project, const RzOptions *options, const char *compiler,
+                                 PointerList imports) {
+    uint64_t hash = INPUT_HASH_SEED;
+    hash_bytes(&hash, "rz build v5", sizeof "rz build v5");
     hash_bytes(&hash, options->profile, strlen(options->profile) + 1);
+    const char *platform = rz_platform_name(project->platform);
+    hash_bytes(&hash, platform, strlen(platform) + 1);
     hash_bytes(&hash, project->file, strlen(project->file) + 1);
     hash_bytes(&hash, project->manifest_text, strlen(project->manifest_text) + 1);
     for (int index = 0; index < project->packages.count; index++) {
@@ -55,9 +54,22 @@ const char *rz_build_fingerprint(const RzProject *project, const RzOptions *opti
         hash_bytes(&hash, package->alias, strlen(package->alias) + 1);
         hash_bytes(&hash, package->revision, strlen(package->revision) + 1);
     }
-    if (!hash_file(&hash, compiler) || !hash_file(&hash, rz_tool("nasm", "RZ_NASM")) ||
-        (linker != NULL && !hash_file(&hash, linker)) ||
-        !hash_sources(&hash, project->root, rz_join(project->root, "build"))) {
+    if (!hash_file(&hash, compiler)) {
+        return NULL;
+    }
+    for (int index = 0; index < imports.count; index++) {
+        const char *path = LIST_AT(imports, const char, index);
+        hash_bytes(&hash, path, strlen(path) + 1);
+    }
+    return rz_format("%016llx", (unsigned long long)hash);
+}
+
+const char *rz_build_fingerprint(const RzProject *project, const char *common, PointerList imports) {
+    if (common == NULL) {
+        return NULL;
+    }
+    uint64_t hash = input_hash(INPUT_HASH_SEED, common, strlen(common) + 1);
+    if (!hash_sources(&hash, project->root, rz_join(project->root, "build"))) {
         return NULL;
     }
     for (int index = 0; index < imports.count; index++) {

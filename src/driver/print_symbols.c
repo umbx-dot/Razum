@@ -54,7 +54,8 @@ static void print_function(const Function *function) {
     for (int index = 0; index < function->declared.count; index++) {
         const Symbol *symbol = LIST_AT(function->declared, Symbol, index);
         const char *kind = symbol->kind == SYMBOL_PARAMETER ? "parameter" : symbol->is_const ? "const" : "local";
-        printf("%s\t%s\t%s%s %s", kind, symbol->name, symbol->is_const ? "const " : "", describe_shape(symbol->shape), symbol->name);
+        const char *qualifier = symbol->is_const ? "const " : symbol->is_readonly ? "localconst " : "";
+        printf("%s\t%s\t%s%s %s", kind, symbol->name, qualifier, describe_shape(symbol->shape), symbol->name);
         if (symbol->is_const) {
             print_constant_value(symbol->constant);
         }

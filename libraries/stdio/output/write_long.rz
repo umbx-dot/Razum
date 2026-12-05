@@ -1,8 +1,10 @@
-void write_long(long value) {
-    asm {
-        call rz@lock_output
-        mov rcx, qword [rsp + .value]
-        call rz@write_int
-        call rz@unlock_output
+checked void write_long(long value) {
+    unsafe {
+        asm {
+            call rz@lock_output
+            mov rcx, qword [rsp + .value]
+            call rz@write_int
+            call rz@unlock_output
+        }
     }
 }

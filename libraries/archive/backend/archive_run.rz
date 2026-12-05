@@ -1,0 +1,14 @@
+import archive.backend.platform;
+import archive.types;
+import process;
+
+int archive_run(ProcessResult result, string request, long output_limit) {
+    ProcessLimits limits;
+    limits.timeout_milliseconds = 1800000;
+    limits.max_memory = 536870912;
+    limits.max_output = output_limit;
+    limits.max_processes = 1;
+    if (!archive_backend_run(result, request, limits)) { return ARCHIVE_BACKEND; }
+    if (result.truncated) { return ARCHIVE_LIMIT; }
+    return result.exit_code >= 0 && result.exit_code <= -ARCHIVE_UNSUPPORTED ? -result.exit_code : ARCHIVE_BACKEND;
+}

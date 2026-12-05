@@ -1,0 +1,33 @@
+import bytes.write_le;
+import object.symbol;
+
+bool elf64_shared_hash(byte image[], int at, int buckets, EncoderObjectSymbol symbols[], byte names[]) {
+    int bucket_table = at + 8;
+    int chains = bucket_table + buckets * 4;
+    encoder_write_le(image, at, (uint)buckets, 4);
+    encoder_write_le(image, at + 4, (uint)(symbols.length + 1), 4);
+    for (int index = 0; index < symbols.length; index++) {
+        int position = symbols[index].name;
+        if (position < 0 || position >= names.length) {
+            return false;
+        }
+        uint hash = 0;
+        while (position < names.length && names[position] != 0) {
+            hash = (hash << 4) + (uint)names[position];
+            uint high = hash & 0xf0000000;
+            hash ^= high >> 24;
+            hash &= ~high;
+            position++;
+        }
+        if (position == names.length) {
+            return false;
+        }
+        int cell = bucket_table + (int)(hash % (uint)buckets) * 4;
+        int chain = chains + (index + 1) * 4;
+        for (int byte_index = 0; byte_index < 4; byte_index++) {
+            image[chain + byte_index] = image[cell + byte_index];
+        }
+        encoder_write_le(image, cell, (uint)(index + 1), 4);
+    }
+    return true;
+}

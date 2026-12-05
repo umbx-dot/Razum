@@ -1,10 +1,32 @@
 import gui.state;
-import linux;
 
-void gui_wl_cursor(uint serial) {
+void gui_wl_cursor(long desired) {
+    uint serial = gui_desktop.wl_cursor_serial;
+    if (serial == 0 || gui_desktop.wl_applied_cursor == desired) {
+        return;
+    }
+    if (gui_desktop.wl_cursor_manager != 0) {
+        if (gui_desktop.wl_cursor_device == 0) {
+            uint device = gui_desktop.wl_next;
+            gui_desktop.wl_next++;
+            uint pointer[4] = {0, 0, device, gui_desktop.wl_pointer};
+            if (!gui_wl_request(gui_desktop.wl_cursor_manager, 1, pointer)) {
+                return;
+            }
+            gui_desktop.wl_cursor_device = device;
+        }
+        uint shape = (uint)(desired == GUI_CURSOR_HAND ? 4 : desired == GUI_CURSOR_TEXT ? 9 : 1);
+        uint request[4] = {0, 0, serial, shape};
+        if (gui_wl_request(gui_desktop.wl_cursor_device, 1, request)) {
+            gui_desktop.wl_applied_cursor = desired;
+        }
+        return;
+    }
     if (gui_desktop.wl_cursor == 0 && !gui_wl_build_cursor()) {
         return;
     }
     uint cursor[6] = {0, 0, serial, gui_desktop.wl_cursor, 1, 1};
-    gui_wl_request(gui_desktop.wl_pointer, 0, cursor);
+    if (gui_wl_request(gui_desktop.wl_pointer, 0, cursor)) {
+        gui_desktop.wl_applied_cursor = desired;
+    }
 }

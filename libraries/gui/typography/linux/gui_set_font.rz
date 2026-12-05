@@ -1,0 +1,37 @@
+import gui.state;
+import gui.font;
+
+bool gui_set_font(string path, double body_size) {
+    if (gui.commands == null || !(body_size >= 8 && body_size <= 48)) {
+        return false;
+    }
+    byte *bytes = null;
+    int size = gui_font_read(path, &bytes);
+    GuiFontFace face;
+    if (size == 0 || !gui_font_load(&face, bytes, size)) {
+        free(bytes);
+        return false;
+    }
+    GuiFontGlyph *cache = new GuiFontGlyph[GUI_FONT_CACHE_SIZE];
+    GuiFontOutline *outline = new GuiFontOutline;
+    if (cache == null || outline == null) {
+        free(outline);
+        free(cache);
+        free(bytes);
+        return false;
+    }
+    gui_release_font();
+    gui_font_face = face;
+    gui_font_cache = cache;
+    gui_font_outline = outline;
+    double sizes[4] = {body_size, body_size, body_size * 0.85, body_size * 1.55};
+    for (int i = 0; i < 4; i++) {
+        double scale = sizes[i] / face.units;
+        gui_font_scales[i] = scale;
+        gui_font_baselines[i] = (int)(face.ascent * scale + 0.99);
+        int gap = face.line_gap > 0 && face.line_gap <= face.units ? face.line_gap : 0;
+        gui.line_heights[i] = gui_font_baselines[i] + (int)((gap - face.descent) * scale + 0.99);
+    }
+    gui.animating = true;
+    return true;
+}

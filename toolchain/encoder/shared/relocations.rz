@@ -1,0 +1,19 @@
+import bridge.instruction;
+import bytes.write_le;
+
+int elf64_shared_relocations(byte image[], int at, EncoderInstruction instructions[], int labels[], int data_rva) {
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (instruction.operation != (int)EncoderOperation.DATA_POINTER) {
+            continue;
+        }
+        if (at > image.length - 24) {
+            return -1;
+        }
+        encoder_write_le(image, at, (ulong)data_rva + instruction.second, 8);
+        encoder_write_le(image, at + 8, 8, 8);
+        encoder_write_le(image, at + 16, (uint)(labels[instruction.first] - 1), 8);
+        at += 24;
+    }
+    return at;
+}

@@ -19,8 +19,8 @@ static void visit(const RzProject *project, RzTarget *target, PointerList *order
     if (target->visiting == 2) {
         return;
     }
-    if (order != NULL && (target->platforms & RZ_HOST) == 0) {
-        rz_error("target '%s' is unavailable on %s", target->name, rz_platform());
+    if (order != NULL && (target->platforms & project->platform) == 0) {
+        rz_error("target '%s' is unavailable on %s", target->name, rz_platform(project->platform));
     }
     target->visiting = 1;
     for (int index = 0; index < target->needs.count; index++) {
@@ -54,13 +54,13 @@ PointerList rz_build_order(const RzProject *project, const char *requested) {
     } else {
         for (int index = 0; index < project->targets.count; index++) {
             RzTarget *target = LIST_AT(project->targets, RzTarget, index);
-            if ((target->platforms & RZ_HOST) != 0) {
+            if ((target->platforms & project->platform) != 0) {
                 visit(project, target, &order);
             }
         }
     }
     if (order.count == 0) {
-        rz_error("no build targets available for %s", rz_platform());
+        rz_error("no build targets available for %s", rz_platform(project->platform));
     }
     return order;
 }

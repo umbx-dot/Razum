@@ -17,7 +17,7 @@ const char *rz_tool(const char *name, const char *override) {
         return path;
     }
     if (strcmp(name, "rzc") == 0) {
-        const char *local = rz_sibling(rz_format("rzc%s", rz_exe_suffix()));
+        const char *local = rz_sibling(rz_format("rzc%s", rz_exe_suffix(RZ_HOST)));
         if (local != NULL && path_kind(local) == PATH_FILE) {
             return local;
         }

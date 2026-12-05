@@ -1,0 +1,21 @@
+import bridge.layout;
+
+struct EncoderObjectSymbol {
+    int label;
+    int name;
+    int size;
+    int section;
+}
+
+int object_symbol_value(EncoderObjectSymbol symbol, int labels[], EncoderLayout *layout, int end) {
+    if (symbol.label < 0 || symbol.label >= labels.length || symbol.name < 0 || symbol.size < 0) {
+        return -1;
+    }
+    int start = symbol.section == 1 ? layout.code_offset : layout.data_rva - layout.code_rva + layout.code_offset;
+    int limit = symbol.section == 1 ? layout.code_end : start + (end - layout.data_offset);
+    int position = labels[symbol.label] - 1;
+    if (position < start || position >= limit || symbol.size > limit - position) {
+        return -1;
+    }
+    return position - start;
+}

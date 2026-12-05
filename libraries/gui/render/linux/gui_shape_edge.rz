@@ -1,0 +1,21 @@
+import gui.state;
+import gui.theme;
+
+void gui_shape_edge(int left, int right, int row, double center, double outer[], double inner[], uint color) {
+    for (int x = left; x < right; x++) {
+        double coverage = 0;
+        double start = x - center;
+        for (int sample = 0; sample < outer.length; sample++) {
+            double stop = start + 1;
+            double out_left = start > -outer[sample] ? start : -outer[sample];
+            double out_right = stop < outer[sample] ? stop : outer[sample];
+            double in_left = start > -inner[sample] ? start : -inner[sample];
+            double in_right = stop < inner[sample] ? stop : inner[sample];
+            coverage += (out_right > out_left ? out_right - out_left : 0.0) -
+                        (in_right > in_left ? in_right - in_left : 0.0);
+        }
+        if (coverage > 0) {
+            gui_span(x, x + 1, row, gui_fade(color, coverage / outer.length));
+        }
+    }
+}

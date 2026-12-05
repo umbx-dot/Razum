@@ -3,7 +3,11 @@ set -eu
 
 source "$(dirname "$0")/environment.sh"
 target="$work/https_client$exe"
-"$rzc" "$root/tests/https/https_client.rz" -O -o "$target"
+compile=("$rzc")
+if "$rzc" --help | grep -q 'Built-in encoder enabled'; then
+    compile=(env RZ_NASM=missing-nasm "$rzc")
+fi
+"${compile[@]}" "$root/tests/https/https_client.rz" -O -o "$target"
 "$target" http://localhost/ 1000 4096 -31000
 
 if [ "$host" = linux ] && [ ! -x "$build/razum-https-backend" ]; then

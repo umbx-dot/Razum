@@ -1,0 +1,21 @@
+import gui.state;
+import gui.font;
+
+void gui_release_font() {
+    if (gui_font_cache != null) {
+        for (int i = 0; i < GUI_FONT_CACHE_SIZE; i++) {
+            free(gui_font_cache[i].pixels);
+        }
+        free(gui_font_cache);
+        gui_font_cache = null;
+    }
+    free(gui_font_outline);
+    gui_font_outline = null;
+    free(gui_font_face.data);
+    GuiFontFace empty;
+    gui_font_face = empty;
+    gui.line_heights[GUI_BODY] = 18;
+    gui.line_heights[GUI_STRONG] = 18;
+    gui.line_heights[GUI_SMALL] = 14;
+    gui.line_heights[GUI_HEADING] = 24;
+}

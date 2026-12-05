@@ -64,7 +64,8 @@ static int tail_returns(const Function *function, const Statement *statement) {
 
 void setup_tail_recursion(FunctionContext *context) {
     const Function *function = context->function;
-    if (!context->program->optimize || function->parameters.count != 1 || !is_wide_integer(function->return_type)) {
+    if (!context->program->optimize || function->has_managed_values ||
+        function->parameters.count != 1 || !is_wide_integer(function->return_type)) {
         return;
     }
     const Symbol *parameter = LIST_AT(function->parameters, Parameter, 0)->symbol;

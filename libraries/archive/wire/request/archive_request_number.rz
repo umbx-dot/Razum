@@ -1,0 +1,7 @@
+import archive.wire.request.field;
+import text;
+
+bool archive_request_number(char *request, long *used, long value) {
+    char number[24];
+    return value >= 0 && int_to_text(number, value) > 0 && archive_request_field(request, used, number, 23);
+}

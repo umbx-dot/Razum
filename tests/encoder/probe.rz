@@ -1,0 +1,119 @@
+import filesystem;
+import x64.branch;
+import x64.adjust_rsp;
+import x64.call_reg;
+import x64.imul_reg;
+import x64.rip_memory;
+import x64.stack_reg;
+import x64.conditional;
+import x64.jump_to;
+import x64.mov_imm;
+import x64.mov_imm64;
+import x64.memory_reg;
+import x64.reg_reg;
+import x64.resolve_branch;
+import x64.ret;
+
+int main(string args[]) {
+    if (args.length != 2) {
+        return 1;
+    }
+    byte sentinel[10];
+    sentinel[0] = 0x42;
+    if (x64_mov_imm64(sentinel, 1, X64Register.RAX, 0) != -1 ||
+        x64_mov_imm64(sentinel, 0, (X64Register)16, 0) != -1 ||
+        x64_mov_imm(sentinel, 5, X64Register.R8, 1) != -1 ||
+        x64_jump_to(sentinel, 0, 2147483653) != -1 ||
+        x64_reg_reg(sentinel, -1, X64RegOp.MOV, true, X64Register.RAX, X64Register.RAX) != -1 ||
+        x64_reg_reg(sentinel, 0, (X64RegOp)0, false, X64Register.RAX, X64Register.RAX) != -1 ||
+        x64_memory_reg(sentinel, 7, X64MemoryOp.LOAD, true, X64Register.RAX, X64Register.RSP, 0) != -1 ||
+        x64_branch(sentinel, 6, X64Branch.CALL) != -1 ||
+        x64_resolve_branch(sentinel, 0, 0) ||
+        x64_ret(sentinel, sentinel.length) != -1 || sentinel[0] != 0x42) {
+        return 2;
+    }
+    if (x64_branch(sentinel, 1, X64Branch.CALL) != 6 ||
+        x64_resolve_branch(sentinel, 1, 2147483654) ||
+        x64_resolve_branch(sentinel, 1, -2147483643) ||
+        sentinel[2] != 0 || sentinel[3] != 0 || sentinel[4] != 0 || sentinel[5] != 0 ||
+        !x64_resolve_branch(sentinel, 1, 2147483653) ||
+        sentinel[2] != 0xff || sentinel[5] != 0x7f ||
+        !x64_resolve_branch(sentinel, 1, -2147483642) ||
+        sentinel[2] != 0 || sentinel[5] != 0x80) {
+        return 3;
+    }
+    byte short_branch[2];
+    if (x64_conditional(short_branch, 0, X64Condition.LESS_EQUAL, 2) != 2 ||
+        x64_resolve_branch(short_branch, 0, 130) ||
+        x64_resolve_branch(short_branch, 0, -127) ||
+        short_branch[1] != 0 || !x64_resolve_branch(short_branch, 0, 129) ||
+        short_branch[1] != 0x7f || !x64_resolve_branch(short_branch, 0, -126) ||
+        short_branch[0] != 0x7e || short_branch[1] != 0x80) {
+        return 3;
+    }
+    int offsets[] = {-2147483648, -129, -128, -1, 0, 1, 127, 128, 2147483647};
+    ulong immediates[] = {0, 0x7fffffff, 0x80000000, 0xffffffff, 0x100000000,
+                          0xffffffff7fffffff, 0xffffffff80000000, 0xffffffffffffffff};
+    X64RegOp operations[] = {X64RegOp.MOV, X64RegOp.ADD, X64RegOp.SUB,
+                             X64RegOp.XOR, X64RegOp.CMP, X64RegOp.TEST};
+    byte code[40000];
+    int at = 0;
+    for (int dest = 0; dest < 16; dest++) {
+        X64Register reg = (X64Register)dest;
+        at = x64_stack_reg(code, at, false, reg);
+        at = x64_stack_reg(code, at, true, reg);
+        at = x64_call_reg(code, at, reg);
+        at = x64_imul_reg(code, at, true, reg, X64Register.R13);
+        at = x64_memory_reg(code, at, X64MemoryOp.LOAD, false, reg, X64Register.RSP, 40);
+        at = x64_memory_reg(code, at, X64MemoryOp.ADDRESS, true, reg, X64Register.RSP, 40);
+        at = x64_rip_memory(code, at, true, reg, at - 9);
+        at = x64_mov_imm64(code, at, reg, 0xfedcba9876543210);
+        for (int index = 0; index < immediates.length; index++) {
+            at = x64_mov_imm(code, at, reg, immediates[index]);
+        }
+        for (int source = 0; source < 16; source++) {
+            X64Register other = (X64Register)source;
+            at = x64_imul_reg(code, at, false, reg, other);
+            for (int index = 0; index < operations.length; index++) {
+                at = x64_reg_reg(code, at, operations[index], false, reg, other);
+                at = x64_reg_reg(code, at, operations[index], true, reg, other);
+            }
+            for (int index = 0; index < offsets.length; index++) {
+                at = x64_memory_reg(code, at, X64MemoryOp.LOAD, true, reg, other, offsets[index]);
+                at = x64_memory_reg(code, at, X64MemoryOp.STORE, true, reg, other, offsets[index]);
+            }
+        }
+    }
+    at = x64_adjust_rsp(code, at, true, 40);
+    at = x64_adjust_rsp(code, at, false, 48);
+    at = x64_adjust_rsp(code, at, true, 127);
+    at = x64_adjust_rsp(code, at, false, 128);
+    int start = at;
+    int call = at;
+    at = x64_branch(code, at, X64Branch.CALL);
+    int jump = at;
+    at = x64_branch(code, at, X64Branch.JMP);
+    int callee = at;
+    at = x64_ret(code, at);
+    int end = at;
+    at = x64_branch(code, at, X64Branch.JMP);
+    if (at < 0 || !x64_resolve_branch(code, call, callee) ||
+        !x64_resolve_branch(code, jump, end) || !x64_resolve_branch(code, end, start)) {
+        return 4;
+    }
+    at = x64_jump_to(code, at, (long)at + 2 - 128);
+    at = x64_jump_to(code, at, (long)at + 2 + 127);
+    at = x64_jump_to(code, at, (long)at + 2 - 129);
+    at = x64_jump_to(code, at, (long)at + 2 + 128);
+    if (at < 0) {
+        return 4;
+    }
+    File out;
+    if (!open(out, args[1], "w")) {
+        return 5;
+    }
+    write_bytes(out, code, at);
+    bool written = flush(out);
+    close(out);
+    return written ? 0 : 6;
+}

@@ -1,5 +1,3 @@
-find_program(NASM_EXECUTABLE nasm)
-find_file(NASM_LICENSE LICENSE PATHS /usr/share/licenses/nasm /usr/share/doc/nasm NO_DEFAULT_PATH)
 find_program(ZIP_EXECUTABLE zip)
 find_program(PYTHON_EXECUTABLE python3)
 
@@ -21,7 +19,7 @@ if(ZIP_EXECUTABLE AND PYTHON_EXECUTABLE)
     add_custom_command(
         OUTPUT ${VSIX}
         COMMAND bash ${EXTENSION_DIRECTORY}/package.sh $<TARGET_FILE:rzc> ${CMAKE_BINARY_DIR}
-        DEPENDS rzc ${EXTENSION_FILES} ${RAZUM_LICENSE} ${GUI_NOTICES}
+        DEPENDS rzc rz ${EXTENSION_FILES} ${RAZUM_LICENSE} ${GUI_NOTICES} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
         VERBATIM
     )
     set(VSIX_ARGUMENTS ${VSIX} ${EXTENSION_PUBLISHER}.${EXTENSION_NAME})
@@ -30,21 +28,11 @@ else()
     message(STATUS "zip or python3 not found: razum-setup.sh will not contain the VS Code extension")
 endif()
 
-set(BUNDLED_NASM "")
-set(BUNDLED_NASM_LICENSE "")
-if(NASM_EXECUTABLE AND NASM_LICENSE)
-    set(BUNDLED_NASM "${NASM_EXECUTABLE}")
-    set(BUNDLED_NASM_LICENSE "${NASM_LICENSE}")
-endif()
-if(NOT VSIX_ARGUMENTS)
-    set(VSIX_ARGUMENTS "" "")
-endif()
-
 add_custom_command(
     OUTPUT ${SETUP}
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh ${SETUP} $<TARGET_FILE:rzc> $<TARGET_FILE:rz> ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake
-            "${BUNDLED_NASM}" "${BUNDLED_NASM_LICENSE}" ${VSIX_ARGUMENTS}
-    DEPENDS rzc rz ${VSIX_DEPENDENCY} ${BUNDLED_NASM} ${BUNDLED_NASM_LICENSE} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
+            ${VSIX_ARGUMENTS}
+    DEPENDS rzc rz ${VSIX_DEPENDENCY} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
             ${CMAKE_CURRENT_SOURCE_DIR}/setup.sh ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh
             ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake ${RAZUM_LICENSE} ${GUI_NOTICES}
     VERBATIM

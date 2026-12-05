@@ -1,0 +1,26 @@
+import bridge.encode_payload;
+import elf.header;
+
+export int rzc_encode_linux(byte image[], EncoderInstruction instructions[], byte data[], int labels[], bool separate_data, bool readonly) {
+    EncoderLayout layout;
+    layout.code_offset = ELF64_CODE_OFFSET + (separate_data ? 56 : 0) + (readonly ? 56 : 0);
+    layout.compact_readonly = readonly;
+    layout.code_rva = layout.code_offset;
+    layout.file_alignment = separate_data ? 8 : 0;
+    layout.page_alignment = ELF64_PAGE_ALIGNMENT;
+    layout.compact_load_segments = separate_data;
+    layout.supports_bss = separate_data;
+    layout.image_base = (ulong)ELF64_BASE;
+    int end = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (end < 0) {
+        return -1;
+    }
+    int data_size = separate_data ? (int)data.length : 0;
+    int data_memory = data_size;
+    if (layout.bss_size != 0) {
+        data_memory = layout.bss_rva - layout.data_rva + layout.bss_size;
+    }
+    int code_end = separate_data || readonly ? layout.code_end : end;
+    return elf64_header(image, layout.code_offset, code_end - layout.code_offset, 0, layout.data_offset, layout.data_rva,
+                        data_size, data_memory, layout.readonly_offset, layout.readonly_rva, layout.readonly_size);
+}

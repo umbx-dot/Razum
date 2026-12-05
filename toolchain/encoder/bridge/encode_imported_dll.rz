@@ -1,0 +1,31 @@
+import bridge.encode_payload;
+import object.symbol;
+import pe.dll_directories;
+import pe.imported_image;
+import pe.import_records;
+import pe.layout;
+
+export int rzc_encode_imported_dll(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                                   EncoderObjectSymbol symbols[], byte export_names[], byte dll_name[],
+                                   EncoderPeLibrary libraries[], EncoderPeImport imports[], byte import_names[], bool window_program) {
+    EncoderLayout layout;
+    layout.code_offset = PE64_FILE_ALIGNMENT;
+    layout.code_rva = PE64_CODE_RVA;
+    layout.file_alignment = PE64_FILE_ALIGNMENT;
+    layout.page_alignment = PE64_PAGE_ALIGNMENT;
+    layout.supports_bss = true;
+    layout.page_aligned_bss = true;
+    layout.page_aligned_readonly = true;
+    layout.image_base = PE64_DLL_BASE;
+    layout.window_program = window_program;
+    int end = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (end < 0) {
+        return -1;
+    }
+    PeDllDirectories directories;
+    int data_end = pe64_dll_directories(image, end, instructions, labels, symbols, export_names, dll_name, &layout, &directories);
+    if (data_end < 0) {
+        return -1;
+    }
+    return pe64_imported_image(image, data_end, instructions, libraries, imports, import_names, &layout, &directories);
+}

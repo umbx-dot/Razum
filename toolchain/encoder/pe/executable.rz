@@ -1,0 +1,85 @@
+import bridge.layout;
+import bytes.write_le;
+import pe.console_imports;
+import pe.layout;
+import pe.image_header;
+import pe.linked_imports;
+import pe.section;
+
+int pe64_executable(byte image[], int end, byte imports[], int import_mode, EncoderLayout *layout) {
+    int code_end = layout.code_end;
+    int data_offset = layout.data_offset;
+    int data_rva = layout.data_rva;
+    int bss_size = layout.bss_size;
+    int readonly_size = layout.readonly_size;
+    if (code_end <= PE64_CODE_OFFSET || data_offset < code_end || end < data_offset || end > image.length ||
+        end > 0x7fff0000 || data_rva > 0x7fff0000 - (end - data_offset)) {
+        return -1;
+    }
+    int size = code_end - PE64_CODE_OFFSET;
+    int data_size = end - data_offset;
+    int code_raw_size = (size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    int image_size = PE64_CODE_RVA + ((size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT);
+    int total = PE64_CODE_OFFSET + code_raw_size;
+    int readonly_raw = (readonly_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    if (readonly_size > 0) {
+        if (layout.readonly_offset != total || layout.readonly_rva != image_size) {
+            return -1;
+        }
+        total += readonly_raw;
+        image_size += (readonly_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT;
+    }
+    int bss_rva = image_size;
+    long loaded_bss = ((long)bss_size + PE64_PAGE_ALIGNMENT - 1) & -(long)PE64_PAGE_ALIGNMENT;
+    if ((long)image_size + loaded_bss > 0x7fff0000) {
+        return -1;
+    }
+    image_size += (int)loaded_bss;
+    int data_raw_size = (data_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    if (data_size > 0) {
+        if (data_offset != total || data_rva != image_size) {
+            return -1;
+        }
+        image_size += (data_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT;
+        total += data_raw_size;
+    }
+    if (total > image.length || image_size > 0x7fff0000) {
+        return -1;
+    }
+    for (int index = 0; index < PE64_CODE_OFFSET; index++) {
+        image[index] = 0;
+    }
+    for (int index = end; index < total; index++) {
+        image[index] = 0;
+    }
+
+    int sections = pe64_image_header(image, code_raw_size, PE64_FILE_ALIGNMENT + readonly_raw + data_raw_size,
+                                     bss_size, image_size, false, data_size > 0, readonly_size > 0, layout.window_program);
+    const int optional = PE64_OPTIONAL_OFFSET;
+    int import_count = import_mode == PE64_IMPORT_STDIO ? 5 : import_mode == PE64_IMPORT_ARGUMENTS ? 4 : 1;
+    int import_size = (import_count + 1) * 8;
+    if (import_mode == PE64_IMPORT_LINKED) {
+        import_size = pe64_linked_imports(image, imports);
+        if (import_size < 0) {
+            return -1;
+        }
+    } else {
+        pe64_console_imports(image, import_mode, import_count);
+    }
+    encoder_write_le(image, optional + 212, (uint)import_size, 4);
+
+    pe64_section(image, sections, ".idata", PE64_FILE_ALIGNMENT, PE64_IMPORT_RVA,
+                 PE64_FILE_ALIGNMENT, PE64_IMPORT_OFFSET, 0xc0000040);
+    pe64_section(image, sections + 40, ".text", (uint)size, PE64_CODE_RVA,
+                 (uint)code_raw_size, PE64_CODE_OFFSET, 0x60000020);
+    int section = pe64_readonly_section(image, sections + 80, layout);
+    if (bss_size > 0) {
+        pe64_section(image, section, ".bss", (uint)bss_size, (uint)bss_rva, 0, 0, 0xc0000080);
+        section += 40;
+    }
+    if (data_size > 0) {
+        pe64_section(image, section, ".data", (uint)data_size, (uint)data_rva,
+                     (uint)data_raw_size, (uint)data_offset, 0xc0000040);
+    }
+    return total;
+}

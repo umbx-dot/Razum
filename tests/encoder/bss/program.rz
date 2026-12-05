@@ -1,0 +1,5 @@
+import zero_fill;
+
+int main() {
+    return use_zero_fill();
+}

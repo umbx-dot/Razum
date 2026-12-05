@@ -1,0 +1,4 @@
+inferred_local_errors.rz:7:5: error: 'value' is a localconst; its value cannot change
+inferred_local_errors.rz:12:19: error: cannot take a mutable pointer to localconst 'value'
+inferred_local_errors.rz:16:19: error: cannot infer storage for 'value'; give it an explicit type
+inferred_local_errors.rz:22:19: error: cannot take a mutable pointer to localconst 'copy'

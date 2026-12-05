@@ -7,32 +7,113 @@ void gui_x11_event() {
         return;
     }
     int kind = (int)(message[0] & 127);
-    if (kind == 0 || kind == 17 || (kind == 33 && message[2] == gui_desktop.x_protocols && message[3] == gui_desktop.x_delete)) {
+    int bar = gui.bar_height;
+    if (kind == 0) {
+        if (message[1] != 10) {
+            gui.quit = true;
+        }
+    } else if (kind == 1 && gui_desktop.x_paste_pending) {
+        gui_x11_paste_reply(message);
+    } else if (kind == 31 && gui_desktop.x_paste_pending) {
+        if (message[2] == gui_desktop.x_window && message[3] == gui_desktop.x_clipboard &&
+            message[5] == gui_desktop.x_paste_property) {
+            uint request[6] = {0x00060114, gui_desktop.x_window, message[5], gui_desktop.x_utf8, 0,
+                               (uint)((gui.paste_buffer.length - 1) / 4)};
+            if (!gui_send((long)&request[0], 24)) {
+                gui_desktop.x_paste_pending = false;
+            }
+        } else {
+            gui_desktop.x_paste_pending = false;
+        }
+    } else if (kind == 17 || (kind == 33 && message[2] == gui_desktop.x_protocols && message[3] == gui_desktop.x_delete)) {
         gui.quit = true;
     } else if (kind == 22) {
         int width = (int)(message[5] & 65535);
-        int height = (int)(message[5] >> 16);
-        if (width > 0 && height > 0 && width <= GUI_MAX_EDGE && height <= GUI_MAX_EDGE) {
+        int height = (int)(message[5] >> 16) - bar;
+        if (width > 0 && width <= GUI_MAX_EDGE) {
             gui.width = width;
+        }
+        if (height > 0 && height <= GUI_MAX_EDGE) {
             gui.height = height;
         }
     } else if (kind >= 4 && kind <= 7) {
-        gui.mouse_x = (double)(short)(message[6] & 65535);
-        gui.mouse_y = (double)(short)(message[6] >> 16);
-        gui.mouse_inside = true;
+        int raw_x = (int)(short)(message[6] & 65535);
+        int raw_y = (int)(short)(message[6] >> 16);
+        int root_x = (int)(short)(message[5] & 65535);
+        int root_y = (int)(short)(message[5] >> 16);
+        gui.bar_pointer_x = (double)raw_x;
+        gui.bar_pointer_y = (double)(raw_y - bar);
+        gui.bar_pointer_inside = true;
         int button = (int)((message[0] >> 8) & 255);
-        if (button == 1 && (kind == 4 || kind == 5)) {
-            gui.mouse_down = kind == 4;
-            gui.pressed = gui.pressed || kind == 4;
-            gui.released = gui.released || kind == 5;
+        if (gui_desktop.x_overlay && kind == 4 && button == 1 &&
+            (gui.window_flags & GUI_WINDOW_NO_ACTIVATE) == 0) {
+            uint focus[3] = {0x0003012A, gui_desktop.x_window, message[1]};
+            gui_send((long)&focus[0], 12);
         }
-    } else if (kind == 8 || kind == 10) {
+        if (gui_desktop.x_overlay && kind == 4 && button == 1 && gui_overlay_drag_hit((double)raw_x, (double)raw_y)) {
+            gui_desktop.x_drag = true;
+            gui_desktop.x_drag_offset_x = root_x - gui_desktop.x_window_x;
+            gui_desktop.x_drag_offset_y = root_y - gui_desktop.x_window_y;
+            return;
+        }
+        if (gui_desktop.x_overlay && kind == 5) {
+            gui_desktop.x_drag = false;
+        }
+        if (gui_desktop.x_overlay && kind == 6 && gui_desktop.x_drag) {
+            int next_x = root_x - gui_desktop.x_drag_offset_x;
+            int next_y = root_y - gui_desktop.x_drag_offset_y;
+            if (next_x != gui_desktop.x_window_x || next_y != gui_desktop.x_window_y) {
+                gui_desktop.x_window_x = next_x;
+                gui_desktop.x_window_y = next_y;
+                gui_x11_move_overlay(next_x, next_y);
+            }
+            return;
+        }
+        if (gui.titlebar != GUI_TITLEBAR_SYSTEM && kind == 4 && button == 1) {
+            int direction = gui_x11_resize_direction((double)raw_x, (double)raw_y, bar);
+            if (direction >= 0) {
+                gui_x11_client_message(gui_desktop.x_net_moveresize, (uint)root_x, (uint)root_y, (uint)direction, 1, 1);
+                return;
+            }
+        }
+        if (bar > 0 && raw_y < bar) {
+            gui.mouse_inside = false;
+            gui.mouse_down = false;
+            if (kind == 4 && button == 1) {
+                gui_x11_title_press((double)raw_x, root_x, root_y, button);
+            }
+        } else {
+            gui.mouse_x = (double)raw_x;
+            gui.mouse_y = (double)(raw_y - bar);
+            gui.mouse_inside = true;
+            if (button == 1 && (kind == 4 || kind == 5)) {
+                gui.shift_key = (message[7] & 1) != 0;
+                gui.mouse_down = kind == 4;
+                gui.pressed = gui.pressed || kind == 4;
+                gui.released = gui.released || kind == 5;
+            }
+        }
+    } else if (kind == 8) {
         gui.mouse_inside = false;
-        if (kind == 10) {
+        gui.bar_pointer_inside = false;
+        if (gui.mouse_down) {
             gui.mouse_down = false;
             gui.released = true;
         }
-    } else if (kind == 2 && (message[7] & 4) == 0) {
+    } else if (kind == 9) {
+        gui.bar_active = true;
+    } else if (kind == 10) {
+        gui.bar_active = false;
+        gui.focus = -1;
+    } else if (kind == 30) {
+        gui_x11_clipboard_request(message);
+    } else if (kind == 2) {
+        int code = (int)((message[0] >> 8) & 255);
+        if (code == gui_desktop.x_grab_key) {
+            gui_x11_toggle_overlay();
+            return;
+        }
+        gui_desktop.x_key_time = message[1];
         int width = gui_desktop.x_symbols_per_key;
         int key = (int)((message[0] >> 8) & 255) - gui_desktop.x_first_key;
         if (key >= 0 && key < gui_desktop.x_key_count) {
@@ -42,7 +123,10 @@ void gui_x11_event() {
                 shift = !shift;
             }
             uint symbol = shift && width > 1 ? gui_desktop.x_keys[key * width + 1] : plain;
-            gui_input_symbol(symbol != 0 ? symbol : plain);
+            symbol = symbol != 0 ? symbol : plain;
+            if (!gui_symbol_edit(symbol, (message[7] & 4) != 0, (message[7] & 1) != 0)) {
+                gui_input_symbol(symbol);
+            }
         }
     }
 }

@@ -1,0 +1,43 @@
+int *make_number() {
+    return new int;
+}
+
+int same_iteration() {
+    for (int i = 0; i < 3; i++) {
+        int *number = make_number();
+        int *alias = number;
+        free(number);
+        if (i == 2) {
+            return *alias;
+        }
+    }
+    return 0;
+}
+
+int retained_alias() {
+    int *released = null;
+    for (int i = 0; i < 3; i++) {
+        int *number = new int;
+        if (i > 0) {
+            *released = 3;
+        }
+        released = number;
+        free(number);
+    }
+    return 0;
+}
+
+int after_loop() {
+    int *number = null;
+    int i = 0;
+    do {
+        number = new int;
+        free(number);
+        i++;
+    } while (i < 3);
+    return *number;
+}
+
+int main() {
+    return 0;
+}

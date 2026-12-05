@@ -1,0 +1,25 @@
+import archive.types;
+import archive.backend.archive_run;
+import archive.wire;
+import process;
+
+int archive_pack(string destination, int format, ArchiveFile files[]) {
+    if (format < ARCHIVE_ZIP || format > ARCHIVE_GZIP || files.length < 1 || files.length > ARCHIVE_MAX_FILES) {
+        return ARCHIVE_INVALID;
+    }
+    char *request = new char[ARCHIVE_REQUEST_SIZE];
+    if (request == null) { return ARCHIVE_BACKEND; }
+    long used = 0;
+    bool valid = archive_request_field(request, &used, "P", 1) &&
+        archive_request_field(request, &used, destination, 4095) &&
+        archive_request_number(request, &used, format) && archive_request_number(request, &used, files.length);
+    for (long index = 0; valid && index < files.length; index++) {
+        valid = archive_request_field(request, &used, files[index].source, 4095) &&
+            archive_request_field(request, &used, files[index].name, 1023);
+    }
+    ProcessResult output;
+    int status = valid ? archive_run(output, (string)request, 1) : ARCHIVE_INVALID;
+    process_free(output);
+    free(request);
+    return status;
+}

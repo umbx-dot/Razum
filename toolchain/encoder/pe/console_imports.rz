@@ -1,0 +1,28 @@
+import bytes.write_le;
+import pe.layout;
+import pe.write_name;
+
+void pe64_console_imports(byte image[], int import_mode, int count) {
+    const int lookup = 40;
+    const int names_offset = PE64_IAT_OFFSET + 48;
+    string names[] = {"ExitProcess", "GetStdHandle", "GetConsoleMode", "WriteConsoleW", "WriteFile"};
+    if (import_mode == PE64_IMPORT_ARGUMENTS) {
+        names[1] = "GetCommandLineW";
+        names[2] = "WideCharToMultiByte";
+        names[3] = "VirtualAlloc";
+    }
+    int cursor = PE64_IMPORT_OFFSET + names_offset;
+    for (int index = 0; index < count; index++) {
+        int rva = PE64_IMPORT_RVA + cursor - PE64_IMPORT_OFFSET;
+        encoder_write_le(image, PE64_IMPORT_OFFSET + lookup + 8 * index, (ulong)rva, 8);
+        encoder_write_le(image, PE64_IMPORT_OFFSET + PE64_IAT_OFFSET + 8 * index, (ulong)rva, 8);
+        cursor = pe64_write_name(image, cursor + 2, names[index]);
+        if (index + 1 < count) {
+            cursor = (cursor + 1) & -2;
+        }
+    }
+    encoder_write_le(image, PE64_IMPORT_OFFSET, (ulong)(PE64_IMPORT_RVA + lookup), 4);
+    encoder_write_le(image, PE64_IMPORT_OFFSET + 12, (ulong)(PE64_IMPORT_RVA + cursor - PE64_IMPORT_OFFSET), 4);
+    encoder_write_le(image, PE64_IMPORT_OFFSET + 16, (ulong)(PE64_IMPORT_RVA + PE64_IAT_OFFSET), 4);
+    pe64_write_name(image, cursor, "kernel32.dll");
+}

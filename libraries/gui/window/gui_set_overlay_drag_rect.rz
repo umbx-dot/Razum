@@ -1,0 +1,6 @@
+import gui.state;
+
+void gui_set_overlay_drag_rect(double x, double y, double width, double height) {
+    GuiOverlayDrag area = {x, y, width, height, true};
+    gui_overlay_drag = area;
+}

@@ -1,0 +1,57 @@
+import stdio;
+
+struct HeapSlot {
+    int *first;
+    int *second;
+}
+
+void dispose(int *value) {
+    free(value);
+}
+
+void dispose_first(HeapSlot slot) {
+    dispose(slot.first);
+}
+
+void replace_first(HeapSlot slot, bool replace) {
+    if (replace) {
+        dispose(slot.first);
+        slot.first = new int;
+    }
+}
+
+void clear_first(HeapSlot slot) {
+    dispose(slot.first);
+    slot.first = null;
+}
+
+int read_value(int *value) {
+    return *value;
+}
+
+int read_and_dispose(int *value) {
+    int result = read_value(value);
+    dispose(value);
+    return result;
+}
+
+int main() {
+    int number = 7;
+    print(read_value(&number));
+    int *first = new int;
+    int *second = new int;
+    *second = 11;
+    HeapSlot slot = {first, second};
+    dispose_first(slot);
+    print(read_and_dispose(second));
+    int *third = new int;
+    *third = 13;
+    print(read_and_dispose(third));
+    HeapSlot reusable = {new int, null};
+    replace_first(reusable, true);
+    *reusable.first = 17;
+    print(*reusable.first);
+    clear_first(reusable);
+    clear_first(reusable);
+    return 0;
+}

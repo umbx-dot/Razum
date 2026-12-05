@@ -13,7 +13,7 @@ while [ $# -gt 0 ]; do
         --prefix) shift; prefix="${1:?--prefix needs a folder}" ;;
         -h | --help)
             echo "razum-setup.sh [--quiet] [--prefix FOLDER] [--no-vscode] [--uninstall]"
-            echo "Installs razum for this user into FOLDER (default ~/.local): rzc, rz, NASM if the system has none,"
+            echo "Installs razum for this user into FOLDER (default ~/.local): rzc, rz,"
             echo "the CMake package and, with a native VS Code, the editor extension. No root needed."
             exit 0
             ;;
@@ -95,13 +95,6 @@ ln -sf "$data/bin/rzc" "$bin/rzc"
 ln -sf "$data/bin/rz" "$bin/rz"
 echo "link:$bin/rzc" >> "$data/installed"
 echo "link:$bin/rz" >> "$data/installed"
-if ! command -v nasm > /dev/null 2>&1 && [ -f "$work/nasm" ]; then
-    cp "$work/nasm" "$data/bin/nasm"
-    cp "$work/nasm-LICENSE" "$data/bin/nasm-LICENSE"
-    chmod 755 "$data/bin/nasm"
-    ln -sf "$data/bin/nasm" "$bin/nasm"
-    echo "link:$bin/nasm" >> "$data/installed"
-fi
 case ":$PATH:" in
     *":$bin:"*) ;;
     *)

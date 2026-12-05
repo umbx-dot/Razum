@@ -1,0 +1,14 @@
+import bytes.write_le;
+import x64.register;
+
+int x64_rip_memory(byte code[], int at, bool load, X64Register dest, int target) {
+    long displacement = (long)target - at - 7;
+    if (at < 0 || at > code.length - 7 || (uint)dest > 15 || displacement < -2147483648 || displacement > 2147483647) {
+        return -1;
+    }
+    code[at] = (byte)(0x48 | (((int)dest >> 3) << 2));
+    code[at + 1] = (byte)(load ? 0x8b : 0x8d);
+    code[at + 2] = (byte)(0x05 | (((int)dest & 7) << 3));
+    encoder_write_le(code, at + 3, (uint)displacement, 4);
+    return at + 7;
+}

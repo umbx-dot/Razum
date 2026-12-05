@@ -1,0 +1,45 @@
+import bytes.write_le;
+import pe.layout;
+
+const int PE64_HEADER_OFFSET = 64;
+const int PE64_OPTIONAL_OFFSET = PE64_HEADER_OFFSET + 24;
+
+int pe64_image_header(byte image[], int code_raw, int initialized_raw, int bss_size, int image_size, bool dll, bool has_data, bool has_readonly, bool window_program) {
+    const int pe = PE64_HEADER_OFFSET;
+    const int optional = PE64_OPTIONAL_OFFSET;
+    int sections = 2 + (has_data ? 1 : 0) + (has_readonly ? 1 : 0) + (bss_size > 0 ? 1 : 0);
+    int directory_count = sections == 5 ? 14 : 16;
+    int optional_size = 112 + directory_count * 8;
+    encoder_write_le(image, 0, 0x5a4d, 2);
+    encoder_write_le(image, 60, pe, 4);
+    encoder_write_le(image, pe, 0x4550, 4);
+    encoder_write_le(image, pe + 4, 0x8664, 2);
+    encoder_write_le(image, pe + 6, (uint)sections, 2);
+    encoder_write_le(image, pe + 20, (uint)optional_size, 2);
+    encoder_write_le(image, pe + 22, (uint)(dll ? 0x2022 : 0x23), 2);
+
+    encoder_write_le(image, optional, 0x20b, 2);
+    encoder_write_le(image, optional + 4, (uint)code_raw, 4);
+    encoder_write_le(image, optional + 8, (uint)initialized_raw, 4);
+    encoder_write_le(image, optional + 12, (uint)bss_size, 4);
+    encoder_write_le(image, optional + 16, PE64_CODE_RVA, 4);
+    encoder_write_le(image, optional + 20, PE64_CODE_RVA, 4);
+    encoder_write_le(image, optional + 24, dll ? PE64_DLL_BASE : PE64_IMAGE_BASE, 8);
+    encoder_write_le(image, optional + 32, PE64_PAGE_ALIGNMENT, 4);
+    encoder_write_le(image, optional + 36, PE64_FILE_ALIGNMENT, 4);
+    encoder_write_le(image, optional + 40, 6, 2);
+    encoder_write_le(image, optional + 48, 6, 2);
+    encoder_write_le(image, optional + 56, (uint)image_size, 4);
+    encoder_write_le(image, optional + 60, PE64_FILE_ALIGNMENT, 4);
+    encoder_write_le(image, optional + 68, (uint)(window_program ? 2 : 3), 2);
+    encoder_write_le(image, optional + 70, (uint)(dll ? 0x160 : 0x100), 2);
+    encoder_write_le(image, optional + 72, 0x800000, 8);
+    encoder_write_le(image, optional + 80, 0x1000, 8);
+    encoder_write_le(image, optional + 88, 0x100000, 8);
+    encoder_write_le(image, optional + 96, 0x1000, 8);
+    encoder_write_le(image, optional + 108, (uint)directory_count, 4);
+    encoder_write_le(image, optional + 120, PE64_IMPORT_RVA, 4);
+    encoder_write_le(image, optional + 124, 40, 4);
+    encoder_write_le(image, optional + 208, (uint)(PE64_IMPORT_RVA + PE64_IAT_OFFSET), 4);
+    return optional + optional_size;
+}

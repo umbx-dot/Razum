@@ -1,0 +1,63 @@
+import stdio;
+
+int global_value = 13;
+
+struct LifetimePair {
+    int *first;
+    int *second;
+}
+
+int *caller_storage(int values[]) {
+    return &values[0];
+}
+
+int *selected(int *caller) {
+    int local = 7;
+    return true ? caller : &local;
+}
+
+int *reassigned() {
+    int local = 8;
+    int *value = &local;
+    value = &global_value;
+    return value;
+}
+
+int *surviving_branch(bool condition) {
+    int local;
+    int *value = &local;
+    if (condition) {
+        return &global_value;
+    } else {
+        value = &global_value;
+    }
+    return value;
+}
+
+int *safe_field() {
+    int local = 100;
+    LifetimePair original = {&local, &global_value};
+    LifetimePair copy = original;
+    return copy.second;
+}
+
+int *overwritten_through_pointer() {
+    int local;
+    int *values[1] = {&local};
+    int **pointer = values;
+    *pointer = &global_value;
+    return values[0];
+}
+
+int main() {
+    int values[] = {9, 10, 11};
+    int *outer;
+    {
+        int *alias = values;
+        outer = alias;
+    }
+    print(*caller_storage(values) + *selected(outer) + *reassigned());
+    print(*surviving_branch(true) + *surviving_branch(false) + *safe_field());
+    print(*overwritten_through_pointer());
+    return 0;
+}

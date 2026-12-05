@@ -19,7 +19,7 @@ int main() {
 | `print("...");` | write text and end the line; text in double quotes is a *string* |
 | `return 0;` | end the program; 0 means "no problems" |
 
-Every instruction ends with a semicolon `;`, and braces `{ }` group lines that belong together.
+Copy the punctuation as well as the words. A semicolon `;` ends a statement such as `print(...);` or `return 0;`. Braces `{ }` group the statements inside `main`.
 --- starter
 import stdio;
 
@@ -34,7 +34,9 @@ Change the program so it prints **two lines**: `Hello, razum!` and then `I am le
 Hello, razum!
 I am learning.
 --- hint
-Use two `print` calls, one per line.
+First change just the words between the quotes. Press **Run** and check the new greeting.
+--- hint
+Put a second `print` call below the first one, before `return 0;`. Each call puts its text on its own line.
 --- solution
 import stdio;
 
@@ -101,7 +103,7 @@ A **variable** is a named place that holds a value. Its **type** says what kind 
 | `char` | one character | `char grade = "A";` |
 | `string` | text | `string name = "Ada";` |
 
-`count = count + 1;` means "compute the right side, then store it on the left". A variable keeps its type forever: `int count = 2.5;` is an error, because 2.5 does not fit a whole number. razum checks this before the program runs.
+`count = count + 1;` means "compute the right side, then store it on the left". If `count` starts at 10, the right side gives 11 and the assignment stores 11. The type stays `int` even as the value changes. The compiler rejects `int count = 2.5;` because an `int` holds whole numbers.
 --- starter
 import stdio;
 
@@ -132,6 +134,56 @@ int main() {
     printf(apples);
     printf(" apples cost ");
     print(apples * price);
+    return 0;
+}
+
+=== lesson inferred-locals | Getting started | Let Razum choose the type
+You can use `local` when you have a starting value and want Razum to choose a type. Write `localconst` when the name should keep its first value.
+
+```rz
+local count = 4;
+count = count + 1;
+localconst label = "Total";
+local badge = "A";
+local rate = 0.5;
+```
+
+`label` is text, `badge` is a one-byte `char`, and `rate` is a `double`. Writing `label = "Other";` would be a compiler error.
+
+The compiler also looks at what can happen later. Each `count++;` adds one, so `count` starts at 254 and ends at 256. A `byte` only holds 0 through 255, so Razum chooses a `short`. Run the example and look at the second line.
+--- starter
+import stdio;
+
+int main() {
+    local count = 254;
+    localconst label = "Total";
+    count++;
+    count++;
+    print(label);
+    print(count);
+    return 0;
+}
+--- task
+Start `count` at 255. Add 3 to it and print `Items` on the first line and the updated count on the second. Keep `count` a `local` and the label a `localconst`.
+--- requires \blocal\s+count\s*=\s*255\s*; :: Start the counter with local count = 255.
+--- requires \blocalconst\s+label\s*=\s*"Items" :: Give the label its value when you declare it.
+--- test
+--- expect
+Items
+258
+--- hint
+Change the starting number and the text in the two declarations. If you try to change the label in a separate statement, the compiler will report an error.
+--- hint
+Replace the two `count++;` lines with `count += 3;`. This adds 3 to the existing value.
+--- solution
+import stdio;
+
+int main() {
+    local count = 255;
+    localconst label = "Items";
+    count += 3;
+    print(label);
+    print(count);
     return 0;
 }
 
@@ -224,7 +276,9 @@ Read two whole numbers and print their product, and nothing else. Checked with `
 --- expect
 -15
 --- hint
-`int a = read_int(); int b = read_int(); print(a * b);`
+Call `read_int()` twice. The first call reads the first input line and the second call reads the next one.
+--- hint
+Store the two results in separate `int` variables. Print their product with one call, as in `print(a * b);`.
 --- solution
 import stdio;
 
@@ -236,7 +290,7 @@ int main() {
 }
 
 === lesson decisions | Control flow | Decisions with if
-`if` runs statements only when a condition is true. The checks run from the top, the first true one wins, and `else` catches the rest.
+`if` asks a question with a true or false answer. When the answer is true, the code in its braces runs. `else if` asks a second question only when the first answer was false. `else` handles what is left.
 
 ```c
 if (score >= 90) {
@@ -250,15 +304,19 @@ if (score >= 90) {
 
 | Comparison | True when |
 |---|---|
-| `a == b`, `a != b` | equal, not equal (two `=`!) |
+| `a == b`, `a != b` | equal, not equal |
 | `a < b`, `a <= b`, `a > b`, `a >= b` | less, less or equal, ... |
 | `x && y`, `x || y`, `!x` | and, or, not |
+
+Try a score of 90 and then 89. At 90 the first block prints `excellent`. At 89 the first test is false, and the second block prints `passed`. Use `==` to compare two values and `=` to assign a value.
 --- starter
 import stdio;
 
 int main() {
     int score = read_int();
-    if (score >= 50) {
+    if (score >= 90) {
+        print("excellent");
+    } else if (score >= 50) {
         print("passed");
     } else {
         print("not yet");
@@ -282,7 +340,9 @@ zero
 --- expect
 positive
 --- hint
-Three cases: `if (n < 0) ... else if (n == 0) ... else ...`
+Try the negative case first. Read the number and ask whether it is less than zero. Run with `-3` in the input box before writing the other cases.
+--- hint
+After your first block, use `else if (n == 0)` for the zero case. At the final `else`, the number must be positive.
 --- solution
 import stdio;
 
@@ -347,6 +407,10 @@ Sunday
 0
 --- expect
 invalid
+--- hint
+A `case` handles one input. Write the case for Monday first and try input `1`. Then add one case for each remaining day.
+--- hint
+Put `print("invalid");` under `default:`. Check with a number like `0` that has no matching case.
 --- solution
 import stdio;
 
@@ -587,6 +651,10 @@ The **Fibonacci** numbers start 0, 1, and each next one is the sum of the two be
 --- test
 --- expect
 0 1 1 2 3 5 8 13 21 34 55
+--- hint
+Get the first two calls right before making the function call itself. `fib(0)` returns 0 and `fib(1)` returns 1.
+--- hint
+Try `fib(2)` by adding the two smaller calls. Once it works, use a loop to print the values from 0 to 10.
 --- solution
 import stdio;
 
@@ -831,6 +899,10 @@ Make `struct Rectangle { double width; double height; }`, write `double area(Rec
 --- expect
 area 13.5
 perimeter 15.0
+--- hint
+Follow `Point` in the starter. Declare the two fields, then create a rectangle with `Rectangle shape = {3, 4.5};`.
+--- hint
+Use `r.width * r.height` for the area and `2 * (r.width + r.height)` for the perimeter. Print the labels separately with `printf`.
 --- solution
 import stdio;
 
@@ -904,6 +976,10 @@ green
 yellow
 red
 green
+--- hint
+Write one transition first. When `next_light` receives `Light.RED`, it returns `Light.GREEN`. Add the other two transitions in a `switch`.
+--- hint
+In each step of the main loop, print the current color first. Then update it with `light = next_light(light);`.
 --- solution
 import stdio;
 
@@ -952,12 +1028,14 @@ int x = 21;
 double_it(&x);    // x is now 42
 ```
 
-`new` asks for memory while the program runs, so its size can come from the user; `free` gives it back:
+`new` asks for memory while the program runs. Check for `null` before using the result. `free` gives the memory back when you finish. An allocation of `count` elements has indices from 0 to `count - 1`.
 
 ```c
 long *squares = new long[count];
-squares[0] = 0;
-free(squares);
+if (squares != null) {
+    squares[0] = 0;
+    free(squares);
+}
 ```
 --- starter
 import stdio;
@@ -975,7 +1053,7 @@ int main() {
 --- input
 5
 --- task
-Write `void swap(int *a, int *b)` and use it so `int x = 3; int y = 9;` prints `9 3`. Then read n, make an array of n `long`s with `new`, fill it with 1², 2², ..., n², print their sum, and `free` it.
+Write `void swap(int *a, int *b)` and use it so `int x = 3; int y = 9;` prints `9 3`. Then read a count between 1 and 1000. Allocate that many `long`s, fill them with 1 squared, 2 squared, and so on. Print their sum and release the allocation.
 --- requires void\s+swap\s*\(\s*int\s*\*\s*\w+\s*,\s*int\s*\* :: Write void swap(int *a, int *b).
 --- requires new\s+long\s*\[ :: Use new long[n].
 --- requires free\s*\( :: Free the array.
@@ -989,6 +1067,12 @@ Write `void swap(int *a, int *b)` and use it so `int x = 3; int y = 9;` prints `
 --- expect
 9 3
 14
+--- hint
+Write and test the swap first. Save `*a` in a temporary variable before you replace it. Call the function with `swap(&x, &y);`.
+--- hint
+Check the count, then allocate `new long[n]`. The first index is 0, so its value is the square of `i + 1`. Add each value to a running total.
+--- hint
+Check that `squares` is different from `null` before the loop. Call `free(squares);` once, after you are done reading the values.
 --- solution
 import stdio;
 
@@ -1003,10 +1087,16 @@ int main() {
     int y = 9;
     swap(&x, &y);
     write_long(x);
-    write_char(' ');
+    write_char(" ");
     print(y);
     int n = read_int();
+    if (n < 1 || n > 1000) {
+        return 1;
+    }
     long *squares = new long[n];
+    if (squares == null) {
+        return 1;
+    }
     long sum = 0;
     for (int i = 0; i < n; i++) {
         squares[i] = (long)(i + 1) * (i + 1);
@@ -1014,6 +1104,73 @@ int main() {
     }
     print(sum);
     free(squares);
+    return 0;
+}
+
+=== lesson lifetimes | Going deeper | Use memory while it is alive
+A pointer keeps an address. Copying that pointer gives you a second name for the same address. This second name is called an **alias**.
+
+```rz
+int *value = new int;
+if (value != null) {
+    int *alias = value;
+    *alias = 12;
+    print(*value);
+    free(value);
+}
+```
+
+Once `free(value);` runs, both addresses refer to released memory. Reading `*alias` afterwards is a use-after-free. Razum catches cases it can trace, including calls to a regular Razum function that frees its argument. Only give `free` the starting address returned by `new`.
+
+A local variable belongs to its block. You can hand its address to a function that uses it during the call. If you try to return that address from the function that created the variable, the compiler reports an escape.
+
+For code you write next, try `owned int *value = new int;`. Razum releases it when the block ends. Use `borrow int *view = &*value;` inside a smaller block when you only need to read it. End that block before moving `value` into another owner. [Owned values and borrows](#/docs/language/storage-and-lifetime#owned-values-and-borrows)
+--- starter
+import stdio;
+
+void release(int *value) {
+    free(value);
+}
+
+int main() {
+    int *value = new int;
+    if (value == null) {
+        return 1;
+    }
+    *value = 12;
+    int *alias = value;
+    print(*alias);
+    release(value);
+    return 0;
+}
+--- task
+Change the stored number to 21. Read it through `alias` into a separate integer called `saved`. Call `release(value);` and then print `saved`.
+--- requires \bint\s+saved\s*=\s*\*alias\s*; :: Copy the number out of the allocation before releasing it.
+--- requires \brelease\s*\(\s*value\s*\)\s*;\s*print\s*\(\s*saved\s*\) :: Release value and then print saved.
+--- test
+--- expect
+21
+--- hint
+The address and the number at that address are different values. You can keep a copy of the number even after releasing the memory.
+--- hint
+Write `int saved = *alias;` while the allocation is live. After `release(value);`, print `saved` without using either pointer again.
+--- solution
+import stdio;
+
+void release(int *value) {
+    free(value);
+}
+
+int main() {
+    int *value = new int;
+    if (value == null) {
+        return 1;
+    }
+    *value = 21;
+    int *alias = value;
+    int saved = *alias;
+    release(value);
+    print(saved);
     return 0;
 }
 
@@ -1052,6 +1209,10 @@ Write `void apply(long values[], fn(long) -> long change)` that replaces every e
 --- expect
 2 4 6 8
 4 16 36 64
+--- hint
+Write the doubling function first and call it with 2. Once it returns 4, pass its name to `apply`.
+--- hint
+Inside `apply`, loop over the array and replace each element with `values[i] = change(values[i]);`. Reuse the same loop by passing the squaring function on the second call.
 --- solution
 import stdio;
 
@@ -1160,6 +1321,10 @@ Print `Grüße, 世界!`, then on the next line its length in bytes and in chara
 --- expect
 Grüße, 世界!
 16 10
+--- hint
+Reuse the two functions in the example with the exact text from the task. The comma, space, and exclamation mark all count.
+--- hint
+Use `printf(length(text));` and `printf(" ");` to stay on the same line. Then use `print(utf8_length(text));` to finish it.
 --- solution
 import stdio;
 import text;
@@ -1216,6 +1381,10 @@ Add up 1 to 1,000,000 with **four** threads: thread `part` (0 to 3) sums its qua
 --- test
 --- expect
 500000500000
+--- hint
+Start with one worker. For a part numbered 0, its first number is 1 and its last number is 250000. Use the same formula for parts 1, 2 and 3.
+--- hint
+Let each worker send one number, its subtotal. In `main`, keep the four thread handles, receive four subtotals, and join all four workers before you close the channel.
 --- solution
 import stdio;
 import threads;
@@ -1262,6 +1431,8 @@ long add_one(long value) {
 ```
 
 This is how the libraries reach instructions that no language has a word for, like counting bits.
+
+Razum's built-in assembler, **Rasm**, turns these instructions into machine code. Use `rzc file.rz --asm` to build a program and save an assembly listing beside it. With `-S`, you can inspect the listing without building an executable.
 --- starter
 import stdio;
 
@@ -1283,6 +1454,8 @@ Write `long bits(long value)` that returns how many bits are 1, using the `popcn
 --- expect
 8
 1
+--- hint
+Follow the example's `mov` using `[rsp + .value]`. Load the input into `rcx` before calling `popcnt rax, rcx`. The caller takes the result from `rax`.
 --- solution
 import stdio;
 
@@ -1357,6 +1530,12 @@ Solo
 Solo: 50 pass
 average 50.0
 best Solo
+--- hint
+First read and print one student. `read_input(students[i].name)` fills in the name, and `read_int()` reads the score on the next line.
+--- hint
+Use a loop to print each student. While visiting the scores, keep a running total and the index of the highest score so far.
+--- hint
+Use `(double)total / count` to keep the fraction in the average. Find the best student's name with `students[best].name`.
 --- solution
 import stdio;
 import text;
@@ -1544,6 +1723,208 @@ int main() {
     return 0;
 }
 
+=== lesson math | Useful libraries | Keep a number in range
+Add `import math.integer;` to use helpers for whole numbers. `clamp(value, low, high)` keeps a number between the two limits. For a test score between 0 and 100, a negative input becomes 0, and a score above 100 becomes 100.
+
+| Input to `clamp(score, 0, 100)` | Result |
+|---|---|
+| -5 | 0 |
+| 72 | 72 |
+| 104 | 100 |
+
+Use `math.real` for operations on fractions such as `sqrt` and `floor`. Use `math.random` for simulations or games, and `crypt.random` when you need secure randomness.
+--- starter
+import stdio;
+import math.integer;
+
+int main() {
+    long score = read_long();
+    print(clamp(score, 0, 100));
+    return 0;
+}
+--- input
+104
+--- task
+Change the program to keep a number between 1 and 10. Read one whole number and print the new value.
+--- requires \bclamp\s*\( :: Use clamp from math.integer.
+--- test
+-2
+--- expect
+1
+--- test
+7
+--- expect
+7
+--- test
+16
+--- expect
+10
+--- hint
+Leave the first argument of `clamp` as the number read from input. Change the two arguments that tell `clamp` where the range starts and ends.
+--- solution
+import stdio;
+import math.integer;
+
+int main() {
+    long number = read_long();
+    print(clamp(number, 1, 10));
+    return 0;
+}
+
+=== lesson files | Useful libraries | Save a line to a file
+`import filesystem;` lets you read and write files. `write_text` writes text to a named file and tells you whether it succeeded. `read_text` puts the contents into a character array and returns the byte count. A return value of `-1` means it could not open the file.
+
+The lesson runs in a temporary working directory. Use a relative filename such as `practice.txt`. The output box only shows text sent to `print`. To see what the file contains, read it back and print the result.
+--- starter
+import stdio;
+import filesystem;
+
+int main() {
+    if (!write_text("practice.txt", "hello")) {
+        return 1;
+    }
+    char saved[128];
+    long bytes = read_text("practice.txt", saved);
+    if (bytes < 0) {
+        return 1;
+    }
+    print(saved);
+    print(bytes);
+    delete_file("practice.txt");
+    return 0;
+}
+--- input
+pear
+--- task
+Read one short line from the input box. Save it to `practice.txt`, then print the text you read back and its byte count.
+--- requires \bread_input\s*\( :: Read the message from the input box.
+--- requires \bwrite_text\s*\( :: Write the message to a file.
+--- requires \bread_text\s*\( :: Read the message back from the file.
+--- test
+pear
+--- expect
+pear
+4
+--- test
+hello there
+--- expect
+hello there
+11
+--- hint
+Make a second character array, such as `char message[128];`, for the input text. Pass it to `read_input`.
+--- hint
+Pass `message` to `write_text` instead of the hard-coded greeting. Keep the read-back and cleanup at the end.
+--- solution
+import stdio;
+import filesystem;
+
+int main() {
+    char message[128];
+    read_input(message);
+    if (!write_text("practice.txt", message)) {
+        return 1;
+    }
+    char saved[128];
+    long bytes = read_text("practice.txt", saved);
+    if (bytes < 0) {
+        return 1;
+    }
+    print(saved);
+    print(bytes);
+    delete_file("practice.txt");
+    return 0;
+}
+
+=== lesson hashes | Useful libraries | Make a fingerprint of text
+A **hash** is a short fingerprint of some data. The same bytes give the same fingerprint. Comparing a SHA-256 hash with a trusted one is a way to check that data matches what you expected.
+
+`crypt.hash` provides `hash_text_hex(Hash.SHA256, digest, message)`. SHA-256 in hexadecimal needs 64 characters. Use a `char digest[65]` to leave space for the end marker. The function returns a negative number if it fails.
+--- starter
+import stdio;
+import crypt.hash;
+
+int main() {
+    char digest[65];
+    if (hash_text_hex(Hash.SHA256, digest, "abc") < 0) {
+        return 1;
+    }
+    print(digest);
+    return 0;
+}
+--- input
+hello
+--- task
+Read one line and print its SHA-256 hash. Use the same hash function as the example, with the text from the input box.
+--- requires \bhash_text_hex\s*\(\s*Hash\.SHA256 :: Use the SHA-256 hash helper.
+--- test
+abc
+--- expect
+ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+--- test
+hello
+--- expect
+2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+--- hint
+Add a `char message[128];` and read into it with `read_input(message);`.
+--- hint
+Replace `"abc"` in the hash call with `message`. Keep `digest` as the output array because that is where the helper writes the fingerprint.
+--- solution
+import stdio;
+import crypt.hash;
+
+int main() {
+    char message[128];
+    read_input(message);
+    char digest[65];
+    if (hash_text_hex(Hash.SHA256, digest, message) < 0) {
+        return 1;
+    }
+    print(digest);
+    return 0;
+}
+
+=== lesson standard-library | Useful libraries | Find the right library
+Import the library that does the job you need. Start with one call, check its result, and then add it to your project. The references list the parameters and return values.
+
+## Text and data
+
+- [stdio](#/docs/libraries/stdio) reads input and prints output. Try [Reading input](#/learn/input).
+- [array](#/docs/libraries/array) sorts and summarizes arrays. Try [Sorting and array tools](#/learn/arraytools).
+- [text](#/docs/libraries/text) searches strings and counts UTF-8 characters. Try [Text in every language](#/learn/unicode).
+- [json](#/docs/libraries/json) reads and writes structured text. Try [Read and write JSON](#/learn/json).
+- [math](#/docs/libraries/math) provides calculations such as `clamp` and `sqrt`. Try [Keep a number in range](#/learn/math).
+- [time](#/docs/libraries/time) works with clocks and timestamps. Try [Clocks and UTC timestamps](#/learn/time).
+- [crypt](#/docs/libraries/crypt) provides hashes, encodings, encryption and secure randomness. Try [Make a fingerprint of text](#/learn/hashes).
+
+## Files and programs
+
+- [filesystem](#/docs/libraries/filesystem) reads, writes and lists files. Try [Save a line to a file](#/learn/files).
+- [archive](#/docs/libraries/archive) packs and opens archives. In a scratch folder, create `report.txt` and use the reference's first example to pack it into `backup.zip` and extract it under a new name. The archive helper uses the host's archive library.
+- [program](#/docs/libraries/program) supplies command-line arguments and heap allocation. It needs no import. Run the reference's `main(string args[])` example locally and pass it a word.
+- [process](#/docs/libraries/process) starts a separate program and captures its output. Run the sorting example locally. On Linux, pass `"sort"` as the command. On Windows, use `"cmd /c sort"`. Free the process result when you finish.
+- [threads](#/docs/libraries/threads) runs work in parallel. Try [Threads and channels](#/learn/threads) to pass each worker's result back to the main thread.
+
+## Desktop and networking
+
+Run these examples from a terminal on the operating system they target. A GUI example opens a real window. A server keeps running until you stop it with Ctrl+C.
+
+- [gui](#/docs/libraries/gui) opens a desktop window and draws controls. Build `examples/gui_demo.rz` with `rzc examples/gui_demo.rz --run` and try a slider.
+- [net](#/docs/libraries/net) sends and receives bytes over TCP or UDP. Read the TCP stream example to see where to connect and when to close a socket.
+- [http](#/docs/libraries/http) handles HTTP requests and responses. Run `rzc examples/http_hello.rz --run` and open the local address it prints.
+- [windows](#/docs/libraries/windows) calls Windows system functions. Run the reference's message-box example on Windows.
+- [winsock](#/docs/libraries/winsock) exposes Windows sockets directly. Start with the reference's initialization and cleanup calls. Use `net` when you want the same code to work on Windows and Linux.
+- [linux](#/docs/libraries/linux) exposes Linux system calls. Use the higher-level libraries for portable code. Read the Linux reference before calling the kernel directly.
+--- starter
+import stdio;
+import text;
+
+int main() {
+    string sample = "Grüße";
+    print(length(sample));
+    print(utf8_length(sample));
+    return 0;
+}
+
 === lesson next | Next steps | Where to go next
 You know the core of razum now: values and types, decisions, loops, functions, arrays, text, structs, enums, pointers, function values, threads and a bit of assembly.
 
@@ -1554,11 +1935,15 @@ On your own computer, `rzc file.rz --run` builds and runs a file, and VS Code sh
 | Windows with buttons and sliders | `import gui;` and `examples/gui_demo.rz` |
 | A web server | `import http;` and `examples/http_hello.rz` |
 | Structured data and UTC timestamps | The JSON and time lessons in **Useful libraries** |
+| Choosing an import | [Find the right library](#/learn/standard-library) |
 | Splitting a program into files | `import geometry;` loads `geometry.rz` next to your file |
+| Building a project with several files | Add a manifest and work through the [project guide](#/docs/projects) |
 | Every rule of the language | `docs/language.md` |
 | Every library function | `docs/libraries.md` |
 
-The **Playground** (top of the page) is a free editor for your own programs; they are saved in this browser.
+The **Playground** is an editor for your own programs. It saves your code in this browser. Once a program works, try **Optimize** to build it with `-O`. Use the **Zen 3** target on a computer that supports those instructions.
+
+From the terminal you can also build for the other operating system. For example, `rzc file.rz --target windows -o file.exe` builds a Windows executable from Linux. [Compiler options](#/docs/cli)
 --- starter
 import stdio;
 

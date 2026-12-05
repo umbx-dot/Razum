@@ -13,6 +13,23 @@ rz build --manifest examples/project_build/razum.toml --target plugin-app
 
 Windows produces `report.exe`, `plugin.dll`, `plugin.h`, `plugin.def` and `plugin-app.exe` under `build/windows-x64/<profile>/`. Linux builds `report`, `plugin.so` and `plugin.h` under `build/linux-x64/<profile>/`. Both paths are relative to the manifest. Each build validates target dependencies before invoking a compiler. A failed compile leaves the previous outputs in place.
 
+### Cross-compilation
+
+Pass `--platform windows` or `--platform linux` to select the x86-64 build target. The driver applies the manifest's `platforms` filters, chooses artifact suffixes and keeps caches in the corresponding platform directory. The host can build both platform outputs from the same manifest.
+
+```sh
+rz build --manifest examples/project_build/razum.toml --platform windows --profile release --target report
+rzc examples/hello.rz --target windows -O -o hello.exe
+```
+
+For a mixed project, provide a CMake preset that selects the target toolchain or set `CMAKE_TOOLCHAIN_FILE`. The CMake package forwards the selected system to `rzc`. For a Linux `.so` that uses the legacy backend from Windows, give `RZ_CC` the path to an x86-64 Linux cross compiler. The current `archive` runtime payload is host-specific, and Linux HTTPS builds from Windows need a Linux-specific payload. [Compiler output](codegen.md#cross-compilation)
+
+### Incremental builds
+
+`rz build` reuses artifacts under the selected platform and profile. A bootstrap-enabled compiler records sources and directory membership for supported built-in targets with no `depends_on` entries. The driver tracks recursive Razum and assembly import trees and the sibling files the compiler loads for a module. The record also includes missing import candidates so creating a higher-priority file or directory triggers a rebuild. Editing one of those inputs rebuilds the affected executable. Other eligible targets can reuse their outputs.
+
+Legacy output and targets with explicit prerequisites use a conservative project-wide input key. Projects with selected CMake targets keep the existing staged build and let CMake reuse its incremental work. The driver publishes rebuilt files and their cache records together after the build succeeds. [Large-project measurements](../KNOWLEDGE.md#large-manifest-builds)
+
 ### Manifest fields
 
 | Table or field | Purpose |
@@ -33,7 +50,7 @@ Windows produces `report.exe`, `plugin.dll`, `plugin.h`, `plugin.def` and `plugi
 
 The build tools use `build/` for outputs and state. Keep project sources and import roots outside that folder. Names and settings are validated, so typos and dependency cycles fail before compilation.
 
-For pure Razum targets, `rz` checks the manifest, locked dependencies, compiler and assembler binaries, and source contents before reusing outputs. A project with native CMake targets lets CMake and its build tool track their own inputs. Unchanged Razum artifacts keep their timestamps when handed to CMake.
+For pure Razum targets, `rz` checks the manifest, locked dependencies, source contents, and the relevant build tools before reusing outputs. A project with native CMake targets lets CMake and its build tool track their own inputs. Unchanged Razum artifacts keep their timestamps when handed to CMake.
 
 ## Install a source package
 
@@ -57,6 +74,8 @@ A source package supplies `csv.rz` or `csv/` at its root for the alias `csv`. It
 
 Commit `razum.lock` together with the manifest. The lockfile records the peeled Git commit of each exact tag, including transitive dependencies. `fetch --locked` fills an empty cache from those commits. `build --offline` requires matching pins and cached sources. Package downloads require Git. On Windows, use Git for Windows for `file:///` repositories with drive-letter paths. Set `RZ_CACHE` to override the cache directory. `rzc` reads local source paths and runs without package resolution.
 
+VS Code extension 0.2.3 and later uses the nearest `razum.toml` to resolve cached package imports for live diagnostics, hover and Go to Definition. `rz compiler-args --offline` prints the package import flags for the project. Pass `--target NAME` to include that target's flags and local import directories. Pass `--platform windows` or `--platform linux` to resolve the selected target platform's settings. If you use a custom `RZ_CACHE`, start VS Code with the same cache path as your builds.
+
 Try `rz add umbx-dot/razum-csv` for a CSV field reader or `rz add umbx-dot/razum-discord` for a Discord bot library. Both packages are also included as source examples. [CSV example](../examples/packages/csv) · [Discord bot guide](discord.md)
 
 ## C and C++ builds
@@ -64,6 +83,47 @@ Try `rz add umbx-dot/razum-csv` for a CSV field reader or `rz add umbx-dot/razum
 CMake projects can pass `MANIFEST razum.toml PROFILE release` to `add_razum_library` and `add_razum_executable`. `MANIFEST_TARGET` selects a different manifest target when the CMake target name differs. The functions use the same compiler flag and package resolution code as `rz` and track imported files. The native build still declares its own link dependencies. [CMake examples](cmake.md)
 
 To build a native artifact from `rz`, declare a target with `kind = "cmake"` and point `source` at the CMake project. The default artifact is the platform's executable for the target name. Set `artifact` to override that path, relative to the CMake build tree. Set `cmake_target` when the CMake target name differs, and `preset` to select a configure preset. `depends_on` lists the input artifacts. CMake receives the path to those inputs through `RAZUM_ARTIFACT_DIR`. The native project controls downloads in its custom commands.
+
+## Build and call a shared library
+
+Save this as `triple.rz`. `export` makes `triple` a native symbol that a C program can call.
+
+```rz
+export int triple(int value) {
+    return value * 3;
+}
+```
+
+Run `rzc triple.rz --shared`. This produces `triple.so` on Linux or `triple.dll` and `triple.def` on Windows. Both builds generate `triple.h`. Use the generated header to get the correct native declaration.
+
+Save this as `caller.c` in the same directory.
+
+```c
+#include <stdio.h>
+#include "triple.h"
+
+int main(void) {
+    printf("%d\n", triple(7));
+    return 0;
+}
+```
+
+On Linux, link the shared object and keep it beside the finished application. The runpath tells the loader to look in the executable's directory.
+
+```sh
+cc -o caller caller.c ./triple.so -Wl,-rpath,'$ORIGIN'
+./caller
+```
+
+On Windows, use an x64 Developer PowerShell for Visual Studio. The module definition file produces an import library that the linker consumes. Keep `triple.dll` beside `caller.exe` at runtime.
+
+```powershell
+lib /DEF:triple.def /MACHINE:X64 /OUT:triple.lib
+cl /nologo caller.c triple.lib /Fe:caller.exe
+.\caller.exe
+```
+
+Both commands should print `21`. For exported data and callback conventions, see [Native ABI](#native-abi). For DLL startup and shutdown callbacks, see [Making a DLL](language.md#making-a-dll).
 
 ## One executable from seven components
 

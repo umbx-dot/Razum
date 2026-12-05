@@ -2,6 +2,8 @@ extern "user32" int MessageBoxA(long window, string text, string caption, uint t
 extern "user32" int MessageBeep(uint type);
 extern "user32" int EnumWindows(fn(long window, long data) -> int callback, long data);
 extern "user32" int GetSystemMetrics(int index);
+extern "user32" long MonitorFromRect(RECT rectangle, uint flags);
+extern "user32" int GetMonitorInfoW(long monitor, MONITORINFO information);
 extern "user32" int GetCursorPos(POINT point);
 extern "user32" int SetCursorPos(int x, int y);
 extern "user32" short GetAsyncKeyState(int key);
@@ -55,6 +57,11 @@ extern "user32" long DispatchMessageW(MSG message);
 extern "user32" int SetWindowTextW(long window, ushort *text);
 extern "user32" long SetCursor(long cursor);
 extern "user32" int SetWindowPos(long window, long after, int x, int y, int width, int height, uint flags);
+extern "user32" int RegisterHotKey(long window, int id, uint modifiers, uint key);
+extern "user32" int UnregisterHotKey(long window, int id);
+extern "user32" int SetLayeredWindowAttributes(long window, uint color, byte alpha, uint flags);
+extern "user32" int UpdateLayeredWindow(long window, long screen, POINT *position, SIZE *size, long source,
+                                       POINT *origin, uint color_key, uint *blend, uint flags);
 extern "user32" int TrackMouseEvent(TRACKMOUSEEVENT track);
 extern "user32" int WaitMessage();
 extern "user32" uint MsgWaitForMultipleObjects(uint count, long handles, int wait_all, uint milliseconds, uint wake_mask);

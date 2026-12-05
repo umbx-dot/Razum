@@ -1,0 +1,39 @@
+struct GuiWindowOptions {
+    uint flags;
+    int titlebar;
+    uint background;
+}
+
+const uint GUI_WINDOW_TOPMOST = 1;
+const uint GUI_WINDOW_TRANSPARENT = 2;
+const uint GUI_WINDOW_CLICK_THROUGH = 4;
+const uint GUI_WINDOW_NO_ACTIVATE = 8;
+const uint GUI_WINDOW_TOOL = 16;
+const uint GUI_WINDOW_SCREEN_CANVAS = 32;
+
+const uint GUI_MOD_SHIFT = 1;
+const uint GUI_MOD_CONTROL = 2;
+const uint GUI_MOD_ALT = 4;
+const uint GUI_MOD_SUPER = 8;
+
+const int GUI_TITLEBAR_SYSTEM = 0;
+const int GUI_TITLEBAR_CLIENT = 1;
+const int GUI_TITLEBAR_NONE = 2;
+
+const int GUI_TITLE_CONTROL = 32;
+const int GUI_TITLE_MINIMIZE = 0;
+const int GUI_TITLE_MAXIMIZE = 1;
+const int GUI_TITLE_CLOSE = 2;
+const uint GUI_TITLE_CLOSE_HOVER = 0xFFE81123;
+
+bool gui_window_options_valid(GuiWindowOptions options) {
+    if (options.titlebar != GUI_TITLEBAR_SYSTEM && options.titlebar != GUI_TITLEBAR_CLIENT &&
+        options.titlebar != GUI_TITLEBAR_NONE) {
+        return false;
+    }
+    uint known = GUI_WINDOW_TOPMOST | GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH |
+                 GUI_WINDOW_NO_ACTIVATE | GUI_WINDOW_TOOL | GUI_WINDOW_SCREEN_CANVAS;
+    uint canvas = GUI_WINDOW_TOPMOST | GUI_WINDOW_TRANSPARENT;
+    return (options.flags & ~known) == 0 &&
+           ((options.flags & GUI_WINDOW_SCREEN_CANVAS) == 0 || (options.flags & canvas) == canvas);
+}

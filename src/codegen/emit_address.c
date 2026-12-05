@@ -19,7 +19,8 @@ static bool static_offset(const Expression *expression, const Symbol **root, lon
             *offset += expression->field.field->offset;
             return true;
         case EXPRESSION_INDEX:
-            if (expression->index.base->type != TYPE_ARRAY || !is_constant_index(expression->index.index) ||
+            if (expression->index.base->type != TYPE_ARRAY || expression->index.needs_bounds_check ||
+                !is_constant_index(expression->index.index) ||
                 !static_offset(expression->index.base, root, offset)) {
                 return false;
             }
@@ -78,7 +79,7 @@ static void emit_index_address(FunctionContext *context, Expression *expression)
     Expression *base = expression->index.base;
     Expression *index = expression->index.index;
     int element_size = shape_size(expression->shape);
-    if (is_constant_index(index)) {
+    if (is_constant_index(index) && !expression->index.needs_bounds_check) {
         emit_base_address(context, base);
         if (index->int_literal.value != 0) {
             emit(context, "add rax, %lld", (long long)index->int_literal.value * element_size);
@@ -99,6 +100,9 @@ static void emit_index_address(FunctionContext *context, Expression *expression)
         emit_base_address(context, base);
         emit(context, "mov rcx, %s", temp.text);
         release_temp(context);
+    }
+    if (expression->index.needs_bounds_check) {
+        emit_array_bounds(context, expression);
     }
     emit_scaled_add(context, element_size);
 }

@@ -1,0 +1,49 @@
+import bytes.write_le;
+import object.named_section_reference;
+import object.relocation;
+import object.symbol;
+
+int elf64_object_relocations(byte image[], int at, EncoderInstruction instructions[], int labels[],
+                             EncoderObjectSymbol symbols[], EncoderLayout *layout, int first_global,
+                             bool data, int section, int first, int end) {
+    int start = section == 0 ? layout.code_offset : layout.named_sections[section - 1].offset;
+    int first_named = first_global - layout.named_count;
+    int limit = section == 0 ? (layout.named_count == 0 ? layout.code_end : layout.text_end) :
+                start + layout.named_sections[section - 1].size;
+    for (int index = first; index < end; index++) {
+        EncoderInstruction instruction = instructions[index];
+        ObjectRelocation relocation;
+        int type = data ? 1 : 2;
+        if (!data && instruction.operation == (int)EncoderOperation.EXTERNAL_BRANCH) {
+            int symbol = instruction.first;
+            int fixup = instruction.fixup - 1;
+            if (symbol < 0 || symbol >= symbols.length || symbols[symbol].section != 0 ||
+                fixup < start || fixup > limit - 4) {
+                return -1;
+            }
+            type = instruction.extra == 0 ? 2 : 4;
+            relocation.offset = fixup - layout.code_offset;
+            relocation.section = first_global + symbol;
+        } else if (!(layout.named_count != 0 && named_section_reference(instruction, labels, layout, section, first_named, data, &relocation)) &&
+                   !object_relocation(instruction, labels, layout, data, &relocation)) {
+            continue;
+        }
+        if (at > image.length - 24) {
+            return -1;
+        }
+        if (!data) {
+            int position = layout.code_offset + relocation.offset;
+            if (position < start || position > limit - 4) {
+                return -1;
+            }
+            encoder_write_le(image, position, 0, 4);
+            relocation.offset = position - start;
+        }
+        encoder_write_le(image, at, (uint)relocation.offset, 8);
+        encoder_write_le(image, at + 8, (uint)type, 4);
+        encoder_write_le(image, at + 12, (uint)relocation.section, 4);
+        encoder_write_le(image, at + 16, (ulong)(relocation.addend - (data ? 0 : 4)), 8);
+        at += 24;
+    }
+    return at;
+}

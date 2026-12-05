@@ -1,0 +1,30 @@
+import gui.state;
+import linux;
+
+void gui_wl_clipboard_event(GuiWaylandClipboard *entry, int opcode) {
+    if (opcode == 2) {
+        uint destroy[2];
+        gui_wl_request(entry.source, 1, destroy);
+        entry.source = 0;
+        return;
+    }
+    long fd = gui_wl_take_fd();
+    if (fd < 0) {
+        return;
+    }
+    const long SIGPROCMASK = 14;
+    const long SIGTIMEDWAIT = 128;
+    long previous = 0;
+    long mask = 1 << (SIGPIPE - 1);
+    long zero[2];
+    long flags = system_call(SYS_FCNTL, fd, 3, 0, 0);
+    if (flags >= 0 && system_call(SYS_FCNTL, fd, 4, flags | O_NONBLOCK, 0) >= 0 &&
+        system_call(SIGPROCMASK, 0, (long)&mask, (long)&previous, 8) == 0) {
+        long result = system_call(SYS_WRITE, fd, (long)&entry.data[0], entry.length, 0);
+        if (result == -32 && (previous & mask) == 0) {
+            system_call(SIGTIMEDWAIT, (long)&mask, 0, (long)&zero[0], 8);
+        }
+        system_call(SIGPROCMASK, 2, (long)&previous, 0, 8);
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0);
+}

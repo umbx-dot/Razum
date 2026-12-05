@@ -1,0 +1,61 @@
+import windows;
+import text;
+
+bool process_stream_open(ProcessStream stream, string command) {
+    if (stream.child != 0) {
+        return false;
+    }
+    ushort wide[8192];
+    if (to_utf16(wide, command) < 0) {
+        return false;
+    }
+    SECURITY_ATTRIBUTES attributes;
+    attributes.length = (uint)sizeof(SECURITY_ATTRIBUTES);
+    attributes.inherit = 1;
+    long output_read = 0;
+    long output_write = 0;
+    long input_read = 0;
+    long input_write = 0;
+    if (CreatePipe(&output_read, &output_write, attributes, 262144) == 0) {
+        return false;
+    }
+    if (CreatePipe(&input_read, &input_write, attributes, 4096) == 0) {
+        CloseHandle(output_read);
+        CloseHandle(output_write);
+        return false;
+    }
+    bool ready = SetHandleInformation(output_read, HANDLE_FLAG_INHERIT, 0) != 0 &&
+                 SetHandleInformation(input_write, HANDLE_FLAG_INHERIT, 0) != 0;
+    STARTUPINFOA startup;
+    startup.size = (uint)sizeof(STARTUPINFOA);
+    startup.flags = STARTF_USESTDHANDLES;
+    startup.input = input_read;
+    startup.output = output_write;
+    startup.error = output_write;
+    PROCESS_INFORMATION information;
+    ProcessLimits limits;
+    long job = ready ? process_job(limits) : 0;
+    bool created = job != 0 && CreateProcessW(0, wide, 0, 0, 1, CREATE_NO_WINDOW | CREATE_SUSPENDED,
+                                             0, null, startup, information) != 0;
+    CloseHandle(input_write);
+    CloseHandle(input_read);
+    CloseHandle(output_write);
+    if (created) {
+        bool started = AssignProcessToJobObject(job, information.process) != 0 &&
+                       ResumeThread(information.thread) != 0xFFFFFFFF;
+        CloseHandle(information.thread);
+        if (started) {
+            stream.child = information.process;
+            stream.output = output_read;
+            stream.job = job;
+            return true;
+        }
+        TerminateProcess(information.process, 1);
+        CloseHandle(information.process);
+    }
+    CloseHandle(output_read);
+    if (job != 0) {
+        CloseHandle(job);
+    }
+    return false;
+}

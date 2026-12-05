@@ -1,4 +1,6 @@
 #include "checking/checking.h"
+#include "checking/reference_lifetime.h"
+#include "checking/inferred_local.h"
 
 #include "common/diagnostics.h"
 
@@ -38,6 +40,10 @@ static void check_initial_work(void *data) {
 }
 
 static void check_declaration(Checker *checker, Statement *statement) {
+    if (statement->declaration.inferred) {
+        infer_local_declaration(checker, statement);
+        return;
+    }
     Shape *shape = statement->declaration.shape;
     const char *name = statement->declaration.name;
     for (Shape *level = shape; level->kind == TYPE_ARRAY; level = (Shape *)level->element) {
@@ -51,6 +57,9 @@ static void check_declaration(Checker *checker, Statement *statement) {
     }
     if (shape->kind == TYPE_VOID) {
         compile_error(statement->line, statement->column, "a variable cannot be void");
+    }
+    if (pointer_mode(shape) != POINTER_RAW && statement->declaration.initial == NULL) {
+        compile_error(statement->line, statement->column, "managed pointer '%s' needs an initializer", name);
     }
     if (statement->declaration.initial != NULL) {
         InitialWork work = {checker, shape, statement->declaration.initial, name};
@@ -77,6 +86,10 @@ static ValueType check_target(Checker *checker, Expression *target) {
         }
     }
     ValueType type = check_any_expression(checker, target);
+    ReferencePlace place = reference_place(target);
+    if (place.symbol != NULL && place.symbol->is_readonly) {
+        compile_error(target->line, target->column, "'%s' is a localconst; its value cannot change", place.symbol->name);
+    }
     if (target->kind == EXPRESSION_FIELD && target->field.is_length) {
         compile_error(target->line, target->column, "the length of an array is fixed and cannot be assigned");
     }
@@ -90,6 +103,12 @@ static void check_assignment(Checker *checker, Statement *statement) {
     Expression *target = statement->assignment.target;
     ValueType type = check_target(checker, target);
     const char *name = describe_target(target);
+    Expression *value = statement->assignment.value;
+    if (statement->assignment.operator == OP_ASSIGN && target->kind == EXPRESSION_NAME &&
+        target->name.symbol->inferred_storage && inferred_local_adjustment(value, name)) {
+        statement->assignment.operator = value->binary.operator;
+        statement->assignment.value = value->binary.right;
+    }
     Operator operator = statement->assignment.operator;
     if (is_aggregate(type)) {
         if (operator != OP_ASSIGN) {
@@ -140,6 +159,11 @@ static void check_return(Checker *checker, Statement *statement) {
     ValueType type = check_expression(checker, value);
     store_text_as_char(function->return_shape, value);
     if (!can_store_shape(function->return_shape, value)) {
+        if (pointer_mode(function->return_shape) != POINTER_RAW || pointer_mode(value->shape) != POINTER_RAW) {
+            compile_error(value->line, value->column, "'%s' returns %s, but this expression has type %s",
+                          function->name, describe_shape(function->return_shape),
+                          value->shape != NULL ? describe_shape(value->shape) : type_name(type));
+        }
         if (function->return_shape->enumeration != NULL) {
             const char *wanted = describe_shape(function->return_shape);
             compile_error(value->line, value->column, "'%s' returns %s, not %s; convert it with (%s)", function->name, wanted,

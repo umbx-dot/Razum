@@ -1,0 +1,14 @@
+int x64_bmi_shift(byte code[], int at, uint operands, uint prefix) {
+    int dest = (int)(operands & 15);
+    int source = (int)((operands >> 4) & 15);
+    int count = (int)((operands >> 8) & 15);
+    if (at < 0 || at > code.length - 5 || prefix < 1 || prefix > 3) {
+        return -1;
+    }
+    code[at] = 0xc4;
+    code[at + 1] = (byte)(0xe2 ^ ((dest >> 3) << 7) ^ ((source >> 3) << 5));
+    code[at + 2] = (byte)(0x80 | ((15 ^ count) << 3) | prefix);
+    code[at + 3] = 0xf7;
+    code[at + 4] = (byte)(0xc0 | ((dest & 7) << 3) | (source & 7));
+    return at + 5;
+}

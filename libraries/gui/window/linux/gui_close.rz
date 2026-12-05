@@ -1,9 +1,13 @@
 import gui.state;
+import gui.typography;
 
 void gui_close() {
     if (gui_desktop.backend != 0) {
         gui_disconnect();
     }
+    gui_release_font();
+    gui.bar_height = 0;
+    gui.bar_pointer_inside = false;
     free((uint *)gui.pixels);
     free(gui.commands);
     free(gui.text);

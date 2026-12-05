@@ -5,6 +5,7 @@
 #include "analysis/analysis.h"
 #include "checking/checking.h"
 #include "codegen/codegen.h"
+#include "codegen/internal/internal.h"
 #include "common/diagnostics.h"
 
 static bool has_export(const Program *program) {
@@ -21,10 +22,11 @@ static bool has_export(const Program *program) {
     return false;
 }
 
-CompiledProgram compile_source(const char *source_path, const char *text, size_t length, bool check_only, const char *dll_name,
-                               int window_program, bool optimize, bool zen3, bool object) {
+CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, bool check_only,
+                               const char *dll_name, const char *shared_name, int window_program, bool optimize,
+                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs) {
     CompiledProgram result = {0};
-    LoadedProgram loaded = load_program(source_path, text, length, check_only || dll_name != NULL || object);
+    LoadedProgram loaded = load_program(source_path, text, length, target, check_only || dll_name != NULL || object, trace_inputs ? &result.inputs : NULL);
     if (diagnostic_count > 0) {
         exit(1);
     }
@@ -49,8 +51,40 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+    TextBuffer binary = {0};
+#ifdef RAZUM_INTERNAL_ENCODER
+    if (use_encoder && !object && dll_name == NULL) {
+        binary = emit_internal_program(loaded.program);
+        if (binary.data != NULL && !keep_assembly) {
+            result.binary = binary.data;
+            result.binary_length = binary.length;
+            return result;
+        }
+    }
+#endif
     mark_used_functions(loaded.program);
-    result.assembly = emit_program(loaded.program, &loaded.units, dll_name, has_dll_main, object);
+    result.assembly = emit_program(loaded.program, &loaded.units, dll_name, shared_name, has_dll_main, object,
+                                   keep_assembly, use_encoder && binary.data == NULL ? &binary : NULL, &result.assembly_inputs);
+    if (binary.data != NULL) {
+        TextBuffer *inputs = result.inputs.length == 0 ? NULL : &result.inputs;
+        for (int index = 0; index < result.assembly_inputs.count; index++) {
+            const AssemblyInclude *input = LIST_AT(result.assembly_inputs, AssemblyInclude, index);
+            record_input(&inputs, 'F', input->path, input->text, input->length);
+        }
+        if (inputs == NULL) {
+            result.inputs.length = 0;
+        }
+        result.binary = binary.data;
+        result.binary_length = binary.length;
+        if (dll_name != NULL) {
+            result.definitions = emit_def_file(loaded.program, dll_name);
+        }
+        if (dll_name != NULL || object) {
+            result.header = emit_c_header(loaded.program, !object);
+        }
+        return result;
+    }
+    result.inputs.length = 0;
     if (dll_name != NULL) {
         result.definitions = emit_def_file(loaded.program, dll_name);
     }

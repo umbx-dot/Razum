@@ -1,0 +1,3 @@
+int gui_font_s16(byte *data, int at) {
+    return (int)(short)gui_font_u16(data, at);
+}

@@ -1,0 +1,50 @@
+import bridge.instruction;
+import bridge.layout;
+
+struct ObjectRelocation {
+    int offset;
+    int section;
+    long addend;
+}
+
+void object_relocation_target(int target, EncoderLayout *layout, ObjectRelocation *relocation) {
+    int bss_start = layout.bss_rva - layout.code_rva + layout.code_offset;
+    if (target >= layout.data_offset) {
+        bool bss = layout.bss_size != 0 && target >= bss_start;
+        relocation.section = bss ? 3 : 2;
+        relocation.addend = target - (bss ? bss_start : layout.data_offset);
+    } else if (layout.readonly_offset != 0 && target >= layout.readonly_offset) {
+        relocation.section = layout.bss_size != 0 ? 4 : 3;
+        relocation.addend = target - layout.readonly_offset;
+    } else {
+        relocation.section = 1;
+        relocation.addend = target - layout.code_offset;
+    }
+}
+
+bool object_relocation(EncoderInstruction instruction, int labels[], EncoderLayout *layout, bool data,
+                       ObjectRelocation *relocation) {
+    if (data) {
+        if (instruction.operation != (int)EncoderOperation.DATA_POINTER) {
+            return false;
+        }
+        int target = labels[instruction.first] - 1;
+        object_relocation_target(target, layout, relocation);
+        relocation.offset = (int)instruction.second;
+        return true;
+    }
+    if (instruction.fixup == 0 || instruction.symbol <= 0 ||
+        (instruction.operation != (int)EncoderOperation.SCALAR && instruction.operation != (int)EncoderOperation.AVX_SCALAR &&
+         instruction.operation != (int)EncoderOperation.LOCKED_SCALAR && instruction.operation != (int)EncoderOperation.SSE_MAPPED)) {
+        return false;
+    }
+    int target = labels[instruction.symbol - 1] - 1;
+    object_relocation_target(target, layout, relocation);
+    if (relocation.section == 1) {
+        return false;
+    }
+    int immediate = (int)(((uint)instruction.first >> 19) & 7);
+    relocation.offset = instruction.fixup - 1 - layout.code_offset;
+    relocation.addend += (long)(int)instruction.second - immediate;
+    return true;
+}

@@ -9,6 +9,10 @@ $compiler = $Compiler
 if (-not (Test-Path -LiteralPath $compiler)) {
     throw "rzc.exe not found at $compiler; build it first with: cmake --build build"
 }
+$driver = Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $compiler).Path) "rz.exe"
+if (-not (Test-Path -LiteralPath $driver)) {
+    throw "rz.exe not found beside rzc.exe; build both with: cmake --build build"
+}
 
 $staging = Join-Path $OutputDirectory "vscode-package"
 if (Test-Path -LiteralPath $staging) {
@@ -16,12 +20,14 @@ if (Test-Path -LiteralPath $staging) {
 }
 $extension = Join-Path $staging "extension"
 New-Item -ItemType Directory -Force -Path (Join-Path $extension "bin") | Out-Null
-foreach ($item in "package.json", "language-configuration.json", "extension.js", "icons", "syntaxes", "snippets") {
+foreach ($item in "package.json", "language-configuration.json", "extension.js", "project.js", "icons", "syntaxes", "snippets") {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $item) -Destination $extension -Recurse
 }
-Copy-Item -LiteralPath $compiler -Destination (Join-Path $extension "bin")
+Copy-Item -LiteralPath $compiler -Destination (Join-Path $extension "bin/rzc.exe")
+Copy-Item -LiteralPath $driver -Destination (Join-Path $extension "bin/rz.exe")
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination (Join-Path $extension "LICENSE.txt")
+Copy-Item -LiteralPath (Join-Path $root "rz/vendor/tomlc17/LICENSE") -Destination (Join-Path $extension "tomlc17-LICENSE.txt")
 Copy-Item -LiteralPath (Join-Path $root "docs/linux-gui-notices.md") -Destination (Join-Path $extension "linux-gui-NOTICES.txt")
 
 $contentTypes = @'

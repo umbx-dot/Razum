@@ -13,8 +13,8 @@ async function post(path, body) {
     return data;
 }
 
-export function runCode(code, input) {
-    return post("/api/run", { code, input: input || "" });
+export function runCode(code, input, target = "default") {
+    return post("/api/run", { code, input: input || "", target });
 }
 
 export function checkCode(code) {

@@ -1,9 +1,10 @@
 function finish(lesson) {
-    for (const key of ["body", "starter", "task", "hint", "solution", "input"]) {
+    for (const key of ["body", "starter", "task", "solution", "input"]) {
         if (Array.isArray(lesson[key])) {
             lesson[key] = lesson[key].join("\n").replace(/^\n+|\n+$/g, "");
         }
     }
+    lesson.hints = lesson.hints.map((lines) => lines.join("\n").trim()).filter(Boolean);
     for (const test of lesson.tests) {
         test.input = test.input.some((line) => line !== "") ? test.input.join("\n").replace(/^\n+|\n+$/g, "") + "\n" : "";
         test.expected = test.expected.join("\n").replace(/^\n+|\n+$/g, "");
@@ -18,7 +19,7 @@ export function parseLessons(text) {
     for (const line of text.replace(/\r/g, "").split("\n")) {
         if (line.startsWith("=== lesson ")) {
             const [id, chapter, title] = line.slice("=== lesson ".length).split("|").map((part) => part.trim());
-            lesson = { id, chapter, title, body: [], tests: [], requires: [] };
+            lesson = { id, chapter, title, body: [], hints: [], tests: [], requires: [] };
             lessons.push(lesson);
             section = lesson.body;
             continue;
@@ -34,6 +35,9 @@ export function parseLessons(text) {
                 section = lesson.tests[lesson.tests.length - 1].input;
             } else if (name === "expect") {
                 section = lesson.tests[lesson.tests.length - 1].expected;
+            } else if (name === "hint") {
+                section = [];
+                lesson.hints.push(section);
             } else {
                 lesson[name] = [];
                 section = lesson[name];

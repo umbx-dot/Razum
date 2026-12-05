@@ -15,7 +15,7 @@ def parse(text):
     for line in text.replace("\r", "").split("\n"):
         if line.startswith("=== lesson "):
             identifier, chapter, title = [part.strip() for part in line[len("=== lesson "):].split("|")]
-            lesson = {"id": identifier, "chapter": chapter, "title": title, "body": [], "tests": [], "requires": []}
+            lesson = {"id": identifier, "chapter": chapter, "title": title, "body": [], "hints": [], "tests": [], "requires": []}
             lessons.append(lesson)
             section = lesson["body"]
             continue
@@ -30,6 +30,9 @@ def parse(text):
                 section = lesson["tests"][-1]["input"]
             elif name == "expect":
                 section = lesson["tests"][-1]["expected"]
+            elif name == "hint":
+                section = []
+                lesson["hints"].append(section)
             else:
                 lesson[name] = []
                 section = lesson[name]
@@ -37,7 +40,7 @@ def parse(text):
         if section is not None:
             section.append(line)
     for lesson in lessons:
-        for key in ["body", "starter", "task", "hint", "solution", "input"]:
+        for key in ["body", "starter", "task", "solution", "input"]:
             if key in lesson:
                 lesson[key] = "\n".join(lesson[key]).strip("\n")
         for test in lesson["tests"]:
@@ -69,9 +72,15 @@ def main():
         if starter_ok != expected_starter:
             failures += 1
             print(f"FAIL {lesson['id']}: starter compiles={starter_ok}: {starter['compile']['output'][:200]}")
+        if starter_ok and (starter["run"]["exit_code"] != 0 or starter["run"]["timed_out"]):
+            failures += 1
+            print(f"FAIL {lesson['id']}: starter stopped: {starter['run']['output'][:200]}")
         if "solution" not in lesson:
             print(f"ok   {lesson['id']} (no task)")
             continue
+        if not any("".join(hint).strip() for hint in lesson["hints"]):
+            failures += 1
+            print(f"FAIL {lesson['id']}: exercise has no hint")
         for pattern, message in lesson["requires"]:
             if not re.search(pattern, lesson["solution"]):
                 failures += 1
@@ -81,6 +90,10 @@ def main():
             if result["compile"]["exit_code"] != 0:
                 failures += 1
                 print(f"FAIL {lesson['id']} test {number}: {result['compile']['output'][:300]}")
+                continue
+            if result["run"]["exit_code"] != 0 or result["run"]["timed_out"]:
+                failures += 1
+                print(f"FAIL {lesson['id']} test {number}: program stopped: {result['run']['output'][:300]}")
                 continue
             got = normalize(result["run"]["output"])
             if got != test["expected"]:

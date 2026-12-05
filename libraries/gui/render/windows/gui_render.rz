@@ -8,7 +8,7 @@ void gui_render() {
     if (graphics == 0) {
         return;
     }
-    GdipGraphicsClear(graphics, gui.theme.background);
+    GdipGraphicsClear(graphics, gui.transparent ? (uint)0 : gui.theme.background);
     for (int i = 0; i < gui.command_count; i++) {
         GuiCommand *command = &gui.commands[i];
         int kind = command.kind;
@@ -46,6 +46,8 @@ void gui_render() {
             GdipSetPenColor(gui.pen, command.color);
             GdipSetPenWidth(gui.pen, (float)command.stroke);
             GdipDrawLine(graphics, gui.pen, x, y, (float)(command.x + command.width), (float)(command.y + command.height));
+        } else if (kind == GUI_IMAGE) {
+            gui_draw_image(command);
         } else if (kind == GUI_TEXT) {
             RectF layout;
             layout.x = x;

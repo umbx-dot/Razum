@@ -1,0 +1,26 @@
+import bytes.write_le;
+
+enum X64Condition {
+    EQUAL = 4,
+    NOT_EQUAL = 5,
+    LESS_EQUAL = 14
+}
+
+int x64_conditional(byte code[], int at, X64Condition condition, int target) {
+    if ((uint)condition > 15 || at < 0 || at > code.length - 2) {
+        return -1;
+    }
+    long offset = (long)target - at - 2;
+    if (target >= 0 && offset >= -128 && offset <= 127) {
+        code[at] = (byte)(0x70 | (int)condition);
+        code[at + 1] = (byte)offset;
+        return at + 2;
+    }
+    if (at > code.length - 6) {
+        return -1;
+    }
+    code[at] = 0x0f;
+    code[at + 1] = (byte)(0x80 | (int)condition);
+    encoder_write_le(code, at + 2, target < 0 ? 0 : (uint)(offset - 4), 4);
+    return at + 6;
+}

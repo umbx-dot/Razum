@@ -95,7 +95,8 @@ static Expression *fold_floating(const Expression *expression, const Expression 
     }
 }
 
-static Expression *fold_integer(const Expression *expression, const Expression *left, const Expression *right) {
+static Expression *fold_integer(const Expression *expression, const Expression *left, const Expression *right,
+                               bool required) {
     ValueType operation = expression->binary.operation;
     bool is_signed = operation == TYPE_BOOL || type_info(operation)->is_signed;
     int64_t a = wrap(left->int_literal.value, operation);
@@ -104,7 +105,10 @@ static Expression *fold_integer(const Expression *expression, const Expression *
     uint64_t ub = (uint64_t)b;
     Operator operator = expression->binary.operator;
     if ((operator == OP_DIVIDE || operator == OP_REMAINDER) && b == 0) {
-        compile_error(right->line, right->column, "a constant divides by zero");
+        if (required) {
+            compile_error(right->line, right->column, "a constant divides by zero");
+        }
+        return NULL;
     }
     int shift = (int)(ub & (operation != TYPE_BOOL && type_info(operation)->size == 8 ? 63 : 31));
     switch (operator) {
@@ -132,8 +136,10 @@ static bool is_number_literal(const Expression *value) {
     return value != NULL && value->kind != EXPRESSION_STRING;
 }
 
-static Expression *fold_logical(const Expression *expression) {
-    Expression *left = fold_constant(expression->binary.left);
+static Expression *fold_value(const Expression *expression, bool required);
+
+static Expression *fold_logical(const Expression *expression, bool required) {
+    Expression *left = fold_value(expression->binary.left, required);
     if (!is_number_literal(left)) {
         return NULL;
     }
@@ -141,28 +147,34 @@ static Expression *fold_logical(const Expression *expression) {
     if (expression->binary.operator == OP_AND ? !a : a) {
         return make_int(expression, a, TYPE_BOOL);
     }
-    Expression *right = fold_constant(expression->binary.right);
+    Expression *right = fold_value(expression->binary.right, required);
     return is_number_literal(right) ? make_int(expression, as_integer(right) != 0, TYPE_BOOL) : NULL;
 }
 
-static Expression *fold_binary(const Expression *expression) {
+static Expression *fold_binary(const Expression *expression, bool required) {
     Operator operator = expression->binary.operator;
     if (operator == OP_AND || operator == OP_OR) {
-        return fold_logical(expression);
+        return fold_logical(expression, required);
     }
-    Expression *left = fold_constant(expression->binary.left);
-    Expression *right = fold_constant(expression->binary.right);
+    if (!required && is_floating(expression->binary.operation)) {
+        return NULL;
+    }
+    Expression *left = fold_value(expression->binary.left, required);
+    if (!required && !is_number_literal(left)) {
+        return NULL;
+    }
+    Expression *right = fold_value(expression->binary.right, required);
     if (!is_number_literal(left) || !is_number_literal(right)) {
         return NULL;
     }
     if (is_floating(expression->binary.operation)) {
         return fold_floating(expression, left, right);
     }
-    return fold_integer(expression, left, right);
+    return fold_integer(expression, left, right, required);
 }
 
-static Expression *fold_unary(const Expression *expression) {
-    Expression *operand = fold_constant(expression->unary.operand);
+static Expression *fold_unary(const Expression *expression, bool required) {
+    Expression *operand = fold_value(expression->unary.operand, required);
     if (!is_number_literal(operand)) {
         return NULL;
     }
@@ -177,20 +189,23 @@ static Expression *fold_unary(const Expression *expression) {
     }
 }
 
-static Expression *fold_conditional(const Expression *expression) {
-    Expression *condition = fold_constant(expression->conditional.condition);
+static Expression *fold_conditional(const Expression *expression, bool required) {
+    Expression *condition = fold_value(expression->conditional.condition, required);
     if (!is_number_literal(condition)) {
         return NULL;
     }
     const Expression *chosen = as_integer(condition) != 0 ? expression->conditional.when_true : expression->conditional.when_false;
-    Expression *value = fold_constant(chosen);
+    Expression *value = fold_value(chosen, required);
     if (!is_number_literal(value)) {
         return value;
     }
     return convert(expression, value, expression->type);
 }
 
-Expression *fold_constant(const Expression *expression) {
+static Expression *fold_value(const Expression *expression, bool required) {
+    if (!required && expression->type != TYPE_BOOL && !is_integer(expression->type)) {
+        return NULL;
+    }
     switch (expression->kind) {
         case EXPRESSION_INT:
         case EXPRESSION_DOUBLE:
@@ -200,16 +215,29 @@ Expression *fold_constant(const Expression *expression) {
             return copy;
         }
         case EXPRESSION_UNARY:
-            return fold_unary(expression);
+            return fold_unary(expression, required);
         case EXPRESSION_BINARY:
-            return fold_binary(expression);
+            return fold_binary(expression, required);
         case EXPRESSION_CAST: {
-            Expression *operand = fold_constant(expression->cast.operand);
+            Expression *operand = fold_value(expression->cast.operand, required);
             return is_number_literal(operand) ? convert(expression, operand, expression->cast.target) : NULL;
         }
         case EXPRESSION_CONDITIONAL:
-            return fold_conditional(expression);
+            return fold_conditional(expression, required);
+        case EXPRESSION_FIELD:
+            if (!required && expression->field.is_length && expression->field.base->shape->count >= 0) {
+                return make_int(expression, expression->field.base->shape->count, TYPE_INT);
+            }
+            return NULL;
         default:
             return NULL;
     }
+}
+
+Expression *fold_constant(const Expression *expression) {
+    return fold_value(expression, true);
+}
+
+const Expression *try_fold_integer(const Expression *expression) {
+    return fold_value(expression, false);
 }

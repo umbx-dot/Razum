@@ -1,0 +1,22 @@
+import discord;
+import text;
+
+bool prefix_ping(DiscordEvent *event, string allowed_user, char channel[]) {
+    if (!equals(event.name, "MESSAGE_CREATE")) { return false; }
+
+    int author = json_member(event.source, event.tokens, event.used, event.data, "author");
+    int id = json_member(event.source, event.tokens, event.used, author, "id");
+    char user[21];
+    if (id < 0 || json_decode_string(event.source, event.tokens[id], user) != length(allowed_user) ||
+        !equals(user, allowed_user)) { return false; }
+
+    int content = json_member(event.source, event.tokens, event.used, event.data, "content");
+    char command[6];
+    if (content < 0 || json_decode_string(event.source, event.tokens[content], command) != 5 ||
+        !equals(command, ".ping")) { return false; }
+
+    int target = json_member(event.source, event.tokens, event.used, event.data, "channel_id");
+    if (target < 0) { return false; }
+    int size = json_decode_string(event.source, event.tokens[target], channel);
+    return size > 0 && size == length(channel) && discord_snowflake(channel);
+}

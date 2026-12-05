@@ -6,12 +6,15 @@
 file.rz --read_source--> text
         --load_program--> Program + asm units      (tokenize + parse_file for the file and every import)
         --check_program--> types, symbols, call targets
+        --emit_internal_program--> typed instructions + literals --> built-in ELF or PE
         --mark_used_functions--> which functions reach the .exe
-        --emit_program--> NASM text                (functions, then link_units adds rz@ units and iat@ imports)
+        --emit_program--> optimized function assembly
+                         --encode_generated_functions--> typed instructions --> built-in ELF or PE
+                         --link and format assembly--> NASM text
         --write_file--> file.asm --nasm -f bin--> file.exe
 ```
 
-`main.c` calls `read_source`, `compile_source` (load, check, mark, emit), writes the `.asm` and runs NASM, in the order the command-line flags ask for. Each stage is one folder under `src/`. A stage only reads what the stage before it produced and never calls a later stage.
+`main.c` calls `read_source` and `compile_source`. The compiler loads and checks the program, then tries the original built-in lowering for eligible console builds. The existing generator marks used functions and emits optimized function assembly. The built-in encoder consumes supported generated instructions and a checked subset of user assembly. Rasm writes the binary directly. The assembly listing is a separate compiler output. Each stage is one folder under `src/`. A stage reads the preceding stage's output and never calls a later stage.
 
 ## Dependency direction
 
@@ -84,15 +87,15 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `token_stream.h`, `token_stream.c` | Look at, accept and expect tokens |
 | `describe_token.c` | `'x'` or "the end of the file" for messages |
 | `parsing.h` | Parser functions |
-| `parse_file.c` | Imports (dotted names), structs, enums, `const` and plain globals, `extern` declarations and functions of one file; marks library files |
+| `parse_file.c` | File-level `checked;`, imports, structs, enums, globals, foreign declarations and function definitions |
 | `parse_block.c`, `parse_statement.c` | `{ }` blocks; choose the statement kind, including `asm` |
-| `parse_declaration.c` | `type name = value` |
+| `parse_declaration.c` | Explicit declarations and contextual `local` and `localconst` declarations |
 | `parse_simple_statement.c` | Assignments, `++`/`--`, call statements |
 | `parse_control_statement.c` | `if`, `while`, `for`, `return`, `break`, `continue` |
 | `parse_expression.c` | Precedence table, unary operators, casts, literals, names, calls, and `[i]` / `.field` after a name |
 | `parse_arguments.c` | `( a, b, ... )` |
 | `parse_type.c` | A built-in type name (casts, return types) |
-| `parse_shape.c` | Is this a declaration; a type that may be a struct or enum name; `[N]` array suffixes, where `N` may be a constant expression |
+| `parse_shape.c` | Declaration discovery, pointer qualifiers, struct and enum types, and array suffixes |
 | `parse_initializer.c` | An initial value: an expression or a nested `{ }` list |
 | `parse_struct.c` | `struct Name { fields }` |
 | `parse_enum.c` | `enum Name { A, B = 5, C }` |
@@ -106,13 +109,13 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `check_program.c` | Enums, global symbols, structs, globals, signatures, every function; then drops `const` globals, which need no storage |
 | `check_enums.c`, `find_enum.c` | Duplicate enums and members, member values that fit an `int`, the `int` shape that marks each enum |
 | `declare_globals.c` | A symbol for every global before anything is resolved, so constants can be found in any order |
-| `fold_constant.c` | Compute a checked expression while compiling, with the run-time rules (wrapping, signedness, shift counts); `NULL` if it is not constant |
+| `fold_constant.c` | Evaluate constant expressions with typed wrapping, signedness and shift counts. Also supports an integer-only probe for static bounds that emits no diagnostic |
 | `constant_value.c` | Check and fold a `const`'s value into the literal that replaces every use |
 | `resolve_global_constant.c` | Fold a global `const` on first use, reporting constants that depend on themselves |
 | `resolve_count.c` | An array size given as a constant expression |
 | `check_structs.c` | Duplicate struct names; lay out every struct |
 | `resolve_shape.c` | Find the struct or enum behind a name; constant array sizes; field offsets, size and alignment; a struct that contains itself |
-| `check_access.c` | `a[i]` (integer index, constant range check) and `p.field` / `a.length` |
+| `check_access.c` | Validate index types, resolve fields and lengths and mark array accesses that require a runtime bounds check |
 | `check_pointer.c` | `&x`, `*p`, `new`, `sizeof`, and which pointers compare |
 | `check_switch.c` | `switch`: value type, constant cases (folded), enum members for an enum switch, duplicates, one `default`, a scope per case |
 | `check_initial_value.c` | `{ }` lists, text for `char` arrays, and whole-array or whole-struct copies |
@@ -123,14 +126,40 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `rewrite_end_element.c` | `values.first` and `values.last` become `values[0]` and `values[values.length - 1]` |
 | `text_as_char.c` | Turns a one-byte text literal into a `char` literal where a `char` is expected (stores, arguments, returns, `case` values, operations with an integer) |
 | `check_prototypes.c` | Moves C-style declarations without a body out of the function list, then checks each against its definition |
-| `check_function.c` | Parameters, body, "every path returns" (or ends in `asm`) |
+| `check_function.c`, `check_program.c` | Type-check parameters and bodies, then run lifetime analysis after successful program checking |
 | `check_statement.c` | Each statement kind, loops, compound assignments, `++`/`--`, `return` |
+| `infer_local_declaration.c`, `inferred_local.h` | Select a fixed shape and storage width for each inferred declaration and record binding immutability |
+| `inferred_local_range.c`, `inferred_local_address.c` | Follow visible writes and address-taking in the declaration's lexical scope |
+| `inferred_local_loop_range.c`, `inferred_local_adjustment.c` | Bound simple counter updates, including the final step after the last successful comparison |
+| `inferred_local_integer.c`, `inferred_local_is_name.c`, `inferred_local_value.c` | Recognize integer and text literals and match references to the scanned name |
+| `inferred_local_add.c`, `inferred_local_include.c` | Add range bounds with overflow checks and include new values in the range |
 | `check_store.c` | A value stored into a typed place, with range messages for literals |
+| `reference_place.c`, `reference_storage.c`, `reference_value.c`, `reference_read.c` | Resolve direct places and find possible backing storage for reference expressions |
+| `reference_lifetime.h`, `reference_binding.c`, `reference_join.c` | Represent per-path alias state and merge possible origins from reachable predecessors |
+| `analyze_reference_lifetimes.c`, `analyze_reference_statement.c`, `analyze_reference_loop.c`, `reference_truth.c` | Walk typed statements, treat terminating edges separately and propagate loop-carried origins to a fixed point |
+| `reference_facts.c`, `reference_contents.c`, `reference_store.c`, `expose_reference_place.c` | Track reference-bearing locations by byte offset, copy or update their facts and limit inference when raw aliases can invalidate them |
+| `check_reference_lifetimes.c`, `reference_watch_summary.c`, `reference_parameter.c`, `reference_union.c` | Infer argument origins and direct-call effects to a fixed point and revisit callers when a callee gains facts |
+| `reference_argument.c`, `reference_call_result.c` | Substitute caller arguments for callee parameters when checking reference origins |
+| `reference_entry.c`, `reference_infer_factory.c` | Bind incoming parameter origins and infer fresh results after call effects stabilize |
+| `reference_apply_writes.c`, `reference_write.c` | Infer possible writes of one parameter’s reference into another parameter’s storage and apply the source origins at direct call sites |
+| `reference_output_place.c`, `reference_place_offset.c`, `reference_store_indirect.c`, `reference_read_place.c` | Resolve caller-owned destinations, indirect stores through known aliases, and exact or unknown offsets in reference-bearing storage |
+| `reference_shape_has_slots.c` | Identify aggregate shapes with reference fields before constructing field origin facts |
+| `reference_check_expression.c`, `reference_check_call.c` | Check reachable calls for retained local references and deallocations of proven non-heap storage |
+| `reference_update_allocation.c`, `reference_check_free.c` | Mark released aliases and advance allocation generations at repeated sites |
+| `reference_check_heap_access.c`, `reference_apply_heap_effects.c` | Record accessed parameters and apply access and release effects to the arguments at a direct call site |
+| `reference_replace_output.c` | Drop stale heap identity from an output field that may be replaced while preserving lifetime origins and copied aliases |
+| `reference_parameters_overlap.c` | Check whether two parameter origin sets share a value, storage location, or field |
+| `check_reference_escape.c` | Diagnose returns and stores that let known references escape their backing scope |
+| `check_ownership.c`, `ownership.h`, `owner_plain_shape.c` | Validate checked interfaces and create ownership-analysis state only for participating functions |
+| `owner_state.c`, `owner_statement.c`, `owner_loop.c` | Track definite and possible moves across conditionals, switch arms and loops |
+| `owner_drops.c`, `owner_assignment.c` | Plan releases on scope and control-flow exits, and preserve ownership during replacement |
+| `owner_expression.c`, `owner_raw_expression.c` | Check transfers, evaluation order, and explicit boundaries around raw operations and calls |
+| `owner_access.c`, `owner_borrow.c` | Enforce lexical loans and shared or exclusive access to their backing places |
 | `can_store.c` | Widening or a literal that fits the target |
 | `operation_type.c` | The common type of a binary operation (promotion, literals, signedness) |
 | `check_expression.c` | Each expression kind and its type, conditions, casts |
 | `check_call.c`, `find_function.c` | Calls and arguments (arrays and structs by reference); `print` picks `print_long`, `print_float`, ... by type |
-| `scopes_push_pop.c`, `scopes_declare.c`, `scopes_lookup.c` | Block scopes and the `.name@N` label for each variable |
+| `scopes_push_pop.c`, `scopes_declare.c`, `scopes_lookup.c` | Block scopes, declaration depths and the `.name@N` label for each variable |
 
 ### `src/analysis/`
 
@@ -146,7 +175,8 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | File | Job |
 |---|---|
 | `codegen.h` | `ProgramContext`, `FunctionContext`, `Operand` and emitter functions |
-| `emit_program.c` | Whole file: header, entry, used functions, linked units, data, imports |
+| `emit_program.c` | Resolves functions, assembly includes, and linked units, then selects the encoder for the requested artifact |
+| `emit_assembly_listing.c` | Emits assembly headers, entry points, functions, units, data, imports and exports. Bundled `.data.asm` units go into writable data in legacy ELF objects. |
 | `emit_pe_header.c`, `emit_entry_point.c`, `emit_data_section.c` | One file part each |
 | `emit_dll_entry_point.c` | Forward loader notifications to the optional `DllMain` and flush output on process detach |
 | `emit_export_section.c` | The export directory of a DLL |
@@ -155,15 +185,17 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `emit_coff_header.c`, `emit_elf_object_header.c` | Emit native object sections and exports. ELF exports adapt System V arguments to the internal calling convention. |
 | `function_label_prefix.c` | Keep internal ELF function labels distinct from public native ABI entry points. |
 | `emit_import_section.c` | Import tables grouped by DLL from `iat@Name` / `iat@dll@Name` references |
-| `emit_function.c` | Frame layout (sized locals, argument positions, save slots for registers used with `-O`), parameter spills, prologue with stack probe, register saves and parameter loads |
+| `emit_function.c` | Frame layout with packed inferred integers, argument positions and register save slots, plus prologue and parameter spills |
+| `emit_owner_drops.c` | Call the heap release routine on live owners and preserve the return value across cleanup |
 | `emit_statement.c` | Statement dispatch, `return`, `break`, `continue`, epilogue |
 | `emit_assignment.c` | Declarations, assignments, compound assignments, `++`/`--` for every type |
-| `emit_control.c` | `if`, `while`, `do`, `for`, `switch`, and the integration of loop optimization with the scalar code |
+| `emit_control.c` | `if`, `while`, `do`, `for`, `switch`, and the integration of loop optimization and bounds proofs with the scalar code |
+| `plan_index_range.c`, `src/analysis/statement_writes_symbol.c` | Prove that an unaliased loop induction variable stays within the declared range |
 | `loop_invariant_declaration.c` | Check whether the first declaration of a loop can run once, after the initial loop test |
 | `emit_int.c`, `emit_double.c` | Expressions into `rax` / `xmm0` |
 | `emit_wide_tree.c`, `emit_wide_offset.c`, `emit_double_tree.c` | Call-free scalar expressions in scratch registers and scaled arithmetic in `lea`; optional Zen 3 three-operand scalar operations |
 | `plan_loop_products.c`, `cached_double_product.c` | Check when a floating-point product from the condition is still valid in the loop body and keep it in a reserved register |
-| `vector_loop.h`, `plan_vector_loop.c`, `emit_vector_loop_prefix.c`, `emit_vector_expression.c` | Validate independent integer loop iterations and emit SIMD arithmetic, stores and reductions ahead of the scalar tail |
+| `vector_loop.h`, `plan_vector_loop.c`, `emit_vector_loop_prefix.c`, `emit_vector_expression.c` | Validate independent integer loop iterations, guard array ranges and emit SIMD arithmetic, stores and reductions ahead of the scalar tail |
 | `packed_double_loop.h`, `plan_packed_double_loop.c` | Recognize increasing outer loops that initialize independent double calculations and count lanes that reach a common step limit |
 | `plan_packed_double_step.c` | Check the inner comparison and straight-line updates, reuse identical expressions, and fit all live values into a bounded vector register plan |
 | `emit_packed_double_loop.c`, `emit_packed_double_values.c` | Emit SSE2 or AVX2 groups, preserve affected registers, mask out finished lanes, and resume scalar code for the remainder or on a floating-point fallback |
@@ -173,7 +205,31 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `emit_condition.c` | Conditions as jumps, comparisons as `bool` values, signed and unsigned codes |
 | `emit_call.c` | Arguments and calls |
 | `emit_asm_block.c` | Copy an `asm { }` block, re-indented |
+| `preprocess_assembly.c` | Expand active includes from source or macro bodies within a shared depth and byte budget, and record file bytes for target receipts |
+| `assembly_binary.c`, `assembly_input.c`, `generated_binary.c` | Read binary inclusion syntax, capture target inputs and encode selected bytes |
+| `assembly_label_width.c` | Find a leading assembly label before an optional same-line statement |
+| `preprocess_assembly_macros.c`, `assembly_macros.h`, `apply_assembly_branch.c` | Parse preprocessor directives and select active conditional branches |
+| `evaluate_assembly_token_type.c` | Classify expanded operands for identifier, integer, string, token-count and empty-expansion conditions |
+| `define_assembly_macro.c` | Parse and store single-line macro definitions, arity overloads and name matching modes |
+| `define_assembly_alias.c`, `resolve_assembly_alias.c` | Store case-sensitive and case-insensitive alias names, follow alias chains and resolve contextual targets at use |
+| `define_assembly_string_macro.c` | Define length and substring macros and convert between strings and token sequences |
+| `assembly_macro_literal.c` | Quote generated preprocessor string tokens and escape control bytes |
+| `read_assembly_multiline.c`, `expand_assembly_multiline.c`, `assembly_macro_arguments.c` | Track case-sensitive and case-insensitive multiline definitions, split arguments, and expand bodies before instruction encoding |
+| `assembly_macro_arity.c`, `evaluate_assembly_token_match.c` | Evaluate macro name and arity matches and compare expanded tokens for conditional assembly |
+| `capture_assembly_replacement.c` | Retain expanded object-style and parameterized macro replacements |
+| `assembly_context.c` | Track nested assembly contexts, test their names and qualify their local labels and macros |
+| `read_assembly_repeat.c`, `substitute_assembly_macro.c` | Read balanced repetition blocks and expand positional and macro-local tokens |
+| `assembly_macro_text.c`, `assembly_integer_expression.c` | Expand single-line macros by arity, detect collisions with runtime assembly tokens and evaluate 64-bit constant expressions with NASM operator precedence |
+| `paste_assembly_tokens.c` | Join expanded operands and restore captured formal names at explicit pastes |
+| `generated_literal_directive.c`, `generated_code_literals.c` | Parse integer data directives and their repetition counts, then emit literal instruction bytes |
+| `assembly_quote.c`, `assembly_data_bytes.c` | Preserve punctuation inside assembly strings and decode their bytes for expressions, comparisons and data |
+| `resolve_assembly_unit.c` | Expand includes for linked user assembly while keeping the original text for assembly listings |
+| `assembly_section.c`, `src/codegen/internal/generated_runtime.c` | Resolve imported code, initialized data, read-only data and zero-fill section switches, validate section qualifiers and alignment, and collect named object sections in source order |
+| `src/codegen/assembly_coff_section.c`, `assembly_section_syntax.h` | Parse COFF code, data and read-only section properties using shared directive syntax |
+| `src/codegen/internal/mark_generated_section_span.c`, `register_generated_object_section.c` | Record transitions between the default code section and named sections, retaining names, flags and alignment across reopenings |
+| `src/platform/{linux,windows}/absolute_input_path.c` | Resolve compiler input paths against the working directory for build receipts |
 | `emit_address.c` | The address of an element or field: a direct operand when known at compile time, else computed into `rax`; `.length` |
+| `emit_array_bounds.c`, `emit_array_parameter_bounds.c` | Emit unsigned index guards and validate array lengths at foreign entry points. Invalid accesses branch to a function-local `ud2` |
 | `emit_memory.c` | Loads and stores at an element's real size (`movzx`, `movsxd`, `mov byte [...]`, ...) |
 | `emit_place_assignment.c` | `=`, `op=`, `++`/`--` on elements and fields |
 | `emit_new.c` | `new T` / `new T[n]` through `rz@allocate` |
@@ -205,21 +261,17 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | File | Job |
 |---|---|
 | `driver/driver.h` | `Options`, `LoadedProgram` and driver functions |
-| `driver/parse_options.c` | Command line and usage text |
+| `driver/parse_options.c` | Command line and target selection for the loader, code generator and assembler |
 | `driver/analyze_source.c`, `driver/print_symbols.c`, `driver/print_embedded_source.c` | `--symbols`: load and check while tolerating errors, then print every declaration as tab-separated fields; `--source`: print an embedded library file |
 | `driver/read_source.c` | The source from a file or from standard input |
 | `driver/instantiate_template.c` | Copies a file from `libraries/array/each/` or `libraries/array/integers/` once per number type, replacing `T`, `T_BITS`, `T_FLIP`, `T_SUM` and names ending in `_T` |
 | `driver/load_program.c` | Parse the main file and resolve every `import`: a file or folder next to the importing file first, then the embedded libraries; gather `.asm` units. With `--check`, a file without `main` is a module: its folder's other `.rz` files (without their own `main`) are loaded too. Library files below a `windows/` folder are never loaded on Linux, and those below `linux/` never on Windows; importing a Windows-only library on Linux is an error |
 | `driver/compile_source.c` | Load, check, mark, emit; for `--dll` also the `.def` and the header |
-| `driver/assemble_file.c` | Find and run NASM |
-| `driver/link_shared_object.c` | Invoke the C linker to produce a Linux shared object from relocatable ELF. |
 | `driver/replace_extension.c` | `x.rz` to `x.exe` / `x.asm` |
 | `platform/process.h` | Run a program; find a program on `PATH` |
 | `platform/filesystem.h` | Is a path a file or folder; list files by extension |
 | `platform/windows/run_process.c`, `find_program.c` | `CreateProcessA` (full path, inherited handles), `SearchPathA` |
 | `platform/windows/rzc.rc`, `rzc.manifest` | Set the compiler process code page to UTF-8 |
-| `platform/windows/run_assembler.c` | Stage Unicode input and output paths under ASCII temporary basenames for NASM |
-| `platform/linux/run_assembler.c` | Feed ELF assembly through standard input to keep the object file symbol identical across builds. |
 | `platform/{windows,linux}/same_file.c` | Compare file identity so output aliases cannot clobber inputs or other outputs |
 | `platform/windows/path_kind.c`, `list_files.c` | `GetFileAttributesA`; sorted `FindFirstFileA`, recursive or one folder |
 | `platform/windows/make_executable.c`, `host_target.c` | Nothing to do (an `.exe` runs as it is); `TARGET_WINDOWS` |
@@ -232,11 +284,11 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 
 ### `installer/`: razum-setup.exe
 
-A Windows GUI program in C (wide-character Win32 API), built only on request (`--target razum-setup`). `rzc.exe`, `nasm.exe`, NASM's licence, the `.vsix` and `rz.ico` are embedded as `RCDATA` resources by the generated `setup.rc`.
+A Windows GUI program in C (wide-character Win32 API), built only on request (`--target razum-setup`). The generated `setup.rc` embeds `rzc.exe`, `rz.exe`, the `.vsix` and the file-type icon as resources.
 
 | File | Job |
 |---|---|
-| `CMakeLists.txt` | Finds NASM and its licence, builds the `.vsix` with `package.ps1`, generates `setup.rc`, builds `razum-setup` and `test_path_list` |
+| `CMakeLists.txt` | Builds the `.vsix` with `package.ps1`, generates `setup.rc`, builds `razum-setup` and `test_path_list` |
 | `make_icon.ps1`, `rz.ico`, `rz-icon-LICENSE.txt` | Takes VS Code's `cpp.ico` (the template of the other file icons), erases the C++ logo at every size and draws an orange "rz" in its box; writes a PNG-compressed `.ico`. The MIT notice of the template ships next to the icon |
 | `src/setup.h`, `src/resource_ids.h` | Declarations; resource numbers shared with `setup.rc` |
 | `src/main.c` | `--uninstall` runs `uninstall`, anything else `install`; `--quiet` and `--no-vscode` set the mode |
@@ -261,6 +313,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `rz/packages/` | Select stable or exact Git tags, resolve them to locked commits, materialize them in a shared source cache and stage manifest edits with the lockfile. |
 | `rz/support/`, `rz/vendor/tomlc17/` | Thin program and filesystem helpers and the pinned MIT-licensed TOML parser. The parser records string coordinates at the opening delimiter. |
 | `examples/packages/discord/` | Installable Razum package and slash-command example. The package maps relative REST routes, processes Gateway JSON, and verifies signed HTTP deliveries. |
+| `examples/discord_prefix_bot/` | Standalone project with a Git-pinned Discord dependency, environment-based credentials and an author filter for `.ping` in servers and DMs. |
 | `examples/project_build/`, `examples/packages/csv/`, `examples/mixed_static/` | Portable manifest example, publishable CSV example and a Windows native link with Go, Rust, C, C++, Razum, NASM and Lua. |
 | `libraries/array/` | Array methods: `each/` (templates for every number type: reverse, fill, contains, index_of, min, max, sum, sort_descending), `integers/` (templates for integer types: sort, introsort, insertion sort, heapsort, radix sort), `sort_double.rz` and `sort_float.rz` (ordered integer keys) |
 | `libraries/stdio/assembly/windows/`, `linux/` | The runtime routines that talk to the system (`rz@write`, `rz@write_to`, `rz@write_newline`, `rz@write_error`, `rz@read_line`, the output lock); the same names on both |
@@ -277,16 +330,16 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `libraries/crypt/exchange/` | X25519 on both systems: `x25519_field.rz` (arithmetic modulo 2^255 - 19 with sixteen 16-bit limbs, as in TweetNaCl), `x25519.rz` (the Montgomery ladder), `x25519_public.rz` |
 | `libraries/crypt/*/windows/`, `*/linux/` | The algorithm part of `crypt`: CNG calls on Windows; MD5, SHA-1, SHA-2, HMAC, PBKDF2, AES (CBC, CTR, GCM) and `getrandom` in razum on Linux, behind the same `Hasher` and function signatures |
 | `libraries/crypt/cipher/linux/aes_cpu_features.rz` | Reads AES-NI, PCLMULQDQ and SSSE3 support via CPUID during key expansion |
-| `libraries/crypt/cipher/linux/aes_encrypt_hardware.rz`, `gcm_multiply_hardware.rz` | AES block encryption and GHASH field multiplication selected by CPU flags, with separate scalar fallbacks |
+| `libraries/crypt/cipher/linux/aes_encrypt_hardware.rz`, `gcm_multiply_hardware.rz` | AES block encryption and GHASH field multiplication selected by CPU flags, with separate scalar fallbacks. The GHASH routine spells out its reflection instructions and byte tables for both assemblers. |
 | `libraries/http/tls/linux/` | The Linux TLS server: `http_tls12_hello.rz`, `http_tls12_step.rz`, `http_tls12_prf.rz` (TLS 1.2 handshake, key exchange, Finished and PRF), `http_tls_hello.rz` (ClientHello, ServerHello, key schedule, Certificate, CertificateVerify, Finished), `http_tls_seal.rz` (record encryption and decryption with AES-GCM), `http_tls_label.rz` (HKDF-Expand-Label, transcript snapshots, traffic keys), `http_tls_put.rz` (big-endian fields), `http_sealed_append.rz`; `connection/linux/http_serve_tls.rz` reads records, checks the client Finished and feeds decrypted data to `http_handle` |
 | `libraries/linux/` | Linux only: `system_call` and `system_call6` (the `syscall` instruction in an `asm` block), `environment_value` (an environment variable, from the pointer the entry code keeps), and the system call numbers and flags as constants |
 | `libraries/filesystem/*/windows/`, `*/linux/` | The parts of `filesystem` that call the system (open, read, write, seek, directories, paths); the `File` struct and the buffered reading and writing above them are shared |
 | `libraries/filesystem/file/{read_bytes,write_bytes,file_copy_bytes}.rz` | Copy binary data in contiguous chunks through the shared File buffer, using the platform refill and flush functions |
 | `libraries/filesystem/paths/linux/{copy_regular_file,open_copy_target,copy_file_contents}.rz` | Check file identity, create a sibling staging file, then copy and publish the replacement |
-| `libraries/stdio/output/`, `input/` | Printing and reading functions, one razum file per function. `write_bool.rz` and `write_formatted_text.rz` support type-directed `printf`. |
+| `libraries/stdio/output/`, `input/` | Printing and reading functions, with checked interfaces around selected numeric and single-character I/O routines |
 | `tests/programs/print_and_printf.rz`, `custom_printf.rz` | Output and compatibility fixtures for `print`, `printf`, and explicit writes. The error fixtures cover arity and the stdio import. |
 | `libraries/stdio/assembly/` | `rz@` routines they share: writing, number formatting and parsing, reading lines |
-| `libraries/math/integer/`, `real/`, `random/` | Integer and floating math (x87 `asm` for trigonometry and logarithms), random numbers; `assembly/round_with.asm` |
+| `libraries/math/integer/`, `real/`, `random/` | Checked integer helpers, floating arithmetic and x87 routines, and random numbers |
 | `libraries/process/` | Running a program: pipes for input and output, `CreateProcessW` suspended inside a job object (memory, process count, kill on close), reading with `PeekNamedPipe` until exit, timeout or output limit |
 | `libraries/text/unicode/` | UTF-8 decoding, UTF-8 ⇄ UTF-16 conversion and validation in plain razum, so `text` does not depend on `windows` |
 | `libraries/text/` | Text functions; `characters/` the character tests; `assembly/` the null-safe loops and number formatting |
@@ -298,6 +351,10 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `libraries/filesystem/` | `file/` (buffered `File`, binary, seek), `paths/` (exists, delete, rename, copy, folders, whole-file text), `directory/` (listing); plain razum on `windows` |
 | `libraries/windows/` | `extern` declarations per DLL (`kernel32.rz`, `user32.rz`, `gdi32.rz`, `gdiplus.rz`, `dwmapi.rz`, `shell32.rz`, `advapi32.rz`, `bcrypt.rz` with its CNG struct and constants, `secur32.rz` and `crypt32.rz` for TLS), `structs.rz`, `constants.rz`, `rgb.rz` |
 | `libraries/net/types.rz`, `address/` | Socket/address constants, native address storage and portable IPv4/IPv6 parsing. Linux HTTP shares the numeric parser. |
+| `libraries/archive/` | Razum API for archive creation, typed listings, bounded single-file extraction and GZIP. Encodes requests and parses bounded listing records. |
+| `archive-backend/` | Native libarchive adapter. Streams through 64 KiB buffers and stages outputs beside the destination before publishing without replacement. Platform code binds the system library and handles file paths. |
+| `src/codegen/emit_archive_backend.c`, `src/codegen/emit_elf_https_backend.c`, `src/platform/*/helper_payload.c` | Select the helper image by destination OS. Codegen copies the bytes for binaries that call the archive or HTTPS client library. Linux launches helpers from sealed memory. Windows launches a temporary archive helper copy. |
+| `cmake/embed_foreign_payload.cmake` | Check the supplied helper's machine format and embed it in an ELF read-only section or a Windows resource |
 | `libraries/net/socket/`, `transfer/`, `transport/` | Winsock or direct Linux syscalls under portable socket operations. Connect/listen/bind and exact byte transfers use these primitives. |
 | `libraries/net/stream/` | Buffered line reads and nonblocking writes against a monotonic deadline, with unread bytes retained across timeouts. |
 | `libraries/net/socket/*/net_poll_*.rz`, `net_wait_many.rz` | Portable event flags on a caller-owned native poll array, with one wait syscall or Winsock call. |
@@ -332,39 +389,124 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `libraries/stdio/assembly/output_lock.asm` | The spin lock (yielding after 64 tries) that every print and write function holds while it touches the output buffer |
 | `libraries/gui/state/` | `gui_state.rz`: the `GuiCommand`, `GuiBox`, `GuiTheme` and `GuiState` structs, the one global `gui`, command kinds and font slots |
 | `libraries/gui/theme/` | Light and dark colours, accent, the theme fade, colour mixing (`gui_mix`, `gui_fade`), reading the Windows app mode |
-| `libraries/gui/typography/` | UTF-8 to UTF-16 into the per-frame text arena (`gui_wide`), measuring text, creating the four fonts |
-| `libraries/gui/input/` | Element ids, hover and click tests, eased animation values, the queue of typed bytes and keys |
-| `libraries/gui/editing/` | Editing a `char` array as UTF-8: caret steps, insert and delete, caret from a click, horizontal scroll |
-| `libraries/gui/draw/` | Appending drawing commands (fill, stroke, shadow, circle, line, text) to the frame's command list |
-| `libraries/gui/render/` | Replaying the command list with GDI+ (rounded paths, layered shadows, clipping) |
+| `libraries/gui/typography/` | UTF-8 to UTF-16 into the per-frame text arena, measuring text and loading fonts |
+| `libraries/gui/font/linux/` | TrueType table validation, Unicode lookup, glyph outline rasterization and the glyph mask cache |
+| `libraries/gui/input/` | Element ids, hover and click tests, eased animation values, the queue of typed bytes, and the per-frame key-press bitset behind `gui_key_pressed` |
+| `libraries/gui/editing/` | Editing a `char` array as UTF-8: caret movement, selection, insertion, deletion and platform clipboard requests |
+| `libraries/gui/draw/` | Appending drawing commands (fill, stroke, shadow, circle, line, image and text) to the frame's command list |
+| `libraries/gui/render/` | Replays commands using GDI+ on Windows and software coverage spans on Linux |
 | `libraries/gui/layout/` | The container stack: panels, rows, columns, placing each element |
-| `libraries/gui/window/` | Opening (window or off-screen), the frame loop, waiting, the window procedure, the back buffer, presenting, closing |
+| `libraries/gui/window/` | Opening (window or off-screen), the frame loop, waiting, the window procedure, the back buffer, presenting, closing. Window modes, title bars and overlay design: [docs/gui.md](docs/gui.md) |
 | `libraries/gui/input/windows/`, `input/linux/` | Platform UTF-16 unit input in `gui_type.rz`, converted to the shared UTF-8 editing events. `state/gui_keys.rz` gives the shared editing keys and cursor IDs. |
-| `libraries/gui/window/windows/`, `render/windows/`, `theme/windows/`, `typography/windows/` | The Windows window procedures, GDI+ drawing, system theme, and font functions. Embedding preserves the original GUI function order for generated Windows binaries. |
+| `libraries/gui/window/windows/`, `render/windows/`, `theme/windows/`, `typography/windows/` | The Windows window procedures, GDI+ drawing, system theme, font functions, and the topmost layered overlay with `RegisterHotKey`. Embedding preserves the original GUI function order for generated Windows binaries. |
 | `libraries/gui/window/linux/` | Start, attach to Wayland or X11, manage software buffers, run the frame loop, poll display events, and clean up. `state/linux/gui_desktop.rz` holds the Linux backend state. |
 | `libraries/gui/render/linux/`, `typography/linux/`, `theme/linux/` | Software spans, shapes, text layout and bitmap glyphs, UTF-8 conversion, measurement, and the shared colour palette. [Font and keyboard data notices](docs/linux-gui-notices.md) |
 | `libraries/gui/wire/linux/` | Unix socket connection, polling, complete sends and receives, ancillary file descriptors, and key symbol conversion. |
-| `libraries/gui/x11/linux/` | X11 setup, Xauthority cookie, supported visuals, keyboard map, atoms, window properties, events, and bounded PutImage requests. |
-| `libraries/gui/wayland/linux/` | Registry binding, XDG toplevel, pointer and keyboard input, shared-memory buffers and cursor, configure and release events, and XKB keymap data. |
-| `tests/test_gui.sh`, `tests/gui/backend.rz`, `tests/programs/gui_linux_offscreen.rz` | Linux protocol smoke tests, display-free failure handling, and offscreen drawing, input, and reopen checks. |
+| `libraries/gui/x11/linux/` | X11 setup, Xauthority cookie, supported visuals, keyboard map, atoms, window properties, events, bounded PutImage requests, the override-redirect overlay, ARGB visuals, X Shape input regions, monitor geometry and the global key grab. |
+| `libraries/gui/wayland/linux/` | Registry binding, XDG toplevel, pointer and keyboard input, shared-memory buffers and cursor, configure and release events, XKB keymap data, the layer-shell overlay, Hyprland shortcuts, fixed output-space pointer coordinates, child panel placement, frame pacing, input regions, key repeat and clipboard transfers. |
+| `tests/test_gui.sh`, `tests/gui/backend.rz`, `tests/programs/gui_linux_offscreen.rz` | Linux protocol smoke tests, display-free failure handling, and offscreen drawing, input, and reopen checks. `tests/gui/` also covers numeric key symbols, raster edges, image alpha and selection replacement. |
 | `libraries/gui/widgets/` | The public elements: text, headings, buttons, checkbox, switch, slider, text field, progress bar, separator |
-| `libraries/program/assembly/` | `arguments.asm` splits the command line for `main(string args[])`; `allocate.asm` and `release.asm` back `new` and `free`; not importable |
-| `cmake/package/RazumConfig.cmake` | The CMake package for users: `add_razum_library`, `add_razum_executable`; installed and registered by the installer |
+| `libraries/gui/titlebar/` | Client title bar drawing, control hit testing and icons shared by Wayland and X11 |
+| `libraries/process/*/process_stream_*.rz` | Starts a child with a bounded pipe, drains available bytes without waiting, and closes its pipe and process group or job |
+| `examples/gui_annotations.rz` | Draws application-supplied sample boxes and labels over the desktop using a click-through screen canvas |
+| `examples/gui_media_preview/` | FFmpeg-backed video frame streaming and audio playback controls. The toolkit provides image drawing and scheduled wakeups |
+| `libraries/program/assembly/` | `arguments.asm` splits the command line for `main(string args[])`; `allocate.asm` and `release.asm` back `new` and `free`. Linux keeps mutable allocator state in `heap_state.data.asm`. |
+| `cmake/package/RazumConfig.cmake` | The installed CMake package maps the target system to `rzc` for `add_razum_library` and `add_razum_executable` |
 | `examples/mixed_project/` | C, C++ and razum in one CMake project; built by `tests/test_cmake.sh` |
 | `cmake/embed_libraries.cmake` | Turns every `libraries/**/*.rz` and `*.asm` into a byte array in `build/embedded_files.c` |
+| `cmake/verify_encoder_seed.cmake` | Verifies the pinned compiler checksum before generating the encoder object |
+| `cmake/use_encoder_snapshot.cmake`, `toolchain/bootstrap/` | Check and link the frozen x86-64 encoder object when building without an existing compiler seed |
 | `CMakeLists.txt` | Builds `rzc.exe` from `src/` plus the generated file |
-| `editors/vscode/` | VS Code extension: `package.json` (contributions), `extension.js` (live errors, hover and Go to Definition from `rzc --symbols`, library files through `rzc --source`, Run, Show Assembly), `syntaxes/` (TextMate grammar), `icons/`, `language-configuration.json`, `package.ps1` (builds the `.vsix` with `rzc.exe` inside) |
+| `editors/vscode/` | VS Code syntax, diagnostics, symbols, Run and Show Assembly. `project.js` gets package import paths from bundled `rz compiler-args --offline` and watches manifest and lockfile changes. The VSIX ships `rzc` and `rz`. |
 | `tests/` | `run_all.sh`, three script suites with their `programs/`, `errors/`, `shapes/` and `modules/` cases, and `installer/test_path_list.c` |
+| `toolchain/encoder/x64/` | Standalone Razum x86-64 encoders. Append to caller-provided byte buffers, then resolve relative branches by offset. Prefer shorter equivalent immediate moves and resolved jumps |
+| `toolchain/encoder/bytes/write_le.rz` | Writes known-size little-endian fields after the caller checks capacity |
+| `src/codegen/internal/` | Lowers the checked x86-64 console subset to typed instructions and literal data, then calls the linked Razum encoder |
+| `src/codegen/internal/encode_generated_functions.c`, `generated_assembly.h` | Turn generated function and data output into typed instructions, scoped labels and data symbols, including symbols for raw helper images |
+| `src/codegen/internal/generated_data.c`, `generated_literal_values.c` | Materialize generated initializers, pad literal operands and record pointer fixups |
+| `src/codegen/internal/generated_sse.c`, `generated_avx.c` | Select supported scalar SSE and AVX forms for register and memory operands |
+| `src/codegen/internal/generated_label.c`, `generated_trim.c`, `generated_integer.c`, `generated_register.c` | Resolve labels and identify operand tokens. The integer parser accepts NASM radix markers and separators. Vector registers use their own decimal index parser. |
+| `src/codegen/internal/generated_operand.c`, `generated_instruction.c` | Parse registers, immediates and memory addresses, choose base and index registers, and select instructions |
+| `src/codegen/internal/generated_address_prefix.c` | Parse memory address qualifiers and displacement-width overrides |
+| `src/codegen/internal/generated_scalar.c`, `generated_modrm.c` | Select scalar opcodes and pass register, displacement, index and immediate fields to Razum, with distinct forms for RIP-relative and base-free addresses and tagged byte registers for REX selection |
+| `src/codegen/internal/generated_stack.c` | Select push and pop forms for registers, memory and immediate operands |
+| `src/codegen/internal/generated_string_instruction.c` | Encode the width and repeat prefixes of implicit-operand x86 string instructions |
+| `src/codegen/internal/generated_atomic.c` | Select locked memory updates, exchanges and paired compare-and-exchange forms |
+| `src/codegen/internal/generated_bit_test.c` | Select bit-test and bit-update instructions with register or immediate bit indexes |
+| `src/codegen/internal/generated_counter_branch.c` | Parse loop and counter-zero branch targets and address-size overrides |
+| `src/codegen/internal/generated_repeated_instruction.c` | Parse repeated instructions once and replicate their records while keeping the directive address stable |
+| `src/codegen/internal/generated_label.c` | Interns generated symbols by name and function scope using a hash table |
+| `src/codegen/internal/generated_byte.c` | Encodes byte arithmetic and data movement for the command-line and output runtimes |
+| `src/codegen/internal/generated_word.c` | Encodes 16-bit operands used by the bundled x87 rounding code |
+| `src/codegen/internal/generated_byte_order.c` | Encode register byte swaps and byte-swapped loads and stores |
+| `src/codegen/internal/generated_bmi2.c` | Select scalar VEX forms for BMI2 operations with register, memory and immediate operands |
+| `src/codegen/internal/generated_crc32.c` | Select CRC-32C source widths, register forms and combined legacy prefixes |
+| `src/codegen/internal/generated_x87.c`, `generated_x87_memory.c`, `generated_x87_stack.c` | Encode x87 control instructions, stack forms and typed memory operations |
+| `src/codegen/internal/generated_x87.c` | Encodes x87 stack, control and memory instructions for math and decimal formatting |
+| `src/codegen/internal/generated_runtime_supported.c` | Selects supported bundled runtime units and validates source assembly units before native encoding |
+| `src/codegen/internal/generated_foreign_imports.c` | Selects the import layout, groups imported symbols by DLL, and assigns thunk slots |
+| `toolchain/encoder/bridge/encode_imported_windows.rz`, `encode_imported_dll.rz` | Emit PE images that import qualified foreign symbols |
+| `toolchain/encoder/pe/imported_image.rz`, `import_layout.rz` | Place PE code, data and variable-sized import sections |
+| `toolchain/encoder/pe/write_imports.rz`, `import_records.rz`, `copy_import_name.rz`, `fix_import_references.rz` | Fill DLL descriptors, names and thunks and resolve calls and imported pointer loads |
+| `toolchain/encoder/pe/dll_directories.rz` | Shares export and base relocation directories between the two DLL layouts |
+| `src/codegen/emit_new.c` | Validates counts before byte-size arithmetic and passes the checked request to the bundled heap |
+| `src/codegen/internal/parse_generated_lines.c` | Lower generated assembly lines, fixed literals and label scopes into typed instructions |
+| `src/codegen/internal/generated_runtime.c` | Separate runtime instructions, initialized and read-only data, BSS, global constants and object-file external declarations before lowering |
+| `src/codegen/internal/declare_generated_externals.c`, `generated_external_branch.c` | Collect imported declarations and encode external call and jump references by symbol index |
+| `src/codegen/internal/generated_bss.c` | Lowers labeled zero-fill reservations without allocating file bytes |
+| `src/codegen/internal/generated_readonly.c` | Emits labeled integer data into a read-only load segment |
+| `src/codegen/internal/internal_object_image.c` | Collects export names and labels and calls the Razum object writer |
+| `toolchain/encoder/bridge/encode_object.rz` | Runs the shared x86-64 payload encoder in relocatable mode |
+| `toolchain/encoder/bridge/encode_named_object.rz`, `object_section.rz`, `start_object_section.rz` | Validate named section bounds and align each section independently while encoding a relocatable payload |
+| `toolchain/encoder/bridge/encode_shared.rz` | Places position-independent code and data for an ELF shared object |
+| `toolchain/encoder/bridge/encode_dll.rz`, `pe/dll.rz` | Lay out code and data, then write the PE32+ DLL |
+| `toolchain/encoder/pe/image_header.rz` | Writes the fields shared by PE executables and DLLs |
+| `toolchain/encoder/pe/dll_exports.rz`, `dll_relocations.rz` | Write sorted PE exports and page-grouped 64-bit base relocations |
+| `toolchain/encoder/shared/elf.rz`, `segment.rz` | Write ELF shared-object headers, load segments and section headers |
+| `toolchain/encoder/shared/dynamic.rz`, `hash.rz`, `relocations.rz` | Write dynamic tags, the SysV symbol index and load-time relative relocations |
+| `toolchain/encoder/object/symbol.rz`, `relocation.rz` | Maps labels to a section and an offset, and derives relocation addends from payload fixups |
+| `toolchain/encoder/object/elf.rz`, `elf_section.rz`, `elf_symbol.rz`, `elf_relocations.rz` | Write ELF64 headers, sections, symbols and RELA records, including undefined global symbols for external branches |
+| `toolchain/encoder/object/elf_named_sections.rz`, `coff_named_sections.rz`, `named_section_reference.rz` | Serialize named sections and map cross-section references to section symbols |
+| `toolchain/encoder/object/coff.rz`, `coff_section.rz`, `coff_symbol.rz`, `coff_relocations.rz` | Write AMD64 COFF headers, sections, symbols and relocations |
+| `src/codegen/internal/internal_console_entry.c`, `internal_image.c` | Share host entry instructions and executable image encoding between the two lowering paths. The generated path forwards the Linux entry stack or calls the Windows command-line parser. |
+| `src/codegen/internal/internal_label.c`, `internal_function_label.c` | Allocate instruction labels and queue discovered functions for emission |
+| `src/codegen/internal/internal_local.c`, `internal_store.c` | Resolve local integer stack offsets and emit declaration, assignment and update stores |
+| `src/codegen/internal/internal_pair.c`, `internal_expression.c`, `internal_arithmetic.c` | Evaluate scalar operands, preserve the left operand while lowering the right and emit wrapping arithmetic |
+| `src/codegen/internal/internal_branch_false.c`, `internal_if.c`, `internal_loop.c` | Lower comparison branches and track control flow and loop transfer labels |
+| `src/codegen/internal/internal_utf16.c` | Validates and encodes Windows literal text into little-endian UTF-16 at compile time |
+| `src/codegen/internal/internal_stdout_windows.c` | Emits the Windows x64 call frames and Unicode-console or redirected-file output routine |
+| `toolchain/encoder/pe/console_imports.rz` | Writes the fixed PE import entries used for process exit, literal output or command-line-only startup |
+| `toolchain/encoder/pe/linked_imports.rz` | Checks whether linked Kernel32 imports fit the compact layout and writes names and slots for tables that fit |
+| `toolchain/encoder/bridge/instruction.rz` | Typed instruction representation used by the compiler and shared x86-64 payload encoder |
+| `toolchain/encoder/bridge/prepare_payload.rz` | Validate layout records and establish section alignment before instruction emission |
+| `toolchain/encoder/bridge/encode_payload.rz` | Lays out instructions including repeated buffer copies and fills, and inline lookup tables aligned to 16 or 32 bytes and selects short branches using the shared executable layout and accounts for padding before forward targets |
+| `toolchain/encoder/bridge/layout.rz`, `resolve_payload.rz` | Carry file and virtual alignments between writers and resolve branches, RIP-relative data and absolute initial pointers |
+| `toolchain/encoder/bridge/encode_linux.rz` | Wraps the shared payload in an ELF64 image for the Linux compiler bridge |
+| `toolchain/encoder/bridge/encode_windows.rz` | Wraps the shared payload in a PE32+ console or GUI image for the Windows compiler bridge |
+| `toolchain/encoder/pe/` | Lays out PE console headers, the writable import table, and the executable code section |
+| `toolchain/encoder/bridge/native.rz` | Bootstrap object entry collecting both encoder bridges and the PE import slot lookup |
+| `toolchain/encoder/x64/rip_memory.rz` | Encodes RIP-relative addresses and import-table loads |
+| `toolchain/encoder/x64/adjust_rsp.rz`, `imul_reg.rz` | Encode stack adjustments with the smallest valid immediate and signed register multiplication |
+| `toolchain/encoder/x64/scalar.rz`, `bmi_shift.rz` | Encode arithmetic and memory operands, the LOCK and REX prefixes, legacy opcode maps for AES and PCLMULQDQ, VEX opcode maps for AVX2, and Zen 3 BMI2 shifts |
+| `toolchain/encoder/elf/` | Writes the fixed-address ELF64 header with executable code, optional writable data and a non-executable stack. Compact executables use distinct virtual pages and can share the last code page in the file. |
+| `src/platform/{linux,windows}/publish_binary.c` | Writes a binary or C header to an exclusive temporary file and atomically publishes that file |
+| `tests/encoder/` | Exhaustive register/operand combinations for the implemented forms, NASM differential bytes, runtime ELF and compiler integration tests, and an emitted-operation inventory |
+| `tests/encoder/test_parity.py` | Require executable, object and shared-library builds to succeed across compiler modes with external tools unavailable |
+| `tests/encoder/legacy.py` | Assembles independently generated listings with NASM for the differential suites |
+| `tests/encoder/test_cross_payloads.py` | Verify a compiler configured with foreign helpers embeds the exact helper bytes in cross-target output |
+| `tests/encoder/generated_program.rz` | Exercises the existing generator's register allocation, five-argument calls, signed division, indexed arrays and Zen 3 shifts without NASM |
+| `tests/encoder/data_program.rz` | Exercises initialized and zero-filled globals, literal pools, symbol offsets and static pointers on both executable formats |
+| `tests/bounds/test_array_bounds.py`, `tests/test_bounds.sh` | Exercise rejection before invalid array reads, writes and address formation, vector fallback, proof-based check elimination and foreign lengths |
 | `tests/website/test_docs.js` | Node checks for Docs coverage, links, tables, syntax colors and signature search |
 | `tests/website/test_benchmarks.js` | Node checks for comparable chart data, workload switching, report anchors, refresh and load errors |
+| `tests/test_website_server.sh` | Checks the website endpoints and compiler targets, then runs the full Learn curriculum through the server |
 | `tests/errors_multiple/`, `tests/editor/` | Files with several errors and their whole expected output; the VS Code lookup test (`test_extension.js` with a `vscode` stub in `stubs/`), run by `tests/test_editor.sh` when Node is installed |
 | `examples/` | Example programs |
-| `PLAN.md` | The roadmap and work in progress, for whoever continues |
-| `RULES.md`, `PLAN.md`, `PROGRESS.md`, `KNOWLEDGE.md`, `LICENSE` | Contributor rules, roadmap, dated log, benchmark notes, and the MIT License |
-| `installer/linux/` | The Linux installer: `setup.sh` (the installing script, also `--uninstall`), `make_setup.sh` (appends the payload: `rzc`, NASM and its licence, `RazumConfig.cmake`, the `.vsix`), `CMakeLists.txt` (target `razum-setup`, output `build/razum-setup.sh`) |
-| `editors/vscode/package.sh` | Builds the `.vsix` on Linux with `zip`, carrying the Linux `rzc` (`package.ps1` does it on Windows) |
-| `build.sh`, `build.ps1` | Build scripts for Linux and Windows: check the tools, configure and build with CMake, optionally test and install |
-| `.github/workflows/ci.yml` | GitHub Actions: `./build.sh --test` on Ubuntu, `tests/run_all.sh` in MSYS2 on Windows |
+| `KNOWLEDGE.md`, `LICENSE` | Benchmark and implementation notes, and the MIT license |
+| `installer/linux/` | Installs and uninstalls the tools and the editor extension. `make_setup.sh` bundles `rzc`, `rz`, `RazumConfig.cmake` and the optional `.vsix` into `build/razum-setup.sh`. |
+| `editors/vscode/package.sh`, `package.ps1` | Build the Linux and Windows VSIX files with the compiler, project driver and license notices. |
+| `build.sh`, `build.ps1` | Build with a supplied seed or create a recovery seed, configure the encoder with CMake, and optionally test and install |
+| `.github/workflows/ci.yml` | GitHub Actions runs the encoder-enabled build and tests on Ubuntu and on Windows with MSYS2 |
 | `tests/test_cli.sh` | Temporary assembly and output collisions, exit codes, module lookup, Unicode Windows paths |
 | `tests/test_filesystem.sh`, `tests/filesystem/replace.rz` | Linux copy and move behaviour for aliased paths, failed writes, and cross-filesystem symlinks |
 | `tests/test_installer_linux.sh` | Install from a relative prefix, run the installed compiler from PATH, and uninstall |
@@ -372,15 +514,26 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `tests/environment.sh` | Shared by the test scripts: build folder (`RZ_BUILD`), `.exe` or not, `fits_host` for `// platform:` lines |
 | `benchmarks/http_load.c` | Linux load generator for `http` (epoll, pthreads; connections, pipeline depth, seconds, threads) |
 | `benchmarks/` | Six matched workloads in Razum, C/C++, and Rust, plus optional Goose Fibonacci. `run.py` builds programs, validates output on every run, and measures median execution time |
+| `rz/targets/fingerprint.c` | Hashes the manifest, compiler and dependencies for native input receipts. The conservative fallback fingerprint additionally hashes NASM, the system linker and all source contents. |
+| `src/driver/record_input.c` | Records bytes read by the compiler and import candidates that were absent |
+| `rz/targets/inputs_match.c` | Validates per-target input receipts and shares each path check and file digest within an invocation |
+| `rz/targets/build_targets.c` | Selects stale targets and stages their artifacts in the selected platform and profile directories |
+| `src/common/input_list_hash.c`, `src/driver/record_input.c` | Hash sorted input listings and record them alongside source files and missing candidates |
+| `rz/targets/inputs_match.c` | Validates file contents and directory membership once per distinct request in each build |
+| `rz/support/{linux,windows}/list_inputs.c` | Collects and sorts Razum and assembly inputs in one traversal per tree |
+| `benchmarks/run_compiler.py` | Measures check, assembly text, NASM and end-to-end compiler invocations. Verifies the direct NASM output matches the compiled executable |
+| `benchmarks/run_projects.py` | Measures small project builds, optional native linking and a 64-target manifest workload with a one-file edit |
 | `benchmarks/run_libraries.py` | Builds and checks all supported library workloads, optionally interleaving a baseline compiler and a candidate, with a local pipeline driver for the HTTP server |
 | `benchmarks/gcm_phases.rz`, `tests/programs/gcm_hardware_linux.rz` | Linux AES-GCM phase timing probe and scalar-versus-default differential coverage |
 | `benchmarks/libraries/` | One standalone Razum probe for each bundled library, including the `program` runtime and native API wrappers |
-| `website/` | The Razum language site. `learn.rz` serves `public/`, `docs/` and the local API. `server/` handles request checks, JSON and running code through `process`. `start.ps1` builds and opens the site, and `check_lessons.py` checks lesson solutions |
+| `website/` | The Razum language site. `learn.rz` serves `public/`, `docs/` and the local API. `server/` handles request checks, JSON and running code through `process`. `start.ps1` and `start.sh` build and open the site, and `check_lessons.py` checks lesson solutions |
 | `website/server/learn_benchmarks.rz` | Streams the selected compiler and library measurement sections of `KNOWLEDGE.md` at `/api/benchmarks` |
-| `website/public/` | `index.html`, `css/style.css`, `lessons.txt` (lesson descriptions, starter code, tasks, test cases, hints and solutions), `js/app.js` (routing, home, course and playground), `js/docs.js` (reference navigation and signature search), `js/editor.js` (code input, highlighting and diagnostics), `js/highlight.js`, `js/markdown.js` (reference, lesson and benchmark rendering), `js/api.js`, `js/store.js` (progress in `localStorage`), `js/lessons.js` (lesson parsing) |
+| `website/public/` | `index.html`, `css/style.css`, `lessons.txt` (examples, tasks, tests, one section per hint, and solutions), `js/app.js` (routing, staged hints, exercise feedback and playground), `js/docs.js` (guide navigation, function index, and signature search), `js/editor.js` (code input, highlighting and diagnostics), `js/highlight.js`, `js/markdown.js` (reference, lesson and benchmark rendering), `js/api.js`, `js/store.js` (progress in `localStorage`), `js/lessons.js` (lesson parsing) |
 | `website/public/js/benchmarks.js` | Renders elapsed-time charts and the expandable report, including commands to reproduce the results |
-| `website/public/js/benchmark_data.js` | Reads the measurement tables. Complete rows in `Current compiler benchmarks` take priority over earlier comparisons. Each comparison uses timings from one run, and library charts omit platforms without timings |
-| `docs/` | Beginner tutorial, language, library, CMake, code generation and optimizer (`optimizer.md`) reference |
+| `website/public/js/benchmark_data.js` | Reads the measurement tables. Complete Arch Linux rows take priority over earlier compiler comparisons. Each comparison uses timings from one run, and library charts omit platforms without timings |
+| `docs/` | Installation, tutorial, language, library, project, platform, CMake, code generation and optimizer references |
+| `docs/install.md` | Installer verification, Windows and Linux setup, and source build commands |
+| `docs/command-line.md` | Compiler options, project commands, environment variables and exit status |
 
 ## Key decisions
 
@@ -411,7 +564,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | The Linux installer is a self-extracting shell script with a tar payload | One file to download and run, like `razum-setup.exe`; needs only `sh`, `tar`, `gzip` and `awk`, which every distribution has | `.deb` and `.rpm` packages (one per distribution, need root), AppImage (for applications, not command-line tools) |
 | `-O` keeps variables in the Windows non-volatile registers and saves them once per function | They survive every call, so no save and restore around calls and no liveness analysis are needed; the plain output stays readable for learning | A full register allocator with live ranges: much more code for the first step; it can come later behind the same flag |
 | The website is plain HTML, CSS and JavaScript modules, served by a razum program | No build step, no downloads, works offline; the server shows off the `http` and `process` libraries | A framework or bundler: a toolchain to install for a handful of pages |
-| The Docs tab loads `docs/language.md` and `docs/libraries.md` through a `/docs/` route instead of copying them into `website/public/` | One source for the reference: an edit in `docs/` is on the site on the next reload, and the Markdown stays exactly what GitHub shows | Copies under `public/docs/`: a sync step whose output goes stale, or a generator that must run before the site starts |
+| The Docs tab loads the reference and guides from the repository's `docs/` through a `/docs/` route instead of copying them into `website/public/` | One source for the reference: an edit in `docs/` is on the site on the next reload, and the Markdown stays exactly what GitHub shows | Copies under `public/docs/`: a sync step whose output goes stale, or a generator that must run before the site starts |
 | Lessons live in a plain text file with `===`/`---` markers, not in JavaScript | Lesson text is full of backticks and backslashes that string literals would mangle; the same file feeds the browser and `check_lessons.py` | Lessons in JSON or JS: escaping in every code sample |
 | Compiler in C17 | One native `rzc.exe`, no runtime dependency, builds with GCC and MSVC | Python (needs an interpreter; started and dropped on request), Rust, Go |
 | Output is one plain NASM file, no macros | What is in the `.asm` is exactly what runs; any NASM assembles it | Emitting the pe64 macro library: shorter output, but readers must know the macros |
@@ -448,6 +601,5 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | Linear symbol and function lookup | Programs are small; simplest correct code | Hash tables: worth it only for very large files (see KNOWLEDGE.md) |
 | Tests as bash scripts with data files | Adding a case is adding a `.rz` file; no test framework needed | A C test harness |
 | Installer as a C program with embedded resources, per user | Builds with the existing toolchain, no admin rights, one file to hand out; uninstalls cleanly | An MSI: needs the WiX toolset, a download; Inno Setup or NSIS: another tool and script language |
-| NASM bundled next to `rzc.exe` | `SearchPathA` looks in `rzc`'s own folder first, so an install works without a separate NASM | Requiring NASM on PATH: one more manual step |
 | Remove the `.rz` UserChoice at install | Windows shows the icon of the user's "always open with" app, which hid the razum icon; `razum.source` opens VS Code anyway | Asking the user to change it by hand |
 | VS Code extension in plain JavaScript, packaged by a PowerShell script | No npm dependencies or build step; the `.vsix` is a zip with two XML files | `yo code` + `vsce`: downloads hundreds of packages for a 150-line extension |

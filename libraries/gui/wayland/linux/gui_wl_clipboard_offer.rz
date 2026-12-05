@@ -1,0 +1,9 @@
+import gui.wire;
+
+bool gui_wl_clipboard_offer(uint source, string type) {
+    uint words[12];
+    words[0] = source;
+    int at = gui_wl_put_text((byte *)&words[0], 8, type);
+    words[1] = (uint)(at << 16);
+    return gui_send((long)&words[0], at);
+}

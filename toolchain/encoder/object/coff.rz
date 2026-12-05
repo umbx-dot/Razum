@@ -1,0 +1,95 @@
+import bytes.write_le;
+import object.coff_named_sections;
+import object.coff_section;
+import object.coff_symbol;
+import object.coff_relocations;
+import object.symbol;
+
+int coff64_object(byte image[], int end, EncoderInstruction instructions[], int labels[],
+                   EncoderObjectSymbol symbols[], byte names[], byte section_names[], EncoderLayout *layout) {
+    bool has_bss = layout.bss_size != 0;
+    bool has_readonly = layout.readonly_size != 0;
+    int bss_count = has_bss ? 1 : 0;
+    int first_named = 3 + bss_count + (has_readonly ? 1 : 0);
+    int first_global = first_named - 1 + layout.named_count;
+    int code_reloc = end;
+    int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
+    int code_reloc_end = coff64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_named,
+                                                  first_global, false, 0, 0, text_end);
+    if (code_reloc_end < 0) {
+        return -1;
+    }
+    int data_reloc = code_reloc_end;
+    for (int index = 0; index < layout.named_count; index++) {
+        int first = layout.named_sections[index].first_instruction;
+        int last = index + 1 == layout.named_count ? (int)instructions.length : layout.named_sections[index + 1].first_instruction;
+        layout.named_sections[index].reloc_offset = data_reloc;
+        int stop = coff64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_named,
+                                             first_global, false, index + 1, first + 1, last);
+        if (stop < 0) {
+            return -1;
+        }
+        layout.named_sections[index].reloc_size = stop - data_reloc;
+        data_reloc = stop;
+    }
+    int symbol_table = coff64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_named,
+                                                 first_global, true, 0, 0, (int)instructions.length);
+    if (symbol_table < 0) {
+        return -1;
+    }
+    long strings_offset = (long)symbol_table + 18 * (symbols.length + first_global);
+    int name_bytes = 4 + (int)names.length;
+    int named_bytes = coff64_named_string_size(layout, section_names, name_bytes);
+    long total = strings_offset + name_bytes + named_bytes;
+    if (named_bytes < 0 || total > image.length) {
+        return -1;
+    }
+    for (int index = 0; index < layout.code_offset; index++) {
+        image[index] = 0;
+    }
+    const ulong text_name = 0x747865742e;
+    const ulong data_name = 0x617461642e;
+    encoder_write_le(image, 0, 0x8664, 2);
+    encoder_write_le(image, 2, (uint)first_global, 2);
+    encoder_write_le(image, 8, (uint)symbol_table, 4);
+    encoder_write_le(image, 12, (uint)(symbols.length + first_global), 4);
+    uint text_alignment = coff64_alignment_flags(layout.code_alignment > 16 ? layout.code_alignment : 16);
+    coff64_object_section(image, 20, text_name, layout.code_offset, (layout.named_count == 0 ? layout.code_end : layout.text_end) - layout.code_offset,
+                          code_reloc, (code_reloc_end - code_reloc) / 10, 0x60000020 | text_alignment);
+    coff64_object_section(image, 60, data_name, layout.data_offset, end - layout.data_offset,
+                          data_reloc, (symbol_table - data_reloc) / 10,
+                          0xc0000040 | coff64_alignment_flags(layout.data_alignment > 8 ? layout.data_alignment : 8));
+    coff64_object_symbol(image, symbol_table, text_name, 0, 1, 0, 3);
+    coff64_object_symbol(image, symbol_table + 18, data_name, 0, 2, 0, 3);
+    if (has_bss) {
+        const ulong bss_name = 0x7373622e;
+        coff64_object_section(image, 100, bss_name, 0, layout.bss_size, 0, 0,
+                              0xc0000080 | coff64_alignment_flags(layout.bss_alignment));
+        coff64_object_symbol(image, symbol_table + 36, bss_name, 0, 3, 0, 3);
+    }
+    if (has_readonly) {
+        const ulong readonly_name = 0x61746164722e;
+        coff64_object_section(image, 100 + bss_count * 40, readonly_name, layout.readonly_offset,
+                              layout.readonly_size, 0, 0,
+                              0x40000040 | coff64_alignment_flags(layout.readonly_alignment > 8 ? layout.readonly_alignment : 8));
+        coff64_object_symbol(image, symbol_table + (2 + bss_count) * 18, readonly_name, 0, 3 + bss_count, 0, 3);
+    }
+    for (int index = 0; index < symbols.length; index++) {
+        EncoderObjectSymbol symbol = symbols[index];
+        bool undefined = symbol.section == 0;
+        int value = undefined ? 0 : object_symbol_value(symbol, labels, layout, end);
+        if (value < 0 || symbol.name < 0 || symbol.name >= names.length ||
+            (undefined && (symbol.label != -1 || symbol.size != 0))) {
+            return -1;
+        }
+        coff64_object_symbol(image, symbol_table + (index + first_global) * 18, (ulong)(symbol.name + 4) << 32,
+                             value, symbol.section, symbol.section == 1 ? 0x20 : 0, 2);
+    }
+    int strings = (int)strings_offset;
+    encoder_write_le(image, strings, (uint)(name_bytes + named_bytes), 4);
+    for (int index = 0; index < names.length; index++) {
+        image[strings + 4 + index] = names[index];
+    }
+    coff64_named_sections(image, layout, section_names, first_named, symbol_table, strings, name_bytes);
+    return (int)total;
+}

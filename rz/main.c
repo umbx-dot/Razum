@@ -8,7 +8,7 @@
 int main(int argc, char **argv) {
     RzOptions options = rz_options(argc, argv);
     const char *manifest = rz_manifest_path(options.manifest);
-    RzProject project = rz_load_project(manifest, options.profile);
+    RzProject project = rz_load_project(manifest, options.profile, options.platform);
     bool add = strcmp(options.command, "add") == 0;
     bool update = strcmp(options.command, "update") == 0;
     uintptr_t lock = 0;
@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
         if (lock == 0) {
             rz_error("another command may be using package metadata under %s", state);
         }
-        project = rz_load_project(manifest, options.profile);
+        project = rz_load_project(manifest, options.profile, options.platform);
     }
     if (add || update) {
         if (add) {
@@ -29,12 +29,17 @@ int main(int argc, char **argv) {
         }
         rz_unlock_file(lock);
     } else if (strcmp(options.command, "compiler-args") == 0) {
-        RzTarget *target = rz_find_target(&project, options.target);
-        if (target == NULL || target->kind == RZ_CMAKE || (target->platforms & RZ_HOST) == 0) {
-            rz_error("unavailable Razum target '%s'", options.target);
-        }
         PointerList arguments = {0};
-        rz_compiler_args(&project, target, &arguments);
+        if (options.target != NULL) {
+            RzTarget *target = rz_find_target(&project, options.target);
+            if (target == NULL || target->kind == RZ_CMAKE || (target->platforms & project.platform) == 0) {
+                rz_error("unavailable Razum target '%s'", options.target);
+            }
+            rz_compiler_args(&project, target, &arguments);
+        } else if (project.platform != RZ_HOST) {
+            rz_add_argument(&arguments, "--target");
+            rz_add_argument(&arguments, rz_platform_name(project.platform));
+        }
         PointerList imports = rz_packages(&project, &options);
         rz_unlock_file(lock);
         for (int index = 0; index < arguments.count; index++) {

@@ -107,9 +107,14 @@ await renderBenchmarks(view);
 assert.match(view.innerHTML, /benchmark-compiler-grid/);
 assert.match(view.innerHTML, /benchmark-library-grid/);
 assert.match(view.innerHTML, /href="#\/benchmarks#project-charts"/);
-const warm = source.match(/^\| Project warm build \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \|/m);
+const warm = source.match(/^\| Project warm build \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \|/m);
 const warmChart = view.innerHTML.split("<h3>Project warm build</h3>")[1]?.split("</article>")[0];
 assert.ok(warm && warmChart?.includes(warm[1]) && warmChart.includes(warm[2]));
+assert.ok(warmChart.includes(warm[3]));
+const noOp = source.split("## Native project cache performance\n")[1]?.match(/^\| No-op rebuild \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \|/m);
+const noOpChart = view.innerHTML.split("<h3>64-target no-op rebuild on Arch Linux</h3>")[1]?.split("</article>")[0];
+assert.ok(noOp && noOpChart?.includes(noOp[1]) && noOpChart.includes(noOp[2]));
+assert.match(view.innerHTML, /<h3>Mandelbrot<\/h3><code>Zen 3 · Arch Linux<\/code>/);
 assert.match(view.innerHTML, /Discord transport regression/);
 
 source = "## Library performance\nRecorded measurements are pending.\n";

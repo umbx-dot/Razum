@@ -1,0 +1,7 @@
+import gui;
+
+void ack_box(double x, double y, double w, double h, uint color) {
+    gui_fill(x, y, w, h, 0, ACK_BLACK);
+    gui_fill(x + 1, y + 1, w - 2, h - 2, 0, ack_colors[5]);
+    gui_fill(x + 2, y + 2, w - 4, h - 4, 0, color);
+}

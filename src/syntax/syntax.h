@@ -79,8 +79,16 @@ typedef struct EnumType EnumType;
 struct Expression;
 struct GlobalVariable;
 
+typedef enum {
+    POINTER_RAW,
+    POINTER_OWNED,
+    POINTER_SHARED,
+    POINTER_EXCLUSIVE,
+} PointerMode;
+
 struct Shape {
     ValueType kind;
+    PointerMode pointer_mode;
     const Shape *element;
     int count;
     const char *struct_name;
@@ -92,6 +100,10 @@ struct Shape {
     int line;
     int column;
 };
+
+static inline PointerMode pointer_mode(const Shape *shape) {
+    return shape != NULL ? shape->pointer_mode : POINTER_RAW;
+}
 
 typedef struct {
     const char *name;
@@ -140,7 +152,7 @@ typedef enum {
     SYMBOL_PARAMETER,
 } SymbolKind;
 
-typedef struct {
+typedef struct Symbol {
     SymbolKind kind;
     ValueType type;
     const Shape *shape;
@@ -148,10 +160,17 @@ typedef struct {
     const char *length_label;
     int index;
     int size;
+    int scope_depth;
+    int parameter_number;
+    int owner_index;
     bool is_reference;
     bool is_used;
     bool address_taken;
+    bool reference_exposed;
     bool is_const;
+    bool is_readonly;
+    bool inferred_storage;
+    bool compact_integer;
     const struct Expression *constant;
     struct GlobalVariable *global;
     const char *register_name;
@@ -206,12 +225,14 @@ struct Expression {
         struct {
             const char *name;
             Symbol *symbol;
+            bool moves_owner;
         } name;
         struct {
             const char *name;
             PointerList arguments;
             Function *target;
             bool is_free;
+            bool is_print;
             Expression *callee;
         } call;
         struct {
@@ -232,11 +253,13 @@ struct Expression {
         struct {
             Shape *element;
             Expression *count;
+            bool checked;
         } allocation;
         Shape *size_of;
         struct {
             Expression *base;
             Expression *index;
+            bool needs_bounds_check;
         } index;
         struct {
             Expression *base;
@@ -281,10 +304,19 @@ typedef struct {
 
 typedef struct Statement Statement;
 
+typedef struct OwnerDrop OwnerDrop;
+struct OwnerDrop {
+    const Symbol *symbol;
+    const OwnerDrop *next;
+};
+
 struct Statement {
     StatementKind kind;
     int line;
     int column;
+    bool replaces_owner;
+    bool is_unsafe;
+    const OwnerDrop *owner_drops;
     union {
         PointerList block;
         struct {
@@ -294,6 +326,8 @@ struct Statement {
             Expression *initial;
             Symbol *symbol;
             bool is_const;
+            bool inferred;
+            bool is_readonly;
         } declaration;
         struct {
             Expression *target;
@@ -348,6 +382,7 @@ struct Function {
     int column;
     PointerList locals;
     PointerList declared;
+    struct ReferenceSummary *reference_summary;
     int end_line;
     const char *source_path;
     const char *source_text;
@@ -357,6 +392,11 @@ struct Function {
     bool is_exported;
     bool address_taken;
     bool is_prototype;
+    bool uses_free;
+    bool uses_new;
+    bool checked_memory;
+    bool managed_signature;
+    bool has_managed_values;
 };
 
 typedef struct GlobalVariable {

@@ -1,0 +1,11 @@
+import gui.state;
+
+bool gui_wl_request_frame(uint surface) {
+    if (gui_desktop.wl_frame_id == 0) {
+        gui_desktop.wl_frame_id = gui_desktop.wl_next;
+        gui_desktop.wl_next++;
+    }
+    gui_desktop.wl_frame_available = false;
+    uint request[3] = {0, 0, gui_desktop.wl_frame_id};
+    return gui_wl_request(surface, 3, request);
+}

@@ -1,0 +1,13 @@
+import x64.register;
+
+int x64_stack_reg(byte code[], int at, bool pop, X64Register reg) {
+    if ((uint)reg > 15 || at < 0 || at > code.length - 1 - ((int)reg >> 3)) {
+        return -1;
+    }
+    if ((int)reg >= 8) {
+        code[at] = 0x41;
+        at++;
+    }
+    code[at] = (byte)((pop ? 0x58 : 0x50) | ((int)reg & 7));
+    return at + 1;
+}

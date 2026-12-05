@@ -1,0 +1,23 @@
+import bridge.encode_payload;
+import object.symbol;
+import shared.elf;
+
+export int rzc_encode_shared(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                             EncoderObjectSymbol symbols[], byte names[], byte soname[]) {
+    EncoderLayout layout;
+    int sections = x64_payload_sections(instructions);
+    bool has_bss = (sections & ENCODER_SECTION_BSS) != 0;
+    bool has_readonly = (sections & ENCODER_SECTION_READONLY) != 0;
+    layout.code_offset = ELF64_SHARED_CODE + (has_bss ? 56 : 0) + (has_readonly ? 56 : 0);
+    layout.compact_readonly = has_readonly;
+    layout.code_rva = layout.code_offset;
+    layout.supports_bss = true;
+    layout.page_aligned_bss = true;
+    layout.file_alignment = 4096;
+    layout.page_alignment = 4096;
+    int end = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (end < 0) {
+        return -1;
+    }
+    return elf64_shared(image, end, instructions, labels, symbols, names, soname, &layout);
+}

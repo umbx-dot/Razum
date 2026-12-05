@@ -1,0 +1,34 @@
+import bytes.write_le;
+import x64.mov_imm64;
+import x64.register;
+
+int x64_mov_imm(byte code[], int at, X64Register dest, ulong value) {
+    if ((uint)dest > 15 || at < 0) {
+        return -1;
+    }
+    int extension = (int)dest >> 3;
+    int low = (int)dest & 7;
+    if (value <= 0xffffffff) {
+        if (at > code.length - 5 - extension) {
+            return -1;
+        }
+        if (extension != 0) {
+            code[at] = 0x41;
+            at++;
+        }
+        code[at] = (byte)(0xb8 | low);
+        encoder_write_le(code, at + 1, value, 4);
+        return at + 5;
+    }
+    if (value >= 0xffffffff80000000) {
+        if (at > code.length - 7) {
+            return -1;
+        }
+        code[at] = (byte)(0x48 | extension);
+        code[at + 1] = 0xc7;
+        code[at + 2] = (byte)(0xc0 | low);
+        encoder_write_le(code, at + 3, value, 4);
+        return at + 7;
+    }
+    return x64_mov_imm64(code, at, dest, value);
+}

@@ -1,0 +1,14 @@
+import gui.state;
+import gui.wire;
+
+void gui_x11_clipboard_copy(char *data, int length) {
+    if (gui_desktop.x_clipboard == 0 || length > gui_desktop.x_clipboard_data.length) {
+        return;
+    }
+    for (int i = 0; i < length; i++) {
+        gui_desktop.x_clipboard_data[i] = data[i];
+    }
+    gui_desktop.x_clipboard_length = length;
+    uint request[4] = {0x00040016, gui_desktop.x_window, gui_desktop.x_clipboard, gui_desktop.x_key_time};
+    gui_send((long)&request[0], 16);
+}

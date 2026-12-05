@@ -1,0 +1,5 @@
+struct ProcessStream {
+    long child;
+    long output;
+    long job;
+}

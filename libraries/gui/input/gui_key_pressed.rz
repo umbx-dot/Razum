@@ -1,0 +1,8 @@
+import gui.state;
+
+bool gui_key_pressed(int key) {
+    if (key < 0 || key >= 128) {
+        return false;
+    }
+    return (gui.key_bits[key / 32] & ((uint)1 << (key % 32))) != 0;
+}

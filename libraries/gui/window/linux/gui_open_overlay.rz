@@ -1,0 +1,12 @@
+import gui.state;
+
+bool gui_open_overlay(string title, int width, int height, int key, uint modifiers) {
+    return gui_open_overlay_ex(title, width, height, key, modifiers, 0);
+}
+
+bool gui_open_overlay_ex(string title, int width, int height, int key, uint modifiers, uint flags) {
+    gui.hotkey_key = key;
+    gui.hotkey_modifiers = modifiers;
+    GuiWindowOptions options = {GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | flags, GUI_TITLEBAR_NONE, 0};
+    return gui_open_ex(title, width, height, options);
+}

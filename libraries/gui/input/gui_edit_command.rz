@@ -1,0 +1,21 @@
+import gui.state;
+
+bool gui_edit_command(int key, bool control, bool shift) {
+    if (control) {
+        if (key == GUI_KEY_A || key == GUI_KEY_C) {
+            gui_push_event(key == GUI_KEY_A ? -GUI_EDIT_SELECT_ALL : -GUI_EDIT_COPY);
+        } else if (key == GUI_KEY_V) {
+            gui_push_event(-GUI_EDIT_PASTE);
+        }
+        return true;
+    }
+    if (shift) {
+        switch (key) {
+            case GUI_KEY_LEFT: gui_push_event(-GUI_EDIT_EXTEND_LEFT); return true;
+            case GUI_KEY_RIGHT: gui_push_event(-GUI_EDIT_EXTEND_RIGHT); return true;
+            case GUI_KEY_HOME: gui_push_event(-GUI_EDIT_EXTEND_HOME); return true;
+            case GUI_KEY_END: gui_push_event(-GUI_EDIT_EXTEND_END); return true;
+        }
+    }
+    return false;
+}

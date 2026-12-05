@@ -25,6 +25,18 @@
             "include": "#keywords"
         },
         {
+            "name": "storage.type.razum",
+            "match": "\\b(?:local|localconst)(?=\\s+[A-Za-z_]\\w*\\s*=)"
+        },
+        {
+            "name": "storage.type.razum",
+            "match": "\\b(?:owned|borrow|borrow_mut)(?=\\s+[A-Za-z_]\\w*\\s*\\*)"
+        },
+        {
+            "name": "keyword.control.razum",
+            "match": "\\b(?:unsafe(?=\\s*\\{)|checked(?=\\s*;|\\s+\\w+\\s+\\w+))"
+        },
+        {
             "include": "#types"
         },
         {

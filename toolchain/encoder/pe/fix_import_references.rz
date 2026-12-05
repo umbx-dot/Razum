@@ -1,0 +1,29 @@
+import bridge.instruction;
+import bridge.layout;
+import bytes.write_le;
+import pe.import_layout;
+import pe.import_records;
+
+bool pe64_fix_import_references(byte image[], EncoderInstruction instructions[], EncoderPeImport imports[],
+                           EncoderLayout *code, PeImportLayout *layout) {
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (instruction.operation != (int)EncoderOperation.CALL_IMPORT && instruction.operation != (int)EncoderOperation.LOAD_IMPORT) {
+            continue;
+        }
+        int position = instruction.fixup - 1;
+        if (instruction.first < 0 || instruction.first >= imports.length ||
+            position < code.code_offset || position > code.code_end - 4) {
+            return false;
+        }
+        int slot = imports[instruction.first].slot;
+        int target = layout.rva + layout.iat - layout.start + 8 * slot;
+        long from = (long)code.code_rva + position - code.code_offset + 4;
+        long displacement = (long)target - from;
+        if (displacement < -2147483648 || displacement > 2147483647) {
+            return false;
+        }
+        encoder_write_le(image, position, (uint)displacement, 4);
+    }
+    return true;
+}

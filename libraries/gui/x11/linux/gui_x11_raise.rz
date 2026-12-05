@@ -1,0 +1,7 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_raise() {
+    uint words[4] = {(uint)(12 | (4 << 16)), gui_desktop.x_window, 0x40, 0};
+    return gui_send((long)&words[0], 16);
+}

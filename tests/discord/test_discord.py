@@ -145,6 +145,7 @@ def install_fixture(compiler, root, folder):
     consumer = folder / "consumer"
     consumer.mkdir()
     shutil.copy2(root / "tests/discord/probe.rz", consumer / "main.rz")
+    shutil.copy2(root / "examples/discord_prefix_bot/prefix_ping.rz", consumer)
     (consumer / "razum.toml").write_text(
         'manifest_version = 1\n[project]\nname = "test-discord"\n'
         '[[target]]\nname = "probe"\nkind = "exe"\nsource = "main.rz"\n'
@@ -161,6 +162,21 @@ def install_fixture(compiler, root, folder):
     return consumer / "build" / target / "release" / f"probe{exe}"
 
 
+def check_prefix_filter(probe):
+    user = "1000000000000000000"
+    channel = "1000000000000000001"
+    dm = {"author": {"id": user}, "content": ".ping", "channel_id": channel}
+    guild = {**dm, "guild_id": "1000000000000000002", "channel_id": "1000000000000000003"}
+    for message in (dm, guild):
+        assert checked(probe, "prefix", "MESSAGE_CREATE", input=json.dumps(message) + "\n").strip() == message["channel_id"]
+        assert checked(probe, "prefix", "MESSAGE_CREATE", input=json.dumps({**message, "author": {"id": "123"}}) + "\n") == ""
+    for changes in ({"author": {"id": int(user)}}, {"author": {}}, {"content": "ping"},
+                    {"content": ".ping!"}, {"content": ".ping\0"}, {"channel_id": "1\0x"}):
+        assert checked(probe, "prefix", "MESSAGE_CREATE", input=json.dumps({**dm, **changes}) + "\n") == ""
+    assert checked(probe, "prefix", "MESSAGE_UPDATE", input=json.dumps(dm) + "\n") == ""
+    print("Discord prefix bot filters the author and replies to the source channel in guild and DM events")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("compiler", type=Path)
@@ -172,6 +188,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="razum-discord-") as scratch:
         folder = Path(scratch)
         probe = install_fixture(args.compiler.resolve(), root, folder)
+        check_prefix_filter(probe)
         message = json.loads(checked(probe, "helpers"))
         assert message == {"content": "\"@everyone\n", "allowed_mentions": {"parse": []}, "flags": 64}, message
         print("Discord payload escaping, rate-limit state and route keys")

@@ -2,6 +2,10 @@
 
 The Discord source package lives outside the standard library. Bot logic, payload handling, rate-limit state, and Gateway sessions are written in Razum. The package uses the standard HTTP, JSON, time, threads, and crypt libraries.
 
+## Run a prefix bot
+
+The [prefix bot example](../examples/discord_prefix_bot/README.md) replies to `.ping` from one Discord user in servers and DMs. Set `DISCORD_BOT_TOKEN` and `DISCORD_ALLOWED_USER` before starting it. `rz build --profile release` fetches the pinned Discord package from GitHub. The example uses the Message Content Intent for server commands.
+
 ## Run the ping bot
 
 From the Discord example folder, build the bot with `rz build --profile release`. Create an application and bot in Discord’s Developer Portal and install the application in a test server with the `bot` and `applications.commands` scopes. Copy its application ID and the test server’s ID.

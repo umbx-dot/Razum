@@ -1,0 +1,37 @@
+import gui;
+import text;
+
+int main() {
+    if (!gui_open_offscreen(180, 90) || !gui_frame()) {
+        return 1;
+    }
+    char value[8] = "frame";
+    gui.focus = 0;
+    gui.caret = 5;
+    gui.selection_anchor = 5;
+    gui_edit_command(GUI_KEY_A, true, false);
+    if (gui_input_at(value, "", 8, 8, 150, 28) || gui.selection_anchor != 0 || gui.caret != 5) {
+        return 2;
+    }
+    if (!gui_frame()) {
+        return 3;
+    }
+    gui.paste_focus = gui.focus;
+    const string clipboard = "a\n€🙂";
+    gui.paste_length = (int)length(clipboard);
+    copy(gui.paste_buffer, clipboard);
+    gui_paste_ready();
+    if (!gui_input_at(value, "", 8, 8, 150, 28) || !equals(value, "a€") || gui.caret != 4) {
+        return 4;
+    }
+    if (!gui_frame()) {
+        return 5;
+    }
+    gui_edit_command(GUI_KEY_LEFT, false, true);
+    gui_push_event(-GUI_KEY_BACKSPACE);
+    if (!gui_input_at(value, "", 8, 8, 150, 28) || !equals(value, "a") || gui.caret != 1) {
+        return 6;
+    }
+    gui_close();
+    return 0;
+}

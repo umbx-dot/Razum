@@ -1,0 +1,37 @@
+import gui.state;
+import gui.render;
+
+void gui_titlebar_icon(int control, int x, int y, uint color, bool maximized) {
+    if (control == GUI_TITLE_MINIMIZE) {
+        gui_span(x - 5, x + 6, y + 3, color);
+        return;
+    }
+    if (control == GUI_TITLE_CLOSE) {
+        for (int step = 0; step < 10; step++) {
+            gui_span(x - 5 + step, x - 4 + step, y - 5 + step, color);
+            gui_span(x + 5 - step, x + 6 - step, y - 5 + step, color);
+        }
+        return;
+    }
+    if (maximized) {
+        gui_span(x - 5, x + 4, y - 5, color);
+        gui_span(x - 5, x + 4, y + 2, color);
+        for (int row = y - 4; row <= y + 1; row++) {
+            gui_span(x - 5, x - 4, row, color);
+            gui_span(x + 3, x + 4, row, color);
+        }
+        gui_span(x - 3, x + 6, y - 3, color);
+        gui_span(x - 3, x + 6, y + 4, color);
+        for (int row = y - 2; row <= y + 3; row++) {
+            gui_span(x - 3, x - 2, row, color);
+            gui_span(x + 5, x + 6, row, color);
+        }
+        return;
+    }
+    gui_span(x - 5, x + 6, y - 5, color);
+    gui_span(x - 5, x + 6, y + 5, color);
+    for (int row = y - 4; row <= y + 4; row++) {
+        gui_span(x - 5, x - 4, row, color);
+        gui_span(x + 5, x + 6, row, color);
+    }
+}

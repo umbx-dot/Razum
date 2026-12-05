@@ -1,0 +1,77 @@
+import gui.state;
+import text;
+
+void gui_wl_hotkey_text(char out[]) {
+    out[0] = "\0";
+    bool any = false;
+    if ((gui.hotkey_modifiers & GUI_MOD_ALT) != 0) {
+        concat(out, "ALT");
+        any = true;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_SUPER) != 0) {
+        if (any) {
+            concat(out, " ");
+        }
+        concat(out, "SUPER");
+        any = true;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_CONTROL) != 0) {
+        if (any) {
+            concat(out, " ");
+        }
+        concat(out, "CTRL");
+        any = true;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_SHIFT) != 0) {
+        if (any) {
+            concat(out, " ");
+        }
+        concat(out, "SHIFT");
+        any = true;
+    }
+    if (any) {
+        concat(out, ", ");
+    }
+    int key = gui.hotkey_key;
+    if (key >= GUI_KEY_F1 && key <= GUI_KEY_F12) {
+        switch (key) {
+            case GUI_KEY_F1: concat(out, "F1"); return;
+            case GUI_KEY_F2: concat(out, "F2"); return;
+            case GUI_KEY_F3: concat(out, "F3"); return;
+            case GUI_KEY_F4: concat(out, "F4"); return;
+            case GUI_KEY_F5: concat(out, "F5"); return;
+            case GUI_KEY_F6: concat(out, "F6"); return;
+            case GUI_KEY_F7: concat(out, "F7"); return;
+            case GUI_KEY_F8: concat(out, "F8"); return;
+            case GUI_KEY_F9: concat(out, "F9"); return;
+            case GUI_KEY_F10: concat(out, "F10"); return;
+            case GUI_KEY_F11: concat(out, "F11"); return;
+            case GUI_KEY_F12: concat(out, "F12"); return;
+        }
+    }
+    if (key == GUI_KEY_ESCAPE) {
+        concat(out, "ESCAPE");
+    } else if (key == GUI_KEY_TAB) {
+        concat(out, "TAB");
+    } else if (key == GUI_KEY_SPACE) {
+        concat(out, "SPACE");
+    } else if (key == GUI_KEY_PAGE_UP) {
+        concat(out, "PRIOR");
+    } else if (key == GUI_KEY_PAGE_DOWN) {
+        concat(out, "NEXT");
+    } else if (key == GUI_KEY_ENTER) {
+        concat(out, "RETURN");
+    } else if (key == GUI_KEY_BACKSPACE) {
+        concat(out, "BACKSPACE");
+    } else if (key == GUI_KEY_DELETE) {
+        concat(out, "DELETE");
+    } else if (key >= GUI_KEY_A && key <= GUI_KEY_Z) {
+        int at = (int)length(out);
+        out[at] = (char)key;
+        out[at + 1] = "\0";
+    } else if (key >= GUI_KEY_0 && key <= GUI_KEY_9) {
+        int at = (int)length(out);
+        out[at] = (char)key;
+        out[at + 1] = "\0";
+    }
+}

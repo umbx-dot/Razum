@@ -1,0 +1,38 @@
+import gui.state;
+import gui.render;
+import gui.theme;
+import gui.typography;
+
+void gui_titlebar_draw(long pixels, int width, int height, string title) {
+    long client = gui.pixels;
+    GuiClip saved = gui_clip;
+    gui.pixels = pixels;
+    GuiClip clip = {0, 0, width, height};
+    gui_clip = clip;
+    uint background = gui.bar_active ? gui.theme.raised : gui.theme.surface;
+    gui_fill_pixels((uint *)pixels, width * height, background);
+    int start = gui.text_used;
+    int count = gui_wide(title, -1);
+    gui_clip.right = width - 3 * GUI_TITLE_CONTROL - 12;
+    if (gui_clip.right > 10) {
+        gui_text_layout(GUI_BODY, start, count, 0, 10, 4, gui.bar_active ? gui.theme.text : gui.theme.muted, true);
+    }
+    gui.text_used = start;
+    gui_clip.right = width;
+    for (int control = 0; control < 3; control++) {
+        int left = width - (3 - control) * GUI_TITLE_CONTROL;
+        bool hover = gui.bar_pointer_inside && gui.bar_pointer_y < 0 &&
+                     gui.bar_pointer_x >= left && gui.bar_pointer_x < left + GUI_TITLE_CONTROL;
+        if (hover) {
+            uint color = control == GUI_TITLE_CLOSE ? GUI_TITLE_CLOSE_HOVER : gui_mix(background, gui.theme.text, 0.12);
+            for (int row = 0; row < height; row++) {
+                gui_span(left, left + GUI_TITLE_CONTROL, row, color);
+            }
+        }
+        uint color = control == GUI_TITLE_CLOSE && hover ? 0xFFFFFFFF :
+                     (gui.bar_active ? gui.theme.text : gui.theme.muted);
+        gui_titlebar_icon(control, left + GUI_TITLE_CONTROL / 2, height / 2, color, gui.bar_maximized);
+    }
+    gui.pixels = client;
+    gui_clip = saved;
+}

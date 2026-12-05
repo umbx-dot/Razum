@@ -47,5 +47,7 @@ static void collect(const char *directory, const char *extension, bool recursive
 void list_files(const char *directory, const char *extension, bool recursive, PointerList *paths) {
     int first = paths->count;
     collect(directory, extension, recursive, paths);
-    qsort(paths->items + first, (size_t)(paths->count - first), sizeof paths->items[0], compare_paths);
+    if (paths->count - first > 1) {
+        qsort(paths->items + first, (size_t)(paths->count - first), sizeof paths->items[0], compare_paths);
+    }
 }

@@ -33,6 +33,7 @@ static void emit_cached_loop_body(FunctionContext *context, Statement *body, con
         emit_statement(context, LIST_AT(body->block, Statement, i));
     }
     context->loop_products = NULL;
+    emit_owner_drops(context, body->owner_drops);
     context->loops.count--;
 }
 
@@ -123,7 +124,12 @@ static void emit_for(FunctionContext *context, Statement *statement) {
     if (condition != NULL && test_label == NULL) {
         jump_if(context, condition, end_label, false);
     }
+    IndexRange range = {.outer = context->index_range};
+    if (context->program->optimize && plan_index_range(&range, statement)) {
+        context->index_range = &range;
+    }
     emit_cached_loop_body(context, body, step_label, end_label, &products, hoisted);
+    context->index_range = range.outer;
     emit_label(context, step_label);
     if (step != NULL) {
         emit_simple_statement(context, step);

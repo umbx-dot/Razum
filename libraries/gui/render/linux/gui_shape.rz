@@ -1,29 +1,67 @@
 import gui.state;
+import math.real;
 
 void gui_shape(double x, double y, double width, double height, double radius, double stroke, uint color) {
     if (width <= 0 || height <= 0) {
         return;
     }
-    double shortest = width < height ? width : height;
-    radius = radius < shortest / 2 ? radius : shortest / 2;
-    int top = (int)y > gui_clip.top ? (int)y : gui_clip.top;
-    int bottom = (int)(y + height + 0.5);
-    bottom = bottom < gui_clip.bottom ? bottom : gui_clip.bottom;
-    int left = (int)x;
-    int right = (int)(x + width + 0.5);
+    double shortest = fmin(width, height);
+    radius = fmin(radius, shortest / 2);
+    stroke = stroke * 2 < shortest ? stroke : 0;
+    int top = (int)fmax((double)gui_clip.top, floor(y));
+    int bottom = (int)fmin((double)gui_clip.bottom, ceil(y + height));
+    double half = width / 2;
+    double center = x + half;
+    int x0 = (int)x;
+    int x1 = (int)(x + width);
+    bool aligned_fill = stroke == 0 && x0 == x && x1 == x + width;
     for (int row = top; row < bottom; row++) {
-        double offset = row - y + 0.5;
-        if (offset < 0 || offset >= height) {
+        double offset_y = row - y;
+        if (aligned_fill && offset_y + 0.125 >= radius && offset_y + 0.875 <= height - radius) {
+            gui_span(x0, x1, row, color);
             continue;
         }
-        int edge = gui_corner(offset, height, radius);
-        if (stroke > 0 && stroke * 2 < shortest && offset >= stroke && offset < height - stroke) {
-            int inner = (int)(stroke + 0.5) + gui_corner(offset - stroke, height - 2 * stroke, radius - stroke);
-            inner = inner > edge ? inner : edge;
-            gui_span(left + edge, left + inner, row, color);
-            gui_span(right - inner, right - edge, row, color);
+        double outer[4];
+        double inner[4];
+        double min_outer = half;
+        double max_outer = 0;
+        double min_inner = half;
+        double max_inner = 0;
+        for (int sample = 0; sample < outer.length; sample++) {
+            double offset = offset_y + (sample + 0.5) / outer.length;
+            outer[sample] = offset >= 0 && offset < height ? half - gui_corner(offset, height, radius) : 0;
+            inner[sample] = stroke > 0 && offset >= stroke && offset < height - stroke ?
+                            half - stroke - gui_corner(offset - stroke, height - 2 * stroke, radius - stroke) : 0;
+            min_outer = outer[sample] < min_outer ? outer[sample] : min_outer;
+            max_outer = outer[sample] > max_outer ? outer[sample] : max_outer;
+            min_inner = inner[sample] < min_inner ? inner[sample] : min_inner;
+            max_inner = inner[sample] > max_inner ? inner[sample] : max_inner;
+        }
+        int start = (int)fmax((double)gui_clip.left, floor(center - max_outer));
+        int end = (int)fmin((double)gui_clip.right, ceil(center + max_outer));
+        int full_left = (int)fmax((double)start, ceil(center - min_outer));
+        int full_right = (int)fmin((double)end, floor(center + min_outer));
+        if (full_left >= full_right) {
+            gui_shape_edge(start, end, row, center, outer, inner, color);
+        } else if (max_inner == 0) {
+            gui_shape_edge(start, full_left, row, center, outer, inner, color);
+            gui_span(full_left, full_right, row, color);
+            gui_shape_edge(full_right, end, row, center, outer, inner, color);
         } else {
-            gui_span(left + edge, right - edge, row, color);
+            int left = (int)fmin((double)full_right, fmax((double)full_left, floor(center - max_inner)));
+            int right = (int)fmax((double)full_left, fmin((double)full_right, ceil(center + max_inner)));
+            int hole_left = (int)fmax((double)left, ceil(center - min_inner));
+            int hole_right = (int)fmin((double)right, floor(center + min_inner));
+            gui_shape_edge(start, full_left, row, center, outer, inner, color);
+            gui_span(full_left, left, row, color);
+            if (hole_left < hole_right) {
+                gui_shape_edge(left, hole_left, row, center, outer, inner, color);
+                gui_shape_edge(hole_right, right, row, center, outer, inner, color);
+            } else {
+                gui_shape_edge(left, right, row, center, outer, inner, color);
+            }
+            gui_span(right, full_right, row, color);
+            gui_shape_edge(full_right, end, row, center, outer, inner, color);
         }
     }
 }

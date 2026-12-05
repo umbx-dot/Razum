@@ -53,6 +53,8 @@ export function compilerBenchmarks(report) {
     }
     addCompilerRun(workloads, table(report, "Current compiler benchmarks"), "After Zen 3", "Zen 3");
 
+    addCompilerRun(workloads, table(report, "Arch Linux compiler benchmarks"), "Razum", "Zen 3 · Arch Linux");
+
     const order = ["Mandelbrot", "Integer loop", "Quicksort"];
     const names = new Set([...order, ...workloads.keys()]);
     return [...names].filter((name) => workloads.has(name)).map((name) => ({ name, ...workloads.get(name) }));
@@ -65,13 +67,23 @@ export function libraryBenchmarks(report) {
             const bars = timings(before === "new" ? [["Current", after]] : [["Before", before], ["After", after]]);
             return complete(bars) ? [{ name, bars }] : [];
         });
+        const arch = timings([["Current", row["Arch Linux"]]]);
+        if (complete(arch)) {
+            platforms.push({ name: "Arch Linux", bars: arch });
+        }
         return row.Workload && platforms.length ? [{ name: row.Workload, platforms }] : [];
     });
 }
 
 export function projectBenchmarks(report) {
-    return table(report, "Project build performance").flatMap((row) => {
-        const bars = timings([["Windows", row.Windows], ["WSL", row.WSL]]).filter(([, value]) => value !== undefined);
+    const platforms = table(report, "Project build performance").flatMap((row) => {
+        const bars = timings([["Windows", row.Windows], ["WSL", row.WSL], ["Arch Linux", row["Arch Linux"]]]).filter(([, value]) => value !== undefined);
         return / (cold|warm) build$/.test(row.Workload) && bars.length ? [{ name: row.Workload, bars }] : [];
     });
+    const noOp = table(report, "Native project cache performance").find((row) => row.Workload === "No-op rebuild");
+    const bars = timings([["Previous driver", noOp?.["Previous driver"]], ["Native fingerprints", noOp?.["Native fingerprints"]]]);
+    if (complete(bars)) {
+        platforms.push({ name: "64-target no-op rebuild on Arch Linux", bars });
+    }
+    return platforms;
 }

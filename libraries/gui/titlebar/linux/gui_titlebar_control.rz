@@ -1,0 +1,14 @@
+import gui.state;
+
+int gui_titlebar_control(double x, int width) {
+    if (x < 0 || x >= width) {
+        return -1;
+    }
+    for (int control = 0; control < 3; control++) {
+        double left = (double)(width - (3 - control) * GUI_TITLE_CONTROL);
+        if (x >= left && x < left + GUI_TITLE_CONTROL) {
+            return control;
+        }
+    }
+    return -1;
+}

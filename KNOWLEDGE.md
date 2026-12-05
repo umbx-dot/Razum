@@ -10,55 +10,107 @@ NASM 3.01 rejects `$`-escaped names in ELF `global` directives. The emitter uses
 
 ## Project build performance
 
-Measured on a Ryzen 7 5700X with Windows 11 and Fedora 45 under WSL 2. The manifest example builds a report and shared library on both systems, plus a DLL client on Windows. The cold build fetches a tagged CSV package from a local Git repository into an empty cache, and the warm build reuses the outputs with `--offline`. The first four rows are medians of five runs. The mixed-language example uses one fresh build directory and one offline repeat. The native link time comes from Ninja. The initial native total includes downloading and building Lua.
+Measured on a Ryzen 7 5700X with Windows 11 and Fedora 45 under WSL 2. The manifest example builds a report and shared library on both systems, plus a DLL client on Windows. The cold build fetches a tagged CSV package from a local Git repository into an empty cache, and the warm build reuses the outputs with `--offline`. The first four rows are medians of five runs. The mixed-language example uses one fresh build directory and one offline repeat. The native link time comes from Ninja. The Arch Linux project timings are seven-run medians, with one fresh native integration build and one warm repeat. The initial native total includes downloading and building Lua.
 
-| Workload | Windows | WSL |
-|---|---:|---:|
-| Project cold build | 262.08 ms | 251.78 ms |
-| Cold dependency resolution | 193.40 ms | 16.30 ms |
-| Cold Razum targets | 59.80 ms | 229.40 ms |
-| Project warm build | 10.38 ms | 5.30 ms |
-| Mixed-language cold build | 3988.22 ms | 7206.36 ms |
-| Mixed-language Razum object | 23.30 ms | 6.00 ms |
-| Mixed-language native link | 92.00 ms | 483.00 ms |
-| Mixed-language warm build | 177.32 ms | 47.99 ms |
+| Workload | Windows | WSL | Arch Linux |
+|---|---:|---:|---:|
+| Project cold build | 262.08 ms | 251.78 ms | 34.37 ms |
+| Cold dependency resolution | 193.40 ms | 16.30 ms | 13.70 ms |
+| Cold Razum targets | 59.80 ms | 229.40 ms | 14.10 ms |
+| Project warm build | 10.38 ms | 5.30 ms | 6.39 ms |
+| Mixed-language cold build | 3988.22 ms | 7206.36 ms | 3237.08 ms |
+| Mixed-language Razum object | 23.30 ms | 6.00 ms | 6.20 ms |
+| Mixed-language native link | 92.00 ms | 483.00 ms | 128.00 ms |
+| Mixed-language warm build | 177.32 ms | 47.99 ms | 43.25 ms |
 
 Ninja skipped the final link on both warm runs. The wrapper object has identical bytes across staging directories. Linux NASM reads the emitted assembly on standard input so the ELF file symbol has a stable name. Windows NASM uses `--reproducible` to remove COFF timestamp and file-name variation.
 
 Run `python benchmarks/run_projects.py build/rz.exe --native` on Windows or `python3 benchmarks/run_projects.py build/rz --native` on Linux. Omit `--native` to measure the project driver without the Rust, Go and Lua integration. [Project guide](docs/projects.md)
 
+### Large manifest builds
+
+Run `python3 benchmarks/run_projects.py build/rz --compiler build/rzc --large --runs 9`. The synthetic project has 64 executable targets and 1,024 module files. Each target imports the same 16 modules and returns a constant. Timings on native Arch are medians of nine samples after one warm-up. The timer starts after source and manifest generation, and the fixture checks that the one-file edit changes the resulting program.
+
+| Driver and compiler | Cold build | No-op rebuild | One-file rebuild |
+|---|---:|---:|---:|
+| Original driver, automatic encoder | 112.34 ms | 13.68 ms | 113.36 ms |
+| Single-pass driver, automatic encoder | 109.10 ms | 10.71 ms | 109.89 ms |
+| Single-pass driver, NASM-only compiler | 268.75 ms | 10.62 ms | 267.14 ms |
+
+The driver now walks each input tree once, sorts the combined `.rz` and `.asm` paths and hashes their contents. Linux reuses directory entry file types when available and calls `lstat` on filesystems that omit them. The v2 stamp records an unavailable NASM explicitly and allows a supported project to build and reuse its artifacts offline. A legacy build still diagnoses NASM at the point it needs it. With the v2 stamp, an edit invalidated the whole selected target set. The benchmark uses small targets supported by the encoder, so the compiler speedup does not yet apply to large unsupported sources.
+
+With the current built-in compiler and both NASM and the C linker set to missing paths, the same workload took 118.76 ms cold, 3.82 ms for a no-op rebuild and 11.24 ms for a one-file rebuild. The edit rebuilt one of 64 targets.
+
+### Per-target invalidation
+
+The same 64-target workload was measured again with the same compiler and nine runs per driver. This compares the v2 whole-project key with v3 per-target receipts.
+
+| Workload | Whole-project key | Per-target input receipts |
+|---|---:|---:|
+| Cold build | 114.73 ms | 116.72 ms |
+| No-op rebuild | 10.72 ms | 5.45 ms |
+| One-file rebuild | 113.79 ms | 12.74 ms |
+| Targets rebuilt after edit | 64 | 1 |
+
+The compiler hashes the actual source bytes it reads and records failed file and directory probes that could later shadow an import. The driver checks each shared path once per invocation and publishes receipts with the corresponding artifacts. This first version uses exact receipts for built-in executable targets with individual file imports and no explicit target prerequisites. Legacy output, directory imports and linked target groups keep conservative invalidation. The Windows cross-build also skipped an unaffected target after an import edit under Wine with NASM unavailable. Native Windows timing is pending.
+
+## Native project cache performance
+
+The same Arch workload used 64 executable targets, 1,024 module files, and 16 common imports per target. Both drivers used the same compiler and NASM was installed. These are medians of nine runs per driver.
+
+| Workload | Previous driver | Native fingerprints |
+|---|---:|---:|
+| Cold build | 122.00 ms | 120.26 ms |
+| No-op rebuild | 6.14 ms | 3.78 ms |
+| One-file rebuild | 13.21 ms | 13.40 ms |
+
+Both drivers rebuilt one target after the edit. The driver now hashes NASM and the system linker only for conservative fallback stamps. Native receipts depend on the compiler, target settings and inputs actually read. Changing NASM invalidates legacy output while native targets stay up to date.
+
+The December 4 Arch run used the same nine-run workload with NASM and the system linker unavailable. The medians were 115.92 ms cold, 3.78 ms with no changes and 10.91 ms after editing one target. Only that target rebuilt.
+
 ## Library performance
 
-Use `benchmarks/run_libraries.py` with `--baseline PATH` to run the previous and current portable `-O` builds in alternating order. It discards a warm-up and checks each run's result. The suite covers all 17 bundled modules across Windows and Linux. The `linux` API runs on Linux. The `windows` and `winsock` API probes run on Windows. A baseline that predates `net` skips its two workloads.
+Use `benchmarks/run_libraries.py` with `--baseline PATH` to run the previous and current portable `-O` builds in alternating order. It discards a warm-up and checks each run's result. The suite covers all 18 bundled modules across Windows and Linux. The `linux` API runs on Linux. The `windows` and `winsock` API probes run on Windows. An older baseline skips modules it does not include.
 
-The probes measure representative workloads. Most times include process startup. The two `text` probes time the search loop in the program. The `http` probe times one local connection carrying 25,600 pipelined plain HTTP requests and includes the driver's response parsing. The two `net` probes each run 20,000 loopback request/reply pairs with 32-byte messages and check the echoed bytes. Filesystem tests use each host's temporary directory. GUI tests render offscreen.
+The probes measure representative workloads. Most times include process startup. The archive probes write, compress, extract and compare 4 MiB of data for each format. They include both backend launches and use each host's temporary directory. The two `text` probes time the search loop in the program. The `http` probe times one local connection carrying 25,600 pipelined plain HTTP requests and includes the driver's response parsing. The two `net` probes each run 20,000 loopback request/reply pairs with 32-byte messages and check the echoed bytes. GUI tests render offscreen.
 
 ### Windows and Linux baseline
 
-Ryzen 7 5700X, Windows 11 and Fedora under WSL 2 on November 24, 2026. Times are five-run medians in milliseconds using portable `-O`. The baseline is `77565be`. The candidate adds buffered TCP lines, native multi-socket waits, and HTTPS GET. Every measured run passed its output check. The legacy `http` and `process` probe binaries changed on both platforms. The remaining legacy probe binaries matched byte for byte.
+Ryzen 7 5700X, Windows 11 and Fedora under WSL 2 on November 26, 2026. Times are five-run medians in milliseconds using portable `-O`. The baseline is `eecf7eb`, before the archive library. Every measured run passed its output check. The Arch Linux column shows current portable `-O` timings with seven measured runs on the same CPU. All 86 comparable Windows programs match byte for byte in each of the plain, portable `-O` and Zen 3 builds.
 
-| Workload | Windows before → after | WSL before → after |
-|---|---:|---:|
-| `array`, 900 integer sorts | 26.520 → 27.562 | 26.717 → 25.609 |
-| `crypt.sha256`, 23.4 MiB | 16.662 → 15.528 | 289.170 → 281.518 |
-| `crypt.aes_gcm`, 8 MiB | 5.041 → 4.926 | 34.346 → 35.468 |
-| `filesystem`, 32 MiB written and read back | 74.903 → 73.862 | 34.180 → 33.579 |
-| `gui`, 400 offscreen frames | 50.960 → 50.494 | 10.481 → 9.374 |
-| `http`, 25,600 loopback responses | 60.776 → 60.493 | 72.635 → 73.071 |
-| `json`, 300,000 parse and lookup cycles | 88.984 → 90.721 | 91.204 → 91.077 |
-| `linux`, 500,000 environment lookups | linux only | 38.602 → 38.473 |
-| `math`, 1.5 million square root, sine and log groups | 87.806 → 87.368 | 82.673 → 83.013 |
-| `net.tcp`, 20,000 loopback round trips | 204.070 → 197.474 | 180.182 → 182.528 |
-| `net.udp`, 20,000 loopback round trips | 191.757 → 187.920 | 137.355 → 135.290 |
-| `process`, 25 child launches with captured output | 258.067 → 258.365 | 78.460 → 68.015 |
-| `program`, 25,000 small allocations and frees | 4.454 → 4.222 | 3.997 → 3.577 |
-| `stdio`, 120,000 numbered lines written to a pipe | 14.601 → 14.637 | 10.409 → 9.859 |
-| `text.early`, 65,000 searches with the match at byte 7 | 0.268 → 0.245 | 0.228 → 0.182 |
-| `text.late`, 65,000 searches with the match at byte 8,191 | 128.468 → 127.676 | 125.555 → 120.326 |
-| `threads`, 250,000 channel handoffs | 17.140 → 16.873 | 165.106 → 180.219 |
-| `time`, 200,000 UTC formats | 23.565 → 23.564 | 19.784 → 19.864 |
-| `windows`, 10 million process ID calls | 26.194 → 25.272 | windows only |
-| `winsock`, 750,000 IPv4 address round trips | 91.924 → 91.506 | windows only |
+| Workload | Windows before → after | WSL before → after | Arch Linux |
+|---|---:|---:|---:|
+| `archive.zip`, 4 MiB round trip | new → 128.973 | new → 74.502 | 99.208 |
+| `archive.tar`, 4 MiB round trip | new → 53.923 | new → 18.320 | 28.413 |
+| `archive.tar_gzip`, 4 MiB round trip | new → 125.181 | new → 71.245 | 98.011 |
+| `archive.gzip`, 4 MiB round trip | new → 132.174 | new → 75.721 | 98.667 |
+| `archive.7z`, 4 MiB round trip | new → 182.298 | new → 183.206 | 99.491 |
+| `array`, 900 integer sorts | 28.182 → 28.532 | 25.696 → 25.434 | 25.281 |
+| `crypt.sha256`, 23.4 MiB | 15.609 → 15.978 | 281.617 → 282.171 | 281.609 |
+| `crypt.aes_gcm`, 8 MiB | 5.121 → 4.986 | 35.244 → 34.906 | 34.436 |
+| `filesystem`, 32 MiB written and read back | 67.398 → 66.098 | 34.403 → 33.183 | 26.469 |
+| `gui`, 400 offscreen frames | 50.799 → 50.859 | 9.540 → 9.587 | 10.294 |
+| `http`, 25,600 loopback responses | 65.212 → 61.767 | 67.870 → 68.282 | 54.923 |
+| `json`, 300,000 parse and lookup cycles | 90.804 → 90.699 | 90.118 → 92.243 | 87.038 |
+| `linux`, 500,000 environment lookups | linux only | 37.702 → 39.067 | 78.146 |
+| `math`, 1.5 million square root, sine and log groups | 84.077 → 86.151 | 81.975 → 83.165 | 81.319 |
+| `net.tcp`, 20,000 loopback round trips | 193.210 → 191.493 | 183.264 → 183.582 | 148.096 |
+| `net.udp`, 20,000 loopback round trips | 183.151 → 182.669 | 138.659 → 138.587 | 132.941 |
+| `process`, 25 child launches with captured output | 251.299 → 250.687 | 78.546 → 78.574 | 130.678 |
+| `program`, 25,000 small allocations and frees | 4.393 → 4.127 | 3.335 → 3.359 | 3.443 |
+| `stdio`, 120,000 numbered lines written to a pipe | 12.352 → 12.773 | 9.830 → 9.918 | 10.353 |
+| `text.early`, 65,000 searches with the match at byte 7 | 0.197 → 0.201 | 0.204 → 0.229 | 0.243 |
+| `text.late`, 65,000 searches with the match at byte 8,191 | 120.273 → 122.720 | 119.391 → 120.080 | 122.494 |
+| `threads`, 250,000 channel handoffs | 16.885 → 17.204 | 179.411 → 182.832 | 250.469 |
+| `time`, 200,000 UTC formats | 22.255 → 22.131 | 19.649 → 19.978 | 18.740 |
+| `windows`, 10 million process ID calls | 24.806 → 24.711 | windows only | Windows only |
+| `winsock`, 750,000 IPv4 address round trips | 90.485 → 89.319 | windows only | Windows only |
+
+The Arch crypt rows use nine December 2 measurements. [Hardware cryptography benchmarks](#native-linux-hardware-cryptography)
+
+The WSL process row uses eleven measurements. Its five-run batch was 42.685 → 73.153 ms, and the baseline and candidate Linux process, filesystem and environment probes had identical binaries.
+
+The archive helper image is 54,144 bytes on Windows and 23,096 bytes on Linux. A program that only imports `archive` and calls none of its functions matches the same program without the import. [Archive API](docs/libraries.md#archive)
 
 The earlier chunked binary I/O change took the 32 MiB workload from 175 → 58 ms on Windows and 147 → 33 ms on WSL against `bf6f416`. Only the filesystem probe executable changed in that run. A separate probe measured two million one-byte calls in each direction. Writes went from 14.67 → 9.32 ms on Windows and 8.07 → 7.73 ms on WSL. Reads went from 6.85 → 6.42 ms and 6.49 → 6.47 ms. The one-byte path accesses the buffer directly to avoid the bulk copy call.
 
@@ -120,6 +172,681 @@ A condition word stores its futex sequence in the low 32 bits and its registered
 | `time` | UTC formatting emits decimal fields one digit at a time. Measure a fixed-width digit-pair formatter alongside date boundary tests. [Decimal fields](libraries/time/utc/time_put_decimal.rz) |
 | `windows` | Native DLL calls make a useful baseline for call overhead. This probe times `GetCurrentProcessId`. [Kernel32 bindings](libraries/windows/kernel32.rz) |
 | `winsock` | Address conversion runs in Winsock. The probe checks the native binding and can help verify changes in its callers. [Winsock bindings](libraries/winsock/ws2_32.rz) |
+
+## Arch Linux compiler benchmarks
+
+Measured on native Arch Linux x86-64 on November 29, 2026. Ryzen 7 5700X, Linux 7.3.5-2-cachyos, NASM 3.02, GCC/G++ 16.2.1 and Rust 1.100.0. Times are seven-run medians in milliseconds after one warm-up, with outputs checked against all peers on each run. Razum's compiler source matches `362c186`. Each row compares one set of binaries on the same host.
+
+### Zen 3
+
+| Workload | Razum | C | C++ | Rust | Razum bytes |
+|---|---:|---:|---:|---:|---:|
+| Collatz | 323.96 | 335.07 | 335.37 | 292.05 | 928 |
+| Fibonacci (runtime input 38) | 0.55 | 41.49 | 40.92 | 84.11 | 1192 |
+| Integer loop | 48.27 | 87.97 | 88.41 | 55.17 | 1048 |
+| Mandelbrot | 56.02 | 203.18 | 204.25 | 202.82 | 1896 |
+| Quicksort | 315.43 | 395.85 | 393.94 | 303.15 | 1816 |
+| Sieve | 187.22 | 168.61 | 167.34 | 177.33 | 1424 |
+
+### Portable
+
+| Workload | Razum | C | C++ | Rust | Razum bytes |
+|---|---:|---:|---:|---:|---:|
+| Collatz | 324.50 | 335.31 | 335.28 | 290.33 | 928 |
+| Fibonacci (runtime input 38) | 0.61 | 40.77 | 41.56 | 83.11 | 1192 |
+| Integer loop | 98.01 | 165.21 | 167.34 | 121.82 | 984 |
+| Mandelbrot | 113.60 | 205.17 | 205.96 | 204.03 | 2008 |
+| Quicksort | 314.90 | 298.52 | 299.26 | 301.53 | 1816 |
+| Sieve | 199.74 | 174.95 | 174.67 | 173.64 | 1424 |
+
+Reproduce the Zen 3 and portable comparisons with `python3 benchmarks/run.py --runs 7 --compare c --compare cpp --compare rust --cpu znver3 -- -march=znver3` and `python3 benchmarks/run.py --runs 7 --compare c --compare cpp --compare rust -- -O`.
+
+## Compiler build baseline on Arch Linux
+
+These fresh-output measurements are separate from executable runtime. Each column is the median of 21 invocations after one warm-up. Check covers loading, parsing and checking. Assembly text adds code generation and writing the assembly file. NASM starts a separate process with a saved assembly file. Executable is the full compiler command. Each timing includes its own process startup. The executable from direct NASM matches the full compiler output for every sample.
+
+| Source | Mode | Check (ms) | Assembly text (ms) | NASM (ms) | Executable (ms) | Bytes |
+|---|---|---:|---:|---:|---:|---:|
+| examples/hello.rz | plain | 1.987 | 2.092 | 3.240 | 5.461 | 728 |
+| examples/hello.rz | -O | 1.966 | 2.091 | 3.254 | 5.443 | 728 |
+| examples/hello.rz | Zen 3 | 1.977 | 2.080 | 3.123 | 5.389 | 728 |
+| benchmarks/razum/mandel.rz | plain | 2.029 | 2.251 | 4.196 | 6.532 | 1336 |
+| benchmarks/razum/mandel.rz | -O | 2.043 | 2.243 | 5.427 | 7.734 | 2008 |
+| benchmarks/razum/mandel.rz | Zen 3 | 1.990 | 2.197 | 4.669 | 6.934 | 1896 |
+| website/learn.rz | plain | 40.483 | 48.370 | 1254.833 | 1302.967 | 151888 |
+| website/learn.rz | -O | 40.878 | 48.494 | 1271.221 | 1328.901 | 154984 |
+| website/learn.rz | Zen 3 | 41.670 | 49.594 | 1281.802 | 1340.270 | 155024 |
+
+Run `python3 benchmarks/run_compiler.py --rzc build/rzc --nasm /usr/bin/nasm`. The reference compiler and driver were built in Release mode from sources at `362c186`. Their SHA-256 hashes are `d2708d3e06289aaebeea20b70077152c284af852d7d6aa21decc41e7c979325c` for `rzc` and `5ab9fa6e33ea75d1ffb3a2d63c9ed224e5562a35a9031267fff72f444f901106` for `rz`. The Arch NASM 3.02 executable hashes to `51959c3d4f1e0d3741c62a52fff4362691182c23222a2e72b9bc66e3a6d02b09`.
+
+### Experimental internal backend
+
+Native Arch Linux on the Ryzen 7 5700X. The two paths are interleaved over 61 fresh-output builds after one warm-up. The internal runs had an empty PATH and an invalid NASM override. Both generated executables produced the same output and exit status for each workload.
+
+| Source | Mode | NASM backend (ms) | Internal backend (ms) | NASM bytes | Internal bytes |
+|---|---|---:|---:|---:|---:|
+| examples/hello.rz | plain | 5.577 | 2.090 | 728 | 258 |
+| examples/hello.rz | -O | 5.469 | 2.037 | 728 | 258 |
+| tests/encoder/internal_program.rz | plain | 5.651 | 2.118 | 840 | 330 |
+| tests/encoder/internal_program.rz | -O | 5.679 | 2.099 | 840 | 318 |
+
+The original measurement used the explicit prototype. To repeat the comparison with automatic selection, run `python3 benchmarks/run_compiler.py --rzc build/rzc --baseline-rzc build/rzc-stage0 --runs 61`. On Hello World, shortening the forward stdout branch brought the internal image from 262 to 258 bytes. The multi-function program drops another 12 bytes at `-O` as tail transfers fall through into the next function. These are compile-time and code-size measurements for the supported subset.
+
+### Shared Windows and Linux payload
+
+Native Arch, 61 interleaved fresh-output builds after one warm-up, with the same output and exit-status checks.
+
+| Source | Mode | NASM backend (ms) | Internal backend (ms) | NASM bytes | Internal bytes |
+|---|---|---:|---:|---:|---:|
+| examples/hello.rz | plain | 5.430 | 2.064 | 728 | 260 |
+| examples/hello.rz | -O | 5.482 | 2.061 | 728 | 260 |
+| tests/encoder/internal_program.rz | plain | 5.687 | 2.170 | 840 | 338 |
+| tests/encoder/internal_program.rz | -O | 5.718 | 2.144 | 840 | 326 |
+
+The shared encoder now uses RIP-relative literal addresses. On these samples each load is two bytes larger than the previous fixed low-address form. It avoids a fixed load address in the shared payload. The assembly fixture gives identical bytes when placed at offsets 0 and 19, and its output matched under Wine using the released compiler to build the test.
+
+### Automatic encoder selection
+
+On native Arch, 31 interleaved fresh builds of `examples/hello.rz -O` took 5.644 ms with the NASM-only reference and 2.096 ms with automatic encoder selection. The emitted ELF sizes were 728 and 260 bytes. Both programs produced the same output and exit status.
+
+The cross-built Windows compiler produced a 1,536-byte PE console executable from `tests/encoder/return_program.rz -O`, compared with 452 bytes through the older low-alignment NASM writer. The new PE uses separate executable and writable sections, with 512-byte file alignment. Both files ran under Wine. The new executable was built with NASM unavailable. Native Windows timings remain open.
+
+### Windows literal stdout
+
+The built-in backend generates both UTF-8 and UTF-16 for valid Windows literals up to 8,190 bytes, leaving room for CRLF. The runtime chooses the encoding for the output handle and advances the pointer after a short write. Redirected Hello World and a nested function fixture matched the NASM-built files under Wine, with both plain and optimized builds. The fixture includes an empty string, a supplementary Unicode character and a string with an embedded NUL. The 8,192-byte redirected output limit and both fallback cases passed. Wine's console harness did not expose a reliable console handle, so native `WriteConsoleW` verification remains pending.
+
+The Windows built-in Hello World image is 1,536 bytes versus 1,336 bytes through NASM. It contains separate writable import and executable code sections. Native Windows build timings are pending. On Arch, 31 interleaved fresh `-O` Hello World builds took 2.057 ms with the built-in backend and 5.619 ms with the NASM-only compiler. The Linux image is 260 bytes versus 728 bytes, with matching output and exit status.
+
+### Integer control flow and standalone coverage
+
+On native Arch, the scalar control-flow fixture matched the NASM-only compiler's stdout and exit status. These are medians of 31 interleaved fresh builds using `python3 benchmarks/run_compiler.py --baseline-rzc build/rzc-stage0 --runs 31`.
+
+| Mode | NASM build | Built-in build | NASM ELF | Built-in ELF |
+|---|---:|---:|---:|---:|
+| Plain | 6.256 ms | 2.157 ms | 1,024 bytes | 574 bytes |
+| `-O` | 6.284 ms | 2.189 ms | 1,008 bytes | 570 bytes |
+
+The cross-built Windows compiler produced the same exit status and redirected CRLF output as the legacy path under Wine in plain, `-O` and Zen 3 modes. Native Windows coverage is pending. The x86-64 instruction fixture matches NASM for 36,017 bytes in plain and optimized builds. This includes 32-bit multiplication across all register pairs and stack adjustments at the short and long immediate boundary.
+
+The standalone audit built all 195 Arch cases in a normal environment. With external tools unavailable, 21 executable cases built and 168 required NASM. The three ELF object and three shared library cases also required NASM. The built-in lowering uses stack slots for scalar locals. Runtime performance against the existing register-allocating backend remains unmeasured. [Audit command](docs/codegen.md#built-in-x86-64-backend)
+
+### Encoding existing optimized functions
+
+The existing compiler now sends a subset of its generated scalar x86-64 to the built-in encoder. The regression covers five-argument calls, callee-saved registers, signed division, indexed arrays and the Zen 3 `shlx`, `sarx` and `shrx` forms. All three modes returned 86 with NASM unavailable on Arch and under Wine. All 192 existing Windows executable builds from the operation inventory matched the previous compiler byte for byte under Wine. Native Windows testing remains pending.
+
+On Arch, 31 interleaved fresh builds of the regression used the preceding compiler as the NASM baseline. Both binaries returned the same exit status. These measurements cover compilation and executable size. Runtime speed was not measured.
+
+| Mode | NASM build | Built-in build | NASM ELF | Built-in ELF |
+|---|---:|---:|---:|---:|
+| Plain | 4.718 ms | 0.845 ms | 888 bytes | 899 bytes |
+| `-O` | 5.006 ms | 0.879 ms | 1,008 bytes | 1,023 bytes |
+
+The Arch audit reports 24 standalone executable builds out of 198 total cases. The three extra passes come from the new fixture in plain, `-O` and Zen 3 modes. The earlier corpus still has 168 executable builds, three ELF objects and three shared-library builds that require NASM. [Audit command](docs/codegen.md#built-in-x86-64-backend)
+
+### Native symbols and data layout
+
+The Arch audit passes 27 of 201 cases. The three new standalone builds come from the globals and literal-pool regression in plain, `-O` and Zen 3 modes. The existing 168 executable, three ELF object and three shared-library builds still require NASM. Under Wine, the new PE returned the same status as the NASM reference in all three modes, and the 192 existing builds matched the preceding compiler byte for byte.
+
+On Arch, the median of 31 interleaved fresh builds of `tests/encoder/data_program.rz -O` fell from 4.707 ms to 0.782 ms. Its ELF grew from 5,432 to 9,002 bytes because the writer aligns writable data to a separate page. The writer currently stores zero-filled data in the file. These measurements cover compilation and file size. [Compiler benchmark runner](benchmarks/run_compiler.py)
+
+Both writers use fixed image bases for absolute initial pointers, as the existing console executables do. Code-relative references are resolved against the target's virtual address so PE file padding does not affect them. Data pages have read and write permission. Code pages have read and execute permission. The PE regression checks the section flags and the ELF regression checks the two loadable segments and non-executable stack. Native Windows testing remains pending.
+
+### Native console arguments
+
+The built-in console backend accepts `int main(string args[])` on Linux and Windows when argument initialization is the only bundled runtime unit and the remaining code uses supported instructions. The fixture covers the executable name, an empty argument, a spaced argument, UTF-8 bytes for a supplementary character and invocation without extra arguments. Linux loads the count and vector from the kernel's original stack. Windows reuses the bundled argument parser and its existing quoting rules. [Backend behavior](docs/codegen.md#built-in-x86-64-backend)
+
+The Arch audit passes 30 of 207 cases. The three new successes are the argument fixture in plain, portable optimized and Zen 3 builds. The remaining 171 executable, three object and three shared-library cases require external tools. The full Arch suite passed. The cross-built Windows compiler ran the argument fixture under Wine in all three modes through both backends, and all 195 existing Windows executable cases were byte-identical to the preceding compiler. The PE fixture grew from 1,244 to 2,048 bytes, including separately aligned executable code and import sections. Native Windows verification remains pending.
+
+The Arch timings are the medians of 31 interleaved fresh-output builds after one warm-up, measured from compiler launch. The predecessor used NASM. The candidate built with NASM and the C toolchain absent from PATH.
+
+| Mode | Before | Built-in | ELF size before → built-in |
+|---|---:|---:|---:|
+| Plain | 4.399 ms | 0.764 ms | 680 → 693 bytes |
+| `-O` | 4.333 ms | 0.798 ms | 680 → 693 bytes |
+| `-march=znver3` | 4.361 ms | 0.790 ms | 680 → 693 bytes |
+
+### Native buffered output
+
+The generated backend can lower the embedded output routines with scalar instructions, local and global constants, and runtime data definitions. The entry point saves the return code across the flush. The PE import writer keeps the existing slots for simple programs and uses the linker order and a bounded table for general Kernel32 imports.
+
+The fixture prints signed and unsigned 64-bit limits, a Unicode argument and a final string without a newline. It verifies the exact output and status 47 for both backends with a short argument and a UTF-8 argument longer than 64 KiB. The Arch audit passes 52 of 210 cases. There are 152 remaining executable, three object and three shared-library cases. Under Wine, 176 of 195 existing Windows builds were byte-identical and the other 19 moved to the standalone backend with matching stdout and status. The new fixture passed plain, portable optimized and Zen 3 builds. Native Windows console verification is pending.
+
+On Arch, median fresh-output timings from 31 interleaved runs after one warm-up include compiler launch and exclude program execution.
+
+| Mode | Previous compiler with NASM | Built-in | ELF size before → built-in |
+|---|---:|---:|---:|
+| Plain | 7.100 ms | 2.580 ms | 1,248 → 4,159 bytes |
+| `-O` | 7.110 ms | 2.526 ms | 1,224 → 4,159 bytes |
+| `-march=znver3` | 7.156 ms | 2.509 ms | 1,224 → 4,159 bytes |
+
+The ELF file includes page alignment between executable code and writable data. The built-in PE fixture is 3,584 bytes, compared with 2,184 bytes through NASM under `-O`.
+
+### Native floating-point output
+
+The generated backend encodes the x87 stack and memory forms used by the existing decimal formatter, plus two- and three-operand immediate multiplication and the optimizer's scalar SSE conversions. The regression compares ordinary, scientific, zero, infinity and NaN output and signed conversions with the legacy build in all three modes.
+
+The Arch audit passes 81 of 213 cases. The remaining cases are 126 executables, three objects and three shared libraries. All 26 Windows corpus builds that moved onto the standalone backend matched the previous compiler's output and exit status under Wine. The other 169 were byte-identical. Native Windows testing is pending.
+
+The medians of 31 interleaved fresh builds on Arch were 7.624 → 2.606 ms plain, 7.454 → 2.628 ms with `-O`, and 7.529 → 2.551 ms with `-march=znver3`. The optimized fixture is 1,728 → 4,184 bytes on Linux and 2,328 → 3,584 bytes on Windows. [Output layout](#native-buffered-output)
+
+### Native relocatable objects
+
+Supported `--object` builds emit `.o` files on Linux and `.obj` files on Windows from the shared payload encoder. They export the functions and data declared in the C header. Cross-section references become ELF RELA or COFF relocation records with matching addend conventions. [System V x86-64 ABI](https://refspecs.linuxfoundation.org/elf/x86_64-SysV-psABI.pdf#page=42) · [Microsoft COFF specification](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-relocations-object-only)
+
+The mixed-language ABI fixture built with NASM unavailable in three modes. A C caller verified register and stack arguments, callbacks, strings and exported data on Arch and under Wine. The built-in encoder also emitted its own object on both hosts without NASM. On Arch, CMake linked a new compiler using that path with NASM disabled, and the linked compiler ran the floating-point output fixture. The full Arch suite passed. All 198 Windows executable builds were byte-identical under Wine. Native Windows testing is pending.
+
+The Arch audit passes 87 of 216 cases. The three object cases pass. The 126 remaining executable cases and three shared-library cases use external tools. Build medians use 31 interleaved `-O --object` compiles after one warm-up.
+
+| Workload | NASM path | Built-in | Object size before → built-in |
+|---|---:|---:|---:|
+| Mixed-language ABI fixture | 7.109 ms | 1.145 ms | 6,016 → 2,816 bytes |
+| Encoder object | 219.729 ms | 13.479 ms | 119,056 → 49,824 bytes |
+
+### Cross-target builds
+
+Both directions produced byte-identical executable and relocatable object fixtures relative to the native-target compiler in plain, portable optimized and Zen 3 modes. The ELF results ran or linked on Arch and the PE and COFF results ran or linked under Wine with LLVM-MinGW. A Linux-host CMake build used the Linux `rzc` to generate the Windows COFF encoder object without NASM. The linked Windows project driver then built and reused a Linux executable. A mixed C and Razum project built from Arch for Windows through the CMake package and ran under Wine. All 198 Windows corpus builds retained their previous bytes. The full Arch suite passed. [Cross-compilation guide](docs/codegen.md#cross-compilation)
+
+Run a 64-executable manifest with a shared module, an empty `PATH` and NASM disabled. These Arch host timings are seven interleaved runs after one warm-up, measured from driver launch. The one-file edit rebuilt one target on both platform paths.
+
+| Target | Cold | No-op | One-file edit |
+|---|---:|---:|---:|
+| Linux x86-64 | 51.05 ms | 3.32 ms | 4.39 ms |
+| Windows x86-64 | 51.54 ms | 3.36 ms | 4.63 ms |
+
+### Native Linux shared libraries
+
+Supported libraries build as ELF `ET_DYN` files without invoking NASM or `cc`. The built-in writer places code and writable data in separate load segments. It supplies exports, a SysV hash table, a SONAME and relative relocations for initialized pointers. Exported data retains protected visibility. The mixed-ABI C caller uses `-fPIC` to access protected data in either backend's output. [ELF dynamic linking ABI](https://gabi.xinuos.com/elf/08-dynamic.html)
+
+The mixed-language fixture linked and ran in a C caller and loaded under `dlopen` on Arch. Windows-host cross-compilation under Wine produced byte-identical ELF files in all three modes. The Windows project driver also built and cached a Linux `.so` with both external tools unavailable. All 198 Windows executable corpus builds were byte-identical. The full Arch suite passed. The Arch audit passes 90 of 216 cases, including all three objects and all three shared-object builds. The 126 remaining executable cases require external tools.
+
+The Arch medians use 31 interleaved fresh builds after one warm-up.
+
+| Mode | NASM and system linker | Built-in | ELF size before → built-in |
+|---|---:|---:|---:|
+| Plain | 10.443 ms | 1.128 ms | 15,696 → 5,288 bytes |
+| `-O` | 11.417 ms | 1.205 ms | 16,632 → 5,288 bytes |
+| `-march=znver3` | 11.495 ms | 1.236 ms | 16,632 → 5,288 bytes |
+
+### Native Windows DLLs
+
+The built-in writer uses the shared PE header, separate code and writable data, a sorted export directory and page-grouped base relocations. The generated entry forwards `DllMain` arguments and flushes supported buffered output on detach. These images require neither NASM nor a linker. The build emits the existing C header and `.def` file. [Microsoft PE format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-reloc-section-image-only)
+
+All nine DLL fixture builds passed under Wine. Linux cross-builds produced identical DLL bytes. The Razum and C clients matched existing output. The lifecycle client verified process and thread notifications, dynamic-load state, callback arguments and rejected process attach. Loading two math DLLs concurrently verified initialized strings at distinct load addresses. Of 198 Windows executable corpus cases, 195 were byte-identical and three moved to the built-in backend with matching output. The full Arch suite passed and the Arch audit now passes 93 of 216 cases. Native Windows testing is pending.
+
+The Arch medians for Windows-target DLL production use 31 interleaved fresh builds after one warm-up.
+
+| Mode | NASM path | Built-in | DLL size before → built-in |
+|---|---:|---:|---:|
+| Plain | 9.714 ms | 2.948 ms | 2,280 → 3,072 bytes |
+| `-O` | 9.580 ms | 2.973 ms | 2,304 → 3,072 bytes |
+| `-march=znver3` | 9.303 ms | 2.888 ms | 2,296 → 3,072 bytes |
+
+### Native heap allocation
+
+Both backends reject allocation counts whose computed size would exceed the allocator's representable range. The code generator folds constant counts and skips the wide check for small unsigned types. The bundled Linux allocator checks raw bytes before adding its block header and alignment. The built-in encoder handles its zero-filled free-list data, atomic operations and `rep stosb`, as well as the Windows heap imports. [Allocation behavior](docs/language.md#pointers)
+
+The previous compiler allocated a short block for the wrapping count in the regression. Both backends now return `null` for it, negative counts and oversized byte requests. Valid small and large allocations remain zero-initialized. The Arch suite and all three Windows modes under Wine passed. The Arch audit passes 106 of 219 cases. Of 198 existing Windows executable builds, 159 were byte-identical, 29 changed because of the allocation checks and ten moved to the built-in backend. Native Windows testing is pending.
+
+On Arch, the median optimized build of the heap fixture fell from 5.554 to 1.130 ms across 31 interleaved runs. The ELF grew from 1,424 to 4,224 bytes, including separated code and data alignment. The `program` library probe passed and took 1.851 → 1.396 ms over nine measured runs. The same probe under Wine took 15.732 → 15.725 ms including Wine launch.
+
+The legacy Linux object writer puts the allocator lock, cursor and free lists in writable data. The previous NASM shared library crashed when allocation tried to modify that state. Arch C callers passed with both objects and shared libraries in all three modes. Windows DLLs passed both backends under Wine and matched the previous Windows binaries. The Windows-host cross-compiler also emitted byte-identical Linux objects and shared libraries. The optimized `program` probe measured 1.345 → 1.327 ms on Arch and 15.560 → 15.608 ms under Wine including launch, with nine runs each.
+
+### Generated symbol lookup
+
+The built-in backend interns label names and function scopes in a hash table. The insertion list still fixes each label's encoded identity and definition order. The full Arch suite passed, the standalone audit remained at 106 of 219 cases, and all 198 Windows executable builds were byte-identical under Wine. Native Windows verification is pending.
+
+The medians of 31 interleaved Arch `-O --object` builds after one warm-up were 68.158 → 42.031 ms for 1,200 exported functions with two branches each, and 17.655 → 17.663 ms for the encoder object. Peak child RSS was 24,592 → 24,548 KiB and 15,528 → 15,528 KiB respectively. Both workloads emitted identical bytes.
+
+### Directory input invalidation
+
+The compiler records sorted membership for recursive Razum and assembly import trees and for module sibling folders. It records file contents separately. The driver validates each listing once per build and preserves project-wide checks when output came through the legacy backend or the target has explicit prerequisites. The Arch suite passed. Under Wine, a source edit and an assembly file addition each rebuilt only the importing target. All 198 Windows corpus binaries were identical. [Project behavior](docs/projects.md#incremental-builds)
+
+The Arch benchmark used 64 executables with one separate import tree each and seven interleaved runs after one warm-up.
+
+| Build | Before | Directory receipts | Targets rebuilt |
+|---|---:|---:|---:|
+| Cold | 49.78 ms | 51.58 ms | 64 → 64 |
+| No-op | 3.97 ms | 4.93 ms | 0 → 0 |
+| One imported-file edit | 50.96 ms | 6.39 ms | 64 → 1 |
+
+### Native Windows import tables
+
+The encoder assigns import slots by DLL and writes a variable-sized section with descriptor, address and lookup tables. It patches RIP-relative call displacements after file and virtual addresses are known. Kernel32-only builds use the fixed layout when the descriptors, slots and names fit. Larger Kernel32-only references use the variable-sized writer. [Microsoft PE import tables](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-idata-section)
+
+The built-in backend compiled the Razum DLL client and a DLL that imports Kernel32 and User32 in all three modes. Linux cross-builds produced identical PE bytes, and the clients ran under Wine without NASM during generation. A test library exported 160 named functions. Its client used an import section larger than 4 KiB and successfully called each function. Of 198 Windows corpus builds, 192 retained identical bytes and six moved to the built-in backend with matching output under Wine. The Windows standalone audit under Wine passes 124 of 246 cases, including all 12 DLL builds and three object builds. The Arch suite passed, and the Arch audit remains at 106 of 219 cases. Native Windows verification is pending.
+
+The Arch medians for an optimized Windows-target math DLL client fell from 11.316 to 2.841 ms over 31 interleaved fresh builds. Its executable grew from 2,708 to 4,096 bytes.
+
+A DLL combining standard input and heap allocation needed 518 bytes of imports. Both backends passed redirected input, allocation, release and end-of-file tests under Wine in plain, optimized and Zen 3 modes. Linux cross-builds produced identical DLL bytes, and all 201 existing Windows executable builds matched the previous compiler. The Windows audit under Wine passes 158 of 261 cases, including all 18 DLLs and three objects. The optimized cross-build took 9.338 → 2.608 ms and grew from 2,208 to 3,584 bytes over 31 interleaved Arch runs. Native Windows verification is pending.
+
+### Freeing non-heap storage
+
+The checker rejects `free` when every reaching origin refers to stack or static storage. It follows known aliases and fields. The non-heap fact survives a join only when both reachable paths establish it. The current raw-pointer rules still apply to unknown origins. The checker adds no runtime instructions. [Pointer rules](docs/language.md#pointers)
+
+The full Arch suite passed. Under Wine, all seven new diagnostics matched, valid heap-release paths ran in three modes, and all 201 Windows executable builds were byte-identical to the preceding compiler. The Arch standalone audit passes 109 of 222 cases. Native Windows testing is pending.
+
+The medians of 31 interleaved Arch `--check` runs were 46.326 → 46.420 ms for `website/learn.rz`, 2.282 → 2.284 ms for `benchmarks/razum/mandel.rz`, and 0.584 → 0.598 ms for the heap-release fixture. Peak RSS stayed unchanged at the reported KiB precision.
+
+### Default encoder bootstrap
+
+The x86-64 build scripts reuse the cached seed, take an explicit compiler through `RZ_SEED`, or build a recovery compiler under the output directory. A seed already at the output path is copied before CMake can overwrite it. The Arch recovery build and the explicit-seed build from a PATH without NASM both produced compilers that ran the checked heap fixture. The full Arch suite passed. The Windows CMake cross-seed path ran under Wine. The native PowerShell bootstrap still needs a Windows run. [Build guide](README.md#build-from-source)
+
+### Native bundled adapters
+
+The encoder accepts supported inline instructions from the embedded standard library. The Linux fixture exercises four- and six-argument kernel calls with anonymous memory mapping and release. The math fixture exercises SSE square root, x87 logarithms, trigonometry, rounding and remainder, and the clock instruction used to seed random values.
+
+The full Arch suite passed. The Linux syscall fixture produced identical bytes from the Windows cross-compiler and ran on Arch. The math fixture matched NASM under Wine in all three modes. Of 201 existing Windows executable builds, 185 were byte-identical and 16 moved to the built-in backend with matching output. The Arch standalone audit passes 131 of 228 cases and the Windows audit under Wine passes 146 of 252. Native Windows verification remains pending.
+
+Arch medians over 31 interleaved optimized builds fell from 9.788 to 3.469 ms for `math_library.rz` and from 5.889 to 2.706 ms for the syscall fixture. Their ELF sizes were 2,704 → 4,184 bytes and 720 → 710 bytes, respectively.
+
+
+### Native standard input
+
+The encoder handles the bundled line and numeric readers, including x87 conversion of unsigned integer magnitudes. Native ELF objects and shared libraries can link supported runtime units. In the legacy ELF object path, bundled units marked `.data.asm` place mutable stdio state in writable sections. An empty foreign buffer returns without writing to memory or consuming standard input.
+
+The Arch suite passed, including numeric input, line truncation, redirected UTF-8, and a shared-library caller with zero capacity. The standalone audit passes 140 of 234 Arch cases and 155 of 258 Windows cases under Wine. All tested objects, shared libraries and DLL builds were standalone. Both Windows backends passed redirected text and numeric input and the DLL foreign-buffer test in all three modes under Wine. Linux cross-builds produced identical DLL bytes. The wider Windows corpus retained 195 identical builds. Three input programs moved to the built-in backend, and the three legacy builds of the extended library fixture retained matching runtime output. Windows interactive console input remains unverified on a native host.
+
+The Arch compile timings are medians of 31 interleaved runs. The baseline uses NASM. The new build runs with an empty PATH and NASM unavailable.
+
+| Mode | Numeric fixture build before → after | Executable size before → after |
+|---|---:|---:|
+| Plain | 9.891 → 2.755 ms | 2,320 → 4,125 bytes |
+| `-O` | 9.403 → 2.713 ms | 2,312 → 4,125 bytes |
+| `-march=znver3` | 9.886 → 2.668 ms | 2,312 → 4,125 bytes |
+
+The Arch `-O` stdio library benchmark measured 3.912 → 3.325 ms over nine runs.
+
+### Compile-time array bounds
+
+Fixed arrays reject an integer index expression when it evaluates outside the array at compile time. The checker uses the existing integer wrapping rules and reports unsigned indices as unsigned values. Its optional evaluation lets runtime operations retain their existing evaluation and trap behavior. [Array bounds](docs/language.md#arrays)
+
+On Arch, the median of 31 interleaved `--check` runs was 43.680 → 43.605 ms for `website/learn.rz` and 2.101 → 2.137 ms for `benchmarks/razum/mandel.rz`. The measurements compare compilers immediately before and after the index check.
+
+### Runtime array bounds
+
+Run `bash tests/test_bounds.sh` on Arch or under Git Bash with a native Windows Python. The regression covers signed and unsigned bad indices, an empty foreign view, nested array access, stores, addresses, both encoders and vector guard fallback. It checks that the optimizer keeps a guard when the loop index can change through an alias. Linux traps with `SIGILL`. Windows raises `0xC000001D`. Raw pointers, C-style strings and pointer lifetimes are still unchecked.
+
+Two Arch probes traversed 8,192 integers 6,144 times, using identical source and `-O --asm` for the before and after compilers. Each loop added `values[i] & 7` and then 1, keeping the SIMD planner out of this scalar comparison. Median elapsed times are from 17 interleaved runs after one warm-up.
+
+| Loop bound | Prior compiler | With bounds checks | ELF byte comparison |
+|---|---:|---:|---|
+| Array length | 45.649 ms | 45.993 ms | Identical |
+| Separate runtime parameter set to the array length | 45.301 ms | 45.619 ms | Includes a check per access |
+
+The standalone build audit still passes 27 of 201 cases, including compiler fixtures with bounds checks. Wine passed the scalar and vector regressions in plain, portable optimized and Zen 3 modes, plus the DLL length checks. Of 192 Windows builds compared with the preceding compiler, 99 were byte-identical and 93 had bounds-related code changes. Native Windows verification remains pending. [Optimizer rules](docs/optimizer.md#what-changes)
+
+### Local reference lifetimes
+
+After type checking, the compiler traces known pointer, string and function-address values to their backing declarations. A by-value parameter's slot lives in the current function. An array or struct parameter's elements belong to the caller. Passing a live local address as an argument still works. Returning that local address or writing it into known longer-lived storage is a compile error.
+
+The original check tracked mutable aliases along straight-line code and dropped those facts at control-flow boundaries. It emitted no runtime instructions. [Current analysis](#reference-provenance-across-control-flow-and-calls)
+
+On Arch, the median of 31 interleaved `--check` runs was 40.566 → 41.347 ms for `website/learn.rz` and 2.096 → 2.071 ms for `benchmarks/razum/mandel.rz`. Under Wine all 11 negative diagnostics matched, and 195 Windows executable builds matched the preceding compiler byte for byte on the same sources in plain, portable optimized and Zen 3 modes. Native Windows verification remains pending.
+
+### Reference provenance across control flow and calls
+
+Possible origins are merged only from paths that reach a join. Loop-carried origins converge before diagnostics are emitted. Struct fields and fixed-array elements are tracked by byte offset so copying one field's local reference does not contaminate a neighboring field. A runtime read from an unaliased fixed array of pointer values considers each possible element. Unknown indexed writes and exposed aggregate aliases can erase field facts.
+
+A worklist infers direct-call return origins, global captures and possible writes into caller-owned storage, including forwarding through recursion. A call substitutes concrete argument origins into the callee’s effects. Known output offsets update the matching slot. An unknown output index records a possible origin across the destination. The pass runs after type checking and emits no runtime instructions. Foreign calls, indirect calls and arbitrary pointer arithmetic leave gaps. [Storage and lifetime](docs/language.md#storage-and-lifetime)
+
+Known allocations have a stable identity within a generation. Re-evaluating an allocation site inside a loop advances the generation and preserves release facts on old aliases. A site retains its newest and previous generation where the same origin can be proven across control-flow joins. Older live aliases may lose their identity. Foreign and indirect calls remain outside this check.
+
+The full Arch suite passed. Under Wine, all 10 new diagnostics and the 11 previous diagnostics matched, and all 195 Windows executable cases were byte-identical to the preceding compiler on the same sources. The standalone build audit remains at 27 of 204 cases. An Arch stress probe copied a local array with 20,000 references and diagnosed an escape through a runtime index. Native Windows testing remains pending.
+
+The median of 31 interleaved Arch `--check` runs was 63.592 → 63.605 ms for `website/learn.rz` and 3.256 → 3.254 ms for `benchmarks/razum/mandel.rz`.
+
+### Heap lifetimes through direct calls
+
+The function summaries record argument reads and releases, including aggregate fields and recursive forwarding. The checker substitutes each effect's origin at the call site. A callee that may replace a field with a fresh allocation or null makes the field's old heap identity unknown after the call. Aliases copied from the field before the call still track the old allocation. The checker follows released scalar parameters across branches and limits tracking of incoming record fields to origins it can resolve at the call site.
+
+The Arch suite passed. Under Wine, the Windows compiler rejected all 12 negative cases without writing a binary and ran the positive fixture in plain, portable optimized and Zen 3 modes. On the existing corpus, 234 Linux-target and 252 Windows-target executable builds matched the previous compiler byte for byte. The new checks add zero runtime instructions. Native Windows testing is pending.
+
+The median of 31 interleaved Arch `--check` runs against `aa916b2` was 42.765 → 44.730 ms for `website/learn.rz`, 2.094 → 2.150 ms for `benchmarks/razum/mandel.rz`, and 2.241 → 2.209 ms for the heap-call fixture.
+
+### Heap factory results
+
+After direct-call effects stabilize, a second worklist starts with pointer-returning functions that allocate. It proves that reachable returns supply a fresh allocation or a literal null and revisits forwarding callers. Each proven call site has its own allocation identity. A conditional return that may use caller-owned or unknown storage keeps the ordinary alias analysis.
+
+The full Arch suite passed. The Windows compiler accepted the positive fixture under Wine in plain, optimized and Zen 3 modes and rejected both negative cases before writing output. The new inference changes only compile-time checks.
+
+### Checked ownership and lexical borrowing
+
+The ownership pass runs after ordinary type checking and reference analysis. It tracks whether each owning local is live or moved at reachable control-flow joins. Loop back edges converge before diagnostics. A move clears the source slot for paths that may still reach its cleanup. Definite moves omit that cleanup. A managed allocation traps if the allocator returns null. Returns preserve their value across any scheduled release operations.
+
+Borrows hold ordinary addresses. A named borrow protects its backing place within its lexical scope, and argument borrows last through evaluation and execution of the call. The checker uses the entire backing local as the unit of exclusivity. Managed pointers cover single plain values. Raw pointers, foreign calls and assembly in checked code require explicit unsafe blocks. Legacy functions remain available for migration.
+
+The full Arch suite passed, and the Windows compiler checked and ran the positive ownership fixture under Wine in plain, optimized and Zen 3 modes. The negative fixtures cover moves, conflicting borrows, unsafe calls and invalid interfaces. An Arch stress run completed 25,000 scoped allocations under a 32 MiB address-space limit.
+
+For the complete change from `f7f5d29`, 234 existing ELF and 252 PE builds were byte-identical across plain, optimized and Zen 3 modes. Median Arch `--check` time over 31 interleaved runs was 44.387 → 43.704 ms for `website/learn.rz`, 2.145 → 2.130 ms for `benchmarks/razum/mandel.rz`, and 2.258 → 2.208 ms for `tests/programs/heap_call_effects.rz`.
+
+The checked library annotations were compared against `861c35d` with seven interleaved portable optimized measurements. Arch math was 82.702 → 82.847 ms and stdio was 3.328 → 3.422 ms. Under Wine math was 113.776 → 113.769 ms and stdio was 15.504 → 15.490 ms including process startup. Both Windows benchmark executables matched byte for byte. Native Windows verification is pending.
+
+A checked two-module `razum.toml` project built and ran for both targets. Editing its imported owner factory rebuilt the dependent executable. A subsequent type error preserved the previous artifact.
+
+### Inferred local storage
+
+The compiler scans the declaration's lexical scope for assignments, address-taking and simple loop updates. The range includes the loop's final update. A one-byte text literal defaults to `char` when its writes fit. For numeric ranges it cannot bound, the checker starts from the known initializer type and uses `long` when it cannot prove the widths of subsequent integer writes. The range scan uses literal guards and a single monotonic step per loop. Symbolic guards and multiple writes in a loop can require a wider type. [Language rules](docs/language.md#inferred-local-declarations)
+
+Stack-resident inferred integers use aligned one-, two- or four-byte slots where possible. Functions with inline assembly keep regular slot spacing so the existing assembly frame layout is preserved. Register-allocated locals use the existing register allocator. The CLI test confirms adjacent byte locals are one byte apart.
+
+The Arch suite passed. The cross-built Windows compiler passed the inferred-local and lifetime fixtures under Wine in plain, optimized and Zen 3 builds. The Linux and Windows compilers produced identical optimized ELF and PE outputs for the positive fixture. Native Windows testing is pending.
+
+The median of 31 interleaved Arch `--check` runs was 42.325 → 42.889 ms for `website/learn.rz` and 2.108 → 2.086 ms for `benchmarks/razum/mandel.rz` against `d5f4539`.
+
+### References retained by direct calls
+
+Function summaries record which parameters flow into global storage, including stores through known global fields and copies from local aggregates. Calls substitute the caller's argument origins. The existing worklist propagates changes through direct call chains and recursion. The reporting pass checks calls in reachable statements, including conditions, short-circuit expressions and loop tests. These checks emit no runtime instructions. Indirect destinations, aggregate fields read through by-reference parameters, inline assembly and foreign or indirect calls remain outside the inference. [Language rules](docs/language.md#storage-and-lifetime)
+
+The full Arch suite passed. Under Wine, the eight new diagnostics and all 11 original local-escape diagnostics matched, and 198 Windows executable builds were identical to the preceding compiler. The Arch standalone audit passes 84 of 216 cases, including the new positive fixture in three build modes. Native Windows testing is pending.
+
+Arch medians from 31 interleaved `--check` runs were 42.338 → 43.589 ms for `website/learn.rz`, 2.207 → 2.239 ms for `benchmarks/razum/mandel.rz`, and 2.113 → 2.187 ms for the positive retention fixture.
+
+
+### Compact Linux executables
+
+The generated ELF executable aligns writable data to eight bytes on disk. Its data offset and virtual address are congruent modulo 4 KiB. The data mapping starts on a virtual page after the last code page, so Linux can map a shared file page privately with read-execute and read-write permissions at distinct addresses. [ELF program loading](https://gabi.xinuos.com/elf/08-pheader.html)
+
+| Fixture | Arch native `-O` size before → after | Compile median before → after |
+|---|---:|---:|
+| Numeric standard input | 4,125 → 2,453 bytes | 2.708 → 2.711 ms |
+| Initialized globals and data pointers | 9,002 → 5,482 bytes | 0.739 → 0.747 ms |
+| Heap allocator | 4,224 → 1,568 bytes | 0.946 → 0.932 ms |
+
+Build times use 31 interleaved runs with NASM unavailable. The Arch suite passed. The Windows-host cross-compiler under Wine emitted identical Linux binaries for all three fixtures in plain, optimized and Zen 3 modes. An Arch process showed separate private RX and RW mappings of the boundary file page. All 201 Windows-target corpus builds matched the previous compiler byte for byte.
+
+
+### Generated small integer operations and lookup tables
+
+The encoder emits the x86 byte and operand-size-prefixed word forms for unary integer operations. Numeric lookup tables generated inside functions are emitted as little-endian 64-bit values. The lookup label stays inside the function scope so optimizations can reach it with a relative address.
+
+The standalone audit passes 147 of 234 Arch cases and 165 of 261 Windows cases under Wine. The 201-build Windows comparison retained 194 identical outputs. Seven moved to the built-in path and matched the NASM versions at runtime. The three affected sources matched their Linux-host cross-builds in all compiler modes. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Arrays and structs | 11.016 → 3.332 ms | 3,864 → 3,977 bytes |
+| Optimizer semantics | 8.958 → 3.036 ms | 2,552 → 2,635 bytes |
+| Fibonacci | 6.720 → 2.546 ms | 1,208 → 1,281 bytes |
+
+
+### Generated packed SSE2
+
+The encoder handles the compiler's packed integer and double SSE2 instructions, immediate shifts and shuffles, and MXCSR save and restore forms. The compiler's inline vector constant tables are encoded with 16-byte virtual alignment and 32- or 64-bit little-endian lanes. This enables portable optimized integer reductions and masked double loops on both hosts. See [Generated Zen 3 AVX2](#generated-zen-3-avx2) for the later Zen 3 coverage.
+
+The standalone audit passes 150 of 234 Arch cases and 168 of 261 Windows cases under Wine. The three newly standalone Windows builds matched NASM output under Wine and the remaining 198 corpus executables retained identical bytes. Cross-compiles matched byte for byte in both directions. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Portable optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Integer loop | 5.692 → 2.218 ms | 984 → 1,073 bytes |
+| Mandelbrot | 8.038 → 2.396 ms | 2,008 → 2,096 bytes |
+| Loop optimization fixture | 16.961 → 3.343 ms | 5,488 → 5,683 bytes |
+
+
+### Generated Zen 3 AVX2
+
+The encoder emits 128- and 256-bit VEX forms for generated broadcasts, packed arithmetic, shuffles, comparisons and lane extraction. It selects a two-byte VEX prefix where the opcode map and register fields permit it. The encoder records 32-byte code alignment in ELF and COFF objects containing aligned vector constants. [Intel instruction-set reference](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)
+
+The standalone audit passes 153 of 234 Arch cases and 171 of 261 Windows cases under Wine. Three newly standalone Windows builds matched NASM output under Wine. The other 198 corpus executables retained identical bytes. Cross-compiles matched byte for byte in both directions. C callers linked the native ELF and COFF objects and verified 800 input sizes on Arch and under Wine. Native Windows verification remains pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these Zen 3 fixtures.
+
+| Zen 3 build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Integer loop | 5.888 → 2.218 ms | 1,048 → 1,105 bytes |
+| Mandelbrot | 6.961 → 2.213 ms | 1,896 → 1,976 bytes |
+| Loop optimization fixture | 15.690 → 3.319 ms | 5,704 → 5,947 bytes |
+
+
+Forward branch sizing accounts for up to 31 bytes per 32-byte alignment directive. The regression places unconditional and conditional targets beyond short branch range with only eight intervening entries. Both branches encode and resolve correctly. The Arch suite and Wine probe passed, all 201 Windows corpus artifacts retained identical bytes, and standalone coverage stayed at 192 of 234 on Arch and 228 of 261 under Wine after the intervening text runtime change.
+
+### Native text and filesystem runtime
+
+Bundled text adapters use extended byte registers and the encoder can copy buffered data with `rep movsb`. The JSON string scanner uses packed byte comparison and a bit scan. Linux native executables compute the environment vector from the process stack before reserving call space. ELF library builds that require this startup ABI keep the existing diagnostic.
+
+The standalone audit passes 192 of 234 Arch cases and 228 of 261 Windows cases under Wine. Filesystem, binary buffers, text and JSON fixtures match NASM runtime results in all three modes. Tested Windows and Linux outputs match their cross-compiled counterparts. The Windows comparison retained 144 identical executables. Of the 57 builds that moved to the encoder, 54 matched the previous runtime result. The three Windows multi-socket wait runs timed out under Wine. A separate baseline and candidate run reproduced the timeout for the 192-peer plain build and for a reduced 16-peer fixture in all three modes. The full fixture passed on Arch. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Portable optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Text library | 12.717 → 3.350 ms | 4,000 → 4,141 bytes |
+| Binary file buffers | 20.645 → 7.200 ms | 6,664 → 6,854 bytes |
+| Portable filesystem | 49.757 → 8.640 ms | 16,056 → 16,462 bytes |
+| JSON library | 69.888 → 8.777 ms | 20,712 → 21,577 bytes |
+
+
+### Native thread and channel runtime
+
+The encoder emits the x86 LOCK prefix for the bundled atomic increment, decrement, exchange-add and compare-exchange operations. On Linux it also encodes the clone entry routine. Windows keeps its existing system imports for thread startup and synchronization.
+
+The standalone audit passes 204 of 234 Arch cases and 231 of 261 Windows cases under Wine. Thread and channel stress tests and the 40,000-line parallel output test match the NASM path in all three modes. Tested cross-builds produced identical bytes. C callers loaded the native ELF shared library and Windows DLL, started two workers through an exported function and verified the joined result. Of the 201 existing Windows executables, 198 were byte-identical and the three channel builds moved to the built-in path with matching output under Wine. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Portable optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Threads and channels | 27.932 → 7.573 ms | 10,024 → 10,251 bytes |
+| Parallel output | 15.941 → 6.099 ms | 3,760 → 3,904 bytes |
+| Linux channel wake | 23.154 → 7.277 ms | 7,400 → 7,607 bytes |
+
+The nine-run threads workload took 259.069 → 262.315 ms on Arch and 163.906 → 163.916 ms under Wine including launch.
+
+
+### Native byte arithmetic and buffer operations
+
+The encoder emits byte-sized AND, SUB and XOR with register, memory and immediate forms generated by the compiler. It also encodes repeated 32-bit moves and stores used by the bundled offscreen graphics routines.
+
+The standalone audit passes 213 of 234 Arch cases and 240 of 261 Windows cases under Wine. Ed25519 verification, the local DNS fixture, and offscreen rendering matched the NASM path in all tested modes on both platforms. Cross-builds matched byte for byte. Of 201 existing Windows executables, 192 retained identical bytes and the nine builds that moved to the encoder matched runtime output under Wine. The Arch suite and separate Wayland and X11 tests passed. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Portable optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Ed25519 signatures | 81.742 → 20.786 ms | 32,088 → 32,709 bytes |
+| Local DNS | 118.259 → 22.339 ms | 26,448 → 27,409 bytes |
+| Linux offscreen graphics | 267.340 → 29.493 ms | 76,880 → 78,060 bytes |
+
+
+### Native Linux hardware cryptography
+
+The encoder emits CPUID, legacy opcode maps for AES-NI and PCLMULQDQ, packed shifts and shuffles, and inline byte tables. The Linux GHASH source spells out its three reflection sequences, so both assemblers consume the same instructions. The GCM test verified the AES and GHASH feature flags and compared accelerated and scalar results for all three key sizes and the boundary lengths in the fixture.
+
+The standalone audit passes 222 of 234 Arch cases and 240 of 261 Windows cases under Wine. Linux crypto, hardware GCM and PFX outputs matched NASM, and the Windows-host cross-compiler emitted identical Linux executables in all three modes. All 201 Windows corpus executables remained byte-identical. The Arch suite and separate Wayland and X11 tests passed. Native Windows verification is pending.
+
+Build timings are medians of 31 interleaved Arch runs. The previous builds invoked NASM for these optimized fixtures.
+
+| Portable optimized build | Before → after | Executable size before → after |
+|---|---:|---:|
+| Crypto library | 236.106 → 25.455 ms | 60,408 → 61,620 bytes |
+| Hardware GCM | 32.970 → 7.297 ms | 11,064 → 11,408 bytes |
+| PFX load | 279.439 → 29.137 ms | 77,616 → 78,935 bytes |
+
+Nine-run runtime medians on Arch were 277.449 → 281.609 ms for SHA-256 and 35.605 → 34.436 ms for AES-GCM. Under Wine, including launch, SHA-256 took 31.716 → 31.684 ms and AES-GCM took 15.566 → 15.578 ms. The Windows benchmark binaries were byte-identical.
+
+
+### Native HTTP and HTTPS servers
+
+The encoder handles the bundled Linux interrupt trampoline and the SSE2 byte and word unpack forms used in request parsing. Plain HTTP and the HTTPS server fixtures build directly on both targets. The native server passes TLS 1.2 and 1.3, uploads, downloads, keep-alive and shutdown on Arch. The full Arch suite also verifies HTTP, Ctrl+C and the learning site.
+
+The audit passes 228 of 234 Arch cases and 246 of 261 Windows cases under Wine. Three Windows HTTP builds matched the normal test and NASM outputs in isolated runs. The other three transitions were the learning site, which started and served its health endpoint under Wine. The remaining 195 Windows corpus outputs were byte-identical. Both hosts emitted identical TLS server bytes in each optimization mode. Wine returns the same startup failure for both Windows HTTPS paths. A native Windows TLS handshake is pending.
+
+These portable optimized builds use medians of 15 interleaved Arch runs.
+
+| Fixture | NASM → built-in compile time | Executable size before → after |
+|---|---:|---:|
+| Linux HTTP server | 1,435.411 → 57.750 ms | 171,768 → 174,934 bytes |
+| HTTPS server | 1,211.663 → 52.819 ms | 156,872 → 159,802 bytes |
+| Learning site | 1,407.358 → 62.855 ms | 160,048 → 163,356 bytes |
+
+
+### Native embedded helper payloads
+
+Native code generation writes the Linux HTTPS and target archive payloads as raw data and emits an accessor with the payload address and exact byte count. A Linux compiler built without the optional HTTPS helper still generates the unavailable-backend path. Cross-target requests for helpers absent from the host compiler keep their existing diagnostics.
+
+The Arch and Windows compiler builds accepted foreign helpers through CMake. The archive cross-builds in both directions and the Windows-to-Linux HTTPS build embedded the expected bytes exactly once on both encoding paths. Linux executables produced by the Windows compiler under Wine created ZIP files and performed certificate-verified HTTPS on Arch. The archive executable built for Windows launched under Wine. Windows archive round trips still need native Windows. Arch tests passed with the foreign archive helper configured. CMake rejected an ELF file supplied as the Windows helper. [Configuration](docs/codegen.md#cross-compilation)
+
+The Arch HTTPS client passed trust, hostname, binary body, limit and timeout checks. The Arch archive probe passed ZIP, TAR, GZIP, 7z and RAR checks. Linux native executables contained byte-identical copies of the helpers. The Windows archive executable contained the matching PE helper in all three modes. Wine returned the same unavailable-backend result for the NASM and native GZIP builds. All 201 Windows corpus executables remained byte-identical. Standalone audit counts stayed at 228 of 234 on Arch and 246 of 261 under Wine. Native Windows archive verification is pending.
+
+| Portable optimized build | NASM → built-in compile time | Executable size before → after |
+|---|---:|---:|
+| Linux HTTPS client | 110.624 → 36.424 ms | 37,896 → 38,319 bytes |
+| Linux archive probe | 111.556 → 8.530 ms | 40,736 → 41,182 bytes |
+
+Timings are medians of 31 interleaved Arch builds.
+
+
+### Native Windows imported function pointers
+
+Generated PE code can load a function pointer from the import address table. The image writer patches calls and loads using the import index and the final thunk address. The compact layout already has fixed slot addresses and uses the ordinary RIP-relative load form.
+
+The three Windows callback builds matched NASM output under Wine and the remaining 198 corpus executables retained identical bytes. A C caller loaded a Razum DLL and verified a function passed through its imported pointer. The callback executable and DLL both matched their Linux cross-builds byte for byte in all three modes. The Arch suite passed. The audit passes 228 of 234 Arch cases and 249 of 261 Windows cases under Wine. Native Windows verification is pending.
+
+The optimized Windows callback build on Arch took 14.795 → 6.327 ms over 31 interleaved runs. The executable grew from 4,312 to 5,632 bytes.
+
+
+### Native user assembly
+
+The compiler admits a checked instruction subset in source blocks and imported assembly units. Scoped numeric inline definitions build natively. The regression compares case-sensitive definitions and redefinitions across blocks with NASM in all optimization modes. Arch and Wine runs agree, and the Windows outputs produced on the two hosts are byte-identical. Definitions can stay active through the end of the assembly stream. Unsupported instructions or macro names that overlap separately emitted runtime assembly still use the fallback. The prior output is preserved if that build fails. Additional preprocessing and unsupported directives or instructions continue through the fallback.
+
+Numeric `db`, `dw`, `dd` and `dq` in inline and imported assembly emit the same bytes as NASM. Both fixtures ran in all three optimization modes on Arch and under Wine, and the cross-build and Windows compiler produced matching PE images. Long and raw-byte Windows string literals use the generated-code path if the specialized print path declines them. Both paths can encode natively.
+
+Local labels can be reused in distinct function scopes. Tests exercise direct forward and backward jumps and imported assembly in all optimization modes on Arch and under Wine. Labels can share a line with an instruction, including substituted macro-local labels. Imported data units split a same-line label and statement after section routing. Native label definitions that collide with stack slot names still fail.
+
+64-bit memory addresses can use a scaled index without a base, a literal address, or a register base and scaled index in either order. The encoder emits the mandatory four-byte displacement for base-free SIB addresses. Where the multiplier and NASM hints permit it, it uses the same register as both base and index to shorten the encoding. A plain index can move to the base field when it names the stack pointer. The fixture matched exact NASM bytes and execution on Arch and under Wine in all three modes. Its optimized Arch build took a median 3.464 ms through NASM and 0.693 ms through the native encoder over 40 interleaved runs. The emitted images were 368 and 386 bytes.
+
+Displacement overrides inside a memory operand select a byte or doubleword even for zero. The bridge preserves the fixed-size path for absolute and RIP-relative addresses. Positive symbol indexes identify relocations, and negative values communicate address-size and displacement-width overrides without changing the instruction record size. An address formed from 32-bit registers uses 32-bit wrapping arithmetic and a leading `67` prefix before LOCK, operand-size and vector prefixes.
+
+The scalar encoder distinguishes the legacy high-byte registers `ah`, `ch`, `dh`, `bh` from the REX-only low-byte registers `spl`, `bpl`, `sil`, `dil`. It rejects an instruction that combines a high-byte register with a REX-only operand, a 64-bit destination or an extended address register. The C bridge uses spare address-index values to request a bare REX prefix while retaining the existing relocation fields. All 1,432 tested register, immediate, addressing, atomic and condition forms matched NASM bytes. [Intel register operands](https://cdrdv2-public.intel.com/843827/253665-sdm-vol-1-dec-24.pdf#page=83)
+
+`push` uses the sign-extended byte encoding when the immediate fits the selected operand size. `strict word` forces the 16-bit immediate and `strict qword` forces the sign-extended 32-bit immediate. Memory operands default to qword and use the register-free and indexed address forms available to other scalar instructions. The stack fixture verifies both immediate size boundaries and memory operations based on `rsp`.
+
+The implicit-operand string instructions emit byte, word, doubleword and quadword forms where the CPU defines them. A word override precedes the repeat prefix, and REX.W follows the repeat prefix. An Arch differential checked all 156 combinations against NASM. The runtime fixture verifies copy, fill, compare, search and load operations in all three modes on Arch and under Wine.
+
+Atomic instructions infer a memory operand's width from its register argument. Paired compare-and-exchange selects the eight- or sixteen-byte form from the mnemonic and preserves the optional LOCK prefix. Register exchanges with the accumulator use the short form when the result is equivalent. The encoder retains `87 c0` for `xchg eax, eax` because it clears the upper half of `rax`. The 376-case differential covered widths, memory operands and extended registers.
+
+Locked arithmetic and bitwise updates share the scalar opcode table. For 16-, 32- and 64-bit operands the encoder uses the sign-extended byte encoding when the immediate represents the same value at the destination width. A 308-case differential matched NASM across every operation, and the runtime fixture checks carry-in and the compact-width boundaries.
+
+Bit tests and updates accept immediate and register indexes. The regression checks carry flags, register bit clearing and memory indexes that select a bit in the next quadword. A locked update against a RIP-relative data symbol verifies that the relocation accounts for the byte immediate following the displacement. The section fixture clears an initialized high bit so a wrong relocation changes the result when calling the exported function.
+
+Word conditional moves retain the upper bits of the destination register when taken. The fixture checks the operand-size override with memory and extended registers. Memory destinations for condition-byte stores imply a byte when the operand omits a size.
+
+Word register results use the operand-size prefix for sign and zero extension and effective-address calculation. The shared register-result encoder keeps address-size and operand-size overrides independent. The regression checks that writing a word leaves the upper bits unchanged.
+
+The integer operand parser accepts NASM radix markers and underscores, including 64-bit binary suffix literals. In a 986-token differential check, every one of the 234 forms accepted by the native parser emitted exactly the same bytes as NASM. The runtime and data fixture passed in all optimization modes on Arch and under Wine.
+
+The native include path accepts up to 64 nested files and 16 MiB of included text per stream. It resolves paths relative to the compiler's working directory and records absolute paths so incremental builds can start from a project subdirectory. Imported assembly resolves includes in selected units after finding an explicit `rz@` entry in the unit. Included fragments can refer to other assembly entries. The project fixture checks incremental builds, missing and cyclic includes, output collisions, and NASM runtime parity.
+
+The preprocessor matches macro-existence conditions and integer expression conditions, including nested branches and conditionally opened includes. A space-separated name list matches when any listed single-line macro exists. A negated condition opens only when all names are absent. It checks conditional nesting independently within each include. Definitions in active branches and includes stay visible to later linked assembly units until they are undefined or the stream ends. To guard an include, define its guard name inside the active `%ifndef` branch. The overlap check for separately emitted runtime text matches complete tokens and skips quoted text and comments. The native preprocessor expands object-style register and expression aliases recursively and selects single-line parameterized definitions by arity. Calls can supply memory operands or expand into a complete instruction. Recursive definitions and other unsupported expansions use the legacy path. Multiline macros with fixed, ranged and greedy arguments keep their definitions in emitted order across linked units and can call other macros. Each expansion gets unique macro-local code labels. Macro defaults capture single-line replacements at definition time. Supplied arguments replace their corresponding defaults by position. Each invocation evaluates its own balanced conditional branches before linking. Nested repetition, early exits and signed parameter rotation work within native expansion limits. Braced parameters join adjacent text and expand forward or reverse argument ranges. Explicit token pasting expands operands, joins them, then expands any resulting macro names. Multiline invocation chooses the newest matching spelling and arity range. `%imacro` matches calls without ASCII case sensitivity. `%ifmacro` tests the spelling used in the definition. `%unmacro` and `%unimacro` remove an exact arity specification for their matching definition type. The `%defstr` family expands macros before quoting their tokens. This expansion preserves punctuation adjacency, whitespace inside quotes, and a final separator left by an empty replacement. String tokens generated by macros use the preprocessor's quote and escape rules so a subsequent `%defstr` sees the same spelling as in NASM. The 780-case differential covers empty replacements, calls, quoting, context names, and control escapes. `%deftok` decodes the first expanded string, ends the token sequence at an unquoted semicolon, and installs it as an ordinary delayed macro. Decoded line breaks and NUL bytes cannot create extra source lines. The 395-case differential covers macro-supplied literals, contextual and insensitive names, whitespace, comments, and quoted content. Alias definitions keep a separate name table so `%undef` follows the target and `%undefalias` removes the alias itself. Contextual targets are resolved from the active context. The number of alias entries bounds the chain length. Longer chains indicate a cycle. A 384-case differential covers chains, target assignment, suspension, removal and contextual names. The 1,080-case differential covers overlapping ranges, different spellings and removals. [NASM multiline removal](https://www.nasm.us/doc/nasm05.html#section-5.6.12) The project fixture confirms that creating an inactive include does not change a native target's cache hit.
+
+Multiline existence tests compare overlapping argument ranges. Token identity conditions compare individual tokens, ignore surrounding whitespace and preserve delimiters in quoted strings. Backtick string tokens compare their decoded bytes, including embedded zero bytes. Instruction operands and integer expressions pack up to eight character bytes in little-endian order using the same escape decoder.
+
+Single-operand token conditions expand their macros before classification. `%ifnum` checks the first token after leading signs. A sign counts as a separate token for `%iftoken`. Integer and floating-point tokens stay distinct even though both count as one token when unsigned. The native fixture also skips a missing include in a false token branch.
+
+Preprocessor keywords use ASCII case-insensitive matching. `%idefine`, `%ixdefine` and `%iassign` opt into case-insensitive single-line macro names. Formal names remain case-sensitive. If sensitive and insensitive definitions overlap, lookup takes the newest matching definition of the requested arity. `%undef` removes all matching definitions and accepts a missing name. Removing a definition or popping a context preserves the order of the remaining entries. The listing preserves directive spelling.
+
+`%xdefine` expands and captures its replacement before installing the new definition. A self-reference during redefinition reads the previous value. Unresolved names remain available for expansion at invocation. In a parameterized capture, formal names shadow same-named definitions and receive their arguments at invocation. An explicit paste involving a formal uses its written identifier at capture time.
+
+The preprocessor carries the context stack across selected assembly units in link order. Push, pop and rename affect the current assembly stream, including directives issued by a multiline macro. Context names are compared without ASCII case sensitivity. Context-local labels keep a unique scope identifier through a rename and can refer to an ancestor scope with extra dollar signs. Single-line macros can define, update, test or remove a name in the current context or an ancestor through its dollar-sign prefix. Closing a context discards its definitions. A context-local reference in a deferred `%define` replacement is resolved at the point of use, including when an inner context invokes a macro defined in an ancestor. `%xdefine` and multiline defaults capture currently defined references and leave undefined references available for later expansion.
+
+`%strlen`, `%strcat` and `%substr` expand their operands before reading strings and store the result as a single-line macro. `%istrlen`, `%istrcat` and `%isubstr` make the result name case-insensitive. Length and offsets count decoded bytes, including zero and UTF-8 bytes. The differential covers 280 length and substring cases. The binary inclusion fixture builds an escaped filename from pieces and verifies its project receipt on Arch and under Wine. [NASM string directives](https://www.nasm.us/doc/nasm05.html#section-5.4)
+
+Single-line replacements and arguments and multiline arguments and defaults preserve quoted text. Commas and semicolons inside the quotes remain part of the operand. Formal names expand only outside quoted spans. Text and binary inclusion expand a macro path before recording the resolved file as a target input.
+
+A text include invoked from a multiline macro expands the path with the caller's positional arguments and processes the loaded file in the existing definition scope. The file has its own conditional scope. Nested includes and repetitions share the stream's depth and byte budgets, including when a macro enters the file.
+
+`times` accepts nonnegative integer expressions. It repeats the complete data operand list or parses a single instruction once and repeats its encoded instruction records. A synthetic label for a branch to `$` is emitted once at the beginning of the line, so every repetition targets the same address. A zero count still validates the instruction and symbol references. Code literals and repeated instructions are capped at 65,536 per directive. Initialized data uses the existing image size limit. In 40 interleaved Arch runs at `-O`, a fixture with `times 8000 nop` took 7.013 ms and 8,224 bytes through NASM, and 1.043 ms and 8,210 bytes natively.
+
+The assembly string decoder preserves raw bytes in single and double quotes. Backticks accept control characters, byte escapes and Unicode escapes. The NASM 3.02 differential covers braced numeric escapes and the legacy Unicode encoder's extended forms. In wider data directives the encoder pads each string independently to a multiple of the operand width. Empty strings emit no bytes. The shared assembly scanner keeps comment and operand delimiters inside quoted strings intact.
+
+Binary inclusions retain bytes in the assembly input list and reference their slice during native emission. A same-line label is emitted before the internal slice marker. This preserves relocations to labeled bytes in code and initialized sections. Both text and binary inclusions decode backtick filenames before resolving and recording the absolute path. A project cache hashes the source file independently for every target that includes it.
+
+Explicit code alignment works up to 4096 bytes. Forward branch selection includes each alignment's maximum padding, and ELF and COFF objects retain the alignment in their text section metadata.
+
+Initialized sections also support explicit alignment through 4096 bytes. `section NAME align=N` raises the alignment of the whole built-in section and does not pad at the directive. Redeclarations keep the largest request. Use `align` or `alignb` to pad at the current position. ELF and COFF retain the requested section alignment for the linker. The alignment fixture covers `.text`, `.data`, `.rodata` and `.bss` in executables, DLLs, shared objects and objects. Standard section declarations accept compatible ELF and COFF qualifiers in any order, including alongside a macro-expanded `align=` value. Permission overrides, custom names and conflicting alignment attributes still use the legacy assembler. [NASM section alignment](https://www.nasm.us/doc/nasm09.html#section-9.1.2)
+
+In 41 alternating Arch `-O` runs before and after the section alignment change, median compile times were 3.437 and 3.394 ms for arrays and structures, 2.663 and 2.606 ms for Mandelbrot, and 65.068 and 65.347 ms for the learning site. The three outputs matched byte for byte.
+
+Explicit short and near branches retain their requested widths. A short branch that is out of range rejects native output before publication. Register and memory jumps use the x86-64 indirect encoding.
+
+The counter branch opcodes use a signed-byte displacement. Their patch position includes the address-size prefix, so `jecxz` and `a32 loop` calculate the destination from the end of the three-byte instruction. The fixture verifies the endpoints −128 and +127, backward branches, current-address targets and rejection at +128 without replacing the existing output.
+
+Mixed-case instruction parsing avoids copying lowercase register tokens. Across 51 interleaved optimized builds on Arch, the median was 2.628 to 2.606 ms for Mandelbrot and 3.361 to 3.292 ms for the arrays and structures fixture. These timings describe the two workloads measured.
+
+User assembly reaches the same instruction and operand checks as generated code. Scalar, SSE, AVX and x87 fixtures compare encoding bytes and runtime effects. The AVX fixture checks bytes without executing them.
+
+`bswap` encodes 32- and 64-bit registers and expands the NASM aliases `bswap ax`, `bswap cx`, `bswap dx` and `bswap bx` to high/low byte exchanges. `movbe` uses the legacy `0F 38` opcode map for 16-, 32- and 64-bit register-to-memory moves in both directions. All 804 tested forms matched NASM bytes. ELF and COFF fixtures verify relocations for RIP-relative operands. [Intel MOVBE reference](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-2b-manual.pdf#page=55)
+
+Fixed-opcode forms include register sign extension, flag stack operations, `rdtscp` and `lfence`, `mfence` and `sfence`. Three-byte forms use two literal records and match the NASM byte sequence. [Intel RDTSCP reference](https://cdrdv2-public.intel.com/671200/325462-sdm-vol-1-2abcd-3abcd.pdf#page=1778) The encoder writes `ret imm16` with its unsigned stack-cleanup operand.
+
+The x86 BMI2 encoder supports register and memory forms for bit deposits and extracts, high-bit clearing, multiplication, rotations and variable shifts. All 4,290 instruction forms in the differential matched NASM bytes. The `rorx` object fixture checks the RIP-relative addend with an immediate byte after the displacement. [Intel BMI2 instructions](https://cdrdv2-public.intel.com/851056/253665-087-sdm-vol-1.pdf#page=124)
+
+`crc32` uses the source width to select NASM’s canonical form, including a byte default for unsized memory and a combined `0x66` and `0xf2` prefix for word sources. The differential covers 3,232 register and memory forms. Arch and Wine checked a sequence of CRC-32C values against a reference computation. ELF and COFF objects preserve the relocation of a RIP-relative word operand. [Intel CRC32 reference](https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf#page=905)
+
+For Linux executables, the native encoder sets the writable ELF segment's memory size to include the imported `.bss` and leaves the file size at initialized data. A 2 MiB reservation fits in a file under 4 KiB. NASM listing output uses separate file and memory endpoints. Native PE executables and DLLs use a separate writable `.bss` section with no backing bytes. Both PE import layouts and the corresponding NASM listing ran under Wine. Native ELF shared libraries map `.bss` separately and keep the initialized data, dynamic tables and relocations at the following virtual addresses. Native ELF and COFF objects retain separate BSS sections and section-relative relocations. C callers linked by the system ELF linker and the MinGW COFF linker verified zero-initialization, writes and initialized data.
+
+BSS alignment advances the virtual address without adding file bytes. Objects carry the requested section alignment through to the linker.
+
+Linux executable output uses a separate read-only ELF load segment for imported integer tables. The bytes are packed next to code on disk and start on a separate mapping in memory. NASM listing output retains the legacy flat segment and accounts for the complete table when setting its file and memory sizes.
+
+PE executables and DLLs place imported integer tables in a separate read-only `.rdata` section. Five-section images use a shorter optional header to retain the 512-byte header alignment. Wine exercised both import layouts and the coexistence of code, initialized data, BSS and read-only tables.
+
+ELF shared libraries map the same read-only tables before writable sections. ELF and COFF objects keep distinct read-only section records and relocation symbols. The mixed fixture verifies read-only, initialized and zero-fill regions together, including C-linked objects and dynamic string relocations.
+
+The expression comparison covers 809 cases for native `%assign`, including negative division and remainder, wrapping comparison differences and shifts at the 64-bit boundary. The 800 cases accepted by the native path were byte-identical to NASM. The runtime and data fixture passed in all optimization modes on Arch and under Wine.
+
+Imported assembly can place initialized integers in writable `.data` and reference them from `.text`. A C caller verified three successive updates through the native Windows DLL under Wine. Linux shared output matched the NASM path at runtime. Both host compilers emitted identical Windows DLLs and the native and NASM ELF and COFF objects each contain the expected initializer.
+
+The `--asm` flag now keeps a NASM-format listing without selecting NASM to compile the artifact. The 234-case Arch audit produced byte-identical binaries with and without `--asm`. The Windows compiler under Wine verified the same behavior for executables, COFF, a DLL, a Linux shared library, and Unicode paths.
+
+At this stage, all 234 Arch builds and all 261 Windows builds under Wine passed, including objects and shared libraries. The full Arch suite passed. Module assembly, packed double loops and the Windows assembly and foreign-call fixtures matched NASM at runtime and produced identical bytes when cross-compiled. In the 201-build Windows comparison, 192 retained identical output and nine moved to the built-in backend. Native Windows verification is pending.
+
+| Portable optimized build on Arch | NASM → built-in compile time | Executable size before → after |
+|---|---:|---:|
+| Module assembly | 6.410 → 2.582 ms | 1,200 → 1,294 bytes |
+| Packed double loops | 13.324 → 3.358 ms | 4,616 → 4,747 bytes |
+| Windows inline assembly cross-build | 9.317 → 2.613 ms | 2,468 → 3,584 bytes |
+
+Timings are medians of 31 interleaved runs. General NASM compatibility and native Windows verification remain outside the audit total.
+
+Median optimized compile time over 31 interleaved Arch runs against `58377cf` was 3.359 → 0.687 ms for the numeric macro fixture, 3.508 → 0.804 ms for data directives, and 3.603 → 0.838 ms for local labels and jumps. The baseline uses NASM for these three fixtures.
+
+
+### External branches in ELF objects
+
+Imported `extern` declarations can supply branch targets in ELF `--object` output. The writer emits one undefined global symbol for each referenced name. It stores a zero 32-bit displacement and writes an ELF RELA entry against that field with addend `-4`. `wrt ..plt` selects `R_X86_64_PLT32`; a bare branch selects `R_X86_64_PC32`. The fixture covers BSS and read-only local symbols alongside undefined global symbols. It checks relocation types, addends and call and jump opcodes against NASM in all three modes. Arch linked both compilers' objects against a dynamic library and exercised conditional, tail and direct branches. Over 51 interleaved Arch runs, the portable optimized external branch fixture compiled in 0.931 ms, down from 3.393 ms through NASM, and the object size fell from 2,128 to 1,488 bytes. The existing mixed-static fixture took 1.064 ms versus 1.077 ms and retained identical object bytes. This support is for relocatable ELF output. The direct shared-object writer would need a PLT, GOT and dynamic import records to resolve the same imports. [x86-64 ABI](https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/x86-64-ABI/low-level-sys-info.tex)
+
+### Named ELF sections
+
+The front end visits named sections in source order so local labels retain the scope of their preceding global label. It then groups instructions by section. The encoder records the actual byte span of each section, sets its alignment independently, and emits section-relative relocations for cross-section branches, instruction operands and initialized pointers. The ELF writer keeps these section symbols before external and exported symbols. The fixture checks `.text.hot` reopening, `.text.cold`, writable and read-only custom sections, and references to ordinary BSS and read-only storage. Native and NASM objects match the custom bytes and attributes and link to shared libraries that return `42` then `11`. Both hosts produced identical ELF objects in all three modes. Over 61 interleaved Arch runs in `-O` mode, the named section fixture took 0.985 ms with the built-in encoder and 3.587 ms through NASM. Its output shrank from 2,800 to 2,272 bytes. The mixed-static object and hello executable kept identical bytes, with median compile times of 1.070 → 1.103 ms and 2.182 → 2.198 ms. [NASM ELF section attributes](https://www.nasm.us/doc/nasm09.html#section-9.10.2)
+
+### Named COFF sections
+
+Named code, initialized data and read-only sections use the shared object-section lowering. The COFF writer adds section symbols and emits section-relative `IMAGE_REL_AMD64_REL32` and `IMAGE_REL_AMD64_ADDR64` records. Section headers hold short names inline or use slash-prefixed decimal references into the COFF string table. The fixture checks reopens, custom permissions, long and short names, and a mix of standard and named sections. Cross-host COFF output is byte-identical in all three modes. LLVM-MinGW linked both assembler outputs into executables that returned the expected values under Wine. Over 61 interleaved Arch runs, the portable optimized cross-build dropped from 3.431 ms to 0.965 ms and the object from 1,474 to 919 bytes. The existing mixed-static COFF object remained identical, with median times of 1.054 → 1.075 ms. [Microsoft COFF section format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers)
+
+### x87 instruction coverage
+
+The x87 encoder covers stack arithmetic, comparisons, conditional moves, environment and status operations, and integer, real and BCD memory formats. Address-size overrides and RIP-relative references use the shared addressing encoder. The 1,438-case comparison covers the control forms, explicit stack register orders and memory sizes. The runtime fixture stores and reloads an 80-bit value and returns `42` on Arch and under Wine. In the 201-build Windows comparison, 153 executables remained identical and 48 changed only the opcode byte of `fmul st0, st0` from `0xd8` to NASM’s `0xdc` encoding. Both encodings multiply the top of the x87 stack by itself. Runtime results matched in the comparison. [Intel x87 instruction reference](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)
+
+### External branches in COFF objects
+
+The COFF writer emits `IMAGE_REL_AMD64_REL32` against an undefined external symbol for direct calls and jumps to an imported `extern`. A symbol referenced only in a `times 0` statement is retained without a relocation, as in NASM. The fixture checks the call, conditional jump and tail jump inside a named code section alongside local symbols. LLVM-MinGW linked the built-in and NASM objects to a C program. Both passed under Wine in all optimization modes. [Microsoft COFF relocations](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-relocations-object-only)
+
+### Rasm artifact builds
+
+`rzc` writes executables, objects and shared libraries through Rasm. Unsupported forms return a build error before output publication. `-S` writes the existing `.asm` listing for source inspection and independent NASM comparisons. Pure Razum project fingerprints use compiler identity, manifest and source inputs.
+
+### Standalone encoder audit
+
+The internal encoder suite runs `tests/encoder/test_parity.py` with `--require`. It builds each fixture in plain, portable `-O` and Zen 3 modes with NASM and the C linker unavailable. It reports executables, objects and shared libraries separately. A required external tool fails the test. The December 4 matrix passed 312 Arch cases and 339 Windows cases under Wine. Both sets include the external ELF branch fixture and named section fixtures targeting ELF and COFF. Native Windows CI verification is pending.
+
+### Native Windows GUI subsystem
+
+The PE writer uses the resolved program subsystem for executables and DLLs. A source declaration and the CLI overrides work in both the compact and variable import layouts. All modes preserved the header value and matched the NASM runtime results under Wine. Linux cross-builds produced identical PE bytes, and a C caller verified the DLL export.
+
+The Arch suite passed. All 201 existing Windows corpus outputs retained identical bytes. The GUI checks extend beyond the existing audit, which still passes all 234 Arch and 261 Windows builds under Wine. A fresh Arch source build used an existing Razum seed with NASM unavailable, and the resulting compiler cross-built a GUI executable. Native Windows verification is pending.
 
 ## Current compiler benchmarks
 
@@ -341,7 +1068,7 @@ The SSE2 path helps long ASCII strings. Short records are dominated by token han
 - The installer: `cmake --build build --target razum-setup` (also `build/msvc`). The version is in two places: `project(razum VERSION ...)` in `CMakeLists.txt` and `version` in `editors/vscode/package.json`.
 - `OBJECT_DEPENDS` does not expand generator expressions (`$<TARGET_FILE:rzc>` became a literal missing file); `setup.rc` depends on the `.vsix`, which depends on `rzc`.
 - MinGW does not declare `ExitProcess` as `noreturn`; a `noreturn` function must end in `exit()`.
-- The VS Code package: `editors/vscode/package.ps1` copies `build/rzc.exe`, so rebuild `rzc` first. `rzc.exe` needs only the system UCRT DLLs (`objdump -p build/rzc.exe | grep "DLL Name"`).
+- Build both `rzc` and `rz` before packaging the VS Code extension. The installer target builds both tools automatically. The extension caches resolved import paths per manifest and retries a missing cache for visible files, so a build can clear diagnostics even when the lockfile bytes stay the same.
 
 ## Gotchas
 
@@ -443,18 +1170,31 @@ The SSE2 path helps long ASCII strings. Short records are dominated by token han
 - Wayland buffers stay busy until the compositor releases them. The Linux GUI draws into its own pixel buffer and copies into one of two available `wl_shm` buffers. Resizing allocates fresh buffers, so the compositor can finish reading old content safely.
 - The embed script sorts GUI Windows files by their former paths so moving them into platform folders keeps the same Windows function order and executable bytes.
 
+- A five-second idle test of the 1920 × 1080 ACK canvas on Hyprland recorded zero process CPU ticks and 16,740 KiB resident memory. The older continuously animated 1440 × 860 preview recorded approximately 12.3% of one core and 15,068 KiB resident memory in a three-second idle sample. The canvas draws directly into Wayland shared buffers.
+- A 450 ms screen-canvas trace on the 280 Hz output recorded 126 presentations, one reused callback ID and no overlapping outstanding frame requests. A separate live check clicked a visible annotation stroke and the lower Wayland window received the click.
+- On Hyprland, 24,480 pixels from an ACK panel’s border, labels and controls matched before, during and after a drag. The main panel moved across 1,178 horizontal and 238 vertical pixels while the dock stayed centered.
+
+- The 400-frame Arch offscreen GUI benchmark had a 10.888 ms baseline and a 15.141 ms median with antialiased software shapes over 21 measured runs. The measured difference was approximately 11 µs per frame. This probe measures drawing rather than compositor presentation.
+
+## Learn curriculum checks
+
+The browser and `website/check_lessons.py` read the same lesson file. Repeated `--- hint` sections are shown in order. The server test runs the starters and solutions and checks exit status as well as output. Preserve lesson IDs when revising the course because saved code and completion use those IDs.
+
+All 32 lessons passed against the Arch server and the Windows server under Wine. A headless browser checked hint order, the mobile Decisions layout, exercise feedback for a nonzero exit, and navigation to a library reference. The reference test checks coverage of all 18 bundled libraries.
+
 ## Known limits, and when to change them
 
 | Linux GUI limit | Effect | Upgrade when |
 |---|---|---|
-| Latin-1 bitmap font, single-pixel layout units | Other code points use a fallback glyph, and high-DPI output may be scaled by the compositor | Text shaping, system fonts, or per-output scale are needed |
+| Built-in bitmap font and single-pixel layout units | A program can select a TrueType font with cached glyph masks. The compositor can scale the surface | Complex shaping, automatic fallback or per-output scale is needed |
 | Local X11 TrueColor display on the default screen | The X11 client expects 32-bit pixels with standard RGB masks. It connects over a Unix socket | Remote X11, unusual visuals, or multiple X screens are needed |
-| Core Wayland pointer and keyboard protocol | Basic keys and modifiers work. Input methods and key repeat need more protocol work | Text entry needs composition or held-key repeat |
+| Core Wayland pointer and keyboard protocol | Keymaps accept named and hexadecimal symbols. Repeat uses the compositor-provided delay and rate. Clipboard transfers are bounded at 4 KiB | Text entry needs composition or a richer clipboard format |
+| Wayland screen canvases pace presentation with compositor frame callbacks | Motion events can update state before the next presentation. Idle callbacks leave the app asleep | Use the same pacing for other window modes if their repaint rate becomes a problem |
 
 | Limit | Why it is fine now | Change when |
 |---|---|---|
-| No pointer arithmetic except `p[i]` and `&p[i]`; no null or use-after-free checks; no garbage collector | Same as C; mistakes show as access violations | A debug mode that checks pointers is wanted |
-| Array indexes are not checked at run time; a wrong index reads or writes other memory | Each access stays one instruction; literal indexes are checked when compiling | A debug mode that checks indexes is wanted |
+| Raw pointers support `p[i]` and `&p[i]`. Compile-time lifetime checking covers known origins. | Unchecked raw pointer access can still fail at runtime. | Add checked references, ownership and views with explicit unsafe boundaries. |
+| Fixed arrays have compile-time or runtime bounds checks. Raw-pointer indexing has no length to check. | The optimizer removes array checks when it proves the index range. | Carry lengths in checked heap views. |
 | Global arrays and structs are stored in the `.exe` (zeros included); the one-section layout cannot have zero-filled memory | Small tables cost little | Large global buffers; allocate them at start-up instead |
 | Local arrays live on the 8 MiB stack | A 4 MB local array works (tested) | Larger data; same fix as above |
 | Functions cannot return arrays or structs | Passing one in by reference does the same job | Returning small structs by value is wanted |

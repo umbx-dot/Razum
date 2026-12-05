@@ -42,7 +42,7 @@ static bool is_simple(const Expression *expression) {
     if (expression->kind == EXPRESSION_INT) {
         return expression->int_literal.value >= INT32_MIN && expression->int_literal.value <= INT32_MAX;
     }
-    return expression->kind == EXPRESSION_NAME && !is_floating(expression->type) &&
+    return expression->kind == EXPRESSION_NAME && !expression->name.moves_owner && !is_floating(expression->type) &&
            !is_aggregate(expression->type) && !is_memory_symbol(expression->name.symbol);
 }
 

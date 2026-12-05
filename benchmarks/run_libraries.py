@@ -26,6 +26,11 @@ class Case(NamedTuple):
 
 
 CASES = (
+    Case("archive.zip", ("zip",)),
+    Case("archive.tar", ("tar",)),
+    Case("archive.tar_gzip", ("tar.gz",)),
+    Case("archive.gzip", ("gzip",)),
+    Case("archive.7z", ("7z",)),
     Case("array"),
     Case("crypt.sha256", ("sha256",)),
     Case("crypt.aes_gcm", ("aes_gcm",)),
@@ -141,9 +146,9 @@ def main():
     if modules != covered:
         parser.error(f"benchmark inventory mismatch: {', '.join(sorted(modules ^ covered))}")
     compilers = [rzc.resolve() for rzc in (args.baseline, args.rzc) if rzc is not None]
-    has_net_baseline = args.baseline is not None and subprocess.run(
-        [str(compilers[0]), "--source", "<rzc>/libraries/net/types.rz"], capture_output=True,
-    ).returncode == 0
+    missing_baseline = {name for name in ("archive", "net") if args.baseline is not None and subprocess.run(
+        [str(compilers[0]), "--source", f"<rzc>/libraries/{name}/types.rz"], capture_output=True,
+    ).returncode != 0}
     flags = ["-march=znver3"] if args.zen3 else ["-O"]
     print(f"{HOST} {flags[0]} | median ms, {args.runs} measured runs", flush=True)
     with tempfile.TemporaryDirectory(prefix="razum-libraries-") as directory:
@@ -154,7 +159,7 @@ def main():
             if case.host and case.host != HOST:
                 print(f"{case.name:<17} {case.host} only", flush=True)
                 continue
-            start = 1 if library(case) == "net" and args.baseline is not None and not has_net_baseline else 0
+            start = 1 if library(case) in missing_baseline else 0
             programs = [
                 build(rzc, case, work / f"{library(case)}-{i}{EXE}", flags)
                 for i, rzc in enumerate(compilers) if i >= start

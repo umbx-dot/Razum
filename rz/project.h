@@ -28,6 +28,7 @@ typedef struct {
     PointerList needs;
     PointerList imports;
     int visiting;
+    bool dirty;
 } RzTarget;
 
 typedef struct {
@@ -43,6 +44,7 @@ typedef struct {
     const char *root;
     const char *name;
     RzFlags flags;
+    int platform;
     PointerList targets;
     PointerList packages;
 } RzProject;
@@ -53,14 +55,16 @@ typedef struct {
     const char *profile;
     const char *target;
     const char *package;
+    int platform;
     bool offline;
     bool locked;
 } RzOptions;
 
+enum { RZ_WINDOWS = 1, RZ_LINUX = 2 };
 #ifdef _WIN32
-enum { RZ_HOST = 1 };
+enum { RZ_HOST = RZ_WINDOWS };
 #else
-enum { RZ_HOST = 2 };
+enum { RZ_HOST = RZ_LINUX };
 #endif
 
 noreturn void rz_error(const char *format, ...);
@@ -72,8 +76,9 @@ const char *rz_parent(const char *path);
 const char *rz_absolute(const char *path);
 const char *rz_sibling(const char *name);
 const char *rz_manifest_path(const char *given);
-const char *rz_platform(void);
-const char *rz_exe_suffix(void);
+const char *rz_platform(int platform);
+const char *rz_platform_name(int platform);
+const char *rz_exe_suffix(int platform);
 bool rz_make_directory(const char *path);
 bool rz_replace(const char *from, const char *to);
 bool rz_remove_directory(const char *path);
@@ -94,12 +99,12 @@ void rz_toml_keys(toml_datum_t table, const char *const *keys);
 void rz_toml_strings(toml_datum_t array, PointerList *result, const char *field, bool paths);
 
 RzOptions rz_options(int argc, char **argv);
-RzProject rz_load_project(const char *path, const char *profile);
-RzTarget *rz_load_target(toml_datum_t table);
+RzProject rz_load_project(const char *path, const char *profile, int platform);
+RzTarget *rz_load_target(toml_datum_t table, int platform);
 RzFlags rz_read_flags(toml_datum_t table, RzFlags flags);
 RzTarget *rz_find_target(const RzProject *project, const char *name);
 PointerList rz_build_order(const RzProject *project, const char *requested);
-const char *rz_target_filename(const RzTarget *target);
+const char *rz_target_filename(const RzTarget *target, int platform);
 void rz_compiler_args(const RzProject *project, const RzTarget *target, PointerList *arguments);
 PointerList rz_packages(RzProject *project, const RzOptions *options);
 RzPackage *rz_parse_package(const char *name, toml_datum_t table, bool locked);
@@ -119,7 +124,18 @@ RzPackage *rz_find_package(PointerList packages, const char *name);
 void rz_build(const RzProject *project, const RzOptions *options, PointerList imports);
 void rz_build_cmake(const RzProject *project, const RzTarget *target, const RzOptions *options, const char *stage);
 void rz_stage_native_inputs(const RzProject *project, const RzTarget *target, const char *stage, const char *dir);
-bool rz_list_inputs(const char *folder, const char *excluded, const char *extension, PointerList *paths);
-const char *rz_build_fingerprint(const RzProject *project, const RzOptions *options, const char *compiler,
-                                 const char *linker, PointerList imports);
+bool rz_list_inputs(const char *folder, const char *excluded, PointerList *paths);
+void rz_build_inputs_environment(const char *path);
+const char *rz_common_fingerprint(const RzProject *project, const RzOptions *options, const char *compiler,
+                                  PointerList imports);
+const char *rz_build_fingerprint(const RzProject *project, const char *common, PointerList imports);
+
+typedef struct RzInputEntry RzInputEntry;
+typedef struct {
+    RzInputEntry **entries;
+    size_t capacity;
+    size_t count;
+} RzInputCache;
+
+bool rz_inputs_match(RzInputCache *cache, char *receipt);
 void rz_publish_outputs(const char *stage, const char *output, PointerList files);

@@ -39,6 +39,26 @@ static void emit_lane_data(FunctionContext *context, const VectorLoop *loop, con
     emit(context, "times %d %s %d", loop->lanes, size, loop->lanes);
 }
 
+static void emit_array_guards(FunctionContext *context, const VectorLoop *loop, const char *scalar) {
+    if (loop->fixed_array_limit < 0 && loop->array_parameter_count == 0) {
+        return;
+    }
+    const char *index = loop->index->register_name;
+    if (!loop->nonnegative_index && type_info(loop->index->type)->is_signed) {
+        emit(context, "test %s, %s", index, index);
+        emit(context, "js %s", scalar);
+    }
+    if (loop->fixed_array_limit >= 0 && (loop->bound->kind != EXPRESSION_INT ||
+        (uint64_t)loop->bound->int_literal.value > (uint64_t)loop->fixed_array_limit)) {
+        emit(context, "cmp rax, %d", loop->fixed_array_limit);
+        emit(context, "ja %s", scalar);
+    }
+    for (int position = 0; position < loop->array_parameter_count; position++) {
+        emit(context, "cmp rax, qword [rsp + %s]", loop->array_parameters[position]->length_label);
+        emit(context, "ja %s", scalar);
+    }
+}
+
 void emit_vector_loop_prefix(FunctionContext *context, const Statement *statement) {
     VectorLoop loop = {0};
     if (!plan_vector_loop(&loop, statement, context->program->zen3)) {
@@ -54,6 +74,7 @@ void emit_vector_loop_prefix(FunctionContext *context, const Statement *statemen
     emit_int(context, loop.bound);
     emit(context, "cmp %s, rax", index);
     emit(context, "%s %s", loop.comparison == TYPE_ULONG ? "jae" : "jge", scalar);
+    emit_array_guards(context, &loop, scalar);
     emit(context, "sub rax, %s", index);
     emit(context, "and rax, -%d", loop.lanes);
     emit(context, "jz %s", scalar);

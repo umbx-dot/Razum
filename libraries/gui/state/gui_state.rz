@@ -11,6 +11,7 @@ struct GuiCommand {
     int text_start;
     int text_length;
     bool wrap;
+    uint *image;
 }
 
 struct GuiBox {
@@ -41,6 +42,7 @@ struct GuiTheme {
     uint shadow;
 }
 
+
 struct GuiState {
     long window;
     long memory_dc;
@@ -65,7 +67,24 @@ struct GuiState {
     bool shown;
     bool quit;
     bool started;
+    uint window_flags;
+    int titlebar;
+    uint window_background;
+    int bar_height;
+    bool bar_active;
+    bool bar_maximized;
+    bool bar_pointer_inside;
+    double bar_pointer_x;
+    double bar_pointer_y;
+    long bar_last_click;
+    uint key_bits[4];
+    int hotkey_key;
+    uint hotkey_modifiers;
+    bool hidden;
+    bool transparent;
+    bool click_through;
     bool animating;
+    int wake_delay;
     bool dark;
     bool tracking;
     GuiTheme theme;
@@ -79,6 +98,7 @@ struct GuiState {
     bool pressed;
     bool released;
     bool focus_claimed;
+    bool shift_key;
     int events[64];
     int event_count;
     ushort surrogate;
@@ -86,6 +106,16 @@ struct GuiState {
     int active;
     int focus;
     int caret;
+    int selection_anchor;
+    double text_click_time;
+    double text_click_x;
+    double text_click_y;
+    int text_click_count;
+    int text_word_left;
+    int text_word_right;
+    int paste_focus;
+    int paste_length;
+    char paste_buffer[4097];
     double caret_since;
     long cursor;
     long last_counter;
@@ -117,6 +147,7 @@ const int GUI_TEXT = 5;
 const int GUI_CLIP = 6;
 const int GUI_UNCLIP = 7;
 const int GUI_SHADOW = 8;
+const int GUI_IMAGE = 9;
 
 const int GUI_BODY = 0;
 const int GUI_STRONG = 1;

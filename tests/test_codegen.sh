@@ -47,6 +47,7 @@ if "$rzc" "$source" -march=znver3 -S -o "$zen" &&
    "$rzc" "$source" -O -S -o "$portable" &&
    grep -q '^    sarx ' "$zen" && grep -q '^    shrx ' "$zen" && grep -q '^    shlx ' "$zen" &&
    grep -q '^    vsubsd ' "$zen" &&
+   awk '/^\$keep_frame:/{body=1;next} /^\$/{body=0} body && /call \$keep_frame/{call=1} body && /jmp \.@recur/{jump=1} END{exit !(call && !jump)}' "$portable" &&
    ! grep -qE '^    (sarx|shrx|shlx|vsubsd) ' "$portable"; then
     echo "ok   Zen 3 instructions require the explicit target"
 else

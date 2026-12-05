@@ -1,0 +1,11 @@
+local_reference_escape.rz:13:12: error: cannot return a reference to local storage 'local'
+local_reference_escape.rz:17:12: error: cannot return a reference to local storage 'value'
+local_reference_escape.rz:22:12: error: cannot return a reference to local storage 'local'
+local_reference_escape.rz:29:12: error: cannot return a reference to local storage 'local'
+local_reference_escape.rz:35:12: error: cannot return a reference to local storage 'text'
+local_reference_escape.rz:40:23: error: cannot return a reference to local storage 'local'
+local_reference_escape.rz:45:12: error: cannot return a reference to local storage 'local'
+local_reference_escape.rz:50:13: error: cannot store a reference to local storage 'local' in 'saved', which outlives it
+local_reference_escape.rz:58:17: error: cannot store a reference to local storage 'inner' in 'outer', which outlives it
+local_reference_escape.rz:64:17: error: cannot store a reference to local storage 'local' in 'out', which outlives it
+local_reference_escape.rz:71:12: error: cannot return a reference to local storage 'local'

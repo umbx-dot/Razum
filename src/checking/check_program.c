@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "checking/ownership.h"
 
 #include "common/diagnostics.h"
 
@@ -25,6 +26,12 @@ void check_program(Program *program, bool requires_main) {
     for (int index = 0; index < program->functions.count; index++) {
         FunctionWork work = {&checker, LIST_AT(program->functions, Function, index)};
         diagnostic_try(check_function_work, &work);
+    }
+    if (diagnostic_count == 0) {
+        check_reference_lifetimes(program);
+    }
+    if (diagnostic_count == 0) {
+        check_ownership(program);
     }
     int kept = 0;
     for (int index = 0; index < program->globals.count; index++) {

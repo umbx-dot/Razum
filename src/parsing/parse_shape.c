@@ -1,11 +1,27 @@
 #include "parsing/parsing.h"
 
+#include <string.h>
+
 #include "common/diagnostics.h"
 
 enum { MAX_DIMENSIONS = 8 };
 
+static PointerMode managed_prefix(const TokenStream *stream) {
+    const Token *token = stream_peek(stream, 0);
+    if (token->kind != TOKEN_NAME || (!stream_is_type(stream, 1) && stream_peek(stream, 1)->kind != TOKEN_NAME)) {
+        return POINTER_RAW;
+    }
+    if (strcmp(token->text, "owned") == 0) {
+        return POINTER_OWNED;
+    }
+    if (strcmp(token->text, "borrow") == 0) {
+        return POINTER_SHARED;
+    }
+    return strcmp(token->text, "borrow_mut") == 0 ? POINTER_EXCLUSIVE : POINTER_RAW;
+}
+
 bool starts_declaration(const TokenStream *stream) {
-    if (stream_is_type(stream, 0) || stream_is_keyword(stream, "fn")) {
+    if (stream_is_type(stream, 0) || stream_is_keyword(stream, "fn") || managed_prefix(stream) != POINTER_RAW) {
         return true;
     }
     if (stream_peek(stream, 0)->kind != TOKEN_NAME) {
@@ -34,6 +50,9 @@ static Shape *parse_function_shape(TokenStream *stream, const Token *start) {
     if (!stream_is_operator(stream, ")", 0)) {
         do {
             Shape *parameter = parse_shape(stream);
+            if (pointer_mode(parameter) != POINTER_RAW) {
+                compile_error(parameter->line, parameter->column, "function values cannot take managed pointers");
+            }
             if (stream_current(stream)->kind == TOKEN_NAME) {
                 stream_advance(stream);
             }
@@ -42,11 +61,24 @@ static Shape *parse_function_shape(TokenStream *stream, const Token *start) {
     }
     stream_expect_operator(stream, ")");
     shape->result = stream_accept_operator(stream, "->") ? parse_shape(stream) : new_shape(TYPE_VOID, start->line, start->column);
+    if (pointer_mode(shape->result) != POINTER_RAW) {
+        compile_error(start->line, start->column, "function values cannot return managed pointers");
+    }
     return shape;
 }
 
 Shape *parse_shape(TokenStream *stream) {
     const Token *token = stream_current(stream);
+    PointerMode mode = managed_prefix(stream);
+    if (mode != POINTER_RAW) {
+        stream_advance(stream);
+        Shape *pointer = parse_shape(stream);
+        if (pointer->kind != TYPE_POINTER || pointer->pointer_mode != POINTER_RAW) {
+            compile_error(token->line, token->column, "%s requires a pointer type as in %s int *", token->text, token->text);
+        }
+        pointer->pointer_mode = mode;
+        return pointer;
+    }
     if (stream_accept_keyword(stream, "fn")) {
         return parse_function_shape(stream, token);
     }
@@ -61,6 +93,9 @@ Shape *parse_shape(TokenStream *stream) {
 }
 
 Shape *parse_array_suffix(TokenStream *stream, Shape *element) {
+    if (pointer_mode(element) != POINTER_RAW && stream_is_operator(stream, "[", 0)) {
+        compile_error(element->line, element->column, "managed pointers cannot be stored in arrays");
+    }
     int counts[MAX_DIMENSIONS];
     Expression *expressions[MAX_DIMENSIONS];
     int dimensions = 0;

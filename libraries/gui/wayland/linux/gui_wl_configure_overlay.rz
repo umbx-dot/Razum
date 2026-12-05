@@ -1,0 +1,17 @@
+import gui.state;
+
+bool gui_wl_configure_overlay() {
+    uint surface = gui_desktop.wl_layer_surface;
+    bool fixed = gui_desktop.wl_overlay_child != 0;
+    uint size[4] = {0, 0, fixed ? 0 : (uint)gui.width, fixed ? 0 : (uint)gui.height};
+    uint anchor[3] = {0, 0, (uint)(fixed ? 15 : 9)};
+    uint zone[3] = {0, 0, 0xFFFFFFFF};
+    bool accepts_focus = !gui.click_through && (gui.window_flags & GUI_WINDOW_NO_ACTIVATE) == 0;
+    uint keyboard[3] = {0, 0, (uint)(accepts_focus && gui_desktop.wl_layer_version >= 4 ? 2 : 0)};
+    uint commit[2];
+    gui_desktop.wl_ready = false;
+    return (!gui.click_through || fixed || gui_wl_input_region(gui_desktop.wl_surface, 0, 0, 0, 0)) &&
+           gui_wl_request(surface, 0, size) && gui_wl_request(surface, 1, anchor) &&
+           gui_wl_request(surface, 2, zone) && (fixed || gui_wl_margin(false)) &&
+           gui_wl_request(surface, 4, keyboard) && gui_wl_request(gui_desktop.wl_surface, 6, commit);
+}

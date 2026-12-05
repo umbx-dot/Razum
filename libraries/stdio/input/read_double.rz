@@ -1,5 +1,7 @@
-double read_double() {
-    asm {
-        call rz@read_double
+checked double read_double() {
+    unsafe {
+        asm {
+            call rz@read_double
+        }
     }
 }

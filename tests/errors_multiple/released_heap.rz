@@ -1,0 +1,50 @@
+struct Slot {
+    int *ptr;
+}
+
+int read_released() {
+    int *value = new int;
+    int *alias = value;
+    free(value);
+    return *alias;
+}
+
+void double_release() {
+    int *value = new int;
+    int *alias = value;
+    free(alias);
+    free(value);
+}
+
+void write_released() {
+    int *value = new int[3];
+    int *alias = &value[1];
+    free(value);
+    alias[0] = 4;
+}
+
+void interior_release() {
+    int *value = new int[3];
+    int *alias = &value[1];
+    free(alias);
+    free(value);
+}
+
+void aggregate_alias() {
+    int *value = new int;
+    Slot slot = {value};
+    free(value);
+    *slot.ptr = 4;
+}
+
+void released_on_branch(bool release) {
+    int *value = new int;
+    if (release) {
+        free(value);
+    }
+    *value = 8;
+}
+
+int main() {
+    return 0;
+}

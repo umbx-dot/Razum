@@ -1,0 +1,10 @@
+import bytes.write_le;
+
+void elf64_object_symbol(byte image[], int at, int name, int info, int visibility, int section, int value, int size) {
+    encoder_write_le(image, at, (uint)name, 4);
+    image[at + 4] = (byte)info;
+    image[at + 5] = (byte)visibility;
+    encoder_write_le(image, at + 6, (uint)section, 2);
+    encoder_write_le(image, at + 8, (uint)value, 8);
+    encoder_write_le(image, at + 16, (uint)size, 8);
+}

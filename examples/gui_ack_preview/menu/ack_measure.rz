@@ -1,0 +1,9 @@
+import gui;
+
+double ack_measure(string label) {
+    int start = gui.text_used;
+    int length = gui_wide(label, -1);
+    double width = gui_measure(GUI_BODY, start, length, 0);
+    gui.text_used = start;
+    return width;
+}

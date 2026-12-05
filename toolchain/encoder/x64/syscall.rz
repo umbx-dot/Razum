@@ -1,0 +1,8 @@
+int x64_syscall(byte code[], int at) {
+    if (at < 0 || at > code.length - 2) {
+        return -1;
+    }
+    code[at] = 0x0f;
+    code[at + 1] = 0x05;
+    return at + 2;
+}

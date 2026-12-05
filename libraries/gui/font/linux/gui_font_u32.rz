@@ -1,0 +1,3 @@
+uint gui_font_u32(byte *data, int at) {
+    return ((uint)gui_font_u16(data, at) << 16) | (uint)gui_font_u16(data, at + 2);
+}

@@ -1,0 +1,18 @@
+import stdio;
+
+void values(double zero, double one, long integer, double fractional) {
+    print_double(12.125);
+    print_double(-0.00000125);
+    print_double(9.5e20);
+    print_double(zero);
+    print_double(one / zero);
+    print_double(zero / zero);
+    print_float((float)0.03125);
+    print_double((double)integer);
+    print_long((long)fractional);
+}
+
+int main() {
+    values(0.0, 1.0, 42, -42.75);
+    return 47;
+}

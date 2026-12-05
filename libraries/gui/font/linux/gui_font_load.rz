@@ -1,0 +1,40 @@
+bool gui_font_load(GuiFontFace *face, byte *bytes, int size) {
+    if (gui_font_u32(bytes, 0) != 0x00010000 && gui_font_u32(bytes, 0) != 0x74727565) {
+        return false;
+    }
+    int count = gui_font_u16(bytes, 4);
+    if (count > (size - 12) / 16) {
+        return false;
+    }
+    GuiFontTable head;
+    gui_font_table(bytes, size, count, 0x68656164, &head);
+    GuiFontTable hhea;
+    gui_font_table(bytes, size, count, 0x68686561, &hhea);
+    GuiFontTable maxp;
+    gui_font_table(bytes, size, count, 0x6d617870, &maxp);
+    GuiFontTable cmap;
+    gui_font_table(bytes, size, count, 0x636d6170, &cmap);
+    gui_font_table(bytes, size, count, 0x676c7966, &face.glyphs);
+    gui_font_table(bytes, size, count, 0x6c6f6361, &face.locations);
+    gui_font_table(bytes, size, count, 0x686d7478, &face.metrics);
+    if (head.size < 54 || hhea.size < 36 || maxp.size < 6 || cmap.size < 4 || face.glyphs.size == 0) {
+        return false;
+    }
+    int location_format = gui_font_s16(bytes, head.offset + 50);
+    face.units = gui_font_u16(bytes, head.offset + 18);
+    face.ascent = gui_font_s16(bytes, hhea.offset + 4);
+    face.descent = gui_font_s16(bytes, hhea.offset + 6);
+    face.line_gap = gui_font_s16(bytes, hhea.offset + 8);
+    face.glyph_count = gui_font_u16(bytes, maxp.offset + 4);
+    face.metric_count = gui_font_u16(bytes, hhea.offset + 34);
+    face.long_locations = location_format == 1;
+    if (location_format < 0 || location_format > 1 || face.units < 16 || face.units > 16384 ||
+        face.ascent <= 0 || face.descent > 0 || face.ascent - face.descent > face.units * 4 ||
+        face.metric_count <= 0 || face.metric_count > face.glyph_count ||
+        face.metrics.size < face.metric_count * 4 ||
+        face.locations.size < (face.glyph_count + 1) * (face.long_locations ? 4 : 2)) {
+        return false;
+    }
+    face.data = bytes;
+    return gui_font_cmap(bytes, cmap, &face.cmap);
+}

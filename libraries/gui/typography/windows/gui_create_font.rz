@@ -8,10 +8,17 @@ bool gui_create_font(int slot, string family_name, double size) {
     long family = 0;
     int status = GdipCreateFontFamilyFromName(&gui.text[start], 0, &family);
     gui.text_used = start;
+    int style = 0;
     if (status != 0) {
-        return false;
+        if (GdipGetGenericFontFamilySansSerif(&family) != 0) {
+            return false;
+        }
+        int bold = 0;
+        if ((slot == GUI_STRONG || slot == GUI_HEADING) && GdipIsStyleAvailable(family, 1, &bold) == 0 && bold != 0) {
+            style = 1;
+        }
     }
-    status = GdipCreateFont(family, (float)size, 0, 2, &gui.fonts[slot]);
+    status = GdipCreateFont(family, (float)size, style, 2, &gui.fonts[slot]);
     GdipDeleteFontFamily(family);
     if (status != 0) {
         return false;

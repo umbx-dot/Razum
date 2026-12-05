@@ -1,0 +1,26 @@
+import gui.state;
+import gui.wire;
+
+void gui_wl_toggle_overlay() {
+    gui.hidden = !gui.hidden;
+    if (gui.hidden) {
+        gui_desktop.wl_ready = false;
+        gui_desktop.wl_present_pending = false;
+        if (!gui_desktop.wl_frame_available) {
+            gui_desktop.wl_frame_id = 0;
+        }
+        gui_desktop.wl_repeat_at = 0;
+        gui_desktop.wl_drag = false;
+        gui_desktop.wl_overlay_moved = false;
+        gui_desktop.wl_cursor_serial = 0;
+        gui.mouse_inside = false;
+        gui.mouse_down = false;
+        gui.active = -1;
+        gui.focus = -1;
+        uint attach[5] = {0, 0, 0, 0, 0};
+        uint commit[2];
+        gui.quit = !gui_wl_request(gui_desktop.wl_surface, 1, attach) || !gui_wl_request(gui_desktop.wl_surface, 6, commit);
+    } else if (!gui_wl_configure_overlay()) {
+        gui.quit = true;
+    }
+}

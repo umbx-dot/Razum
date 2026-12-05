@@ -1,0 +1,83 @@
+import bridge.instruction;
+import bridge.layout;
+import bytes.write_le;
+import pe.fix_import_references;
+import pe.dll_directories;
+import pe.image_header;
+import pe.import_layout;
+import pe.import_records;
+import pe.layout;
+import pe.section;
+import pe.write_imports;
+
+int pe64_imported_image(byte image[], int end, EncoderInstruction instructions[], EncoderPeLibrary libraries[],
+                             EncoderPeImport imports[], byte names[], EncoderLayout *code, PeDllDirectories *directories) {
+    if (end > 0x7fff0000 || imports.length == 0 || imports.length > 0x1000000 ||
+        libraries.length == 0 || libraries.length > imports.length) {
+        return -1;
+    }
+    int data_size = end - code.data_offset;
+    int readonly_raw = code.readonly_size == 0 ? 0 : code.data_offset - code.readonly_offset;
+    int code_raw = code.data_offset - code.code_offset - readonly_raw;
+    int data_raw = (data_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    int loaded_data = (data_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT;
+    if ((long)code.data_rva + loaded_data > 0x7fff0000) {
+        return -1;
+    }
+    PeImportLayout layout;
+    layout.start = code.data_offset + data_raw;
+    layout.rva = code.data_rva + loaded_data;
+    layout.descriptors = (int)(libraries.length + 1) * 20;
+    long iat = (long)layout.start + ((layout.descriptors + 7) & -8);
+    int slots = (int)(imports.length + libraries.length);
+    long lookup = iat + slots * 8;
+    long strings = lookup + slots * 8;
+    long limit = strings + names.length + imports.length * 3;
+    long total = (limit + PE64_FILE_ALIGNMENT - 1) & -(long)PE64_FILE_ALIGNMENT;
+    if (total > image.length || total > 0x7fff0000 ||
+        (long)layout.rva + total - layout.start > 0x7fff0000) {
+        return -1;
+    }
+    layout.iat = (int)iat;
+    layout.lookup = (int)lookup;
+    layout.strings = (int)strings;
+    layout.end = (int)limit;
+    for (int index = 0; index < code.code_offset; index++) {
+        image[index] = 0;
+    }
+    for (int index = end; index < total; index++) {
+        image[index] = 0;
+    }
+    if (!pe64_write_imports(image, libraries, imports, names, &layout) ||
+        !pe64_fix_import_references(image, instructions, imports, code, &layout)) {
+        return -1;
+    }
+    int import_size = layout.end - layout.start;
+    int import_raw = (import_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    int image_size = layout.rva + ((import_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT);
+    int sections = pe64_image_header(image, code_raw, readonly_raw + data_raw + import_raw, code.bss_size, image_size,
+                                     directories != null, data_size > 0, readonly_raw != 0, code.window_program);
+    if (directories != null) {
+        pe64_write_dll_directories(image, directories);
+    }
+    const int optional = PE64_OPTIONAL_OFFSET;
+    encoder_write_le(image, optional + 120, (uint)layout.rva, 4);
+    encoder_write_le(image, optional + 124, (uint)layout.descriptors, 4);
+    encoder_write_le(image, optional + 208, (uint)(layout.rva + layout.iat - layout.start), 4);
+    encoder_write_le(image, optional + 212, (uint)(slots * 8), 4);
+    pe64_section(image, sections, ".text", (uint)(code.code_end - code.code_offset),
+                 PE64_CODE_RVA, (uint)code_raw, (uint)code.code_offset, 0x60000020);
+    int section = pe64_readonly_section(image, sections + 40, code);
+    if (code.bss_size > 0) {
+        pe64_section(image, section, ".bss", (uint)code.bss_size, (uint)code.bss_rva, 0, 0, 0xc0000080);
+        section += 40;
+    }
+    if (data_size > 0) {
+        pe64_section(image, section, ".data", (uint)data_size, (uint)code.data_rva,
+                     (uint)data_raw, (uint)code.data_offset, 0xc0000040);
+        section += 40;
+    }
+    pe64_section(image, section, ".idata", (uint)import_size, (uint)layout.rva,
+                 (uint)import_raw, (uint)layout.start, 0xc0000040);
+    return layout.start + import_raw;
+}

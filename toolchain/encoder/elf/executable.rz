@@ -1,0 +1,13 @@
+import elf.header;
+
+int elf64_executable(byte image[], byte code[], int size, int entry) {
+    if (size <= 0 || size > code.length || size > image.length - ELF64_CODE_OFFSET ||
+        entry < 0 || entry >= size || &image[0] == &code[0]) {
+        return -1;
+    }
+    int total = elf64_header(image, ELF64_CODE_OFFSET, size, entry, 0, 0, 0, 0, 0, 0, 0);
+    for (int offset = 0; offset < size; offset++) {
+        image[ELF64_CODE_OFFSET + offset] = code[offset];
+    }
+    return total;
+}

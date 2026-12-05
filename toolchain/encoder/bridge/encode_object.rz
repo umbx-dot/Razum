@@ -1,0 +1,26 @@
+import bridge.encode_payload;
+import object.coff;
+import object.elf;
+import object.symbol;
+
+export int rzc_encode_object(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                             EncoderObjectSymbol symbols[], byte names[], bool windows) {
+    EncoderLayout layout;
+    int sections = windows ? x64_payload_sections(instructions) : 0;
+    int header_size = 100 + ((sections & ENCODER_SECTION_BSS) != 0 ? 40 : 0) +
+                           ((sections & ENCODER_SECTION_READONLY) != 0 ? 40 : 0);
+    layout.code_offset = windows ? (sections == 0 ? 112 : ((header_size + 7) & -8)) : 64;
+    layout.file_alignment = 8;
+    layout.page_alignment = 8;
+    layout.relocatable = true;
+    layout.elf_object = !windows;
+    layout.supports_bss = true;
+    int end = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (end < 0) {
+        return -1;
+    }
+    if (windows) {
+        return coff64_object(image, end, instructions, labels, symbols, names, names, &layout);
+    }
+    return elf64_object(image, end, instructions, labels, symbols, names, names, &layout);
+}

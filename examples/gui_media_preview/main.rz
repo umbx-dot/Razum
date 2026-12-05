@@ -1,0 +1,90 @@
+import gui;
+import player;
+import process;
+import stdio;
+import text;
+import time;
+import threads;
+
+MediaPlayer media;
+
+int main(string args[]) {
+    bool check_video = args.length == 3 && equals(args[1], "--check-video");
+    bool check_audio = args.length == 3 && equals(args[1], "--check-audio");
+    bool check = check_video || check_audio;
+    bool video = args.length == 3 && (check_video || equals(args[1], "video"));
+    if (args.length != 3 || (!video && !check_audio && !equals(args[1], "audio"))) {
+        print("Usage: gui-media-preview video|audio <local-file>");
+        return 2;
+    }
+    media.video = video;
+    string prefix = video ?
+        "ffmpeg -nostdin -loglevel quiet -threads 2 -filter_threads 1 -protocol_whitelist file,pipe -re -i " :
+        "ffplay -loglevel quiet -nodisp -autoexit -vn -protocol_whitelist file,pipe -i ";
+    string suffix = video ?
+        " -an -vf fps=30,scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2 -pix_fmt bgra -f rawvideo pipe:1" :
+        "";
+    if (copy(media.command, prefix) != length(prefix) || !media_argument(media.command, args[2], suffix)) {
+        return 2;
+    }
+    bool opened = check ? gui_open_offscreen(368, 300) : gui_open("Razum media preview", 368, video ? 300 : 142);
+    if (!opened) {
+        return 3;
+    }
+    gui_set_dark(true);
+    if (!media_open(&media)) {
+        if (check) {
+            gui_close();
+            return 4;
+        }
+    }
+    long started = time_monotonic_ns();
+    long deadline = started + 6000000000;
+    int result = check ? 5 : 0;
+    while (gui_frame()) {
+        media_pump(&media);
+        if (media.running) {
+            gui_wake_after(media.video ? 16 : 125);
+        }
+        if (gui_key_pressed(GUI_KEY_ESCAPE)) {
+            break;
+        }
+        if (video) {
+            if (media.has_frame) {
+                gui_image(24, 24, MEDIA_WIDTH, MEDIA_HEIGHT, media.pixels[media.showing]);
+            } else {
+                gui_fill(24, 24, MEDIA_WIDTH, MEDIA_HEIGHT, 8, 0xFF08090C);
+            }
+            gui_space(MEDIA_HEIGHT);
+        }
+        gui_muted(media.status);
+        if (gui_button_styled(media.running ? "Stop" : "Play", false)) {
+            if (media.running) {
+                process_stream_close(media.stream);
+                media.running = false;
+                media.status = "Stopped";
+            } else {
+                media_open(&media);
+            }
+        }
+        if (check) {
+            if (check_video && media.frames > 2 && (gui_pixel(184, 114) >> 24) == 255 && gui_pixel(184, 114) != 0xFF08090C) {
+                result = 0;
+                break;
+            }
+            if (!media.running) {
+                if (check_audio && time_monotonic_ns() - started > 300000000) {
+                    result = 0;
+                }
+                break;
+            }
+            if (time_monotonic_ns() > deadline) {
+                break;
+            }
+            thread_sleep(4);
+        }
+    }
+    process_stream_close(media.stream);
+    gui_close();
+    return result;
+}

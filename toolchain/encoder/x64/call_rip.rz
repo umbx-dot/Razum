@@ -1,0 +1,12 @@
+import bytes.write_le;
+
+int x64_call_rip(byte code[], int at, int target) {
+    long displacement = (long)target - at - 6;
+    if (at < 0 || at > code.length - 6 || displacement < -2147483648 || displacement > 2147483647) {
+        return -1;
+    }
+    code[at] = 0xff;
+    code[at + 1] = 0x15;
+    encoder_write_le(code, at + 2, (uint)displacement, 4);
+    return at + 6;
+}

@@ -1,4 +1,6 @@
 rz@read_line:
+    test rdx, rdx
+    jle .no_buffer
     push rbx
     push rsi
     push rdi
@@ -59,4 +61,7 @@ rz@read_line:
     pop rdi
     pop rsi
     pop rbx
+    ret
+.no_buffer:
+    mov rax, -1
     ret

@@ -1,0 +1,37 @@
+import gui.state;
+import text;
+
+void gui_wl_selection_event(uint object, int opcode, uint words[], int size) {
+    if (object == gui_desktop.wl_pending_offer && opcode == 0 && size >= 16) {
+        uint bytes = words[2];
+        char *type = (char *)&words[3];
+        if (bytes > 0 && bytes <= (uint)(size - 12) && type[bytes - 1] == "\0") {
+            if (equals(type, "text/plain;charset=utf-8")) {
+                gui_desktop.wl_pending_mime = 2;
+            } else if (gui_desktop.wl_pending_mime == 0 && equals(type, "text/plain")) {
+                gui_desktop.wl_pending_mime = 1;
+            }
+        }
+        return;
+    }
+    if (opcode == 0 && size >= 12) {
+        gui_desktop.wl_pending_offer = words[2];
+        gui_desktop.wl_pending_mime = 0;
+        return;
+    }
+    uint destroy[2];
+    if (opcode == 5 && size >= 12) {
+        uint previous = gui_desktop.wl_selection_offer;
+        gui_desktop.wl_selection_offer = words[2];
+        gui_desktop.wl_selection_mime = words[2] == gui_desktop.wl_pending_offer ? gui_desktop.wl_pending_mime : 0;
+        if (previous != 0 && previous != words[2]) {
+            gui_wl_request(previous, 2, destroy);
+        }
+    } else if (opcode == 1 && size >= 28 && words[6] != 0) {
+        gui_wl_request(words[6], 2, destroy);
+    } else {
+        return;
+    }
+    gui_desktop.wl_pending_offer = 0;
+    gui_desktop.wl_pending_mime = 0;
+}

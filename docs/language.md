@@ -1,8 +1,8 @@
-# razum language reference
+# Razum language reference
 
-This is the language reference. Start with [a first program](#a-first-program), look up syntax by topic, or use the [library reference](libraries.md) to find an import or function. The [tutorial](tutorial.md) introduces the language one step at a time. [Code generation](codegen.md) describes the assembly emitted by `rzc`.
+This reference describes the syntax and behavior of Razum programs. Use the [tutorial](tutorial.md) to learn the language from examples, the [library reference](libraries.md) to look up an API, and the [command-line reference](command-line.md) to configure a build.
 
-Contents: [first program](#a-first-program) · [files and comments](#source-files-and-comments) · [program structure](#program-structure) · [names](#names-and-keywords) · [types](#types) · [literals](#literals) · [variables](#variables) · [conversions](#conversions) · [operators](#operators) · [statements](#statements) · [control flow](#control-flow) · [functions](#functions) · [strings](#strings) · [arrays](#arrays) · [structs](#structs) · [constants and enums](#constants-and-enums) · [pointers](#pointers) · [function values](#function-values-and-callbacks) · [modules](#modules-and-import) · [extern functions](#extern-functions) · [DLLs](#making-a-dll) · [asm blocks](#asm-blocks) · [errors](#errors)
+Contents: [first program](#a-first-program) · [files and comments](#source-files-and-comments) · [program structure](#program-structure) · [names](#names-and-keywords) · [types](#types) · [literals](#literals) · [variables](#variables) · [storage and lifetime](#storage-and-lifetime) · [conversions](#conversions) · [operators](#operators) · [statements](#statements) · [control flow](#control-flow) · [functions](#functions) · [strings](#strings) · [arrays](#arrays) · [structs](#structs) · [constants and enums](#constants-and-enums) · [pointers](#pointers) · [function values](#function-values-and-callbacks) · [modules](#modules-and-import) · [extern functions](#extern-functions) · [DLLs](#making-a-dll) · [asm blocks](#asm-blocks) · [errors](#errors)
 
 ## A first program
 
@@ -32,6 +32,8 @@ Hello from razum!
 - A source file has the extension `.rz` and is UTF-8 or ASCII text.
 - Spaces, tabs and line breaks only separate tokens; indentation has no meaning.
 - `// comment` runs to the end of the line. `/* comment */` can span lines and does not nest.
+
+The compiler accepts a UTF-8 byte order mark at the beginning of a file. Write identifiers and source punctuation as described under [names and keywords](#names-and-keywords). String and character literals follow their own [encoding rules](#literals).
 
 ## Program structure
 
@@ -137,6 +139,102 @@ if (x > 0) {
 print(x);           // 1
 ```
 
+### Inferred local declarations
+
+Use `local` for a mutable variable and `localconst` for a value that can be set only by its initializer. Both forms require an initializer and can be used inside functions, including in the initializer of a `for` loop.
+
+```c
+local count = 0;
+while (count < 1000000000) {
+    count++;
+}
+
+localconst label = "Total";
+local badge = "A";
+local ratio = 3.125;
+```
+
+`count` is an `int` because its value can reach a billion. `label` is a `string`, `badge` is a `char`, and `ratio` is a `double`. Each declaration has one fixed type selected at compile time. `localconst` can also hold the result of a runtime expression.
+
+For integer locals, the compiler considers the initializer, literal assignments, and simple counter updates such as `++`, `+= 4`, or `count = count + 4`. A loop with a literal comparison bound includes the value written by the final step. The compiler chooses among `byte`, `sbyte`, `short`, `ushort`, `int`, `uint` and `long`. A runtime integer initializer contributes the full range of its type. When writes have an unproven range, including writes through a mutable pointer, inference uses `long` for these integers. One-byte text literals infer `char` when their writes remain one byte. A longer text assignment makes the declaration infer `string`.
+
+Use an explicit declaration when an API requires an exact type or when the initializer lacks a type shape, as in `int *next = null;`. A `localconst` rejects reassignment and taking a mutable pointer to the binding. If it holds a pointer, the pointer value stays fixed and can still be used to change the storage it points to.
+
+## Storage and lifetime
+
+| Storage | Lifetime | Example |
+|---|---|---|
+| Local variable or parameter | While its declaring block or function call is active. | `int value = 3;` inside a function |
+| Global variable | Until the program exits. | `int counter;` at file scope |
+| String literal | Until the program exits. The bytes are read-only through a `string`. | `"ready"` |
+| Heap allocation | From successful `new` until the allocation is passed to `free`. | `int *slot = new int;` |
+
+Taking an address or converting a character array to a string does not extend the underlying storage's lifetime. For example, a function can return a string literal or a pointer into a caller-provided buffer. A pointer or string that refers to a local array becomes invalid when that array goes out of scope.
+
+The compiler rejects a return or store that would let a reference to known local storage escape. This includes addresses of by-value parameter slots, local fields and array elements, and string views of local character arrays. The checker follows aliases through branches and loops, tracks fields separately when local aggregates are copied, and follows references returned through direct Razum calls. Returning a reference into a caller's buffer is valid while the backing storage lives. Returning a reference into the current function's local buffer is an error even when it passes through a helper first.
+
+The checker follows references written through direct Razum calls. This includes helpers that save a parameter globally, copy a reference field from one caller-provided record into another, or write a reference through a known output pointer. It checks the destination's lifetime at the call site. A borrow can be written into a local destination when the backing storage lives at least as long as that destination. Returns and later stores also check references placed in that destination by a call.
+
+Copying a pointer or string copies its address. Both values refer to the same storage. The compiler tracks known allocations across aliases and control flow. It follows calls to Razum helpers that access or free their arguments, including recursive calls and pointers read from known fields. It rejects a use, return, or second release through a tracked pointer that may have been freed. Passing a known stack address or interior pointer to a helper that frees it is also an error.
+
+If you need a value after releasing its storage, copy the value out before calling `free` or a helper that frees it. Describe the lifetime and capacity required by caller-owned buffers at the API boundary.
+
+When a direct function returns a fresh allocation, the compiler traces its result from the call site. A function may also return `null` to report failure. A function that returns an existing argument still returns an alias to that argument.
+
+Each evaluation of an allocation site in a loop starts a new allocation. An alias already known to have been released remains invalid when the loop allocates again.
+
+Lifetime checking covers the origins the compiler can trace. Older live allocations from the same loop site can lose their distinct identity. Foreign and indirect calls and some raw-pointer aliases require explicit lifetime management. Conditional release through a helper is treated as possible at the call site. Unresolved offsets in a known aggregate output may conservatively affect any reference slot in the destination.
+
+### Owned values and borrows
+
+An `owned T *` holds one heap allocation. Initialize it with `new T`, move another owner into it, or call a function that returns `owned T *`. Assignment, passing an owned argument, and returning an owner transfer ownership. Reading through a moved owner is a compiler error.
+
+```rz
+import stdio;
+
+void increment(borrow_mut int *counter) {
+    *counter += 1;
+}
+
+int main() {
+    owned int *counter = new int;
+    *counter = 41;
+    increment(&*counter);
+    {
+        borrow int *view = &*counter;
+        print(*view);
+    }
+    return 0;
+}
+```
+
+Razum releases a live owner when its scope ends, including on `return`, `break`, and `continue`. Replacing a live owner releases its old allocation after evaluating the replacement. A moved value has no allocation left to release. Failure to allocate an owned value stops the program before dereferencing it. Managed pointers address one plain value, such as a number or a record without reference fields.
+
+A `borrow T *` can read its value. A `borrow_mut T *` can read and write it and requires exclusive access. Borrow a live local with `&value` or borrow an owner's value with `&*owner`. A named borrow lasts until its block ends. A borrow made for an argument lasts through the call. Borrowers cannot be returned, reassigned, or stored in fields, arrays or globals. Moving or replacing an owner while a borrow is active is an error.
+
+### Checked functions and unsafe blocks
+
+A function that uses managed values gets checked memory rules. Write `checked int compute(...)` to use these rules even in a function with only scalar arguments. Calls with unchecked interfaces, foreign or indirect calls, raw pointer operations, mutable globals and inline assembly require an `unsafe { ... }` block in checked functions.
+
+Put `checked;` at the start of a source file to check all of its function definitions. Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
+
+```rz
+checked int interop_example() {
+    unsafe {
+        int *raw = new int;
+        if (raw == null) {
+            return 0;
+        }
+        *raw = 5;
+        int value = *raw;
+        free(raw);
+        return value;
+    }
+}
+```
+
+Inside an unsafe block the author is responsible for raw pointer validity, bounds and lifetimes. Checked ownership and borrow rules still apply to managed bindings. Legacy functions can keep using raw pointers during migration.
+
 ## Conversions
 
 ### Automatic (widening)
@@ -214,11 +312,11 @@ So `byte + byte` is `int`, `"a" + 1` is `int` (98), and `float * int` is `float`
 ### Notes
 
 - `<<` shifts left; `>>` shifts right, keeping the sign for signed types (`-64 >> 2` is -16) and filling with zeros for unsigned ones. The shift count is taken modulo 32 for types up to `int`/`uint` and modulo 64 for `long`/`ulong`, as in C#: `1 << 33` on an `int` is 2.
-- Integer `/` truncates toward zero and `%` takes the sign of the left side, as in C: `-7 / 2` is -3, `-7 % 3` is -1. Integer division by zero stops the program with Windows exception 0xC0000094.
+- Integer `/` truncates toward zero and `%` takes the sign of the left side, as in C: `-7 / 2` is -3, `-7 % 3` is -1. Nonconstant integer division by zero traps on x86-64. Windows reports exception `0xC0000094` and Linux raises `SIGFPE`.
 - `float` expressions are computed in double precision and rounded to `float` when stored, passed, returned or cast. This is like C on x86-64 with `FLT_EVAL_METHOD` 1.
 - Comparisons involving NaN are false, except `!=`, which is true.
 - Conditions (`if`, `while`, `for`, `&&`, `||`, `!`) take a `bool` or any integer; an integer is true when it is not 0. For a floating value, compare explicitly: `if (x != 0.0)`.
-- Strings have no operators: no `+`, `==` or indexing (see [strings](#strings)).
+- Strings support read-only byte indexing. Use the [text library](libraries.md#text) to join or compare strings.
 
 ## Statements
 
@@ -375,7 +473,7 @@ print(copy);
 write_string("no newline");
 ```
 
-You can store strings in variables, pass them to and return them from functions, print them, and read single characters with `s[i]`, which gives a `char`; the text of a string cannot be changed through it. The `text` library ([libraries.md](libraries.md#text)) has `length`, `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. To build new text, use a `char` array:
+You can store strings in variables, pass them to and return them from functions, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it. The `text` library ([libraries.md](libraries.md#text)) has `length`, `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. To build new text, use a `char` array:
 
 ```c
 import text;
@@ -412,9 +510,9 @@ print(name);                        // a char array prints as text
 | Rule | Details |
 |---|---|
 | Size | A whole number from 1 up, written as a literal or a [constant](#constants-and-enums) expression (`char name[NAME_LENGTH + 1]`); it can be left out only when a `{ }` list or text gives it |
-| Index | Any integer expression, starting at 0. A literal index outside the array is a compile error; a computed one is not checked when the program runs |
+| Index | Any integer expression, starting at 0. The compiler rejects a provably invalid fixed-array index. Other array accesses check that the index is nonnegative and less than the length before using it |
 | `.length` | The number of elements, an `int` |
-| `.first`, `.last` | The first and the last element, as a place you can read and assign: `values.last = 0;` is `values[values.length - 1] = 0;`. Written on a variable or a field (`values.last`, `p.items.first`). An empty array has neither; this is not checked when the program runs |
+| `.first`, `.last` | The first and last element of a variable or field. Both can be read and assigned. Both trap if an array parameter has zero elements |
 | Methods (`import array;`) | On arrays of numbers and `char`s: `values.sort()`, `values.sort_descending()`, `values.reverse()`, `values.fill(x)`, `values.contains(x)`, `values.index_of(x)` (`-1` if missing), `values.min()`, `values.max()`, `values.sum()`. See [libraries.md](libraries.md#array) |
 | Starting values | Every element starts at its type's default, then the `{ }` list fills elements in order. A list may hold fewer values, never more |
 | Element types | Any type, including structs and other arrays |
@@ -422,6 +520,8 @@ print(name);                        // a char array prints as text
 | As a parameter | Write it without a size: `long sum(int values[])`. Any `int` array can be passed; the function sees the caller's elements and its `.length` |
 | As text | A `char` array can be passed where a `string` is expected and printed with `print`; text stops at the first `'\0'` |
 | Not possible | Comparing arrays with `==`, returning an array, arrays that grow |
+
+The same bounds rule applies when reading, writing or forming an address such as `&values[i]`. An invalid runtime index traps with `SIGILL` on Linux or exception `0xC000001D` on Windows. Array parameters passed from foreign code must point to valid storage for the supplied length. Razum rejects lengths outside the range from 0 to 2,147,483,647 at those entry points. Raw pointers and null-terminated strings have no length in their representation and their indexing stays unchecked. [Pointers](#pointers)
 
 ```c
 long sum(int values[]) {
@@ -629,15 +729,15 @@ int main() {
 | `p.field`, `p->field` | a field of the struct `p` points to |
 | `null` | no address; fits every pointer type |
 | `new T` | a zeroed `T` on the heap; its address, or `null` if memory ran out |
-| `new T[n]` | `n` zeroed `T`s in a row; `n` may be any integer expression |
-| `free(p)` | gives memory from `new` back; `free(null)` does nothing |
+| `new T[n]` | Allocate `n` zeroed `T`s. Negative counts, sizes too large to represent and allocation failure return `null`. |
+| `free(p)` | Release a heap allocation returned by `new`. `free(null)` does nothing. |
 | `sizeof(T)` | the size of a type in bytes, as an `int`: `sizeof(Point)`, `sizeof(long[10])` |
 | `p == q`, `p != null`, `if (p)` | compare pointers to the same type; a pointer is true when it is not `null` |
 | `(T *)value`, `(ulong)p` | casts between pointer types, and between pointers and integers |
 
 Conversions: an array converts automatically to a pointer to its first element (`int *first = numbers;`), as in C; a `string` converts to and from `char *`. Pointers to different types never convert automatically.
 
-There is no pointer arithmetic beyond indexing (`&p[i]` gives the address `i` elements further), no garbage collector (every `new` needs a `free`, or the memory stays in use until the program ends), and no checks when the program runs: using a pointer after `free`, or `null`, stops the program with an access violation.
+Use `&p[i]` to obtain the address `i` elements from `p`. Release each heap allocation once. The compiler rejects `free` when it can prove the pointer refers to stack or static storage. Razum does not check pointer lifetimes or bounds at runtime. Dereferencing a null, out-of-bounds, or freed pointer can crash or read or corrupt unrelated storage. See [storage and lifetime](#storage-and-lifetime).
 
 ## Function values and callbacks
 

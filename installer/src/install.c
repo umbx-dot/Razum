@@ -63,14 +63,13 @@ void install(bool include_vscode) {
     if (!ask(message)) {
         return;
     }
+    create_directory(paths.programs);
     create_directory(paths.root);
     create_directory(paths.bin);
     create_directory(paths.cmake);
     extract(RESOURCE_RZC, paths.bin, L"rzc.exe");
     extract(RESOURCE_RZ, paths.bin, L"rz.exe");
     extract(RESOURCE_TOML_LICENSE, paths.root, L"tomlc17-LICENSE.txt");
-    extract(RESOURCE_NASM, paths.bin, L"nasm.exe");
-    extract(RESOURCE_NASM_LICENSE, paths.bin, L"nasm-LICENSE.txt");
     extract(RESOURCE_FILE_ICON, paths.root, L"rz.ico");
     extract(RESOURCE_ICON_LICENSE, paths.root, L"rz-icon-LICENSE.txt");
     extract(RESOURCE_RAZUM_LICENSE, paths.root, L"LICENSE.txt");

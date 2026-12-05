@@ -1,0 +1,29 @@
+import gui.state;
+import gui.wire;
+import linux;
+import time;
+
+int gui_wl_poll(int delay) {
+    if (gui_desktop.wl_paste_fd_plus_one == 0) {
+        return gui_poll_event(delay);
+    }
+    int poll[4] = {(int)gui_desktop.socket, 1, gui_desktop.wl_paste_fd_plus_one - 1, 1};
+    long remaining = gui_desktop.wl_paste_until - time_monotonic_ns();
+    int limit = remaining <= 0 ? 0 : (int)((remaining + 999999) / 1000000);
+    int timeout = delay < 0 || limit < delay ? limit : delay;
+    long status = system_call(SYS_POLL, (long)&poll[0], 2, timeout, 0);
+    if (status < 0 && status != EINTR) {
+        gui.quit = true;
+        return -1;
+    }
+    bool expired = time_monotonic_ns() >= gui_desktop.wl_paste_until;
+    bool pasted = (expired || (poll[3] >> 16) != 0) && gui_wl_read_paste(expired);
+    if (((poll[1] >> 16) & 1) != 0) {
+        return pasted ? 3 : 1;
+    }
+    if ((poll[1] >> 16) != 0) {
+        gui.quit = true;
+        return -1;
+    }
+    return pasted ? 2 : 0;
+}

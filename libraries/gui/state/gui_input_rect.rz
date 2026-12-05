@@ -1,0 +1,8 @@
+struct GuiInputRect {
+    int x;
+    int y;
+    int width;
+    int height;
+}
+
+const int GUI_INPUT_RECT_COUNT = 16;

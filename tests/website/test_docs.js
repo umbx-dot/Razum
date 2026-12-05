@@ -4,24 +4,46 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
-const texts = {
-    language: fs.readFileSync(path.join(root, "docs", "language.md"), "utf8"),
-    libraries: fs.readFileSync(path.join(root, "docs", "libraries.md"), "utf8"),
-    projects: fs.readFileSync(path.join(root, "docs", "projects.md"), "utf8"),
-    discord: fs.readFileSync(path.join(root, "docs", "discord.md"), "utf8"),
+const files = {
+    install: "install.md",
+    language: "language.md",
+    libraries: "libraries.md",
+    cli: "command-line.md",
+    projects: "projects.md",
+    cmake: "cmake.md",
+    platforms: "platforms.md",
+    optimizer: "optimizer.md",
+    codegen: "codegen.md",
+    discord: "discord.md",
 };
+const texts = Object.fromEntries(Object.entries(files).map(([id, file]) =>
+    [id, fs.readFileSync(path.join(root, "docs", file), "utf8")]));
+const byPath = Object.fromEntries(Object.entries(files).map(([id, file]) => [`docs/${file}`, texts[id]]));
 
-globalThis.fetch = async (url) => {
-    const name = String(url).replace(/^docs\//, "").replace(/\.md$/, "");
-    return { ok: name in texts, status: name in texts ? 200 : 404, text: async () => texts[name] };
-};
+globalThis.fetch = async (url) => ({
+    ok: url in byPath,
+    status: url in byPath ? 200 : 404,
+    text: async () => byPath[url],
+});
 globalThis.document = { getElementById: () => null, title: "" };
 globalThis.window = { scrollTo() {} };
 globalThis.requestAnimationFrame = (fn) => fn();
 globalThis.location = { replace() {} };
 
 const { renderDocs } = await import(pathToFileURL(path.join(root, "website", "public", "js", "docs.js")).href);
-const { slugify } = await import(pathToFileURL(path.join(root, "website", "public", "js", "markdown.js")).href);
+const { renderMarkdown, slugify, tableApi } = await import(pathToFileURL(path.join(root, "website", "public", "js", "markdown.js")).href);
+const { parseLessons } = await import(pathToFileURL(path.join(root, "website", "public", "js", "lessons.js")).href);
+const lessonText = fs.readFileSync(path.join(root, "website", "public", "lessons.txt"), "utf8");
+const lessons = parseLessons(lessonText);
+for (const lesson of lessons.filter((lesson) => lesson.task)) {
+    assert.ok(lesson.hints.length && lesson.tests.length, `${lesson.id} has a hint and a checked exercise`);
+}
+const decisions = lessons.find((lesson) => lesson.id === "decisions");
+assert.equal(decisions.hints.length, 2);
+assert.match(decisions.hints[0], /negative/);
+assert.match(decisions.hints[1], /else if/);
+const decisionHtml = renderMarkdown(decisions.body).replace(/<\/?span[^>]*>/g, "");
+assert.match(decisionHtml, /<tr><td><code>x &amp;&amp; y<\/code>, <code>x \|\| y<\/code>, <code>!x<\/code><\/td><td>and, or, not<\/td><\/tr>/);
 
 function container() {
     const nodes = {
@@ -55,7 +77,7 @@ async function render(source, section, anchor) {
     return view;
 }
 
-function topics(text) {
+function topics(text, withApi) {
     const sections = [];
     let fence = false;
     for (const line of text.split("\n")) {
@@ -66,6 +88,10 @@ function topics(text) {
             sections.push({ title, slug: slugify(title), anchors: [slugify(title)] });
         } else if (!fence && line.startsWith("### ") && sections.length > 0) {
             sections[sections.length - 1].anchors.push(slugify(line.slice(4).trim()));
+        } else if (!fence && withApi && sections.length > 0) {
+            for (const name of tableApi(line)?.names ?? []) {
+                sections[sections.length - 1].anchors.push(`api-${name.toLowerCase()}`);
+            }
         }
     }
     return sections;
@@ -73,23 +99,33 @@ function topics(text) {
 
 const index = {};
 for (const [id, text] of Object.entries(texts)) {
-    index[id] = topics(text);
+    index[id] = topics(text, id === "libraries");
 }
 assert.ok(index.language.length >= 23, "language sections");
 const libraryFolders = fs.readdirSync(path.join(root, "libraries"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
+const libraryLesson = lessons.find((lesson) => lesson.id === "standard-library");
+for (const name of libraryFolders) {
+    assert.ok(libraryLesson.body.includes(`(#/docs/libraries/${name})`), `${name} has a Learn guide link`);
+}
 for (const name of libraryFolders) {
     assert.ok(index.libraries.some((item) => item.slug === name), `missing library page: ${name}`);
 }
 
 function valid(href, current) {
+    if (href === "#/docs") {
+        return true;
+    }
     if (!href.startsWith("#/docs")) {
         return true;
     }
     const [route, anchor] = href.slice(2).split("#");
     const [, sourceId, sectionSlug] = route.split("/");
     const source = sourceId || current;
+    if (source === "api") {
+        return !sectionSlug && (!anchor || /^index-[a-z]$/.test(anchor));
+    }
     const sections = index[source];
     if (!sections) {
         return false;
@@ -101,7 +137,7 @@ function valid(href, current) {
     return Boolean(section) && (!anchor || section.anchors.includes(anchor));
 }
 
-const pages = [[undefined, undefined]];
+const pages = [[undefined, undefined], ["api", undefined]];
 for (const sourceId of Object.keys(texts)) {
     pages.push([sourceId, undefined]);
     for (const section of index[sourceId]) {
@@ -112,7 +148,7 @@ let checked = 0;
 for (const [sourceId, sectionSlug] of pages) {
     const page = await render(sourceId, sectionSlug);
     assert.ok(page.innerHTML.includes("docs-side"), "sidebar");
-    assert.ok(page.innerHTML.includes("lesson-body") || page.innerHTML.includes("docs-grid"), "content");
+    assert.ok(page.innerHTML.includes("lesson-body") || page.innerHTML.includes("docs-directory"), "content");
     assert.ok(!page.innerHTML.includes(">undefined<"), "undefined text");
     const ids = Array.from(page.innerHTML.matchAll(/\bid="([^"]+)"/g), (match) => match[1]);
     assert.equal(ids.length, new Set(ids).size, `duplicate id on ${sourceId}/${sectionSlug}`);
@@ -148,8 +184,10 @@ for (const [query, section, anchor] of [
     ["http_listen()", "http", "api-http_listen"],
     ["http_https_get()", "http", "api-http_https_get"],
     ["net_tcp_connect_for", "net", "api-net_tcp_connect_for"],
-    ["write_long", "stdio", "api-write_bool"],
-    ["WSACleanup", "winsock", "api-wsastartup"],
+    ["write_long", "stdio", "api-write_long"],
+    ["sqrt", "math", "api-sqrt"],
+    ["ulong_to_text", "text", "api-ulong_to_text"],
+    ["WSACleanup", "winsock", "api-wsacleanup"],
     ["environment_value", "linux", "api-environment_value"],
 ]) {
     crypt.nodes.input.value = query;
@@ -157,7 +195,21 @@ for (const [query, section, anchor] of [
     const first = crypt.nodes.list.innerHTML.match(/href="([^"]+)"/)?.[1];
     assert.equal(first, `#/docs/libraries/${section}#${anchor}`, `first result for ${query}`);
     const result = await render("libraries", section, anchor);
-    assert.ok(result.innerHTML.includes(`<tr id="${anchor}">`), `missing function row for ${query}`);
+    assert.ok(result.innerHTML.includes(`id="${anchor}"`), `missing function row for ${query}`);
 }
+
+const api = await render("api");
+assert.match(api.innerHTML, /href="#\/docs\/libraries\/stdio#api-write_long"/);
+assert.match(api.innerHTML, /id="index-w"/);
+const install = await render("install", "linux");
+assert.match(install.innerHTML, /glibc 2\.34/);
+const cli = await render("cli", "environment-variables");
+assert.match(cli.innerHTML, /RZ_CACHE/);
+assert.doesNotMatch(cli.innerHTML, /RZ_NASM/);
+const optimization = await render("optimizer", "benchmarks");
+assert.match(optimization.innerHTML, /<pre class="code-block"><code>python benchmarks/);
+assert.match(modules.innerHTML, /href="#\/docs\/projects"/);
+const interop = await render("projects", "c-and-c-builds");
+assert.match(interop.innerHTML, /href="#\/docs\/cmake"/);
 
 console.log(`website docs: ${pages.length} pages, ${libraryFolders.length} libraries, ${checked} links, search ok`);

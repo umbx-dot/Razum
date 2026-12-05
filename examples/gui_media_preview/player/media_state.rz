@@ -1,0 +1,19 @@
+import process;
+
+const int MEDIA_WIDTH = 320;
+const int MEDIA_HEIGHT = 180;
+const int MEDIA_PIXELS = MEDIA_WIDTH * MEDIA_HEIGHT;
+const int MEDIA_FRAME_BYTES = MEDIA_PIXELS * 4;
+
+struct MediaPlayer {
+    ProcessStream stream;
+    char command[8192];
+    bool video;
+    bool running;
+    bool has_frame;
+    int showing;
+    int filled;
+    int frames;
+    uint pixels[2][MEDIA_PIXELS];
+    string status;
+}

@@ -1,0 +1,42 @@
+import gui.state;
+import gui.input;
+import windows;
+
+void gui_clipboard_paste() {
+    if (gui.window == 0 || OpenClipboard(gui.window) == 0) {
+        return;
+    }
+    long storage = GetClipboardData(13);
+    if (storage == 0) {
+        CloseClipboard();
+        return;
+    }
+    ushort *data = (ushort *)GlobalLock(storage);
+    if (data != null) {
+        ulong limit = GlobalSize(storage) / 2;
+        int capacity = (int)gui.paste_buffer.length - 1;
+        int count = 0;
+        int bytes = 0;
+        while ((ulong)count < limit && data[count] != 0 && bytes < capacity) {
+            int value = data[count];
+            int units = 1;
+            int width = value < 128 ? 1 : value < 2048 ? 2 : 3;
+            if (value >= 0xD800 && value <= 0xDBFF && (ulong)(count + 1) < limit &&
+                data[count + 1] >= 0xDC00 && data[count + 1] <= 0xDFFF) {
+                units = 2;
+                width = 4;
+            }
+            if (width > capacity - bytes) {
+                break;
+            }
+            count += units;
+            bytes += width;
+        }
+        if (count > 0) {
+            gui.paste_length = WideCharToMultiByte(CP_UTF8, 0, data, count, &gui.paste_buffer[0], capacity, 0, 0);
+            gui_paste_ready();
+        }
+        GlobalUnlock(storage);
+    }
+    CloseClipboard();
+}

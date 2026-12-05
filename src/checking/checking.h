@@ -40,7 +40,9 @@ void check_initial_value(Checker *checker, Shape *shape, Expression *initial, co
 void check_copy_source(Checker *checker, const Shape *target, Expression *value, const char *name);
 void check_signatures(const Program *program, bool requires_main);
 void check_function(Checker *checker, Function *function);
+void check_reference_lifetimes(const Program *program);
 void check_statement(Checker *checker, Statement *statement);
+void infer_local_declaration(Checker *checker, Statement *statement);
 void check_statement_safely(Checker *checker, Statement *statement);
 void check_store(Checker *checker, const Shape *target, Expression *value, const char *name);
 bool is_one_character_text(const Expression *value);
@@ -81,6 +83,7 @@ void declare_globals(Program *program);
 void separate_prototypes(Program *program);
 void check_prototypes(const Program *program);
 Expression *fold_constant(const Expression *expression);
+const Expression *try_fold_integer(const Expression *expression);
 const Expression *constant_value(Checker *checker, const Shape *shape, Expression *initial, const char *name);
 void resolve_global_constant(Program *program, GlobalVariable *variable);
 void resolve_count(Checker *checker, Shape *shape);

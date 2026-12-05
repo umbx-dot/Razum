@@ -1,0 +1,34 @@
+import gui.state;
+import gui.typography;
+import text;
+
+void gui_text_click(char text[], int id, double position_x) {
+    bool focused = gui.focus == id;
+    double dx = gui.mouse_x - gui.text_click_x;
+    double dy = gui.mouse_y - gui.text_click_y;
+    bool close = focused && !gui.shift_key && gui.time - gui.text_click_time <= 0.4 && dx * dx + dy * dy <= 25;
+    gui.text_click_count = close && gui.text_click_count < 3 ? gui.text_click_count + 1 : 1;
+    gui.text_click_time = gui.time;
+    gui.text_click_x = gui.mouse_x;
+    gui.text_click_y = gui.mouse_y;
+    gui.focus = id;
+    gui.active = id;
+    gui.focus_claimed = true;
+    gui.caret = gui_caret_at(text, position_x);
+    gui.caret_since = gui.time;
+    if (gui.text_click_count >= 2) {
+        int position = gui.caret;
+        if (position > 0 && position_x < gui_prefix_width(text, position)) {
+            position = gui_step(text, position, -1);
+        }
+        gui_word_bounds(text, position, &gui.text_word_left, &gui.text_word_right);
+        if (gui.text_click_count == 3) {
+            gui.text_word_left = 0;
+            gui.text_word_right = (int)length(text);
+        }
+        gui.selection_anchor = gui.text_word_left;
+        gui.caret = gui.text_word_right;
+    } else if (!focused || !gui.shift_key) {
+        gui.selection_anchor = gui.caret;
+    }
+}

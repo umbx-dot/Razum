@@ -1,6 +1,10 @@
 import gui.state;
+import gui.font;
 
 double gui_text_layout(int font, int start, int length, double max_width, int x, int y, uint color, bool draw) {
+    if (gui_font_cache != null) {
+        return gui_loaded_text_layout(font, start, length, max_width, x, y, color, draw);
+    }
     int advance = font == GUI_HEADING ? 17 : 9;
     int line_height = (int)gui.line_heights[font];
     int columns = max_width > 0 ? (int)max_width / advance : 65536;

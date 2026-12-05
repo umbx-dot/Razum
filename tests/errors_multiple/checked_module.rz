@@ -1,0 +1,6 @@
+checked;
+
+int main() {
+    int *raw = new int;
+    return 0;
+}

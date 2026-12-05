@@ -18,9 +18,12 @@ Builds rzc into ./build (or $RZ_BUILD) with CMake.
   --install [PREFIX]   install rzc and rz in PREFIX/bin; PREFIX defaults to ~/.local
   -h, --help           show this text
 
-Needs a C17 compiler (gcc or clang), CMake 3.20+, NASM, and Ninja or make.
-  Debian, Ubuntu, Raspberry Pi OS:  sudo apt install build-essential cmake ninja-build nasm
-  Fedora:                           sudo dnf install gcc cmake ninja-build nasm
+Needs a C17 compiler (gcc or clang), CMake 3.20+, and Ninja or make.
+Set RZ_SEED to an existing rzc that can emit encoder objects itself.
+Set RZ_SEED_SHA256 to verify a pinned seed. A fresh x86-64 build uses the
+checked-in encoder snapshot. Tests comparing with the legacy path use NASM.
+  Debian, Ubuntu, Raspberry Pi OS:  sudo apt install build-essential cmake ninja-build
+  Fedora:                           sudo dnf install gcc cmake ninja-build
 TEXT
 }
 
@@ -42,25 +45,65 @@ while [ $# -gt 0 ]; do
 done
 
 missing=""
-for tool in cmake nasm; do
-    command -v "$tool" > /dev/null || missing="$missing $tool"
-done
+command -v cmake > /dev/null || missing="$missing cmake"
 command -v cc > /dev/null || command -v gcc > /dev/null || command -v clang > /dev/null || missing="$missing cc"
 if [ -n "$missing" ]; then
     echo "build.sh: missing:$missing" >&2
     usage >&2
     exit 1
 fi
-case "$(uname -m)" in
-    x86_64 | amd64) ;;
-    *) echo "build.sh: rzc itself builds here, but razum programs are x86-64 code and will not run on $(uname -m) yet" >&2 ;;
-esac
-
+mkdir -p "$build"
+build="$(cd "$build" && pwd)"
 generator=()
 if [ ! -f "$build/CMakeCache.txt" ] && command -v ninja > /dev/null; then
     generator=(-G Ninja)
 fi
-cmake -S "$root" -B "$build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release
+
+encoder=()
+case "$(uname -m)" in
+    x86_64 | amd64)
+        seed="${RZ_SEED:-}"
+        if [ -n "${RZ_SEED_SHA256:-}" ] && [ -z "$seed" ]; then
+            echo "build.sh: RZ_SEED_SHA256 requires RZ_SEED" >&2
+            exit 1
+        fi
+        if [ -z "$seed" ] && [ -f "$build/CMakeCache.txt" ]; then
+            while IFS= read -r entry; do
+                case "$entry" in
+                    RAZUM_ENCODER_BOOTSTRAP:*=*) seed="${entry#*=}"; break ;;
+                esac
+            done < "$build/CMakeCache.txt"
+        fi
+        if [ -n "${RZ_SEED:-}" ] && [ ! -x "$seed" ]; then
+            echo "build.sh: RZ_SEED is not executable: $seed" >&2
+            exit 1
+        fi
+        recovery="$build/.bootstrap"
+        if [ ! -x "$seed" ] || [ "$seed" = "$recovery/rzc" ]; then
+            recovery_generator=()
+            if [ ! -f "$recovery/CMakeCache.txt" ] && command -v ninja > /dev/null; then
+                recovery_generator=(-G Ninja)
+            fi
+            cmake -S "$root" -B "$recovery" "${recovery_generator[@]}" -DCMAKE_BUILD_TYPE=Release \
+                -DRAZUM_ENCODER_BOOTSTRAP= -DRAZUM_ENCODER_BOOTSTRAP_SHA256=
+            cmake --build "$recovery" --target rzc
+            seed="$recovery/rzc"
+        else
+            seed="$(cd "$(dirname "$seed")" && pwd)/${seed##*/}"
+        fi
+        if [ "$seed" -ef "$build/rzc" ]; then
+            mkdir -p "$build/.bootstrap"
+            cp "$seed" "$build/.bootstrap/seed-rzc"
+            seed="$build/.bootstrap/seed-rzc"
+        fi
+        encoder=(-DRAZUM_ENCODER_BOOTSTRAP="$seed")
+        if [ -n "${RZ_SEED_SHA256:-}" ]; then
+            encoder+=(-DRAZUM_ENCODER_BOOTSTRAP_SHA256="$RZ_SEED_SHA256")
+        fi
+        ;;
+    *) echo "build.sh: rzc itself builds here, but the built-in encoder requires x86-64" >&2 ;;
+esac
+cmake -S "$root" -B "$build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release "${encoder[@]}"
 cmake --build "$build"
 echo "built $build/rzc"
 

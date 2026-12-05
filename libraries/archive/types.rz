@@ -1,0 +1,34 @@
+const int ARCHIVE_OK = 0;
+const int ARCHIVE_INVALID = -1;
+const int ARCHIVE_IO = -2;
+const int ARCHIVE_FORMAT = -3;
+const int ARCHIVE_LIMIT = -4;
+const int ARCHIVE_MISSING = -5;
+const int ARCHIVE_EXISTS = -6;
+const int ARCHIVE_BACKEND = -7;
+const int ARCHIVE_UNSUPPORTED = -8;
+
+const int ARCHIVE_ZIP = 1;
+const int ARCHIVE_TAR = 2;
+const int ARCHIVE_TAR_GZIP = 3;
+const int ARCHIVE_7Z = 4;
+const int ARCHIVE_GZIP = 5;
+
+const int ARCHIVE_FILE = 1;
+const int ARCHIVE_DIRECTORY = 2;
+const int ARCHIVE_OTHER = 3;
+
+const long ARCHIVE_REQUEST_SIZE = 65537;
+const int ARCHIVE_MAX_FILES = 1024;
+const int ARCHIVE_RECORD_SIZE = 13;
+
+struct ArchiveFile {
+    string source;
+    string name;
+}
+
+struct ArchiveEntry {
+    long size;
+    int kind;
+    char name[1024];
+}

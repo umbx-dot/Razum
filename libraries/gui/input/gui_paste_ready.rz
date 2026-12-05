@@ -1,0 +1,8 @@
+import gui.state;
+
+void gui_paste_ready() {
+    if (gui.paste_length > 0 && gui.paste_focus == gui.focus) {
+        gui.paste_buffer[gui.paste_length] = "\0";
+        gui_push_event(-GUI_EDIT_PASTE_READY);
+    }
+}

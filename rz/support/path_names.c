@@ -83,10 +83,14 @@ const char *rz_manifest_path(const char *given) {
     }
 }
 
-const char *rz_platform(void) {
-    return RZ_HOST == 1 ? "windows-x64" : "linux-x64";
+const char *rz_platform(int platform) {
+    return platform == RZ_WINDOWS ? "windows-x64" : "linux-x64";
 }
 
-const char *rz_exe_suffix(void) {
-    return RZ_HOST == 1 ? ".exe" : "";
+const char *rz_platform_name(int platform) {
+    return platform == RZ_WINDOWS ? "windows" : "linux";
+}
+
+const char *rz_exe_suffix(int platform) {
+    return platform == RZ_WINDOWS ? ".exe" : "";
 }

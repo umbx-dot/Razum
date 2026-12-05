@@ -46,6 +46,12 @@ static void emit_store(FunctionContext *context, const Symbol *symbol, Expressio
         emit_store_floating(context, symbol);
         return;
     }
+    if (symbol->compact_integer && symbol->register_name == NULL) {
+        Expression target = {.kind = EXPRESSION_NAME, .type = symbol->type, .shape = symbol->shape};
+        target.name.symbol = (Symbol *)symbol;
+        emit_place_store(context, &target, value);
+        return;
+    }
     Operand target = memory_operand(symbol);
     Operand operand = {0};
     if (int_operand(value, &operand) && is_immediate(&operand)) {
@@ -153,6 +159,17 @@ void emit_assignment(FunctionContext *context, Statement *statement) {
     }
     Expression *target = statement->assignment.target;
     Operator operator = statement->assignment.operator;
+    if (statement->replaces_owner) {
+        const Symbol *symbol = target->name.symbol;
+        emit_int(context, statement->assignment.value);
+        Operand saved = acquire_temp(context);
+        emit(context, "mov %s, rax", saved.text);
+        emit_release_owner(context, symbol);
+        emit(context, "mov rax, %s", saved.text);
+        emit(context, "mov %s, rax", memory_operand(symbol).text);
+        release_temp(context);
+        return;
+    }
     if (is_aggregate(target->type)) {
         emit_copy(context, target, statement->assignment.value);
         return;

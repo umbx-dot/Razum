@@ -36,6 +36,21 @@ static bool points_to(const Shape *pointer, ValueType element) {
 }
 
 bool can_store_shape(const Shape *target, const Expression *value) {
+    PointerMode wanted_mode = pointer_mode(target);
+    PointerMode value_mode = pointer_mode(value->shape);
+    if (wanted_mode != POINTER_RAW) {
+        if (value->type != TYPE_POINTER || value->shape == NULL || !same_shape(target->element, value->shape->element)) {
+            return false;
+        }
+        if (wanted_mode == POINTER_OWNED) {
+            return value_mode == POINTER_OWNED || (value->kind == EXPRESSION_NEW && value->allocation.count == NULL);
+        }
+        return value->kind == EXPRESSION_ADDRESS || value_mode == wanted_mode ||
+               (wanted_mode == POINTER_SHARED && value_mode == POINTER_EXCLUSIVE);
+    }
+    if (value_mode != POINTER_RAW) {
+        return false;
+    }
     if (target->enumeration != NULL) {
         return value->type == TYPE_INT && value->shape != NULL && value->shape->enumeration == target->enumeration;
     }

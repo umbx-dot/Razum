@@ -1,6 +1,6 @@
 # Platforms
 
-razum runs on **Windows** and **Linux**, both x86-64, from the same source tree. `rzc` makes programs for the system it was built on: `rzc` built on Windows writes Windows `.exe` files, `rzc` built on Linux writes Linux executables. Nothing is switched at run time, and a Windows build contains no Linux code paths (and the other way round), so adding Linux changed no byte of any Windows program: the generated `.exe` files of every test, example and benchmark, with and without `-O`, were compared byte for byte before and after.
+Razum targets Windows and Linux on x86-64. The compiler selects the output format for its host at build time. Use the Windows compiler for PE executables and DLLs and the Linux compiler for ELF executables and shared objects. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -12,6 +12,7 @@ razum runs on **Windows** and **Linux**, both x86-64, from the same source tree.
 | `stdio`, `text`, `math`, `array`, `json`, `time` | yes | yes |
 | `program` (`main(string args[])`, `new`, `free`) | yes | yes |
 | `filesystem` | yes | yes (see the differences in [libraries.md](libraries.md#filesystem)) |
+| `archive` | yes, with supported system `archiveint.dll` | yes, with system `libarchive.so.13` ([format and runtime details](libraries.md#archive)) |
 | `threads` | yes | yes: `clone` and futexes (see [libraries.md](libraries.md#threads)) |
 | `process` | yes | yes: the command line is split with the Windows rules and the program started directly, as on Windows (see [libraries.md](libraries.md#process)) |
 | `net` | IPv4 and IPv6 TCP, UDP, DNS, ICMP and native raw IP, plus IPv4 neighbor lookup | Same transport API, with Linux raw Ethernet and ARP frames through `AF_PACKET` (see [libraries.md](libraries.md#net)) |
@@ -24,12 +25,12 @@ razum runs on **Windows** and **Linux**, both x86-64, from the same source tree.
 | `--object` | x64 COFF `.obj` and C ABI header | x64 ELF `.o` and C ABI header |
 | `--shared` | DLL, C ABI header and `.def` | `.so` and C ABI header. Requires `cc` or `RZ_CC`. |
 | `rz build` | Manifest targets, profiles and locked source packages | Same driver for Linux targets |
-| Installer | `razum-setup.exe` installs `rzc` and `rz` | `razum-setup.sh` installs `rzc` and `rz`, NASM if needed, the CMake package and the VS Code extension |
-| Razum website server | yes | planned. The Windows site displays Linux results. |
+| Installer | `razum-setup.exe` installs `rzc` and `rz` | `razum-setup.sh` installs `rzc` and `rz`, the CMake package and the VS Code extension |
+| Razum website server | yes | yes: `./website/start.sh` builds and serves the site with the host `rzc` |
 
 Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 under WSL 2 (GCC 16.2, NASM 3.02, curl, OpenSSL, gawk). ARM64 Linux (for example a Raspberry Pi) can build `rzc`. Generated programs require x86-64. macOS is not supported.
 
-Unicode source, import directory, and output paths in Windows `rzc` require Windows 10 version 1903 or later. NASM receives ASCII temporary names from the output directory when the assembly or binary path contains non-ASCII characters.
+Unicode source, import directory, and output paths in Windows `rzc` require Windows 10 version 1903 or later.
 
 ## How the source is split
 
@@ -50,7 +51,7 @@ The `linux` library holds what Linux library code needs: `long system_call(long 
 
 ## The Linux runtime
 
-A Linux program is one static ELF file with no C library and no dynamic linker: an ELF header, two program headers (one loaded segment, readable, writable and executable like the Windows image's one section; and a non-executable stack), then the code and data. It talks to the kernel with `syscall` only:
+The regular standalone Linux executable uses static ELF without a C runtime or ELF interpreter. The assembly backend writes an ELF header, two program headers (one loaded segment, readable, writable and executable like the Windows image's one section; and a non-executable stack), then the code and data. It talks to the kernel with `syscall` only:
 
 | Need | System call |
 |---|---|

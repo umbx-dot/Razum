@@ -47,8 +47,10 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     symbol->column = column;
     if (scopes->function != NULL) {
         list_push(&scopes->function->declared, symbol);
+        scopes->function->has_managed_values |= pointer_mode(shape) != POINTER_RAW;
     }
     symbol->kind = kind;
+    symbol->scope_depth = scopes->depth;
     symbol->type = shape->kind;
     symbol->shape = shape;
     symbol->label = local_label(name, next_label_use(scopes, name));

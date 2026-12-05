@@ -27,7 +27,7 @@ static void broadcast_literal(FunctionContext *context, bool avx, double value, 
 
 static void broadcast_symbol(FunctionContext *context, bool avx, const Symbol *symbol, int target, const Operand *saved) {
     if (symbol->type == TYPE_INT) {
-        Operand source = memory_operand(symbol);
+        Operand source = sized_operand(symbol, is_memory_symbol(symbol) ? "dword" : "qword");
         if (avx) {
             emit(context, "vcvtsi2sd xmm%d, xmm%d, %s", target, target, source.text);
             emit(context, "vbroadcastsd ymm%d, xmm%d", target, target);

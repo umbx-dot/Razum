@@ -1,0 +1,27 @@
+import stdio;
+
+int *make_number(int value) {
+    int *number = new int;
+    if (number == null) {
+        return null;
+    }
+    *number = value;
+    return number;
+}
+
+int *make_other(int value) {
+    return make_number(value);
+}
+
+int *view_number(int *number) {
+    return number;
+}
+
+int main() {
+    int *first = make_other(13);
+    int *second = make_other(23);
+    free(first);
+    print(*view_number(second));
+    free(second);
+    return 0;
+}

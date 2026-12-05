@@ -1,0 +1,7 @@
+int x64_ret(byte code[], int at) {
+    if (at < 0 || at >= code.length) {
+        return -1;
+    }
+    code[at] = 0xc3;
+    return at + 1;
+}

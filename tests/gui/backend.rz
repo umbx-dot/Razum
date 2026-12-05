@@ -31,6 +31,45 @@ int main(string args[]) {
         return 5;
     }
     gui_close();
+    if (wanted == GUI_WAYLAND) {
+        GuiWindowOptions options = {0, GUI_TITLEBAR_NONE, 0};
+        if (!gui_open_ex("Razum GUI smoke", 360, 220, options) || gui_titlebar_height() != 0) {
+            return 8;
+        }
+        if (!gui_frame()) {
+            return 9;
+        }
+        gui_heading("Razum GUI smoke");
+        if (!gui_frame()) {
+            return 10;
+        }
+        gui_close();
+    }
+    if (wanted == GUI_X11) {
+        GuiWindowOptions options = {0, GUI_TITLEBAR_CLIENT, 0};
+        if (!gui_open_ex("Razum GUI smoke", 360, 220, options) || gui_titlebar_height() != GUI_TITLE_HEIGHT) {
+            return 11;
+        }
+        if (!gui_frame()) {
+            return 12;
+        }
+        gui_heading("Razum GUI smoke");
+        if (!gui_frame()) {
+            return 13;
+        }
+        gui_close();
+        if (!gui_open_overlay("Razum GUI overlay", 240, 160, 0, 0) || gui_titlebar_height() != 0) {
+            return 14;
+        }
+        if (!gui_frame()) {
+            return 15;
+        }
+        gui_heading("Razum GUI overlay");
+        if (!gui_frame()) {
+            return 16;
+        }
+        gui_close();
+    }
     print(args[1]);
     return 0;
 }

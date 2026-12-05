@@ -1,0 +1,15 @@
+import stdio;
+
+int main(string args[]) {
+    if (args.length != 3) return 12;
+    write_string("[");
+    write_string(args[1]);
+    write_string("] [");
+    write_string(args[2]);
+    print("]");
+    write_long(-9223372036854775807 - 1);
+    write_string(" ");
+    print_ulong(18446744073709551615);
+    write_string("Flushed at exit 🌐");
+    return 47;
+}

@@ -1,0 +1,9 @@
+extern "gdiplus" int GdipGetGenericFontFamilySansSerif(long *family);
+extern "gdiplus" int GdipNewPrivateFontCollection(long *collection);
+extern "gdiplus" int GdipDeletePrivateFontCollection(long *collection);
+extern "gdiplus" int GdipPrivateAddFontFile(long collection, ushort *path);
+extern "gdiplus" int GdipGetFontCollectionFamilyList(long collection, int count, long *families, int *found);
+extern "gdiplus" int GdipIsStyleAvailable(long family, int style, int *available);
+extern "gdiplus" int GdipGetFontHeight(long font, long graphics, float *height);
+
+long gui_private_fonts;

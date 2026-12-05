@@ -1,0 +1,39 @@
+import stdio;
+
+int releases_only_other_branch(bool release) {
+    int *value = new int;
+    *value = 7;
+    if (release) {
+        free(value);
+        return 2;
+    }
+    int result = *value;
+    free(value);
+    return result;
+}
+
+int reallocate() {
+    int *value = new int;
+    free(value);
+    value = new int;
+    *value = 5;
+    int result = *value;
+    free(value);
+    return result;
+}
+
+int loop_allocations() {
+    int result = 0;
+    for (int i = 1; i < 4; i++) {
+        int *value = new int;
+        *value = i;
+        result += *value;
+        free(value);
+    }
+    return result;
+}
+
+int main() {
+    print(releases_only_other_branch(false) + releases_only_other_branch(true) + reallocate() + loop_allocations());
+    return 0;
+}

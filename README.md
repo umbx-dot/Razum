@@ -1,95 +1,311 @@
-# Razum
+# razum
 
-Razum is a C-like language for x86-64 Windows and Linux. Its compiler, `rzc`, emits NASM assembly and builds native executables. The standard library is bundled with the compiler and is mostly written in Razum.
+razum is a small, C-like programming language whose compiler, `rzc`, turns `.rz` files into native x86-64 programs for Windows (`.exe`) or Linux (static ELF). The standard x86-64 build uses Rasm, Razum’s built-in encoder for executables, objects and shared libraries. Use `-S` to inspect the generated assembly. [Code generation](docs/codegen.md)
 
 ```c
 import stdio;
 
+long square(int value) {
+    return (long)value * value;
+}
+
 int main() {
-    print("Hello, world!");
+    for (int i = 1; i <= 3; i++) {
+        print(square(i));
+    }
+    char grade = "A";
+    bool passed = square(3) > 5;
+    if (passed) {
+        print(grade);
+    }
     return 0;
 }
 ```
 
-Save this as `hello.rz` and run `rzc hello.rz`. Run `.\hello.exe` on Windows or `./hello` on Linux.
-
-## Install
-
-Download the installer from [Releases](https://github.com/umbx-dot/Razum/releases).
-
-- **Windows x64.** Run `razum-setup.exe`. It installs `rzc`, `rz` and NASM for your user account.
-- **Linux x86-64.** Run `bash razum-setup.sh`. The release notes list the system requirements for the prebuilt compiler.
-
-Open a new terminal after installing. Both installers can also install the VS Code extension.
-
-## Build and test
-
-You need a C17 compiler, CMake 3.20 or later, and NASM. Use Ninja on Windows. Linux builds can also use Make.
-
-**Windows**
-
-Use a Developer PowerShell for MSVC or put MSYS2 UCRT64 GCC on your PATH.
-
 ```powershell
-.\build.ps1
-.\build\rzc.exe examples\hello.rz -o build\hello.exe
-.\build\hello.exe
+.\build\rzc.exe examples\hello.rz --run
 ```
 
-**Linux**
+The source branch includes Rasm and [checked memory with ownership and borrowing](docs/language.md#owned-values-and-borrows). The existing v0.2.0 installers predate these features. [Build the current tools](docs/install.md#build-from-source)
 
-```sh
-./build.sh
-./build/rzc examples/hello.rz -o build/hello
-./build/hello
-```
+A hello world is a 1,328-byte `.exe` on Windows and a 728-byte executable on Linux. `rzc` is written in C17. Its standard libraries are written in razum itself, with `asm { }` blocks where they need the machine directly, and are embedded into `rzc.exe`.
 
-Run `bash tests/run_all.sh` to test the compiler and libraries. See the [platform guide](docs/platforms.md) for test dependencies, supported targets, and platform differences.
+On Windows, `rzc --dll` can build a DLL with exported functions, shared data, and a `DllMain` lifecycle hook. It also generates a C and C++ header and an export definition for use by an import-library tool. [DLL guide](docs/language.md#making-a-dll)
 
-## What you can build
+The `net` library provides TCP and UDP sockets, name resolution, ICMP and raw IP on Windows and Linux. Linux also supports raw Ethernet frames. [Networking guide](docs/libraries.md#net)
 
-- Console programs with text, JSON, filesystem, time, math, and process APIs.
-- Concurrent programs with threads, channels, and atomics.
-- TCP and UDP clients and servers, verified HTTPS and WebSocket clients, and HTTP and HTTPS servers.
-- Desktop apps with the bundled GUI library.
-- Windows DLLs, Linux shared libraries and mixed native builds through [CMake](docs/cmake.md).
-
-Use `-O` for portable x86-64 optimization. Use `-march=znver3` when targeting Zen 3. See the [optimizer guide](docs/optimizer.md) for what each mode does.
-
-## Projects and packages
-
-Use `razum.toml` to declare build targets, profiles and source dependencies. `rz build` follows the manifest. `razum.lock` records the Git commit of each dependency.
-
-```sh
-rz add umbx-dot/razum-csv
-rz add umbx-dot/razum-discord
-rz update csv
-rz build --offline
-```
-
-Fetching packages requires Git. Add `@TAG` to pin a particular version. [Project guide](docs/projects.md) · [Discord bot guide](docs/discord.md)
+`http` supports verified HTTPS GET requests on Windows and Linux. For Linux source builds, install `libcurl4-openssl-dev` on Debian or Ubuntu, or `libcurl-devel` on Fedora, to enable the client. Linux client programs use the system `libcurl.so.4` and trust store. [HTTPS client guide](docs/libraries.md#https-client)
 
 ## Documentation
 
-- [Tutorial](docs/tutorial.md)
-- [Language reference](docs/language.md)
-- [Standard library reference](docs/libraries.md)
-- [Networking and secure WebSockets](docs/libraries.md#net)
-- [Compiler architecture](ARCHITECTURE.md) and [code generation](docs/codegen.md)
-- [Benchmark results and reproduction notes](KNOWLEDGE.md)
+| Document | Contents |
+|---|---|
+| [Install Razum](docs/install.md) | Release installers, checksums, verification and source builds |
+| [Command-line reference](docs/command-line.md) | Compiler options, project commands, environment variables and exit status |
+| [docs/projects.md](docs/projects.md) | `razum.toml`, `rz build`, locked Git packages, profiles and mixed-language builds |
+| [docs/tutorial.md](docs/tutorial.md) | Learn razum from zero: 20 lessons with examples, tasks and solutions, from the first program to a window with buttons |
+| [docs/language.md](docs/language.md) | The whole language with examples: types, literals, conversions, operators, `if`/`while`/`for`, functions, strings, modules, `asm { }` blocks, errors |
+| [docs/libraries.md](docs/libraries.md) | Every library function (`stdio`, `text`, `math`, `filesystem`, `windows`, `gui`), the assembly routines, and how to add a library |
+| [docs/gui.md](docs/gui.md) | The immediate-mode GUI model, window modes, client title bars, overlays and the renderer roadmap |
+| [docs/cmake.md](docs/cmake.md) | Mixed C/C++/razum projects with CMake: `find_package(Razum)`, `add_razum_library`, `add_razum_executable` |
+| [docs/platforms.md](docs/platforms.md) | Windows and Linux: what works where, how the source is split, the Linux runtime |
+| [docs/optimizer.md](docs/optimizer.md) | What `rzc -O` does and what it measures |
+| [docs/codegen.md](docs/codegen.md) | What each construct becomes in assembly, the stack frame, how library code is linked |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Every source file of the compiler and how the stages connect |
+| [KNOWLEDGE.md](KNOWLEDGE.md) | Measurements, gotchas and known limits |
 
-On Windows, run `.\website\start.ps1` to open the local site. It has searchable reference docs, a playground, benchmarks, and 26 lessons.
+## Build from source
 
-## Repository layout
+| | Linux (x86-64) | Windows 10/11 (x64) |
+|---|---|---|
+| Tools | A C17 compiler (GCC or Clang), CMake 3.20+, Ninja or Make | GCC from MSYS2 UCRT64 or MSVC, CMake 3.20+, Ninja |
+| Install them | `sudo apt install build-essential cmake ninja-build` (Debian, Ubuntu), `sudo dnf install gcc cmake ninja-build` (Fedora), `sudo pacman -S gcc cmake ninja` (Arch) | `pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja}` in MSYS2 |
+| Build | `./build.sh` | `.\build.ps1` |
+| Build and test | `./build.sh --test` | `.\build.ps1 -Test` |
+| Install | `./build.sh --installer`, then `./build/razum-setup.sh` (see below), or `./build.sh --install` for the command-line tools | `.\build.ps1 -Install` (the installer below) |
+| Then | `rzc examples/hello.rz --run` | `rzc examples\hello.rz --run` |
 
-- `src/` contains the compiler.
-- `rz/` contains the project and package commands.
-- `libraries/` contains the standard library and runtime.
-- `examples/`, `tests/`, and `benchmarks/` contain sample programs and checks.
-- `website/`, `editors/vscode/`, and `installer/` contain the site, editor extension, and installers.
+Both scripts build into `build/` or the directory in `RZ_BUILD`. On x86-64, a fresh checkout uses a checked-in, checksummed encoder object to build a seed under `.bootstrap`. The seed builds the current encoder from Razum source without NASM. Full test suites still use NASM for legacy comparisons and Git Bash on Windows. [Bootstrap details](docs/codegen.md#built-in-x86-64-backend)
 
-Razum is at an early preview stage. File reproducible bug reports in [Issues](https://github.com/umbx-dot/Razum/issues).
+`rzc` defaults to the host target. Pass `--target windows` or `--target linux` to cross-compile. [Platform support](docs/platforms.md) · [Cross-compilation](docs/codegen.md#cross-compilation)
 
-## License
+Build a multi-target project with `rz build --manifest examples/project_build/razum.toml --profile release`. The manifest chooses compiler settings and targets. Use `rz add OWNER/REPO` to install a source package and `rz update ALIAS` to upgrade it. `razum.lock` pins each package to its Git commit. [Project guide](docs/projects.md) · [Discord bot package](docs/discord.md)
 
-Razum uses the [MIT License](LICENSE). Bundled components and assets carry their own notices.
+Use `import archive;` to create ZIP, TAR, TAR.GZ and 7z archives, read RAR files and compress or decompress GZIP. [Archive library](docs/libraries.md#archive)
+
+## Install (Linux)
+
+```sh
+./build.sh --installer
+./build/razum-setup.sh
+```
+
+`razum-setup.sh` is one self-extracting shell script (about 850 KB) that installs razum for the current user, without root:
+
+| Step | What it does |
+|---|---|
+| Files | `rzc` and `rz` into `~/.local/share/razum/bin`, linked in `~/.local/bin` |
+| PATH | If `~/.local/bin` is not on `PATH`, adds one `export PATH=...` line to `~/.profile` |
+| CMake | `RazumConfig.cmake` into `~/.local/share/razum/cmake`, where `find_package(Razum)` finds it |
+| VS Code | With a Linux `code` command on `PATH`, asks to install the razum extension bundled with Linux `rzc` and `rz`. The installer skips the Windows `code` command seen from WSL. |
+| Uninstall | `razum-setup.sh --uninstall` removes exactly what the installation recorded in `~/.local/share/razum/installed` |
+
+Options: `--quiet` (yes to everything), `--prefix FOLDER` (instead of `~/.local`), `--no-vscode`. Building the extension into it needs `zip` and `python3`; without them the installer is built without the extension.
+
+## Install (Windows)
+
+```powershell
+cmake --build build --target razum-setup
+```
+
+This builds `build\installer\razum-setup.exe` with `rzc.exe`, `rz.exe`, the VS Code extension and the `.rz` icon. It runs on Windows 10 or 11 without administrator rights.
+
+| Step | What it does |
+|---|---|
+| Asks to install | Into `%LOCALAPPDATA%\Programs\razum`. The `bin` directory holds `rzc.exe` and `rz.exe`. |
+| PATH | Adds `bin\` to your user PATH, so `rzc` works in any new terminal |
+| CMake | Puts `RazumConfig.cmake` into `cmake\` and registers it, so `find_package(Razum)` works in any CMake project |
+| `.rz` files | Registers the file type `razum.source`: the orange "rz" icon in File Explorer, double-click opens VS Code (Notepad without VS Code). It replaces an earlier "always open `.rz` with" choice, because Windows takes the icon from that choice |
+| VS Code | If VS Code is installed, asks whether to install the razum extension |
+| Uninstall | Adds razum to Settings > Apps > Installed apps; uninstalling removes everything above |
+
+Nothing outside your user account changes.
+
+From a terminal, without dialogs:
+
+| Command | Does |
+|---|---|
+| `razum-setup.exe --quiet` | installs, answering yes to everything, and prints the result; exit code 0 or 1 |
+| `razum-setup.exe --quiet --no-vscode` | the same without the VS Code extension |
+| `razum-setup.exe --uninstall --quiet` | removes razum |
+
+`razum-setup.exe` is a windowed program, so PowerShell and cmd do not wait for it on their own: run it as `.\razum-setup.exe --quiet | Out-Host` in PowerShell (Git Bash waits by itself).
+
+## Quick start
+
+Build the compiler (Windows, GCC from MSYS2 or MSVC, CMake, Ninja), from Git Bash or PowerShell:
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+```
+
+```powershell
+cmake --build build
+```
+
+Compile and run a program:
+
+```powershell
+.\build\rzc.exe examples\tour.rz --run
+```
+
+## Command line
+
+```
+rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin]
+```
+
+| Option | Effect |
+|---|---|
+| `-o <path>` | Set the artifact path. The default uses the source name and the target suffix. |
+| `--target <linux|windows>` | Select the x86-64 target. The default is the host. |
+| `-S` | Write only the `.asm` file (next to the executable path, or at `-o` itself when it ends in `.asm`) |
+| `-O` | Optimize calls, expressions, and loops for portable x86-64 ([docs/optimizer.md](docs/optimizer.md)) |
+| `-march=znver3` | Enable optimization and allow Zen 3 instructions |
+| `-I <folder>` | Also look for imported modules in this folder, after the importing file's folder and the main file's folder (repeatable) |
+| `--gui`, `--console` | Make a window program without a console window, or a console program; wins over `program gui;` in the source |
+| `--asm` | Build the executable and keep the `.asm` file next to it |
+| `--run` | Run a host-target program after building and exit with its exit code |
+| `--check` | Only report errors; write nothing. The editor extension uses this |
+| `--dll` | Build a DLL from the functions marked `export`; also writes `<name>.def` and `<name>.h` for C and C++ |
+| `--shared` | Build a Windows DLL or Linux `.so` and a C ABI header |
+| `--object` | Build Windows `.obj` or Linux `.o` for a native linker and write a C ABI header |
+| `--stdin` | Read the source text from standard input. `<file.rz>` still names it, for messages and for finding imported modules |
+
+Rasm reports unsupported assembly forms as build errors. `-S` can still emit a NASM-compatible listing for inspection or external tools.
+
+Exit codes: 0 success, 1 the source has an error (printed as `file:line:column: error: message`), 2 a usage or build problem. With `--run`, the program's own exit code.
+
+An x86-64 source build includes Rasm. It writes Windows PE and COFF and Linux ELF directly. See the [bootstrap and build instructions](docs/codegen.md#built-in-x86-64-backend).
+
+## The language in one screen
+
+| Feature | Example |
+|---|---|
+| Types | `bool` `char` `byte` `sbyte` `short` `ushort` `int` `uint` `long` `ulong` `float` `double` `string`, and `void` for functions |
+| Variables | `int a;` (starts at 0), `double rate = 1.5;`, `char c = "x";`, globals outside functions |
+| Inferred locals | `local count = 0;`, `localconst title = "Results";` ([type inference](docs/language.md#inferred-local-declarations)) |
+| Checked memory | `owned int *value = new int;`, `borrow int *view = &*value;`, and automatic cleanup ([ownership and borrowing](docs/language.md#owned-values-and-borrows)) |
+| Arrays | `int values[10];`, `int primes[] = {2, 3, 5};`, `char name[16] = "razum";`, `grid[2][3]`, `values.length` |
+| Structs | `struct Point { int x; int y; }`, `Point p = {3, 4};`, `p.x += 1;`, arrays of structs, structs in structs |
+| Constants and enums | `const int SIZE = 16;` (folded into instructions, usable as array sizes and cases), `enum Color { RED, GREEN }`, `Color.RED`, `switch` on enums |
+| Function values | `fn(long, long) -> long op = add;`, `op(2, 3)`, callbacks for Windows and C (`EnumWindows`, `CreateThread`, `qsort`) |
+| Unicode | Text is UTF-8 everywhere: console output and input, file names, command-line arguments; `to_utf16` for Windows `W` functions |
+| Pointers | `int *p = &x;`, `*p = 5;`, `Node *n = new Node;`, `long *a = new long[n];`, `free(a);`, `null`, `sizeof(T)` |
+| Functions | `int add(int a, int b) { return a + b; }`, any number of parameters, recursion |
+| Entry point | `int main() { ... }` or `int main(string args[])` for the command line; the return value is the process exit code |
+| Control flow | `if` / `else if` / `else`, `while`, `do { } while ( );`, `for (init; condition; step)`, `switch` / `case` / `default`, `break`, `continue`, `return` |
+| Assignment | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `a++`, `a--`, `++a`, `--a` |
+| Operators | `+ - * / %`, `== != < <= > >=` (give `bool`), `&& \|\| !` (short-circuit), `& \| ^ ~ << >>`, `c ? a : b`, unary `-` |
+| Conversions | Widening is automatic (`int` to `long` or `double`); everything else needs a cast: `(int)x`, `(byte)n`, `(float)d` |
+| Modules | `import stdio;`, `import math.integer;`, or your own `geometry.rz` / `geometry/` folder |
+| Assembly | `asm { mov rax, qword [rsp + .x] }` inside any function |
+| Libraries | `stdio` (`print`, `printf`, input, errors, colours), `text` (search, copy, split, case, numbers), `json` (UTF-8 parsing and writing), `time` (monotonic and UTC clocks, UTC formatting), `math` (integer, real, trigonometry, random), `filesystem` (files, paths, folders), `windows` (Windows API), `gui` (windows with buttons, switches, sliders, text fields, panels; light and dark themes), `threads` (OS threads, Go-style channels and `select`, mutexes, wait groups, atomics), `http` (HTTP/1.1 and HTTPS server on I/O completion ports: routes, static files, keep-alive, pipelining, timeouts; TLS 1.3 through SChannel), `process` (run programs with input, time, output and memory limits), `crypt` (MD5/SHA hashes, HMAC, PBKDF2, AES-GCM/CBC/CTR, secure random, tokens, UUIDs, base64/32/16/85, xor, CRC-32, Adler-32) |
+| DLLs | `export long add(long a, long b) { ... }` and `rzc lib.rz --dll`: a DLL with a `.def` and a C header |
+| CMake | `find_package(Razum)`, `add_razum_library(fastmath fastmath.rz)`, `target_link_libraries(app PRIVATE fastmath)` |
+| Windows API | `import windows;` or `extern "user32" int MessageBoxA(long window, string text, string caption, uint type);` for any DLL function |
+| Comments | `// line` and `/* block */` |
+
+## Benchmarks
+
+`python benchmarks/run.py -- -O` compares Razum and GCC on six workloads. Add `--compare c --compare cpp --compare rust --cpu znver3` before `--` to include G++ and Rust and target Zen 3 in those compilers. The runner checks outputs and reports median execution times. [Benchmark options](docs/optimizer.md#benchmarks) · [Measurements](KNOWLEDGE.md#compiler-optimization-on-zen-3)
+
+`python benchmarks/run_libraries.py` on Windows and `python3 benchmarks/run_libraries.py` on Linux run representative workloads for every bundled library supported on the host. Use `--rzc PATH` for a nondefault build and `--baseline PATH` to compare a saved compiler from the same platform. Add `--only text` for a focused run or `--zen3` to build both versions for Zen 3. [Library measurements](KNOWLEDGE.md#library-performance)
+
+## Razum website
+
+`website/` is the local site for the Razum language. **Docs** includes installation, command-line and build guides, a [language reference](docs/language.md), and a searchable function index for the [bundled libraries](docs/libraries.md). **Playground** compiles and runs your programs. Choose Default, Optimize (`-O`), or Zen 3 (`-march=znver3`) per saved program. Zen 3 requires a compatible CPU on the machine running the server. **Benchmarks** charts Razum against C, C++ and Rust, and compares library timings on Windows, WSL and native Arch Linux. Expand the full report for target flags and reproduction commands. **Learn** has 32 lessons with checked exercises, step-by-step hints, saved progress, and a guide to all 18 bundled libraries.
+
+```powershell
+.\website\start.ps1
+```
+
+```bash
+./website/start.sh
+```
+
+These build `website/learn.rz` using `build/rzc.exe` or the installed `rzc` on Windows, and `build/rzc` or the installed `rzc` on Linux, then open `http://localhost:8765`. Pass `-Port 9000` (PowerShell) or `--port 9000` (Linux) to change the port. Pass `--rzc PATH` on Linux to select a compiler. Stop the server with Ctrl+C in the terminal that started it before launching another copy. The server listens on this computer only and checks the origin of Run and Check requests. Each program runs with a 5-second time limit, a 64 KiB output limit, and a 512 MiB memory limit. Docs loads the current reference from `docs/`, and Benchmarks reads the selected measurements from `KNOWLEDGE.md` each time the tab opens. A standalone copy needs that file beside the `docs/` directory to show the results. Use `python website/check_lessons.py 8765` to check the lessons against a running server, `bash tests/test_website.sh` to check the reference and benchmark pages, and `bash tests/test_website_server.sh` to build the server and check its endpoints.
+
+## Editor support (VS Code)
+
+`editors/vscode/` is a VS Code extension. It gives `.rz` files an icon and syntax highlighting, including assembly inside `asm { }`. It closes pairs and provides snippets (`main`, `fn`, `if`, `ife`, `elif`, `for`, `fori`, `while`, `do`, `switch`, `struct`, `asm`, `import`, `print`). It checks code while you type, shows types and signatures on hover, jumps to declarations with F12 and adds Run and Show Generated Assembly. The extension bundles `rzc` and `rz` so it can resolve cached source packages from `razum.toml`. Build both tools before packaging the extension.
+
+```powershell
+$vsix = & .\editors\vscode\package.ps1
+```
+
+```powershell
+code --install-extension $vsix --force
+```
+
+Then reload VS Code (`Developer: Reload Window`). The installer does both steps for you. To use another `rzc.exe`, set `razum.compilerPath` in the settings.
+
+## Examples
+
+| File | Shows |
+|---|---|
+| [examples/hello.rz](examples/hello.rz) | The smallest program that prints |
+| [examples/tour.rz](examples/tour.rz) | Globals, functions, `for`/`while`/`if`, `int` and `double`, conversions |
+| [examples/line_count.rz](examples/line_count.rz) | A command-line tool: reads the file named in `args[1]` and counts lines and characters |
+| [examples/mixed_project/](examples/mixed_project) | CMake project: C++ program using a razum DLL and a C DLL, and a razum program using both |
+| [examples/windows_tour.rz](examples/windows_tour.rz) | `import windows;`: a message box, the local time, console colours, a folder listing |
+| [examples/http_hello.rz](examples/http_hello.rz) | `import http;`: a web server with routes, a query parameter, a POST echo and a static folder; `http_hello.exe 0.0.0.0` serves the LAN |
+| [examples/worker_pool.rz](examples/worker_pool.rz) | `import threads;`: one worker thread per core, fed and collected through channels |
+| [examples/gui_demo.rz](examples/gui_demo.rz) | `import gui;`: a window with a text field, buttons, switches, checkboxes, sliders and a progress bar, in light or dark mode |
+| [examples/gui_overlay.rz](examples/gui_overlay.rz) | `import gui;`: a transparent always-on-top overlay toggled by a global hotkey |
+| [examples/gui_overlay_cs2.rz](examples/gui_overlay_cs2.rz) | `import gui;`: an interactive practice overlay with tabs, sliders, switches and a Page Up toggle |
+| [examples/asm_tour.rz](examples/asm_tour.rz) | `asm { }` blocks: `popcnt`, `bswap`, `bsr`, loops with labels, `rdtsc`, `cpuid`, a `kernel32.dll` call |
+| [tests/programs/all_types.rz](tests/programs/all_types.rz) | Every type, wrap-around, signed and unsigned mixing, conversions |
+| [tests/programs/pointers.rz](tests/programs/pointers.rz) | Linked list, binary tree, `new long[n]`, `swap(&x, &y)`, `&value` for Windows out-parameters |
+| [tests/programs/arrays_and_structs.rz](tests/programs/arrays_and_structs.rz) | Arrays, `.length`, text in `char` arrays, 2D arrays, structs, nested structs, arrays of structs, copies, parameters, globals |
+| [tests/modules/](tests/modules) | A program split into a file module, a folder module and an assembly unit |
+
+## Tests
+
+```powershell
+bash tests/run_all.sh
+```
+
+It builds `rzc` (into `build/`, or `$RZ_BUILD`) and runs the suites below; the program tests run a second time with `-O`. A test whose source starts with `// platform: windows` (or `linux`) runs only there and is reported as `skip` elsewhere. On Linux the Windows-only suites are left out ([docs/platforms.md](docs/platforms.md#tests-per-platform)).
+
+| Suite | Checks |
+|---|---|
+| `tests/test_programs.sh` | Each `tests/programs/*.rz` and `tests/modules/app.rz` is compiled, run (with `NAME.input` as standard input if present), and its output compared with the `.expected` file; `// exit: N` on the first line sets the expected exit code |
+| `tests/test_cli.sh` | The command line: an existing `name.asm` survives a build, `--asm` keeps assembly, `--run` passes exit codes on, local modules come first |
+| `tests/test_errors.sh` | Each `tests/errors/*.rz` must fail with the exact `line:column: error: message` written on its first line |
+| `tests/test_codegen.sh` | Each `tests/shapes/*.rz` must produce the instructions listed in its `// asm:` lines and none of its `// absent:` lines |
+| `tests/test_module_checks.sh` | Every library and module file passes `rzc --check` on its own (fails if fewer than 100 files are found) |
+| `tests/test_editor.sh` | The VS Code extension's hover, Go to Definition and diagnostics (needs Node.js, skipped without it) |
+| `tests/test_parallel_print.sh` | 8 threads print 40,000 lines without mixing them |
+| `tests/test_https.sh` | HTTPS with curl: TLS 1.3 and 1.2, 260 KB responses, 100 KB uploads, keep-alive, refusing plain HTTP, a clean stop |
+| `tests/test_gui.sh` | Linux GUI opens and draws via native Wayland and X11 when the corresponding local display is available. The offscreen program test also covers drawing and input on headless systems. |
+| `tests/test_unicode.sh`, `test_dll.sh`, `test_cmake.sh` | Windows only: Unicode console and arguments, a razum DLL called from razum and C, a mixed C/C++/razum CMake project |
+| `tests/installer/test_path_list.c` | Windows only: the installer's PATH editing: matching, adding, removing, overflow |
+
+## Supported platforms
+
+| Platform | Status |
+|---|---|
+| Windows 10 and 11, x64 | Everything. Verified on Windows 11 build 26200 with GCC 16.2 (MSYS2 UCRT64) and MSVC 14.51. Programs run on any x86-64 Windows machine; they use only SSE2 and x87 instructions. Programs that import `crypt` need Windows 10 or later (CNG algorithm pseudo-handles) |
+| Linux, x86-64 | The language, `-O`, `stdio`, `text`, `math`, `array`, `program`, `json`, `time`, `filesystem`, `threads`, `process`, `http` (with HTTPS), `crypt`, and `gui` (native Wayland and X11). Verified on Fedora 45 (WSL 2 and WSLg) with GCC 16.2 and NASM 3.02. Programs are static ELF files. GUI programs connect to the local display server. `winsock` is Windows-only ([docs/platforms.md](docs/platforms.md)) |
+| Linux, ARM64 (Raspberry Pi) | `rzc` builds, but programs are x86-64; an AArch64 code generator is planned |
+| macOS | Not supported |
+
+## Dependencies
+
+| Needed for | Tool |
+|---|---|
+| Building `rzc` | A C17 compiler (GCC or MSVC), CMake 3.20+, Ninja |
+| Using `rzc` | Rasm is included in the compiler |
+| Tests | Bash (Git Bash on Windows), curl for the HTTPS test, awk; Node.js for the editor test (skipped without it) |
+| Editor extension | VS Code 1.80+; packaging uses Windows PowerShell 5.1 (`package.ps1`) or, on Linux, `zip` and `python3` (`package.sh`) |
+| Installer | Windows uses a resource compiler (`windres` or `rc`) and PowerShell. Linux uses `bash`, `tar` and `gzip`. |
+
+## Licence
+
+Razum uses the [MIT License](LICENSE). The file icon, Linux GUI data, TOML parser and ACK preview assets carry their own notices. [Icon notice](installer/rz-icon-LICENSE.txt) · [Linux GUI notices](docs/linux-gui-notices.md) · [TOML parser license](rz/vendor/tomlc17/LICENSE) · [ACK preview notices](examples/gui_ack_preview/README.md)
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `build.sh`, `build.ps1` | Build (and optionally test and install) on Linux and Windows |
+| `.github/workflows/ci.yml` | Build and test on Linux and Windows for every push |
+| `src/` | The compiler, in C, one folder per stage; `src/platform/windows/` and `src/platform/linux/` hold the only system calls |
+| `libraries/` | The standard libraries (`stdio`, `array`, `text`, `math`, `filesystem`, `windows`, `gui`, `threads`, `http`, `winsock`, `crypt`) in Razum and Rasm assembly, embedded into `rzc` at build time |
+| `cmake/` | The build step that embeds `libraries/` |
+| `editors/vscode/` | The VS Code extension and its packaging script |
+| `installer/` | `razum-setup.exe` in C, its icon and the icon's generator; `rz.ico` is VS Code's `cpp.ico` (MIT, Microsoft) with the logo replaced, see `installer/rz-icon-LICENSE.txt` |
+| `tests/` | Test suites and their cases |
+| `examples/` | Example programs |
+| `docs/` | Language, library and code generation reference |

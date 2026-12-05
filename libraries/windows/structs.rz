@@ -3,11 +3,23 @@ struct POINT {
     int y;
 }
 
+struct SIZE {
+    int width;
+    int height;
+}
+
 struct RECT {
     int left;
     int top;
     int right;
     int bottom;
+}
+
+struct MONITORINFO {
+    uint size;
+    RECT monitor;
+    RECT work;
+    uint flags;
 }
 
 struct FILETIME {

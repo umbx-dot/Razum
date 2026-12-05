@@ -42,7 +42,7 @@ void rz_stage_native_inputs(const RzProject *project, const RzTarget *target, co
     rz_make_directories(dir);
     for (int index = 0; index < dependencies.count; index++) {
         const RzTarget *dependency = LIST_AT(dependencies, RzTarget, index);
-        const char *filename = rz_target_filename(dependency);
+        const char *filename = rz_target_filename(dependency, project->platform);
         copy_if_changed(stage, dir, filename);
         if ((dependency->kind == RZ_EXE || dependency->kind == RZ_CMAKE) && !make_executable(rz_join(dir, filename))) {
             rz_error("cannot mark native input %s as executable", filename);
@@ -50,7 +50,7 @@ void rz_stage_native_inputs(const RzProject *project, const RzTarget *target, co
         if (dependency->kind == RZ_DLL || dependency->kind == RZ_OBJECT || dependency->kind == RZ_SHARED) {
             copy_if_changed(stage, dir, rz_format("%s.h", dependency->name));
         }
-        if (dependency->kind == RZ_DLL || (dependency->kind == RZ_SHARED && RZ_HOST == 1)) {
+        if (dependency->kind == RZ_DLL || (dependency->kind == RZ_SHARED && project->platform == RZ_WINDOWS)) {
             copy_if_changed(stage, dir, rz_format("%s.def", dependency->name));
         }
     }

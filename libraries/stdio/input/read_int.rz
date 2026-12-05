@@ -1,5 +1,7 @@
-int read_int() {
-    asm {
-        call rz@read_int
+checked int read_int() {
+    unsafe {
+        asm {
+            call rz@read_int
+        }
     }
 }

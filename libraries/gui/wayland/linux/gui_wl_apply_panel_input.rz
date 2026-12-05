@@ -1,0 +1,24 @@
+import gui.state;
+
+bool gui_wl_apply_panel_input(int x, int y) {
+    uint surface = gui_desktop.wl_surface;
+    if (gui.click_through || !gui_desktop.overlay_custom_input) {
+        return gui_wl_input_region(surface, x, y, gui.click_through ? 0 : gui.width, gui.height);
+    }
+    uint region = gui_desktop.wl_next;
+    gui_desktop.wl_next++;
+    uint create[3] = {0, 0, region};
+    if (!gui_wl_request(gui_desktop.wl_compositor, 1, create)) {
+        return false;
+    }
+    for (int i = 0; i < gui_desktop.overlay_input_count; i++) {
+        GuiInputRect *rect = &gui_desktop.overlay_input_rects[i];
+        uint add[6] = {0, 0, (uint)(x + rect.x), (uint)(y + rect.y), (uint)rect.width, (uint)rect.height};
+        if (!gui_wl_request(region, 1, add)) {
+            return false;
+        }
+    }
+    uint set[3] = {0, 0, region};
+    uint destroy[2];
+    return gui_wl_request(surface, 5, set) && gui_wl_request(region, 0, destroy);
+}

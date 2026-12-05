@@ -2,35 +2,30 @@ import { renderMarkdown, slugify, tableApi } from "./markdown.js";
 import { escapeHtml } from "./highlight.js";
 
 const SOURCES = [
-    {
-        id: "language",
-        title: "Language reference",
-        group: "Language",
-        file: "language.md",
-        blurb: "Syntax and examples for types, operators, control flow, functions, modules, pointers and inline assembly.",
-    },
-    {
-        id: "libraries",
-        title: "Library reference",
-        group: "Libraries",
-        file: "libraries.md",
-        blurb: "Imports, API signatures, examples and platform support for the libraries that ship with razum.",
-    },
-    {
-        id: "projects",
-        title: "Projects and packages",
-        group: "Projects",
-        file: "projects.md",
-        blurb: "Define build targets, install source packages and link Razum with C, C++, Rust and Go.",
-    },
-    {
-        id: "discord",
-        title: "Discord bots",
-        group: "Projects",
-        file: "discord.md",
-        blurb: "Build a Discord bot with slash commands, Gateway events, file uploads and signed interactions.",
-    },
+    { id: "install", title: "Install Razum", group: "Start here", file: "install.md",
+        blurb: "Install the released compiler, verify it, or build from source." },
+    { id: "language", title: "Language reference", group: "Reference", file: "language.md",
+        blurb: "Types, expressions, control flow, functions, storage, and modules." },
+    { id: "libraries", title: "Standard library", group: "Reference", file: "libraries.md",
+        blurb: "Imports, signatures, return values, and examples for the bundled libraries." },
+    { id: "cli", title: "Command-line reference", group: "Reference", file: "command-line.md",
+        blurb: "Compiler options, project commands, environment variables, and exit status." },
+    { id: "projects", title: "Projects and packages", group: "Build and link", file: "projects.md",
+        blurb: "Manifest targets, build profiles, locked dependencies, and the native ABI." },
+    { id: "cmake", title: "CMake integration", group: "Build and link", file: "cmake.md",
+        blurb: "Call Razum from native projects and build Razum targets with CMake." },
+    { id: "platforms", title: "Platforms", group: "Build and link", file: "platforms.md",
+        blurb: "Windows and Linux output formats, runtime behavior, and platform-specific libraries." },
+    { id: "optimizer", title: "Optimization", group: "Compiler", file: "optimizer.md",
+        blurb: "Portable and Zen 3 optimization modes and reproducible benchmarks." },
+    { id: "codegen", title: "Code generation", group: "Compiler", file: "codegen.md",
+        blurb: "Assembly output, stack frames, calling conventions, and native artifact layout." },
+    { id: "discord", title: "Discord bots", group: "Examples", file: "discord.md",
+        blurb: "Slash commands, Gateway events, uploads, and signed interactions." },
 ];
+
+const GROUPS = [...new Set(SOURCES.map((source) => source.group))];
+const REPOSITORY = "https://github.com/umbx-dot/Razum";
 
 let loading = null;
 let renderVersion = 0;
@@ -52,6 +47,7 @@ const SUMMARY = {
         "asm-blocks": "Use inline x86-64 assembly and follow the calling convention.",
     },
     libraries: {
+        archive: "Read and create archives, extract individual entries, and compress GZIP files.",
         stdio: "Read from standard input and write strings, numbers and formatted values to standard output.",
         array: "Find, transform, sort and reduce arrays of numbers or text.",
         text: "Compare, search, split, build and convert UTF-8 text.",
@@ -137,7 +133,7 @@ function parseSource(text, source) {
                 const api = tableApi(line);
                 for (const name of api?.names ?? []) {
                     if (!section.api.has(name)) {
-                        section.api.set(name, api.anchor);
+                        section.api.set(name, `api-${name.toLowerCase()}`);
                     }
                 }
             }
@@ -184,7 +180,7 @@ async function load() {
                         index.push({ source, section, anchor: sub.slug, title: sub.title, text: sub.plain });
                     }
                     for (const [name, anchor] of section.api) {
-                        index.push({ source, section, anchor, title: name, text: section.title });
+                        index.push({ source, section, anchor, title: name, text: section.title, api: true });
                     }
                 }
             }
@@ -220,7 +216,19 @@ function linkResolver(source, docs) {
         }
         const targetSource = docs.sources.find((item) => item.file === file);
         if (!targetSource) {
-            return file === "cmake.md" ? `/docs/${url}` : null;
+            if (file === "../KNOWLEDGE.md") {
+                return "#/benchmarks";
+            }
+            if (file === "linux-gui-notices.md") {
+                return `/docs/${url}`;
+            }
+            if (/^\.\.\/(?:[\w.-]+\/)*[\w.-]+$/.test(file) && !file.slice(3).split("/").includes("..")) {
+                const path = file.slice(3);
+                const leaf = path.split("/").at(-1);
+                const kind = leaf.includes(".") || leaf === "LICENSE" ? "blob" : "tree";
+                return `${REPOSITORY}/${kind}/main/${path}${anchor ? `#${anchor}` : ""}`;
+            }
+            return null;
         }
         if (!anchor) {
             return `#/docs/${targetSource.id}`;
@@ -231,15 +239,25 @@ function linkResolver(source, docs) {
 }
 
 function sideNav(docs, activeSource, activeSection) {
-    return docs.sources.map((source) => {
-        const active = source.id === activeSource;
-        const overview = `<a class="side-lesson${active && !activeSection ? ' active" aria-current="page' : ""}" href="#/docs/${source.id}">Overview</a>`;
-        const links = source.sections.map((section) => {
-            const current = active && section.slug === activeSection;
-            return `<a class="side-lesson${current ? ' active" aria-current="page' : ""}" href="#/docs/${source.id}/${section.slug}">${escapeHtml(section.title)}</a>`;
+    const pages = GROUPS.map((group) => {
+        const links = docs.sources.filter((source) => source.group === group).map((source) => {
+            const active = source.id === activeSource;
+            const current = active && !activeSection;
+            const href = `#/docs/${source.id}`;
+            const overview = `<a class="side-lesson${current ? ' active" aria-current="page' : ""}" href="${href}">${escapeHtml(source.title)}</a>`;
+            if (!active) {
+                return overview;
+            }
+            const topics = source.sections.map((section) => {
+                const selected = section.slug === activeSection;
+                return `<a class="side-lesson${selected ? ' active" aria-current="page' : ""}" href="${href}/${section.slug}">${escapeHtml(section.title)}</a>`;
+            }).join("");
+            return overview + `<div class="docs-topics">${topics}</div>`;
         }).join("");
-        return `<div class="side-chapter"><h4>${escapeHtml(source.title)}</h4>${overview}${links}</div>`;
+        return `<section class="side-chapter"><h2>${group}</h2>${links}</section>`;
     }).join("");
+    return `<a class="side-lesson${!activeSource ? ' active" aria-current="page' : ""}" href="#/docs">Documentation home</a>
+        <a class="side-lesson${activeSource === "api" ? ' active" aria-current="page' : ""}" href="#/docs/api">Function index</a>${pages}`;
 }
 
 function searchResults(docs, query) {
@@ -275,9 +293,6 @@ function searchResults(docs, query) {
 function setView(container, html, className) {
     container.className = `view ${className}`;
     container.innerHTML = html;
-    container.classList.remove("view-enter");
-    void container.offsetWidth;
-    container.classList.add("view-enter");
 }
 
 function mount(container, docs, html, sourceId, sectionSlug, anchor, title) {
@@ -289,12 +304,19 @@ function mount(container, docs, html, sourceId, sectionSlug, anchor, title) {
             <div class="docs-search">
                 <input type="search" placeholder="Search the docs" aria-label="Search the documentation" autocomplete="off" spellcheck="false">
             </div>
-            <div class="docs-side-list"></div>
+            <details class="docs-navigation" open>
+                <summary>Browse topics</summary>
+                <div class="docs-side-list"></div>
+            </details>
         </aside>
         <article class="lesson docs-article">${html}</article>`, "docs-view");
     document.title = `${title} · ${TITLE}`;
     const input = container.querySelector(".docs-search input");
     const list = container.querySelector(".docs-side-list");
+    const navigation = container.querySelector(".docs-navigation");
+    if (navigation && window.matchMedia("(max-width: 860px)").matches) {
+        navigation.open = false;
+    }
     const showTopics = () => {
         list.innerHTML = sideNav(docs, sourceId, sectionSlug);
         const current = list.querySelector("[aria-current]");
@@ -310,6 +332,9 @@ function mount(container, docs, html, sourceId, sectionSlug, anchor, title) {
     input.addEventListener("input", () => {
         const query = input.value.trim();
         if (query) {
+            if (navigation) {
+                navigation.open = true;
+            }
             list.innerHTML = searchResults(docs, query);
             list.scrollTop = 0;
         } else {
@@ -336,6 +361,7 @@ function mount(container, docs, html, sourceId, sectionSlug, anchor, title) {
             }
             const target = document.getElementById(anchor);
             if (target) {
+                target.closest("tr")?.classList.add("docs-current-row");
                 target.scrollIntoView({ block: "start" });
             }
         });
@@ -343,30 +369,49 @@ function mount(container, docs, html, sourceId, sectionSlug, anchor, title) {
 }
 
 function overview(docs) {
+    const groups = GROUPS.map((group) => {
+        const links = docs.sources.filter((source) => source.group === group).map((source) =>
+            `<div><dt><a href="#/docs/${source.id}">${escapeHtml(source.title)}</a></dt><dd>${escapeHtml(source.blurb)}</dd></div>`
+        ).join("");
+        return `<section><h2>${group}</h2><dl class="link-index">${links}</dl></section>`;
+    }).join("");
     return `
         <h1>Documentation</h1>
-        <p class="lead">Look up razum syntax, library functions and examples.</p>
-        <div class="docs-grid docs-overview">
-            ${docs.sources.map((source) => `<a class="docs-card" href="#/docs/${source.id}">
-                <h2>${escapeHtml(source.title)}</h2>
-                <p>${escapeHtml(source.blurb)}</p></a>`).join("")}
-        </div>
-        <div class="docs-callout">
-            <div><h2>New to razum?</h2><p>Write and run your first program in the interactive course.</p></div>
-            <a class="button" href="#/learn">Open the course</a>
-        </div>`;
+        <p class="lead">Use the <a class="text-link" href="#/docs/api">function index</a> to look up a library call or the <a class="text-link" href="#/learn">interactive tutorial</a> to write your first program.</p>
+        <div class="docs-directory">${groups}</div>`;
 }
 
 function sourcePage(docs, source) {
     const resolver = linkResolver(source, docs);
-    const cards = source.sections.map((section) => `<a class="docs-card" href="#/docs/${source.id}/${section.slug}">
-        <h3>${escapeHtml(section.title)}</h3>
-        <p>${escapeHtml(section.summary)}</p></a>`).join("");
+    const topics = source.sections.map((section) => `<div>
+        <dt><a href="#/docs/${source.id}/${section.slug}">${escapeHtml(section.title)}</a></dt>
+        <dd>${escapeHtml(section.summary)}</dd></div>`).join("");
     return `
         <p class="crumb"><a href="#/docs">Documentation</a></p>
         <h1>${escapeHtml(source.title)}</h1>
         <div class="lesson-body">${renderMarkdown(source.intro, { link: resolver })}</div>
-        <div class="docs-grid">${cards}</div>`;
+        <h2 class="docs-contents-title">Contents</h2>
+        <dl class="link-index">${topics}</dl>`;
+}
+
+function apiPage(docs) {
+    const entries = docs.index.filter((entry) => entry.api).sort((a, b) => a.title.localeCompare(b.title, "en"));
+    const groups = Map.groupBy(entries, (entry) => entry.title[0].toUpperCase());
+    const sections = Array.from(groups, ([letter, items]) => `
+        <section class="api-section">
+            <h2 id="index-${letter.toLowerCase()}">${letter}</h2>
+            <ul>${items.map((entry) => `<li>
+                <a href="${sectionHref(entry.source, entry.section, entry.anchor)}"><code>${escapeHtml(entry.title)}</code></a>
+                <span>${escapeHtml(entry.section.title)}</span>
+            </li>`).join("")}</ul>
+        </section>`).join("");
+    const letters = Array.from(groups.keys(), (letter) =>
+        `<a href="#/docs/api#index-${letter.toLowerCase()}">${letter}</a>`).join("");
+    return `<p class="crumb"><a href="#/docs">Documentation</a></p>
+        <h1>Function index</h1>
+        <p class="lead">Find a function by name or browse the <a class="text-link" href="#/docs/libraries">library reference</a> by import.</p>
+        <nav class="docs-toc" aria-label="Index letters">${letters}</nav>
+        <div class="lesson-body api-list">${sections}</div>`;
 }
 
 function sectionPage(docs, source, section) {
@@ -402,7 +447,7 @@ export async function renderDocs(container, sourceId, sectionSlug, anchor) {
         if (version === renderVersion && container.isConnected) {
             setView(container, `<article class="lesson docs-article">
                 <h1>The documentation is not available</h1>
-                <div class="note">${escapeHtml(error.message)} The browser loads the reference from the razum website server; start it with <code>website\\start.ps1</code> or <code>website\\razum-learn.exe</code> and reload.</div>
+                <div class="note">${escapeHtml(error.message)} Start <code>./website/start.sh</code> on Linux or <code>.\\website\\start.ps1</code> on Windows, then reload.</div>
             </article>`, "docs-view");
             document.title = `Documentation · ${TITLE}`;
         }
@@ -413,6 +458,10 @@ export async function renderDocs(container, sourceId, sectionSlug, anchor) {
     }
     if (!sourceId) {
         mount(container, docs, overview(docs), null, null, null, "Documentation");
+        return;
+    }
+    if (sourceId === "api") {
+        mount(container, docs, apiPage(docs), "api", null, anchor, "Function index");
         return;
     }
     const source = docs.byId.get(sourceId);

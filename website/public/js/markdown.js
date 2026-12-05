@@ -46,10 +46,21 @@ function inline(text, resolveLink, renderCode = escapeHtml) {
 }
 
 export function tableCells(line) {
-    return line.replace(/\\\|/g, "\uE000")
-        .replace(/^\||\|$/g, "")
-        .split("|")
-        .map((cell) => cell.replace(/\uE000/g, "|").trim());
+    const cells = [""];
+    for (const part of line.trim().split(/(`[^`]+`|\\\||\|)/)) {
+        if (part === "|") {
+            cells.push("");
+        } else {
+            cells[cells.length - 1] += part.replace(/\\\|/g, "|");
+        }
+    }
+    if (cells[0] === "") {
+        cells.shift();
+    }
+    if (cells.at(-1) === "") {
+        cells.pop();
+    }
+    return cells.map((cell) => cell.trim());
 }
 
 export function tableApi(line) {
@@ -69,12 +80,17 @@ function table(lines, resolveLink, tableAnchors) {
     const [head, ...body] = rows;
     const headings = tableCells(head).map((cell) => `<th scope="col">${inline(cell, resolveLink, highlight)}</th>`);
     const contents = body.map((row) => {
-        const anchor = tableAnchors && tableApi(row)?.anchor;
-        const id = anchor && !tableAnchors.has(anchor) ? ` id="${anchor}"` : "";
-        if (anchor) {
+        const api = tableAnchors && tableApi(row);
+        const anchors = api ? api.names.map((name) => `api-${name.toLowerCase()}`).filter((anchor) => {
+            if (tableAnchors.has(anchor)) {
+                return false;
+            }
             tableAnchors.add(anchor);
-        }
-        const cells = tableCells(row).map((cell) => `<td>${inline(cell, resolveLink, highlight)}</td>`);
+            return true;
+        }) : [];
+        const id = anchors.length ? ` id="${anchors[0]}"` : "";
+        const aliases = anchors.slice(1).map((anchor) => `<span id="${anchor}"></span>`).join("");
+        const cells = tableCells(row).map((cell, index) => `<td>${index === 0 ? aliases : ""}${inline(cell, resolveLink, highlight)}</td>`);
         return `<tr${id}>${cells.join("")}</tr>`;
     });
     return `<table><thead><tr>${headings.join("")}</tr></thead><tbody>${contents.join("")}</tbody></table>`;

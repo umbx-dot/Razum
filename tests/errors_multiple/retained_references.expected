@@ -1,0 +1,8 @@
+retained_references.rz:41:10: error: cannot pass a reference to local storage 'local' to 'keep', which can store it globally
+retained_references.rz:47:11: error: cannot pass a reference to local storage 'local' to 'relay', which can store it globally
+retained_references.rz:52:10: error: cannot pass a reference to local storage 'local' to 'keep', which can store it globally
+retained_references.rz:57:15: error: cannot pass a reference to local storage 'number' to 'keep_slot', which can store it globally
+retained_references.rz:62:16: error: cannot pass a reference to local storage 'values' to 'keep_first', which can store it globally
+retained_references.rz:67:15: error: cannot pass a reference to local storage 'buffer' to 'keep_text', which can store it globally
+retained_references.rz:72:14: error: cannot pass a reference to local storage 'local' to 'keep', which can store it globally
+retained_references.rz:82:19: error: cannot pass a reference to local storage 'local' to 'keep', which can store it globally

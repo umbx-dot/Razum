@@ -52,6 +52,7 @@ extern "gdiplus" int GdipMeasureString(long graphics, ushort *text, int length, 
 extern "gdiplus" int GdipCreateBitmapFromScan0(int width, int height, int stride, int format, long scan, long *bitmap);
 extern "gdiplus" int GdipGetImageGraphicsContext(long image, long *graphics);
 extern "gdiplus" int GdipBitmapGetPixel(long bitmap, int x, int y, uint *color);
+extern "gdiplus" int GdipDrawImageI(long graphics, long image, int x, int y);
 extern "gdiplus" int GdipDisposeImage(long image);
 extern "gdiplus" int GdipScaleWorldTransform(long graphics, float x, float y, int order);
 extern "gdiplus" int GdipFlush(long graphics, int intention);

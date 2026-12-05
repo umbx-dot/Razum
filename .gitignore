@@ -6,9 +6,7 @@ build/
 !examples/mixed_static/asm/step.asm
 
 website/*.exe
+website/razum-learn
 website/*.asm
 resources/
-
-/PLAN.md
-/PROGRESS.md
-/RULES.md
+__pycache__/

@@ -1,0 +1,20 @@
+import gui.wire;
+import text;
+
+uint gui_x11_extension(string name) {
+    int length = (int)length(name);
+    int bytes = (length + 3) & ~3;
+    uint words[8];
+    words[0] = (uint)(98 | ((2 + bytes / 4) << 16));
+    words[1] = (uint)length;
+    byte *data = (byte *)&words[2];
+    for (int i = 0; i < length; i++) {
+        data[i] = (byte)name[i];
+    }
+    uint reply[8];
+    if (!gui_send((long)&words[0], bytes + 8) || !gui_receive((long)&reply[0], 32) ||
+        (reply[0] & 255) != 1 || (reply[2] & 255) == 0) {
+        return 0;
+    }
+    return (reply[2] >> 8) & 255;
+}

@@ -1,0 +1,5 @@
+import gui.state;
+
+int gui_titlebar_height() {
+    return gui.bar_height;
+}

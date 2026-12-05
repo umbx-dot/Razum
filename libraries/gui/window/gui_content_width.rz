@@ -1,0 +1,5 @@
+import gui.state;
+
+int gui_content_width() {
+    return gui.scale > 0 ? (int)(gui.width / gui.scale) : gui.width;
+}

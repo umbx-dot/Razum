@@ -1,0 +1,46 @@
+import gui.state;
+import gui.wire;
+import time;
+
+void gui_wl_wait(int delay) {
+    long now = time_monotonic_ns();
+    long deadline = delay < 0 ? 0 : now + (long)delay * 1000000;
+    if (gui.focus >= 0 && gui_desktop.wl_repeat_at > 0 &&
+        (deadline == 0 || gui_desktop.wl_repeat_at < deadline)) {
+        deadline = gui_desktop.wl_repeat_at;
+        long remaining = deadline - now;
+        delay = remaining <= 0 ? 0 : (int)((remaining + 999999) / 1000000);
+    }
+    bool redraw = false;
+    while (!gui.quit && !redraw) {
+        int ready = gui_wl_poll(delay);
+        if (ready <= 0) {
+            break;
+        }
+        redraw = (ready & 2) != 0;
+        for (int events = 0; (ready & 1) != 0 && events < 128 && !gui.quit; events++) {
+            redraw = gui_wl_event() || redraw;
+            if (gui.quit || gui_poll_event(0) <= 0) {
+                break;
+            }
+        }
+        if (delay >= 0) {
+            long remaining = deadline - time_monotonic_ns();
+            if (remaining <= 0) {
+                break;
+            }
+            delay = (int)((remaining + 999999) / 1000000);
+        }
+    }
+    if (!gui.quit && gui.focus >= 0 && gui_desktop.wl_repeat_at > 0 &&
+        gui_desktop.wl_repeat_rate > 0 && time_monotonic_ns() >= gui_desktop.wl_repeat_at) {
+        uint symbol = gui_desktop.wl_repeat_symbol;
+        if (!gui_symbol_edit(symbol, false, gui_desktop.shift)) {
+            gui_input_symbol(symbol);
+        }
+        gui_desktop.wl_repeat_at = time_monotonic_ns() + 1000000000 / gui_desktop.wl_repeat_rate;
+    }
+    if (!gui.quit && gui_desktop.wl_overlay_moved && !gui_wl_commit_panel(false)) {
+        gui.quit = true;
+    }
+}

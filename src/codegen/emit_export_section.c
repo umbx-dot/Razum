@@ -9,7 +9,7 @@ static int compare_names(const void *left, const void *right) {
     return strcmp(*(const char *const *)left, *(const char *const *)right);
 }
 
-static int collect_exports(const Program *program, const char **exports) {
+int collect_exports(const Program *program, const char **exports) {
     int count = 0;
     for (int index = 0; index < program->functions.count; index++) {
         const Function *function = LIST_AT(program->functions, Function, index);

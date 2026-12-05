@@ -1,0 +1,44 @@
+void gui_font_contour(GuiFontOutline *outline, int first, int last) {
+    GuiFontPoint start = outline.points[first];
+    GuiFontPoint tail = outline.points[last];
+    int from = first + 1;
+    int stop = last;
+    if ((start.flags & 1) == 0) {
+        from = first;
+        if ((tail.flags & 1) != 0) {
+            start = tail;
+            stop--;
+        } else {
+            start.x = (start.x + tail.x) * 0.5;
+            start.y = (start.y + tail.y) * 0.5;
+        }
+    }
+    GuiFontPoint pen = start;
+    GuiFontPoint control;
+    bool curved = false;
+    for (int i = from; i <= stop; i++) {
+        GuiFontPoint point = outline.points[i];
+        if ((point.flags & 1) != 0) {
+            if (curved) {
+                gui_font_curve(outline, pen, control, point);
+            } else {
+                gui_font_edge(outline, pen, point);
+            }
+            pen = point;
+            curved = false;
+        } else {
+            if (curved) {
+                GuiFontPoint middle = {(control.x + point.x) * 0.5, (control.y + point.y) * 0.5, 1};
+                gui_font_curve(outline, pen, control, middle);
+                pen = middle;
+            }
+            control = point;
+            curved = true;
+        }
+    }
+    if (curved) {
+        gui_font_curve(outline, pen, control, start);
+    } else {
+        gui_font_edge(outline, pen, start);
+    }
+}

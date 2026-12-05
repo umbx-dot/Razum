@@ -1,0 +1,24 @@
+import gui;
+
+void ack_toolbar() {
+    int x = (gui_content_width() - 196) / 2;
+    ack_header(x, 12, 196, 44);
+    string names[5] = {"Home", "Theme", "Settings", "Explorer", "Player"};
+    for (int i = 0; i < names.length; i++) {
+        int position = x + 6 + i * 38;
+        int id = gui_next_id();
+        bool hover = gui_hovered(id, position, 18, 32, 32);
+        if (gui_clicked(id, hover)) {
+            ack_panels[i].open = !ack_panels[i].open;
+            ack_top_panel = i;
+        }
+        bool open = ack_panels[i].open;
+        ack_box(position, 18, 32, 32, ack_colors[hover || open ? 4 : 3]);
+        ack_toolbar_icon(i, position, 18, ack_colors[hover ? 6 : open ? 0 : 7]);
+        if (hover) {
+            gui.cursor = GUI_CURSOR_HAND;
+            ack_box(position - 4, 60, ack_measure(names[i]) + 14, 21, ack_colors[3]);
+            ack_label(position + 3, 62, names[i], ack_colors[6]);
+        }
+    }
+}

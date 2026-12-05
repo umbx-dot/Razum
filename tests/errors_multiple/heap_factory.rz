@@ -1,0 +1,31 @@
+int *make() {
+    return new int;
+}
+
+int *forward() {
+    return make();
+}
+
+int *maybe_make(bool allocate) {
+    if (allocate) {
+        return new int;
+    }
+    return null;
+}
+
+int released_factory_alias() {
+    int *number = forward();
+    int *alias = number;
+    free(number);
+    return *alias;
+}
+
+void repeated_release() {
+    int *number = maybe_make(true);
+    free(number);
+    free(number);
+}
+
+int main() {
+    return 0;
+}

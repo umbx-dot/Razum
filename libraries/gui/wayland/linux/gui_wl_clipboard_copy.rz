@@ -1,0 +1,29 @@
+import gui.state;
+
+void gui_wl_clipboard_copy(char *data, int length) {
+    if (gui_desktop.wl_data_device == 0 || gui_desktop.wl_key_serial == 0) {
+        return;
+    }
+    for (int i = 0; i < gui_desktop.wl_clipboards.length; i++) {
+        GuiWaylandClipboard *entry = &gui_desktop.wl_clipboards[i];
+        if (entry.source != 0) {
+            continue;
+        }
+        if (length > entry.data.length) {
+            return;
+        }
+        for (int j = 0; j < length; j++) {
+            entry.data[j] = data[j];
+        }
+        entry.length = length;
+        entry.source = gui_desktop.wl_next;
+        gui_desktop.wl_next++;
+        uint create[3] = {0, 0, entry.source};
+        uint select[4] = {0, 0, entry.source, gui_desktop.wl_key_serial};
+        gui.quit = !gui_wl_request(gui_desktop.wl_data_manager, 0, create) ||
+                   !gui_wl_clipboard_offer(entry.source, "text/plain;charset=utf-8") ||
+                   !gui_wl_clipboard_offer(entry.source, "text/plain") ||
+                   !gui_wl_request(gui_desktop.wl_data_device, 1, select);
+        return;
+    }
+}

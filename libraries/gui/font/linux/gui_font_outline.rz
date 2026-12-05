@@ -1,0 +1,37 @@
+struct GuiFontPoint {
+    double x;
+    double y;
+    int flags;
+}
+
+struct GuiFontEdge {
+    double x1;
+    double y1;
+    double x2;
+    double y2;
+}
+
+struct GuiFontTransform {
+    double xx;
+    double xy;
+    double yx;
+    double yy;
+    double dx;
+    double dy;
+}
+
+struct GuiFontCrossing {
+    double x;
+    int step;
+}
+
+struct GuiFontOutline {
+    GuiFontPoint points[4096];
+    GuiFontEdge edges[8192];
+    GuiFontCrossing crossings[512];
+    int count;
+    int glyphs;
+    bool valid;
+}
+
+GuiFontOutline *gui_font_outline;

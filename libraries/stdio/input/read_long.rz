@@ -1,5 +1,7 @@
-long read_long() {
-    asm {
-        call rz@read_int
+checked long read_long() {
+    unsafe {
+        asm {
+            call rz@read_int
+        }
     }
 }

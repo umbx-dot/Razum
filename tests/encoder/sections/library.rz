@@ -1,0 +1,5 @@
+import section_payload;
+
+export long section_increment() {
+    return increment_assembly_value();
+}

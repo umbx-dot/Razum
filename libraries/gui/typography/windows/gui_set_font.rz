@@ -1,0 +1,54 @@
+import gui.state;
+import windows;
+
+bool gui_set_font(string path, double body_size) {
+    if (gui.graphics == 0 || !(body_size >= 8 && body_size <= 48)) {
+        return false;
+    }
+    long collection = 0;
+    if (GdipNewPrivateFontCollection(&collection) != 0) {
+        return false;
+    }
+    int start = gui.text_used;
+    int length = gui_wide(path, -1);
+    bool loaded = length > 0 && GdipPrivateAddFontFile(collection, &gui.text[start]) == 0;
+    gui.text_used = start;
+    long family = 0;
+    int found = 0;
+    if (!loaded || GdipGetFontCollectionFamilyList(collection, 1, &family, &found) != 0 || found != 1) {
+        GdipDeletePrivateFontCollection(&collection);
+        return false;
+    }
+    int bold = 0;
+    GdipIsStyleAvailable(family, 1, &bold);
+    double sizes[4] = {body_size, body_size, body_size * 0.85, body_size * 1.55};
+    long fonts[4];
+    float heights[4];
+    bool complete = true;
+    for (int i = 0; i < fonts.length && complete; i++) {
+        int style = (i == GUI_STRONG || i == GUI_HEADING) && bold != 0 ? 1 : 0;
+        complete = GdipCreateFont(family, (float)sizes[i], style, 2, &fonts[i]) == 0 &&
+                   GdipGetFontHeight(fonts[i], gui.graphics, &heights[i]) == 0;
+    }
+    GdipDeleteFontFamily(family);
+    if (!complete) {
+        for (int i = 0; i < fonts.length; i++) {
+            if (fonts[i] != 0) {
+                GdipDeleteFont(fonts[i]);
+            }
+        }
+        GdipDeletePrivateFontCollection(&collection);
+        return false;
+    }
+    gui_release_font();
+    for (int i = 0; i < fonts.length; i++) {
+        if (gui.fonts[i] != 0) {
+            GdipDeleteFont(gui.fonts[i]);
+        }
+        gui.fonts[i] = fonts[i];
+        gui.line_heights[i] = heights[i];
+    }
+    gui_private_fonts = collection;
+    gui.animating = true;
+    return true;
+}

@@ -1,0 +1,133 @@
+import bridge.instruction;
+import bridge.layout;
+import bytes.write_le;
+import x64.resolve_branch;
+import x64.rip_memory;
+
+int x64_resolve_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], EncoderLayout *layout, int end) {
+    int file_offset = end;
+    long virtual_offset = (long)layout.code_rva + end - layout.code_offset;
+    long readonly_delta = 0;
+    if (layout.readonly_offset != 0) {
+        layout.readonly_size = end - layout.readonly_offset;
+        if (layout.readonly_size == 0) {
+            return -1;
+        }
+        readonly_delta = (long)layout.readonly_rva - layout.code_rva - layout.readonly_offset + layout.code_offset;
+        virtual_offset = (long)layout.readonly_rva + layout.readonly_size;
+    } else {
+        layout.code_end = end;
+    }
+    if (layout.file_alignment > 0) {
+        int separator = layout.relocatable && layout.readonly_offset != 0 ? 1 : 0;
+        int file_alignment = layout.file_alignment;
+        if ((layout.relocatable || layout.compact_load_segments) && layout.data_alignment > file_alignment) {
+            file_alignment = layout.data_alignment;
+        }
+        long aligned_file = ((long)end + separator + file_alignment - 1) & -(long)file_alignment;
+        if (aligned_file > image.length) {
+            return -1;
+        }
+        file_offset = (int)aligned_file;
+        virtual_offset = (virtual_offset + separator + layout.page_alignment - 1) & -(long)layout.page_alignment;
+        if (layout.relocatable) {
+            virtual_offset = (long)layout.code_rva + file_offset - layout.code_offset;
+        } else if (layout.compact_load_segments) {
+            virtual_offset += file_offset & (layout.page_alignment - 1);
+        }
+    }
+    long bss_address = virtual_offset;
+    if (layout.bss_size != 0) {
+        if (layout.page_aligned_bss) {
+            virtual_offset += ((long)layout.bss_size + layout.page_alignment - 1) & -(long)layout.page_alignment;
+        } else {
+            long after_data = virtual_offset + data.length + (int)layout.relocatable;
+            bss_address = (after_data + layout.bss_alignment - 1) & -(long)layout.bss_alignment;
+        }
+    }
+    long coordinate = virtual_offset - layout.code_rva + layout.code_offset;
+    long bss_coordinate = bss_address - layout.code_rva + layout.code_offset;
+    if (data.length > image.length - file_offset || virtual_offset + data.length > 2147483646 ||
+        coordinate < 0 || coordinate + data.length > 2147483646 ||
+        (layout.bss_size != 0 && (bss_address + layout.bss_size > 2147483646 ||
+                                  bss_coordinate < 0 || bss_coordinate + layout.bss_size > 2147483646))) {
+        return -1;
+    }
+    if (layout.bss_size != 0) {
+        layout.bss_rva = (int)bss_address;
+    }
+    layout.data_offset = file_offset;
+    layout.data_rva = (int)virtual_offset;
+    for (int index = end; index < file_offset; index++) {
+        image[index] = 0;
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[file_offset + index] = data[index];
+    }
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (instruction.operation == (int)EncoderOperation.DATA_LABEL) {
+            if (instruction.second > (uint)data.length) {
+                return -1;
+            }
+            labels[instruction.first] = (int)coordinate + (int)instruction.second + 1;
+        } else if (instruction.operation == (int)EncoderOperation.READONLY_LABEL) {
+            long position = (long)labels[instruction.first] + readonly_delta;
+            if (position <= 0 || position > 2147483647) {
+                return -1;
+            }
+            labels[instruction.first] = (int)position;
+        } else if (instruction.operation == (int)EncoderOperation.BSS_LABEL) {
+            if (layout.bss_size == 0 || instruction.second > (uint)layout.bss_size) {
+                return -1;
+            }
+            labels[instruction.first] = (int)bss_coordinate + (int)instruction.second + 1;
+        }
+    }
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (instruction.operation == (int)EncoderOperation.DATA_POINTER) {
+            if (instruction.first < 0 || instruction.first >= labels.length || labels[instruction.first] <= 0 ||
+                data.length < 8 || instruction.second > (uint)(data.length - 8)) {
+                return -1;
+            }
+            if (!layout.relocatable) {
+                long target = (long)labels[instruction.first] - 1 - layout.code_offset + layout.code_rva;
+                encoder_write_le(image, file_offset + (int)instruction.second, layout.image_base + (ulong)target, 8);
+            }
+        } else if (instruction.fixup != 0 && instruction.operation != (int)EncoderOperation.CALL_IMPORT &&
+                   instruction.operation != (int)EncoderOperation.LOAD_IMPORT &&
+                   instruction.operation != (int)EncoderOperation.EXTERNAL_BRANCH &&
+                   instruction.operation != (int)EncoderOperation.OBJECT_SECTION_BRANCH) {
+            int position = instruction.fixup - 1;
+            if (instruction.operation == (int)EncoderOperation.DATA_ADDRESS) {
+                X64Register reg = (X64Register)instruction.first;
+                if (x64_rip_memory(image, position, false, reg, (int)coordinate + (int)instruction.second) < 0) {
+                    return -1;
+                }
+            } else if (instruction.operation == (int)EncoderOperation.SCALAR || instruction.operation == (int)EncoderOperation.AVX_SCALAR ||
+                       instruction.operation == (int)EncoderOperation.LOCKED_SCALAR || instruction.operation == (int)EncoderOperation.SSE_MAPPED) {
+                int label = instruction.symbol - 1;
+                if (label < 0 || label >= labels.length || labels[label] <= 0) {
+                    return -1;
+                }
+                if (layout.relocatable && (labels[label] - 1 >= file_offset ||
+                    (layout.readonly_offset != 0 && labels[label] - 1 >= layout.readonly_offset))) {
+                    continue;
+                }
+                int immediate = (int)(((uint)instruction.first >> 19) & 7);
+                long displacement = (long)labels[label] - 1 + (int)instruction.second - position - 4 - immediate;
+                if (displacement < -2147483648 || displacement > 2147483647) {
+                    return -1;
+                }
+                encoder_write_le(image, position, (uint)displacement, 4);
+            } else {
+                int target = labels[instruction.first];
+                if (target <= 0 || !x64_resolve_branch(image, position, target - 1)) {
+                    return -1;
+                }
+            }
+        }
+    }
+    return file_offset + data.length;
+}

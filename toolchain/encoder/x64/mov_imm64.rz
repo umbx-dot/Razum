@@ -1,0 +1,12 @@
+import x64.register;
+import bytes.write_le;
+
+int x64_mov_imm64(byte code[], int at, X64Register dest, ulong value) {
+    if (at < 0 || at > code.length - 10 || (uint)dest > 15) {
+        return -1;
+    }
+    code[at] = (byte)(0x48 | ((int)dest >> 3));
+    code[at + 1] = (byte)(0xb8 | ((int)dest & 7));
+    encoder_write_le(code, at + 2, value, 8);
+    return at + 10;
+}

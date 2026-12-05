@@ -1,0 +1,52 @@
+import bytes.write_le;
+import pe.layout;
+import pe.write_name;
+
+export bool rzc_pe_linked_imports_fit(int name_bytes, int count) {
+    long table_size = ((long)count + 1) * 8;
+    long required = PE64_IAT_OFFSET + 2 * table_size + name_bytes + 3 * (long)count + 13;
+    return name_bytes > 0 && count > 0 && required <= PE64_FILE_ALIGNMENT;
+}
+
+int pe64_linked_imports(byte image[], byte names[]) {
+    if (names.length == 0 || names.length > PE64_FILE_ALIGNMENT || names[names.length - 1] != 0) {
+        return -1;
+    }
+    int count = 0;
+    for (int index = 0; index < names.length; index++) {
+        if (names[index] == 0) {
+            if (index == 0 || names[index - 1] == 0) {
+                return -1;
+            }
+            count++;
+        }
+    }
+    if (!rzc_pe_linked_imports_fit((int)names.length, count)) {
+        return -1;
+    }
+    int table_size = (count + 1) * 8;
+    int lookup = PE64_IAT_OFFSET + table_size;
+    int names_offset = lookup + table_size;
+    int cursor = PE64_IMPORT_OFFSET + names_offset;
+    int slot = 0;
+    int index = 0;
+    while (index < names.length) {
+        int rva = PE64_IMPORT_RVA + cursor - PE64_IMPORT_OFFSET;
+        encoder_write_le(image, PE64_IMPORT_OFFSET + lookup + 8 * slot, (ulong)rva, 8);
+        encoder_write_le(image, PE64_IMPORT_OFFSET + PE64_IAT_OFFSET + 8 * slot, (ulong)rva, 8);
+        cursor += 2;
+        while (names[index] != 0) {
+            image[cursor] = names[index];
+            cursor++;
+            index++;
+        }
+        cursor = (cursor + 2) & -2;
+        index++;
+        slot++;
+    }
+    encoder_write_le(image, PE64_IMPORT_OFFSET, (ulong)(PE64_IMPORT_RVA + lookup), 4);
+    encoder_write_le(image, PE64_IMPORT_OFFSET + 12, (ulong)(PE64_IMPORT_RVA + cursor - PE64_IMPORT_OFFSET), 4);
+    encoder_write_le(image, PE64_IMPORT_OFFSET + 16, (ulong)(PE64_IMPORT_RVA + PE64_IAT_OFFSET), 4);
+    pe64_write_name(image, cursor, "kernel32.dll");
+    return table_size;
+}

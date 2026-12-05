@@ -1,0 +1,25 @@
+import gui.state;
+import gui.wire;
+import text;
+
+bool gui_wl_register_shortcut(string trigger) {
+    if (gui_desktop.wl_shortcut_manager == 0) {
+        return false;
+    }
+    gui_desktop.wl_shortcut = gui_desktop.wl_next;
+    gui_desktop.wl_next++;
+    uint words[128];
+    words[0] = gui_desktop.wl_shortcut_manager;
+    words[2] = gui_desktop.wl_shortcut;
+    byte *bytes = (byte *)&words[0];
+    int at = 12;
+    at = gui_wl_put_text(bytes, at, "toggle");
+    at = gui_wl_put_text(bytes, at, "razum.gui");
+    at = gui_wl_put_text(bytes, at, "Toggle Razum overlay");
+    at = gui_wl_put_text(bytes, at, trigger);
+    if (at > 512) {
+        return false;
+    }
+    words[1] = (uint)(at << 16);
+    return gui_send((long)&words[0], at);
+}

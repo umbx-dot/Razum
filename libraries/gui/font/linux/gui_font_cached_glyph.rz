@@ -1,0 +1,27 @@
+GuiFontGlyph *gui_font_cached_glyph(int role, int codepoint) {
+    int glyph = gui_font_id(codepoint);
+    int key = glyph * 4 + role + 1;
+    int slot = (int)(((uint)key * 2654435761) >> 23);
+    GuiFontGlyph *cached = &gui_font_cache[slot];
+    if (cached.key == key) {
+        return cached;
+    }
+    free(cached.pixels);
+    GuiFontGlyph empty;
+    *cached = empty;
+    cached.key = key;
+    int metric = glyph < gui_font_face.metric_count ? glyph : gui_font_face.metric_count - 1;
+    double advance = gui_font_u16(gui_font_face.data, gui_font_face.metrics.offset + metric * 4) * gui_font_scales[role];
+    cached.advance = advance < 256 ? advance : 256;
+    gui_font_outline.count = 0;
+    gui_font_outline.glyphs = 0;
+    gui_font_outline.valid = true;
+    double scale = gui_font_scales[role];
+    GuiFontTransform transform = {scale, 0, 0, -scale, 0, 0};
+    if (!gui_font_glyph_outline(gui_font_outline, glyph, transform, 0) || !gui_font_mask(gui_font_outline, cached)) {
+        free(cached.pixels);
+        cached.pixels = null;
+        cached.width = -1;
+    }
+    return cached;
+}

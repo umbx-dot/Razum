@@ -1,0 +1,121 @@
+import bytes.write_le;
+
+int x64_scalar(byte code[], int at, uint form, int displacement, uint literal, int vex_fields, bool locked, int legacy_encoding,
+               int displacement_width, bool address32) {
+    uint opcode = form & 255;
+    int reg = (int)((form >> 8) & 15);
+    int base = (int)((form >> 12) & 15);
+    bool wide = (form & 0x10000) != 0;
+    bool memory = (form & 0x20000) != 0;
+    bool extended = (form & 0x40000) != 0;
+    int immediate = (int)((form >> 19) & 7);
+    const int rex_index_base = 17;
+    int index_code = (int)((form >> 22) & 31);
+    bool force_rex = index_code >= rex_index_base;
+    int index = (force_rex ? index_code - rex_index_base : index_code) - 1;
+    int scale = (int)((form >> 27) & 3);
+    bool displacement_only = (form & 0x20000000) != 0;
+    bool absolute = displacement_only && base == 4;
+    int prefix = (int)(form >> 30);
+    bool vex = vex_fields >= 0;
+    const int legacy_word_prefix = 4;
+    bool word_override = !vex && (legacy_encoding & legacy_word_prefix) != 0;
+    int map = vex ? (vex_fields >> 5) & 3 : legacy_encoding & 3;
+    if ((immediate != 0 && immediate != 1 && immediate != 2 && immediate != 4) || (index != -1 && (!memory || index == 4 || index > 15))) {
+        return -1;
+    }
+    if ((displacement_only && (!memory || (!absolute && (index != -1 || base != 0)))) ||
+        (vex && (!extended || immediate > 1 || map == 0)) || (locked && (vex || !memory)) ||
+        (!vex && (legacy_encoding < 1 || legacy_encoding > 7 || map == 0 || (map > 1 && !extended))) ||
+        (word_override && prefix == 3) ||
+        (displacement_width != 0 && (!memory || displacement_only || (displacement_width != 1 && displacement_width != 4))) ||
+        (displacement_width == 1 && (displacement < -128 || displacement > 127)) ||
+        (address32 && (!memory || (displacement_only && !absolute)))) {
+        return -1;
+    }
+    int rex = ((int)wide << 3) | ((reg >> 3) << 2) | (base >> 3) | ((int)(index >= 8) << 1);
+    if (force_rex && (vex || rex != 0)) {
+        return -1;
+    }
+    bool has_rex = force_rex || rex != 0;
+    int base_bits = base & 7;
+    bool sib = memory && (base_bits == 4 || index >= 0);
+    int mode = 3;
+    int width = 0;
+    if (displacement_only) {
+        mode = 0;
+        base_bits = 5;
+        width = 4;
+    } else if (displacement_width != 0) {
+        mode = displacement_width == 1 ? 1 : 2;
+        width = displacement_width;
+    } else if (memory) {
+        if (displacement == 0 && base_bits != 5) {
+            mode = 0;
+        } else if (displacement >= -128 && displacement <= 127) {
+            mode = 1;
+            width = 1;
+        } else {
+            mode = 2;
+            width = 4;
+        }
+    }
+    int vex_size = map == 1 && (rex & 11) == 0 ? 2 : 3;
+    int prefix_size = vex ? vex_size : (int)word_override + (int)(prefix != 0) +
+                      (int)has_rex + (int)extended + (int)(map > 1);
+    int size = 2 + (int)address32 + (int)locked + prefix_size + (int)sib + width + immediate;
+    if (at < 0 || at > code.length - size) {
+        return -1;
+    }
+    if (address32) {
+        code[at] = 0x67;
+        at++;
+    }
+    if (locked) {
+        code[at] = 0xf0;
+        at++;
+    }
+    if (vex) {
+        int fields = ((15 ^ (vex_fields & 15)) << 3) | ((vex_fields >> 2) & 4) | (prefix == 0 ? 0 : 4 - prefix);
+        if (vex_size == 2) {
+            code[at] = 0xc5;
+            code[at + 1] = (byte)((0x80 ^ ((rex & 4) << 5)) | fields);
+        } else {
+            code[at] = 0xc4;
+            code[at + 1] = (byte)((0xe0 ^ ((rex & 7) << 5)) | map);
+            code[at + 2] = (byte)(((rex & 8) << 4) | fields);
+        }
+        at += vex_size;
+    } else {
+        if (word_override) {
+            code[at] = 0x66;
+            at++;
+        }
+        if (prefix != 0) {
+            code[at] = (byte)(prefix == 1 ? 0xf2 : prefix == 2 ? 0xf3 : 0x66);
+            at++;
+        }
+        if (has_rex) {
+            code[at] = (byte)(0x40 | rex);
+            at++;
+        }
+        if (extended) {
+            code[at] = 0x0f;
+            at++;
+            if (map > 1) {
+                code[at] = (byte)(map == 2 ? 0x38 : 0x3a);
+                at++;
+            }
+        }
+    }
+    code[at] = (byte)opcode;
+    code[at + 1] = (byte)((mode << 6) | ((reg & 7) << 3) | (sib ? 4 : base_bits));
+    at += 2;
+    if (sib) {
+        code[at] = (byte)((scale << 6) | ((index < 0 ? 4 : index & 7) << 3) | base_bits);
+        at++;
+    }
+    encoder_write_le(code, at, (uint)displacement, width);
+    encoder_write_le(code, at + width, literal, immediate);
+    return at + width + immediate;
+}

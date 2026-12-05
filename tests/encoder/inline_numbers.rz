@@ -1,0 +1,20 @@
+int main() {
+    asm {
+        %define BINARY_VALUE 0y10_0000
+        mov eax, BINARY_VALUE
+        %undef BINARY_VALUE
+        add eax, 0b011
+        add eax, 10_10y
+        add eax, 0o10
+        add eax, 010d
+        add eax, 06Q
+        add eax, 0b1h
+        add eax, $0f
+        add eax, -0D3
+        add eax, +0h2
+        add eax, 0_4
+        jmp .done
+        dq 01h, 1111111111111111111111111111111111111111111111111111111111111111b, -0xffffffffffffffff
+    .done:
+    }
+}

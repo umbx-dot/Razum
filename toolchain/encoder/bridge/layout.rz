@@ -1,0 +1,34 @@
+import bridge.object_section;
+
+struct EncoderLayout {
+    int code_offset;
+    int code_rva;
+    int code_end;
+    int code_alignment;
+    int data_offset;
+    int data_rva;
+    int data_alignment;
+    int file_alignment;
+    int page_alignment;
+    ulong image_base;
+    bool compact_load_segments;
+    bool align_literals;
+    bool window_program;
+    bool relocatable;
+    bool elf_object;
+    bool supports_bss;
+    bool page_aligned_bss;
+    int bss_size;
+    int bss_alignment;
+    int bss_rva;
+    bool compact_readonly;
+    bool page_aligned_readonly;
+    int readonly_offset;
+    int readonly_rva;
+    int readonly_alignment;
+    int readonly_size;
+    EncoderObjectSection *named_sections;
+    int *label_sections;
+    int named_count;
+    int text_end;
+}

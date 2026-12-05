@@ -1,9 +1,19 @@
 import gui.state;
+import gui.titlebar;
+import gui.render;
 
 void gui_wl_present() {
+    if (gui.hidden) {
+        return;
+    }
     int width = gui.buffer_width;
-    int height = gui.buffer_height + GUI_TITLE_HEIGHT;
+    int height = gui.buffer_height + gui.bar_height;
     if (!gui_desktop.wl_ready) {
+        return;
+    }
+    bool canvas = (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0;
+    if (canvas && gui_desktop.wl_frame_id != 0 && !gui_desktop.wl_frame_available) {
+        gui_desktop.wl_present_pending = true;
         return;
     }
     if (width != gui_desktop.wl_width || height != gui_desktop.wl_height) {
@@ -17,16 +27,26 @@ void gui_wl_present() {
         if (buffer.busy) {
             continue;
         }
-        gui_wl_titlebar(buffer.address);
-        gui_wl_copy_pixels(buffer.address + width * GUI_TITLE_HEIGHT * 4, gui.pixels, width * gui.buffer_height);
+        if (gui.bar_height > 0) {
+            gui_titlebar_draw(buffer.address, width, GUI_TITLE_HEIGHT, gui_desktop.title);
+        }
+        if (canvas) {
+            gui.pixels = buffer.address;
+            gui_render();
+        } else {
+            gui_wl_copy_pixels(buffer.address + width * gui.bar_height * 4, gui.pixels, width * gui.buffer_height);
+        }
         uint attach[5] = {0, 0, buffer.id, 0, 0};
         uint damage[6] = {0, 0, 0, 0, (uint)width, (uint)height};
         uint commit[2];
-        if (!gui_wl_request(gui_desktop.wl_surface, 1, attach) || !gui_wl_request(gui_desktop.wl_surface, 2, damage) ||
-            !gui_wl_request(gui_desktop.wl_surface, 6, commit)) {
+        uint surface = gui_desktop.wl_overlay_child != 0 ? gui_desktop.wl_overlay_child : gui_desktop.wl_surface;
+        if (!gui_wl_request(surface, 1, attach) || !gui_wl_request(surface, 2, damage) ||
+            (canvas && !gui_wl_request_frame(surface)) || !gui_wl_request(surface, 6, commit)) {
             gui.quit = true;
         }
         buffer.busy = true;
+        gui_desktop.wl_present_pending = false;
         return;
     }
+    gui_desktop.wl_present_pending = true;
 }

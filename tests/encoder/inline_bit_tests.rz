@@ -1,0 +1,36 @@
+int main() {
+    asm {
+        sub rsp, 16
+        mov qword [rsp], 0
+        mov qword [rsp + 8], 0
+        mov r9d, 7
+        lock bts [rsp], r9
+        jc .bad
+        bt qword [rsp], 7
+        jnc .bad
+        lock btc qword [rsp], 7
+        jnc .bad
+        bt qword [rsp], 7
+        jc .bad
+        mov word [rsp], 0x8000
+        bt word [rsp], 15
+        jnc .bad
+        mov r8d, 0x80000000
+        mov ecx, 31
+        btr r8d, ecx
+        jnc .bad
+        test r8d, r8d
+        jne .bad
+        mov ecx, 65
+        lock bts qword [rsp], rcx
+        jc .bad
+        bt qword [rsp + 8], 1
+        jnc .bad
+        mov eax, 51
+        jmp .done
+    .bad:
+        mov eax, 1
+    .done:
+        add rsp, 16
+    }
+}

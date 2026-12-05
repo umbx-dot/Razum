@@ -64,6 +64,7 @@ extern "kernel32" long GetProcessHeap();
 extern "kernel32" long HeapAlloc(long heap, uint flags, ulong size);
 extern "kernel32" int HeapFree(long heap, uint flags, long memory);
 extern "kernel32" long GlobalAlloc(uint flags, ulong size);
+extern "kernel32" ulong GlobalSize(long memory);
 extern "kernel32" long GlobalLock(long memory);
 extern "kernel32" int GlobalUnlock(long memory);
 extern "kernel32" long GlobalFree(long memory);

@@ -7,7 +7,7 @@ if [ ! -f "$build/CMakeCache.txt" ]; then
 fi
 cmake --build "$build" > /dev/null || { cmake --build "$build"; exit 101; }
 
-suites="test_programs test_errors test_codegen test_module_checks test_editor test_website test_cli test_projects test_cmake test_parallel_print test_https test_https_client test_discord"
+suites="test_programs test_errors test_codegen test_encoder test_internal_encoder test_bounds test_module_checks test_editor test_website test_website_server test_cli test_projects test_cmake test_parallel_print test_https test_https_client test_discord test_archive"
 if [ "$host" == windows ]; then
     suites="$suites test_unicode test_dll"
 else

@@ -1,14 +1,12 @@
 import gui.state;
 import gui.wire;
 import linux;
+import gui.wire;
+import time;
 
 void gui_wl_key(int opcode, uint *words, int size) {
     if (opcode == 0 && gui_desktop.fd_count > 0) {
-        long fd = gui_desktop.fds[0];
-        for (int i = 1; i < gui_desktop.fd_count; i++) {
-            gui_desktop.fds[i - 1] = gui_desktop.fds[i];
-        }
-        gui_desktop.fd_count--;
+        long fd = gui_wl_take_fd();
         if (size >= 16 && words[2] == 1 && words[3] > 0 && words[3] <= 1048576) {
             long length = (long)words[3];
             long info[18];
@@ -24,18 +22,40 @@ void gui_wl_key(int opcode, uint *words, int size) {
         system_call(SYS_CLOSE, fd, 0, 0, 0);
     } else if (opcode == 2) {
         gui_desktop.shift = false;
+        gui.shift_key = false;
         gui_desktop.altgr = false;
         gui_desktop.control = false;
         gui_desktop.caps = false;
         gui.focus = -1;
+        gui_desktop.wl_repeat_at = 0;
+        gui_desktop.wl_key_serial = 0;
     } else if (opcode == 4 && size >= 28) {
         uint modifiers = words[3] | words[4] | words[5];
         gui_desktop.shift = (modifiers & 1) != 0;
+        gui.shift_key = gui_desktop.shift;
         gui_desktop.control = (modifiers & 4) != 0;
         gui_desktop.altgr = (modifiers & 128) != 0;
         gui_desktop.caps = (words[5] & 2) != 0;
         gui_desktop.group = words[6] < 4 ? (int)words[6] : 0;
-    } else if (opcode == 3 && size >= 24 && words[5] == 1 && words[4] <= 247 && !gui_desktop.control) {
+        if (gui_desktop.control) {
+            gui_desktop.wl_repeat_at = 0;
+        }
+    } else if (opcode == 5 && size >= 16) {
+        gui_desktop.wl_repeat_rate = (int)words[2];
+        gui_desktop.wl_repeat_delay = (int)words[3];
+        gui_desktop.wl_repeat_at = 0;
+    } else if (opcode == 3 && size >= 24 && words[4] <= 247) {
+        int key = (int)words[4];
+        if (words[5] == 0) {
+            if (key == gui_desktop.wl_repeat_key) {
+                gui_desktop.wl_repeat_at = 0;
+            }
+            return;
+        }
+        if (words[5] != 1) {
+            return;
+        }
+        gui_desktop.wl_key_serial = words[2];
         int start = (((int)words[4] + 8) * 4 + gui_desktop.group) * 4;
         uint plain = gui_desktop.keys[start];
         if (plain == 0) {
@@ -48,6 +68,16 @@ void gui_wl_key(int opcode, uint *words, int size) {
         }
         int level = (shift ? 1 : 0) + (gui_desktop.altgr ? 2 : 0);
         uint symbol = gui_desktop.keys[start + level];
-        gui_input_symbol(symbol != 0 ? symbol : plain);
+        symbol = symbol != 0 ? symbol : plain;
+        if (!gui_symbol_edit(symbol, gui_desktop.control, gui_desktop.shift)) {
+            gui_input_symbol(symbol);
+        }
+        bool repeatable = (symbol >= 32 && symbol <= 255) || (symbol >> 24) == 1 ||
+                          symbol == 0xFF08 || symbol == 0xFFFF || symbol == 0xFF51 || symbol == 0xFF53;
+        if (repeatable && !gui_desktop.control && gui_desktop.wl_repeat_rate > 0) {
+            gui_desktop.wl_repeat_key = key;
+            gui_desktop.wl_repeat_symbol = symbol;
+            gui_desktop.wl_repeat_at = time_monotonic_ns() + (long)gui_desktop.wl_repeat_delay * 1000000;
+        }
     }
 }

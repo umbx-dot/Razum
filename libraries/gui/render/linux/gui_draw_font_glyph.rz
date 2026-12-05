@@ -1,0 +1,29 @@
+import gui.font;
+
+void gui_draw_font_glyph(GuiFontGlyph *glyph, int x, int baseline, uint color) {
+    if (glyph.pixels == null) {
+        return;
+    }
+    x += glyph.left;
+    int y = baseline + glyph.top;
+    uint alpha = color >> 24;
+    uint rgb = color & 0xFFFFFF;
+    for (int row = 0; row < glyph.height; row++) {
+        if (y + row < gui_clip.top || y + row >= gui_clip.bottom) {
+            continue;
+        }
+        int base = row * glyph.width;
+        for (int column = 0; column < glyph.width;) {
+            uint coverage = glyph.pixels[base + column];
+            int end = column + 1;
+            while (end < glyph.width && glyph.pixels[base + end] == coverage) {
+                end++;
+            }
+            if (coverage != 0) {
+                uint applied = (alpha * coverage + 8) >> 4;
+                gui_span(x + column, x + end, y + row, rgb | (applied << 24));
+            }
+            column = end;
+        }
+    }
+}

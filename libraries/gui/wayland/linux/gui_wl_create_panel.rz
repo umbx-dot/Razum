@@ -1,0 +1,20 @@
+import gui.state;
+
+bool gui_wl_create_panel() {
+    if (gui_desktop.wl_subcompositor == 0 || gui_desktop.wl_viewporter == 0) {
+        return (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) == 0;
+    }
+    gui_desktop.wl_overlay_child = gui_desktop.wl_next;
+    gui_desktop.wl_overlay_subsurface = gui_desktop.wl_next + 1;
+    gui_desktop.wl_overlay_viewport = gui_desktop.wl_next + 2;
+    gui_desktop.wl_next += 3;
+    uint create[3] = {0, 0, gui_desktop.wl_overlay_child};
+    uint subsurface[5] = {0, 0, gui_desktop.wl_overlay_subsurface, gui_desktop.wl_overlay_child, gui_desktop.wl_surface};
+    uint viewport[4] = {0, 0, gui_desktop.wl_overlay_viewport, gui_desktop.wl_surface};
+    uint desync[2];
+    return gui_wl_request(gui_desktop.wl_compositor, 0, create) &&
+           gui_wl_request(gui_desktop.wl_subcompositor, 1, subsurface) &&
+           gui_wl_request(gui_desktop.wl_overlay_subsurface, 5, desync) &&
+           gui_wl_request(gui_desktop.wl_viewporter, 1, viewport) &&
+           gui_wl_input_region(gui_desktop.wl_overlay_child, 0, 0, 0, 0) && gui_wl_create_blank();
+}

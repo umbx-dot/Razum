@@ -1,0 +1,121 @@
+import gui.state;
+import gui.theme;
+import gui.typography;
+import gui.render;
+import gui.input;
+
+import windows;
+
+bool gui_open_ex(string title, int width, int height, GuiWindowOptions options) {
+    uint supported = GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH | GUI_WINDOW_NO_ACTIVATE | GUI_WINDOW_SCREEN_CANVAS;
+    if (!gui_window_options_valid(options) || (options.flags & ~supported) != 0 ||
+        options.titlebar == GUI_TITLEBAR_CLIENT || width <= 0 || height <= 0) {
+        return false;
+    }
+    bool overlay = (options.flags & GUI_WINDOW_TOPMOST) != 0;
+    if ((overlay && options.titlebar != GUI_TITLEBAR_NONE) || (!overlay && (options.flags & ~GUI_WINDOW_TOOL) != 0)) {
+        return false;
+    }
+    gui.window_flags = options.flags;
+    gui.titlebar = options.titlebar;
+    gui.window_background = options.background;
+    gui.bar_height = 0;
+    gui.hidden = false;
+    gui.transparent = (options.flags & GUI_WINDOW_TRANSPARENT) != 0;
+    gui.click_through = (options.flags & GUI_WINDOW_CLICK_THROUGH) != 0;
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (!gui_start()) {
+        return false;
+    }
+    long instance = GetModuleHandleA(0);
+    int class_start = gui.text_used;
+    gui_wide("razum.gui", -1);
+    gui.text_used++;
+    int title_start = gui.text_used;
+    gui_wide(title, -1);
+    gui.text_used++;
+    WNDCLASSEXW window_class;
+    window_class.size = 80;
+    window_class.style = CS_HREDRAW | CS_VREDRAW;
+    window_class.procedure = gui_window_procedure;
+    window_class.instance = instance;
+    window_class.cursor = LoadCursorA(0, IDC_ARROW);
+    window_class.class_name = &gui.text[class_start];
+    RegisterClassExW(window_class);
+    double scale = (double)GetDpiForSystem() / 96;
+    uint style = overlay ? WS_POPUP : WS_OVERLAPPEDWINDOW;
+    uint extended = overlay ? (WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED) : 0;
+    if (gui.click_through) {
+        extended |= WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+    } else if ((options.flags & GUI_WINDOW_NO_ACTIVATE) != 0) {
+        extended |= WS_EX_NOACTIVATE;
+    }
+    int pixel_width = (int)(width * scale);
+    int pixel_height = (int)(height * scale);
+    int window_x = overlay ? 32 : CW_USEDEFAULT;
+    int window_y = overlay ? 32 : CW_USEDEFAULT;
+    if ((options.flags & GUI_WINDOW_SCREEN_CANVAS) != 0) {
+        RECT monitor;
+        if (!gui_monitor_rectangle(&monitor)) {
+            gui_close();
+            return false;
+        }
+        window_x = monitor.left;
+        window_y = monitor.top;
+        pixel_width = monitor.right - monitor.left;
+        pixel_height = monitor.bottom - monitor.top;
+    }
+    RECT frame;
+    frame.right = pixel_width;
+    frame.bottom = pixel_height;
+    if (!overlay) {
+        AdjustWindowRectEx(frame, style, 0, extended);
+    }
+    gui.window = CreateWindowExW(extended, &gui.text[class_start], &gui.text[title_start], style,
+                                 window_x, window_y,
+                                 frame.right - frame.left, frame.bottom - frame.top, 0, 0, instance, 0);
+    gui.text_used = 0;
+    if (gui.window == 0) {
+        gui_close();
+        return false;
+    }
+    if (overlay) {
+        if (!gui.transparent && SetLayeredWindowAttributes(gui.window, 0, 255, LWA_ALPHA) == 0) {
+            gui_close();
+            return false;
+        }
+        if (gui.hotkey_key != 0) {
+            uint modifiers = MOD_NOREPEAT;
+            if ((gui.hotkey_modifiers & GUI_MOD_ALT) != 0) {
+                modifiers |= MOD_ALT;
+            }
+            if ((gui.hotkey_modifiers & GUI_MOD_CONTROL) != 0) {
+                modifiers |= MOD_CONTROL;
+            }
+            if ((gui.hotkey_modifiers & GUI_MOD_SHIFT) != 0) {
+                modifiers |= MOD_SHIFT;
+            }
+            if ((gui.hotkey_modifiers & GUI_MOD_SUPER) != 0) {
+                modifiers |= MOD_WIN;
+            }
+            if (RegisterHotKey(gui.window, 1, modifiers, (uint)gui.hotkey_key) == 0) {
+                gui_close();
+                return false;
+            }
+        }
+        SetWindowPos(gui.window, HWND_TOPMOST, window_x, window_y, pixel_width, pixel_height, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+        gui.shown = true;
+    }
+    gui.scale = (double)GetDpiForWindow(gui.window) / 96;
+    RECT client;
+    GetClientRect(gui.window, client);
+    gui.width = client.right;
+    gui.height = client.bottom;
+    gui_set_dark(gui.dark);
+    gui.memory_dc = CreateCompatibleDC(0);
+    if (!gui_resize_buffer() || !gui_create_fonts()) {
+        gui_close();
+        return false;
+    }
+    return true;
+}

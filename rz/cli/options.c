@@ -5,16 +5,17 @@
 
 RzOptions rz_options(int argc, char **argv) {
     static const char usage[] =
-        "rz build [--manifest FILE] [--target NAME] [--profile NAME] [--offline|--locked]\n"
+        "rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--offline|--locked]\n"
         "rz fetch [--manifest FILE] [--offline|--locked]\n"
         "rz add OWNER/REPO[@TAG] [--manifest FILE]\n"
         "rz update ALIAS[@TAG] [--manifest FILE]\n"
-        "rz compiler-args --target NAME [--profile NAME] [--manifest FILE]\n";
+        "rz compiler-args [--target NAME] [--platform windows|linux] [--profile NAME] [--manifest FILE] [--offline|--locked]\n";
     if (argc == 1 || strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "help") == 0) {
         fputs(usage, stdout);
         exit(argc == 1 ? 2 : 0);
     }
-    RzOptions result = {0};
+    RzOptions result = {.platform = RZ_HOST};
+    bool platform_selected = false;
     result.command = argv[1];
     result.profile = "dev";
     bool add = strcmp(result.command, "add") == 0;
@@ -37,6 +38,16 @@ RzOptions rz_options(int argc, char **argv) {
             result.profile = argv[++index];
         } else if ((build || flags) && strcmp(arg, "--target") == 0 && index + 1 < argc) {
             result.target = argv[++index];
+        } else if ((build || flags) && strcmp(arg, "--platform") == 0 && index + 1 < argc) {
+            if (platform_selected) {
+                rz_error("--platform may be specified once");
+            }
+            const char *platform = argv[++index];
+            result.platform = strcmp(platform, "windows") == 0 ? RZ_WINDOWS : strcmp(platform, "linux") == 0 ? RZ_LINUX : 0;
+            if (result.platform == 0) {
+                rz_error("--platform needs windows or linux, got '%s'", platform);
+            }
+            platform_selected = true;
         } else if (edit && result.package == NULL && arg[0] != '-') {
             result.package = arg;
         } else {
@@ -48,9 +59,6 @@ RzOptions rz_options(int argc, char **argv) {
     }
     if (edit && result.package == NULL) {
         rz_error("specify %s", add ? "OWNER/REPO[@TAG]" : "ALIAS[@TAG]");
-    }
-    if (flags && result.target == NULL) {
-        rz_error("compiler-args requires --target NAME");
     }
     return result;
 }

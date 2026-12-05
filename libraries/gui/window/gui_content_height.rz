@@ -1,0 +1,5 @@
+import gui.state;
+
+int gui_content_height() {
+    return gui.scale > 0 ? (int)(gui.height / gui.scale) : gui.height;
+}

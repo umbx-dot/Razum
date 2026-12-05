@@ -1,0 +1,48 @@
+import gui.state;
+import text;
+
+bool gui_insert_paste(char text[], int size, int left, int right) {
+    int capacity = (int)text.length - 1 - (size - right + left);
+    int count = 0;
+    for (int i = 0; i < gui.paste_length;) {
+        int bytes = 0;
+        int codepoint = utf8_decode(gui.paste_buffer, i, &bytes);
+        if (i + bytes > gui.paste_length) {
+            break;
+        }
+        bool invalid = codepoint == 0xFFFD && (bytes != 3 || (byte)gui.paste_buffer[i] != 0xEF ||
+                       (byte)gui.paste_buffer[i + 1] != 0xBF || (byte)gui.paste_buffer[i + 2] != 0xBD);
+        if (codepoint < 32 || (codepoint >= 127 && codepoint <= 159) || codepoint == 0x2028 || codepoint == 0x2029 ||
+            invalid) {
+            i += bytes;
+            continue;
+        }
+        if (bytes > capacity - count) {
+            break;
+        }
+        for (int j = 0; j < bytes; j++) {
+            gui.paste_buffer[count + j] = gui.paste_buffer[i + j];
+        }
+        i += bytes;
+        count += bytes;
+    }
+    if (count == 0) {
+        return false;
+    }
+    int delta = left + count - right;
+    if (delta > 0) {
+        for (int i = size; i >= right; i--) {
+            text[i + delta] = text[i];
+        }
+    } else if (delta < 0) {
+        for (int i = right; i <= size; i++) {
+            text[i + delta] = text[i];
+        }
+    }
+    for (int i = 0; i < count; i++) {
+        text[left + i] = gui.paste_buffer[i];
+    }
+    gui.caret = left + count;
+    gui.selection_anchor = gui.caret;
+    return true;
+}

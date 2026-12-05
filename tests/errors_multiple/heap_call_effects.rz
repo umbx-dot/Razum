@@ -1,0 +1,130 @@
+struct HeapSlot {
+    int *first;
+    int *second;
+}
+
+void dispose(int *value) {
+    free(value);
+}
+
+void dispose_recursive(int *value, int depth) {
+    if (depth == 0) {
+        dispose(value);
+        return;
+    }
+    dispose_recursive(value, depth - 1);
+}
+
+void dispose_first(HeapSlot slot) {
+    dispose(slot.first);
+}
+
+int read_value(int *value) {
+    return *value;
+}
+
+int read_through_helper(int *value) {
+    return read_value(value);
+}
+
+int release_alias_in_caller() {
+    int *value = new int;
+    int *alias = value;
+    dispose_recursive(value, 3);
+    return *alias;
+}
+
+void repeated_release() {
+    int *value = new int;
+    dispose(value);
+    dispose(value);
+}
+
+void release_stack() {
+    int value = 5;
+    dispose(&value);
+}
+
+void release_interior() {
+    int *values = new int[2];
+    dispose(&values[1]);
+}
+
+int release_field() {
+    int *value = new int;
+    HeapSlot slot = {value, null};
+    dispose_first(slot);
+    return read_through_helper(value);
+}
+
+void release_parameter_alias(int *value, bool release) {
+    int *alias = value;
+    if (release) {
+        dispose(alias);
+    }
+    *value = 8;
+}
+
+int *return_released(int *value) {
+    dispose(value);
+    return value;
+}
+
+void install_then_dispose(HeapSlot slot, int *value) {
+    slot.first = value;
+    dispose(value);
+}
+
+int read_installed() {
+    HeapSlot slot;
+    install_then_dispose(slot, new int);
+    return *slot.first;
+}
+
+int *next_value(int *values) {
+    return &values[1];
+}
+
+void release_returned_interior() {
+    int *values = new int[2];
+    dispose(next_value(values));
+}
+
+bool check_record(HeapSlot slot) {
+    return slot.first == null;
+}
+
+bool read_released_record() {
+    HeapSlot *slot = new HeapSlot;
+    free(slot);
+    return check_record(slot);
+}
+
+void replace_first(HeapSlot slot) {
+    dispose(slot.first);
+    slot.first = new int;
+}
+
+int access_old_slot_alias() {
+    HeapSlot slot = {new int, null};
+    int *old = slot.first;
+    replace_first(slot);
+    return *old;
+}
+
+void maybe_write_fresh(HeapSlot slot, bool replace) {
+    if (replace) {
+        slot.first = new int;
+    }
+}
+
+int *escape_replaced_slot(bool replace) {
+    int value = 5;
+    HeapSlot slot = {&value, null};
+    maybe_write_fresh(slot, replace);
+    return slot.first;
+}
+
+int main() {
+    return 0;
+}

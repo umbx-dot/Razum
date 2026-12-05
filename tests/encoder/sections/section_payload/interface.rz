@@ -1,0 +1,5 @@
+long increment_assembly_value() {
+    asm {
+        call rz@section_increment
+    }
+}

@@ -1,4 +1,5 @@
 import gui.state;
+import gui.render;
 
 bool gui_resize_buffer() {
     int width = gui.width;
@@ -6,9 +7,18 @@ bool gui_resize_buffer() {
     if (width <= 0 || width > GUI_MAX_EDGE || height <= 0 || height > GUI_MAX_EDGE) {
         return false;
     }
+    if ((gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0 && gui_desktop.backend == GUI_WAYLAND) {
+        gui.pixels = 0;
+        gui.buffer_width = width;
+        gui.buffer_height = height;
+        return true;
+    }
     uint *pixels = new uint[(long)width * height];
     if (pixels == null) {
         return false;
+    }
+    if (gui_desktop.backend == GUI_X11 && !gui.transparent) {
+        gui_fill_pixels(pixels, width * height, gui.theme.background);
     }
     free((uint *)gui.pixels);
     gui.pixels = (long)pixels;

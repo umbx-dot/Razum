@@ -1,25 +1,31 @@
 void gcm_multiply_hardware(ulong *value, ulong *key) {
     asm {
-        %macro gcm_reflect_qwords 3
-            movdqa %2, %1
-            psrlw %2, 4
-            pand %1, [rel .gcm_nibble_mask]
-            pand %2, [rel .gcm_nibble_mask]
-            movdqa %3, [rel .gcm_reverse_nibbles]
-            pshufb %3, %1
-            psllw %3, 4
-            movdqa %1, [rel .gcm_reverse_nibbles]
-            pshufb %1, %2
-            por %1, %3
-            pshufb %1, [rel .gcm_reverse_bytes]
-        %endmacro
-
         mov rcx, [rsp + .value]
         mov rdx, [rsp + .key]
         movdqu xmm0, [rcx]
         movdqu xmm1, [rdx]
-        gcm_reflect_qwords xmm0, xmm4, xmm5
-        gcm_reflect_qwords xmm1, xmm4, xmm5
+        movdqa xmm4, xmm0
+        psrlw xmm4, 4
+        pand xmm0, [rel .gcm_nibble_mask]
+        pand xmm4, [rel .gcm_nibble_mask]
+        movdqa xmm5, [rel .gcm_reverse_nibbles]
+        pshufb xmm5, xmm0
+        psllw xmm5, 4
+        movdqa xmm0, [rel .gcm_reverse_nibbles]
+        pshufb xmm0, xmm4
+        por xmm0, xmm5
+        pshufb xmm0, [rel .gcm_reverse_bytes]
+        movdqa xmm4, xmm1
+        psrlw xmm4, 4
+        pand xmm1, [rel .gcm_nibble_mask]
+        pand xmm4, [rel .gcm_nibble_mask]
+        movdqa xmm5, [rel .gcm_reverse_nibbles]
+        pshufb xmm5, xmm1
+        psllw xmm5, 4
+        movdqa xmm1, [rel .gcm_reverse_nibbles]
+        pshufb xmm1, xmm4
+        por xmm1, xmm5
+        pshufb xmm1, [rel .gcm_reverse_bytes]
 
         movdqa xmm2, xmm0
         pclmulqdq xmm2, xmm1, 0x00
@@ -48,12 +54,21 @@ void gcm_multiply_hardware(ulong *value, ulong *key) {
         pclmulqdq xmm3, xmm5, 0x00
         pxor xmm2, xmm3
 
-        gcm_reflect_qwords xmm2, xmm4, xmm5
+        movdqa xmm4, xmm2
+        psrlw xmm4, 4
+        pand xmm2, [rel .gcm_nibble_mask]
+        pand xmm4, [rel .gcm_nibble_mask]
+        movdqa xmm5, [rel .gcm_reverse_nibbles]
+        pshufb xmm5, xmm2
+        psllw xmm5, 4
+        movdqa xmm2, [rel .gcm_reverse_nibbles]
+        pshufb xmm2, xmm4
+        por xmm2, xmm5
+        pshufb xmm2, [rel .gcm_reverse_bytes]
         movdqu [rcx], xmm2
-        %unmacro gcm_reflect_qwords 3
         jmp .gcm_done
 
-        align 16
+        align 16, db 0
     .gcm_nibble_mask:
         times 16 db 15
     .gcm_reverse_nibbles:

@@ -85,6 +85,12 @@ static bool ends_with_dll(const char *text, size_t length) {
     return true;
 }
 
+static bool checked_prefix(const TokenStream *stream) {
+    const Token *token = stream_peek(stream, 0);
+    return token->kind == TOKEN_NAME && strcmp(token->text, "checked") == 0 &&
+           (stream_is_type(stream, 1) || stream_peek(stream, 1)->kind == TOKEN_NAME);
+}
+
 static const char *parse_dll_name(TokenStream *stream) {
     const Token *token = stream_current(stream);
     if (token->kind != TOKEN_STRING || token->string_length == 0) {
@@ -111,6 +117,9 @@ static const char *parse_dll_name(TokenStream *stream) {
 }
 
 static GlobalVariable *parse_global(TokenStream *stream, const Token *start, Shape *base, const Token *name) {
+    if (pointer_mode(base) != POINTER_RAW) {
+        compile_error(start->line, start->column, "managed pointers cannot be stored in globals");
+    }
     GlobalVariable *variable = arena_alloc(sizeof *variable);
     variable->shape = parse_array_suffix(stream, base);
     variable->type = variable->shape->kind;
@@ -130,6 +139,7 @@ typedef struct {
     const char *source_path;
     const char *source_text;
     bool is_library;
+    bool checked_by_default;
 } ItemContext;
 
 static void parse_item(void *data) {
@@ -184,18 +194,26 @@ static void parse_item(void *data) {
         function->source_text = source_text;
         function->is_library = is_library;
         list_push(&program->functions, function);
-    } else if (stream_is_keyword(stream, "export") || starts_declaration(stream)) {
+    } else if (stream_is_keyword(stream, "export") || checked_prefix(stream) || starts_declaration(stream)) {
         bool is_exported = stream_accept_keyword(stream, "export");
+        bool checked_memory = checked_prefix(stream);
+        if (checked_memory) {
+            stream_advance(stream);
+        }
         Shape *base = parse_shape(stream);
         const Token *name = stream_expect_name(stream, "a function or variable name");
         if (stream_is_operator(stream, "(", 0)) {
             Function *function = parse_function(stream, start, base, name, NULL);
             function->is_exported = is_exported;
+            function->checked_memory = checked_memory || context->checked_by_default;
             function->source_path = source_path;
             function->source_text = source_text;
             function->is_library = is_library;
             list_push(&program->functions, function);
         } else {
+            if (checked_memory) {
+                compile_error(start->line, start->column, "checked belongs before a function declaration");
+            }
             GlobalVariable *variable = parse_global(stream, start, base, name);
             variable->is_exported = is_exported;
             variable->source_path = source_path;
@@ -253,7 +271,14 @@ static void skip_to_next_item(TokenStream *stream, int item_start) {
 
 void parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library) {
     TokenStream stream = {tokens, 0};
-    ItemContext context = {&stream, program, source_path, source_text, is_library};
+    const Token *first = stream_current(&stream);
+    bool checked_by_default = first->kind == TOKEN_NAME && strcmp(first->text, "checked") == 0 &&
+                              stream_is_operator(&stream, ";", 1);
+    if (checked_by_default) {
+        stream_advance(&stream);
+        stream_advance(&stream);
+    }
+    ItemContext context = {&stream, program, source_path, source_text, is_library, checked_by_default};
     while (stream_current(&stream)->kind != TOKEN_END) {
         int item_start = stream.index;
         if (!diagnostic_try(parse_item, &context)) {

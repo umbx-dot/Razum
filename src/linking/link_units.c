@@ -17,7 +17,8 @@ static const AsmUnit *find_unit(const PointerList *units, const char *label) {
 
 static bool includes(const PointerList *units, const AsmUnit *unit) {
     for (int index = 0; index < units->count; index++) {
-        if (LIST_AT(*units, AsmUnit, index) == unit) {
+        const AsmUnit *linked = LIST_AT(*units, AsmUnit, index);
+        if (linked == unit || linked->original == unit) {
             return true;
         }
     }
@@ -39,7 +40,8 @@ static void collect_imports(const char *text, PointerList *imports) {
     }
 }
 
-LinkResult link_units(const char *program_text, const PointerList *available_units, bool imports_exit) {
+LinkResult link_units(const char *program_text, const PointerList *available_units, bool imports_exit,
+                      AsmUnitResolver resolve, void *context) {
     LinkResult result = {0};
     PointerList labels = {0};
     collect_references(program_text, "rz@", &labels);
@@ -50,6 +52,7 @@ LinkResult link_units(const char *program_text, const PointerList *available_uni
             fatal_error("the program uses %s, but no library defines it", label);
         }
         if (!includes(&result.units, unit)) {
+            unit = resolve(unit, context);
             list_push(&result.units, (void *)unit);
             collect_references(unit->text, "rz@", &labels);
         }

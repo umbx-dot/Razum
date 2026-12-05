@@ -1,0 +1,23 @@
+import bridge.layout;
+import pe.layout;
+import bytes.write_le;
+import pe.write_name;
+
+void pe64_section(byte image[], int at, string name, uint size, uint rva, uint file_size, uint offset, uint flags) {
+    pe64_write_name(image, at, name);
+    encoder_write_le(image, at + 8, size, 4);
+    encoder_write_le(image, at + 12, rva, 4);
+    encoder_write_le(image, at + 16, file_size, 4);
+    encoder_write_le(image, at + 20, offset, 4);
+    encoder_write_le(image, at + 36, flags, 4);
+}
+
+int pe64_readonly_section(byte image[], int at, EncoderLayout *layout) {
+    if (layout.readonly_size == 0) {
+        return at;
+    }
+    int raw_size = (layout.readonly_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    pe64_section(image, at, ".rdata", (uint)layout.readonly_size, (uint)layout.readonly_rva,
+                 (uint)raw_size, (uint)layout.readonly_offset, 0x40000040);
+    return at + 40;
+}

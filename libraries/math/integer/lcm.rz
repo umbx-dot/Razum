@@ -1,4 +1,4 @@
-long lcm(long a, long b) {
+checked long lcm(long a, long b) {
     if (a == 0 || b == 0) {
         return 0;
     }

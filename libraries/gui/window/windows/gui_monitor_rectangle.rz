@@ -1,0 +1,17 @@
+import windows;
+
+bool gui_monitor_rectangle(RECT *bounds) {
+    POINT cursor;
+    if (GetCursorPos(cursor) == 0) {
+        return false;
+    }
+    RECT target = {cursor.x, cursor.y, cursor.x + 1, cursor.y + 1};
+    long monitor = MonitorFromRect(target, 1);
+    MONITORINFO information;
+    information.size = 40;
+    if (monitor == 0 || GetMonitorInfoW(monitor, information) == 0) {
+        return false;
+    }
+    *bounds = information.monitor;
+    return bounds.right > bounds.left && bounds.bottom > bounds.top;
+}

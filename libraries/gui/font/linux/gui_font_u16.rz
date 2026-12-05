@@ -1,0 +1,3 @@
+int gui_font_u16(byte *data, int at) {
+    return ((int)data[at] << 8) | (int)data[at + 1];
+}

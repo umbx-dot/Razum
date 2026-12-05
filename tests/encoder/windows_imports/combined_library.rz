@@ -1,0 +1,11 @@
+import stdio;
+
+export int read_using_heap() {
+    int *value = new int;
+    if (value == null) return 1;
+    char line[16];
+    *value = read_input(line) ? (int)line[0] : 2;
+    int result = *value;
+    free(value);
+    return result;
+}

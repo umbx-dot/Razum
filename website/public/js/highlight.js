@@ -28,10 +28,13 @@ function classify(token, code, end) {
         return "number";
     }
     if (/[A-Za-z_]/.test(first)) {
-        if (KEYWORDS.has(token)) {
+        if (KEYWORDS.has(token) ||
+            (token === "unsafe" && /^\s*\{/.test(code.slice(end))) ||
+            (token === "checked" && /^(?:\s*;|\s+\w+\s+\w+)/.test(code.slice(end)))) {
             return "keyword";
         }
-        if (TYPES.has(token)) {
+        if (TYPES.has(token) || ((token === "local" || token === "localconst") && /^\s+[A-Za-z_]\w*\s*=/.test(code.slice(end))) ||
+            ((token === "owned" || token === "borrow" || token === "borrow_mut") && /^\s+[A-Za-z_]\w*\s*\*/.test(code.slice(end)))) {
             return "type";
         }
         if (LITERALS.has(token)) {

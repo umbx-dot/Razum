@@ -1,0 +1,18 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_client_message(uint type, uint data0, uint data1, uint data2, uint data3, uint data4) {
+    uint words[11];
+    words[0] = (uint)(25 | (11 << 16));
+    words[1] = gui_desktop.x_root;
+    words[2] = 0x180000;
+    words[3] = (uint)(33 | (32 << 8));
+    words[4] = gui_desktop.x_window;
+    words[5] = type;
+    words[6] = data0;
+    words[7] = data1;
+    words[8] = data2;
+    words[9] = data3;
+    words[10] = data4;
+    return gui_send((long)&words[0], 44);
+}

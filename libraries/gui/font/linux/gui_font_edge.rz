@@ -1,0 +1,13 @@
+void gui_font_edge(GuiFontOutline *outline, GuiFontPoint from, GuiFontPoint to) {
+    if (from.y == to.y || !outline.valid) {
+        return;
+    }
+    if (outline.count == outline.edges.length || from.x < -1024 || from.x > 1024 || from.y < -1024 ||
+        from.y > 1024 || to.x < -1024 || to.x > 1024 || to.y < -1024 || to.y > 1024) {
+        outline.valid = false;
+        return;
+    }
+    GuiFontEdge edge = {from.x, from.y, to.x, to.y};
+    outline.edges[outline.count] = edge;
+    outline.count++;
+}

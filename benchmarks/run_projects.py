@@ -85,16 +85,70 @@ def measure_native(driver, directory):
     print("Native warm link        " + ("reused" if "no work to do" in warm_output else "rebuilt"))
 
 
+def measure_large(driver, compiler, directory, count):
+    target_count = 64
+    module_count = 1024
+    shared_count = 16
+    imports = "".join(f"import module_{index};\n" for index in range(shared_count))
+    samples = [[], [], []]
+    rebuild_counts = set()
+    environment = {**os.environ, "RZC": str(compiler)}
+    command = [driver, "build", "--profile", "release", "--offline"]
+    for iteration in range(count + 1):
+        project = directory / f"large-{iteration}"
+        sources = project / "src"
+        sources.mkdir(parents=True)
+        for index in range(module_count):
+            (sources / f"module_{index}.rz").write_text("".join(
+                f"int value_{index}_{function}() {{ return {function}; }}\n" for function in range(12)
+            ), encoding="ascii")
+        manifest = ['manifest_version = 1', '[project]', 'name = "large-benchmark"',
+                    'version = "0.1.0"', '[profile.release]', 'optimize = true']
+        for index in range(target_count):
+            (sources / f"main_{index}.rz").write_text(
+                imports + f"int main() {{ return {index}; }}\n", encoding="ascii",
+            )
+            manifest.extend(('', '[[target]]', f'name = "tool-{index}"', 'kind = "exe"', f'source = "src/main_{index}.rz"'))
+        (project / "razum.toml").write_text("\n".join(manifest) + "\n", encoding="ascii")
+        cold, cold_output = run(command, project, environment)
+        warm, warm_output = run(command, project, environment)
+        if cold_output.count("Compiling ") != target_count or "Up to date" not in warm_output:
+            raise RuntimeError(cold_output + warm_output)
+        (sources / "main_0.rz").write_text(imports + "int main() { return 73; }\n", encoding="ascii")
+        changed, changed_output = run(command, project, environment)
+        if "Compiling tool-0" not in changed_output:
+            raise RuntimeError(changed_output)
+        platform = "windows-x64" if os.name == "nt" else "linux-x64"
+        executable = project / "build" / platform / "release" / ("tool-0.exe" if os.name == "nt" else "tool-0")
+        if subprocess.run([executable], check=False).returncode != 73:
+            raise RuntimeError("one-file rebuild did not update tool-0")
+        if iteration:
+            rebuild_counts.add(changed_output.count("Compiling "))
+            for bucket, elapsed in zip(samples, (cold, warm, changed)):
+                bucket.append(elapsed)
+    print(f"{target_count} executable targets, {module_count} module files, {shared_count} common imports per target")
+    print("Targets rebuilt after the edit: " + ", ".join(map(str, sorted(rebuild_counts))))
+    for label, values in zip(("Cold build", "No-op rebuild", "One-file rebuild"), samples):
+        print(f"{label:<23} {statistics.median(values):.2f} ms")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("driver", type=Path)
     parser.add_argument("--runs", type=int, default=5)
-    parser.add_argument("--native", action="store_true")
+    workload = parser.add_mutually_exclusive_group()
+    workload.add_argument("--native", action="store_true")
+    workload.add_argument("--large", action="store_true", help="measure a synthetic multi-target Razum project")
+    parser.add_argument("--compiler", type=Path, help="rzc used by the large-project workload")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("use a positive number of runs")
     with tempfile.TemporaryDirectory(prefix="razum-project-bench-") as directory:
         temp = Path(directory)
+        if args.large:
+            compiler = args.compiler or (args.driver.parent / ("rzc.exe" if os.name == "nt" else "rzc"))
+            measure_large(args.driver.resolve(), compiler.resolve(), temp, args.runs)
+            return
         measure(args.driver.resolve(), temp, args.runs)
         if args.native:
             measure_native(args.driver.resolve(), temp)

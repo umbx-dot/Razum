@@ -1,0 +1,5 @@
+void encoder_write_le(byte code[], int at, ulong value, int width) {
+    for (int index = 0; index < width; index++) {
+        code[at + index] = (byte)(value >> (8 * index));
+    }
+}

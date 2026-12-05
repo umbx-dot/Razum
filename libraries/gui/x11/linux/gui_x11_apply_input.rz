@@ -1,0 +1,17 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_apply_input() {
+    int count = gui.click_through ? 0 : gui_desktop.overlay_input_count;
+    uint words[4 + GUI_INPUT_RECT_COUNT * 2];
+    words[0] = (uint)((4 + count * 2) << 16) | 0x0100 | gui_desktop.x_shape_opcode;
+    words[1] = 0x0200;
+    words[2] = gui_desktop.x_window;
+    words[3] = 0;
+    for (int i = 0; i < count; i++) {
+        GuiInputRect *rect = &gui_desktop.overlay_input_rects[i];
+        words[4 + i * 2] = (uint)((rect.x & 65535) | ((rect.y & 65535) << 16));
+        words[5 + i * 2] = (uint)((rect.width & 65535) | ((rect.height & 65535) << 16));
+    }
+    return gui_send((long)&words[0], 16 + count * 8);
+}

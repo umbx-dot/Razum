@@ -1,0 +1,11 @@
+struct EncoderObjectSection {
+    int name;
+    int name_length;
+    uint flags;
+    int alignment;
+    int first_instruction;
+    int offset;
+    int size;
+    int reloc_offset;
+    int reloc_size;
+}

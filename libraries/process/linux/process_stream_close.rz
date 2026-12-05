@@ -1,0 +1,21 @@
+import linux;
+
+void process_stream_close(ProcessStream stream) {
+    if (stream.child <= 0) {
+        return;
+    }
+    system_call(SYS_CLOSE, stream.output, 0, 0, 0);
+    long status;
+    long ready = EINTR;
+    while (ready == EINTR) {
+        ready = system_call(SYS_WAIT4, stream.child, (long)&status, WNOHANG, 0);
+    }
+    if (ready == 0) {
+        system_call(SYS_KILL, -stream.child, SIGKILL, 0, 0);
+        system_call(SYS_KILL, stream.child, SIGKILL, 0, 0);
+        while (system_call(SYS_WAIT4, stream.child, (long)&status, 0, 0) == EINTR) {
+        }
+    }
+    stream.child = 0;
+    stream.output = 0;
+}

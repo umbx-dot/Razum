@@ -8,7 +8,7 @@ static int compare(const void *left, const void *right) {
     return strcmp(*(const char *const *)left, *(const char *const *)right);
 }
 
-static bool collect(const char *folder, const char *excluded, const char *extension, PointerList *paths) {
+static bool collect(const char *folder, const char *excluded, PointerList *paths) {
     WIN32_FIND_DATAA entry;
     HANDLE search = FindFirstFileA(rz_join(folder, "*"), &entry);
     if (search == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND;
@@ -23,23 +23,24 @@ static bool collect(const char *folder, const char *excluded, const char *extens
             break;
         }
         if ((entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-            if (!collect(path, excluded, extension, paths)) {
+            if (!collect(path, excluded, paths)) {
                 ok = false;
                 break;
             }
         } else {
-            size_t length = strlen(name), suffix = strlen(extension);
-            if (length > suffix && _stricmp(name + length - suffix, extension) == 0) {
+            const char *suffix = strrchr(name, '.');
+            if (suffix != NULL && suffix != name && (_stricmp(suffix, ".rz") == 0 || _stricmp(suffix, ".asm") == 0)) {
                 rz_add_argument(paths, path);
             }
         }
     } while (FindNextFileA(search, &entry));
+    ok = ok && GetLastError() == ERROR_NO_MORE_FILES;
     FindClose(search);
     return ok;
 }
 
-bool rz_list_inputs(const char *folder, const char *excluded, const char *extension, PointerList *paths) {
-    bool ok = collect(folder, excluded, extension, paths);
+bool rz_list_inputs(const char *folder, const char *excluded, PointerList *paths) {
+    bool ok = collect(folder, excluded, paths);
     if (paths->count > 1) {
         qsort(paths->items, (size_t)paths->count, sizeof paths->items[0], compare);
     }

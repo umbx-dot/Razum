@@ -46,4 +46,37 @@ jobs:
       - name: Build and test
         run: |
           export PATH="/c/Program Files/Git/cmd:$PATH"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/build.ps1")" -Installer
           bash tests/run_all.sh
+      - name: Check clean installer
+        shell: powershell
+        run: |
+          $setup = (Resolve-Path .\build\installer\razum-setup.exe).Path
+          $scratch = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory $scratch | Out-Null
+          $env:LOCALAPPDATA = $scratch
+          $bin = Join-Path $scratch 'Programs\razum\bin'
+          $env:RZ_NASM = Join-Path $scratch 'missing-nasm.exe'
+          try {
+              $install = Start-Process $setup -ArgumentList '--quiet', '--no-vscode' -Wait -PassThru
+              if ($install.ExitCode -ne 0) { throw "Setup failed with exit code $($install.ExitCode)" }
+              if (Test-Path "$bin\nasm.exe") { throw 'Setup installed NASM' }
+              foreach ($tool in 'rzc.exe', 'rz.exe') {
+                  if ((Get-FileHash "build\$tool").Hash -ne (Get-FileHash "$bin\$tool").Hash) {
+                      throw "Installed $tool has a different hash"
+                  }
+              }
+              $env:PATH = "$bin;$env:SystemRoot\System32"
+              rz.exe --help
+              if ($LASTEXITCODE -ne 0) { throw 'Installed rz failed' }
+              rzc.exe examples\hello.rz -o "$scratch\hello.exe"
+              if ($LASTEXITCODE -ne 0) { throw 'Installed rzc failed' }
+              if ((& "$scratch\hello.exe") -ne 'Hello from razum!' -or $LASTEXITCODE -ne 0) {
+                  throw 'Installed rzc built an incorrect executable'
+              }
+          } finally {
+              if (Test-Path $bin) {
+                  $uninstall = Start-Process $setup -ArgumentList '--quiet', '--uninstall' -Wait -PassThru
+                  if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed with exit code $($uninstall.ExitCode)" }
+              }
+          }

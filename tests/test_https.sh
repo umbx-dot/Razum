@@ -14,7 +14,11 @@ check() {
     fi
 }
 
-if ! "$rzc" "$root/tests/https/https_server.rz" -o "$work/https_server$exe" 2> "$work/https_server.log"; then
+compile=("$rzc")
+if "$rzc" --help | grep -q 'Built-in encoder enabled'; then
+    compile=(env RZ_NASM=missing-nasm "$rzc")
+fi
+if ! "${compile[@]}" "$root/tests/https/https_server.rz" -o "$work/https_server$exe" 2> "$work/https_server.log"; then
     echo "FAIL https: rzc failed: $(cat "$work/https_server.log")"
     exit 1
 fi

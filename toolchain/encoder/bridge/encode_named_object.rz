@@ -1,0 +1,48 @@
+import bridge.encode_payload;
+import object.coff;
+import object.elf;
+import object.symbol;
+
+export int rzc_encode_named_object(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                                   EncoderObjectSymbol symbols[], byte names[], EncoderObjectSection sections[],
+                                   byte section_names[], int label_sections[], bool windows) {
+    if (sections.length <= 0 || sections.length > (0xff00 - 12) / 2 || labels.length != label_sections.length) {
+        return -1;
+    }
+    for (int index = 0; index < sections.length; index++) {
+        EncoderObjectSection item = sections[index];
+        bool valid_flags = windows ? item.flags == 0x60000020 || item.flags == 0xc0000040 || item.flags == 0x40000040 : item.flags <= 7;
+        if (item.first_instruction < 0 || item.first_instruction >= instructions.length || !valid_flags ||
+            instructions[item.first_instruction].operation != (int)EncoderOperation.OBJECT_SECTION_START ||
+            instructions[item.first_instruction].first != index + 1 ||
+            (index != 0 && item.first_instruction <= sections[index - 1].first_instruction)) {
+            return -1;
+        }
+    }
+    for (int index = 0; index < label_sections.length; index++) {
+        if (label_sections[index] < -1 || label_sections[index] > sections.length) {
+            return -1;
+        }
+    }
+    EncoderLayout layout;
+    int extra = windows ? x64_payload_sections(instructions) : 0;
+    int header_size = 100 + 40 * ((int)sections.length + ((extra & ENCODER_SECTION_BSS) != 0 ? 1 : 0) +
+                                ((extra & ENCODER_SECTION_READONLY) != 0 ? 1 : 0));
+    layout.code_offset = windows ? (header_size + 7) & -8 : 64;
+    layout.file_alignment = 8;
+    layout.page_alignment = 8;
+    layout.relocatable = true;
+    layout.elf_object = !windows;
+    layout.supports_bss = true;
+    layout.named_sections = sections;
+    layout.named_count = (int)sections.length;
+    layout.label_sections = label_sections;
+    int end = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (end < 0) {
+        return -1;
+    }
+    if (windows) {
+        return coff64_object(image, end, instructions, labels, symbols, names, section_names, &layout);
+    }
+    return elf64_object(image, end, instructions, labels, symbols, names, section_names, &layout);
+}

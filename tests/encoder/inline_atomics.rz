@@ -1,0 +1,67 @@
+int main() {
+    asm {
+        sub rsp, 16
+        mov word [rsp], 4
+        mov eax, 6
+        lock xadd [rsp], ax
+        cmp ax, 4
+        jne .bad
+        mov edx, 13
+        mov eax, 10
+        lock cmpxchg [rsp], dx
+        jne .bad
+        lock inc word [rsp]
+        lock neg word [rsp]
+        lock not word [rsp]
+        cmp word [rsp], 13
+        jne .bad
+        mov eax, 13
+        mov edx, 5
+        cmpxchg [rsp], dl
+        jne .bad
+        lock inc byte [rsp]
+        xchg dl, [rsp]
+        cmp dl, 6
+        jne .bad
+        cmp byte [rsp], 5
+        jne .bad
+        xchg eax, edx
+        cmp eax, 6
+        jne .bad
+        cmp edx, 13
+        jne .bad
+        lock add byte [rsp], 0xff
+        cmp byte [rsp], 4
+        jne .bad
+        lock or word [rsp], 0xffff
+        lock and word [rsp], 256
+        mov eax, 256
+        stc
+        lock adc [rsp], ax
+        cmp word [rsp], 513
+        jne .bad
+        mov qword [rsp], 256
+        lock add qword [rsp], 128
+        lock xor dword [rsp], 0xffffffff
+        mov r9d, 9
+        lock sub [rsp], r9b
+        cmp dword [rsp], -394
+        jne .bad
+        stc
+        lock sbb dword [rsp], -1
+        cmp dword [rsp], -394
+        jne .bad
+        mov eax, 43
+        jmp .done
+        lock cmpxchg8b qword [rsp]
+        lock cmpxchg16b oword [rsp]
+        xadd r12w, ax
+        xchg ecx, edx
+        xchg ax, r12w
+        xchg eax, eax
+    .bad:
+        mov eax, 1
+    .done:
+        add rsp, 16
+    }
+}

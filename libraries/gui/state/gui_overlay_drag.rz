@@ -1,0 +1,20 @@
+struct GuiOverlayDrag {
+    double x;
+    double y;
+    double width;
+    double height;
+    bool configured;
+}
+
+GuiOverlayDrag gui_overlay_drag;
+
+bool gui_overlay_drag_hit(double x, double y) {
+    if ((gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0) {
+        return false;
+    }
+    if (!gui_overlay_drag.configured) {
+        return y >= 0 && y < 44;
+    }
+    return x >= gui_overlay_drag.x && y >= gui_overlay_drag.y &&
+           x < gui_overlay_drag.x + gui_overlay_drag.width && y < gui_overlay_drag.y + gui_overlay_drag.height;
+}

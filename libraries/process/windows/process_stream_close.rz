@@ -1,0 +1,13 @@
+import windows;
+
+void process_stream_close(ProcessStream stream) {
+    if (stream.child == 0) {
+        return;
+    }
+    CloseHandle(stream.output);
+    CloseHandle(stream.job);
+    CloseHandle(stream.child);
+    stream.child = 0;
+    stream.output = 0;
+    stream.job = 0;
+}

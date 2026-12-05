@@ -1,0 +1,38 @@
+import x64.register;
+
+enum X64RegOp {
+    MOV = 0x89,
+    ADD = 0x01,
+    SUB = 0x29,
+    XOR = 0x31,
+    CMP = 0x39,
+    TEST = 0x85
+}
+
+int x64_reg_reg(byte code[], int at, X64RegOp op, bool wide, X64Register dest, X64Register source) {
+    if (at < 0 || (uint)dest > 15 || (uint)source > 15) {
+        return -1;
+    }
+    switch (op) {
+        case X64RegOp.MOV:
+        case X64RegOp.ADD:
+        case X64RegOp.SUB:
+        case X64RegOp.XOR:
+        case X64RegOp.CMP:
+        case X64RegOp.TEST:
+            break;
+        default:
+            return -1;
+    }
+    int rex = ((int)wide << 3) | (((int)source >> 3) << 2) | ((int)dest >> 3);
+    if (at > code.length - 2 - (int)(rex != 0)) {
+        return -1;
+    }
+    if (rex != 0) {
+        code[at] = (byte)(0x40 | rex);
+        at++;
+    }
+    code[at] = (byte)op;
+    code[at + 1] = (byte)(0xc0 | (((int)source & 7) << 3) | ((int)dest & 7));
+    return at + 2;
+}

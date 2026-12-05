@@ -1,0 +1,14 @@
+int pe64_copy_import_name(byte image[], int cursor, byte names[], int start, int end) {
+    if (start < 0 || start >= names.length || names[start] == 0) {
+        return -1;
+    }
+    for (int index = start; index < names.length && cursor < end; index++) {
+        byte value = names[index];
+        image[cursor] = value;
+        cursor++;
+        if (value == 0) {
+            return cursor;
+        }
+    }
+    return -1;
+}

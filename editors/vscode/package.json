@@ -2,7 +2,7 @@
     "name": "razum",
     "displayName": "Razum",
     "description": "Razum (.rz) language support: highlighting, every error while you type, hover, go to definition, run and show-asm commands.",
-    "version": "0.2.2",
+    "version": "0.2.4",
     "publisher": "idom",
     "license": "MIT",
     "engines": {

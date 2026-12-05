@@ -5,7 +5,7 @@ void gui_render() {
     if (gui.pixels == 0) {
         return;
     }
-    gui_fill_pixels((uint *)gui.pixels, gui.buffer_width * gui.buffer_height, gui.theme.background);
+    gui_fill_pixels((uint *)gui.pixels, gui.buffer_width * gui.buffer_height, gui.transparent ? 0 : gui.theme.background);
     GuiClip area = {0, 0, gui.buffer_width, gui.buffer_height};
     gui_clip = area;
     for (int i = 0; i < gui.command_count; i++) {
@@ -22,6 +22,8 @@ void gui_render() {
             }
         } else if (cmd.kind == GUI_LINE) {
             gui_draw_segment(cmd);
+        } else if (cmd.kind == GUI_IMAGE) {
+            gui_draw_image(cmd);
         } else if (cmd.kind == GUI_TEXT) {
             gui_text_layout(cmd.font, cmd.text_start, cmd.text_length, cmd.wrap ? cmd.width : 0,
                             (int)cmd.x, (int)cmd.y, cmd.color, true);

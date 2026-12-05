@@ -1,0 +1,23 @@
+uint gui_x11_argb_visual(byte *setup, int size, int screen) {
+    int depths = (int)setup[screen + 39];
+    int position = screen + 40;
+    for (int depth = 0; depth < depths && size - position >= 8; depth++) {
+        int depth_bits = setup[position];
+        int count = (int)setup[position + 2] | ((int)setup[position + 3] << 8);
+        position += 8;
+        if (count > (size - position) / 24) {
+            return 0;
+        }
+        if (depth_bits == 32) {
+            for (int index = 0; index < count; index++) {
+                int at = position + index * 24;
+                uint *visual = (uint *)&setup[at];
+                if (setup[at + 4] == 4 && visual[2] == 0xFF0000 && visual[3] == 0x00FF00 && visual[4] == 0x0000FF) {
+                    return visual[0];
+                }
+            }
+        }
+        position += count * 24;
+    }
+    return 0;
+}

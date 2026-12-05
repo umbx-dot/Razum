@@ -1,0 +1,66 @@
+bool gui_font_compound(GuiFontOutline *outline, byte *bytes, int at, int end, GuiFontTransform parent, int depth) {
+    bool more = true;
+    while (more) {
+        if (at > end - 6) {
+            return false;
+        }
+        int flags = gui_font_u16(bytes, at);
+        int glyph = gui_font_u16(bytes, at + 2);
+        bool wide = (flags & 1) != 0;
+        int width = wide ? 2 : 1;
+        if ((flags & 2) == 0 || at > end - 4 - 2 * width) {
+            return false;
+        }
+        at += 4;
+        double x = wide ? gui_font_s16(bytes, at) : (int)(char)bytes[at];
+        double y = wide ? gui_font_s16(bytes, at + width) : (int)(char)bytes[at + width];
+        if (!wide) {
+            x = x > 127 ? x - 256 : x;
+            y = y > 127 ? y - 256 : y;
+        }
+        at += 2 * width;
+        double xx = 1;
+        double xy = 0;
+        double yx = 0;
+        double yy = 1;
+        if ((flags & 8) != 0) {
+            if (at > end - 2) {
+                return false;
+            }
+            xx = (double)gui_font_s16(bytes, at) / 16384;
+            yy = xx;
+            at += 2;
+        } else if ((flags & 64) != 0) {
+            if (at > end - 4) {
+                return false;
+            }
+            xx = (double)gui_font_s16(bytes, at) / 16384;
+            yy = (double)gui_font_s16(bytes, at + 2) / 16384;
+            at += 4;
+        } else if ((flags & 128) != 0) {
+            if (at > end - 8) {
+                return false;
+            }
+            xx = (double)gui_font_s16(bytes, at) / 16384;
+            yx = (double)gui_font_s16(bytes, at + 2) / 16384;
+            xy = (double)gui_font_s16(bytes, at + 4) / 16384;
+            yy = (double)gui_font_s16(bytes, at + 6) / 16384;
+            at += 8;
+        }
+        if ((flags & 2048) != 0) {
+            double previous = x;
+            x = xx * previous + xy * y;
+            y = yx * previous + yy * y;
+        }
+        GuiFontTransform child = {
+            parent.xx * xx + parent.xy * yx, parent.xx * xy + parent.xy * yy,
+            parent.yx * xx + parent.yy * yx, parent.yx * xy + parent.yy * yy,
+            parent.dx + parent.xx * x + parent.xy * y, parent.dy + parent.yx * x + parent.yy * y
+        };
+        if (!gui_font_glyph_outline(outline, glyph, child, depth + 1)) {
+            return false;
+        }
+        more = (flags & 32) != 0;
+    }
+    return true;
+}

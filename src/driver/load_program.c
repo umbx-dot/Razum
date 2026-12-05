@@ -1,6 +1,7 @@
 #include "driver/driver.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "common/arena.h"
@@ -20,6 +21,7 @@ typedef struct {
     PointerList loaded;
     PointerList *units;
     PointerList folders;
+    TextBuffer *inputs;
 } Loader;
 
 PointerList import_folders = {0};
@@ -175,12 +177,20 @@ static void load_disk_file(Loader *loader, const char *path) {
     if (text == NULL) {
         fatal_error("cannot read %s", path);
     }
+    record_input(&loader->inputs, 'F', path, text, length);
     parse_source(loader, path, text, length, true);
+}
+
+static void list_input_files(Loader *loader, const char *folder, char kind, PointerList *paths) {
+    int first = paths->count;
+    PathKind status = loader->inputs == NULL ? PATH_MISSING : path_kind(folder);
+    list_files(folder, input_list_extension(kind), input_list_recursive(kind), paths);
+    record_input_list(&loader->inputs, kind, folder, status, paths, first);
 }
 
 static void load_disk_units(Loader *loader, const char *folder) {
     PointerList paths = {0};
-    list_files(folder, ".asm", true, &paths);
+    list_input_files(loader, folder, INPUT_ASSEMBLY_TREE, &paths);
     for (int index = 0; index < paths.count; index++) {
         const char *path = LIST_AT(paths, const char, index);
         size_t length = 0;
@@ -190,8 +200,10 @@ static void load_disk_units(Loader *loader, const char *folder) {
         if (unit->text == NULL) {
             fatal_error("cannot read %s", path);
         }
+        record_input(&loader->inputs, 'F', path, unit->text, length);
         list_push(loader->units, unit);
     }
+    free(paths.items);
 }
 
 static bool load_disk(Loader *loader, const char *base, const char *relative) {
@@ -201,14 +213,17 @@ static bool load_disk(Loader *loader, const char *base, const char *relative) {
         load_disk_file(loader, file);
         return true;
     }
+    record_input(&loader->inputs, 'f', file, NULL, 0);
     if (path_kind(folder) != PATH_DIRECTORY) {
+        record_input(&loader->inputs, 'd', folder, NULL, 0);
         return false;
     }
     PointerList paths = {0};
-    list_files(folder, ".rz", true, &paths);
+    list_input_files(loader, folder, INPUT_RAZUM_TREE, &paths);
     for (int index = 0; index < paths.count; index++) {
         load_disk_file(loader, LIST_AT(paths, const char, index));
     }
+    free(paths.items);
     load_disk_units(loader, folder);
     return true;
 }
@@ -293,22 +308,28 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
     const char *folder = length == 0 ? "." : arena_copy_text(base, length - 1);
     PointerList paths = {0};
     const char *platform = loader->program->target == TARGET_WINDOWS ? "windows" : "linux";
-    list_files(folder, ".rz", false, &paths);
-    list_files(joined(folder, "/", platform), ".rz", false, &paths);
+    list_input_files(loader, folder, INPUT_MODULE_FOLDER, &paths);
+    list_input_files(loader, joined(folder, "/", platform), INPUT_MODULE_FOLDER, &paths);
     const char *name = folder;
     for (const char *cursor = folder; *cursor != '\0'; cursor++) {
         name = *cursor == '/' || *cursor == '\\' ? cursor + 1 : name;
     }
     if (strcmp(name, platform) == 0 && name != folder) {
-        list_files(arena_copy_text(folder, (size_t)(name - folder) - 1), ".rz", false, &paths);
+        const char *parent = arena_copy_text(folder, (size_t)(name - folder) - 1);
+        list_input_files(loader, parent, INPUT_MODULE_FOLDER, &paths);
     }
     for (int index = 0; index < paths.count; index++) {
         const char *path = LIST_AT(paths, const char, index);
-        size_t text_length = 0;
-        char *text = was_loaded(loader, path) ? NULL : read_file(path, &text_length);
-        if (text == NULL) {
+        if (was_loaded(loader, path)) {
             continue;
         }
+        size_t text_length = 0;
+        char *text = read_file(path, &text_length);
+        if (text == NULL) {
+            loader->inputs = NULL;
+            continue;
+        }
+        record_input(&loader->inputs, 'F', path, text, text_length);
         if (template_set(path) != NOT_A_TEMPLATE) {
             parse_source(loader, path, text, text_length, true);
             continue;
@@ -326,15 +347,16 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
         append_all(&loader->program->globals, &sibling.globals);
         append_all(&loader->program->functions, &sibling.functions);
     }
+    free(paths.items);
     diagnostic_source_path = main_path;
 }
 
-LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, bool allow_module) {
+LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, bool allow_module, TextBuffer *inputs) {
     LoadedProgram result = {0};
     result.program = arena_alloc(sizeof *result.program);
     result.program->main_path = main_path;
-    result.program->target = host_target();
-    Loader loader = {result.program, {0}, &result.units, {0}};
+    result.program->target = target;
+    Loader loader = {result.program, {0}, &result.units, {0}, inputs};
     list_push(&loader.folders, directory_of(main_path));
     for (int index = 0; index < import_folders.count; index++) {
         const char *folder = LIST_AT(import_folders, const char, index);
@@ -344,6 +366,7 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     }
     add_embedded_units(&result.units, result.program->target);
     diagnostic_source_path = main_path;
+    record_input(&loader.inputs, 'F', main_path, main_text, main_length);
     parse_source(&loader, main_path, main_text, main_length, false);
     result.is_module = allow_module && diagnostic_count == 0 && !defines_main(result.program);
     if (result.is_module) {
@@ -351,6 +374,9 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     }
     for (int index = 0; index < result.program->imports.count; index++) {
         load_import(&loader, LIST_AT(result.program->imports, Import, index));
+    }
+    if (inputs != NULL && loader.inputs == NULL) {
+        inputs->length = 0;
     }
     return result;
 }

@@ -1,0 +1,28 @@
+import text;
+
+void gui_word_bounds(char text[], int position, int *left, int *right) {
+    int size = (int)length(text);
+    if (size == 0) {
+        *left = 0;
+        *right = 0;
+        return;
+    }
+    if (position == size) {
+        position = gui_step(text, position, -1);
+    }
+    int type = gui_word_class(text, position);
+    int start = position;
+    int end = gui_step(text, position, 1);
+    while (start > 0) {
+        int previous = gui_step(text, start, -1);
+        if (gui_word_class(text, previous) != type) {
+            break;
+        }
+        start = previous;
+    }
+    while (end < size && gui_word_class(text, end) == type) {
+        end = gui_step(text, end, 1);
+    }
+    *left = start;
+    *right = end;
+}

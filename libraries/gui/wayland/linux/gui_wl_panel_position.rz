@@ -1,0 +1,11 @@
+import gui.state;
+
+void gui_wl_panel_position(int x, int y) {
+    int max_x = gui_desktop.wl_overlay_width - gui.width;
+    int max_y = gui_desktop.wl_overlay_height - gui.height;
+    x = x < max_x ? x : max_x;
+    y = y < max_y ? y : max_y;
+    gui_desktop.wl_overlay_x = x > 0 ? x : 0;
+    gui_desktop.wl_overlay_y = y > 0 ? y : 0;
+    gui_desktop.wl_overlay_moved = true;
+}

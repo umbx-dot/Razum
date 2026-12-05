@@ -1,0 +1,5 @@
+import named_payload;
+
+export int check_sections() {
+    return named_section_result();
+}

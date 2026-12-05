@@ -40,32 +40,13 @@ function confirmAction(message) {
     return window.confirm(message);
 }
 
-function celebrate(origin) {
-    const box = origin.getBoundingClientRect();
-    const layer = document.createElement("div");
-    layer.className = "celebration";
-    layer.style.left = `${box.left + box.width / 2}px`;
-    layer.style.top = `${box.top + box.height / 2}px`;
-    for (let index = 0; index < 28; index++) {
-        const piece = document.createElement("span");
-        const angle = (index / 28) * Math.PI * 2;
-        const distance = 70 + Math.random() * 90;
-        piece.style.setProperty("--x", `${Math.cos(angle) * distance}px`);
-        piece.style.setProperty("--y", `${Math.sin(angle) * distance}px`);
-        piece.style.setProperty("--r", `${Math.random() * 360}deg`);
-        piece.style.animationDelay = `${Math.random() * 80}ms`;
-        layer.appendChild(piece);
-    }
-    document.body.appendChild(layer);
-    setTimeout(() => layer.remove(), 1300);
-}
-
 function applyTheme() {
     const theme = store.state.theme;
     const dark = theme === "dark" || (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     $("#theme-toggle").title = `Theme: ${theme}`;
-    $("#theme-toggle").textContent = theme === "auto" ? "◐" : dark ? "☾" : "☀";
+    $("#theme-toggle").setAttribute("aria-label", `Switch theme. Current theme: ${theme}`);
+    $("#theme-toggle").textContent = theme === "auto" ? "Auto" : dark ? "Dark" : "Light";
 }
 
 function updateProgress() {
@@ -109,50 +90,57 @@ function statusIcon(lesson) {
 function show(html, className) {
     app.className = `view ${className}`;
     app.innerHTML = html;
-    app.classList.remove("view-enter");
-    void app.offsetWidth;
-    app.classList.add("view-enter");
     window.scrollTo({ top: 0 });
 }
 
 function renderHome() {
     setActiveNav("home");
-    show(`
-        <section class="hero">
-            <div class="hero-glow" aria-hidden="true"></div>
-            <div class="hero-text">
-                <h1><span class="accent">Razum</span><br>A small language for native programs.</h1>
-                <p class="lead">Write C-like code and compile it to native x86-64 executables for Windows or Linux. Razum ships with standard libraries and emits readable assembly from your source.</p>
-                <div class="hero-actions">
-                    <a class="button primary large" href="#/playground">Try Razum</a>
-                    <a class="button large" href="#/docs">Read the docs</a>
-                </div>
-            </div>
-            <pre class="hero-code code-block rz"><code>${highlight(`import stdio;
+    const example = `import stdio;
 
 int main() {
-    for (int i = 1; i <= 4; i++) {
-        print(i * i);
-    }
+    print("Hello from Razum");
     return 0;
-}`)}</code></pre>
-        </section>
-        <section aria-labelledby="explore-razum">
-            <h2 id="explore-razum">Explore Razum</h2>
-            <div class="features">
-                <a class="feature" href="#/docs"><h3>Docs</h3><p>Look up language syntax, types, and the standard library.</p></a>
-                <a class="feature" href="#/playground"><h3>Playground</h3><p>Write and run a native Razum program in your browser.</p></a>
-                <a class="feature" href="#/benchmarks"><h3>Benchmarks</h3><p>Explore measured compiler and library performance.</p></a>
-                <a class="feature" href="#/learn"><h3>Learn</h3><p>Build programs step by step with examples and checked exercises.</p></a>
+}`;
+    show(`
+        <header class="language-intro">
+            <div class="language-title">
+                <h1>Razum</h1>
+                <p class="language-subtitle">A systems language for x86-64.</p>
             </div>
-        </section>
-        <section class="terminal-quickstart" aria-labelledby="terminal-title">
-            <div>
-                <h2 id="terminal-title">Build from a terminal</h2>
-                <p>Save the example as <code>hello.rz</code>. With <code>rzc</code> on your PATH, compile and run it with this command.</p>
+            <div class="language-description">
+                <p>Write C-like code for native Windows and Linux programs. Razum has fixed-width types, explicit memory management, and a standard library for files, networking, and threads.</p>
+                <div class="home-actions">
+                    <a class="button primary" href="#/docs/install">Install Razum</a>
+                    <a class="text-link" href="#/docs/language">Language reference</a>
+                </div>
             </div>
-            <pre class="code-block"><code>rzc hello.rz --run</code></pre>
-        </section>`, "home-view");
+        </header>
+        <div class="home-body">
+            <section class="home-example" aria-labelledby="first-program">
+                <h2 id="first-program">Your first program</h2>
+                <div class="example-file">
+                    <div class="example-caption"><span>hello.rz</span><a href="#/playground">Open Playground</a></div>
+                    <pre class="code-block rz"><code>${highlight(example)}</code></pre>
+                </div>
+                <pre class="code-block example-command"><code><span aria-hidden="true">$ </span>rzc hello.rz --run
+Hello from Razum</code></pre>
+            </section>
+            <nav class="home-index" aria-labelledby="documentation-index">
+                <h2 id="documentation-index">Documentation</h2>
+                <dl class="link-index">
+                    <div><dt><a href="#/learn">Tutorial</a></dt><dd>Work through examples and checked exercises.</dd></div>
+                    <div><dt><a href="#/docs/libraries">Standard library</a></dt><dd>Look up functions, types, and return values.</dd></div>
+                    <div><dt><a href="#/docs/projects">Projects and packages</a></dt><dd>Set up <code>razum.toml</code> and build shared libraries.</dd></div>
+                    <div><dt><a href="#/docs/cli">Command-line reference</a></dt><dd>Compiler flags and project commands.</dd></div>
+                </dl>
+            </nav>
+        </div>
+        <footer class="home-links" aria-label="Project links">
+            <a href="https://github.com/umbx-dot/Razum">Source on GitHub</a>
+            <a href="https://github.com/umbx-dot/Razum/releases">Releases</a>
+            <a href="#/benchmarks">Benchmarks</a>
+            <a href="https://github.com/umbx-dot/Razum/blob/main/LICENSE">MIT license</a>
+        </footer>`, "home-view landing-view");
 }
 
 function renderCourse() {
@@ -170,7 +158,7 @@ function renderCourse() {
     show(`
         <header class="course-intro">
             <h1>Learn Razum</h1>
-            <p class="lead">Read a lesson, run the examples, and check your work in the editor. Your code and progress are saved in this browser.</p>
+            <p class="lead">Run the example first. Then try changing one thing and check what happens. Every exercise has a hint, and your work is saved in this browser.</p>
             <a class="button primary" href="#/learn/${resume.id}">${last ? `Continue with ${escapeHtml(resume.title)}` : "Start the course"}</a>
         </header>
         <section class="chapters">${chapters}</section>
@@ -225,6 +213,11 @@ function createWorkspace(host, options) {
             <span class="file-name">${escapeHtml(options.fileName || "main.rz")}</span>
             <span class="live-status" aria-live="polite"></span>
             <span class="spacer"></span>
+            ${options.compilerTarget ? `<select class="compiler-target" aria-label="Compiler target">
+                <option value="default">Default</option>
+                <option value="portable">Optimize (-O)</option>
+                <option value="znver3">Zen 3</option>
+            </select>` : ""}
             ${options.extraButtons || ""}
             <button class="button primary" data-action="run" title="Run (Ctrl+Enter)" aria-label="Run (Ctrl+Enter)"><span class="run-icon">▶</span> Run</button>
         </div>
@@ -240,6 +233,11 @@ function createWorkspace(host, options) {
     const output = $(".output", host);
     const liveStatus = $(".live-status", host);
     const runButton = $('[data-action="run"]', host);
+    const compilerTarget = $(".compiler-target", host);
+    if (compilerTarget) {
+        compilerTarget.value = options.compilerTarget;
+        compilerTarget.addEventListener("change", () => options.onTarget(compilerTarget.value));
+    }
     let checkTimer = null;
     let checkVersion = 0;
     const workspace = {
@@ -247,6 +245,9 @@ function createWorkspace(host, options) {
         output,
         get input() {
             return inputBox.value;
+        },
+        get target() {
+            return compilerTarget?.value || "default";
         },
         async run() {
             if (!online) {
@@ -258,7 +259,7 @@ function createWorkspace(host, options) {
             output.classList.add("loading");
             let result;
             try {
-                result = await runCode(workspace.editor.value, inputBox.value);
+                result = await runCode(workspace.editor.value, inputBox.value, workspace.target);
             } catch {
                 result = { error: "Cannot reach the razum server." };
             }
@@ -325,7 +326,7 @@ function sidebarHtml(active) {
         </div>`).join("");
 }
 
-function testReport(lesson, failure) {
+function testReport(failure) {
     return `<div class="verdict fail">
         <strong>Not yet.</strong> ${failure.message ? escapeHtml(failure.message) : ""}
         ${failure.test ? `
@@ -341,7 +342,7 @@ async function checkTask(lesson, workspace, verdict, button) {
     const code = workspace.editor.value;
     for (const requirement of lesson.requires) {
         if (!requirement.pattern.test(code)) {
-            verdict.innerHTML = testReport(lesson, { message: requirement.message });
+            verdict.innerHTML = testReport({ message: requirement.message });
             return;
         }
     }
@@ -364,31 +365,29 @@ async function checkTask(lesson, workspace, verdict, button) {
         if (result.compile.exit_code !== 0 || !result.run) {
             workspace.output.innerHTML = outputHtml(result);
             workspace.editor.setDiagnostics(errorsFromResult(result));
-            failure = { message: "The program does not compile yet; the errors are under the editor." };
+            failure = { message: "The program did not compile. Select an error under the editor to find its line." };
             break;
         }
         const got = normalizeOutput(result.run.output);
-        if (got !== test.expected) {
-            failure = { test, got, message: result.run.timed_out ? "It ran for more than 5 seconds." : "" };
+        const stopped = result.run.timed_out ? "The program ran for more than 5 seconds." :
+            result.run.exit_code !== 0 ? `The program stopped with exit code ${result.run.exit_code}.` : "";
+        if (stopped || got !== test.expected) {
+            failure = { test, got, message: stopped };
             break;
         }
     }
     button.disabled = false;
     button.classList.remove("busy");
     if (failure) {
-        verdict.innerHTML = testReport(lesson, failure);
+        verdict.innerHTML = testReport(failure);
         return;
     }
-    const first = !store.isDone(lesson.id);
     store.complete(lesson.id);
     updateProgress();
     $(".side-nav").innerHTML = sidebarHtml(lesson);
     const next = course.lessons[lesson.number];
     verdict.innerHTML = `<div class="verdict pass"><strong>Solved!</strong> ${lesson.tests.length > 1 ? `All ${lesson.tests.length} checks pass.` : "The output is exactly right."}
         ${next ? `<a class="button primary" href="#/learn/${next.id}">Next: ${escapeHtml(next.title)} →</a>` : '<a class="button primary" href="#/">Back to the start</a>'}</div>`;
-    if (first) {
-        celebrate(button);
-    }
 }
 
 function renderLesson(lesson) {
@@ -409,15 +408,17 @@ function renderLesson(lesson) {
                 <div class="task-text">${renderMarkdown(lesson.task)}</div>
                 <div class="task-actions">
                     <button class="button primary" data-action="check">Check my solution</button>
-                    ${lesson.hint ? '<button class="button" data-action="hint">Hint</button>' : ""}
+                    ${lesson.hints.length ? '<button class="button" data-action="hint" aria-controls="lesson-hints" aria-expanded="false">Show a hint</button>' : ""}
                     ${lesson.solution ? '<button class="button subtle" data-action="solution">Show solution</button>' : ""}
                 </div>
-                <div class="hint-box" hidden>${renderMarkdown(lesson.hint || "")}</div>
+                <div class="hint-box" id="lesson-hints" aria-live="polite" hidden>
+                    ${lesson.hints.map((hint) => `<div hidden>${renderMarkdown(hint)}</div>`).join("")}
+                </div>
                 <div class="solution-box" hidden>
                     <pre class="code-block rz"><code>${highlight(lesson.solution || "")}</code></pre>
                     <button class="button" data-action="use-solution">Put it in the editor</button>
                 </div>
-                <div class="task-verdict"></div>
+                <div class="task-verdict" role="status"></div>
             </section>` : `
             <section class="task-card">
                 <div class="task-text"><p>No task here: try anything you like in the editor.</p></div>
@@ -440,6 +441,7 @@ function renderLesson(lesson) {
         onSave: () => toast("Saved in this browser"),
     });
     const verdict = $(".task-verdict");
+    let hintsShown = 0;
     app.addEventListener("click", (event) => {
         const action = event.target.closest("[data-action]")?.dataset.action;
         if (!action) {
@@ -448,7 +450,15 @@ function renderLesson(lesson) {
         if (action === "check") {
             checkTask(lesson, workspace, verdict, event.target.closest("button"));
         } else if (action === "hint") {
-            $(".hint-box").hidden = !$(".hint-box").hidden;
+            const box = $("#lesson-hints");
+            hintsShown = hintsShown === lesson.hints.length ? 0 : hintsShown + 1;
+            box.hidden = hintsShown === 0;
+            Array.from(box.children).forEach((hint, index) => {
+                hint.hidden = index >= hintsShown;
+            });
+            const button = event.target.closest("button");
+            button.setAttribute("aria-expanded", String(!box.hidden));
+            button.textContent = box.hidden ? "Show a hint" : hintsShown < lesson.hints.length ? "Show next hint" : "Hide hints";
         } else if (action === "solution") {
             $(".solution-box").hidden = !$(".solution-box").hidden;
         } else if (action === "use-solution") {
@@ -472,8 +482,7 @@ function renderLesson(lesson) {
             store.complete(lesson.id);
             updateProgress();
             $(".side-nav").innerHTML = sidebarHtml(lesson);
-            celebrate(event.target);
-            toast("Course complete — well done!", "success");
+            toast(next ? "Lesson marked as done" : "Course complete", "success");
         }
     });
     $(".side-lesson.active")?.scrollIntoView({ block: "nearest" });
@@ -498,9 +507,11 @@ function renderPlayground() {
         fileName: active.name,
         code: active.code,
         input: active.input,
+        compilerTarget: active.target || "default",
         extraButtons: '<button class="button" data-action="download" title="Download as a .rz file">Download</button>',
-        onCode: (text) => store.saveSnippet({ ...active, code: text, input: workspace.input }),
-        onInput: (text) => store.saveSnippet({ ...active, input: text, code: workspace.editor.value }),
+        onCode: (text) => store.saveSnippet({ ...active, code: text, input: workspace.input, target: workspace.target }),
+        onInput: (text) => store.saveSnippet({ ...active, input: text, code: workspace.editor.value, target: workspace.target }),
+        onTarget: (target) => store.saveSnippet({ ...active, target, code: workspace.editor.value, input: workspace.input }),
         onSave: () => toast("Saved in this browser"),
     });
     app.addEventListener("click", (event) => {
@@ -591,6 +602,11 @@ function resetView() {
 function start() {
     applyTheme();
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    $(".skip-link").addEventListener("click", (event) => {
+        event.preventDefault();
+        app.focus({ preventScroll: true });
+        app.scrollIntoView({ block: "start" });
+    });
     $("#theme-toggle").addEventListener("click", () => {
         const order = ["auto", "light", "dark"];
         store.setTheme(order[(order.indexOf(store.state.theme) + 1) % order.length]);

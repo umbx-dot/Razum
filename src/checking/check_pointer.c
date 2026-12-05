@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "checking/reference_lifetime.h"
 
 #include "common/diagnostics.h"
 
@@ -16,6 +17,9 @@ static bool is_place(const Expression *expression) {
 ValueType check_address(Checker *checker, Expression *expression) {
     Expression *operand = expression->unary.operand;
     check_any_expression(checker, operand);
+    if (pointer_mode(operand->shape) != POINTER_RAW) {
+        compile_error(expression->line, expression->column, "cannot take the address of a managed pointer binding");
+    }
     if (operand->kind != EXPRESSION_FUNCTION && (!is_place(operand) || operand->type == TYPE_VOID)) {
         compile_error(expression->line, expression->column, "& needs a variable, element or field to point to");
     }
@@ -26,6 +30,11 @@ ValueType check_address(Checker *checker, Expression *expression) {
     if (operand->kind == EXPRESSION_NAME) {
         operand->name.symbol->address_taken = true;
     }
+    ReferencePlace place = reference_place(operand);
+    if (place.symbol != NULL && place.symbol->is_readonly) {
+        compile_error(expression->line, expression->column, "cannot take a mutable pointer to localconst '%s'", place.symbol->name);
+    }
+    expose_reference_place(operand);
     expression->shape = pointer_to(operand->shape, expression->line, expression->column);
     return TYPE_POINTER;
 }
@@ -51,6 +60,9 @@ ValueType check_new(Checker *checker, Expression *expression) {
         compile_error(count->line, count->column, "the number of elements must be an integer, not %s", type_with_article(count->type));
     }
     expression->shape = pointer_to(element, expression->line, expression->column);
+    if (checker->function != NULL) {
+        checker->function->uses_new = true;
+    }
     return TYPE_POINTER;
 }
 

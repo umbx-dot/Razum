@@ -1,4 +1,4 @@
-long power(long base, long exponent) {
+checked long power(long base, long exponent) {
     long result = 1;
     while (exponent > 0) {
         if (exponent % 2 == 1) {

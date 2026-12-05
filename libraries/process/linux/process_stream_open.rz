@@ -1,0 +1,50 @@
+import linux;
+
+bool process_stream_open(ProcessStream stream, string command) {
+    if (stream.child != 0) {
+        return false;
+    }
+    int output[2];
+    int report[2];
+    long input = system_call(SYS_OPEN, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0, 0);
+    if (input < 0) {
+        return false;
+    }
+    if (system_call(SYS_PIPE2, (long)&output[0], O_CLOEXEC, 0, 0) != 0) {
+        system_call(SYS_CLOSE, input, 0, 0, 0);
+        return false;
+    }
+    if (system_call(SYS_PIPE2, (long)&report[0], O_CLOEXEC, 0, 0) != 0) {
+        system_call(SYS_CLOSE, input, 0, 0, 0);
+        system_call(SYS_CLOSE, output[0], 0, 0, 0);
+        system_call(SYS_CLOSE, output[1], 0, 0, 0);
+        return false;
+    }
+    long child = system_call(SYS_FORK, 0, 0, 0, 0);
+    if (child == 0) {
+        ProcessLimits limits;
+        process_child(command, "", limits, (int)input, output[1], report[1], 0, -1);
+    }
+    system_call(SYS_CLOSE, input, 0, 0, 0);
+    system_call(SYS_CLOSE, output[1], 0, 0, 0);
+    system_call(SYS_CLOSE, report[1], 0, 0, 0);
+    int failure = 0;
+    long status = EINTR;
+    while (status == EINTR) {
+        status = child > 0 ? system_call(SYS_READ, report[0], (long)&failure, 4, 0) : 1;
+    }
+    system_call(SYS_CLOSE, report[0], 0, 0, 0);
+    if (child > 0) {
+        stream.child = child;
+        stream.output = output[0];
+        if (status == 0 && system_call(SYS_FCNTL, output[0], 4, O_NONBLOCK, 0) >= 0) {
+            const long SET_PIPE_SIZE = 1031;
+            system_call(SYS_FCNTL, output[0], SET_PIPE_SIZE, 262144, 0);
+            return true;
+        }
+        process_stream_close(stream);
+    } else {
+        system_call(SYS_CLOSE, output[0], 0, 0, 0);
+    }
+    return false;
+}

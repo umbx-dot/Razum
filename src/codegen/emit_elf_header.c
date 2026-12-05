@@ -20,12 +20,15 @@ static const char ELF_HEADER[] =
     "    dw 64, 0, 0                             ; section header size, count, name index\n"
     "elf@segments:\n"
     "    dd 1, 7                                 ; loaded segment: read, write, execute\n"
-    "    dq 0, pe@base, pe@base                  ; from file offset 0 to the load address\n"
-    "    dq elf@end, elf@end                     ; size in the file and in memory\n"
+    "    dq 0, pe@base, pe@base                  ; from file offset 0 to the load address\n";
+
+static const char ELF_TRAILER[] =
     "    dq 0x1000                               ; alignment\n"
     "    dd 0x6474E551, 6                        ; stack: read and write, not executable\n"
     "    dq 0, 0, 0, 0, 0, 16\n";
 
-void emit_elf_header(TextBuffer *output) {
+void emit_elf_header(TextBuffer *output, bool separate_endpoints) {
     text_append(output, ELF_HEADER);
+    text_line(output, separate_endpoints ? "    dq elf@file_end, elf@memory_end" : "    dq elf@end, elf@end                     ; size in the file and in memory");
+    text_append(output, ELF_TRAILER);
 }

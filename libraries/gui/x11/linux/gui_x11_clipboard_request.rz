@@ -1,0 +1,32 @@
+import gui.state;
+import gui.wire;
+
+void gui_x11_clipboard_request(uint event[]) {
+    uint requestor = event[3];
+    uint selection = event[4];
+    uint target = event[5];
+    uint property = event[6] == 0 ? target : event[6];
+    if (selection != gui_desktop.x_clipboard) {
+        return;
+    }
+    if (target == gui_desktop.x_targets) {
+        uint types[8] = {0x00080012, requestor, property, 4, 32, 2, gui_desktop.x_targets, gui_desktop.x_utf8};
+        if (!gui_send((long)&types[0], 32)) {
+            return;
+        }
+    } else if (target == gui_desktop.x_utf8) {
+        int length = gui_desktop.x_clipboard_length;
+        int bytes = (length + 3) & ~3;
+        uint request[6] = {(uint)(((bytes / 4 + 6) << 16) | 18), requestor, property, target, 8, (uint)length};
+        for (int i = length; i < bytes; i++) {
+            gui_desktop.x_clipboard_data[i] = "\0";
+        }
+        if (!gui_send((long)&request[0], 24) || !gui_send((long)&gui_desktop.x_clipboard_data[0], bytes)) {
+            return;
+        }
+    } else {
+        property = 0;
+    }
+    uint reply[11] = {0x000B0019, requestor, 0, 31, event[1], requestor, selection, target, property, 0, 0};
+    gui_send((long)&reply[0], 44);
+}

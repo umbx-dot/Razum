@@ -1,4 +1,5 @@
 import http;
+import json;
 import process;
 import text;
 import threads;
@@ -9,12 +10,42 @@ void learn_run(HttpRequest *request, HttpResponse *response) {
     }
     char code[65536];
     char input[16384];
-    if (!json_field(request, "code", code)) {
+    string body = request.body;
+    JsonToken tokens[64];
+    int used = json_parse(body, request.body_length, tokens, tokens.length);
+    if (used < 1 || tokens[0].kind != JSON_OBJECT) {
+        http_status(response, 400);
+        http_json(response, "{\"error\": \"The request needs a JSON object.\"}");
+        return;
+    }
+    int code_index = json_member(body, tokens, used, 0, "code");
+    if (code_index < 0 || json_decode_string(body, tokens[code_index], code) != length(code)) {
         http_status(response, 400);
         http_json(response, "{\"error\": \"The request needs a code field of at most 64 KB.\"}");
         return;
     }
-    json_field(request, "input", input);
+    int input_index = json_member(body, tokens, used, 0, "input");
+    if (input_index >= 0 && json_decode_string(body, tokens[input_index], input) != length(input)) {
+        http_status(response, 400);
+        http_json(response, "{\"error\": \"Input must be text of less than 16 KB.\"}");
+        return;
+    }
+    string flags = "";
+    int target_index = json_member(body, tokens, used, 0, "target");
+    if (target_index >= 0) {
+        char target[16];
+        if (json_decode_string(body, tokens[target_index], target) != length(target) ||
+            (!equals(target, "default") && !equals(target, "portable") && !equals(target, "znver3"))) {
+            http_status(response, 400);
+            http_json(response, "{\"error\": \"Compiler target must be default, portable, or znver3.\"}");
+            return;
+        }
+        if (equals(target, "portable")) {
+            flags = " -O";
+        } else if (equals(target, "znver3")) {
+            flags = " -march=znver3";
+        }
+    }
     if (atomic_add(&learn_active, 1) > LEARN_MAX_ACTIVE) {
         atomic_add(&learn_active, -1);
         http_status(response, 429);
@@ -27,11 +58,11 @@ void learn_run(HttpRequest *request, HttpResponse *response) {
     copy(command, "\"");
     concat(command, learn_rzc);
     concat(command, "\" main.rz --stdin -o main.exe");
+    concat(command, flags);
     ProcessLimits compile_limits;
     compile_limits.timeout_milliseconds = 15000;
     compile_limits.max_output = 65536;
     compile_limits.max_memory = 1024 * 1048576;
-    compile_limits.max_processes = 4;
     ProcessResult compiled;
     bool started = process_run(compiled, command, code, folder, compile_limits);
     http_json(response, "{");
@@ -48,7 +79,8 @@ void learn_run(HttpRequest *request, HttpResponse *response) {
     if (succeeded) {
         copy(command, "\"");
         concat(command, folder);
-        concat(command, "\\main.exe\"");
+        concat(command, learn_separator);
+        concat(command, "main.exe\"");
         ProcessLimits run_limits;
         run_limits.timeout_milliseconds = 5000;
         run_limits.max_output = 65536;

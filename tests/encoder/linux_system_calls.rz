@@ -1,0 +1,14 @@
+import linux;
+
+int main() {
+    long process_id = system_call(39, 0, 0, 0, 0);
+    if (process_id <= 0) return 11;
+    long mapping = system_call6(9, 0, 4096, 3, 34, -1, 0);
+    if (mapping <= 0) return 12;
+    byte *page = (byte *)mapping;
+    if (page[0] != 0 || page[4095] != 0) return 13;
+    page[4095] = 47;
+    int status = (int)page[4095];
+    if (system_call(11, mapping, 4096, 0, 0) != 0) return 14;
+    return status;
+}

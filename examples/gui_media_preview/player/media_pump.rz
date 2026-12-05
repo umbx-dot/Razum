@@ -1,0 +1,44 @@
+import process;
+import threads;
+import time;
+
+void media_pump(MediaPlayer *player) {
+    if (!player.running) {
+        return;
+    }
+    int next = 1 - player.showing;
+    long deadline = time_monotonic_ns() + 2000000;
+    byte discarded[256];
+    bool progressed = false;
+    while (true) {
+        byte *data = player.video ? (byte *)&player.pixels[next][player.filled / 4] : &discarded[0];
+        int room = player.video ? MEDIA_FRAME_BYTES - player.filled : (int)discarded.length;
+        int count = process_stream_read(player.stream, player.video ? &data[player.filled % 4] : data, room);
+        if (count < 0) {
+            process_stream_close(player.stream);
+            player.running = false;
+            player.status = player.video && !player.has_frame ? "No video frames decoded" : "Playback ended";
+            return;
+        }
+        if (!player.video) {
+            player.status = "Playing audio";
+            return;
+        }
+        player.filled += count;
+        if (player.filled == MEDIA_FRAME_BYTES) {
+            player.showing = next;
+            player.filled = 0;
+            player.frames++;
+            player.has_frame = true;
+            player.status = "Playing video";
+            return;
+        }
+        if (time_monotonic_ns() >= deadline || (count == 0 && !progressed)) {
+            return;
+        }
+        progressed = true;
+        if (count == 0) {
+            thread_yield();
+        }
+    }
+}

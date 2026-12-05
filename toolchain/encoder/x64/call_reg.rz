@@ -1,0 +1,14 @@
+import x64.register;
+
+int x64_call_reg(byte code[], int at, X64Register reg) {
+    if ((uint)reg > 15 || at < 0 || at > code.length - 2 - ((int)reg >> 3)) {
+        return -1;
+    }
+    if ((int)reg >= 8) {
+        code[at] = 0x41;
+        at++;
+    }
+    code[at] = 0xff;
+    code[at + 1] = (byte)(0xd0 | ((int)reg & 7));
+    return at + 2;
+}

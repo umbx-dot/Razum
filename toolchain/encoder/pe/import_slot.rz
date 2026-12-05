@@ -1,0 +1,5 @@
+import pe.layout;
+
+export int rzc_pe_import_slot(int index) {
+    return PE64_EXIT_PROCESS + 8 * index;
+}

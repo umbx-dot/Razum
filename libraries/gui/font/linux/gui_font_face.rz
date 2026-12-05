@@ -1,0 +1,36 @@
+struct GuiFontTable {
+    int offset;
+    int size;
+}
+
+struct GuiFontFace {
+    byte *data;
+    GuiFontTable glyphs;
+    GuiFontTable locations;
+    GuiFontTable metrics;
+    GuiFontTable cmap;
+    int units;
+    int ascent;
+    int descent;
+    int line_gap;
+    int glyph_count;
+    int metric_count;
+    bool long_locations;
+}
+
+struct GuiFontGlyph {
+    int key;
+    int width;
+    int height;
+    int left;
+    int top;
+    double advance;
+    byte *pixels;
+}
+
+GuiFontFace gui_font_face;
+GuiFontGlyph *gui_font_cache;
+double gui_font_scales[4];
+int gui_font_baselines[4];
+
+const int GUI_FONT_CACHE_SIZE = 512;

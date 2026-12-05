@@ -1,0 +1,136 @@
+import bytes.write_le;
+import object.elf_section;
+import object.elf_named_sections;
+import object.elf_symbol;
+import object.elf_relocations;
+import object.symbol;
+
+int elf64_object(byte image[], int end, EncoderInstruction instructions[], int labels[],
+                  EncoderObjectSymbol symbols[], byte names[], byte section_names_input[], EncoderLayout *layout) {
+    bool has_bss = layout.bss_size != 0;
+    bool has_readonly = layout.readonly_size != 0;
+    int bss_count = has_bss ? 1 : 0;
+    int first_named_symbol = 3 + bss_count + (has_readonly ? 1 : 0);
+    int first_global = first_named_symbol + layout.named_count;
+    int code_reloc = (end + 7) & -8;
+    int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
+    int code_reloc_end = elf64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_global,
+                                                 false, 0, 0, text_end);
+    if (code_reloc_end < 0) {
+        return -1;
+    }
+    int data_reloc = code_reloc_end;
+    for (int index = 0; index < layout.named_count; index++) {
+        int first = layout.named_sections[index].first_instruction;
+        int last = index + 1 == layout.named_count ? (int)instructions.length : layout.named_sections[index + 1].first_instruction;
+        layout.named_sections[index].reloc_offset = data_reloc;
+        int stop = elf64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_global,
+                                            false, index + 1, first + 1, last);
+        if (stop < 0) {
+            return -1;
+        }
+        layout.named_sections[index].reloc_size = stop - data_reloc;
+        data_reloc = stop;
+    }
+    int symbol_table = elf64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_global,
+                                               true, 0, 0, (int)instructions.length);
+    if (symbol_table < 0) {
+        return -1;
+    }
+    long strings_offset = (long)symbol_table + (long)24 * (symbols.length + first_global);
+    long section_names = strings_offset + 1 + names.length;
+    string section_strings = "\0.text\0.data\0.rela.text\0.rela.data\0.symtab\0.strtab\0.shstrtab\0.note.GNU-stack";
+    const int base_name_size = 77;
+    int readonly_name = base_name_size + (has_bss ? 5 : 0);
+    int first_named_name = readonly_name + (has_readonly ? 8 : 0);
+    int named_names = elf64_named_section_names(layout, section_names_input);
+    if (named_names < 0) {
+        return -1;
+    }
+    long section_names_size = (long)first_named_name + named_names;
+    long section_table_offset = (section_names + section_names_size + 7) & -(long)8;
+    int first_named_section = 9 + bss_count + (has_readonly ? 1 : 0);
+    int section_count = first_named_section + 2 * layout.named_count;
+    long total = section_table_offset + 64 * section_count;
+    if (total > image.length) {
+        return -1;
+    }
+    int strings = (int)strings_offset;
+    int section_table = (int)section_table_offset;
+    for (int index = 0; index < layout.code_offset; index++) {
+        image[index] = 0;
+    }
+    for (int index = end; index < code_reloc; index++) {
+        image[index] = 0;
+    }
+    for (int index = symbol_table; index < total; index++) {
+        image[index] = 0;
+    }
+    encoder_write_le(image, 0, 0x464c457f, 4);
+    encoder_write_le(image, 4, 0x010102, 4);
+    encoder_write_le(image, 16, 1, 2);
+    encoder_write_le(image, 18, 62, 2);
+    encoder_write_le(image, 20, 1, 4);
+    encoder_write_le(image, 40, (uint)section_table, 8);
+    encoder_write_le(image, 52, 64, 2);
+    encoder_write_le(image, 58, 64, 2);
+    encoder_write_le(image, 60, (uint)section_count, 2);
+    encoder_write_le(image, 62, 7, 2);
+
+    elf64_object_symbol(image, symbol_table + 24, 0, 3, 0, 1, 0, 0);
+    elf64_object_symbol(image, symbol_table + 48, 0, 3, 0, 2, 0, 0);
+    if (has_bss) {
+        elf64_object_symbol(image, symbol_table + 72, 0, 3, 0, 9, 0, 0);
+    }
+    if (has_readonly) {
+        elf64_object_symbol(image, symbol_table + (3 + bss_count) * 24, 0, 3, 0, 9 + bss_count, 0, 0);
+    }
+    for (int index = 0; index < symbols.length; index++) {
+        EncoderObjectSymbol symbol = symbols[index];
+        bool undefined = symbol.section == 0;
+        int value = undefined ? 0 : object_symbol_value(symbol, labels, layout, end);
+        if (value < 0 || symbol.name < 0 || symbol.name >= names.length ||
+            (undefined && (symbol.label != -1 || symbol.size != 0))) {
+            return -1;
+        }
+        bool function = symbol.section == 1;
+        elf64_object_symbol(image, symbol_table + (index + first_global) * 24, symbol.name + 1,
+                            undefined ? 0x10 : function ? 0x12 : 0x11, function || undefined ? 0 : 3,
+                            symbol.section, value, symbol.size);
+    }
+    for (int index = 0; index < names.length; index++) {
+        image[strings + 1 + index] = names[index];
+    }
+    for (int index = 0; index < base_name_size; index++) {
+        image[(int)section_names + index] = (byte)section_strings[index];
+    }
+    elf64_object_section(image, section_table + 64, 1, 1, 6, layout.code_offset,
+                         (layout.named_count == 0 ? layout.code_end : layout.text_end) - layout.code_offset,
+                         0, 0, layout.code_alignment > 16 ? layout.code_alignment : 16, 0);
+    elf64_object_section(image, section_table + 128, 7, 1, 3, layout.data_offset,
+                         end - layout.data_offset, 0, 0, layout.data_alignment > 8 ? layout.data_alignment : 8, 0);
+    elf64_object_section(image, section_table + 192, 13, 4, 0x40, code_reloc,
+                         code_reloc_end - code_reloc, 5, 1, 8, 24);
+    elf64_object_section(image, section_table + 256, 24, 4, 0x40, data_reloc,
+                         symbol_table - data_reloc, 5, 2, 8, 24);
+    elf64_object_section(image, section_table + 320, 35, 2, 0, symbol_table,
+                         strings - symbol_table, 6, first_global, 8, 24);
+    elf64_object_section(image, section_table + 384, 43, 3, 0, strings,
+                         (int)names.length + 1, 0, 0, 1, 0);
+    elf64_object_section(image, section_table + 448, 51, 3, 0, (int)section_names,
+                         (int)section_names_size, 0, 0, 1, 0);
+    elf64_object_section(image, section_table + 512, 61, 1, 0, (int)section_table_offset,
+                         0, 0, 0, 1, 0);
+    if (has_bss) {
+        encoder_write_le(image, (int)section_names + base_name_size, 0x7373622e, 5);
+        elf64_object_section(image, section_table + 576, base_name_size, 8, 3, end, layout.bss_size, 0, 0, layout.bss_alignment, 0);
+    }
+    if (has_readonly) {
+        encoder_write_le(image, (int)section_names + readonly_name, 0x617461646f722e, 8);
+        elf64_object_section(image, section_table + (9 + bss_count) * 64, readonly_name, 1, 2,
+                             layout.readonly_offset, layout.readonly_size, 0, 0, layout.readonly_alignment > 8 ? layout.readonly_alignment : 8, 0);
+    }
+    elf64_named_sections(image, layout, section_names_input, section_table, first_named_section, symbol_table,
+                         first_named_symbol, (int)section_names, first_named_name);
+    return (int)total;
+}

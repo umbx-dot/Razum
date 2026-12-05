@@ -1,0 +1,11 @@
+import gui.state;
+import gui.wayland;
+import gui.x11;
+
+void gui_clipboard_paste() {
+    if (!gui.offscreen && gui_desktop.backend == GUI_WAYLAND) {
+        gui_wl_clipboard_paste();
+    } else if (!gui.offscreen && gui_desktop.backend == GUI_X11) {
+        gui_x11_clipboard_paste();
+    }
+}

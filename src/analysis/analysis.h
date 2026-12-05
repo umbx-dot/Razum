@@ -4,6 +4,8 @@
 
 #include "syntax/syntax.h"
 
+bool statement_writes_symbol(const Statement *statement, const Symbol *symbol);
+
 bool always_returns(const Statement *statement);
 bool contains_asm(const Statement *statement);
 bool runs_on_one_thread(const Program *program, bool is_dll);

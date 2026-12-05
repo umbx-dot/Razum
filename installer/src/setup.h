@@ -8,6 +8,7 @@
 enum { PATH_SIZE = 1024, MESSAGE_SIZE = 4096 };
 
 typedef struct {
+    wchar_t programs[PATH_SIZE];
     wchar_t root[PATH_SIZE];
     wchar_t bin[PATH_SIZE];
     wchar_t cmake[PATH_SIZE];

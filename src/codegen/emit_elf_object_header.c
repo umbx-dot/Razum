@@ -14,8 +14,10 @@ static void stage_argument(TextBuffer *output, int slot, bool floating, int *int
     }
 }
 
-static void emit_wrapper(TextBuffer *output, const Function *function) {
-    text_line(output, "global %s:function", function->name);
+static void emit_wrapper(TextBuffer *output, const Function *function, bool directives) {
+    if (directives) {
+        text_line(output, "global %s:function", function->name);
+    }
     text_line(output, "$%s:", function->name);
     int slots = 0;
     for (int index = 0; index < function->parameters.count; index++) {
@@ -54,18 +56,22 @@ static void emit_wrapper(TextBuffer *output, const Function *function) {
     text_line(output, "    ret");
 }
 
+void emit_elf_object_wrappers(TextBuffer *output, const Program *program, bool directives) {
+    for (int index = 0; index < program->functions.count; index++) {
+        const Function *function = LIST_AT(program->functions, Function, index);
+        if (function->is_exported) {
+            emit_wrapper(output, function, directives);
+        }
+    }
+}
+
 void emit_elf_object_header(TextBuffer *output, const Program *program) {
     text_line(output, "bits 64");
     text_line(output, "default rel");
     text_line(output, "pe@base equ 0");
     text_line(output, "section .note.GNU-stack noalloc noexec nowrite progbits");
     text_line(output, "section .text align=16");
-    for (int index = 0; index < program->functions.count; index++) {
-        const Function *function = LIST_AT(program->functions, Function, index);
-        if (function->is_exported) {
-            emit_wrapper(output, function);
-        }
-    }
+    emit_elf_object_wrappers(output, program, true);
     for (int index = 0; index < program->globals.count; index++) {
         const GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
         if (variable->is_exported) {

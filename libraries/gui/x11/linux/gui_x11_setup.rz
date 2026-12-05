@@ -30,12 +30,17 @@ bool gui_x11_setup(string display) {
             gui_desktop.x_symbols_per_key = (int)setup[27] - gui_desktop.x_first_key + 1;
             uint *root = (uint *)&setup[screen];
             gui_desktop.x_root = root[0];
+            gui_desktop.x_screen_width = (int)(root[5] & 65535);
+            gui_desktop.x_screen_height = (int)(root[5] >> 16);
             gui_desktop.x_depth = (int)setup[screen + 38];
             for (int i = 0; i < formats; i++) {
                 int at = start + i * 8;
                 if ((int)setup[at] == gui_desktop.x_depth && setup[at + 1] == 32 && setup[at + 2] == 32) {
                     good = gui_x11_visual(setup, size, screen, root[8]);
                 }
+            }
+            if (gui.transparent) {
+                gui_desktop.x_argb_visual = gui_x11_argb_visual(setup, size, screen);
             }
         }
     }

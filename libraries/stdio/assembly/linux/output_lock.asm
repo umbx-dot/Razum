@@ -40,6 +40,3 @@ rz@lock_output:
 rz@unlock_output:
     mov dword [rz@output_lock], 0
     ret
-
-    align 4, db 0
-rz@output_lock: dd 0

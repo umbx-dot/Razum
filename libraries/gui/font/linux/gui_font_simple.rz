@@ -1,0 +1,32 @@
+bool gui_font_simple(GuiFontOutline *outline, byte *bytes, int start, int end, int contours, GuiFontTransform transform) {
+    if (contours == 0) {
+        return true;
+    }
+    if (contours > (end - start - 2) / 2) {
+        return false;
+    }
+    int last = gui_font_u16(bytes, start + (contours - 1) * 2);
+    int count = last + 1;
+    int instructions = start + contours * 2;
+    int skip = gui_font_u16(bytes, instructions);
+    int flags = instructions + 2 + skip;
+    if (count > outline.points.length || flags > end || !gui_font_points(outline, bytes, flags, end, count)) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        double x = outline.points[i].x;
+        double y = outline.points[i].y;
+        outline.points[i].x = transform.xx * x + transform.xy * y + transform.dx;
+        outline.points[i].y = transform.yx * x + transform.yy * y + transform.dy;
+    }
+    int first = 0;
+    for (int i = 0; i < contours; i++) {
+        int stop = gui_font_u16(bytes, start + i * 2);
+        if (stop < first || stop >= count) {
+            return false;
+        }
+        gui_font_contour(outline, first, stop);
+        first = stop + 1;
+    }
+    return outline.valid;
+}

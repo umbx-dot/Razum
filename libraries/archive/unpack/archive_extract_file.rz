@@ -1,0 +1,5 @@
+import archive.unpack.entry;
+
+int archive_extract_file(string source, string name, string destination, long limit) {
+    return archive_unpack(source, name, destination, limit, false);
+}

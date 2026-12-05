@@ -1,6 +1,8 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "codegen/codegen.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
 #include "common/files.h"
@@ -31,7 +33,8 @@ static const char *file_name_of(const char *path) {
     return name;
 }
 
-static void check_output_paths(const Options *options, const char *const *outputs, size_t count) {
+static void check_output_paths(const Options *options, const PointerList *assembly_inputs,
+                               const char *const *outputs, size_t count) {
     for (size_t index = 0; index < count; index++) {
         const char *path = outputs[index];
         if (path == NULL) {
@@ -41,12 +44,30 @@ static void check_output_paths(const Options *options, const char *const *output
             same_file(options->source_path, path)) {
             fatal_error("output %s would overwrite the source; choose a different -o path", path);
         }
+        for (int input = 0; input < assembly_inputs->count; input++) {
+            const char *include = LIST_AT(*assembly_inputs, AssemblyInclude, input)->path;
+            if (strcmp(include, path) == 0 || same_file(include, path)) {
+                fatal_error("output %s would overwrite an assembly include; choose a different -o path", path);
+            }
+        }
         for (size_t other = 0; other < index; other++) {
             if (outputs[other] != NULL && (strcmp(outputs[other], path) == 0 || same_file(outputs[other], path))) {
                 fatal_error("multiple outputs would overwrite %s; choose a different -o path", path);
             }
         }
     }
+}
+
+static int run_output(const Options *options, const char *output_path) {
+    if (!options->run) {
+        return 0;
+    }
+    const char *arguments[] = {output_path, NULL};
+    int exit_code = run_process(arguments, NULL);
+    if (exit_code < 0) {
+        fatal_error("cannot start %s", output_path);
+    }
+    return exit_code;
 }
 
 int main(int argc, char **argv) {
@@ -63,10 +84,10 @@ int main(int argc, char **argv) {
     size_t length = 0;
     const char *source = read_source(&options, &length);
     if (options.symbols) {
-        print_symbols(analyze_source(options.source_path, source, length).program);
+        print_symbols(analyze_source(options.source_path, source, length, options.target).program);
         return diagnostic_count > 0 ? 1 : 0;
     }
-    bool windows = host_target() == TARGET_WINDOWS;
+    bool windows = options.target == TARGET_WINDOWS;
     if (options.dll && !windows) {
         fatal_error("--dll makes a Windows DLL; use --shared for a Linux shared library");
     }
@@ -78,23 +99,63 @@ int main(int argc, char **argv) {
     const char *extension = options.dll ? ".dll" : shared_elf ? ".so" : options.object ? (windows ? ".obj" : ".o") : (windows ? ".exe" : "");
     const char *output_path = options.output_path != NULL ? options.output_path
                                                           : replace_extension(options.source_path, extension);
-    CompiledProgram compiled = compile_source(options.source_path, source, length, options.check_only,
-                                              options.dll ? file_name_of(output_path) : NULL, options.window_program,
-                                              options.optimize, options.zen3, object_code);
+    bool use_encoder = !options.asm_only;
+    const char *receipt = use_encoder && !options.read_stdin && !options.check_only ? getenv("RZ_BUILD_INPUTS") : NULL;
+    bool trace_inputs = receipt != NULL && receipt[0] != '\0';
+    const char *artifact_name = file_name_of(output_path);
+    CompiledProgram compiled = compile_source(options.source_path, source, length, options.target, options.check_only,
+                                              options.dll ? artifact_name : NULL, shared_elf ? artifact_name : NULL,
+                                              options.window_program,
+                                              options.optimize, options.zen3, object_code, use_encoder, options.keep_asm, trace_inputs);
     if (options.check_only) {
         return 0;
     }
+#ifdef RAZUM_INTERNAL_ENCODER
+    if (compiled.binary != NULL) {
+        const char *temporary = temporary_output_path(output_path, ".tmp");
+        const char *assembly_path = options.keep_asm ? replace_extension(output_path, ".asm") : NULL;
+        const char *assembly_temporary = assembly_path != NULL ? temporary_output_path(assembly_path, ".tmp") : NULL;
+        const char *header_path = object_code || options.dll ? replace_extension(output_path, ".h") : NULL;
+        const char *header_temporary = header_path != NULL ? temporary_output_path(header_path, ".tmp") : NULL;
+        const char *def_path = options.dll ? replace_extension(output_path, ".def") : NULL;
+        const char *def_temporary = def_path != NULL ? temporary_output_path(def_path, ".tmp") : NULL;
+        const char *outputs[] = {output_path, temporary, header_path, header_temporary, def_path, def_temporary,
+                                 assembly_path, assembly_temporary, trace_inputs ? receipt : NULL};
+        check_output_paths(&options, &compiled.assembly_inputs, outputs, sizeof outputs / sizeof outputs[0]);
+        if (assembly_path != NULL && !publish_binary(assembly_path, assembly_temporary, compiled.assembly, strlen(compiled.assembly), false)) {
+            fatal_error("cannot publish %s", assembly_path);
+        }
+        if (header_path != NULL && !publish_binary(header_path, header_temporary, compiled.header, strlen(compiled.header), false)) {
+            fatal_error("cannot publish %s", header_path);
+        }
+        if (def_path != NULL && !publish_binary(def_path, def_temporary, compiled.definitions, strlen(compiled.definitions), false)) {
+            fatal_error("cannot publish %s", def_path);
+        }
+        if (!publish_binary(output_path, temporary, compiled.binary, compiled.binary_length, !object_code)) {
+            fatal_error("cannot publish %s", output_path);
+        }
+        if (trace_inputs && compiled.inputs.length > 0) {
+            if (!write_file(receipt, compiled.inputs.data, compiled.inputs.length)) {
+                fatal_error("cannot write %s", receipt);
+            }
+        }
+        return run_output(&options, output_path);
+    }
+#endif
+    if (!options.asm_only) {
+#ifdef RAZUM_INTERNAL_ENCODER
+        fatal_error("Rasm cannot encode this program for %s. Use -S to inspect its assembly", windows ? "Windows" : "Linux");
+#else
+        fatal_error("this compiler was built without Rasm. Use -S to write an assembly listing");
+#endif
+    }
     size_t output_length = strlen(output_path);
     bool names_asm = output_length > 4 && strcmp(output_path + output_length - 4, ".asm") == 0;
-    bool keeps_asm = options.asm_only || options.keep_asm;
-    const char *asm_path = options.asm_only && names_asm ? output_path
-                         : keeps_asm                     ? replace_extension(output_path, ".asm")
-                                                         : temporary_output_path(output_path, ".asm");
+    const char *asm_path = names_asm ? output_path : replace_extension(output_path, ".asm");
     const char *def_path = options.dll ? replace_extension(output_path, ".def") : NULL;
     const char *header_path = options.dll || object_code ? replace_extension(output_path, ".h") : NULL;
-    const char *object_path = shared_elf && !options.asm_only ? temporary_output_path(output_path, ".o") : NULL;
-    const char *outputs[] = {asm_path, options.asm_only ? NULL : output_path, def_path, header_path, object_path};
-    check_output_paths(&options, outputs, sizeof outputs / sizeof outputs[0]);
+    const char *outputs[] = {asm_path, def_path, header_path};
+    check_output_paths(&options, &compiled.assembly_inputs, outputs, sizeof outputs / sizeof outputs[0]);
     write_output(asm_path, compiled.assembly);
     if (options.dll) {
         write_output(def_path, compiled.definitions);
@@ -102,30 +163,5 @@ int main(int argc, char **argv) {
     if (header_path != NULL) {
         write_output(header_path, compiled.header);
     }
-    if (options.asm_only) {
-        return 0;
-    }
-    assemble_file(asm_path, shared_elf ? object_path : output_path, object_code);
-    if (!object_code && !make_executable(output_path)) {
-        fatal_error("cannot mark %s as executable", output_path);
-    }
-    if (!options.keep_asm) {
-        remove(asm_path);
-    }
-    if (shared_elf) {
-        int result = link_shared_object(object_path, output_path, file_name_of(output_path));
-        remove(object_path);
-        if (result != 0) {
-            fatal_error("the C linker could not build %s; install cc or set RZ_CC", output_path);
-        }
-    }
-    if (!options.run) {
-        return 0;
-    }
-    const char *arguments[] = {output_path, NULL};
-    int exit_code = run_process(arguments, NULL);
-    if (exit_code < 0) {
-        fatal_error("cannot start %s", output_path);
-    }
-    return exit_code;
+    return 0;
 }

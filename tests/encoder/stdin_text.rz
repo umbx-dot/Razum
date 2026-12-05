@@ -1,0 +1,10 @@
+import stdio;
+
+int main() {
+    char short_line[4];
+    char line[16];
+    if (!read_input(short_line) || short_line[0] != "a" || short_line[2] != "c" || short_line[3] != 0) return 11;
+    if (!read_input(line) || line[0] != "G" || line[1] != "r" || line[12] != 0) return 12;
+    if (read_input(line) || line[0] != 0) return 13;
+    return 47;
+}

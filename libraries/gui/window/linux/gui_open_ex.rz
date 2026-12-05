@@ -1,0 +1,81 @@
+import gui.state;
+import gui.wayland;
+import gui.x11;
+import text;
+
+bool gui_open_ex(string title, int width, int height, GuiWindowOptions options) {
+    uint supported = GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH | GUI_WINDOW_NO_ACTIVATE | GUI_WINDOW_SCREEN_CANVAS;
+    if (!gui_window_options_valid(options) || (options.flags & ~supported) != 0 ||
+        width <= 0 || height <= 0 || width > GUI_MAX_EDGE || height > GUI_MAX_EDGE) {
+        return false;
+    }
+    bool overlay = (options.flags & GUI_WINDOW_TOPMOST) != 0;
+    if (overlay && options.titlebar != GUI_TITLEBAR_NONE) {
+        return false;
+    }
+    bool advanced = (options.flags & (GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH | GUI_WINDOW_NO_ACTIVATE)) != 0;
+    if (advanced && !overlay) {
+        return false;
+    }
+    gui.width = width;
+    gui.height = height;
+    gui.window_flags = options.flags;
+    gui.titlebar = options.titlebar;
+    gui.window_background = options.background;
+    gui.bar_height = 0;
+    gui.hidden = false;
+    gui.transparent = (options.flags & GUI_WINDOW_TRANSPARENT) != 0;
+    gui.click_through = (options.flags & GUI_WINDOW_CLICK_THROUGH) != 0;
+    if (!gui_start()) {
+        gui_close();
+        return false;
+    }
+    copy(gui_desktop.title, title);
+    if (overlay) {
+        gui_desktop.backend = GUI_WAYLAND;
+        if (gui_wl_layer_open(title)) {
+            if (!gui_resize_buffer()) {
+                gui_close();
+                return false;
+            }
+            return true;
+        }
+        gui_disconnect();
+        gui.quit = false;
+        gui.width = width;
+        gui.height = height;
+        gui.bar_height = 0;
+        gui_desktop.backend = GUI_X11;
+        copy(gui_desktop.title, title);
+        if (!gui_x11_open(title)) {
+            gui_close();
+            return false;
+        }
+        if (!gui_resize_buffer()) {
+            gui_close();
+            return false;
+        }
+        return true;
+    }
+    gui_desktop.backend = GUI_WAYLAND;
+    if (!gui_wl_open(gui_desktop.title)) {
+        gui_disconnect();
+        gui.quit = false;
+        gui.width = width;
+        gui.height = height;
+        gui.bar_height = options.titlebar == GUI_TITLEBAR_CLIENT ? GUI_TITLE_HEIGHT : 0;
+        gui_desktop.backend = GUI_X11;
+        copy(gui_desktop.title, title);
+        if (!gui_x11_open(title)) {
+            gui_close();
+            return false;
+        }
+    } else {
+        gui.bar_height = options.titlebar == GUI_TITLEBAR_NONE ? 0 : GUI_TITLE_HEIGHT;
+    }
+    if (!gui_resize_buffer()) {
+        gui_close();
+        return false;
+    }
+    return true;
+}

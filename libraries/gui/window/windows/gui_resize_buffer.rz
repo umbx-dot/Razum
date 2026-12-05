@@ -37,7 +37,7 @@ bool gui_resize_buffer() {
     }
     GdipSetSmoothingMode(gui.graphics, 5);
     GdipSetPixelOffsetMode(gui.graphics, 4);
-    GdipSetTextRenderingHint(gui.graphics, 5);
+    GdipSetTextRenderingHint(gui.graphics, gui.transparent ? 3 : 5);
     GdipScaleWorldTransform(gui.graphics, (float)gui.scale, (float)gui.scale, 0);
     gui.buffer_width = width;
     gui.buffer_height = height;

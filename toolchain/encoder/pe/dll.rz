@@ -1,0 +1,55 @@
+import bytes.write_le;
+import object.symbol;
+import pe.dll_directories;
+import pe.layout;
+import pe.image_header;
+import pe.linked_imports;
+import pe.section;
+
+int pe64_dll(byte image[], int end, EncoderInstruction instructions[], int labels[], EncoderObjectSymbol symbols[],
+             byte names[], byte dll_name[], byte imports[], EncoderLayout *layout) {
+    PeDllDirectories directories;
+    int reloc_end = pe64_dll_directories(image, end, instructions, labels, symbols, names, dll_name, layout, &directories);
+    if (reloc_end < 0) {
+        return -1;
+    }
+    int data_offset = layout.data_offset;
+    int data_rva = layout.data_rva;
+    int code_size = layout.code_end - PE64_CODE_OFFSET;
+    int readonly_raw = layout.readonly_size == 0 ? 0 : data_offset - layout.readonly_offset;
+    int code_raw = data_offset - PE64_CODE_OFFSET - readonly_raw;
+    int data_size = reloc_end - data_offset;
+    int data_raw = (data_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
+    long image_size = (long)data_rva + (((long)data_size + PE64_PAGE_ALIGNMENT - 1) & -(long)PE64_PAGE_ALIGNMENT);
+    int total = data_offset + data_raw;
+    if (total > image.length || image_size > 0x7fff0000) {
+        return -1;
+    }
+    for (int index = 0; index < PE64_CODE_OFFSET; index++) {
+        image[index] = 0;
+    }
+    for (int index = reloc_end; index < total; index++) {
+        image[index] = 0;
+    }
+    int iat_size = pe64_linked_imports(image, imports);
+    if (iat_size < 0) {
+        return -1;
+    }
+
+    int sections = pe64_image_header(image, code_raw, PE64_FILE_ALIGNMENT + readonly_raw + data_raw, layout.bss_size,
+                                     (int)image_size, true, true, readonly_raw != 0, layout.window_program);
+    const int optional = PE64_OPTIONAL_OFFSET;
+    pe64_write_dll_directories(image, &directories);
+    encoder_write_le(image, optional + 212, (uint)iat_size, 4);
+    pe64_section(image, sections, ".idata", PE64_FILE_ALIGNMENT, PE64_IMPORT_RVA,
+                 PE64_FILE_ALIGNMENT, PE64_IMPORT_OFFSET, 0xc0000040);
+    pe64_section(image, sections + 40, ".text", (uint)code_size, PE64_CODE_RVA, (uint)code_raw, PE64_CODE_OFFSET, 0x60000020);
+    int section = pe64_readonly_section(image, sections + 80, layout);
+    if (layout.bss_size > 0) {
+        pe64_section(image, section, ".bss", (uint)layout.bss_size, (uint)layout.bss_rva, 0, 0, 0xc0000080);
+        section += 40;
+    }
+    pe64_section(image, section, ".data", (uint)data_size, (uint)data_rva,
+                 (uint)data_raw, (uint)data_offset, 0xc0000040);
+    return total;
+}

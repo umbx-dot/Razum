@@ -5,13 +5,17 @@
 
 static const char USAGE[] =
     "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
-    "  -o <path>  executable to write (default: the source name with .exe)\n"
+    "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
+    "  --target <linux|windows>  choose the x86-64 target (default: the host)\n"
     "  -S         write only the .asm file next to the executable path, do not assemble\n"
     "  --asm      build the executable and keep the .asm file next to it\n"
     "  --run      run the program after building and exit with its exit code\n"
     "  --check    only report errors; write nothing\n"
     "  --dll      build a Windows DLL with optional DllMain and export declarations;\n"
     "             also writes <name>.def and <name>.h for C and C++\n"
+#ifdef RAZUM_INTERNAL_ENCODER
+    "  Built-in encoder enabled (Rasm, x86-64).\n"
+#endif
     "  --object   build a native x64 object and a C ABI header\n"
     "  --shared   build a Windows DLL or Linux shared object and a C ABI header\n"
     "  --stdin    read the source text from standard input; <file.rz> still names it\n"
@@ -32,7 +36,8 @@ static bool usage_error(const char *message, const char *detail) {
 }
 
 bool parse_options(int argc, char **argv, Options *options) {
-    *options = (Options){0};
+    *options = (Options){.target = host_target()};
+    bool target_selected = false;
     for (int index = 1; index < argc; index++) {
         const char *argument = argv[index];
         if (strcmp(argument, "-o") == 0) {
@@ -40,6 +45,19 @@ bool parse_options(int argc, char **argv, Options *options) {
                 return usage_error("-o needs a path", "");
             }
             options->output_path = argv[++index];
+        } else if (strcmp(argument, "--target") == 0 || strncmp(argument, "--target=", 9) == 0) {
+            if (target_selected) {
+                return usage_error("--target may be specified once", "");
+            }
+            const char *target = argument[8] == '=' ? argument + 9 : index + 1 < argc ? argv[++index] : "";
+            if (strcmp(target, "windows") == 0) {
+                options->target = TARGET_WINDOWS;
+            } else if (strcmp(target, "linux") == 0) {
+                options->target = TARGET_LINUX;
+            } else {
+                return usage_error("--target needs windows or linux, got ", target);
+            }
+            target_selected = true;
         } else if (strcmp(argument, "-I") == 0) {
             if (index + 1 >= argc) {
                 return usage_error("-I needs a folder", "");
@@ -91,6 +109,9 @@ bool parse_options(int argc, char **argv, Options *options) {
     }
     if (options->source_path == NULL && options->show_source == NULL) {
         return usage_error("no source file given", "");
+    }
+    if (options->run && options->target != host_target()) {
+        return usage_error("--run requires the host target", "");
     }
     if (options->dll && options->run) {
         return usage_error("--run cannot run a DLL", "");

@@ -1,0 +1,56 @@
+import gui.state;
+
+uint gui_x11_keysym(int key) {
+    if (key >= GUI_KEY_F1 && key <= GUI_KEY_F12) {
+        return (uint)(0xFFBE + (key - GUI_KEY_F1));
+    }
+    if (key == GUI_KEY_ESCAPE) {
+        return 0xFF1B;
+    }
+    if (key == GUI_KEY_TAB) {
+        return 0xFF09;
+    }
+    if (key == GUI_KEY_ENTER) {
+        return 0xFF0D;
+    }
+    if (key == GUI_KEY_SPACE) {
+        return 0x20;
+    }
+    if (key == GUI_KEY_PAGE_UP) {
+        return 0xFF55;
+    }
+    if (key == GUI_KEY_PAGE_DOWN) {
+        return 0xFF56;
+    }
+    if (key == GUI_KEY_BACKSPACE) {
+        return 0xFF08;
+    }
+    if (key == GUI_KEY_DELETE) {
+        return 0xFFFF;
+    }
+    if (key == GUI_KEY_HOME) {
+        return 0xFF50;
+    }
+    if (key == GUI_KEY_END) {
+        return 0xFF57;
+    }
+    if (key == GUI_KEY_LEFT) {
+        return 0xFF51;
+    }
+    if (key == GUI_KEY_UP) {
+        return 0xFF52;
+    }
+    if (key == GUI_KEY_RIGHT) {
+        return 0xFF53;
+    }
+    if (key == GUI_KEY_DOWN) {
+        return 0xFF54;
+    }
+    if (key >= GUI_KEY_A && key <= GUI_KEY_Z) {
+        return (uint)(key + 32);
+    }
+    if (key >= GUI_KEY_0 && key <= GUI_KEY_9) {
+        return (uint)key;
+    }
+    return 0;
+}

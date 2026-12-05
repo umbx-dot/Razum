@@ -22,21 +22,36 @@ static void emit_signature(TextBuffer *output, const Function *function) {
     text_line(output, ")");
 }
 
+static int frame_local_width(const Symbol *local) {
+    return local->compact_integer && local->register_name == NULL ? type_info(local->type)->size : local->size;
+}
+
+static int frame_local_offset(int offset, int width) {
+    int align = width > 0 && width < SLOT_SIZE ? width : SLOT_SIZE;
+    return (offset + align - 1) & -align;
+}
+
 static int emit_frame(TextBuffer *output, const Function *function, const FunctionContext *context) {
     int offset = SHADOW_SPACE + SLOT_SIZE * context->stack_argument_count;
-    int size = offset + SLOT_SIZE * (context->temp_count + context->saved_count) + 2 * SLOT_SIZE * context->saved_vector_count;
+    int local_end = offset;
     for (int index = 0; index < function->locals.count; index++) {
-        size += LIST_AT(function->locals, Symbol, index)->size;
+        int width = frame_local_width(LIST_AT(function->locals, Symbol, index));
+        local_end = frame_local_offset(local_end, width) + width;
     }
+    int size = frame_local_offset(local_end, SLOT_SIZE) + SLOT_SIZE * (context->temp_count + context->saved_count) +
+               2 * SLOT_SIZE * context->saved_vector_count;
     while (size % 16 != 8) {
         size += SLOT_SIZE;
     }
     text_line(output, ".@frame equ %d", size);
     for (int index = 0; index < function->locals.count; index++) {
         const Symbol *local = LIST_AT(function->locals, Symbol, index);
+        int width = frame_local_width(local);
+        offset = frame_local_offset(offset, width);
         text_line(output, "%s equ %d", local->label, offset);
-        offset += local->size;
+        offset += width;
     }
+    offset = frame_local_offset(offset, SLOT_SIZE);
     for (int index = 0; index < context->temp_count; index++) {
         text_line(output, ".@t%d equ %d", index, offset);
         offset += SLOT_SIZE;
@@ -197,5 +212,10 @@ void emit_function(ProgramContext *program, Function *function, TextBuffer *outp
     }
     emit_stack_reservation(output, size);
     emit_register_setup(output, function, &context);
+    emit_array_parameter_bounds(&context, output);
     text_append_bytes(output, context.body.data, context.body.length);
+    if (context.has_bounds_trap) {
+        text_line(output, ".@bounds_failure:");
+        text_line(output, "    ud2");
+    }
 }

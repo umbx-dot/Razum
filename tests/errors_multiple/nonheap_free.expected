@@ -1,0 +1,7 @@
+nonheap_free.rz:9:10: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:13:10: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:19:10: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:24:10: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:28:10: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:34:14: error: cannot free a pointer to non-heap storage
+nonheap_free.rz:45:10: error: cannot free a pointer to non-heap storage

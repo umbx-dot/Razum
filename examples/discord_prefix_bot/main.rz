@@ -1,0 +1,52 @@
+import discord;
+import prefix_ping;
+import process;
+import stdio;
+import text;
+
+int main() {
+    DiscordBot bot;
+    char token[512];
+    char allowed_user[21];
+    if (!process_getenv("DISCORD_BOT_TOKEN", token) || !process_getenv("DISCORD_ALLOWED_USER", allowed_user) ||
+        !discord_snowflake(allowed_user) || !discord_init(&bot, token)) {
+        print_error("Set DISCORD_BOT_TOKEN and DISCORD_ALLOWED_USER before starting the bot.");
+        return 2;
+    }
+
+    long intents = DISCORD_GUILDS | DISCORD_GUILD_MESSAGES | DISCORD_DIRECT_MESSAGES | DISCORD_MESSAGE_CONTENT;
+    int status = discord_start(&bot, intents, 0, 1);
+    if (status != 0) {
+        printf("Discord connection failed: ");
+        print(status);
+        return 1;
+    }
+
+    DiscordEvent event;
+    while (bot.running) {
+        int next = discord_next(&bot, &event, 15000);
+        if (next < 0) {
+            printf("Discord Gateway error: ");
+            print(next);
+            if (bot.close_code == 4014 && !bot.running) {
+                print_error("Enable Message Content Intent in the Discord Developer Portal.");
+            }
+            continue;
+        }
+        if (next != DISCORD_GATEWAY_MESSAGE) { continue; }
+        if (equals(event.name, "READY")) { print("Discord bot ready"); }
+
+        char channel[21];
+        if (prefix_ping(&event, allowed_user, channel)) {
+            HttpClientResponse response;
+            status = discord_send_message(&bot, &response, channel, "Pong!");
+            http_client_free(&response);
+            if (status < 200 || status >= 300) {
+                printf("Discord reply failed: ");
+                print(status);
+            }
+        }
+    }
+    discord_close(&bot);
+    return 1;
+}

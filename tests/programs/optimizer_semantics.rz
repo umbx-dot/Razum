@@ -1,7 +1,6 @@
 import stdio;
 
 long trace;
-long *remembered;
 int checks;
 
 long record(long value) {
@@ -30,13 +29,17 @@ long recurrence(long n) {
     return 2 * recurrence(n - 3) + recurrence(n - 1);
 }
 
+long read_after_recursion(long *value, long nested) {
+    return *value + nested;
+}
+
 long keep_frame(long n) {
+    if (n == 0) {
+        return 0;
+    }
     long local = n;
     if (n == 2) {
-        remembered = &local;
-    }
-    if (n == 0) {
-        return *remembered;
+        return read_after_recursion(&local, keep_frame(n - 1));
     }
     return keep_frame(n - 1);
 }

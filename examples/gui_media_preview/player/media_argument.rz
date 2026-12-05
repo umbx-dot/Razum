@@ -1,0 +1,43 @@
+import text;
+
+bool media_argument(char command[], string file, string suffix) {
+    long position = length(command);
+    long size = length(file);
+    long rest = length(suffix);
+    if (size == 0 || size > (command.length - position - rest - 3) / 2) {
+        return false;
+    }
+    command[position] = "\"";
+    position++;
+    for (long i = 0; i < size;) {
+        long backslashes = 0;
+        while (i < size && file[i] == "\\") {
+            backslashes++;
+            i++;
+        }
+        bool quote = i < size && file[i] == "\"";
+        bool escape = i == size || quote;
+        long copies = escape ? 2 * backslashes : backslashes;
+        for (long j = 0; j < copies; j++) {
+            command[position] = "\\";
+            position++;
+        }
+        if (quote) {
+            command[position] = "\\";
+            position++;
+        }
+        if (i < size) {
+            command[position] = file[i];
+            position++;
+            i++;
+        }
+    }
+    command[position] = "\"";
+    position++;
+    for (long i = 0; i < rest; i++) {
+        command[position] = suffix[i];
+        position++;
+    }
+    command[position] = "\0";
+    return true;
+}

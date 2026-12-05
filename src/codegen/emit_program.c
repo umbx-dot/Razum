@@ -1,10 +1,14 @@
 #include "codegen/codegen.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "analysis/analysis.h"
+#include "codegen/assembly_macros.h"
+#include "codegen/internal/generated_assembly.h"
 #include "common/diagnostics.h"
 #include "linking/linking.h"
+#include "platform/helper_payload.h"
 
 static void reserve_global_strings(ProgramContext *context, const Program *program) {
     for (int index = 0; index < program->globals.count; index++) {
@@ -16,24 +20,6 @@ static void reserve_global_strings(ProgramContext *context, const Program *progr
                 : string_constant_index(context, "", 0);
         }
     }
-}
-
-static void emit_units(TextBuffer *output, const PointerList *units) {
-    for (int index = 0; index < units->count; index++) {
-        const AsmUnit *unit = LIST_AT(*units, AsmUnit, index);
-        text_line(output, "");
-        text_line(output, "; from %s", unit->origin);
-        text_append(output, unit->text);
-    }
-}
-
-static bool links(const PointerList *units, const char *label) {
-    for (int index = 0; index < units->count; index++) {
-        if (unit_defines(LIST_AT(*units, AsmUnit, index), label)) {
-            return true;
-        }
-    }
-    return false;
 }
 
 static bool main_takes_arguments(const Program *program) {
@@ -57,27 +43,8 @@ static void require_no_externs(const Program *program) {
     }
 }
 
-static char *finish_linux_program(const Program *program, ProgramContext *context, const TextBuffer *functions, const LinkResult *link,
-                                  bool takes_arguments) {
-    if (link->imports.count > 0) {
-        fatal_error("an asm block calls the Windows function %s, which Linux programs cannot call", LIST_AT(link->imports, const char, 0));
-    }
-    TextBuffer output = {0};
-    emit_elf_header(&output);
-    emit_linux_entry_point(&output, links(&link->units, "rz@flush"), takes_arguments, links(&link->units, "rz@environment"));
-    text_append_bytes(&output, functions->data, functions->length);
-    emit_units(&output, &link->units);
-    emit_data_section(&output, context, program);
-    if (links(&link->units, "rz@http_https_image")) {
-        emit_elf_https_backend(&output);
-    }
-    text_line(&output, "");
-    text_line(&output, "    align 8, db 0");
-    text_line(&output, "elf@end:");
-    return output.data;
-}
-
-char *emit_program(const Program *program, const PointerList *units, const char *dll_name, bool has_dll_main, bool object) {
+char *emit_program(const Program *program, const PointerList *units, const char *dll_name, const char *shared_name,
+                   bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs) {
     bool is_dll = dll_name != NULL;
     bool is_linux = program->target == TARGET_LINUX;
     if (is_linux) {
@@ -94,56 +61,105 @@ char *emit_program(const Program *program, const PointerList *units, const char 
             emit_function(&context, function, &functions);
         }
     }
+    TextBuffer expanded = {0};
+    AssemblyResolution resolution = {.inputs = assembly_inputs};
+    if (!context.requires_legacy_inline_assembly && context.has_assembly_preprocessor &&
+        !preprocess_assembly(&functions, &expanded, &resolution)) {
+        context.requires_legacy_inline_assembly = true;
+    }
+    const TextBuffer *native_functions = expanded.data == NULL ? &functions : &expanded;
     reserve_global_strings(&context, program);
     bool takes_arguments = !is_dll && !object && main_takes_arguments(program);
     TextBuffer scanned = {0};
     text_line(&scanned, takes_arguments ? "    call rz@arguments" : "");
-    text_append_bytes(&scanned, functions.data, functions.length);
+    text_append_bytes(&scanned, native_functions->data, native_functions->length);
     PointerList available = {0};
-    static const AsmUnit NO_LOCK = {"<rzc>/one thread", "rz@lock_output:\nrz@unlock_output:\n    ret\n"};
+    static const AsmUnit NO_LOCK = {
+        .origin = "<rzc>/one thread", .text = "rz@lock_output:\nrz@unlock_output:\n    ret\n"
+    };
     if (runs_on_one_thread(program, is_dll || object)) {
         list_push(&available, (void *)&NO_LOCK);
     }
     for (int index = 0; index < units->count; index++) {
         list_push(&available, units->items[index]);
     }
-    LinkResult link = link_units(scanned.data, &available, !is_linux && !object);
-    if (is_linux && !object) {
-        return finish_linux_program(program, &context, &functions, &link, takes_arguments);
+    LinkResult link = link_units(scanned.data, &available, !is_linux && !object, resolve_assembly_unit, &resolution);
+    if (object && link.imports.count > 0) {
+        fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
     }
-    TextBuffer output = {0};
+    if (program->target != host_target()) {
+        const unsigned char *payload;
+        if (assembly_links(&link.units, "rz@archive_image") && archive_payload(program->target, &payload) == 0) {
+            fatal_error("the archive library needs the archive payload for the target operating system");
+        }
+        if (is_linux && assembly_links(&link.units, "rz@http_https_image") && https_payload(&payload) == 0) {
+            fatal_error("Linux HTTPS needs the Linux HTTPS payload, which is not included in this compiler");
+        }
+    }
+    TextBuffer data = {0};
+    if (binary != NULL && !resolution.legacy && (resolution.defines.count != 0 || resolution.aliases.count != 0)) {
+        emit_data_section(&data, &context, program);
+        char *glue = emit_assembly_listing(program, &context, &functions, &link, takes_arguments, &data,
+                                  dll_name, has_dll_main, object, false);
+        resolution.legacy = assembly_macros_overlap(&resolution.defines, glue) ||
+                            (!resolution.aliases_disabled && assembly_macros_overlap(&resolution.aliases, glue));
+        free(glue);
+    }
+    context.requires_legacy_inline_assembly |= resolution.legacy;
+    free(resolution.defines.items);
+    free(resolution.aliases.items);
+    free(resolution.contexts.items);
+#ifdef RAZUM_INTERNAL_ENCODER
+    bool keeps_environment = is_linux && assembly_links(&link.units, "rz@environment");
+    if (binary != NULL && !is_dll && !object && !context.requires_legacy_inline_assembly &&
+        generated_runtime_supported(&link, is_linux, true)) {
+        if (data.data == NULL && (context.strings.count != 0 || context.numbers.count != 0 || program->globals.count != 0)) {
+            emit_data_section(&data, &context, program);
+        }
+        *binary = encode_generated_functions(native_functions, &data, !is_linux, program->is_window_program, takes_arguments,
+                                             assembly_links(&link.units, "rz@flush"), keeps_environment, &link, assembly_inputs);
+        if (binary->data != NULL && !keep_assembly) {
+            free(expanded.data);
+            return NULL;
+        }
+    }
+    if (binary != NULL && is_dll && !context.requires_legacy_inline_assembly &&
+        generated_runtime_supported(&link, false, true)) {
+        TextBuffer entry = {0};
+        emit_dll_entry_point(&entry, assembly_links(&link.units, "rz@flush"), has_dll_main);
+        if (data.data == NULL) {
+            emit_data_section(&data, &context, program);
+        }
+        *binary = encode_generated_dll(program, &entry, native_functions, &data, &link, dll_name, assembly_inputs);
+        if (binary->data != NULL && !keep_assembly) {
+            free(expanded.data);
+            return NULL;
+        }
+    }
+#else
+    (void)binary;
+    (void)shared_name;
+    (void)keep_assembly;
+#endif
+#ifdef RAZUM_INTERNAL_ENCODER
     if (object) {
-        if (link.imports.count > 0) {
-            fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
-        }
-        if (context.elf_object) {
-            if (links(&link.units, "rz@environment") || links(&link.units, "rz@http_https_image")) {
-                fatal_error("this library requires the standalone Linux runtime entry point");
+        if (binary != NULL && !keeps_environment && !context.requires_legacy_inline_assembly &&
+            generated_runtime_supported(&link, is_linux, false)) {
+            TextBuffer wrappers = {0};
+            if (is_linux) {
+                emit_elf_object_wrappers(&wrappers, program, false);
             }
-            emit_elf_object_header(&output, program);
-        } else {
-            emit_coff_header(&output, program);
+            if (data.data == NULL) {
+                emit_data_section(&data, &context, program);
+            }
+            *binary = encode_generated_object(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
+            if (binary->data != NULL && !keep_assembly) {
+                free(expanded.data);
+                return NULL;
+            }
         }
-        text_append_bytes(&output, functions.data, functions.length);
-        emit_units(&output, &link.units);
-        text_line(&output, "section .data align=8");
-        emit_data_section(&output, &context, program);
-        return output.data;
     }
-    emit_pe_header(&output, is_dll, program->is_window_program);
-    if (is_dll) {
-        emit_dll_entry_point(&output, links(&link.units, "rz@flush"), has_dll_main);
-    } else {
-        emit_entry_point(&output, links(&link.units, "rz@flush"), takes_arguments);
-    }
-    text_append_bytes(&output, functions.data, functions.length);
-    emit_units(&output, &link.units);
-    emit_data_section(&output, &context, program);
-    emit_import_section(&output, &link.imports);
-    emit_export_section(&output, program, dll_name);
-    emit_relocations(&output, &context, is_dll);
-    text_line(&output, "");
-    text_line(&output, "    align 4, db 0");
-    text_line(&output, "pe@image_end:");
-    return output.data;
+#endif
+    free(expanded.data);
+    return emit_assembly_listing(program, &context, &functions, &link, takes_arguments, &data, dll_name, has_dll_main, object, true);
 }

@@ -16,6 +16,7 @@ void declare_globals(Program *program) {
     for (int index = 0; index < program->globals.count; index++) {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
         variable->symbol = arena_alloc(sizeof *variable->symbol);
+        variable->symbol->name = variable->name;
         variable->symbol->kind = SYMBOL_GLOBAL;
         variable->symbol->type = variable->type;
         variable->symbol->shape = variable->shape;

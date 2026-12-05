@@ -1,0 +1,406 @@
+import bridge.instruction;
+import bridge.layout;
+import bridge.prepare_payload;
+import bridge.resolve_payload;
+import bridge.start_object_section;
+import x64.branch;
+import x64.call_rip;
+import x64.cmp_imm8;
+import x64.conditional;
+import x64.jump_to;
+import x64.rip_memory;
+import x64.memory_reg;
+import x64.stack_reg;
+import x64.imul_reg;
+import x64.call_reg;
+import x64.mov_imm;
+import x64.reg_reg;
+import x64.resolve_branch;
+import x64.ret;
+import x64.syscall;
+import x64.adjust_rsp;
+import x64.scalar;
+import x64.bmi_shift;
+
+int x64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], EncoderLayout *layout) {
+    int readiness = x64_prepare_payload(instructions, labels, layout, image.length);
+    if (readiness < 0) {
+        return -1;
+    }
+    bool wide_alignment = readiness != 0;
+    int offset = layout.code_offset;
+    int at = offset;
+    int section = 0;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        X64Register reg = (X64Register)instruction.first;
+        X64Register source = (X64Register)instruction.second;
+        int label = instruction.first;
+        if (layout.readonly_offset != 0 && instruction.operation != (int)EncoderOperation.CODE_LITERAL &&
+            instruction.operation != (int)EncoderOperation.READONLY_LABEL &&
+            instruction.operation != (int)EncoderOperation.READONLY_ALIGN) {
+            return -1;
+        }
+        switch ((EncoderOperation)instruction.operation) {
+            case EncoderOperation.LABEL:
+                labels[label] = at + 1;
+                break;
+            case EncoderOperation.DATA_LABEL, EncoderOperation.DATA_POINTER, EncoderOperation.BSS_LABEL,
+                 EncoderOperation.BSS_SIZE, EncoderOperation.DATA_ALIGNMENT:
+                break;
+            case EncoderOperation.READONLY_START: {
+                if ((!layout.relocatable && !layout.compact_readonly && !layout.page_aligned_readonly) || at <= offset) {
+                    return -1;
+                }
+                if (section != 0) {
+                    layout.named_sections[section - 1].size = at - layout.named_sections[section - 1].offset;
+                    section = 0;
+                }
+                layout.code_end = at;
+                int align = layout.page_aligned_readonly ? layout.file_alignment :
+                            layout.readonly_alignment > 8 ? layout.readonly_alignment : 8;
+                if (align <= 0 || at > image.length - align + 1) {
+                    return -1;
+                }
+                layout.readonly_offset = (at + align - 1) & -align;
+                long end = (long)layout.code_rva + at - layout.code_offset;
+                long base = (end + layout.page_alignment - 1) & -(long)layout.page_alignment;
+                long address = layout.relocatable ? (long)layout.code_rva + layout.readonly_offset - layout.code_offset :
+                               base + (layout.compact_readonly ? layout.readonly_offset & (layout.page_alignment - 1) : 0);
+                if (address > 2147483646) {
+                    return -1;
+                }
+                layout.readonly_rva = (int)address;
+                for (; at < layout.readonly_offset; at++) {
+                    image[at] = 0;
+                }
+                break;
+            }
+            case EncoderOperation.READONLY_ALIGN: {
+                if (layout.readonly_offset == 0) {
+                    return -1;
+                }
+                int padding = -(at - layout.readonly_offset) & (instruction.first - 1);
+                if (at > image.length - padding) {
+                    return -1;
+                }
+                for (int end = at + padding; at < end; at++) {
+                    image[at] = 0;
+                }
+                break;
+            }
+            case EncoderOperation.READONLY_LABEL:
+                if (layout.readonly_offset == 0) {
+                    return -1;
+                }
+                labels[label] = at + 1;
+                break;
+            case EncoderOperation.MOV_IMM:
+                at = x64_mov_imm(image, at, reg, instruction.second);
+                break;
+            case EncoderOperation.CODE_LITERAL: {
+                int width = instruction.first;
+                if ((width != 1 && width != 2 && width != 4 && width != 8) || at > image.length - width) {
+                    return -1;
+                }
+                encoder_write_le(image, at, ((ulong)instruction.extra << 32) | instruction.second, width);
+                at += width;
+                break;
+            }
+            case EncoderOperation.CODE_ALIGN: {
+                if (instruction.extra == ENCODER_SECTION_ALIGNMENT) {
+                    break;
+                }
+                int alignment = instruction.first;
+                if (section == 0 && layout.code_alignment < alignment) {
+                    layout.code_alignment = alignment;
+                }
+                int mask = alignment - 1;
+                int within = section == 0 ? ((at - layout.code_offset) & mask) + (layout.code_rva & mask) :
+                             at - layout.named_sections[section - 1].offset;
+                int padding = -within & mask;
+                if (at > image.length - padding) {
+                    return -1;
+                }
+                for (int end = at + padding; at < end; at++) {
+                    image[at] = 0;
+                }
+                break;
+            }
+            case EncoderOperation.MOV_LITERAL:
+                at = x64_mov_imm(image, at, reg, ((ulong)instruction.extra << 32) | instruction.second);
+                break;
+            case EncoderOperation.VZEROUPPER:
+                if (at > image.length - 3) {
+                    return -1;
+                }
+                encoder_write_le(image, at, 0x77f8c5, 3);
+                at += 3;
+                break;
+            case EncoderOperation.SCALAR, EncoderOperation.AVX_SCALAR, EncoderOperation.LOCKED_SCALAR, EncoderOperation.SSE_MAPPED: {
+                bool vex = instruction.operation == (int)EncoderOperation.AVX_SCALAR;
+                int vex_fields = vex ? (int)(instruction.extra & 127) : -1;
+                bool legacy_mapped = instruction.operation == (int)EncoderOperation.SSE_MAPPED;
+                int legacy_encoding = legacy_mapped ? (int)(instruction.extra >> 8) : 1;
+                uint literal = vex ? instruction.extra >> 8 : legacy_mapped ? instruction.extra & 255 : instruction.extra;
+                bool locked = instruction.operation == (int)EncoderOperation.LOCKED_SCALAR;
+                int address = instruction.symbol < 0 ? -instruction.symbol : 0;
+                at = x64_scalar(image, at, (uint)instruction.first, (int)instruction.second, literal,
+                                vex_fields, locked, legacy_encoding, address & (ENCODER_SCALAR_ADDRESS32 - 1),
+                                (address & ENCODER_SCALAR_ADDRESS32) != 0);
+                if (at >= 0 && instruction.symbol > 0) {
+                    int immediate = (int)(((uint)instruction.first >> 19) & 7);
+                    instructions[index].fixup = at - immediate - 3;
+                }
+                break;
+            }
+            case EncoderOperation.BMI_SHIFT:
+                at = x64_bmi_shift(image, at, (uint)instruction.first, instruction.second);
+                break;
+            case EncoderOperation.CDQ, EncoderOperation.CQO: {
+                bool wide = instruction.operation == (int)EncoderOperation.CQO;
+                if (at > image.length - 1 - (int)wide) {
+                    return -1;
+                }
+                if (wide) {
+                    image[at] = 0x48;
+                    at++;
+                }
+                image[at] = 0x99;
+                at++;
+                break;
+            }
+            case EncoderOperation.MOV_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.MOV, false, reg, source);
+                break;
+            case EncoderOperation.ZERO_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.XOR, false, reg, reg);
+                break;
+            case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.JUMP_IF, EncoderOperation.COUNTER_BRANCH: {
+                if (label < 0 || label >= labels.length || labels[label] == 0) {
+                    return -1;
+                }
+                int target = labels[label];
+                if (target < 0 && instructions[-target - 1].operation != (int)EncoderOperation.LABEL) {
+                    return -1;
+                }
+                if (layout.named_count != 0 && layout.label_sections[label] != section) {
+                    if (instruction.operation == (int)EncoderOperation.COUNTER_BRANCH || instruction.extra == ENCODER_BRANCH_SHORT) {
+                        return -1;
+                    }
+                    at = instruction.operation == (int)EncoderOperation.JUMP_IF ?
+                         x64_conditional(image, at, (X64Condition)instruction.second, -1) :
+                         x64_branch(image, at, instruction.operation == (int)EncoderOperation.CALL ? X64Branch.CALL : X64Branch.JMP);
+                    instructions[index].operation = (int)EncoderOperation.OBJECT_SECTION_BRANCH;
+                    instructions[index].fixup = at - 3;
+                    break;
+                }
+                if (instruction.operation == (int)EncoderOperation.COUNTER_BRANCH) {
+                    instructions[index].fixup = at + 1;
+                    at = x64_counter_branch(image, at, instruction.second, instruction.extra != 0);
+                    break;
+                }
+                if (instruction.extra != 0) {
+                    bool short_branch = instruction.extra == ENCODER_BRANCH_SHORT;
+                    bool call = instruction.operation == (int)EncoderOperation.CALL;
+                    if ((short_branch && call) || (!short_branch && instruction.extra != ENCODER_BRANCH_NEAR)) {
+                        return -1;
+                    }
+                    int next;
+                    if (instruction.operation == (int)EncoderOperation.JUMP_IF) {
+                        next = x64_conditional(image, at, (X64Condition)instruction.second, short_branch ? at + 2 : -1);
+                    } else if (short_branch) {
+                        next = x64_jump_to(image, at, (long)at + 2);
+                    } else {
+                        next = x64_branch(image, at, call ? X64Branch.CALL : X64Branch.JMP);
+                    }
+                    instructions[index].fixup = at + 1;
+                    at = next;
+                    break;
+                }
+                int forward = target < 0 ? -target - index - 2 : -1;
+                if (instruction.operation == (int)EncoderOperation.JUMP && forward == 0) {
+                    break;
+                }
+                if (at > image.length - 2) {
+                    return -1;
+                }
+                bool forward_short = forward >= 0 && forward <= 127 / 15;
+                if (forward_short && (wide_alignment || forward > 127 / 31) && instruction.operation != (int)EncoderOperation.CALL) {
+                    int maximum = forward * 15;
+                    for (int step = 1; step <= forward && maximum <= 127; step++) {
+                        EncoderInstruction following = instructions[index + step];
+                        if (following.operation == (int)EncoderOperation.CODE_ALIGN && following.first > 16) {
+                            maximum += following.first - 16;
+                        }
+                    }
+                    forward_short = maximum <= 127;
+                }
+                int next;
+                if (instruction.operation == (int)EncoderOperation.CALL) {
+                    next = x64_branch(image, at, X64Branch.CALL);
+                } else if (instruction.operation == (int)EncoderOperation.JUMP_IF) {
+                    int destination = forward_short ? at + 2 : target - 1;
+                    next = x64_conditional(image, at, (X64Condition)instruction.second, destination);
+                } else if (target > 0 || forward_short) {
+                    next = x64_jump_to(image, at, forward_short ? (long)at + 2 : (long)target - 1);
+                } else {
+                    next = x64_branch(image, at, X64Branch.JMP);
+                }
+                if (target < 0 || instruction.operation == (int)EncoderOperation.CALL) {
+                    instructions[index].fixup = at + 1;
+                }
+                at = next;
+                break;
+            }
+            case EncoderOperation.OBJECT_SECTION_START:
+                if (instruction.first != section + 1 || instruction.first > layout.named_count ||
+                    layout.named_sections[section].first_instruction != index) {
+                    return -1;
+                }
+                if (section == 0) {
+                    layout.text_end = at;
+                } else {
+                    layout.named_sections[section - 1].size = at - layout.named_sections[section - 1].offset;
+                }
+                section = instruction.first;
+                at = start_object_section(image, at, layout, section);
+                break;
+            case EncoderOperation.EXTERNAL_BRANCH: {
+                if (!layout.relocatable || instruction.extra > 1 || (instruction.extra != 0 && !layout.elf_object)) {
+                    return -1;
+                }
+                uint opcode = instruction.second;
+                if (opcode >= 0x80 && opcode <= 0x8f) {
+                    at = x64_conditional(image, at, (X64Condition)(opcode - 0x80), -1);
+                } else {
+                    at = x64_branch(image, at, (X64Branch)opcode);
+                }
+                instructions[index].fixup = at - 3;
+                break;
+            }
+            case EncoderOperation.RET:
+                at = x64_ret(image, at);
+                break;
+            case EncoderOperation.NOP, EncoderOperation.CLC, EncoderOperation.STC:
+                if (at >= image.length) {
+                    return -1;
+                }
+                int opcode = instruction.operation == (int)EncoderOperation.NOP ? 0x90 :
+                             instruction.operation == (int)EncoderOperation.CLC ? 0xf8 : 0xf9;
+                image[at] = (byte)opcode;
+                at++;
+                break;
+            case EncoderOperation.SYSCALL:
+                at = x64_syscall(image, at);
+                break;
+            case EncoderOperation.CPUID:
+                if (at > image.length - 2) {
+                    return -1;
+                }
+                encoder_write_le(image, at, 0xa20f, 2);
+                at += 2;
+                break;
+            case EncoderOperation.TRAP, EncoderOperation.PAUSE, EncoderOperation.REP_STOSB,
+                 EncoderOperation.REP_MOVSB, EncoderOperation.REP_MOVSD, EncoderOperation.REP_STOSD, EncoderOperation.RDTSC: {
+                bool trap = instruction.operation == (int)EncoderOperation.TRAP;
+                bool pause = instruction.operation == (int)EncoderOperation.PAUSE;
+                bool rdtsc = instruction.operation == (int)EncoderOperation.RDTSC;
+                if (at > image.length - 2) {
+                    return -1;
+                }
+                image[at] = (byte)(trap || rdtsc ? 0x0f : 0xf3);
+                bool copy = instruction.operation == (int)EncoderOperation.REP_MOVSB ||
+                            instruction.operation == (int)EncoderOperation.REP_MOVSD;
+                bool dword = instruction.operation == (int)EncoderOperation.REP_MOVSD ||
+                             instruction.operation == (int)EncoderOperation.REP_STOSD;
+                int opcode = trap ? 0x0b : rdtsc ? 0x31 : pause ? 0x90 : (copy ? 0xa4 : 0xaa) + (int)dword;
+                image[at + 1] = (byte)opcode;
+                at += 2;
+                break;
+            }
+            case EncoderOperation.DATA_ADDRESS: {
+                if (instruction.second >= (uint)data.length) {
+                    return -1;
+                }
+                int next = x64_rip_memory(image, at, false, reg, at);
+                if (next < 0) {
+                    return -1;
+                }
+                instructions[index].fixup = at + 1;
+                at = next;
+                break;
+            }
+            case EncoderOperation.TEST_REG64, EncoderOperation.TEST_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.TEST, instruction.operation == (int)EncoderOperation.TEST_REG64, reg, reg);
+                break;
+            case EncoderOperation.ADD_REG64, EncoderOperation.ADD_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.ADD, instruction.operation == (int)EncoderOperation.ADD_REG64, reg, source);
+                break;
+            case EncoderOperation.SUB_REG64, EncoderOperation.SUB_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.SUB, instruction.operation == (int)EncoderOperation.SUB_REG64, reg, source);
+                break;
+            case EncoderOperation.CMP_IMM8:
+                at = x64_cmp_imm8(image, at, reg, (int)instruction.second);
+                break;
+            case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+                at = x64_adjust_rsp(image, at, instruction.operation == (int)EncoderOperation.SUB_RSP, instruction.second);
+                break;
+            case EncoderOperation.CALL_RIP:
+                at = x64_call_rip(image, at, instruction.first);
+                break;
+            case EncoderOperation.CALL_IMPORT:
+                instructions[index].fixup = at + 3;
+                at = x64_call_rip(image, at, at + 6);
+                break;
+            case EncoderOperation.MOV_REG64:
+                at = x64_reg_reg(image, at, X64RegOp.MOV, true, reg, source);
+                break;
+            case EncoderOperation.PUSH, EncoderOperation.POP:
+                at = x64_stack_reg(image, at, instruction.operation == (int)EncoderOperation.POP, reg);
+                break;
+            case EncoderOperation.STORE_STACK64, EncoderOperation.STORE_STACK32:
+                at = x64_memory_reg(image, at, X64MemoryOp.STORE, instruction.operation == (int)EncoderOperation.STORE_STACK64,
+                                    reg, X64Register.RSP, (int)instruction.second);
+                break;
+            case EncoderOperation.LOAD_STACK32:
+                at = x64_memory_reg(image, at, X64MemoryOp.LOAD, false, reg, X64Register.RSP, (int)instruction.second);
+                break;
+            case EncoderOperation.ADDRESS_STACK:
+                at = x64_memory_reg(image, at, X64MemoryOp.ADDRESS, true, reg, X64Register.RSP, (int)instruction.second);
+                break;
+            case EncoderOperation.LOAD_IMPORT:
+                instructions[index].fixup = at + 4;
+                at = x64_rip_memory(image, at, true, source, at + 7);
+                break;
+            case EncoderOperation.LOAD_RIP:
+                at = x64_rip_memory(image, at, true, reg, (int)instruction.second);
+                break;
+            case EncoderOperation.CALL_REG:
+                at = x64_call_reg(image, at, reg);
+                break;
+            case EncoderOperation.MUL_REG64, EncoderOperation.MUL_REG32:
+                at = x64_imul_reg(image, at, instruction.operation == (int)EncoderOperation.MUL_REG64, reg, source);
+                break;
+            case EncoderOperation.CMP_REG64, EncoderOperation.CMP_REG32:
+                at = x64_reg_reg(image, at, X64RegOp.CMP, instruction.operation == (int)EncoderOperation.CMP_REG64, reg, source);
+                break;
+            default:
+                return -1;
+        }
+        if (at < 0) {
+            return -1;
+        }
+    }
+    if (section != 0) {
+        layout.named_sections[section - 1].size = at - layout.named_sections[section - 1].offset;
+    }
+    if (layout.align_literals && layout.readonly_offset == 0 && (at & 1) != 0) {
+        if (at >= image.length) {
+            return -1;
+        }
+        image[at] = 0;
+        at++;
+    }
+    return x64_resolve_payload(image, instructions, data, labels, layout, at);
+}

@@ -1,0 +1,42 @@
+import gui;
+
+struct AckPanel {
+    int desired_width;
+    int desired_height;
+    int offset_x;
+    int offset_y;
+    bool open;
+    int x;
+    int y;
+    double reveal;
+    bool placed;
+    int width;
+    int height;
+}
+
+AckPanel ack_panels[5] = {
+    {540, 740, 0, -100, true, 0, 0, 0, false},
+    {340, 330, -300, -250, false, 0, 0, 0, false},
+    {340, 520, 300, -200, false, 0, 0, 0, false},
+    {680, 560, -620, 0, false, 0, 0, 0, false},
+    {340, 520, 370, 72, false, 0, 0, 0, false}
+};
+
+uint ack_colors[8] = {0xFF706080, 0xFF16161A, 0xFF202025, 0xFF101014, 0xFF1C1C22, 0xFF3C3C3C, 0xFFEBEBEE, 0xFF96969E};
+const uint ACK_BLACK = 0xFF000000;
+int ack_tab;
+double ack_clock;
+int ack_drag = -1;
+int ack_origin_x;
+int ack_origin_y;
+int ack_top_panel;
+GuiInputRect ack_areas[6];
+int ack_area_count;
+bool ack_options[128];
+uint ack_icons[5][400];
+uint ack_icon_tints[5];
+char ack_profile[64] = "Night practice";
+char ack_query[96];
+char ack_flag[96];
+char ack_flag_value[64];
+char ack_coordinates[3][32] = {"0.000", "0.000", "0.000"};

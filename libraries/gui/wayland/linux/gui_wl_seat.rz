@@ -7,6 +7,12 @@ void gui_wl_seat(uint capabilities) {
         uint pointer[3] = {0, 0, gui_desktop.wl_pointer};
         gui_wl_request(gui_desktop.wl_seat, 0, pointer);
     }
+    if ((capabilities & 2) != 0 && gui_desktop.wl_data_manager != 0 && gui_desktop.wl_data_device == 0) {
+        gui_desktop.wl_data_device = gui_desktop.wl_next;
+        gui_desktop.wl_next++;
+        uint device[4] = {0, 0, gui_desktop.wl_data_device, gui_desktop.wl_seat};
+        gui_wl_request(gui_desktop.wl_data_manager, 1, device);
+    }
     if ((capabilities & 2) != 0 && gui_desktop.wl_keyboard == 0) {
         gui_desktop.wl_keyboard = gui_desktop.wl_next;
         gui_desktop.wl_next++;

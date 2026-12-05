@@ -1,0 +1,36 @@
+import bytes.write_le;
+import x64.branch;
+
+bool x64_resolve_branch(byte code[], int at, long target) {
+    if (at < 0 || at > code.length - 2) {
+        return false;
+    }
+    int opcode = (int)code[at];
+    if (opcode == 0x67) {
+        at++;
+        if (at > code.length - 2 || code[at] < 0xe0 || code[at] > 0xe3) {
+            return false;
+        }
+        opcode = (int)code[at];
+    }
+    if (opcode == 0xeb || (opcode & 0xf0) == 0x70 || (opcode >= 0xe0 && opcode <= 0xe3)) {
+        long next = (long)at + 2;
+        if (target < next - 128 || target > next + 127) {
+            return false;
+        }
+        code[at + 1] = (byte)(target - next);
+        return true;
+    }
+    int size = 5;
+    if (opcode == 0x0f && (code[at + 1] & 0xf0) == 0x80) {
+        size = 6;
+    } else if (opcode != (int)X64Branch.CALL && opcode != (int)X64Branch.JMP) {
+        return false;
+    }
+    long next = (long)at + size;
+    if (at > code.length - size || target < next - 2147483648 || target > next + 2147483647) {
+        return false;
+    }
+    encoder_write_le(code, at + size - 4, (uint)(target - next), 4);
+    return true;
+}

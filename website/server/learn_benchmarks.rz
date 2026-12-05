@@ -15,7 +15,8 @@ void learn_benchmarks(HttpRequest *request, HttpResponse *response) {
     bool found = false;
     while (read_line(source, line)) {
         if (starts_with(line, "## ")) {
-            selected = equals(line, "## Library performance") || equals(line, "## Masked double loops") ||
+            selected = equals(line, "## Project build performance") || equals(line, "## Library performance") ||
+                       equals(line, "## Arch Linux compiler benchmarks") || equals(line, "## Compiler build baseline on Arch Linux") || equals(line, "## Masked double loops") ||
                        equals(line, "## Inlining and loop invariants") || equals(line, "## Loop optimization") ||
                        equals(line, "## Compiler optimization on Zen 3") || equals(line, "## Current compiler benchmarks");
         } else if (equals(line, "### Quick source review")) {

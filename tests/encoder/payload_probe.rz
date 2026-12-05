@@ -1,0 +1,81 @@
+import bridge.encode_payload;
+import filesystem;
+import x64.conditional;
+
+bool check_alignment_branch(bool conditional) {
+    EncoderInstruction instructions[10];
+    instructions[0].operation = conditional ? (int)EncoderOperation.JUMP_IF : (int)EncoderOperation.JUMP;
+    instructions[0].second = (uint)X64Condition.LESS_EQUAL;
+    for (int index = 1; index < 9; index += 2) {
+        instructions[index].operation = (int)EncoderOperation.CODE_ALIGN;
+        instructions[index].first = 32;
+        instructions[index + 1].operation = (int)EncoderOperation.RET;
+    }
+    instructions[8].operation = (int)EncoderOperation.CODE_LITERAL;
+    instructions[8].first = 8;
+    instructions[9].operation = (int)EncoderOperation.LABEL;
+
+    EncoderLayout layout;
+    layout.code_offset = 1;
+    layout.code_rva = 1;
+    int labels[1];
+    byte image[160];
+    byte data[1];
+    int size = x64_encode_payload(image, instructions, data, labels, &layout);
+    if (size != 137 || labels[0] != 137) {
+        return false;
+    }
+    if (conditional) {
+        return image[1] == 0x0f && image[2] == 0x8e && image[3] == 129 &&
+               image[4] == 0 && image[5] == 0 && image[6] == 0;
+    }
+    return image[1] == 0xe9 && image[2] == 130 && image[3] == 0 && image[4] == 0 && image[5] == 0;
+}
+
+int main(string args[]) {
+    if (args.length != 2 || !check_alignment_branch(false) || !check_alignment_branch(true)) {
+        return 1;
+    }
+    EncoderInstruction instructions[6];
+    instructions[0].operation = (int)EncoderOperation.LABEL;
+    instructions[1].operation = (int)EncoderOperation.DATA_ADDRESS;
+    instructions[1].first = (int)X64Register.R9;
+    instructions[2].operation = (int)EncoderOperation.JUMP_IF;
+    instructions[2].first = 1;
+    instructions[2].second = (uint)X64Condition.LESS_EQUAL;
+    instructions[3].operation = (int)EncoderOperation.CALL;
+    instructions[4].operation = (int)EncoderOperation.LABEL;
+    instructions[4].first = 1;
+    instructions[5].operation = (int)EncoderOperation.RET;
+
+    EncoderInstruction moved_instructions[6];
+    moved_instructions = instructions;
+    int labels[2];
+    int moved_labels[2];
+    byte literals[] = {42};
+    byte image[64];
+    byte moved_image[64];
+    moved_image[18] = 0x5d;
+
+    EncoderLayout first;
+    EncoderLayout moved;
+    moved.code_offset = 19;
+    int size = x64_encode_payload(image, instructions, literals, labels, &first);
+    int moved_end = x64_encode_payload(moved_image, moved_instructions, literals, moved_labels, &moved);
+    if (size < 0 || moved_end != size + 19 || moved_image[18] != 0x5d) {
+        return 2;
+    }
+    for (int index = 0; index < size; index++) {
+        if (image[index] != moved_image[19 + index]) {
+            return 3;
+        }
+    }
+    File out;
+    if (!open(out, args[1], "w")) {
+        return 4;
+    }
+    write_bytes(out, image, size);
+    bool written = flush(out);
+    close(out);
+    return written ? 0 : 5;
+}

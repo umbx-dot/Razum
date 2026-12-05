@@ -19,6 +19,11 @@ void emit_simple_statement(FunctionContext *context, Statement *statement) {
             emit_assignment(context, statement);
             return;
         case STATEMENT_RETURN:
+            if (statement->owner_drops != NULL) {
+                emit_owner_return(context, statement);
+                emit_epilogue(context);
+                return;
+            }
             if (context->tail_label != NULL && emit_tail_return(context, statement->return_value)) {
                 return;
             }
@@ -31,13 +36,19 @@ void emit_simple_statement(FunctionContext *context, Statement *statement) {
             emit_epilogue(context);
             return;
         case STATEMENT_BREAK:
+            emit_owner_drops(context, statement->owner_drops);
             emit(context, "jmp %s", LIST_AT(context->loops, LoopLabels, context->loops.count - 1)->break_label);
             return;
         case STATEMENT_CONTINUE:
+            emit_owner_drops(context, statement->owner_drops);
             emit(context, "jmp %s", LIST_AT(context->loops, LoopLabels, context->loops.count - 1)->continue_label);
             return;
         case STATEMENT_CALL:
             emit_call(context, statement->call);
+            if (pointer_mode(statement->call->shape) == POINTER_OWNED) {
+                emit(context, "mov rcx, rax");
+                emit(context, "call rz@release");
+            }
             return;
         case STATEMENT_ASM:
             emit_asm_block(context, statement->asm_text);
@@ -54,6 +65,7 @@ void emit_statement(FunctionContext *context, Statement *statement) {
             for (int index = 0; index < statement->block.count; index++) {
                 emit_statement(context, LIST_AT(statement->block, Statement, index));
             }
+            emit_owner_drops(context, statement->owner_drops);
             return;
         case STATEMENT_IF:
         case STATEMENT_WHILE:
@@ -62,10 +74,14 @@ void emit_statement(FunctionContext *context, Statement *statement) {
         case STATEMENT_SWITCH:
             emit_source_comment(context, statement->line);
             emit_control(context, statement);
+            emit_owner_drops(context, statement->owner_drops);
             return;
         default:
             emit_source_comment(context, statement->line);
             emit_simple_statement(context, statement);
+            if (statement->kind == STATEMENT_DECLARATION) {
+                emit_owner_drops(context, statement->owner_drops);
+            }
             return;
     }
 }

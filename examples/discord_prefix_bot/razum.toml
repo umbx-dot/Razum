@@ -1,0 +1,13 @@
+manifest_version = 1
+
+[project]
+name = "discord-prefix-bot"
+
+[[target]]
+name = "bot"
+kind = "exe"
+source = "main.rz"
+
+[dependencies.discord]
+git = "https://github.com/umbx-dot/razum-discord"
+tag = "v0.1.0"

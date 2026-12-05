@@ -1,8 +1,10 @@
-void write_double(double value) {
-    asm {
-        call rz@lock_output
-        movsd xmm0, qword [rsp + .value]
-        call rz@write_double
-        call rz@unlock_output
+checked void write_double(double value) {
+    unsafe {
+        asm {
+            call rz@lock_output
+            movsd xmm0, qword [rsp + .value]
+            call rz@write_double
+            call rz@unlock_output
+        }
     }
 }

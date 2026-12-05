@@ -1,0 +1,10 @@
+owned_values.rz:13:13: error: owned value 'number' was moved on a reachable path
+owned_values.rz:21:13: error: owned value 'number' was moved on a reachable path
+owned_values.rz:27:17: error: owned value 'number' was moved on a reachable path
+owned_values.rz:34:6: error: cannot write through shared borrow 'shared'
+owned_values.rz:40:12: error: cannot access 'number' while a conflicting borrow is active
+owned_values.rz:46:20: error: cannot access 'number' while a conflicting borrow is active
+owned_values.rz:51:21: error: cannot access 'number' while a conflicting borrow is active
+owned_values.rz:55:5: error: declaring raw storage requires an unsafe block
+owned_values.rz:64:12: error: calling a function without a checked interface requires an unsafe block
+owned_values.rz:69:6: error: owned value 'number' was moved on a reachable path

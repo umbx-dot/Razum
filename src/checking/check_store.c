@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "checking/reference_lifetime.h"
 
 #include <inttypes.h>
 
@@ -29,9 +30,20 @@ void check_store(Checker *checker, const Shape *target, Expression *value, const
     check_expression(checker, value);
     store_text_as_char(target, value);
     if (can_store_shape(target, value)) {
+        if (target->kind == TYPE_POINTER && value->type == TYPE_ARRAY) {
+            ReferencePlace place = reference_place(value);
+            if (place.symbol != NULL && place.symbol->is_readonly) {
+                compile_error(value->line, value->column, "cannot take a mutable pointer to localconst '%s'", place.symbol->name);
+            }
+            expose_reference_place(value);
+        }
         return;
     }
     ValueType kind = target->kind;
+    if (pointer_mode(target) != POINTER_RAW || pointer_mode(value->shape) != POINTER_RAW) {
+        compile_error(value->line, value->column, "cannot store %s in %s '%s'",
+                      describe_value(value), describe_shape(target), name);
+    }
     bool is_plain_number = value->kind == EXPRESSION_INT && value->int_literal.literal_type == TYPE_UNKNOWN;
     if (is_plain_number && is_integer(kind) && kind != TYPE_CHAR && target->enumeration == NULL) {
         report_literal_range(value, kind);

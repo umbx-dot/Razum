@@ -35,6 +35,31 @@ report "--run passes on a program's own exit code 127" $(( $? == 127 ? 0 : 1 ))
 "$rzc" --help > /dev/null
 report "--help succeeds" $?
 
+inferred_symbols="$("$rzc" "$root/tests/programs/inferred_locals.rz" --symbols | awk -F '\t' '$1 == "local" { print $3 }')"
+printf '%s\n' "$inferred_symbols" | grep -Fxq 'byte tiny' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'sbyte signed_tiny' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'short exit_value' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'short stepped' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'short scoped' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'int big_counter' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'int billion_loop' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'long aliased' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'long unknown' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'long widened' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'char letter' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'string changes_length' &&
+    printf '%s\n' "$inferred_symbols" | grep -Fxq 'localconst int held'
+report "inferred locals use widths that cover their assignments and loop bounds" $?
+
+if "$rzc" "$root/tests/programs/inferred_locals.rz" -o "packed_locals$exe" --asm; then
+    awk '$1 == ".tiny" && $2 == "equ" { tiny = $3; first = 1 }
+         $1 == ".signed_tiny" && $2 == "equ" { signed_tiny = $3; second = 1 }
+         END { exit !(first && second && signed_tiny - tiny == 1) }' packed_locals.asm
+    report "adjacent inferred byte locals occupy consecutive stack bytes" $?
+else
+    report "adjacent inferred byte locals occupy consecutive stack bytes" 1
+fi
+
 cp sample.rz source.original
 if "$rzc" sample.rz -o ./sample.rz > /dev/null 2>&1; then
     report "an output cannot alias its source" 1

@@ -1,0 +1,31 @@
+struct Pair {
+    int first;
+    int second;
+}
+
+int counter = 11;
+int numbers[5] = {3, 5, 7, 9, 11};
+int zeroed[1200];
+Pair pair = {4, 6};
+string message = "A;`Z\t🌐\0ignored";
+double factor = 1.25;
+fn(int) -> int operation = plus;
+
+int plus(int value) {
+    return value + 2;
+}
+
+double scaled(double value) {
+    return value * factor + 2.25;
+}
+
+int main() {
+    counter += 4;
+    numbers[2] += counter;
+    pair.first = 41;
+    zeroed[1199] = counter;
+    if (zeroed[0] != 0 || zeroed[1199] != counter || pair.first != 41 || pair.second != 6) return 3;
+    if (scaled(3.0) != 6.0) return 1;
+    if (message[1] != ";") return 2;
+    return operation(numbers[2]) + counter;
+}

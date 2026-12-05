@@ -1,0 +1,12 @@
+import bytes.write_le;
+
+void elf64_shared_segment(byte image[], int at, uint kind, uint flags, int offset, int address, int file_size, int memory_size, int alignment) {
+    encoder_write_le(image, at, kind, 4);
+    encoder_write_le(image, at + 4, flags, 4);
+    encoder_write_le(image, at + 8, (uint)offset, 8);
+    encoder_write_le(image, at + 16, (uint)address, 8);
+    encoder_write_le(image, at + 24, (uint)address, 8);
+    encoder_write_le(image, at + 32, (uint)file_size, 8);
+    encoder_write_le(image, at + 40, (uint)memory_size, 8);
+    encoder_write_le(image, at + 48, (uint)alignment, 8);
+}

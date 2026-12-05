@@ -19,6 +19,29 @@ static const Symbol *indexed_base(const Expression *value, const Symbol *index) 
            ? base : NULL;
 }
 
+static bool record_array_bound(VectorLoop *loop, const Symbol *base) {
+    if (base->type != TYPE_ARRAY) {
+        return true;
+    }
+    int count = base->shape->count;
+    if (count >= 0) {
+        if (loop->fixed_array_limit < 0 || count < loop->fixed_array_limit) {
+            loop->fixed_array_limit = count;
+        }
+        return true;
+    }
+    for (int index = 0; index < loop->array_parameter_count; index++) {
+        if (loop->array_parameters[index] == base) {
+            return true;
+        }
+    }
+    if (loop->array_parameter_count == VECTOR_ARRAY_LIMIT) {
+        return false;
+    }
+    loop->array_parameters[loop->array_parameter_count++] = base;
+    return true;
+}
+
 static bool fits_bound(const Expression *bound, const Symbol *index) {
     if (bound->kind == EXPRESSION_INT) {
         int64_t value = bound->int_literal.value;
@@ -49,7 +72,8 @@ static bool fits(VectorLoop *loop, const Expression *value, int depth) {
         const Symbol *base = indexed_base(value, loop->index);
         const Symbol *store = loop->store_base;
         return base != NULL && (store == NULL || base == store ||
-               (base->type == TYPE_ARRAY && !base->is_reference && store->type == TYPE_ARRAY && !store->is_reference));
+               (base->type == TYPE_ARRAY && !base->is_reference && store->type == TYPE_ARRAY && !store->is_reference)) &&
+               record_array_bound(loop, base);
     }
     if (value->kind != EXPRESSION_BINARY) {
         return false;
@@ -84,7 +108,8 @@ static const Expression *loop_value(VectorLoop *loop, const Statement *body) {
     const Symbol *sum = name_symbol(target);
     if (sum == NULL) {
         loop->store_base = indexed_base(target, loop->index);
-        return loop->store_base != NULL && body->assignment.operator == OP_ASSIGN ? value : NULL;
+        return loop->store_base != NULL && body->assignment.operator == OP_ASSIGN &&
+               record_array_bound(loop, loop->store_base) ? value : NULL;
     }
     if (sum == loop->index || sum == name_symbol(loop->bound) || sum->register_name == NULL) {
         return NULL;
@@ -112,6 +137,7 @@ static const Expression *initializer(const Statement *statement, const Symbol *i
 }
 
 bool plan_vector_loop(VectorLoop *loop, const Statement *statement, bool avx) {
+    loop->fixed_array_limit = -1;
     const Statement *step = statement->for_statement.step;
     const Expression *condition = statement->for_statement.condition;
     if (step == NULL || step->kind != STATEMENT_INCREMENT || !step->increment.is_increment || condition == NULL ||

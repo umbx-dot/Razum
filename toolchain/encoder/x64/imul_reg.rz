@@ -1,0 +1,19 @@
+import x64.register;
+
+int x64_imul_reg(byte code[], int at, bool wide, X64Register dest, X64Register source) {
+    if ((uint)dest > 15 || (uint)source > 15 || at < 0) {
+        return -1;
+    }
+    int rex = ((int)wide << 3) | (((int)dest >> 3) << 2) | ((int)source >> 3);
+    if (at > code.length - 3 - (int)(rex != 0)) {
+        return -1;
+    }
+    if (rex != 0) {
+        code[at] = (byte)(0x40 | rex);
+        at++;
+    }
+    code[at] = 0x0f;
+    code[at + 1] = 0xaf;
+    code[at + 2] = (byte)(0xc0 | (((int)dest & 7) << 3) | ((int)source & 7));
+    return at + 3;
+}

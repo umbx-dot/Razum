@@ -1,0 +1,10 @@
+reference_provenance.rz:12:12: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:23:12: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:28:12: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:41:12: error: cannot return a reference to local storage 'values'
+reference_provenance.rz:50:12: error: cannot return a reference to local storage 'buffer'
+reference_provenance.rz:61:16: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:69:17: error: cannot store a reference to local storage 'local' in 'outer', which outlives it
+reference_provenance.rz:77:16: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:91:12: error: cannot return a reference to local storage 'local'
+reference_provenance.rz:98:16: error: cannot return a reference to local storage 'local'

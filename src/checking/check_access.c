@@ -1,6 +1,7 @@
 #include "checking/checking.h"
 
 #include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "common/diagnostics.h"
@@ -16,7 +17,11 @@ ValueType check_index(Checker *checker, Expression *expression) {
     if (!is_integer(index_type)) {
         compile_error(index->line, index->column, "an array index must be an integer, not %s", type_with_article(index_type));
     }
+    expression->index.needs_bounds_check = base_type == TYPE_ARRAY;
     if (base_type == TYPE_POINTER) {
+        if (pointer_mode(base->shape) != POINTER_RAW) {
+            compile_error(expression->line, expression->column, "a managed pointer addresses one value; use * or a field");
+        }
         expression->shape = base->shape->element;
         return expression->shape->kind;
     }
@@ -26,10 +31,21 @@ ValueType check_index(Checker *checker, Expression *expression) {
         return TYPE_CHAR;
     }
     int count = base->shape->count;
-    if (index->kind == EXPRESSION_INT && count > 0 &&
-        (index->int_literal.too_large || index->int_literal.value < 0 || index->int_literal.value >= count)) {
-        compile_error(index->line, index->column, "index %" PRId64 " is outside an array of %d elements (0 to %d)",
-                      index->int_literal.value, count, count - 1);
+    if (count > 0) {
+        const Expression *value = index->kind == EXPRESSION_INT ? index : try_fold_integer(index);
+        if (value != NULL && value->kind == EXPRESSION_INT) {
+            if (value->int_literal.too_large || (uint64_t)value->int_literal.value >= (uint64_t)count) {
+                char offset[32];
+                if (type_info(index_type)->is_signed) {
+                    snprintf(offset, sizeof offset, "%" PRId64, value->int_literal.value);
+                } else {
+                    snprintf(offset, sizeof offset, "%" PRIu64, (uint64_t)value->int_literal.value);
+                }
+                compile_error(index->line, index->column, "index %s is outside an array of %d elements (0 to %d)",
+                              offset, count, count - 1);
+            }
+            expression->index.needs_bounds_check = false;
+        }
     }
     expression->shape = base->shape->element;
     return expression->shape->kind;

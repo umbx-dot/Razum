@@ -1,0 +1,37 @@
+import archive.backend.image;
+import process;
+import text;
+import windows;
+
+extern "kernel32" uint GetTempFileNameW(ushort *directory, ushort *prefix, uint unique, ushort *path);
+
+bool archive_backend_run(ProcessResult result, string request, ProcessLimits limits) {
+    long size = 0;
+    long image = archive_image(&size);
+    if (size <= 0 || size > 2147483647) { return false; }
+    ushort directory[1024];
+    uint count = GetTempPathW((uint)directory.length, directory);
+    if (count == 0 || count >= directory.length) { return false; }
+    ushort prefix[4];
+    to_utf16(prefix, "rza");
+    ushort temporary[1024];
+    if (GetTempFileNameW(directory, prefix, 0, temporary) == 0) { return false; }
+    long file = CreateFileW(temporary, GENERIC_WRITE, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    bool ready = false;
+    if (file != INVALID_HANDLE_VALUE) {
+        uint written = 0;
+        ready = WriteFile(file, (char *)image, (uint)size, &written, 0) != 0 && written == size;
+        ready = CloseHandle(file) != 0 && ready;
+    }
+    char path[4096];
+    long bytes = ready ? from_utf16(path, temporary) : 0;
+    bool ran = false;
+    if (bytes > 0 && bytes < 4093) {
+        char command[4096] = "\"";
+        concat(command, path);
+        concat(command, "\"");
+        ran = process_run(result, command, request, "", limits);
+    }
+    DeleteFileW(temporary);
+    return ran;
+}

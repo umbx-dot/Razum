@@ -1,0 +1,11 @@
+import gui.state;
+import gui.wire;
+
+void gui_x11_clipboard_paste() {
+    if (gui_desktop.x_paste_pending || gui_desktop.x_paste_property == 0) {
+        return;
+    }
+    uint request[6] = {0x00060018, gui_desktop.x_window, gui_desktop.x_clipboard, gui_desktop.x_utf8,
+                       gui_desktop.x_paste_property, gui_desktop.x_key_time};
+    gui_desktop.x_paste_pending = gui_send((long)&request[0], 24);
+}

@@ -1,0 +1,75 @@
+import bytes.write_le;
+
+const int ELF64_CODE_OFFSET = 176;
+const long ELF64_BASE = 0x400000;
+const int ELF64_PAGE_ALIGNMENT = 4096;
+
+void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, int file_size, int memory_size) {
+    encoder_write_le(image, at, 1, 4);
+    encoder_write_le(image, at + 4, flags, 4);
+    encoder_write_le(image, at + 8, (uint)offset, 8);
+    encoder_write_le(image, at + 16, (ulong)(ELF64_BASE + rva), 8);
+    encoder_write_le(image, at + 24, (ulong)(ELF64_BASE + rva), 8);
+    encoder_write_le(image, at + 32, (uint)file_size, 8);
+    encoder_write_le(image, at + 40, (uint)memory_size, 8);
+    encoder_write_le(image, at + 48, ELF64_PAGE_ALIGNMENT, 8);
+}
+
+int elf64_header(byte image[], int code_offset, int size, int entry, int data_offset, int data_rva, int data_size, int data_memory,
+                 int readonly_offset, int readonly_rva, int readonly_size) {
+    int headers = 2 + (data_memory > 0 ? 1 : 0) + (readonly_size > 0 ? 1 : 0);
+    if (code_offset < 64 + 56 * headers || size <= 0 || size > image.length - code_offset || entry < 0 || entry >= size) {
+        return -1;
+    }
+    int code_end = code_offset + size;
+    int file_end = code_end;
+    long virtual_end = code_end;
+    if (readonly_size > 0) {
+        if (readonly_offset < code_end || readonly_offset > image.length - readonly_size ||
+            readonly_rva / ELF64_PAGE_ALIGNMENT <= (code_end - 1) / ELF64_PAGE_ALIGNMENT ||
+            readonly_rva % ELF64_PAGE_ALIGNMENT != readonly_offset % ELF64_PAGE_ALIGNMENT) {
+            return -1;
+        }
+        file_end = readonly_offset + readonly_size;
+        virtual_end = (long)readonly_rva + readonly_size;
+    }
+    if (data_size < 0 || data_memory < data_size || (data_memory > 0 && (data_offset < file_end || data_offset > image.length - data_size ||
+        data_rva / ELF64_PAGE_ALIGNMENT <= (virtual_end - 1) / ELF64_PAGE_ALIGNMENT ||
+        data_rva % ELF64_PAGE_ALIGNMENT != data_offset % ELF64_PAGE_ALIGNMENT))) {
+        return -1;
+    }
+    for (int offset = 0; offset < code_offset; offset++) {
+        image[offset] = 0;
+    }
+    encoder_write_le(image, 0, 0x00010102464c457f, 8);
+    encoder_write_le(image, 16, 2, 2);
+    encoder_write_le(image, 18, 62, 2);
+    encoder_write_le(image, 20, 1, 4);
+    encoder_write_le(image, 24, (ulong)(ELF64_BASE + code_offset + entry), 8);
+    encoder_write_le(image, 32, 64, 8);
+    encoder_write_le(image, 52, 64, 2);
+    encoder_write_le(image, 54, 56, 2);
+    encoder_write_le(image, 56, (uint)headers, 2);
+    encoder_write_le(image, 58, 64, 2);
+    encoder_write_le(image, 64, 1, 4);
+    encoder_write_le(image, 68, 5, 4);
+    encoder_write_le(image, 80, ELF64_BASE, 8);
+    encoder_write_le(image, 88, ELF64_BASE, 8);
+    encoder_write_le(image, 96, (ulong)code_end, 8);
+    encoder_write_le(image, 104, (ulong)code_end, 8);
+    encoder_write_le(image, 112, ELF64_PAGE_ALIGNMENT, 8);
+    int stack = 120;
+    if (readonly_size > 0) {
+        elf64_load_segment(image, stack, 4, readonly_offset, readonly_rva, readonly_size, readonly_size);
+        stack += 56;
+    }
+    if (data_memory > 0) {
+        elf64_load_segment(image, stack, 6, data_offset, data_rva, data_size, data_memory);
+        stack += 56;
+        file_end = data_offset + data_size;
+    }
+    encoder_write_le(image, stack, 0x6474e551, 4);
+    encoder_write_le(image, stack + 4, 6, 4);
+    encoder_write_le(image, stack + 48, 16, 8);
+    return file_end;
+}

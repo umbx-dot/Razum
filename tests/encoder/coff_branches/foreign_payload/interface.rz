@@ -1,0 +1,5 @@
+int foreign_branch_result() {
+    asm {
+        call rz@foreign_entry
+    }
+}

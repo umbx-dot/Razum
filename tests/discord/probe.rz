@@ -1,8 +1,23 @@
 import discord;
+import prefix_ping;
 import stdio;
 import text;
 
 int main(string args[]) {
+    if (args.length == 3 && equals(args[1], "prefix")) {
+        char source[1024];
+        if (!read_input(source)) { return 16; }
+        JsonToken tokens[64];
+        DiscordEvent event;
+        copy(event.name, args[2]);
+        event.source = source;
+        event.tokens = &tokens[0];
+        event.used = json_parse(event.source, length(event.source), event.tokens, 64);
+        if (event.used < 0) { return 16; }
+        char channel[21];
+        if (prefix_ping(&event, "1000000000000000000", channel)) { print(channel); }
+        return 0;
+    }
     if (args.length == 6 && equals(args[1], "signature")) {
         return discord_verify_signature(args[2], args[3], args[4], (byte *)args[5], length(args[5])) ? 0 : 12;
     }

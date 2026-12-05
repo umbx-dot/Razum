@@ -1,0 +1,12 @@
+caller_storage_escape.rz:38:24: error: cannot store a reference to local storage 'local' in 'saved', which outlives it
+caller_storage_escape.rz:45:23: error: cannot store a reference to local storage 'local' in 'output', which outlives it
+caller_storage_escape.rz:53:18: error: cannot return a reference to local storage 'local'
+caller_storage_escape.rz:58:36: error: cannot store a reference to local storage 'local' in 'global_pointer', which outlives it
+caller_storage_escape.rz:65:12: error: cannot return a reference to local storage 'local'
+caller_storage_escape.rz:70:15: error: cannot store a reference to local storage 'local' through output parameter 'output'
+caller_storage_escape.rz:77:24: error: cannot store a reference to local storage 'local' in 'saved', which outlives it
+caller_storage_escape.rz:84:22: error: cannot return a reference to local storage 'local'
+caller_storage_escape.rz:93:36: error: cannot store a reference to local storage 'local' in 'output', which outlives it
+caller_storage_escape.rz:105:18: error: cannot return a reference to local storage 'local'
+caller_storage_escape.rz:115:24: error: cannot store a reference to local storage 'local' in 'saved', which outlives it
+caller_storage_escape.rz:121:27: error: cannot store a reference to local storage 'local' in 'global_pointer', which outlives it

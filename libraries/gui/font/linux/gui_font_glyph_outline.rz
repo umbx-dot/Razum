@@ -1,0 +1,26 @@
+bool gui_font_glyph_outline(GuiFontOutline *outline, int glyph, GuiFontTransform transform, int depth) {
+    if (glyph >= gui_font_face.glyph_count || depth > 8 || outline.glyphs >= 64) {
+        return false;
+    }
+    outline.glyphs++;
+    byte *bytes = gui_font_face.data;
+    int entry = gui_font_face.locations.offset + glyph * (gui_font_face.long_locations ? 4 : 2);
+    uint first = gui_font_face.long_locations ? gui_font_u32(bytes, entry) : (uint)gui_font_u16(bytes, entry) * 2;
+    uint last = gui_font_face.long_locations ? gui_font_u32(bytes, entry + 4) : (uint)gui_font_u16(bytes, entry + 2) * 2;
+    if (first > last || last > (uint)gui_font_face.glyphs.size) {
+        return false;
+    }
+    if (first == last) {
+        return true;
+    }
+    if (last - first < 10) {
+        return false;
+    }
+    int at = gui_font_face.glyphs.offset + (int)first;
+    int end = gui_font_face.glyphs.offset + (int)last;
+    int contours = gui_font_s16(bytes, at);
+    if (contours >= 0) {
+        return gui_font_simple(outline, bytes, at + 10, end, contours, transform);
+    }
+    return gui_font_compound(outline, bytes, at + 10, end, transform, depth);
+}

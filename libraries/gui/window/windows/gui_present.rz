@@ -13,6 +13,15 @@ void gui_present() {
     if (gui.window == 0) {
         return;
     }
+    if (gui.transparent) {
+        SIZE size = {gui.buffer_width, gui.buffer_height};
+        POINT origin;
+        uint blend = 0x01ff0000;
+        if (UpdateLayeredWindow(gui.window, 0, null, &size, gui.memory_dc, &origin, 0, &blend, ULW_ALPHA) == 0) {
+            gui.quit = true;
+        }
+        return;
+    }
     long dc = GetDC(gui.window);
     BitBlt(dc, 0, 0, gui.buffer_width, gui.buffer_height, gui.memory_dc, 0, 0, SRCCOPY);
     ReleaseDC(gui.window, dc);

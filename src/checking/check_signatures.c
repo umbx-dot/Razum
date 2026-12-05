@@ -30,6 +30,11 @@ static void check_signature(void *data) {
         }
         resolve_shape(program, function->return_shape);
         function->return_type = function->return_shape->kind;
+        PointerMode result_mode = pointer_mode(function->return_shape);
+        if (result_mode == POINTER_SHARED || result_mode == POINTER_EXCLUSIVE) {
+            compile_error(function->line, function->column, "a borrow cannot be returned");
+        }
+        function->has_managed_values = result_mode != POINTER_RAW;
         if (function->return_type == TYPE_STRUCT) {
             compile_error(function->line, function->column, "a function cannot return a struct; pass one as a parameter and fill it in");
         }
@@ -48,10 +53,15 @@ static void check_signature(void *data) {
             Parameter *parameter = LIST_AT(function->parameters, Parameter, parameter_index);
             resolve_shape(program, parameter->shape);
             parameter->type = parameter->shape->kind;
+            function->has_managed_values |= pointer_mode(parameter->shape) != POINTER_RAW;
             if (parameter->type == TYPE_VOID) {
                 compile_error(parameter->line, parameter->column, "a parameter cannot be void");
             }
         }
+        if (function->has_managed_values && (function->extern_dll != NULL || function->is_exported)) {
+            compile_error(function->line, function->column, "foreign or exported functions cannot use managed pointers in their signatures");
+        }
+        function->managed_signature = function->has_managed_values;
     }
 }
 

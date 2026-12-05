@@ -13,11 +13,7 @@ static const char *named_escape(char character) {
     }
 }
 
-void append_nasm_string(TextBuffer *buffer, const char *bytes, size_t length) {
-    if (length == 0) {
-        text_append(buffer, "0");
-        return;
-    }
+static void append_nasm_literal(TextBuffer *buffer, const char *bytes, size_t length) {
     text_append(buffer, "`");
     for (size_t index = 0; index < length; index++) {
         unsigned char byte = (unsigned char)bytes[index];
@@ -32,5 +28,14 @@ void append_nasm_string(TextBuffer *buffer, const char *bytes, size_t length) {
             text_append(buffer, hex);
         }
     }
-    text_append(buffer, "`, 0");
+    text_append(buffer, "`");
+}
+
+void append_nasm_string(TextBuffer *buffer, const char *bytes, size_t length) {
+    if (length == 0) {
+        text_append(buffer, "0");
+    } else {
+        append_nasm_literal(buffer, bytes, length);
+        text_append(buffer, ", 0");
+    }
 }

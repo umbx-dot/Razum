@@ -4,6 +4,26 @@ set -u
 source "$(dirname "$0")/environment.sh"
 work="$work/mixed_project"
 
+if command -v cmake > /dev/null; then
+    seed_work="$work.seed"
+    mkdir -p "$seed_work"
+    printf 'base seed\n' > "$seed_work/seed"
+    checksum="$(cmake -E sha256sum "$seed_work/seed")"
+    checksum="${checksum%% *}"
+    verify="$root/cmake/verify_encoder_seed.cmake"
+    if ! cmake "-DSEED=$seed_work/seed" "-DEXPECTED=$checksum" -P "$verify"; then
+        exit 1
+    fi
+    printf 'modified\n' >> "$seed_work/seed"
+    if cmake "-DSEED=$seed_work/seed" "-DEXPECTED=$checksum" -P "$verify" > "$seed_work/result.log" 2>&1 ||
+        ! grep -q 'Encoder seed checksum mismatch' "$seed_work/result.log"; then
+        echo "FAIL modified encoder seed"
+        cat "$seed_work/result.log"
+        exit 1
+    fi
+    echo "ok   encoder seed checksum verification"
+fi
+
 if ! command -v g++ > /dev/null || ! command -v cmake > /dev/null; then
     echo "skip mixed C/C++/razum CMake project: g++ or cmake not found"
     exit 0

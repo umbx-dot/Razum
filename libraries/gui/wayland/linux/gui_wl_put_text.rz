@@ -1,0 +1,16 @@
+import text;
+
+int gui_wl_put_text(byte *bytes, int at, string value) {
+    int count = (int)length(value) + 1;
+    uint *header = (uint *)&bytes[at];
+    header[0] = (uint)count;
+    for (int index = 0; index < count - 1; index++) {
+        bytes[at + 4 + index] = (byte)value[index];
+    }
+    bytes[at + 4 + count - 1] = 0;
+    int padded = (count + 3) & ~3;
+    for (int index = count; index < padded; index++) {
+        bytes[at + 4 + index] = 0;
+    }
+    return at + 4 + padded;
+}

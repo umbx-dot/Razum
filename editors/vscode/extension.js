@@ -3,8 +3,10 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const { spawn } = require("child_process");
+const { createProjectImports } = require("./project");
 
 const CHECK_DELAY_MS = 250;
+const IMPORT_RETRY_MS = 2000;
 const ERROR_LINE = /^(.*?):(\d+):(\d+): error: (.*)$/;
 const LIBRARY_PREFIX = "<rzc>/";
 const LIBRARY_SCHEME = "razum-library";
@@ -56,21 +58,20 @@ function toDiagnostics(document, output) {
     return diagnostics;
 }
 
-function sourceArgs(document, ...rest) {
+function sourceArgs(document, imports, ...rest) {
     const folder = vscode.workspace.getWorkspaceFolder && vscode.workspace.getWorkspaceFolder(document.uri);
-    return [document.fileName, ...(folder ? ["-I", folder.uri.fsPath] : []), "--stdin", ...rest];
+    return [document.fileName, ...imports, ...(folder ? ["-I", folder.uri.fsPath] : []), "--stdin", ...rest];
 }
 
-async function checkDocument(context, diagnostics, document) {
-    if (document.languageId !== "razum" || document.uri.scheme !== "file") {
-        return;
-    }
+async function checkDocument(context, projects, diagnostics, document, current) {
     const version = document.version;
-    const result = await runCompiler(context, sourceArgs(document, "--check"), document.getText());
-    if (document.version !== version) {
-        return;
+    const project = await projects.forDocument(document);
+    if (!current() || document.version !== version) { return false; }
+    const result = await runCompiler(context, sourceArgs(document, project.args, "--check"), document.getText());
+    if (current() && document.version === version) {
+        diagnostics.set(document.uri, result.code === 0 ? [] : toDiagnostics(document, result.errors));
     }
-    diagnostics.set(document.uri, result.code === 0 ? [] : toDiagnostics(document, result.errors));
+    return project.retry;
 }
 
 const symbolCache = new Map();
@@ -89,15 +90,18 @@ function parseSymbols(output) {
     return symbols;
 }
 
-async function symbolsOf(context, document) {
+async function symbolsOf(context, projects, document) {
     const key = document.uri.toString();
+    const { args } = await projects.forDocument(document);
+    const imports = args.join("\0");
+    const version = document.version;
     const cached = symbolCache.get(key);
-    if (cached && cached.version === document.version) {
+    if (cached && cached.version === version && cached.imports === imports) {
         return cached.symbols;
     }
-    const result = await runCompiler(context, sourceArgs(document, "--symbols"), document.getText());
+    const result = await runCompiler(context, sourceArgs(document, args, "--symbols"), document.getText());
     const symbols = parseSymbols(result.output);
-    symbolCache.set(key, { version: document.version, symbols });
+    symbolCache.set(key, { version, imports, symbols });
     return symbols;
 }
 
@@ -151,10 +155,10 @@ function describeOrigin(symbol, document) {
     return `\`${path.basename(symbol.file)}\`, line ${symbol.line + 1}`;
 }
 
-function hoverProvider(context) {
+function hoverProvider(context, projects) {
     return {
         async provideHover(document, position) {
-            const found = resolveSymbol(await symbolsOf(context, document), document, position);
+            const found = resolveSymbol(await symbolsOf(context, projects, document), document, position);
             if (found.length === 0) {
                 return null;
             }
@@ -168,10 +172,10 @@ function hoverProvider(context) {
     };
 }
 
-function definitionProvider(context) {
+function definitionProvider(context, projects) {
     return {
         async provideDefinition(document, position) {
-            return resolveSymbol(await symbolsOf(context, document), document, position)
+            return resolveSymbol(await symbolsOf(context, projects, document), document, position)
                 .filter((symbol) => symbol.kind !== "builtin")
                 .map(locationOf);
         },
@@ -191,18 +195,20 @@ function quote(text) {
     return `'${text.replace(/'/g, "''")}'`;
 }
 
-async function runFile(context) {
+async function runFile(context, projects) {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== "razum") {
         return;
     }
     await editor.document.save();
+    const { args } = await projects.forDocument(editor.document);
+    const command = [compilerPath(context), editor.document.fileName, ...args].map(quote).join(" ");
     const terminal = vscode.window.terminals.find((existing) => existing.name === "Razum") || vscode.window.createTerminal({ name: "Razum", shellPath: "powershell.exe" });
     terminal.show(true);
-    terminal.sendText(`& ${quote(compilerPath(context))} ${quote(editor.document.fileName)} --run; "exit code: $LASTEXITCODE"`);
+    terminal.sendText(`& ${command} --run; "exit code: $LASTEXITCODE"`);
 }
 
-async function showAsm(context) {
+async function showAsm(context, projects) {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== "razum") {
         return;
@@ -210,7 +216,8 @@ async function showAsm(context) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "razum-"));
     const name = path.basename(editor.document.fileName, ".rz");
     const exePath = path.join(folder, `${name}.exe`);
-    const result = await runCompiler(context, sourceArgs(editor.document, "-S", "-o", exePath), editor.document.getText());
+    const { args } = await projects.forDocument(editor.document);
+    const result = await runCompiler(context, sourceArgs(editor.document, args, "-S", "-o", exePath), editor.document.getText());
     if (result.code !== 0) {
         vscode.window.showErrorMessage(result.errors.trim() || `rzc failed with exit code ${result.code}`);
         return;
@@ -222,30 +229,50 @@ async function showAsm(context) {
 function activate(context) {
     const diagnostics = vscode.languages.createDiagnosticCollection("razum");
     const timers = new Map();
-    const schedule = (document) => {
+    const schedule = (document, delay = CHECK_DELAY_MS) => {
+        if (document.languageId !== "razum" || document.uri.scheme !== "file") { return; }
         const key = document.uri.toString();
         clearTimeout(timers.get(key));
-        timers.set(key, setTimeout(() => {
-            timers.delete(key);
-            checkDocument(context, diagnostics, document);
-        }, CHECK_DELAY_MS));
+        const timer = setTimeout(async () => {
+            const current = () => timers.get(key) === timer;
+            const retry = await checkDocument(context, projects, diagnostics, document, current);
+            if (current()) {
+                timers.delete(key);
+                if (retry && vscode.window.visibleTextEditors.some((editor) => editor.document === document)) {
+                    schedule(document, IMPORT_RETRY_MS);
+                }
+            }
+        }, delay);
+        timers.set(key, timer);
     };
+    const projects = createProjectImports(context, (folder) => {
+        for (const document of vscode.workspace.textDocuments) {
+            const relative = path.relative(folder, document.fileName);
+            if (!path.isAbsolute(relative) && !relative.split(path.sep).includes("..")) { schedule(document); }
+        }
+    });
     const selector = [{ language: "razum", scheme: "file" }, { language: "razum", scheme: LIBRARY_SCHEME }];
     context.subscriptions.push(
         diagnostics,
+        projects,
+        { dispose: () => { for (const timer of timers.values()) { clearTimeout(timer); } timers.clear(); } },
         vscode.workspace.onDidOpenTextDocument(schedule),
         vscode.workspace.onDidChangeTextDocument((event) => schedule(event.document)),
         vscode.workspace.onDidCloseTextDocument((document) => {
+            const key = document.uri.toString();
+            clearTimeout(timers.get(key));
+            timers.delete(key);
             diagnostics.delete(document.uri);
-            symbolCache.delete(document.uri.toString());
+            symbolCache.delete(key);
         }),
-        vscode.languages.registerHoverProvider(selector, hoverProvider(context)),
-        vscode.languages.registerDefinitionProvider(selector, definitionProvider(context)),
+        vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(({ document }) => schedule(document))),
+        vscode.languages.registerHoverProvider(selector, hoverProvider(context, projects)),
+        vscode.languages.registerDefinitionProvider(selector, definitionProvider(context, projects)),
         vscode.workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, libraryContentProvider(context)),
-        vscode.commands.registerCommand("razum.run", () => runFile(context)),
-        vscode.commands.registerCommand("razum.showAsm", () => showAsm(context)),
+        vscode.commands.registerCommand("razum.run", () => runFile(context, projects)),
+        vscode.commands.registerCommand("razum.showAsm", () => showAsm(context, projects)),
     );
-    vscode.workspace.textDocuments.forEach(schedule);
+    vscode.workspace.textDocuments.forEach((document) => schedule(document));
 }
 
 function deactivate() {}

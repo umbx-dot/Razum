@@ -1,0 +1,11 @@
+import gui.state;
+
+bool gui_image(int x, int y, int width, int height, uint pixels[]) {
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+        pixels.length < (long)width * height || gui.commands == null) {
+        return false;
+    }
+    int index = gui_push(GUI_IMAGE, x, y, width, height, 0);
+    gui.commands[index].image = &pixels[0];
+    return index < 8192;
+}

@@ -1,0 +1,9 @@
+import archive.types;
+import archive.pack.files;
+
+int gzip_compress(string source, string destination) {
+    ArchiveFile file[1];
+    file[0].source = source;
+    file[0].name = "data";
+    return archive_pack(destination, ARCHIVE_GZIP, file);
+}

@@ -1,0 +1,14 @@
+import gui.state;
+import gui.wayland;
+import gui.x11;
+
+void gui_clipboard_copy(char *data, int length) {
+    if (gui.offscreen || length <= 0) {
+        return;
+    }
+    if (gui_desktop.backend == GUI_WAYLAND) {
+        gui_wl_clipboard_copy(data, length);
+    } else if (gui_desktop.backend == GUI_X11) {
+        gui_x11_clipboard_copy(data, length);
+    }
+}

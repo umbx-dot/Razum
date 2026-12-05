@@ -1,0 +1,5 @@
+import gui.state;
+
+bool gui_set_overlay_input_regions(GuiInputRect rects[], int count) {
+    return false;
+}

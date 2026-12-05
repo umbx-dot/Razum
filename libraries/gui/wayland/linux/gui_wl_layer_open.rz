@@ -1,0 +1,46 @@
+import gui.state;
+import gui.wire;
+import text;
+import time;
+
+bool gui_wl_layer_open(string title) {
+    if (!gui_wl_connect() || gui_desktop.wl_layer_shell == 0) {
+        return false;
+    }
+    if (gui.hotkey_key != 0 && gui_desktop.wl_shortcut_manager == 0) {
+        return false;
+    }
+    gui_desktop.wl_overlay = true;
+    gui_desktop.wl_argb = gui.transparent;
+    gui_desktop.wl_margin_top = 16;
+    gui_desktop.wl_margin_right = 16;
+    gui_desktop.wl_margin_bottom = 0;
+    gui_desktop.wl_margin_left = 0;
+    copy(gui_desktop.title, title);
+    gui_desktop.wl_surface = gui_desktop.wl_next;
+    gui_desktop.wl_next++;
+    uint surface[3] = {0, 0, gui_desktop.wl_surface};
+    if (!gui_wl_request(gui_desktop.wl_compositor, 0, surface)) {
+        return false;
+    }
+    gui_desktop.wl_layer_surface = gui_desktop.wl_next;
+    gui_desktop.wl_next++;
+    if (!gui_wl_layer_create() || !gui_wl_create_panel() || !gui_wl_configure_overlay()) {
+        return false;
+    }
+    if (gui.hotkey_key != 0) {
+        char trigger[64];
+        gui_wl_hotkey_text(trigger);
+        if (!gui_wl_register_shortcut(trigger)) {
+            return false;
+        }
+    }
+    long end = time_monotonic_ns() + 3000000000;
+    while (!gui.quit && !gui_desktop.wl_ready && time_monotonic_ns() < end) {
+        if (gui_poll_event(50) > 0) {
+            gui_wl_event();
+        }
+    }
+    gui.bar_active = true;
+    return !gui.quit && gui_desktop.wl_ready;
+}

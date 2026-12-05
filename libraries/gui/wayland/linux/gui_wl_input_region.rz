@@ -1,0 +1,13 @@
+import gui.state;
+
+bool gui_wl_input_region(uint surface, int x, int y, int width, int height) {
+    uint region = gui_desktop.wl_next;
+    gui_desktop.wl_next++;
+    uint create[3] = {0, 0, region};
+    uint add[6] = {0, 0, (uint)x, (uint)y, (uint)width, (uint)height};
+    uint set[3] = {0, 0, region};
+    uint destroy[2];
+    return gui_wl_request(gui_desktop.wl_compositor, 1, create) &&
+           (width <= 0 || height <= 0 || gui_wl_request(region, 1, add)) &&
+           gui_wl_request(surface, 5, set) && gui_wl_request(region, 0, destroy);
+}

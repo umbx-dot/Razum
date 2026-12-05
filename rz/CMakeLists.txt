@@ -3,7 +3,7 @@ file(GLOB_RECURSE RZ_SOURCES CONFIGURE_DEPENDS
 list(FILTER RZ_SOURCES EXCLUDE REGEX "/support/(windows|linux)/")
 file(GLOB RZ_HOST_SOURCES CONFIGURE_DEPENDS support/${RAZUM_HOST}/*.c)
 set(RZ_SHARED_SOURCE
-    arena_alloc arena_copy_text fatal_error list_push read_file write_file text_append text_append_bytes text_line text_append_formatted)
+    arena_alloc arena_copy_text fatal_error input_list_hash list_push read_file write_file text_append text_append_bytes text_line text_append_formatted)
 list(TRANSFORM RZ_SHARED_SOURCE PREPEND "${PROJECT_SOURCE_DIR}/src/common/")
 list(TRANSFORM RZ_SHARED_SOURCE APPEND ".c")
 set(RZ_PLATFORM_SOURCE find_program list_files make_executable path_kind process_id run_process)

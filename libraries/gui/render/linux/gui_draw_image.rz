@@ -1,0 +1,29 @@
+import gui.state;
+
+void gui_draw_image(GuiCommand *command) {
+    int x = (int)command.x;
+    int y = (int)command.y;
+    int width = (int)command.width;
+    int height = (int)command.height;
+    if ((long)x + width <= gui_clip.left || x >= gui_clip.right ||
+        (long)y + height <= gui_clip.top || y >= gui_clip.bottom) {
+        return;
+    }
+    int left = x < gui_clip.left ? gui_clip.left - x : 0;
+    int right = x + width > gui_clip.right ? gui_clip.right - x : width;
+    int top = y < gui_clip.top ? gui_clip.top - y : 0;
+    int bottom = y + height > gui_clip.bottom ? gui_clip.bottom - y : height;
+    uint *target = (uint *)gui.pixels;
+    for (int row = top; row < bottom; row++) {
+        int base = (y + row) * gui.buffer_width + x;
+        for (int column = left; column < right; column++) {
+            uint pixel = command.image[row * width + column];
+            uint alpha = pixel >> 24;
+            if (alpha == 255) {
+                target[base + column] = pixel;
+            } else if (alpha != 0) {
+                gui_span(x + column, x + column + 1, y + row, pixel);
+            }
+        }
+    }
+}

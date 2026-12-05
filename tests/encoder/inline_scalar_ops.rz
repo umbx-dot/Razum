@@ -1,0 +1,167 @@
+int main() {
+    asm {
+        MoV EAX, 5
+        IMUL EAX, Eax, 7
+        sub eax, 5
+        sal eax, 1
+        ror eax, 1
+        rol eax, 1
+        and eax, 63
+        xor edx, edx
+        mOV DL, 8
+        MoVzX ECX, Dl
+        or eax, ecx
+        inc eax
+        dec eax
+        cmp eax, 60
+        setz dl
+        movzx ecx, dl
+        test ecx, ecx
+        mov edx, 7
+        CMOVNZ eax, EDX
+        stc
+        adc eax, 3
+        neg eax
+        add eax, 46
+        mov dx, 7
+        stc
+        adc dl, 3
+        ror dl, 1
+        rol dl, 1
+        movzx ecx, dl
+        sub ecx, 11
+        add eax, ecx
+        mov cx, 3
+        stc
+        AdC CX, 1
+        rol cx, 1
+        ror cx, 1
+        sub cx, 5
+        movzx ecx, cx
+        add eax, ecx
+        jmp .after_ret
+        ret 32
+    .after_ret:
+        push rax
+        mov eax, 0x80
+        cbw
+        cwde
+        cdqe
+        add rax, 128
+        pop rcx
+        add eax, ecx
+        stc
+        pushfq
+        clc
+        popfq
+        cmc
+        adc eax, 0
+        push rax
+        xor eax, eax
+        PoP RAX
+        mov r11d, eax
+        push rbx
+        push rbp
+        push rsi
+        push rdi
+        sub rsp, 16
+        mov eax, 0x44332211
+        BSWAP EAX
+        cmp eax, 0x11223344
+        jne .byte_failure
+        mov r10, 0x8877665544332211
+        bswap r10
+        mov r9, 0x1122334455667788
+        cmp r10, r9
+        jne .byte_failure
+        mov ecx, 0x1234
+        bswap cx
+        cmp ecx, 0x3412
+        jne .byte_failure
+        mov ah, 0x81
+        movsx ecx, ah
+        cmp ecx, -127
+        jne .byte_failure
+        mov bh, 33
+        mov ch, 5
+        mov dh, 4
+        add ch, dh
+        xadd bh, ch
+        cmp bh, 42
+        jne .byte_failure
+        cmp ch, 33
+        jne .byte_failure
+        mov [rsp], dh
+        mov ah, [rsp]
+        test ah, 4
+        je .byte_failure
+        mov bpl, 6
+        movzx r9d, bpl
+        cmp r9d, 6
+        jne .byte_failure
+        movzx ax, ah
+        cmp ax, 4
+        jne .byte_failure
+        mov sil, 3
+        lock xadd [rsp], sil
+        cmp sil, 4
+        jne .byte_failure
+        cmp byte [rsp], 7
+        setz dil
+        cmp dil, 1
+        jne .byte_failure
+        mov dl, spl
+        cmp dl, spl
+        jne .byte_failure
+        mov bpl, [rel .byte_payload]
+        cmp bpl, 15
+        jne .byte_failure
+        jmp .byte_cleanup
+        lock add [eax + ecx * 2], bpl
+        mov bpl, [r9 + rcx * 4]
+        mov r8b, spl
+        bswap r10d
+        bswap ax
+        bswap dx
+        bswap bx
+        MOVBE r10w, [eax + ecx * 2 + 11]
+        movbe [r8 + r13 * 2 + 128], r10d
+        movbe r10, [r15]
+        movbe [rbp], rax
+        RDTScP
+        lfence
+        mfence
+        sfence
+        pdep rax, rcx, rdx
+        pext r9d, r10d, [rsp + 128]
+        bzhi r8, [r15], r10
+        mulx r11, r10, [r9 + 1]
+        shlx r10d, [eax + ecx * 2 + 11], r11d
+        shrx r9, [r8], r15
+        sarx edx, ebx, ecx
+        rorx r10d, dword [r8 + r13 * 2 + 128], 7
+        CRC32 eax, ch
+        crc32 rax, ah
+        crc32 eax, spl
+        crc32 r9d, r8b
+        crc32 r9, dil
+        crc32 r9d, di
+        crc32 eax, word [eax]
+        crc32 r9d, word [rax + r14 * 2 + 11]
+        crc32 edx, [rax]
+        crc32 r9, [r15]
+        crc32 r9d, qword [r15]
+        crc32 eax, rcx
+    .byte_payload:
+        db 15
+    .byte_failure:
+        mov r11d, 1
+    .byte_cleanup:
+        add rsp, 16
+        pop rdi
+        pop rsi
+        pop rbp
+        pop rbx
+        mov eax, r11d
+    }
+}

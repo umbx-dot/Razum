@@ -1,0 +1,12 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_shape_input_supported() {
+    uint request[1] = {0x00010000 | gui_desktop.x_shape_opcode};
+    uint reply[8];
+    if (!gui_send((long)&request[0], 4) || !gui_receive((long)&reply[0], 32) || (reply[0] & 255) != 1) {
+        return false;
+    }
+    uint major = reply[2] & 65535;
+    return major > 1 || (major == 1 && (reply[2] >> 16) >= 1);
+}

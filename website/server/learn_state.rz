@@ -1,4 +1,5 @@
 char learn_rzc[1024];
+char learn_separator[2];
 char learn_benchmark_source[1024];
 char learn_hosts[3][64];
 char learn_origins[3][64];

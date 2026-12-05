@@ -1,0 +1,55 @@
+int gui_font_id(int codepoint) {
+    byte *data = gui_font_face.data;
+    GuiFontTable cmap = gui_font_face.cmap;
+    if (gui_font_u16(data, cmap.offset) == 12) {
+        int low = 0;
+        int high = (int)gui_font_u32(data, cmap.offset + 12);
+        while (low < high) {
+            int middle = (low + high) / 2;
+            int group = cmap.offset + 16 + middle * 12;
+            uint first = gui_font_u32(data, group);
+            uint last = gui_font_u32(data, group + 4);
+            if ((uint)codepoint < first) {
+                high = middle;
+            } else if ((uint)codepoint > last) {
+                low = middle + 1;
+            } else {
+                ulong glyph = (ulong)gui_font_u32(data, group + 8) + (uint)codepoint - first;
+                return glyph < (ulong)gui_font_face.glyph_count ? (int)glyph : 0;
+            }
+        }
+        return 0;
+    }
+    if (codepoint > 65535) {
+        return 0;
+    }
+    int segments = gui_font_u16(data, cmap.offset + 6) / 2;
+    int ends = cmap.offset + 14;
+    int low = 0;
+    int high = segments;
+    while (low < high) {
+        int middle = (low + high) / 2;
+        if (gui_font_u16(data, ends + middle * 2) < codepoint) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    if (low >= segments || gui_font_u16(data, ends + 2 + (segments + low) * 2) > codepoint) {
+        return 0;
+    }
+    int delta = gui_font_s16(data, ends + 2 + (2 * segments + low) * 2);
+    int range_at = ends + 2 + (3 * segments + low) * 2;
+    int range = gui_font_u16(data, range_at);
+    int glyph = (codepoint + delta) & 65535;
+    if (range != 0) {
+        int first = gui_font_u16(data, ends + 2 + (segments + low) * 2);
+        int at = range_at + range + (codepoint - first) * 2;
+        if (at > cmap.offset + cmap.size - 2) {
+            return 0;
+        }
+        glyph = gui_font_u16(data, at);
+        glyph = glyph == 0 ? 0 : (glyph + delta) & 65535;
+    }
+    return glyph < gui_font_face.glyph_count ? glyph : 0;
+}

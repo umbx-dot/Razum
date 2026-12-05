@@ -1,0 +1,41 @@
+import gui.state;
+import gui.wire;
+
+bool gui_x11_grab_key() {
+    if (gui.hotkey_key == 0) {
+        return true;
+    }
+    uint keysym = gui_x11_keysym(gui.hotkey_key);
+    if (keysym == 0) {
+        return false;
+    }
+    int code = -1;
+    int width = gui_desktop.x_symbols_per_key;
+    for (int index = 0; index < gui_desktop.x_key_count && code < 0; index++) {
+        for (int level = 0; level < width; level++) {
+            if (gui_desktop.x_keys[index * width + level] == keysym) {
+                code = gui_desktop.x_first_key + index;
+                break;
+            }
+        }
+    }
+    if (code < 0) {
+        return false;
+    }
+    uint mask = 0;
+    if ((gui.hotkey_modifiers & GUI_MOD_SHIFT) != 0) {
+        mask |= 1;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_CONTROL) != 0) {
+        mask |= 4;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_ALT) != 0) {
+        mask |= 8;
+    }
+    if ((gui.hotkey_modifiers & GUI_MOD_SUPER) != 0) {
+        mask |= 64;
+    }
+    uint words[4] = {(uint)(33 | (4 << 16)), gui_desktop.x_root, mask | ((uint)code << 16) | ((uint)1 << 24), 1};
+    gui_desktop.x_grab_key = (int)code;
+    return gui_send((long)&words[0], 16);
+}

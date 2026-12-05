@@ -4,7 +4,7 @@
 
 #include "platform/filesystem.h"
 
-const char *rz_target_filename(const RzTarget *target) {
+const char *rz_target_filename(const RzTarget *target, int platform) {
     if (target->kind == RZ_CMAKE) {
         const char *name = target->artifact;
         for (const char *at = name; *at != '\0'; at++) {
@@ -12,13 +12,17 @@ const char *rz_target_filename(const RzTarget *target) {
         }
         return name;
     }
-    const char *suffix = rz_exe_suffix();
-    if (target->kind == RZ_DLL || target->kind == RZ_SHARED) suffix = RZ_HOST == 1 ? ".dll" : ".so";
-    if (target->kind == RZ_OBJECT) suffix = RZ_HOST == 1 ? ".obj" : ".o";
+    const char *suffix = rz_exe_suffix(platform);
+    if (target->kind == RZ_DLL || target->kind == RZ_SHARED) suffix = platform == RZ_WINDOWS ? ".dll" : ".so";
+    if (target->kind == RZ_OBJECT) suffix = platform == RZ_WINDOWS ? ".obj" : ".o";
     return rz_format("%s%s", target->name, suffix);
 }
 
 void rz_compiler_args(const RzProject *project, const RzTarget *target, PointerList *arguments) {
+    if (project->platform != RZ_HOST) {
+        rz_add_argument(arguments, "--target");
+        rz_add_argument(arguments, rz_platform_name(project->platform));
+    }
     RzFlags flags = project->flags;
     if (target->flags.optimize >= 0) flags.optimize = target->flags.optimize;
     if (target->flags.assembly >= 0) flags.assembly = target->flags.assembly;
@@ -34,7 +38,7 @@ void rz_compiler_args(const RzProject *project, const RzTarget *target, PointerL
     if (flags.assembly) {
         rz_add_argument(arguments, "--asm");
     }
-    if (target->subsystem != 0 && RZ_HOST == 1) {
+    if (target->subsystem != 0 && project->platform == RZ_WINDOWS) {
         rz_add_argument(arguments, target->subsystem > 0 ? "--gui" : "--console");
     }
     for (int index = 0; index < target->imports.count; index++) {

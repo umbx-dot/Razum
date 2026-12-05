@@ -1,0 +1,20 @@
+import math.real;
+
+void gui_font_curve(GuiFontOutline *outline, GuiFontPoint from, GuiFontPoint control, GuiFontPoint to) {
+    double bend_x = control.x - (from.x + to.x) * 0.5;
+    double bend_y = control.y - (from.y + to.y) * 0.5;
+    double bend = fabs(bend_x) + fabs(bend_y);
+    int steps = bend > 8 ? 8 : bend > 2 ? 4 : bend > 0.3 ? 2 : 1;
+    GuiFontPoint previous = from;
+    for (int step = 1; step <= steps; step++) {
+        double fraction = (double)step / steps;
+        double remain = 1 - fraction;
+        GuiFontPoint next = {
+            remain * remain * from.x + 2 * remain * fraction * control.x + fraction * fraction * to.x,
+            remain * remain * from.y + 2 * remain * fraction * control.y + fraction * fraction * to.y,
+            1
+        };
+        gui_font_edge(outline, previous, next);
+        previous = next;
+    }
+}

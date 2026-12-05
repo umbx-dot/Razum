@@ -1,0 +1,11 @@
+int plt_result() {
+    asm {
+        call rz@plt_entry
+    }
+}
+
+int pc32_result() {
+    asm {
+        call rz@pc32_entry
+    }
+}

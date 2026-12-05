@@ -1,0 +1,54 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_INTERNAL_ENCODER
+#include <limits.h>
+
+#include "common/arena.h"
+#include "common/diagnostics.h"
+
+TextBuffer internal_image(InternalProgram *program) {
+    size_t count = program->instructions.length / sizeof(EncoderInstruction);
+    enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, MAX_INSTRUCTION = 15 };
+    uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding;
+    if (reserve >= INT_MAX || program->data.length > INT_MAX - reserve ||
+        count > (INT_MAX - reserve - program->data.length) / MAX_INSTRUCTION) {
+        fatal_error("the internal encoder output exceeds the image size limit");
+    }
+    size_t capacity = (size_t)reserve + count * MAX_INSTRUCTION + program->data.length;
+    bool foreign = program->import_symbols.length != 0;
+    size_t library_count = program->import_libraries.length / sizeof(EncoderPeLibrary);
+    size_t import_count = program->import_symbols.length / sizeof(EncoderPeImport);
+    if (foreign) {
+        uint64_t import_reserve = internal_import_reserve(program, library_count, import_count);
+        if (capacity + import_reserve >= INT_MAX) {
+            return (TextBuffer){0};
+        }
+        capacity += (size_t)import_reserve;
+    }
+    int64_t labels = program->label_count;
+    int32_t *positions = arena_alloc((size_t)labels * sizeof *positions);
+    TextBuffer image = {.data = arena_alloc(capacity), .capacity = capacity};
+    EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
+    uint8_t *data = (uint8_t *)program->data.data;
+    int imports = program->imports.length != 0 ? ENCODER_PE_IMPORT_LINKED :
+                  program->arguments ? ENCODER_PE_IMPORT_ARGUMENTS :
+                  program->writes ? ENCODER_PE_IMPORT_STDIO : ENCODER_PE_IMPORT_EXIT;
+    int size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                                      data, (int64_t)program->data.length, positions, labels,
+                                                      (EncoderPeLibrary *)program->import_libraries.data, (int64_t)library_count,
+                                                      (EncoderPeImport *)program->import_symbols.data, (int64_t)import_count,
+                                                      (uint8_t *)program->imports.data, (int64_t)program->imports.length, program->window_program)
+                       : program->windows ? rzc_encode_windows((uint8_t *)image.data, (int64_t)capacity,
+                                                     instructions, (int64_t)count, data, (int64_t)program->data.length, positions, labels,
+                                                     (uint8_t *)program->imports.data, (int64_t)program->imports.length,
+                                                     imports, program->separate_data, program->window_program)
+                                : rzc_encode_linux((uint8_t *)image.data, (int64_t)capacity,
+                                                   instructions, (int64_t)count, data, (int64_t)program->data.length, positions, labels,
+                                                   program->separate_data, program->readonly);
+    if (size < 0) {
+        return (TextBuffer){0};
+    }
+    image.length = (size_t)size;
+    return image;
+}
+#endif

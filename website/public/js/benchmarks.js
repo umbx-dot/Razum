@@ -12,7 +12,8 @@ const commands = `<section aria-labelledby="reproduce-the-results">
     <p>From the repository root:</p>
     <pre class="code-block"><code>python benchmarks/run_libraries.py
 python benchmarks/run_projects.py build/rz --native
-python benchmarks/run.py --compare c --compare cpp --compare rust --cpu znver3 -- -O -march=znver3</code></pre>
+python benchmarks/run_compiler.py
+python benchmarks/run.py --compare c --compare cpp --compare rust --cpu znver3 -- -march=znver3</code></pre>
     <p>Use <code>--baseline PATH</code> for the library before/after comparison and <code>python3</code> if needed. See <a href="/docs/optimizer.md">target flags and comparison options</a>.</p>
 </section>`;
 

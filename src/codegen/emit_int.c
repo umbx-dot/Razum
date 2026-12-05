@@ -182,6 +182,11 @@ void emit_int(FunctionContext *context, Expression *expression) {
             return;
         case EXPRESSION_NEW:
             emit_new(context, expression);
+            if (expression->allocation.checked) {
+                context->has_bounds_trap = true;
+                emit(context, "test rax, rax");
+                emit(context, "jz .@bounds_failure");
+            }
             return;
         case EXPRESSION_FUNCTION:
             if (expression->function_value->extern_dll != NULL) {
@@ -202,6 +207,9 @@ void emit_int(FunctionContext *context, Expression *expression) {
                 emit_place_load(context, expression);
             } else {
                 emit(context, "mov rax, %s", memory_operand(expression->name.symbol).text);
+            }
+            if (expression->name.moves_owner) {
+                emit(context, "mov %s, 0", memory_operand(expression->name.symbol).text);
             }
             return;
         case EXPRESSION_STRING:

@@ -1,0 +1,20 @@
+import archive.backend.archive_run;
+import archive.types;
+import archive.wire;
+import process;
+
+int archive_list(string source, ArchiveEntry entries[]) {
+    if (entries.length > 65536) { return ARCHIVE_LIMIT; }
+    char *request = new char[ARCHIVE_REQUEST_SIZE];
+    if (request == null) { return ARCHIVE_BACKEND; }
+    long used = 0;
+    bool valid = archive_request_field(request, &used, "L", 1) &&
+        archive_request_field(request, &used, source, 4095) && archive_request_number(request, &used, entries.length);
+    ProcessResult output;
+    long bound = entries.length * (ARCHIVE_RECORD_SIZE + 1023) + 1;
+    int status = valid ? archive_run(output, (string)request, bound) : ARCHIVE_INVALID;
+    if (status == ARCHIVE_OK) { status = archive_decode_entries(output.output, output.output_length, entries); }
+    process_free(output);
+    free(request);
+    return status;
+}

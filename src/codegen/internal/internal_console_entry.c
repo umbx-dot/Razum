@@ -1,0 +1,30 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_INTERNAL_ENCODER
+void internal_console_entry(InternalProgram *program, int main_label, int argument_label, int flush_label) {
+    if (program->windows) {
+        internal_instruction(program, ENCODER_SUB_RSP, 0, 40);
+    }
+    if (argument_label >= 0) {
+        internal_instruction(program, ENCODER_CALL, argument_label, 0);
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
+    }
+    internal_instruction(program, ENCODER_CALL, main_label, 0);
+    if (flush_label >= 0) {
+        uint32_t slot = program->windows ? 32 : 16;
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, slot);
+        internal_instruction(program, ENCODER_CALL, flush_label, 0);
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, slot);
+    }
+    if (program->windows) {
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+        bool foreign = program->import_symbols.length != 0;
+        internal_instruction(program, foreign ? ENCODER_CALL_IMPORT : ENCODER_CALL_RIP,
+                             foreign ? ENCODER_PE_EXIT_PROCESS : rzc_pe_import_slot(ENCODER_PE_EXIT_PROCESS), 0);
+    } else {
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RDI, ENCODER_RAX);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 231);
+        internal_instruction(program, ENCODER_SYSCALL, 0, 0);
+    }
+}
+#endif

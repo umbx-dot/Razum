@@ -1,0 +1,53 @@
+bool gui_font_points(GuiFontOutline *outline, byte *bytes, int offset, int end, int count) {
+    for (int i = 0; i < count;) {
+        if (offset >= end) {
+            return false;
+        }
+        int flags = (int)bytes[offset];
+        offset++;
+        int repeat = 1;
+        if ((flags & 8) != 0) {
+            if (offset >= end) {
+                return false;
+            }
+            repeat += (int)bytes[offset];
+            offset++;
+        }
+        if (repeat > count - i) {
+            return false;
+        }
+        while (repeat > 0) {
+            outline.points[i].flags = flags;
+            i++;
+            repeat--;
+        }
+    }
+    for (int axis = 0; axis < 2; axis++) {
+        int position = 0;
+        int short_mask = 2 << axis;
+        int same_mask = 16 << axis;
+        for (int i = 0; i < count; i++) {
+            int flags = outline.points[i].flags;
+            if ((flags & short_mask) != 0) {
+                if (offset >= end) {
+                    return false;
+                }
+                int delta = (int)bytes[offset];
+                offset++;
+                position += (flags & same_mask) != 0 ? delta : -delta;
+            } else if ((flags & same_mask) == 0) {
+                if (offset > end - 2) {
+                    return false;
+                }
+                position += gui_font_s16(bytes, offset);
+                offset += 2;
+            }
+            if (axis == 0) {
+                outline.points[i].x = position;
+            } else {
+                outline.points[i].y = position;
+            }
+        }
+    }
+    return true;
+}

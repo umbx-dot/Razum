@@ -1,0 +1,33 @@
+import gui.state;
+import gui.input;
+import linux;
+
+bool gui_wl_read_paste(bool expired) {
+    long fd = gui_desktop.wl_paste_fd_plus_one - 1;
+    int capacity = (int)gui.paste_buffer.length - 1;
+    long count = 0;
+    if (!expired) {
+        while (gui.paste_length < capacity) {
+            count = system_call(SYS_READ, fd, (long)&gui.paste_buffer[gui.paste_length],
+                                capacity - gui.paste_length, 0);
+            if (count == EINTR) {
+                continue;
+            }
+            if (count <= 0) {
+                break;
+            }
+            gui.paste_length += (int)count;
+        }
+        if (count == EAGAIN && gui.paste_length < capacity) {
+            return false;
+        }
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0);
+    gui_desktop.wl_paste_fd_plus_one = 0;
+    if (!expired && count >= 0) {
+        gui_paste_ready();
+    } else {
+        gui.paste_length = 0;
+    }
+    return true;
+}

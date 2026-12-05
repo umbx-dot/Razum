@@ -1,0 +1,51 @@
+import object.coff_section;
+import object.coff_symbol;
+
+int coff64_named_string_size(EncoderLayout *layout, byte names[], int first_name) {
+    int total = 0;
+    for (int index = 0; index < layout.named_count; index++) {
+        EncoderObjectSection section = layout.named_sections[index];
+        if (section.name < 0 || section.name_length <= 0 || section.name_length > names.length - section.name) {
+            return -1;
+        }
+        if (section.name_length > 8) {
+            if (first_name + total > 9999999) {
+                return -1;
+            }
+            total += section.name_length + 1;
+        }
+    }
+    return total;
+}
+
+void coff64_named_sections(byte image[], EncoderLayout *layout, byte names[], int first_section, int symbol_table,
+                           int strings, int name) {
+    for (int index = 0; index < layout.named_count; index++) {
+        EncoderObjectSection section = layout.named_sections[index];
+        int section_number = first_section + index;
+        ulong header_name = 0;
+        ulong symbol_name = 0;
+        if (section.name_length <= 8) {
+            for (int offset = 0; offset < section.name_length; offset++) {
+                header_name |= (ulong)names[section.name + offset] << (8 * offset);
+            }
+            symbol_name = header_name;
+        } else {
+            header_name = 0x2f;
+            int digits = name;
+            for (int offset = 7; offset > 0; offset--) {
+                header_name |= (ulong)(0x30 + digits % 10) << (8 * offset);
+                digits /= 10;
+            }
+            symbol_name = (ulong)name << 32;
+            for (int offset = 0; offset < section.name_length; offset++) {
+                image[strings + name + offset] = names[section.name + offset];
+            }
+            image[strings + name + section.name_length] = 0;
+            name += section.name_length + 1;
+        }
+        coff64_object_section(image, 20 + 40 * (section_number - 1), header_name, section.offset, section.size,
+                              section.reloc_offset, section.reloc_size / 10, section.flags | coff64_alignment_flags(section.alignment));
+        coff64_object_symbol(image, symbol_table + 18 * (section_number - 1), symbol_name, 0, section_number, 0, 3);
+    }
+}
