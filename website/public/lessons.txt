@@ -19,7 +19,7 @@ int main() {
 | `print("...");` | write text and end the line; text in double quotes is a *string* |
 | `return 0;` | end the program; 0 means "no problems" |
 
-Copy the punctuation as well as the words. A semicolon `;` ends a statement such as `print(...);` or `return 0;`. Braces `{ }` group the statements inside `main`.
+A line break can end a complete statement such as `print(...)` or `return 0`. Use a semicolon `;` to separate two statements on the same line. Braces `{ }` group the statements inside `main`.
 --- starter
 import stdio;
 

@@ -85,7 +85,7 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 
 | File | Job |
 |---|---|
-| `token_stream.h`, `token_stream.c` | Look at, accept and expect tokens |
+| `token_stream.h`, `token_stream.c` | Look at, accept and expect tokens, including statement endings |
 | `describe_token.c` | `'x'` or "the end of the file" for messages |
 | `parsing.h` | Parser functions |
 | `parse_file.c` | File-level `checked;`, imports, structs, enums, globals, foreign declarations and function definitions |

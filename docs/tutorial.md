@@ -77,7 +77,7 @@ Line by line:
 | `return 0;` | End `main` and give back 0, which tells Windows "finished without problems". |
 | `}` | The end of `main`. Braces `{ }` group the lines that belong together. |
 
-Every instruction (a **statement**) ends with a semicolon `;`. Indentation (the spaces at the start of lines) does not change the meaning; it is there so people can see the structure.
+An instruction such as `print("Hello, world!")` is a **statement**. A line break can end a complete statement. Use a semicolon `;` to separate two statements on the same line. Indentation helps people see the structure.
 
 `rzc hello.rz --run` built `hello.exe` and ran it. You can run the `.exe` again without compiling: `.\hello.exe`.
 
@@ -92,7 +92,7 @@ Every instruction (a **statement**) ends with a semicolon `;`. Indentation (the 
 ### Tasks
 
 1. Print your name on one line and your favourite food on the next.
-2. Delete the `;` after the `print(...)` line and compile. Read the message, then put the `;` back.
+2. Remove the semicolons from the two `print(...)` lines and run the program again. Then put both calls on one line and separate them with a semicolon.
 
 <details><summary>Solution</summary>
 
@@ -106,7 +106,7 @@ int main() {
 }
 ```
 
-Without the semicolon, `rzc` reports `hello.rz:5:5: error: expected ';', found 'return'`: on line 5, column 5, it expected the `;` that ends the previous statement. The position points at the first thing after the missing character, so look just before it.
+Both versions print the same output. On one line, keep the semicolon between the calls so the compiler knows where the first call ends.
 
 </details>
 

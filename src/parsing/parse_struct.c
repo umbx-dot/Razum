@@ -17,7 +17,7 @@ static Field *parse_field(TokenStream *stream) {
     field->shape = parse_array_suffix(stream, base);
     field->line = start->line;
     field->column = start->column;
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return field;
 }
 

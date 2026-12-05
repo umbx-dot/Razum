@@ -53,6 +53,19 @@ bool stream_accept_keyword(TokenStream *stream, const char *text) {
     return true;
 }
 
+bool stream_at_statement_end(const TokenStream *stream, int offset) {
+    const Token *next = stream_peek(stream, offset);
+    return next->kind == TOKEN_END || stream_is_operator(stream, ";", offset) ||
+           stream_is_operator(stream, "}", offset) ||
+           (stream->index + offset > 0 && next->line > stream_peek(stream, offset - 1)->line);
+}
+
+void stream_end_statement(TokenStream *stream) {
+    if (!stream_at_statement_end(stream, 0) || stream_is_operator(stream, ";", 0)) {
+        stream_expect_operator(stream, ";");
+    }
+}
+
 const Token *stream_expect_operator(TokenStream *stream, const char *text) {
     const Token *token = stream_current(stream);
     if (!stream_is_operator(stream, text, 0)) {

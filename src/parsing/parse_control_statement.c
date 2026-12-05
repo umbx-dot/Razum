@@ -56,7 +56,7 @@ static Statement *parse_do(TokenStream *stream, const Token *start) {
         compile_error(found->line, found->column, "a do loop ends with while (condition);, found %s", describe_token(found));
     }
     statement->while_statement.condition = parse_condition(stream);
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return statement;
 }
 
@@ -96,15 +96,16 @@ static Statement *parse_switch(TokenStream *stream, const Token *start) {
 
 static Statement *parse_return(TokenStream *stream, const Token *start) {
     Statement *statement = new_statement(STATEMENT_RETURN, start->line, start->column);
-    if (!stream_is_operator(stream, ";", 0)) {
+    if (!stream_is_operator(stream, ";", 0) && !stream_is_operator(stream, "}", 0) &&
+        stream_current(stream)->kind != TOKEN_END) {
         statement->return_value = parse_expression(stream);
     }
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return statement;
 }
 
 static Statement *parse_jump(TokenStream *stream, const Token *start, StatementKind kind) {
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return new_statement(kind, start->line, start->column);
 }
 

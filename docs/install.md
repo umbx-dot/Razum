@@ -1,6 +1,6 @@
 # Install Razum
 
-Use the released installer to get the compiler (`rzc`) and project driver (`rz`) on x86-64 Windows or Linux. Download the installer and `SHA256SUMS` from the same [release](https://github.com/umbx-dot/Razum/releases). The v0.2.0 installers predate Rasm and checked memory. [Build from source](#build-from-source) to use the current features.
+Use the released installer to get the compiler (`rzc`) and project driver (`rz`) on x86-64 Windows or Linux. Download the installer and `SHA256SUMS` from the same [release](https://github.com/umbx-dot/Razum/releases).
 
 ## Windows
 
@@ -17,10 +17,10 @@ Quiet mode also accepts `--no-path`, `--no-file-association` and `--no-cmake`. F
 
 ## Linux
 
-The Razum 0.3.0 Linux package runs on x86-64 with glibc 2.35 or later. This command downloads the release installer, checks its SHA-256 hash against the release manifest, and installs it for the current user without root.
+The Razum 0.3.1 Linux package runs on x86-64 with glibc 2.35 or later. This command downloads the release installer, checks its SHA-256 hash against the release manifest, and installs it for the current user without root.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.0/installer/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.1/installer/linux/install.sh | sh
 ```
 
 The one-liner skips the VS Code extension. For a manual or interactive installation, download the shell installer and checksum from the release.

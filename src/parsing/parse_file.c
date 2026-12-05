@@ -15,7 +15,7 @@ static Import *parse_import(TokenStream *stream, const char *source_path) {
         text_append(&name, ".");
         text_append(&name, stream_expect_name(stream, "a folder name after '.'")->text);
     }
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     Import *import = arena_alloc(sizeof *import);
     import->name = arena_copy_text(name.data, name.length);
     import->line = start->line;
@@ -60,7 +60,7 @@ static Function *parse_function(TokenStream *stream, const Token *start, const S
     stream_expect_operator(stream, ")");
     function->extern_dll = extern_dll;
     if (extern_dll != NULL) {
-        stream_expect_operator(stream, ";");
+        stream_end_statement(stream);
     } else if (stream_accept_operator(stream, ";")) {
         function->is_prototype = true;
     } else {
@@ -129,7 +129,7 @@ static GlobalVariable *parse_global(TokenStream *stream, const Token *start, Sha
     if (stream_accept_operator(stream, "=")) {
         variable->initial = parse_initializer(stream);
     }
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return variable;
 }
 
@@ -151,7 +151,11 @@ static void parse_item(void *data) {
     bool is_library = context->is_library;
     const Token *start = stream_current(stream);
     bool declares_program = start->kind == TOKEN_NAME && strcmp(start->text, "program") == 0 &&
-                            stream_peek(stream, 1)->kind == TOKEN_NAME && stream_is_operator(stream, ";", 2);
+                            stream_peek(stream, 1)->kind == TOKEN_NAME &&
+                            (stream_is_operator(stream, ";", 2) ||
+                             (stream_at_statement_end(stream, 2) &&
+                              (strcmp(stream_peek(stream, 1)->text, "gui") == 0 ||
+                               strcmp(stream_peek(stream, 1)->text, "console") == 0)));
     if (declares_program) {
         const Token *kind = stream_peek(stream, 1);
         if (strcmp(kind->text, "gui") != 0 && strcmp(kind->text, "console") != 0) {
@@ -160,7 +164,7 @@ static void parse_item(void *data) {
         program->is_window_program = strcmp(kind->text, "gui") == 0;
         stream_advance(stream);
         stream_advance(stream);
-        stream_advance(stream);
+        stream_end_statement(stream);
     } else if (stream_is_keyword(stream, "import")) {
         list_push(&program->imports, parse_import(stream, source_path));
     } else if (stream_is_keyword(stream, "struct")) {

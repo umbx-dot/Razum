@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-Statement *parse_declaration(TokenStream *stream, bool require_semicolon) {
+Statement *parse_declaration(TokenStream *stream, bool end_statement) {
     const Token *start = stream_current(stream);
     bool readonly = start->kind == TOKEN_NAME && strcmp(start->text, "localconst") == 0;
     bool inferred = stream_peek(stream, 1)->kind == TOKEN_NAME &&
@@ -29,8 +29,8 @@ Statement *parse_declaration(TokenStream *stream, bool require_semicolon) {
     } else if (stream_accept_operator(stream, "=")) {
         declaration->declaration.initial = parse_initializer(stream);
     }
-    if (require_semicolon) {
-        stream_expect_operator(stream, ";");
+    if (end_statement) {
+        stream_end_statement(stream);
     }
     return declaration;
 }

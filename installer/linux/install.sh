@@ -2,7 +2,7 @@
 set -eu
 
 install_release() {
-    version=v0.3.0
+    version=v0.3.1
     release="https://github.com/umbx-dot/Razum/releases/download/$version"
     case "$(uname -s):$(uname -m)" in
         Linux:x86_64) ;;

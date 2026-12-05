@@ -26,7 +26,7 @@ int main() {
 .\build\rzc.exe examples\hello.rz --run
 ```
 
-Razum 0.3.0 includes Rasm and [checked memory with ownership and borrowing](docs/language.md#owned-values-and-borrows). [Install Razum](docs/install.md)
+Razum 0.3.1 adds owned arrays, checked slices, parallel project builds, and optional statement semicolons. [Install Razum](docs/install.md)
 
 A hello world is a 1,328-byte `.exe` on Windows and a 728-byte executable on Linux. `rzc` is written in C17. Its standard libraries are written in razum itself, with `asm { }` blocks where they need the machine directly, and are embedded into `rzc.exe`.
 
@@ -76,7 +76,7 @@ Use `import archive;` to create ZIP, TAR, TAR.GZ and 7z archives, read RAR files
 ## Install (Linux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.0/installer/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.1/installer/linux/install.sh | sh
 ```
 
 To build the installer from a checkout:

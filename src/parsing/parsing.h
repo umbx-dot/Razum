@@ -9,7 +9,7 @@ Expression *parse_expression(TokenStream *stream);
 PointerList parse_arguments(TokenStream *stream);
 Statement *parse_statement(TokenStream *stream);
 Statement *parse_block(TokenStream *stream);
-Statement *parse_declaration(TokenStream *stream, bool require_semicolon);
+Statement *parse_declaration(TokenStream *stream, bool end_statement);
 Statement *parse_simple_statement(TokenStream *stream);
 Statement *parse_control_statement(TokenStream *stream);
 ValueType parse_type(TokenStream *stream);

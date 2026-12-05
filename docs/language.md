@@ -30,7 +30,7 @@ Hello from razum!
 ## Source files and comments
 
 - A source file has the extension `.rz` and is UTF-8 or ASCII text.
-- Spaces, tabs and line breaks only separate tokens; indentation has no meaning.
+- Indentation has no meaning. Line breaks can end a complete statement.
 - `// comment` runs to the end of the line. `/* comment */` can span lines and does not nest.
 
 The compiler accepts a UTF-8 byte order mark at the beginning of a file. Write identifiers and source punctuation as described under [names and keywords](#names-and-keywords). String and character literals follow their own [encoding rules](#literals).
@@ -348,6 +348,10 @@ So `byte + byte` is `int`, `"a" + 1` is `int` (98), and `float * int` is `float`
 - Strings support read-only byte indexing. Use the [text library](libraries.md#text) to join or compare strings.
 
 ## Statements
+
+A complete statement can end with a semicolon, a line break, or the closing brace of its block. Use a semicolon between statements on the same line and between clauses in a `for` header. A line break can also end imports, global declarations, and struct fields. Keep the semicolon on forward declarations and the file-wide `checked;` directive.
+
+Expressions can continue onto the next line. If the next line can be parsed as part of the current expression, use a semicolon to separate the statements. Write `return;` when the next token could be parsed as a return value.
 
 | Statement | Example | Notes |
 |---|---|---|

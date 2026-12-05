@@ -41,6 +41,6 @@ Statement *parse_statement(TokenStream *stream) {
         return control;
     }
     Statement *statement = parse_simple_statement(stream);
-    stream_expect_operator(stream, ";");
+    stream_end_statement(stream);
     return statement;
 }
