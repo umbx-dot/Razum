@@ -12,6 +12,12 @@ NASM 3.01 rejects `$`-escaped names in ELF `global` directives. The emitter uses
 
 The variable-sized PE import layout puts `.text` first. Its virtual address starts at the page-aligned end of the headers, 0x1000 with the current header size. The compact layout still maps `.idata` at 0x1000 and `.text` at 0x2000. Native Windows rejected variable-import images with the old gap under error 193, while Wine loaded them. The regression checks PE header and section addresses in executables and DLLs on both build hosts. [PE section table](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers)
 
+## Hosted test fixtures
+
+The Wayland and X11 smoke fixture schedules a second frame while testing static windows. This lets a headless compositor stay idle between frames without requiring keyboard or pointer input. The DNS fixture binds UDP to a system-selected port first. It opens a TCP socket on the same number only for the fallback case and retries the pair if the TCP number is already in use.
+
+Windows exposes all 32 bits of the process exit code to Python. Linux exposes the low eight bits. The numeric assembly fixture returns 264, so the two harness expectations are 264 and 8.
+
 ## Project build performance
 
 Measured on a Ryzen 7 5700X with Windows 11 and Fedora 45 under WSL 2. The manifest example builds a report and shared library on both systems, plus a DLL client on Windows. The cold build fetches a tagged CSV package from a local Git repository into an empty cache, and the warm build reuses the outputs with `--offline`. The first four rows are medians of five runs. The mixed-language example uses one fresh build directory and one offline repeat. The native link time comes from Ninja. The Arch Linux project timings are seven-run medians, with one fresh native integration build and one warm repeat. The initial native total includes downloading and building Lua.

@@ -40,6 +40,7 @@ int main(string args[]) {
             return 9;
         }
         gui_heading("Razum GUI smoke");
+        gui_wake_after(16);
         if (!gui_frame()) {
             return 10;
         }
@@ -54,6 +55,7 @@ int main(string args[]) {
             return 12;
         }
         gui_heading("Razum GUI smoke");
+        gui_wake_after(16);
         if (!gui_frame()) {
             return 13;
         }
@@ -65,6 +67,7 @@ int main(string args[]) {
             return 15;
         }
         gui_heading("Razum GUI overlay");
+        gui_wake_after(16);
         if (!gui_frame()) {
             return 16;
         }

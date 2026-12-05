@@ -80,24 +80,45 @@ int check_dns(int mode) {
     DnsFixture fixture;
     fixture.status = 1;
     fixture.mode = mode;
-    fixture.tcp = net_tcp_listen("127.0.0.1", 0, 8);
+    fixture.tcp = -1;
     NetAddress endpoint;
     NetAddress answer;
-    if (fixture.tcp < 0 || net_local_address(fixture.tcp, &endpoint) != 0) {
-        return 1;
+    for (int attempt = 0; attempt < 8; attempt++) {
+        fixture.udp = net_udp_bind("127.0.0.1", 0);
+        if (fixture.udp < 0) {
+            return 2;
+        }
+        if (net_local_address(fixture.udp, &endpoint) != 0) {
+            net_close(fixture.udp);
+            return 1;
+        }
+        if (mode != 2) {
+            break;
+        }
+        fixture.tcp = net_tcp_listen("127.0.0.1", net_port(&endpoint), 8);
+        if (fixture.tcp >= 0) {
+            break;
+        }
+        net_close(fixture.udp);
+        fixture.udp = -1;
     }
-    fixture.udp = net_udp_bind("127.0.0.1", net_port(&endpoint));
     if (fixture.udp < 0) {
-        return 2;
+        return 1;
     }
     long worker = thread_start(dns_fixture, (long)&fixture);
     if (worker == 0) {
+        net_close(fixture.udp);
+        if (fixture.tcp >= 0) {
+            net_close(fixture.tcp);
+        }
         return 3;
     }
     int code = net_dns_lookup("alias.test", NET_IPV4, &endpoint, &answer, 1000);
     thread_join(worker);
     net_close(fixture.udp);
-    net_close(fixture.tcp);
+    if (fixture.tcp >= 0) {
+        net_close(fixture.tcp);
+    }
     if (fixture.status != 0) {
         return 4;
     }

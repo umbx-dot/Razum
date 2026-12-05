@@ -421,7 +421,7 @@ with tempfile.TemporaryDirectory(prefix="razum-internal-test-") as directory:
             run = subprocess.run([program], capture_output=True)
             assert (run.returncode, run.stdout, run.stderr) == (50, b"", b""), run
 
-    for fixture, status in (("inline_labels.rz", 24), ("inline_numbers.rz", 8), ("inline_expressions.rz", 42),
+    for fixture, status in (("inline_labels.rz", 24), ("inline_numbers.rz", 264 if WINDOWS else 8), ("inline_expressions.rz", 42),
                             ("inline_scalar_ops.rz", 35), ("inline_vectors.rz", 16), ("inline_addressing.rz", 58),
                             ("inline_stack.rz", 42), ("inline_string_ops.rz", 57), ("inline_atomics.rz", 43),
                             ("inline_bit_tests.rz", 51), ("inline_counter_branches.rz", 47),
@@ -517,7 +517,7 @@ with tempfile.TemporaryDirectory(prefix="razum-internal-test-") as directory:
                     assert bytes.fromhex("c5 f3 58 c2 c5 f5 fe c2") in image
                     assert bytes.fromhex("d9 e8 d9 e8 de c1") in image
                 run = subprocess.run([program], capture_output=True)
-                assert (run.returncode, run.stdout, run.stderr) == (status, b"", b""), run
+                assert (run.returncode, run.stdout, run.stderr) == (status, b"", b""), (fixture, flags, run)
 
     escapes = work / "extended_assembly_escapes.rz"
     escapes.write_text(
