@@ -153,8 +153,6 @@ with tempfile.TemporaryDirectory(prefix="razum-encoder-bss-") as directory:
                     pe, = struct.unpack_from("<I", image, 60)
                     assert struct.unpack_from("<I", image, pe + 24 + 12) == ((2 << 20) + 12,)
                     assert len(image) < 4096
-                    if HOST == "windows":
-                        assert subprocess.run([legacy], timeout=10).returncode == 27
                 if HOST == "windows":
                     if kind == "exe":
                         assert subprocess.run([target], timeout=10).returncode == 27
@@ -192,9 +190,10 @@ with tempfile.TemporaryDirectory(prefix="razum-encoder-bss-") as directory:
             assert executable.stat().st_size < 4096
             if target == HOST:
                 assert subprocess.run([executable], timeout=10).returncode == 42
-                oracle = work / f"legacy-aligned{executable_suffix}"
-                assemble_legacy([*common, "-o", oracle])
-                assert subprocess.run([oracle], timeout=10).returncode == 42
+                if target == "linux":
+                    oracle = work / f"legacy-aligned{executable_suffix}"
+                    assemble_legacy([*common, "-o", oracle])
+                    assert subprocess.run([oracle], timeout=10).returncode == 42
 
             obj = work / f"aligned-program{object_suffix}"
             subprocess.run([*common, "--object", "-o", obj], env=WITHOUT_TOOLS, check=True)

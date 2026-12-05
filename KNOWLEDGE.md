@@ -16,6 +16,8 @@ The variable-sized PE import layout puts `.text` first. Its virtual address star
 
 The Wayland and X11 smoke fixture schedules a second frame while testing static windows. This lets a headless compositor stay idle between frames without requiring keyboard or pointer input. The DNS fixture binds UDP to a system-selected port first. It opens a TCP socket on the same number only for the fallback case and retries the pair if the TCP number is already in use.
 
+The PE BSS comparison inspects the NASM-assembled listing's size and uninitialized data fields. The listing's legacy low-alignment, single-section PE with a virtual tail is rejected by native Windows. The suite runs Rasm executables and loads Rasm DLLs to verify that their page-aligned BSS is zero-filled.
+
 Windows exposes all 32 bits of the process exit code to Python. Linux exposes the low eight bits. The numeric assembly fixture returns 264, so the two harness expectations are 264 and 8.
 
 ## Project build performance
