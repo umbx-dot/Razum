@@ -84,12 +84,17 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 
 ### `src/parsing/`: tokens to syntax tree (recursive descent)
 
+Seeded builds ask the Razum parser for one top-level item at a time. It builds indexed nodes in a reusable buffer and returns source positions and an error code to the C driver. Keeping the same C recovery loop preserves the existing multi-error behavior. The C checker receives its existing arena-backed nodes while its own passes are ported.
+
 | File | Job |
 |---|---|
 | `token_stream.h`, `token_stream.c` | Look at, accept and expect tokens, including statement endings |
 | `describe_token.c` | `'x'` or "the end of the file" for messages |
 | `parsing.h` | Parser functions |
-| `parse_file.c` | File-level `checked;`, imports, structs, enums, globals, foreign declarations and function definitions |
+| `parse_file.c` | Set the file-wide checked mode, select the parser, and recover at the next item after a syntax error |
+| `native_parser.h`, `parse_native.c` | Verify token ABI layout and run the Razum parser with reusable storage for a complete item |
+| `parse_native_error.c` | Render the parser's error record through the compiler's diagnostic system |
+| `materialize_item.c`, `materialize_statement.c`, `materialize_expression.c`, `materialize_shape.c` | Build the existing checker-facing structures from the indexed Razum tree |
 | `parse_block.c`, `parse_statement.c` | `{ }` blocks; choose the statement kind, including `asm` |
 | `parse_for_each.c`, `lower_for_each.c` | Read value loops and lower their once-evaluated arrays to bounded counted loops |
 | `scan_format.c`, `parse_format.c` | Scan interpolation chunks and parse their embedded expressions at the original source positions |
@@ -432,14 +437,18 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `examples/mixed_project/` | C, C++ and razum in one CMake project; built by `tests/test_cmake.sh` |
 | `cmake/embed_libraries.cmake` | Turns every `libraries/**/*.rz` and `*.asm` into a byte array in `build/embedded_files.c` |
 | `cmake/verify_encoder_seed.cmake` | Verifies the pinned compiler checksum before generating the encoder object |
-| `cmake/build_razum_lexer.cmake` | Uses the same verified seed to build the Razum lexer object and its C header for the host ABI |
+| `cmake/build_razum_frontend.cmake` | Uses the same verified seed to build the Razum lexer and parser object and its C header for the host ABI |
 | `cmake/use_encoder_snapshot.cmake`, `toolchain/bootstrap/` | Check and link the frozen x86-64 encoder object when building without an existing compiler seed |
 | `CMakeLists.txt` | Builds `rzc.exe` from `src/` plus the generated file |
 | `editors/vscode/` | VS Code syntax, diagnostics, symbols, Run and Show Assembly. `project.js` gets package import paths from bundled `rz compiler-args --offline` and watches manifest and lockfile changes. The VSIX ships `rzc` and `rz`. |
 | `tests/` | `run_all.sh`, three script suites with their `programs/`, `errors/`, `shapes/` and `modules/` cases, and `installer/test_path_list.c` |
 | `tests/lexer/`, `tests/test_lexer.sh` | Compare complete token streams and lexical diagnostics with the C reference and measure both scanners |
+| `tests/parser/`, `tests/test_parser.sh` | Compare complete syntax trees, source locations, exact error messages, and recovery with the C parser |
+| `tests/compare_frontend.py`, `tests/frontend_parser_fixtures.py` | Compare batches of probe output on the repository corpus and targeted grammar cases |
 | `toolchain/frontend/lexing/` | Scan byte spans into caller-owned token records and a shared decoded byte pool. Token offsets preserve positions and interpolation boundaries |
 | `toolchain/frontend/bridge/lex_into.rz` | Export a lexer entry point with no file I/O or allocation across the C ABI |
+| `toolchain/frontend/bridge/parse_into.rz` | Export a complete-item parser that receives existing tokens and bounded node storage |
+| `toolchain/frontend/parsing/` | Parse declarations, statements, expressions, and types into a flat tree. Precedence climbing visits only the binary operator levels present in the input |
 | `toolchain/frontend/source/`, `host/`, `probe/` | Load source, print lexical errors, and dump tokens for the standalone comparison on Windows and Linux |
 | `toolchain/encoder/x64/` | Standalone Razum x86-64 encoders. Append to caller-provided byte buffers, then resolve relative branches by offset. Prefer shorter equivalent immediate moves and resolved jumps |
 | `toolchain/encoder/bytes/write_le.rz` | Writes known-size little-endian fields after the caller checks capacity |

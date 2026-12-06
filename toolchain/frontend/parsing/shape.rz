@@ -1,0 +1,76 @@
+import parsing.nodes
+import parsing.type_name
+
+int parse_array_node(Parser *parser, int base);
+int parse_shape_node(Parser *parser);
+
+int parse_new_shape(Parser *parser, int kind, ParserToken *token) {
+    int index = parse_node(parser, P_SHAPE, token)
+    parser->nodes[index].detail = kind
+    return index
+}
+
+int parse_function_node(Parser *parser, ParserToken *start) {
+    int index = parse_new_shape(parser, P_FUNCTION, start)
+    ParseNode *shape = &parser->nodes[index]
+    parse_expect_op(parser, "(")
+    int tail = 0
+    if (!parse_op(parser, 0, ")")) {
+        do {
+            int parameter = parse_shape_node(parser)
+            if (parser->result->code != P_NO_ERROR) { return 0; }
+            ParseNode *node = &parser->nodes[parameter]
+            if (node->flags != 0) {
+                parse_error(parser, P_MESSAGE, node->line, node->column, "function values cannot take managed pointers")
+                return 0
+            }
+            if (parse_peek(parser, 0)->kind == P_NAME) { parse_take(parser); }
+            parse_link(parser, &shape->second, &tail, parse_array_node(parser, parameter))
+        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+    }
+    parse_expect_op(parser, ")")
+    shape->third = parse_accept_op(parser, "->") ? parse_shape_node(parser) : parse_new_shape(parser, P_VOID, start)
+    if (parser->nodes[shape->third].flags != 0) {
+        parse_token_error(parser, P_MESSAGE, start, "function values cannot return managed pointers")
+    }
+    return index
+}
+
+int parse_shape_node(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    ParserToken *token = parse_peek(parser, 0)
+    int mode = parse_pointer_prefix(parser)
+    if (mode != 0) {
+        parse_take(parser)
+        int index = parse_shape_node(parser)
+        ParseNode *base = &parser->nodes[index]
+        if (base->flags != 0 || (base->detail != P_POINTER && !parse_op(parser, 0, "["))) {
+            parse_token_error(parser, P_POINTER_PREFIX, token, "")
+            return 0
+        }
+        if (parse_accept_op(parser, "[")) {
+            parse_expect_op(parser, "]")
+            int array = parse_new_shape(parser, P_ARRAY, token)
+            parser->nodes[array].first = index
+            parser->nodes[array].value = (ulong)(long)-1
+            index = array
+        }
+        parser->nodes[index].flags = mode
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "fn")) { return parse_function_node(parser, token); }
+    int type = token->kind == P_NAME ? P_STRUCT : parser_type_name(token)
+    if (type == P_UNKNOWN) {
+        parse_token_error(parser, P_FOUND, token, "expected a type such as int, double, bool, char or string, found")
+        return 0
+    }
+    parse_take(parser)
+    int index = parse_new_shape(parser, type, token)
+    if (type == P_STRUCT) { parser->nodes[index].token = token; }
+    while (parser->result->code == P_NO_ERROR && parse_op(parser, 0, "*")) {
+        int pointer = parse_new_shape(parser, P_POINTER, parse_take(parser))
+        parser->nodes[pointer].first = index
+        index = pointer
+    }
+    return index
+}

@@ -1,0 +1,8 @@
+import parsing.precedence
+
+int parse_condition_node(Parser *parser) {
+    parse_expect_op(parser, "(")
+    int condition = parse_expression_node(parser)
+    parse_expect_op(parser, ")")
+    return condition
+}

@@ -1,0 +1,32 @@
+import parsing.primary
+
+bool parse_starts_cast(Parser *parser) {
+    ParserToken *next = parse_peek(parser, 1)
+    if (parser_type_name(next) != P_UNKNOWN || parse_matches(parser, 1, P_KEYWORD, "fn")) { return true; }
+    if (next->kind != P_NAME) { return false; }
+    if (parse_op(parser, 2, ")")) {
+        ParserToken *after = parse_peek(parser, 3)
+        int kind = after->kind
+        return kind == P_NAME || kind == P_INT || kind == P_DOUBLE || kind == P_CHAR || kind == P_STRING ||
+               kind == P_KEYWORD || parse_op(parser, 3, "(") || parse_op(parser, 3, "!") || parse_op(parser, 3, "~")
+    }
+    if (!parse_op(parser, 2, "*")) { return false; }
+    int offset = 2
+    while (parse_op(parser, offset, "*")) { offset++; }
+    return parse_op(parser, offset, ")")
+}
+
+int parse_cast_node(Parser *parser) {
+    ParserToken *start = parse_take(parser)
+    ParserToken *target = parse_peek(parser, 0)
+    int shape = parse_shape_node(parser)
+    if (parser->nodes[shape].detail == P_VOID) {
+        parse_token_error(parser, P_MESSAGE, target, "a value cannot be converted to void")
+        return 0
+    }
+    parse_expect_op(parser, ")")
+    int index = parse_node(parser, P_CAST, start)
+    parser->nodes[index].first = shape
+    parser->nodes[index].second = parse_unary_node(parser)
+    return index
+}

@@ -1,0 +1,71 @@
+import parsing.array_shape
+import parsing.postfix
+import parsing.interpolation
+
+int parse_literal_node(Parser *parser, ParserToken *token) {
+    int kind = token->kind == P_DOUBLE ? P_REAL : token->kind == P_STRING ? P_TEXT : P_NUMBER
+    int index = parse_node(parser, kind, token)
+    ParseNode *value = &parser->nodes[index]
+    value->token = token
+    value->value = token->integer
+    if (token->kind == P_CHAR) { value->detail = P_CHARACTER; }
+    if (token->kind == P_INT && token->integer > (ulong)9223372036854775807) { value->flags = 1; }
+    parse_take(parser)
+    return index
+}
+
+int parse_primary_node(Parser *parser) {
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind == P_INT || token->kind == P_DOUBLE || token->kind == P_STRING || token->kind == P_CHAR) {
+        return parse_literal_node(parser, token)
+    }
+    if (token->kind == P_FORMAT) {
+        parse_take(parser)
+        return parse_interpolation_node(parser, token)
+    }
+    if (token->kind == P_NAME) {
+        parse_take(parser)
+        bool call = parse_op(parser, 0, "(")
+        int index = parse_node(parser, call ? P_CALL : P_IDENTIFIER, token)
+        parser->nodes[index].token = token
+        if (call) { parse_call_arguments(parser, &parser->nodes[index]); }
+        return parse_postfix_node(parser, index)
+    }
+    if (parse_op(parser, 0, "[")) { return parse_collection_node(parser, "]", false); }
+    if (parse_accept(parser, P_KEYWORD, "null")) {
+        int index = parse_node(parser, P_NUMBER, token)
+        parser->nodes[index].detail = P_POINTER
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "new")) {
+        int index = parse_node(parser, P_NEW, token)
+        parser->nodes[index].first = parse_shape_node(parser)
+        if (parse_accept_op(parser, "[")) {
+            parser->nodes[index].second = parse_expression_node(parser)
+            parse_expect_op(parser, "]")
+        }
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "sizeof")) {
+        int index = parse_node(parser, P_SIZEOF, token)
+        parse_expect_op(parser, "(")
+        int base = parse_shape_node(parser)
+        parser->nodes[index].first = parse_array_node(parser, base)
+        parse_expect_op(parser, ")")
+        return index
+    }
+    bool truth = parse_accept(parser, P_KEYWORD, "true")
+    if (truth || parse_accept(parser, P_KEYWORD, "false")) {
+        int index = parse_node(parser, P_NUMBER, token)
+        parser->nodes[index].value = truth ? (ulong)1 : (ulong)0
+        parser->nodes[index].detail = P_BOOL
+        return index
+    }
+    if (parse_accept_op(parser, "(")) {
+        int expression = parse_expression_node(parser)
+        parse_expect_op(parser, ")")
+        return parse_postfix_node(parser, expression)
+    }
+    parse_token_error(parser, P_FOUND, token, "expected a value, found")
+    return 0
+}

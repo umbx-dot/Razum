@@ -1,0 +1,33 @@
+import parsing.error
+
+int parse_lowercase(int letter) {
+    return letter >= "A" && letter <= "Z" ? letter + 32 : letter
+}
+
+long parse_dll_length(ParserToken *token) {
+    long length = token->length
+    byte *bytes = token->data
+    if (length > 4 && bytes[length - 4] == "." && parse_lowercase((int)bytes[length - 3]) == "d" &&
+        parse_lowercase((int)bytes[length - 2]) == "l" && parse_lowercase((int)bytes[length - 1]) == "l") {
+        return length - 4
+    }
+    return length
+}
+
+ParserToken *parse_dll_node(Parser *parser) {
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind != P_STRING || token->length == 0) {
+        parse_token_error(parser, P_MESSAGE, token, "extern needs a DLL name in quotes, as in extern \"user32\" int MessageBoxA(...);")
+        return token
+    }
+    parse_take(parser)
+    long length = parse_dll_length(token)
+    for (long i = 0; i < length && token->data[i] != "\0"; i++) {
+        int letter = parse_lowercase((int)token->data[i])
+        if (!(letter >= "a" && letter <= "z") && !(letter >= "0" && letter <= "9") && letter != "_") {
+            parse_token_error(parser, P_MESSAGE, token, "a DLL name may only hold letters, digits and _, as in \"ws2_32\"")
+            break
+        }
+    }
+    return token
+}

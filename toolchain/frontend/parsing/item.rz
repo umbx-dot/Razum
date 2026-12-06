@@ -1,0 +1,98 @@
+import parsing.import_name
+import parsing.record
+import parsing.enumeration
+import parsing.global
+import parsing.routine
+import parsing.statement
+
+bool parse_checked_prefix(Parser *parser) {
+    ParserToken *next = parse_peek(parser, 1)
+    return parse_matches(parser, 0, P_NAME, "checked") &&
+           (next->kind == P_NAME || parser_type_name(next) != P_UNKNOWN)
+}
+
+int parse_global_or_function(Parser *parser, ParserToken *start, bool checked_default) {
+    bool exported = parse_accept(parser, P_KEYWORD, "export")
+    bool checked = parse_checked_prefix(parser)
+    if (checked) { parse_take(parser); }
+    bool inferred = parse_matches(parser, 0, P_NAME, "local") && parse_peek(parser, 1)->kind == P_NAME &&
+                    parse_op(parser, 2, "(")
+    int base = 0
+    if (inferred) {
+        base = parse_new_shape(parser, P_UNKNOWN, start)
+        parse_take(parser)
+    } else {
+        base = parse_shape_node(parser)
+    }
+    ParserToken *name = parse_expect_identifier(parser, "a function or variable name")
+    int flags = exported ? P_ITEM_EXPORT : 0
+    if (parse_op(parser, 0, "(")) {
+        if (checked || checked_default) { flags |= P_ITEM_CHECKED; }
+        int index = parse_routine_node(parser, start, base, name, null, flags)
+        ParseNode *routine = &parser->nodes[index]
+        if (inferred) {
+            if (exported || (routine->flags & P_ITEM_PROTOTYPE) != 0) {
+                parse_token_error(parser, P_MESSAGE, start, "exported functions and forward declarations need an explicit return type")
+            }
+            bool main = parse_words_equal(name->text, "main")
+            routine->detail = main ? 4 : 1
+            if (main) { parser->nodes[base].detail = P_SIGNED_INT; }
+        }
+        return index
+    }
+    if (checked) {
+        parse_token_error(parser, P_MESSAGE, start, "checked belongs before a function declaration")
+        return 0
+    }
+    return parse_global_node(parser, start, base, name, flags)
+}
+
+int parse_item_node(Parser *parser, bool checked_default) {
+    ParserToken *start = parse_peek(parser, 0)
+    if (start->kind == P_NAME && parse_words_equal(start->text, "program") && parse_peek(parser, 1)->kind == P_NAME) {
+        bool gui = parse_matches(parser, 1, P_NAME, "gui")
+        bool console = !gui && parse_matches(parser, 1, P_NAME, "console")
+        if (parse_op(parser, 2, ";") || ((gui || console) && parse_at_statement_end(parser, 2))) {
+            if (!gui && !console) {
+                parse_token_error(parser, P_MESSAGE, parse_peek(parser, 1), "a program is 'gui' (a window, no console) or 'console', as in program gui;")
+                return 0
+            }
+            int index = parse_node(parser, P_PROGRAM, parse_take(parser))
+            parser->nodes[index].flags = gui ? 1 : 0
+            parse_take(parser)
+            parse_end_statement(parser)
+            return index
+        }
+    }
+    if (parse_accept(parser, P_KEYWORD, "import")) { return parse_import_node(parser, start); }
+    if (parse_accept(parser, P_KEYWORD, "struct")) { return parse_record_node(parser, start); }
+    if (parse_accept(parser, P_KEYWORD, "enum")) { return parse_enum_node(parser, start); }
+    if (parse_accept(parser, P_KEYWORD, "const")) {
+        int base = parse_shape_node(parser)
+        ParserToken *name = parse_expect_identifier(parser, "a constant name")
+        return parse_global_node(parser, start, base, name, P_ITEM_CONST)
+    }
+    if (parse_accept(parser, P_KEYWORD, "extern")) {
+        ParserToken *dll = parse_dll_node(parser)
+        int base = parse_shape_node(parser)
+        ParserToken *name = parse_expect_identifier(parser, "a function name")
+        if (!parse_op(parser, 0, "(")) {
+            if (parser->result->code == P_NO_ERROR) {
+                parse_token_error(parser, P_EXTERN_NAME, name, "")
+                parser->result->message = (string)dll->data
+                parser->result->value = (ulong)parse_dll_length(dll)
+            }
+            return 0
+        }
+        return parse_routine_node(parser, start, base, name, dll, 0)
+    }
+    if (parse_matches(parser, 0, P_KEYWORD, "export") || parse_checked_prefix(parser) || parse_starts_declaration(parser)) {
+        return parse_global_or_function(parser, start, checked_default)
+    }
+    if (start->kind == P_ASM) {
+        parse_token_error(parser, P_MESSAGE, start, "asm blocks belong inside a function")
+    } else {
+        parse_token_error(parser, P_FOUND, start, "expected 'import', 'struct', 'enum', 'const', 'extern', a function or a global variable, found")
+    }
+    return 0
+}

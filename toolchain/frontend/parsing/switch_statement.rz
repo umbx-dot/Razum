@@ -1,0 +1,40 @@
+import parsing.condition
+import parsing.block
+
+int parse_case_node(Parser *parser) {
+    ParserToken *start = parse_peek(parser, 0)
+    int index = parse_node(parser, P_CASE, start)
+    ParseNode *branch = &parser->nodes[index]
+    if (parse_accept(parser, P_KEYWORD, "default")) {
+        branch->flags = 1
+    } else if (parse_accept(parser, P_KEYWORD, "case")) {
+        int tail = 0
+        do {
+            parse_link(parser, &branch->first, &tail, parse_expression_node(parser))
+        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+    } else {
+        parse_token_error(parser, P_FOUND, start, "expected 'case' or 'default' in a switch, found")
+        return 0
+    }
+    parse_expect_op(parser, ":")
+    branch->second = parse_node(parser, P_BLOCK, start)
+    ParseNode *body = &parser->nodes[branch->second]
+    int tail = 0
+    while (parser->result->code == P_NO_ERROR && !parse_matches(parser, 0, P_KEYWORD, "case") &&
+           !parse_matches(parser, 0, P_KEYWORD, "default") && !parse_op(parser, 0, "}") && parse_peek(parser, 0)->kind != P_END) {
+        parse_link(parser, &body->first, &tail, parse_statement_node(parser))
+    }
+    return index
+}
+
+int parse_switch_node(Parser *parser, ParserToken *start) {
+    int index = parse_node(parser, P_SWITCH, start)
+    ParseNode *statement = &parser->nodes[index]
+    statement->first = parse_condition_node(parser)
+    parse_expect_op(parser, "{")
+    int tail = 0
+    while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {
+        parse_link(parser, &statement->second, &tail, parse_case_node(parser))
+    }
+    return index
+}

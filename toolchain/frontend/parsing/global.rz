@@ -1,0 +1,20 @@
+import parsing.declaration
+
+int parse_global_node(Parser *parser, ParserToken *start, int base, ParserToken *name, int flags) {
+    if (parser->nodes[base].flags != 0) {
+        parse_token_error(parser, P_MESSAGE, start, "managed pointers cannot be stored in globals")
+        return 0
+    }
+    int index = parse_node(parser, P_GLOBAL, start)
+    ParseNode *variable = &parser->nodes[index]
+    variable->first = parse_array_node(parser, base)
+    variable->token = name
+    variable->flags = flags
+    if (parse_accept_op(parser, "=")) { variable->second = parse_initializer_node(parser); }
+    parse_end_statement(parser)
+    if (parser->result->code == P_NO_ERROR && (flags & P_ITEM_CONST) != 0 && variable->second == 0) {
+        parse_error(parser, P_CONST_VALUE, start->line, start->column, "")
+        parser->result->token = name
+    }
+    return index
+}

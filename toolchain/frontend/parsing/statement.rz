@@ -1,0 +1,87 @@
+import parsing.switch_statement
+import parsing.loop
+
+int parse_control_node(Parser *parser, ParserToken *start) {
+    if (start->kind != P_KEYWORD) { return 0; }
+    if (parse_accept(parser, P_KEYWORD, "if")) {
+        int index = parse_node(parser, P_IF, start)
+        parser->nodes[index].first = parse_condition_node(parser)
+        parser->nodes[index].second = parse_statement_node(parser)
+        if (parse_accept(parser, P_KEYWORD, "else")) {
+            parser->nodes[index].third = parse_statement_node(parser)
+        }
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "while")) {
+        int index = parse_node(parser, P_WHILE, start)
+        parser->nodes[index].first = parse_condition_node(parser)
+        parser->nodes[index].second = parse_statement_node(parser)
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "for")) { return parse_for_node(parser, start); }
+    if (parse_accept(parser, P_KEYWORD, "switch")) { return parse_switch_node(parser, start); }
+    if (parse_accept(parser, P_KEYWORD, "do")) {
+        int index = parse_node(parser, P_DO, start)
+        parser->nodes[index].second = parse_statement_node(parser)
+        ParserToken *found = parse_peek(parser, 0)
+        if (!parse_accept(parser, P_KEYWORD, "while")) {
+            parse_token_error(parser, P_FOUND, found, "a do loop ends with while (condition);, found")
+        }
+        parser->nodes[index].first = parse_condition_node(parser)
+        parse_end_statement(parser)
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "return")) {
+        int index = parse_node(parser, P_RETURN, start)
+        if (!parse_op(parser, 0, ";") && !parse_op(parser, 0, "}") && parse_peek(parser, 0)->kind != P_END) {
+            parser->nodes[index].first = parse_expression_node(parser)
+        }
+        parse_end_statement(parser)
+        return index
+    }
+    if (parse_accept(parser, P_KEYWORD, "break")) {
+        parse_end_statement(parser)
+        return parse_node(parser, P_BREAK, start)
+    }
+    if (parse_accept(parser, P_KEYWORD, "continue")) {
+        parse_end_statement(parser)
+        return parse_node(parser, P_CONTINUE, start)
+    }
+    return 0
+}
+
+int parse_statement_node(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    ParserToken *start = parse_peek(parser, 0)
+    if (parse_matches(parser, 0, P_NAME, "unsafe") && parse_op(parser, 1, "{")) {
+        parse_take(parser)
+        int index = parse_block_node(parser)
+        parser->nodes[index].flags = 1
+        return index
+    }
+    if (start->kind == P_ASM) {
+        parse_take(parser)
+        int index = parse_node(parser, P_ASSEMBLY, start)
+        parser->nodes[index].token = start
+        return index
+    }
+    if (parse_op(parser, 0, "{")) { return parse_block_node(parser); }
+    if (parse_accept(parser, P_KEYWORD, "const")) {
+        int index = parse_declaration_node(parser, true)
+        ParseNode *declaration = &parser->nodes[index]
+        if ((declaration->flags & P_DECL_INFERRED) != 0) {
+            parse_token_error(parser, P_MESSAGE, start, "use localconst for an inferred immutable declaration")
+        } else if (declaration->second == 0 && parser->result->code == P_NO_ERROR) {
+            parse_error(parser, P_CONST_VALUE, start->line, start->column, "")
+            parser->result->token = declaration->token
+        }
+        declaration->flags |= P_DECL_CONST
+        return index
+    }
+    if (parse_starts_declaration(parser)) { return parse_declaration_node(parser, true); }
+    int control = parse_control_node(parser, start)
+    if (control != 0 || parser->result->code != P_NO_ERROR) { return control; }
+    int simple = parse_simple_node(parser)
+    parse_end_statement(parser)
+    return simple
+}

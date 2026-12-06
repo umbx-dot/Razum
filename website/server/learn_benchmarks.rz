@@ -20,7 +20,7 @@ void learn_benchmarks(HttpRequest *request, HttpResponse *response) {
                        equals(line, "## Inlining and loop invariants") || equals(line, "## Loop optimization") ||
                        equals(line, "## Compiler optimization on Zen 3") || equals(line, "## Current compiler benchmarks") ||
                        equals(line, "## TOML reader performance") || equals(line, "## Razum project driver performance") ||
-                       equals(line, "## Compiler frontend performance");
+                       equals(line, "## Compiler frontend performance") || equals(line, "## Compiler parser performance");
         } else if (equals(line, "### Quick source review")) {
             selected = false;
         }

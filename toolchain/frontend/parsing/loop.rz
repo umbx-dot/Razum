@@ -1,0 +1,37 @@
+import parsing.declaration
+import parsing.simple_statement
+import parsing.block
+
+int parse_for_each_node(Parser *parser, ParserToken *at) {
+    int index = parse_node(parser, P_FOR, at)
+    ParseNode *loop = &parser->nodes[index]
+    loop->token = parse_expect_identifier(parser, "a loop variable")
+    if (parse_accept_op(parser, ",")) {
+        loop->alternate = loop->token
+        loop->token = parse_expect_identifier(parser, "a value name after the index name")
+    }
+    ParserToken *marker = parse_peek(parser, 0)
+    if (!parse_accept(parser, P_NAME, "in")) {
+        parse_token_error(parser, P_MESSAGE, marker, "write 'in' after the loop variable")
+    }
+    loop->first = parse_expression_node(parser)
+    loop->fourth = parse_block_node(parser)
+    return index
+}
+
+int parse_for_node(Parser *parser, ParserToken *at) {
+    if (parse_peek(parser, 0)->kind == P_NAME) { return parse_for_each_node(parser, at); }
+    int index = parse_node(parser, P_FOR, at)
+    ParseNode *loop = &parser->nodes[index]
+    parse_expect_op(parser, "(")
+    if (!parse_op(parser, 0, ";")) {
+        loop->first = parse_starts_declaration(parser) ? parse_declaration_node(parser, false) : parse_simple_node(parser)
+    }
+    parse_expect_op(parser, ";")
+    if (!parse_op(parser, 0, ";")) { loop->second = parse_expression_node(parser); }
+    parse_expect_op(parser, ";")
+    if (!parse_op(parser, 0, ")")) { loop->third = parse_simple_node(parser); }
+    parse_expect_op(parser, ")")
+    loop->fourth = parse_statement_node(parser)
+    return index
+}

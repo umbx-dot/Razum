@@ -6,7 +6,9 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 #include "common/text_buffer.h"
+#include "parsing/native_parser.h"
 
+#ifndef RAZUM_NATIVE_FRONTEND
 static Import *parse_import(TokenStream *stream, const char *source_path) {
     const Token *start = stream_advance(stream);
     TextBuffer name = {0};
@@ -264,6 +266,7 @@ static void parse_item(void *data) {
         compile_error(start->line, start->column, "expected 'import', 'struct', 'enum', 'const', 'extern', a function or a global variable, found %s", describe_token(start));
     }
 }
+#endif
 
 static bool is_operator(const Token *token, char text) {
     return token->kind == TOKEN_OPERATOR && token->text[0] == text && token->text[1] == '\0';
@@ -316,11 +319,29 @@ void parse_file(TokenArray tokens, Program *program, const char *source_path, co
         stream_advance(&stream);
         stream_advance(&stream);
     }
-    ItemContext context = {&stream, program, source_path, source_text, is_library, checked_by_default};
+#ifdef RAZUM_NATIVE_FRONTEND
+    ParseNode initial[48];
+#endif
+    ItemContext context = {
+        .stream = &stream, .program = program, .source_path = source_path, .source_text = source_text,
+        .is_library = is_library, .checked_by_default = checked_by_default,
+#ifdef RAZUM_NATIVE_FRONTEND
+        .nodes = initial, .initial_nodes = initial, .capacity = (int)(sizeof initial / sizeof initial[0]),
+#endif
+    };
     while (stream_current(&stream)->kind != TOKEN_END) {
         int item_start = stream.index;
+#ifdef RAZUM_NATIVE_FRONTEND
+        if (!diagnostic_try(parse_native_item, &context)) {
+#else
         if (!diagnostic_try(parse_item, &context)) {
+#endif
             skip_to_next_item(&stream, item_start);
         }
     }
+#ifdef RAZUM_NATIVE_FRONTEND
+    if (context.nodes != initial) {
+        free(context.nodes);
+    }
+#endif
 }

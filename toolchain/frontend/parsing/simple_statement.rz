@@ -1,0 +1,78 @@
+import parsing.target
+
+int parse_assignment_operator(ParserToken *token) {
+    if (token->kind != P_OPERATOR) { return -1; }
+    string spelling = token->text
+    if (spelling[1] == "\0") { return spelling[0] == "=" ? P_ASSIGN : -1; }
+    if (spelling[1] == "=" && spelling[2] == "\0") {
+        switch (spelling[0]) {
+            case "+": return P_ADD
+            case "-": return P_SUBTRACT
+            case "*": return P_MULTIPLY
+            case "/": return P_DIVIDE
+            case "%": return P_REMAINDER
+            case "&": return P_BIT_AND
+            case "|": return P_BIT_OR
+            case "^": return P_BIT_XOR
+        }
+    }
+    if (spelling[0] == spelling[1] && spelling[2] == "=" && spelling[3] == "\0") {
+        if (spelling[0] == "<") { return P_SHIFT_LEFT; }
+        if (spelling[0] == ">") { return P_SHIFT_RIGHT; }
+    }
+    return -1
+}
+
+int parse_increment_node(Parser *parser, ParserToken *at, int target, bool increase) {
+    int index = parse_node(parser, P_INCREMENT, at)
+    parser->nodes[index].first = target
+    parser->nodes[index].flags = increase ? 1 : 0
+    return index
+}
+
+int parse_call_statement(Parser *parser, ParserToken *at, int target) {
+    int index = parse_node(parser, P_CALL_STATEMENT, at)
+    parser->nodes[index].first = target
+    return index
+}
+
+int parse_finish_target(Parser *parser, ParserToken *at, int target) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    if (parser->nodes[target].kind == P_CALL) { return parse_call_statement(parser, at, target); }
+    if (parse_op(parser, 0, "++") || parse_op(parser, 0, "--")) {
+        return parse_increment_node(parser, at, target, parse_take(parser)->text[0] == "+")
+    }
+    ParserToken *found = parse_peek(parser, 0)
+    int operation = parse_assignment_operator(found)
+    if (operation < 0) {
+        parse_token_error(parser, P_FOUND, found, "expected '=', '++' or '--' after the target, found")
+        return 0
+    }
+    parse_take(parser)
+    int index = parse_node(parser, P_ASSIGNMENT, at)
+    parser->nodes[index].first = target
+    parser->nodes[index].detail = operation
+    parser->nodes[index].second = parse_expression_node(parser)
+    return index
+}
+
+int parse_simple_node(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    ParserToken *at = parse_peek(parser, 0)
+    if (parse_op(parser, 0, "++") || parse_op(parser, 0, "--")) {
+        parse_take(parser)
+        ParserToken *name = parse_expect_identifier(parser, "a variable name after ++ or --")
+        return parse_increment_node(parser, at, parse_named_target(parser, name), at->text[0] == "+")
+    }
+    if (parse_op(parser, 0, "*")) {
+        return parse_finish_target(parser, at, parse_deref_target(parser))
+    }
+    ParserToken *name = parse_expect_identifier(parser, "a statement")
+    if (parse_op(parser, 0, "(")) {
+        int call = parse_node(parser, P_CALL, name)
+        parser->nodes[call].token = name
+        parse_call_arguments(parser, &parser->nodes[call])
+        return parse_call_statement(parser, name, call)
+    }
+    return parse_finish_target(parser, name, parse_named_target(parser, name))
+}

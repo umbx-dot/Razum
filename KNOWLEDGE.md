@@ -298,6 +298,20 @@ Measured on native Arch Linux x86-64 with a Ryzen 7 5700X. The lexer harness che
 
 The three `--check` rows include process startup, imports and semantic checks. They use medians of 21 interleaved runs and compare the stage-0 compiler with the seeded compiler. Peak RSS changed from 8,472 to 8,472 KiB for Hello World, 19,600 to 15,512 KiB for Learn, and 8,816 to 8,480 KiB for Rasm. The Razum scanner validates floating-point spelling and range. The production bridge uses the same `strtod` conversion as the C lexer to round those values.
 
+The 64-target manifest fixture used the same Razum driver with both compilers. Over 21 runs, the cold build went from 24.27 to 17.14 ms, the no-op rebuild from 3.79 to 3.77 ms, and the one-file rebuild from 10.70 to 10.56 ms. Exactly one target rebuilt after each edit. Run `python3 benchmarks/run_projects.py build/rz --large --runs 21 --compiler PATH` with each compiler.
+
+## Compiler parser performance
+
+The parser comparison uses the same lexer in both probes and compares syntax trees, source positions, exact errors, and recovery after errors. Run `bash tests/test_parser.sh` after a seeded build. The candidate matched the C parser on 1,382 repository sources, 22 boundary fixtures, and a separate run of 1,200 deterministic mutations of those fixtures. The existing and new compilers also produced 357 byte-identical Windows PE outputs across default, portable optimized, and Zen 3 settings.
+
+| Workload | C parser | Razum parser |
+|---|---:|---:|
+| Parse and check Hello World | 2.376 ms | 2.436 ms |
+| Parse and check Learn server | 36.622 ms | 37.324 ms |
+| Parse and check Rasm | 10.914 ms | 11.598 ms |
+
+These are median `--check` times over 21 interleaved runs on a Ryzen 7 5700X under native Arch Linux. Both compilers use the Razum lexer. The Razum parser writes indexed tree nodes, then the bridge builds the C checker records while the checker is being ported. Rasm checking adds 0.684 ms in this run. Peak memory stays within 36 KiB of the C-parser build for all three workloads.
+
 ## Compiler build baseline on Arch Linux
 
 These fresh-output measurements are separate from executable runtime. Each column is the median of 21 invocations after one warm-up. Check covers loading, parsing and checking. Assembly text adds code generation and writing the assembly file. NASM starts a separate process with a saved assembly file. Executable is the full compiler command. Each timing includes its own process startup. The executable from direct NASM matches the full compiler output for every sample.

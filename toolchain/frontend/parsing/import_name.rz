@@ -1,0 +1,17 @@
+import parsing.statement_end
+import parsing.nodes
+
+int parse_import_node(Parser *parser, ParserToken *start) {
+    int index = parse_node(parser, P_IMPORT, start)
+    ParserToken *name = parse_expect_identifier(parser, "a library or module name")
+    int tail = 0
+    while (parser->result->code == P_NO_ERROR) {
+        int component = parse_node(parser, P_IDENTIFIER, name)
+        parser->nodes[component].token = name
+        parse_link(parser, &parser->nodes[index].first, &tail, component)
+        if (!parse_accept_op(parser, ".")) { break; }
+        name = parse_expect_identifier(parser, "a folder name after '.'")
+    }
+    parse_end_statement(parser)
+    return index
+}

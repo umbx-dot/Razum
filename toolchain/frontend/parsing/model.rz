@@ -1,0 +1,186 @@
+const int P_NAME = 0
+const int P_KEYWORD = 1
+const int P_INT = 2
+const int P_DOUBLE = 3
+const int P_STRING = 4
+const int P_FORMAT = 5
+const int P_CHAR = 6
+const int P_OPERATOR = 7
+const int P_ASM = 8
+const int P_END = 9
+
+const int P_NUMBER = 0
+const int P_REAL = 1
+const int P_TEXT = 2
+const int P_IDENTIFIER = 3
+const int P_CALL = 4
+const int P_UNARY = 5
+const int P_BINARY = 6
+const int P_CAST = 7
+const int P_INDEX = 8
+const int P_FIELD = 9
+const int P_LIST = 10
+const int P_CONDITIONAL = 11
+const int P_DEREF = 12
+const int P_ADDRESS = 13
+const int P_NEW = 14
+const int P_SIZEOF = 15
+const int P_SHAPE = 16
+const int P_MAP_KEY = 17
+
+const int P_BLOCK = 32
+const int P_DECLARATION = 33
+const int P_ASSIGNMENT = 34
+const int P_INCREMENT = 35
+const int P_IF = 36
+const int P_WHILE = 37
+const int P_FOR = 38
+const int P_RETURN = 39
+const int P_BREAK = 40
+const int P_CONTINUE = 41
+const int P_CALL_STATEMENT = 42
+const int P_ASSEMBLY = 43
+const int P_DO = 44
+const int P_SWITCH = 45
+const int P_CASE = 46
+
+const int P_PROGRAM = 48
+const int P_IMPORT = 49
+const int P_RECORD = 50
+const int P_RECORD_FIELD = 51
+const int P_ENUMERATION = 52
+const int P_ENUM_MEMBER = 53
+const int P_GLOBAL = 54
+const int P_ROUTINE = 55
+const int P_PARAMETER = 56
+
+const int P_ITEM_EXPORT = 1
+const int P_ITEM_CHECKED = 2
+const int P_ITEM_PROTOTYPE = 4
+const int P_ITEM_CONST = 8
+
+const int P_DECL_CONST = 1
+const int P_DECL_INFERRED = 2
+const int P_DECL_READONLY = 4
+
+const int P_UNKNOWN = 0
+const int P_VOID = 1
+const int P_BOOL = 2
+const int P_CHARACTER = 3
+const int P_BYTE = 4
+const int P_SBYTE = 5
+const int P_SHORT = 6
+const int P_USHORT = 7
+const int P_SIGNED_INT = 8
+const int P_UINT = 9
+const int P_LONG = 10
+const int P_ULONG = 11
+const int P_FLOAT = 12
+const int P_REAL_TYPE = 13
+const int P_TEXT_TYPE = 14
+const int P_POINTER = 15
+const int P_FUNCTION = 16
+const int P_ARRAY = 17
+const int P_STRUCT = 18
+
+const int P_ASSIGN = 0
+const int P_ADD = 1
+const int P_SUBTRACT = 2
+const int P_MULTIPLY = 3
+const int P_DIVIDE = 4
+const int P_REMAINDER = 5
+const int P_EQUAL = 6
+const int P_NOT_EQUAL = 7
+const int P_LESS = 8
+const int P_LESS_EQUAL = 9
+const int P_GREATER = 10
+const int P_GREATER_EQUAL = 11
+const int P_AND = 12
+const int P_OR = 13
+const int P_NEGATE = 14
+const int P_NOT = 15
+const int P_BIT_AND = 16
+const int P_BIT_OR = 17
+const int P_BIT_XOR = 18
+const int P_SHIFT_LEFT = 19
+const int P_SHIFT_RIGHT = 20
+const int P_BIT_NOT = 21
+
+const int P_NO_ERROR = 0
+const int P_NO_SPACE = 1
+const int P_MESSAGE = 2
+const int P_FOUND = 3
+const int P_EXPECT_OPERATOR = 4
+const int P_EXPECT_NAME = 5
+const int P_NEGATIVE_OVERFLOW = 6
+const int P_POINTER_PREFIX = 7
+const int P_ARRAY_SIZE = 8
+const int P_UNCLOSED_BLOCK = 9
+const int P_CONST_VALUE = 10
+const int P_SIZED_PARAMETER = 11
+const int P_BORROW_PARAMETER = 12
+const int P_NO_MEMBERS = 13
+const int P_EXTERN_NAME = 14
+
+struct ParserToken {
+    int kind
+    string text
+    int line
+    int column
+    ulong integer
+    double real
+    byte *data
+    long length
+}
+
+struct ParserPart {
+    string bytes
+    long length
+    int line
+    int column
+    ParserToken *items
+    int count
+    ParserPart *next
+}
+
+struct ParseNode {
+    int kind
+    int line
+    int column
+    int detail
+    int flags
+    int first
+    int second
+    int third
+    int next
+    int fourth
+    ulong value
+    ParserToken *token
+    ParserPart *part
+    ParserToken *alternate
+}
+
+struct ParserInput {
+    ParserToken *items
+    int count
+    int index
+}
+
+struct ParserResult {
+    int code
+    int index
+    int root
+    int line
+    int column
+    string message
+    ParserToken *token
+    ulong value
+}
+
+struct Parser {
+    ParserInput input
+    ParseNode *nodes
+    int count
+    int capacity
+    ParserResult *result
+}

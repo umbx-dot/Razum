@@ -1,0 +1,20 @@
+import parsing.error
+
+bool parse_token_ends_statement(Parser *parser, ParserToken *next, int offset) {
+    return next->kind == P_END || (next->kind == P_OPERATOR && (next->text[0] == ";" || next->text[0] == "}")) ||
+           (parser->input.index + offset > 0 && next->line > parse_peek(parser, offset - 1)->line)
+}
+
+bool parse_at_statement_end(Parser *parser, int offset) {
+    return parse_token_ends_statement(parser, parse_peek(parser, offset), offset)
+}
+
+void parse_end_statement(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return; }
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind == P_OPERATOR && token->text[0] == ";") {
+        parser->input.index++
+    } else if (!parse_token_ends_statement(parser, token, 0)) {
+        parse_token_error(parser, P_EXPECT_OPERATOR, token, ";")
+    }
+}

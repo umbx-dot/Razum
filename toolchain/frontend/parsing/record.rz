@@ -1,0 +1,36 @@
+import parsing.declaration
+
+int parse_record_field(Parser *parser) {
+    ParserToken *start = parse_peek(parser, 0)
+    if (!parse_starts_declaration(parser)) {
+        parse_token_error(parser, P_FOUND, start, "expected a field such as int x; found")
+        return 0
+    }
+    int index = parse_node(parser, P_RECORD_FIELD, start)
+    int shape = parse_shape_node(parser)
+    int mode = parser->nodes[shape].flags
+    if (mode == 2 || mode == 3) {
+        parse_token_error(parser, P_MESSAGE, start, "borrows cannot be stored in struct fields")
+    }
+    parser->nodes[index].token = parse_expect_identifier(parser, "a field name")
+    parser->nodes[index].first = parse_array_node(parser, shape)
+    parse_end_statement(parser)
+    return index
+}
+
+int parse_record_node(Parser *parser, ParserToken *start) {
+    int index = parse_node(parser, P_RECORD, start)
+    ParseNode *record = &parser->nodes[index]
+    record->token = parse_expect_identifier(parser, "a struct name")
+    parse_expect_op(parser, "{")
+    int tail = 0
+    while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {
+        parse_link(parser, &record->first, &tail, parse_record_field(parser))
+    }
+    if (parser->result->code == P_NO_ERROR && record->first == 0) {
+        parse_error(parser, P_NO_MEMBERS, start->line, start->column, "struct")
+        parser->result->token = record->token
+    }
+    parse_accept_op(parser, ";")
+    return index
+}

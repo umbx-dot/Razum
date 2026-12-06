@@ -1,0 +1,21 @@
+import parsing.declaration
+
+int parse_parameter_node(Parser *parser, bool allow_sized) {
+    ParserToken *start = parse_peek(parser, 0)
+    if (!parse_starts_declaration(parser)) {
+        parse_token_error(parser, P_FOUND, start, "expected a parameter type such as int, found")
+        return 0
+    }
+    int index = parse_node(parser, P_PARAMETER, start)
+    ParseNode *parameter = &parser->nodes[index]
+    int base = parse_shape_node(parser)
+    parameter->token = parse_expect_identifier(parser, "a parameter name")
+    parameter->first = parse_array_node(parser, base)
+    ParseNode *shape = &parser->nodes[parameter->first]
+    if (parser->result->code == P_NO_ERROR && shape->detail == P_ARRAY && (long)shape->value > 0 && !allow_sized) {
+        parse_error(parser, P_SIZED_PARAMETER, start->line, start->column, "")
+        parser->result->token = parameter->token
+        parser->result->value = (ulong)shape->first
+    }
+    return index
+}

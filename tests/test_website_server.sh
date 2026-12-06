@@ -47,6 +47,7 @@ benchmarks=$(curl -s --max-time 5 "$origin/api/benchmarks")
 check "library benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Library performance$')"
 check "Arch benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Arch Linux compiler benchmarks$')"
 check "compiler frontend benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Compiler frontend performance$')"
+check "compiler parser benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Compiler parser performance$')"
 check "project benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Project build performance$')"
 check "TOML reader benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## TOML reader performance$')"
 check "Razum project driver benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Razum project driver performance$')"

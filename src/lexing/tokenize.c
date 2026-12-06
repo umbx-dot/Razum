@@ -53,7 +53,7 @@ TokenArray tokenize_reference(const char *text, size_t length) {
     return result;
 }
 
-#ifndef RAZUM_FRONTEND_LEXER
+#ifndef RAZUM_NATIVE_FRONTEND
 TokenArray tokenize(const char *text, size_t length) {
     return tokenize_reference(text, length);
 }

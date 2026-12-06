@@ -65,7 +65,7 @@ The `net` library provides TCP and UDP sockets, name resolution, ICMP and raw IP
 | Install | `./build.sh --installer`, then `./build/razum-setup.sh` (see below), or `./build.sh --install` for the command-line tools | `.\build.ps1 -Install` (the installer below) |
 | Then | `rzc examples/hello.rz --run` | `rzc examples\hello.rz --run` |
 
-Both scripts build into `build/` or the directory in `RZ_BUILD`. On x86-64, a fresh checkout uses a checked-in, checksummed encoder object to build a seed under `.bootstrap`. The seed builds the current encoder, lexer, and project driver from Razum source without NASM. Full test suites still use NASM for legacy comparisons and Git Bash on Windows. [Bootstrap details](docs/codegen.md#built-in-x86-64-backend)
+Both scripts build into `build/` or the directory in `RZ_BUILD`. On x86-64, a fresh checkout uses a checked-in, checksummed encoder object to build a seed under `.bootstrap`. The seed builds the current encoder, lexer, and parser from Razum source without NASM. The resulting compiler builds the project driver. Full test suites still use NASM for legacy comparisons and Git Bash on Windows. [Bootstrap details](docs/codegen.md#built-in-x86-64-backend)
 
 `rzc` defaults to the host target. Pass `--target windows` or `--target linux` to cross-compile. [Platform support](docs/platforms.md) · [Cross-compilation](docs/codegen.md#cross-compilation)
 

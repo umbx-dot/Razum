@@ -1,0 +1,38 @@
+import parsing.cursor
+
+int parser_type_name(ParserToken *token) {
+    if (token->kind != P_KEYWORD) { return P_UNKNOWN; }
+    string name = token->text
+    switch (name[0]) {
+        case "v": return parse_words_equal(name, "void") ? P_VOID : P_UNKNOWN
+        case "b":
+            if (parse_words_equal(name, "bool")) { return P_BOOL; }
+            return parse_words_equal(name, "byte") ? P_BYTE : P_UNKNOWN
+        case "c": return parse_words_equal(name, "char") ? P_CHARACTER : P_UNKNOWN
+        case "s":
+            if (parse_words_equal(name, "sbyte")) { return P_SBYTE; }
+            if (parse_words_equal(name, "short")) { return P_SHORT; }
+            return parse_words_equal(name, "string") ? P_TEXT_TYPE : P_UNKNOWN
+        case "u":
+            if (parse_words_equal(name, "ushort")) { return P_USHORT; }
+            if (parse_words_equal(name, "uint")) { return P_UINT; }
+            return parse_words_equal(name, "ulong") ? P_ULONG : P_UNKNOWN
+        case "i": return parse_words_equal(name, "int") ? P_SIGNED_INT : P_UNKNOWN
+        case "l": return parse_words_equal(name, "long") ? P_LONG : P_UNKNOWN
+        case "f": return parse_words_equal(name, "float") ? P_FLOAT : P_UNKNOWN
+        case "d": return parse_words_equal(name, "double") ? P_REAL_TYPE : P_UNKNOWN
+    }
+    return P_UNKNOWN
+}
+
+int parse_pointer_prefix(Parser *parser) {
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind != P_NAME) { return 0; }
+    int mode = 0
+    if (parse_words_equal(token->text, "owned")) { mode = 1; }
+    else if (parse_words_equal(token->text, "borrow")) { mode = 2; }
+    else if (parse_words_equal(token->text, "borrow_mut")) { mode = 3; }
+    if (mode == 0) { return 0; }
+    ParserToken *next = parse_peek(parser, 1)
+    return next->kind == P_NAME || parser_type_name(next) != P_UNKNOWN ? mode : 0
+}

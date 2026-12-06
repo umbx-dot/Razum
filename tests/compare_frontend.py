@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 import time
 
+from frontend_parser_fixtures import parser_fixtures
 
-ROOT = Path(__file__).resolve().parents[2]
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def invoke(command, paths, flags=()):
@@ -16,16 +18,16 @@ def invoke(command, paths, flags=()):
             result.stderr.replace(b"\r\n", b"\n"))
 
 
-def compare(reference, candidate, paths):
+def compare(reference, candidate, paths, output):
     expected = invoke(reference, paths)
     actual = invoke(candidate, paths)
     if actual == expected:
         return
     if len(paths) > 1:
         for path in paths:
-            compare(reference, candidate, [path])
+            compare(reference, candidate, [path], output)
         raise AssertionError(f"batch mismatch for {paths[0]} through {paths[-1]}")
-    for title, old, new in zip(("exit code", "tokens", "diagnostics"), expected, actual):
+    for title, old, new in zip(("exit code", output, "diagnostics"), expected, actual):
         if old == new:
             continue
         if isinstance(old, int):
@@ -34,7 +36,7 @@ def compare(reference, candidate, paths):
             before = old.decode("utf-8", "backslashreplace").splitlines()
             after = new.decode("utf-8", "backslashreplace").splitlines()
             print("\n".join(difflib.unified_diff(before, after, f"C {title}", f"Razum {title}")))
-    raise AssertionError(f"lexer mismatch for {paths[0]}")
+    raise AssertionError(f"frontend mismatch for {paths[0]}")
 
 
 def corpus():
@@ -127,19 +129,23 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("reference", type=Path)
     parser.add_argument("candidate", type=Path)
-    parser.add_argument("--benchmark", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--benchmark", action="store_true")
+    mode.add_argument("--parser", action="store_true")
     parser.add_argument("--wrap-reference", default="")
     parser.add_argument("--wrap-candidate", default="")
     args = parser.parse_args()
     reference = [args.wrap_reference, args.reference] if args.wrap_reference else [args.reference]
     candidate = [args.wrap_candidate, args.candidate] if args.wrap_candidate else [args.candidate]
     sources = corpus()
-    with tempfile.TemporaryDirectory(prefix="razum-lexer-") as directory:
-        generated = fixtures(Path(directory))
+    stage = "Parser" if args.parser else "Lexer"
+    output = "syntax tree" if args.parser else "tokens"
+    with tempfile.TemporaryDirectory(prefix="razum-frontend-") as directory:
+        generated = (parser_fixtures if args.parser else fixtures)(Path(directory))
         paths = sources + generated
         for start in range(0, len(paths), 40):
-            compare(reference, candidate, paths[start:start + 40])
-        print(f"Lexer parity verified over {len(sources):,} source files and {len(generated)} boundary fixtures")
+            compare(reference, candidate, paths[start:start + 40], output)
+        print(f"{stage} parity verified over {len(sources):,} source files and {len(generated)} boundary fixtures")
         if args.benchmark:
             benchmark(reference, candidate, Path(directory), sources)
 

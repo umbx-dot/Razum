@@ -1,12 +1,12 @@
 #include "lexing/lexing.h"
 
-#ifdef RAZUM_FRONTEND_LEXER
+#ifdef RAZUM_NATIVE_FRONTEND
 #include <limits.h>
 #include <stdlib.h>
 
 #include "common/arena.h"
 #include "common/diagnostics.h"
-#include "native_lexer.h"
+#include "native_frontend.h"
 
 enum {
     LEX_ESCAPE = 1,

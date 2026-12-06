@@ -1,0 +1,36 @@
+import parsing.precedence
+
+int parse_interpolation_node(Parser *parser, ParserToken *token) {
+    int index = parse_node(parser, P_LIST, token)
+    ParseNode *format = &parser->nodes[index]
+    format->detail = 2
+    int tail = 0
+    ParserPart *part = (ParserPart *)token->data
+    while (part != null && parser->result->code == P_NO_ERROR) {
+        int child = 0
+        if ((byte *)part->bytes == null) {
+            ParserInput saved
+            saved.items = parser->input.items
+            saved.count = parser->input.count
+            saved.index = parser->input.index
+            parser->input.items = part->items
+            parser->input.count = part->count
+            parser->input.index = 0
+            child = parse_expression_node(parser)
+            ParserToken *extra = parse_peek(parser, 0)
+            if (extra->kind != P_END) {
+                parse_token_error(parser, P_MESSAGE, extra, "expected one expression inside the interpolation")
+            }
+            parser->input.items = saved.items
+            parser->input.count = saved.count
+            parser->input.index = saved.index
+            if (parser->result->code != P_NO_ERROR) { parser->result->index = saved.index; }
+        } else {
+            child = parse_node_at(parser, P_TEXT, part->line, part->column)
+            parser->nodes[child].part = part
+        }
+        parse_link(parser, &format->first, &tail, child)
+        part = part->next
+    }
+    return index
+}

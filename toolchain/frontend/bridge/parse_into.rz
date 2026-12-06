@@ -1,0 +1,20 @@
+import parsing.unary
+import parsing.item
+
+export int rzc_parse_item(ParserToken *tokens, int count, int index, bool checked_default, ParseNode nodes[], ParserResult result) {
+    if (nodes.length < 2) { return P_NO_SPACE; }
+    Parser parser
+    parser.input.items = tokens
+    parser.input.count = count
+    parser.input.index = index
+    parser.nodes = &nodes[0]
+    parser.capacity = (int)nodes.length
+    parser.count = 1
+    parser.result = &result
+    nodes[0].kind = -1
+    nodes[0].detail = 0
+    nodes[0].flags = 0
+    result.root = parse_item_node(&parser, checked_default)
+    if (result.code == P_NO_ERROR) { result.index = parser.input.index; }
+    return result.code
+}

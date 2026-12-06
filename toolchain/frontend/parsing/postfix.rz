@@ -1,0 +1,31 @@
+import parsing.sequence
+
+int parse_postfix_node(Parser *parser, int base) {
+    while (parser->result->code == P_NO_ERROR) {
+        ParserToken *token = parse_peek(parser, 0)
+        if (token->kind != P_OPERATOR) { break; }
+        char lead = token->text[0]
+        if (lead == "(") {
+            int call = parse_node(parser, P_CALL, token)
+            parser->nodes[call].first = base
+            parse_call_arguments(parser, &parser->nodes[call])
+            base = call
+        } else if (lead == "[") {
+            parse_take(parser)
+            int index = parse_node(parser, P_INDEX, token)
+            parser->nodes[index].first = base
+            parser->nodes[index].second = parse_expression_node(parser)
+            parse_expect_op(parser, "]")
+            base = index
+        } else if (lead == "." || (lead == "-" && token->text[1] == ">")) {
+            parse_take(parser)
+            int field = parse_node(parser, P_FIELD, token)
+            parser->nodes[field].first = base
+            parser->nodes[field].token = parse_expect_identifier(parser, "a field name after '.'")
+            base = field
+        } else {
+            break
+        }
+    }
+    return base
+}

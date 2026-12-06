@@ -1,0 +1,31 @@
+import parsing.cursor
+
+void parse_error(Parser *parser, int code, int line, int column, string message) {
+    if (parser->result->code != P_NO_ERROR) { return; }
+    parser->result->code = code
+    parser->result->line = line
+    parser->result->column = column
+    parser->result->message = message
+    parser->result->index = parser->input.index
+}
+
+void parse_token_error(Parser *parser, int code, ParserToken *token, string message) {
+    if (parser->result->code != P_NO_ERROR) { return; }
+    parse_error(parser, code, token->line, token->column, message)
+    parser->result->token = token
+}
+
+void parse_expect_op(Parser *parser, string text) {
+    if (!parse_accept_op(parser, text)) {
+        parse_token_error(parser, P_EXPECT_OPERATOR, parse_peek(parser, 0), text)
+    }
+}
+
+ParserToken *parse_expect_identifier(Parser *parser, string wanted) {
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind != P_NAME) {
+        parse_token_error(parser, P_EXPECT_NAME, token, wanted)
+        return token
+    }
+    return parse_take(parser)
+}

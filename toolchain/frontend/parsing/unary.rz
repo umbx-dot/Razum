@@ -1,0 +1,48 @@
+import parsing.cast
+
+int parse_negated_node(Parser *parser, ParserToken *token) {
+    int operand = parse_unary_node(parser)
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    ParseNode *value = &parser->nodes[operand]
+    if (value->kind == P_NUMBER && value->detail == P_UNKNOWN) {
+        if (value->flags != 0 && value->value != (ulong)9223372036854775808) {
+            parse_token_error(parser, P_NEGATIVE_OVERFLOW, token, "")
+            parser->result->value = value->value
+            return 0
+        }
+        value->value = (ulong)0 - value->value
+        value->flags = 0
+    } else if (value->kind == P_REAL) {
+        value->flags ^= 1
+    } else {
+        int index = parse_node(parser, P_UNARY, token)
+        parser->nodes[index].detail = P_NEGATE
+        parser->nodes[index].first = operand
+        return index
+    }
+    value->line = token->line
+    value->column = token->column
+    return operand
+}
+
+int parse_unary_node(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind == P_OPERATOR && token->text[1] == "\0") {
+        char op = token->text[0]
+        if (op == "-") {
+            parser->input.index++
+            return parse_negated_node(parser, token)
+        }
+        if (op == "!" || op == "~" || op == "&" || op == "*") {
+            parser->input.index++
+            int kind = op == "&" ? P_ADDRESS : op == "*" ? P_DEREF : P_UNARY
+            int index = parse_node(parser, kind, token)
+            parser->nodes[index].detail = op == "!" ? P_NOT : P_BIT_NOT
+            parser->nodes[index].first = parse_unary_node(parser)
+            return index
+        }
+        if (op == "(" && parse_starts_cast(parser)) { return parse_cast_node(parser); }
+    }
+    return parse_primary_node(parser)
+}

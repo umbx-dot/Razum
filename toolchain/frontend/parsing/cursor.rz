@@ -1,0 +1,46 @@
+import parsing.model
+
+bool parse_words_equal(string left, string right) {
+    int i = 0
+    while (left[i] == right[i]) {
+        if (right[i] == "\0") { return true; }
+        i++
+    }
+    return false
+}
+
+ParserToken *parse_peek(Parser *parser, int offset) {
+    int index = parser->input.index + offset
+    return &parser->input.items[index < parser->input.count ? index : parser->input.count - 1]
+}
+
+ParserToken *parse_take(Parser *parser) {
+    ParserToken *token = parse_peek(parser, 0)
+    if (token->kind != P_END) { parser->input.index++; }
+    return token
+}
+
+bool parse_matches(Parser *parser, int offset, int kind, string text) {
+    ParserToken *token = parse_peek(parser, offset)
+    return token->kind == kind && parse_words_equal(token->text, text)
+}
+
+bool parse_op(Parser *parser, int offset, string text) {
+    int index = parser->input.index + offset
+    ParserToken *token = &parser->input.items[index < parser->input.count ? index : parser->input.count - 1]
+    if (token->kind != P_OPERATOR || token->text[0] != text[0]) { return false; }
+    if (token->text[1] != text[1]) { return false; }
+    return text[1] == "\0" || (token->text[2] == text[2] && (text[2] == "\0" || token->text[3] == text[3]))
+}
+
+bool parse_accept(Parser *parser, int kind, string text) {
+    if (!parse_matches(parser, 0, kind, text)) { return false; }
+    parse_take(parser)
+    return true
+}
+
+bool parse_accept_op(Parser *parser, string text) {
+    if (!parse_op(parser, 0, text)) { return false; }
+    parser->input.index++
+    return true
+}

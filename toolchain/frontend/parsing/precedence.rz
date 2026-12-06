@@ -1,0 +1,67 @@
+import parsing.nodes
+
+int parse_unary_node(Parser *parser);
+
+int parse_order_operator(char first, char second) {
+    if (first == "<") {
+        if (second == "\0") { return (7 << 8) | P_LESS; }
+        if (second == "=") { return (7 << 8) | P_LESS_EQUAL; }
+        if (second == "<") { return (8 << 8) | P_SHIFT_LEFT; }
+    } else {
+        if (second == "\0") { return (7 << 8) | P_GREATER; }
+        if (second == "=") { return (7 << 8) | P_GREATER_EQUAL; }
+        if (second == ">") { return (8 << 8) | P_SHIFT_RIGHT; }
+    }
+    return 0
+}
+
+int parse_binary_operator(ParserToken *token) {
+    if (token->kind != P_OPERATOR) { return 0; }
+    string word = token->text
+    char second = word[1]
+    bool single = second == "\0"
+    if (!single && word[2] != "\0") { return 0; }
+    switch (word[0]) {
+        case "|": return single ? (3 << 8) | P_BIT_OR : second == "|" ? (1 << 8) | P_OR : 0
+        case "&": return single ? (5 << 8) | P_BIT_AND : second == "&" ? (2 << 8) | P_AND : 0
+        case "^": return single ? (4 << 8) | P_BIT_XOR : 0
+        case "=": return second == "=" ? (6 << 8) | P_EQUAL : 0
+        case "!": return second == "=" ? (6 << 8) | P_NOT_EQUAL : 0
+        case "<": return parse_order_operator("<", second)
+        case ">": return parse_order_operator(">", second)
+        case "+": return single ? (9 << 8) | P_ADD : 0
+        case "-": return single ? (9 << 8) | P_SUBTRACT : 0
+        case "*": return single ? (10 << 8) | P_MULTIPLY : 0
+        case "/": return single ? (10 << 8) | P_DIVIDE : 0
+        case "%": return single ? (10 << 8) | P_REMAINDER : 0
+    }
+    return 0
+}
+
+int parse_binary_node(Parser *parser, int minimum) {
+    int left = parse_unary_node(parser)
+    while (parser->result->code == P_NO_ERROR) {
+        ParserToken *token = parse_peek(parser, 0)
+        int binding = parse_binary_operator(token)
+        int power = binding >> 8
+        if (power < minimum) { break; }
+        parse_take(parser)
+        int binary = parse_node(parser, P_BINARY, token)
+        parser->nodes[binary].detail = binding & 255
+        parser->nodes[binary].first = left
+        parser->nodes[binary].second = parse_binary_node(parser, power + 1)
+        left = binary
+    }
+    return left
+}
+
+int parse_expression_node(Parser *parser) {
+    int condition = parse_binary_node(parser, 1)
+    if (parser->result->code != P_NO_ERROR || !parse_accept_op(parser, "?")) { return condition; }
+    int node = parse_node(parser, P_CONDITIONAL, parse_peek(parser, -1))
+    parser->nodes[node].first = condition
+    parser->nodes[node].second = parse_expression_node(parser)
+    parse_expect_op(parser, ":")
+    parser->nodes[node].third = parse_expression_node(parser)
+    return node
+}

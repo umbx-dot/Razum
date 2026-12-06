@@ -1,0 +1,54 @@
+import parsing.parameter
+import parsing.block
+import parsing.dll_name
+
+void parse_return_borrow(Parser *parser, ParseNode *routine) {
+    ParserToken *origin = parse_peek(parser, 0)
+    if (!parse_accept(parser, P_NAME, "from")) { return; }
+    ParserToken *source = parse_expect_identifier(parser, "a borrowed return's source parameter")
+    ParseNode *result = &parser->nodes[routine->first]
+    if (result->detail != P_ARRAY || result->flags != 2) {
+        parse_token_error(parser, P_MESSAGE, origin, "'from' requires a shared slice return type")
+        return
+    }
+    int number = 1
+    for (int id = routine->second; id != 0; id = parser->nodes[id].next) {
+        ParseNode *parameter = &parser->nodes[id]
+        if (parse_words_equal(parameter->token->text, source->text) && parser->nodes[parameter->first].flags == 2) {
+            routine->fourth = number
+            return
+        }
+        number++
+    }
+    parse_token_error(parser, P_BORROW_PARAMETER, source, "")
+}
+
+int parse_routine_node(Parser *parser, ParserToken *start, int shape, ParserToken *name, ParserToken *dll, int flags) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    int index = parse_node(parser, P_ROUTINE, start)
+    ParseNode *routine = &parser->nodes[index]
+    routine->first = shape
+    routine->token = name
+    routine->alternate = dll
+    routine->flags = flags
+    if (dll != null) { routine->value = (ulong)parse_dll_length(dll); }
+    parse_expect_op(parser, "(")
+    int tail = 0
+    if (!parse_op(parser, 0, ")")) {
+        do {
+            parse_link(parser, &routine->second, &tail, parse_parameter_node(parser, dll != null))
+        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+    }
+    parse_expect_op(parser, ")")
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    parse_return_borrow(parser, routine)
+    if (dll != null) {
+        parse_end_statement(parser)
+    } else if (parse_accept_op(parser, ";")) {
+        routine->flags |= P_ITEM_PROTOTYPE
+    } else {
+        routine->third = parse_block_node(parser)
+        routine->value = (ulong)parse_peek(parser, -1)->line
+    }
+    return index
+}

@@ -1,0 +1,38 @@
+import parsing.error
+
+int parse_node_at(Parser *parser, int kind, int line, int column) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    if (parser->count == parser->capacity) {
+        parse_error(parser, P_NO_SPACE, line, column, "")
+        return 0
+    }
+    int index = parser->count
+    parser->count++
+    ParseNode *node = &parser->nodes[index]
+    node->kind = kind
+    node->line = line
+    node->column = column
+    node->detail = 0
+    node->flags = 0
+    node->first = 0
+    node->second = 0
+    node->third = 0
+    node->next = 0
+    node->fourth = 0
+    node->value = 0
+    node->token = null
+    node->part = null
+    node->alternate = null
+    return index
+}
+
+int parse_node(Parser *parser, int kind, ParserToken *token) {
+    return parse_node_at(parser, kind, token->line, token->column)
+}
+
+void parse_link(Parser *parser, int *head, int *tail, int index) {
+    if (index == 0) { return; }
+    if (*tail == 0) { *head = index; }
+    else { parser->nodes[*tail].next = index; }
+    *tail = index
+}

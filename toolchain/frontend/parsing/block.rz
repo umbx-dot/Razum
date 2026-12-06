@@ -1,0 +1,21 @@
+import parsing.nodes
+
+int parse_statement_node(Parser *parser);
+
+int parse_block_node(Parser *parser) {
+    ParserToken *start = parse_peek(parser, 0)
+    parse_expect_op(parser, "{")
+    int index = parse_node(parser, P_BLOCK, start)
+    ParseNode *block = &parser->nodes[index]
+    int tail = 0
+    while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {
+        ParserToken *token = parse_peek(parser, 0)
+        if (token->kind == P_END) {
+            parse_token_error(parser, P_UNCLOSED_BLOCK, token, "")
+            parser->result->value = (ulong)start->line
+            break
+        }
+        parse_link(parser, &block->first, &tail, parse_statement_node(parser))
+    }
+    return index
+}

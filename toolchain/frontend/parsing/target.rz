@@ -1,0 +1,15 @@
+import parsing.postfix
+
+int parse_named_target(Parser *parser, ParserToken *name) {
+    int index = parse_node(parser, P_IDENTIFIER, name)
+    parser->nodes[index].token = name
+    return parse_postfix_node(parser, index)
+}
+
+int parse_deref_target(Parser *parser) {
+    if (parser->result->code != P_NO_ERROR) { return 0; }
+    int index = parse_node(parser, P_DEREF, parse_take(parser))
+    parser->nodes[index].first = parse_op(parser, 0, "*") ? parse_deref_target(parser) :
+        parse_named_target(parser, parse_expect_identifier(parser, "a pointer after *"))
+    return index
+}

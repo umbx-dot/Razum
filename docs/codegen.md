@@ -9,7 +9,7 @@ Rasm is the compiler’s built-in x86-64 encoder for executables, objects and sh
 
 ## Built-in x86-64 backend
 
-The standard x86-64 build scripts build a local seed from the checked-in encoder object, then use that seed to rebuild the encoder, lexer, and project driver from the current Razum sources. Set `RZ_SEED` to an existing encoder-enabled compiler to use it as the seed. A direct CMake build with no seed links the verified encoder snapshot and uses the C lexer. [Snapshot provenance and refresh](../toolchain/bootstrap/README.md)
+The standard x86-64 build scripts build a local seed from the checked-in encoder object, then use that seed to rebuild the encoder, lexer, and parser from the current Razum sources. The resulting compiler builds the project driver on the host. A cross-build uses the seed to emit the driver for the target. Set `RZ_SEED` to an existing encoder-enabled compiler to use it as the seed. A direct CMake build with no seed links the verified encoder snapshot and uses the C lexer and parser. [Snapshot provenance and refresh](../toolchain/bootstrap/README.md)
 
 Set `RZ_SEED_SHA256` to the expected SHA-256 for an explicit seed executable. The build verifies the hash before invoking the seed. Direct CMake builds can set `RAZUM_ENCODER_BOOTSTRAP_SHA256` with `RAZUM_ENCODER_BOOTSTRAP`. A configured pin persists in that build directory.
 

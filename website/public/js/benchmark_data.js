@@ -41,6 +41,15 @@ function addCompilerRun(workloads, rows, column, target) {
     }
 }
 
+function addFrontendRun(workloads, rows, columns) {
+    for (const row of rows) {
+        const bars = timings(columns.map((column) => [column, row[column]]));
+        if (row.Workload && complete(bars)) {
+            workloads.set(row.Workload, { bars, target: "Arch Linux" });
+        }
+    }
+}
+
 export function compilerBenchmarks(report) {
     const workloads = new Map();
     addCompilerRun(workloads, table(report, "Compiler optimization on Zen 3"), "New -O", "-O");
@@ -55,12 +64,8 @@ export function compilerBenchmarks(report) {
 
     addCompilerRun(workloads, table(report, "Arch Linux compiler benchmarks"), "Razum", "Zen 3 · Arch Linux");
 
-    for (const row of table(report, "Compiler frontend performance")) {
-        const bars = timings([["C lexer", row["C lexer"]], ["Razum lexer", row["Razum lexer"]]]);
-        if (row.Workload && complete(bars)) {
-            workloads.set(row.Workload, { bars, target: "Arch Linux" });
-        }
-    }
+    addFrontendRun(workloads, table(report, "Compiler frontend performance"), ["C lexer", "Razum lexer"]);
+    addFrontendRun(workloads, table(report, "Compiler parser performance"), ["C parser", "Razum parser"]);
 
     const order = ["Mandelbrot", "Integer loop", "Quicksort"];
     const names = new Set([...order, ...workloads.keys()]);

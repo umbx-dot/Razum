@@ -1,0 +1,38 @@
+import parsing.array_shape
+import parsing.sequence
+import parsing.statement_end
+
+bool parse_starts_declaration(Parser *parser) {
+    ParserToken *first = parse_peek(parser, 0)
+    if (parser_type_name(first) != P_UNKNOWN || parse_matches(parser, 0, P_KEYWORD, "fn") ||
+        parse_pointer_prefix(parser) != 0) { return true; }
+    if (first->kind != P_NAME) { return false; }
+    int offset = 1
+    while (parse_op(parser, offset, "*")) { offset++; }
+    return parse_peek(parser, offset)->kind == P_NAME
+}
+
+int parse_declaration_node(Parser *parser, bool end_statement) {
+    ParserToken *start = parse_peek(parser, 0)
+    bool immutable = parse_matches(parser, 0, P_NAME, "localconst")
+    bool inferred = parse_peek(parser, 1)->kind == P_NAME &&
+                    (immutable || parse_matches(parser, 0, P_NAME, "local"))
+    int shape = 0
+    if (inferred) { parse_take(parser); }
+    else { shape = parse_shape_node(parser); }
+    ParserToken *name = parse_expect_identifier(parser, "a variable name")
+    if (!inferred) { shape = parse_array_node(parser, shape); }
+    int index = parse_node(parser, P_DECLARATION, start)
+    ParseNode *declaration = &parser->nodes[index]
+    declaration->first = shape
+    declaration->token = name
+    if (inferred) {
+        declaration->flags = P_DECL_INFERRED | (immutable ? P_DECL_READONLY : 0)
+        parse_expect_op(parser, "=")
+        declaration->second = parse_initializer_node(parser)
+    } else if (parse_accept_op(parser, "=")) {
+        declaration->second = parse_initializer_node(parser)
+    }
+    if (end_statement) { parse_end_statement(parser); }
+    return index
+}

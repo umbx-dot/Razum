@@ -1,0 +1,53 @@
+import parsing.shape
+import parsing.precedence
+
+const int P_DIMENSIONS = 8
+
+int parse_array_node(Parser *parser, int base) {
+    ParseNode *element = &parser->nodes[base]
+    if (element->flags != 0 && parse_op(parser, 0, "[")) {
+        parse_error(parser, P_MESSAGE, element->line, element->column, "managed pointers cannot be stored in arrays")
+        return 0
+    }
+    int counts[8]
+    int expressions[8]
+    int dimensions = 0
+    while (parser->result->code == P_NO_ERROR && parse_op(parser, 0, "[")) {
+        ParserToken *open = parse_take(parser)
+        if (dimensions == P_DIMENSIONS) {
+            parse_token_error(parser, P_MESSAGE, open, "an array has at most 8 dimensions")
+            return 0
+        }
+        counts[dimensions] = -1
+        expressions[dimensions] = 0
+        ParserToken *size = parse_peek(parser, 0)
+        if (size->kind == P_INT && parse_op(parser, 1, "]")) {
+            if (size->integer == 0 || size->integer > 2147483647) {
+                parse_token_error(parser, P_ARRAY_SIZE, size, "")
+                return 0
+            }
+            counts[dimensions] = (int)size->integer
+            parse_take(parser)
+        } else if (!parse_op(parser, 0, "]")) {
+            expressions[dimensions] = parse_expression_node(parser)
+            counts[dimensions] = 0
+        }
+        parse_expect_op(parser, "]")
+        dimensions++
+    }
+    int shape = base
+    for (int i = dimensions - 1; i >= 0 && parser->result->code == P_NO_ERROR; i--) {
+        if (i > 0 && counts[i] < 0) {
+            parse_error(parser, P_MESSAGE, element->line, element->column, "only the first size of an array may be left out, as in int grid[][4]")
+            return 0
+        }
+        int array = parse_node_at(parser, P_SHAPE, element->line, element->column)
+        ParseNode *node = &parser->nodes[array]
+        node->detail = P_ARRAY
+        node->first = shape
+        node->second = expressions[i]
+        node->value = (ulong)(long)counts[i]
+        shape = array
+    }
+    return shape
+}

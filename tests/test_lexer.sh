@@ -6,7 +6,7 @@ cmake --build "$build" --target rzc-lexer-test > /dev/null
 reference="$build/lexer-test/rzc-lex-reference$exe"
 candidate="$build/lexer-test/rzc-lex-razum$exe"
 if [ "$host" = windows ]; then
-    python "$(cygpath -m "$root/tests/lexer/compare.py")" "$(cygpath -m "$reference")" "$(cygpath -m "$candidate")" "$@"
+    python "$(cygpath -m "$root/tests/compare_frontend.py")" "$(cygpath -m "$reference")" "$(cygpath -m "$candidate")" "$@"
 else
-    python3 "$root/tests/lexer/compare.py" "$reference" "$candidate" "$@"
+    python3 "$root/tests/compare_frontend.py" "$reference" "$candidate" "$@"
 fi
