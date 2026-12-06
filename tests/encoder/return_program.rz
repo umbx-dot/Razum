@@ -1,7 +1,0 @@
-int main() {
-    return result();
-}
-
-int result() {
-    return 5 + 4 * 8;
-}

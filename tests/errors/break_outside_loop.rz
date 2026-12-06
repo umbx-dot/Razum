@@ -1,5 +1,0 @@
-// error: 3:5: break is only allowed inside a loop
-int main() {
-    break;
-    return 0;
-}

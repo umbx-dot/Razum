@@ -1,3 +1,0 @@
-// error: 4:1: the block opened at line 2 is never closed with }
-int main() {
-    return 0;

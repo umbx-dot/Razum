@@ -36,12 +36,12 @@ Unicode source, import directory, and output paths in Windows `rzc` require Wind
 
 | Where | Windows | Linux |
 |---|---|---|
-| The compiler's own file and process code | `src/platform/windows/` | `src/platform/linux/` |
-| Which target `rzc` writes | `host_target()` in `src/platform/<system>/host_target.c` | the same |
+| The compiler's own file and process code | `compiler/rzc/platform/windows/` | `compiler/rzc/platform/linux/` |
+| Which target `rzc` writes | `host_target()` in `compiler/rzc/platform/<system>/host_target.c` | the same |
 | Program headers and start | `codegen/emit_pe_header.c`, `emit_entry_point.c`, import, export and relocation tables | `codegen/emit_elf_header.c`, `emit_linux_entry_point.c` |
 | Library code | files under a folder named `windows/` | files under a folder named `linux/` |
 
-CMake compiles only `src/platform/<host>/`. In the libraries, any file below a folder named `windows` or `linux` belongs to that system only; the other system never loads it. The routines in both folders have the same names (`rz@write`, `rz@read_line`, `rz@allocate`, ...) and the same register rules, so everything above them, every `.rz` file of `stdio`, `text`, `math` and `array`, is shared. The `windows` library itself is a folder named `windows`, so it disappears from Linux programs by the same rule.
+CMake compiles only `compiler/rzc/platform/<host>/`. In the libraries, any file below a folder named `windows` or `linux` belongs to that system only; the other system never loads it. The routines in both folders have the same names (`rz@write`, `rz@read_line`, `rz@allocate`, ...) and the same register rules, so everything above them, every `.rz` file of `stdio`, `text`, `math` and `array`, is shared. The `windows` library itself is a folder named `windows`, so it disappears from Linux programs by the same rule.
 
 ## Reserved names
 

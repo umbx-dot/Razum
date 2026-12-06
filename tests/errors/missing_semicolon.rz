@@ -1,4 +1,0 @@
-// error: 3:15: expected ';', found 'return'
-int main() {
-    int i = 0 return i
-}

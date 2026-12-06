@@ -13,7 +13,7 @@ Usage: ./build.sh [--test] [--installer] [--install [PREFIX]]
 
 Builds rzc into ./build (or $RZ_BUILD) with CMake.
 
-  --test               run the test suite afterwards (tests/run_all.sh)
+  --test               run the test suite from the adjacent Razum-dev checkout
   --installer          also build build/razum-setup.sh, the self-extracting Linux installer
   --install [PREFIX]   install rzc and rz in PREFIX/bin; PREFIX defaults to ~/.local
   -h, --help           show this text
@@ -111,7 +111,11 @@ if [ "$installer" == 1 ]; then
     cmake --build "$build" --target razum-setup
 fi
 if [ "$run_tests" == 1 ]; then
-    RZ_BUILD="$build" bash "$root/tests/run_all.sh"
+    if [ -f "$root/tests/run_all.sh" ]; then
+        RZ_BUILD="$build" bash "$root/tests/run_all.sh"
+    else
+        bash "${RZ_DEV:-$root/../razum-dev}/check.sh" "$root"
+    fi
 fi
 if [ -n "$prefix" ]; then
     cmake --install "$build" --prefix "$prefix"

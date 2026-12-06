@@ -1,14 +1,15 @@
 # Libraries
 
-Add an `import` for the library you want to use. The compiler ships with these libraries and links only the code and data your executable needs. Most libraries work on both Windows and Linux. Use [windows](#windows) or [winsock](#winsock) for Windows APIs and [linux](#linux) for Linux kernel APIs.
+Import a library by name, such as `import stdio`. For a submodule, use its full name, such as `import math.real`.
 
-Built in: [stdio](#stdio) · [array](#array) · [text](#text) · [json](#json) · [time](#time) · [math](#math) · [filesystem](#filesystem) · [archive](#archive) · [windows](#windows) · [winsock](#winsock) · [linux](#linux) · [gui](#gui) · [threads](#threads) · [net](#net) · [http](#http) · [crypt](#crypt) · [process](#process) · [program](#program).
-
-`import math;` makes all of `math` available. `import math.real;` brings in only the floating-point part. Imported functions share the same namespace as your own functions. If names clash, `rzc` reports both declarations.
+- **Text and numbers** · [stdio](#stdio), [text](#text), [array](#array), [math](#math), [json](#json), [time](#time)
+- **Files and processes** · [filesystem](#filesystem), [archive](#archive), [process](#process), [program](#program)
+- **Desktop and networking** · [gui](#gui), [threads](#threads), [net](#net), [http](#http), [crypt](#crypt)
+- **Platform APIs** · [linux](#linux), [windows](#windows), [winsock](#winsock)
 
 ## archive
 
-Use `import archive;` in a standalone Razum program. Create ZIP, TAR, TAR.GZ and 7z archives from explicit files. List or extract entries from those formats and ordinary RAR4 and RAR5 archives. Use the GZIP functions for a compressed file without an archive directory.
+Use `import archive` in a standalone Razum program. Create ZIP, TAR, TAR.GZ and 7z archives from explicit files. List or extract entries from those formats and ordinary RAR4 and RAR5 archives. Use the GZIP functions for a compressed file without an archive directory.
 
 | Function | Result |
 |---|---|
@@ -19,7 +20,7 @@ Use `import archive;` in a standalone Razum program. Create ZIP, TAR, TAR.GZ and
 | `int gzip_decompress(string source, string destination, long limit)` | Decompress a `.gz` with a maximum output size. |
 
 ```c
-import archive;
+import archive
 
 int main() {
     ArchiveFile files[1];
@@ -35,11 +36,11 @@ Every write publishes a new file only after success. An existing destination ret
 
 Other statuses are `ARCHIVE_INVALID` for invalid arguments, `ARCHIVE_IO` for file or output errors, `ARCHIVE_FORMAT` for unreadable or malformed archives, `ARCHIVE_LIMIT` for exceeded capacity, `ARCHIVE_MISSING` for an absent entry, `ARCHIVE_BACKEND` for an unavailable backend and `ARCHIVE_UNSUPPORTED` for unsupported operations or entries.
 
-Programs embed a small native helper only when they use the archive API. It uses the system `archiveint.dll` on supported Windows builds and `libarchive.so.13` on Linux. The generated program needs no command-line archiver. RAR writing, encrypted and split archives are outside this API. GZIP decoding follows libarchive's trailer behavior, which checks stream structure and truncation and leaves CRC and size trailer validation to higher layers. [Supported libarchive formats](https://github.com/libarchive/libarchive#supported-formats) · [GZIP decoder source](https://github.com/libarchive/libarchive/blob/v3.8.1/libarchive/archive_read_support_filter_gzip.c#L378-L408)
+Archive programs embed their native helper. The helper uses `archiveint.dll` on Windows or `libarchive.so.13` on Linux. It supports RAR reading. Encrypted and split archives are outside the API.
 
 ## stdio
 
-Use `import stdio;` to read from the console or standard input and write to standard output. The library also exposes `stdio.output`, `stdio.input`, `stdio.errors` and `stdio.console` as separate imports.
+Use `import stdio` to read from the console or standard input and write to standard output. The library also exposes `stdio.output`, `stdio.input`, `stdio.errors` and `stdio.console` as separate imports.
 
 | Call | Use it when |
 |---|---|
@@ -74,7 +75,7 @@ Use `import stdio;` to read from the console or standard input and write to stan
 `printf` uses the same types as `print` and accepts one value per call. Sequences such as `%d` go straight to output as text. To mix text and numbers, make successive calls. The following prints `2 h 3 min` followed by a line ending.
 
 ```c
-import stdio;
+import stdio
 
 int main() {
     int minutes = 7384 / 60;
@@ -94,7 +95,7 @@ Output is buffered in 64 KiB. It is sent when the buffer fills, when the program
 
 Use `local name = input("Name? ")` to read a line as text. Use `input()` if you want no prompt. Spaces and embedded bytes are preserved, and Razum grows and releases the storage automatically. The returned array’s `.length` excludes the line ending. An empty line or immediate end-of-input produces empty text.
 
-```rz
+```c
 import stdio
 
 local main() {
@@ -148,7 +149,7 @@ reset_color();
 
 Each method calls a function named `array_<method>_<type>`, which you can also call yourself: `array_sort_long(values)`. To sort part of an array or memory from `new`, call `array_sort_items_long(pointer, count)` (for every integer type).
 
-How sorting works, chosen by measurement (numbers in [KNOWLEDGE.md](../KNOWLEDGE.md#sorting)):
+How sorting works, chosen by measurement (numbers in [library benchmarks](benchmarks.md#library-performance)):
 
 1. An array that is already in order costs one pass and is left alone; one in strictly falling order is reversed.
 2. From `48 × bits` elements up (3,072 for `long`, 1,536 for `int`, 384 for `byte`), a least-significant-digit radix sort: one pass counts every byte position at once, then one pass per byte moves the elements, skipping bytes that are equal in every element (so small numbers in a `long` array take few passes). It needs a second buffer of the same size from the heap; if that fails, it falls back to the next step.
@@ -307,9 +308,9 @@ Initialize a `JsonOutput` with a buffer, write an object, array or primitive val
 This reads `count` from an object and prints the same integer in a JSON array.
 
 ```c
-import json;
-import stdio;
-import text;
+import json
+import stdio
+import text
 
 int main() {
     string source = "{\"count\":42}";
@@ -385,8 +386,8 @@ int main() {
 ### Open files
 
 ```c
-import filesystem;
-import stdio;
+import filesystem
+import stdio
 
 int main() {
     File input;
@@ -471,7 +472,7 @@ The helpers `file_fill` and the struct fields are part of the library; do not re
 `import windows;` makes Windows API functions callable like razum functions. It declares the commonly used functions of `kernel32`, `user32`, `gdi32`, `shell32`, `advapi32`, `dwmapi`, CNG cryptography in `bcrypt`, and the GDI+ flat API in `gdiplus` (see [libraries/windows/](../libraries/windows)), their structs, `RGB`, and the usual constants (`MB_OK`, `GENERIC_READ`, `VK_ESCAPE`, `HKEY_CURRENT_USER`, ...). Only the functions and constants a program uses end up in its `.exe`, and only the DLLs they come from are imported.
 
 ```c
-import windows;
+import windows
 
 int main() {
     int answer = MessageBoxA(0, "Save the file?", "razum", MB_YESNO + MB_ICONQUESTION);
@@ -549,7 +550,7 @@ Linux library code passes text as `(long)path` and buffers as `(long)&buffer[0]`
 `import gui;` opens a window and draws an immediate-mode user interface into it: each frame, the program calls one function per element, in order, and reads back what the user did. There are no widget objects, callbacks or event handlers to wire up; state lives in the program's own variables.
 
 ```c
-import gui;
+import gui
 
 bool dark = true;
 double volume = 0.5;
@@ -583,7 +584,7 @@ int main() {
 }
 ```
 
-[examples/gui_demo.rz](../examples/gui_demo.rz) is a complete two-panel window.
+See [Windows and graphics](gui.md) for a complete window.
 
 The same widget and layout calls work on Windows and Linux. On Linux, the library tries Wayland first using `xdg-shell` and presents a double-buffered software surface through `wl_shm`. The Wayland client draws a title bar with minimize, maximize or restore, and close buttons, hover feedback, and double-click maximize; it asks the compositor to move or resize the window. When no Wayland display opens, it tries a local X11 socket using `DISPLAY` and `XAUTHORITY`. On X11, `GUI_TITLEBAR_CLIENT` removes the window manager decorations and draws the same bar; otherwise decorations come from the window manager. [Desktop compatibility](platforms.md#linux-desktop-sessions)
 
@@ -692,8 +693,8 @@ The key is reported even while a text field has focus, so check a global shortcu
 It works on Windows and Linux. The channel, mutex and wait-group code is shared and calls the Windows lock functions by name (`AcquireSRWLockExclusive`, `SleepConditionVariableSRW`, ...): on Windows those are kernel32 directly, on Linux `libraries/threads/system/linux/` provides the same names on futexes, so Windows pays nothing for Linux. On Linux a thread runs on its own 1 MiB stack from `mmap` with an inaccessible guard page below it (running past the end stops the program, as a stack overflow does on Windows) and is started with `clone`. `thread_join` frees the stack; a `thread_detach`ed thread's stack is freed by the next `thread_start` after the thread ended.
 
 ```c
-import stdio;
-import threads;
+import stdio
+import threads
 
 Channel *jobs;
 Channel *results;
@@ -725,7 +726,7 @@ int main() {
 }
 ```
 
-[examples/worker_pool.rz](../examples/worker_pool.rz) spreads a prime count over one worker per core.
+For a worker pool, share jobs with a channel and join the workers before returning.
 
 ### Starting and joining threads
 
@@ -737,7 +738,7 @@ int main() {
 | `int cpu_count()` | Logical processors in all processor groups |
 | `void thread_sleep(uint milliseconds)`, `void thread_yield()` | Pause; give the core to another thread |
 
-Threads are the operating system's, not green threads: starting one costs about 90 µs, so for many small tasks start one worker per core and feed them through a channel, as the example does. Each thread gets the program's 8 MiB stack reservation (4 KB committed).
+Each worker is an OS thread. For many small tasks, use a fixed number of workers and send work through a channel.
 
 ### Channels
 
@@ -777,7 +778,7 @@ Use `import net;` for IPv4 and IPv6 networking on Windows and Linux. Call `net_s
 ### TCP streams
 
 ```c
-import net;
+import net
 
 int main() {
     if (net_startup() != 0) {
@@ -821,7 +822,7 @@ The transport can carry your own Telnet or SSH client. Telnet needs its command 
 
 ### Buffered lines
 
-[`examples/tcp_select.rz`](../examples/tcp_select.rz) keeps one socket per client ID and uses `net_write_line` for targeted sends. Run it with `rzc examples/tcp_select.rz --run`, connect clients to `127.0.0.1:9000`, and enter `list`, `2 hello` or `quit` in the server console.
+[`examples/tcp_select.rz`](https://github.com/umbx-dot/Razum-dev/blob/main/examples/tcp_select.rz) keeps one socket per client ID and uses `net_write_line` for targeted sends. Run it with `rzc examples/tcp_select.rz --run`, connect clients to `127.0.0.1:9000`, and enter `list`, `2 hello` or `quit` in the server console.
 
 | Call | Result |
 |---|---|
@@ -885,10 +886,12 @@ Raw sockets require privileges. Windows Winsock exposes raw IP with OS restricti
 
 `import http;` serves HTTP/1.1 and makes verified HTTPS GET requests. For a server, register a function per path. The library listens, parses requests, keeps connections alive, serves files, and times out idle or slow clients.
 
-On Linux the same functions work with an epoll loop per worker thread instead of I/O completion ports (`libraries/http/*/linux/`): every worker waits on the listening sockets with `EPOLLEXCLUSIVE`, owns the connections it accepts (no locks), sends what fits and waits for `EPOLLOUT` for the rest, and closes idle or slow connections every 250 ms. IPv4 and IPv6 addresses work as on Windows (`::1`, `[::]`, `::ffff:1.2.3.4`; an IPv6 listener also accepts IPv4), and Ctrl+C stops a running server cleanly (a second Ctrl+C after it stopped ends the program). HTTPS on Linux is a TLS server written in razum (`libraries/http/tls/linux/`): TLS 1.3 (X25519, TLS_AES_128_GCM_SHA256, the RFC 8446 key schedule) and TLS 1.2 (ECDHE-ECDSA-AES128-GCM-SHA256 with X25519, secure renegotiation indication), with an ECDSA P-256 certificate from a `.pfx` file (legacy or AES-encrypted). `tests/test_https.sh` runs the same curl checks on both systems. Not yet: RSA certificates, session resumption, HelloRetryRequest (clients that send no X25519 key share). Parsing, routing and responses are the same code on both systems. `tests/programs/http_server_linux.rz` checks routes, bodies, files, keep-alive and a 300 KB response with `curl`.
+The HTTP API is shared by Windows and Linux. It handles IPv4, IPv6, keep-alive, and pipelined requests. Use `http_timeouts` to set idle and request deadlines.
+
+Linux uses epoll and Windows uses I/O completion ports. The Linux TLS server supports TLS 1.2 and 1.3 with an ECDSA P-256 certificate loaded from a `.pfx` file. [TLS setup](#https)
 
 ```c
-import http;
+import http
 
 void hello(HttpRequest *request, HttpResponse *response) {
     http_text(response, "Hello, World!");
@@ -903,13 +906,13 @@ int main() {
 }
 ```
 
-[examples/http_hello.rz](../examples/http_hello.rz) adds a query parameter, a POST echo, a counter and a static folder.
+Use [request and response helpers](#http) to add routes and return content.
 
 ### HTTPS client
 
 ```c
-import http.client;
-import stdio;
+import http.client
+import stdio
 
 int main() {
     HttpClientResponse response;
@@ -1040,18 +1043,18 @@ Handlers run on the worker threads, several at once. Shared variables need `atom
 
 ### How it scales
 
-One I/O completion port is shared by the worker threads, which take up to 128 completions per call. Accepted sockets are non-blocking: an idle connection keeps only a zero-byte receive posted, so it holds no buffer; when data arrives, a worker reads it into its own 64 KiB buffer, answers every complete request, and sends all answers at once. Only a half-received request gets its own buffer. The `Date` header is formatted four times a second by the timeout thread, not per request. Measurements (in KNOWLEDGE.md): about 1.5 million pipelined or 160,000 single requests per second on two logical cores (HTTPS: 1.07 million and 117,000), and under 1 KB of process memory per idle connection, so the limit for a million connections is the kernel's few kilobytes per socket, not CPU.
+HTTP workers share an I/O completion port on Windows. Idle connections hold no user-space receive buffer. The worker allocates a separate request buffer only when it needs to keep a partial request.
 
 ## crypt
 
 `import crypt;` covers what Python's `hashlib`, `hmac`, `secrets`, `uuid`, `base64` and `binascii` do: hashes, HMAC, PBKDF2, AES encryption, secure random numbers, tokens and UUIDs, base64/32/16/85, xor, CRC-32 and Adler-32. Parts: `crypt.hash`, `crypt.hmac`, `crypt.kdf`, `crypt.cipher`, `crypt.random`, `crypt.encoding`, `crypt.bytes`. Windows uses CNG (`bcrypt.dll`) for primitives and random bytes. Linux implements the primitives in Razum and uses `getrandom` for secure random bytes. The encodings and checksums are plain Razum on both.
 
-On Linux, AES encryption uses AES-NI and GCM authentication uses PCLMULQDQ with SSSE3 when the running CPU supports them. Older CPUs use scalar implementations automatically. The Linux key schedule and scalar AES routines use table lookups. [Linux AES-GCM measurements](../KNOWLEDGE.md#linux-aes-gcm-phase-timings)
+On Linux, AES encryption uses AES-NI and GCM authentication uses PCLMULQDQ with SSSE3 when the running CPU supports them. Older CPUs use scalar implementations automatically. The Linux key schedule and scalar AES routines use table lookups. [Library benchmarks](benchmarks.md#library-performance)
 
 ```c
-import stdio;
-import text;
-import crypt;
+import stdio
+import text
+import crypt
 
 int main() {
     char hex[129];
@@ -1204,8 +1207,8 @@ The library needs Windows 10 or later: it uses CNG's algorithm pseudo-handles (`
 On Linux the command line is split with the Windows rules (spaces separate, double quotes group, `\"` is a quote) and the program is found on `PATH` and started directly, as `CreateProcessW` does; shell syntax needs `sh -c "..."`, as it needs `cmd /c` on Windows. A program that cannot be started makes `process_run` return `false` with `started` false; one stopped for its time or output limit reports exit code 1; the whole process group is stopped. `max_memory` is the address-space limit (`RLIMIT_AS`). `max_processes` sets `RLIMIT_NPROC` to the user's current number of tasks plus the limit, the closest Linux has to a job object's process limit (the kernel does not apply it to root).
 
 ```c
-import stdio;
-import process;
+import stdio
+import process
 
 int main() {
     ProcessLimits limits;
@@ -1253,7 +1256,7 @@ The compiler links the program runtime as needed on Windows and Linux. It reads 
 | `free(pointer)` | Release memory from `new`. `free(null)` has no effect. |
 
 ```c
-import stdio;
+import stdio
 
 int main(string args[]) {
     if (args.length == 2) {

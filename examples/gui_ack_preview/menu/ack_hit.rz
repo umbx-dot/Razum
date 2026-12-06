@@ -1,6 +1,0 @@
-import gui;
-
-bool ack_hit(double x, double y, double w, double h) {
-    return gui.mouse_inside && gui.mouse_x >= x && gui.mouse_x < x + w &&
-           gui.mouse_y >= y && gui.mouse_y < y + h;
-}

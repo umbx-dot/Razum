@@ -13,6 +13,29 @@ export function escapeHtml(text) {
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+const SHELL = /(?<comment>^[ \t]*#[^\n]*)|(?<string>"(?:\\.|[^"\\\n])*"|'[^'\n]*')|(?<constant>\$(?:\{[^}\n]+\}|\w+(?::\w+)?))|(?<function>^[ \t]*(?:(?:\$|PS>) +)?[.\w][\w./\\-]*)(?=[ \t]|$)|(?<keyword>(?<![\w./-])--?[A-Za-z][\w-]*)|(?<operator>[|&><]+)/gm;
+const SETTINGS = /(?<comment>#[^\n]*)|(?<string>"(?:\\.|[^"\\\n])*"|'[^'\n]*')|(?<type>^[ \t]*\[{1,2}[\w.-]+\]{1,2})|(?<function>[\w.-]+(?=\s*[=(]))|(?<number>\b\d+(?:\.\d+)?\b)|(?<literal>\b(?:true|false|null)\b)/gm;
+const ASSEMBLY = /(?<comment>;[^\n]*)|(?<string>"[^"\n]*"|'[^'\n]*')|(?<keyword>^[ \t]*[.%]?[a-zA-Z][\w.$]*)(?=[ \t]|:|$)|(?<type>\b(?:r(?:[a-z]{2}|\d+[dwb]?)|e[a-z]{2}|[abcd][hlx]|xmm\d+|ymm\d+)\b)|(?<number>\b(?:0x[0-9a-fA-F]+|\d+)\b)/gm;
+
+export function highlightFence(text, language) {
+    if (language === "rz" || language === "c" || language === "cpp") {
+        return highlight(text);
+    }
+    const pattern = ["sh", "bash", "shell", "powershell", "ps1", "console"].includes(language) ? SHELL
+        : ["toml", "json", "cmake"].includes(language) ? SETTINGS
+        : ["asm", "nasm"].includes(language) ? ASSEMBLY : null;
+    if (!pattern) { return escapeHtml(text); }
+
+    const parts = [];
+    let end = 0;
+    for (const match of text.matchAll(pattern)) {
+        const kind = Object.keys(match.groups).find((key) => match.groups[key] !== undefined);
+        parts.push(escapeHtml(text.slice(end, match.index)), '<span class="tok-' + kind + '">' + escapeHtml(match[0]) + "</span>");
+        end = match.index + match[0].length;
+    }
+    return parts.join("") + escapeHtml(text.slice(end));
+}
+
 function classify(token, code, end) {
     const first = token[0];
     if (token.startsWith("//") || token.startsWith("/*")) {

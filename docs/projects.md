@@ -1,36 +1,37 @@
 # Projects and packages
 
-Use `rz` when a project has named targets, compiler settings, or dependencies. From a directory inside the project, `rz` finds the nearest `razum.toml`. Pass `--manifest FILE` to pick another one. The `rzc` command remains available for compiling an individual source file.
-
-The project driver is written in Razum and built by `rzc` for Windows and Linux. It uses Git for source package downloads and CMake for the native targets that request it.
+Use `rz` to build a project from `razum.toml`. Use `rzc` to compile one file.
 
 ## Build a project
 
-The [project-build example](../examples/project_build/razum.toml) contains a portable executable and a Windows app that calls a DLL. From the repository root:
+Save the [first program](tutorial.md#print-a-line) as `hello.rz`. Put this manifest beside it.
 
-```powershell
-rz build --manifest examples/project_build/razum.toml --profile release
-rz build --manifest examples/project_build/razum.toml --target plugin-app
+```toml
+manifest_version = 1
+
+[project]
+name = "hello"
+
+[[target]]
+name = "hello"
+kind = "exe"
+source = "hello.rz"
 ```
 
-Windows produces `report.exe`, `plugin.dll`, `plugin.h`, `plugin.def` and `plugin-app.exe` under `build/windows-x64/<profile>/`. Linux builds `report`, `plugin.so` and `plugin.h` under `build/linux-x64/<profile>/`. Both paths are relative to the manifest. Each build validates target dependencies before invoking a compiler. A failed compile leaves the previous outputs in place.
+```sh
+rz build
+rz build --profile release
+```
+
+The first command puts the executable in `build/linux-x64/dev/` or `build/windows-x64/dev/`. The release command uses the `release` folder and enables optimization. Use `rz build --target hello` when the manifest defines other targets.
 
 ### Cross-compilation
 
-Pass `--platform windows` or `--platform linux` to select the x86-64 build target. The driver applies the manifest's `platforms` filters, chooses artifact suffixes and keeps caches in the corresponding platform directory. The host can build both platform outputs from the same manifest.
-
-```sh
-rz build --manifest examples/project_build/razum.toml --platform windows --profile release --target report
-rzc examples/hello.rz --target windows -O -o hello.exe
-```
-
-For a mixed project, provide a CMake preset that selects the target toolchain or set `CMAKE_TOOLCHAIN_FILE`. The CMake package forwards the selected system to `rzc`. For a Linux `.so` that uses the legacy backend from Windows, give `RZ_CC` the path to an x86-64 Linux cross compiler. The current `archive` runtime payload is host-specific, and Linux HTTPS builds from Windows need a Linux-specific payload. [Compiler output](codegen.md#cross-compilation)
+Use `rz build --platform windows` or `rz build --platform linux`. The driver selects the output suffixes and a separate build directory for each target system. Use `--manifest PATH` to select a manifest outside the current project.
 
 ### Incremental builds
 
-`rz build` reuses artifacts under the selected platform and profile. A bootstrap-enabled compiler records sources and directory membership for supported built-in targets with no `depends_on` entries. The driver tracks recursive Razum and assembly import trees and the sibling files the compiler loads for a module. The record also includes missing import candidates so creating a higher-priority file or directory triggers a rebuild. Editing one of those inputs rebuilds the affected executable. Other eligible targets can reuse their outputs.
-
-Legacy output and targets with explicit prerequisites use a conservative project-wide input key. Projects with selected CMake targets keep the existing staged build and let CMake reuse its incremental work. The driver publishes rebuilt files and their cache records together after the build succeeds. [Large-project measurements](../KNOWLEDGE.md#large-manifest-builds)
+`rz` reuses up-to-date outputs. It tracks imported files, project settings, locked dependencies, and the compiler. If a target fails, its previous output stays available. [Project build measurements](benchmarks.md#parallel-project-compilation)
 
 ### Manifest fields
 
@@ -45,7 +46,7 @@ Legacy output and targets with explicit prerequisites use a conservative project
 | `[[target]]` | Define `name`, `kind`, and `source`. Options on the target override the profile. |
 | `kind = "exe"` | Build a native executable. On Windows, `subsystem = "console"` or `"gui"` can override the source. |
 | `kind = "dll"` | Build a Windows-only DLL, its C ABI header and a module definition file. |
-| `kind = "shared"` | Build a DLL on Windows or an `.so` on Linux, with a C ABI header. Linux needs `cc`. Set `RZ_CC` to the full path of another C compiler. |
+| `kind = "shared"` | Build a DLL on Windows or an `.so` on Linux, with a C ABI header. Pure Razum targets use Rasm. |
 | `kind = "object"` | Build a COFF `.obj` on Windows or an ELF `.o` on Linux, with a C ABI header. |
 | `platforms` | Select `"windows"`, `"linux"`, or both where supported. A build of all targets skips excluded targets. A direct request for one reports an error. |
 | `depends_on` | List local target names that must build first. An executable uses an `extern` declaration to call a DLL at run time. |
@@ -62,7 +63,7 @@ For pure Razum targets, `rz` checks the manifest, locked dependencies, source co
 
 When `rz` and `rzc` are installed together, a worker can compile up to eight targets and reuse tokens from shared imports. Each target still resolves imports, checks types and produces its own dependency receipt. A custom `RZC` can compile in parallel through the regular compiler command line.
 
-The driver keeps outputs in a staging directory. A failed worker causes the driver to wait for active workers and discard the staged outputs. Previously published programs and input receipts remain available. [Measurements](../KNOWLEDGE.md#parallel-project-compilation)
+The driver keeps outputs in a staging directory. A failed worker causes the driver to wait for active workers and discard the staged outputs. Previously published programs and input receipts remain available. [Measurements](benchmarks.md#parallel-project-compilation)
 
 ## Install a source package
 
@@ -88,7 +89,7 @@ Commit `razum.lock` together with the manifest. The lockfile records the peeled 
 
 VS Code extension 0.2.3 and later uses the nearest `razum.toml` to resolve cached package imports for live diagnostics, hover and Go to Definition. `rz compiler-args --offline` prints the package import flags for the project. Pass `--target NAME` to include that target's flags and local import directories. Pass `--platform windows` or `--platform linux` to resolve the selected target platform's settings. If you use a custom `RZ_CACHE`, start VS Code with the same cache path as your builds.
 
-Try `rz add umbx-dot/razum-csv` for a CSV field reader or `rz add umbx-dot/razum-discord` for a Discord bot library. Both packages are also included as source examples. [CSV example](../examples/packages/csv) · [Discord bot guide](discord.md)
+Try `rz add umbx-dot/razum-csv` for a CSV field reader or `rz add umbx-dot/razum-discord` for a Discord bot library. [Discord bot guide](discord.md)
 
 ## C and C++ builds
 
@@ -100,7 +101,7 @@ To build a native artifact from `rz`, declare a target with `kind = "cmake"` and
 
 Save this as `triple.rz`. `export` makes `triple` a native symbol that a C program can call.
 
-```rz
+```c
 export int triple(int value) {
     return value * 3;
 }
@@ -137,26 +138,10 @@ cl /nologo caller.c triple.lib /Fe:caller.exe
 
 Both commands should print `21`. For exported data and callback conventions, see [Native ABI](#native-abi). For DLL startup and shutdown callbacks, see [Making a DLL](language.md#making-a-dll).
 
-## One executable from seven components
+## Native ABI
 
-Use x86-64 GCC and G++, Rust, cgo-enabled Go, CMake, Ninja and NASM. Windows needs MinGW-w64 and the Rust target `x86_64-pc-windows-gnu`. Linux needs the Rust target `x86_64-unknown-linux-gnu` and static C and C++ runtime archives. Run from the repository root.
+`rzc module.rz --object` emits `module.obj` or `module.o` with `module.h`. Objects support exported C ABI functions and globals, local calls and relocated data. Linux exports use the System V x86-64 ABI. The generated header marks function pointers `ms_abi` for callbacks. Give a C or C++ callback that attribute when the header asks for it.
 
-```powershell
-rz build --manifest examples/mixed_static/razum.toml --profile release --target integration
-```
-
-The [mixed static example](../examples/mixed_static) links C, C++, Rust, Go, Razum and NASM with Lua 5.4.9 and an embedded script. The first build obtains the pinned Lua source archive. The output is `examples/mixed_static/build/windows-x64/release/integration.exe` on Windows or `examples/mixed_static/build/linux-x64/release/integration` on Linux.
-
-```text
-C=10 C++=12 Rust=15 Go=19 Razum=24 NASM=30 Lua=37
-```
-
-Run `python tests/project/test_mixed_static.py build/rz.exe` on Windows or `python3 tests/project/test_mixed_static.py build/rz` on Linux. The test builds the fixture, checks that an offline rebuild reuses the native link, and runs the executable alone in an empty directory. It checks for system DLL imports on Windows and for a fully static ELF on Linux.
-
-### Native ABI
-
-`rzc module.rz --object` emits `module.obj` or `module.o` with `module.h`. Objects support exported C ABI functions and globals, local calls and relocated data. Linux exports use the System V x86-64 ABI. The generated Linux header marks function pointers `ms_abi` because callbacks use the internal Razum convention. Annotate C or C++ callbacks with `__attribute__((ms_abi))` to match. Linux `.so` data exports use protected ELF visibility. Use `dlsym` or compile the consumer with `-fPIC` to access the library storage directly. [NASM ELF symbol visibility](https://www.nasm.us/doc/nasm09.html#section-9.10.5)
+Access exported ELF data with `dlsym` or compile the caller with `-fPIC`. [NASM ELF symbol visibility](https://www.nasm.us/doc/nasm09.html#section-9.10.5)
 
 Supply the entry point in the native host. Windows objects cannot use the PE imports required by libraries such as `stdio`. On Linux, libraries that rely on the standalone entry point or embedded HTTPS image need a standalone executable. Windows DLL hooks and direct `extern` DLL calls remain Windows features. Use a native host to load and call Linux shared libraries. Keep exceptions on their own side of the ABI boundary.
-
-[Lua license](https://www.lua.org/license.html)

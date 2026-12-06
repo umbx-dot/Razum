@@ -1,4 +1,0 @@
-owned_record_fields.rz:12:20: error: owned value 'first' was moved on a reachable path
-owned_record_fields.rz:18:20: error: cannot access 'first' while a conflicting borrow is active
-owned_record_fields.rz:23:10: error: cannot write through shared borrow 'input'
-owned_record_fields.rz:29:22: error: owned value 'first' was moved on a reachable path

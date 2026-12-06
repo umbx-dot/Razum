@@ -1,3 +1,0 @@
-heap_generations.rz:11:21: error: cannot access a heap allocation after it was freed
-heap_generations.rz:22:14: error: cannot access a heap allocation after it was freed
-heap_generations.rz:38:13: error: cannot access a heap allocation after it was freed

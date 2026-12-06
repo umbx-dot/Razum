@@ -30,9 +30,9 @@ int main(string args[]) {
     }
     char docs_folder[1024];
     bool has_docs = learn_folder(docs_folder, program, "docs", "../docs", "docs");
-    string benchmark_file = "/../KNOWLEDGE.md";
+    string benchmark_file = "/benchmarks.md";
     if (find_last_char(docs_folder, "\\") >= 0) {
-        benchmark_file = "\\..\\KNOWLEDGE.md";
+        benchmark_file = "\\benchmarks.md";
     }
     if (has_docs && length(docs_folder) + length(benchmark_file) < learn_benchmark_source.length) {
         copy(learn_benchmark_source, docs_folder);

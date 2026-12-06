@@ -1,9 +1,0 @@
-import foreign_payload;
-
-export int check_plt() {
-    return plt_result();
-}
-
-export int check_pc32() {
-    return pc32_result();
-}

@@ -1,4 +1,0 @@
-collection_diagnostics.rz:4:24: error: collection values must share one type, found int and string
-collection_diagnostics.rz:8:29: error: duplicate map key 'x'
-collection_diagnostics.rz:13:18: error: map has no key 'y'
-collection_diagnostics.rz:17:18: error: for ... in needs an array or slice

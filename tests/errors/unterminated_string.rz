@@ -1,5 +1,0 @@
-// error: 3:11: string is never closed with "
-int main() {
-    print("abc);
-    return 0;
-}

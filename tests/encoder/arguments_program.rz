@@ -1,8 +1,0 @@
-int main(string args[]) {
-    if (args.length != 4) return 12;
-    if (args[0][0] == 0) return 13;
-    if (args[1][0] != 0) return 14;
-    if (args[2][0] != 65 || args[2][1] != 32 || args[2][2] != 66 || args[2][3] != 0) return 15;
-    if (args[3][0] != 240 || args[3][3] != 144 || args[3][4] != 0) return 16;
-    return 47;
-}

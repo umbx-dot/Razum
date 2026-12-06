@@ -1,6 +1,0 @@
-﻿import stdio;
-
-int main() {
-    print("saved with a byte order mark");
-    return 0;
-}

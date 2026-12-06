@@ -4,6 +4,8 @@ import { escapeHtml } from "./highlight.js";
 const SOURCES = [
     { id: "install", title: "Install Razum", group: "Start here", file: "install.md",
         blurb: "Install the released compiler, verify it, or build from source." },
+    { id: "tutorial", title: "First programs", group: "Start here", file: "tutorial.md",
+        blurb: "Write and run a program from your terminal." },
     { id: "language", title: "Language reference", group: "Reference", file: "language.md",
         blurb: "Types, expressions, control flow, functions, storage, and modules." },
     { id: "libraries", title: "Standard library", group: "Reference", file: "libraries.md",
@@ -14,12 +16,18 @@ const SOURCES = [
         blurb: "Manifest targets, build profiles, locked dependencies, and the native ABI." },
     { id: "cmake", title: "CMake integration", group: "Build and link", file: "cmake.md",
         blurb: "Call Razum from native projects and build Razum targets with CMake." },
+    { id: "gui", title: "Windows and graphics", group: "Reference", file: "gui.md",
+        blurb: "Create a window, draw and handle input." },
     { id: "platforms", title: "Platforms", group: "Build and link", file: "platforms.md",
         blurb: "Windows and Linux output formats, runtime behavior, and platform-specific libraries." },
     { id: "optimizer", title: "Optimization", group: "Compiler", file: "optimizer.md",
         blurb: "Portable and Zen 3 optimization modes and reproducible benchmarks." },
     { id: "codegen", title: "Code generation", group: "Compiler", file: "codegen.md",
         blurb: "Assembly output, stack frames, calling conventions, and native artifact layout." },
+    { id: "assembly", title: "Assembly reference", group: "Compiler", file: "assembly.md",
+        blurb: "Rasm operands, labels, sections, and macros." },
+    { id: "development", title: "Build from source", group: "Compiler", file: "development.md",
+        blurb: "Build tools and run the website from a checkout." },
     { id: "discord", title: "Discord bots", group: "Examples", file: "discord.md",
         blurb: "Slash commands, Gateway events, uploads, and signed interactions." },
 ];
@@ -30,44 +38,6 @@ const REPOSITORY = "https://github.com/umbx-dot/Razum";
 let loading = null;
 let renderVersion = 0;
 const TITLE = "Razum";
-
-const SUMMARY = {
-    language: {
-        "a-first-program": "Write a program, run it, and see how main and print fit together.",
-        "program-structure": "The items a file may hold, in any order: imports, structs, enums, constants, globals, functions and the program kind.",
-        "names-and-keywords": "What a name may contain, the reserved words, and why assembly words such as add stay free.",
-        "types": "Sizes, ranges, defaults and literal forms for every type, from bool to fn(...) -> T.",
-        "literals": "Decimal and hexadecimal integers, floating-point, character, boolean and string literals.",
-        "conversions": "How values convert, automatically and with casts, between the numeric types and bool.",
-        "operators": "Arithmetic, comparisons, bit operations, and which operators are evaluated first.",
-        "statements": "Declarations, assignments, calls, control flow, asm blocks and scoped blocks.",
-        "control-flow": "if / else, while, for, do / while, switch, break, continue and return.",
-        "constants-and-enums": "const values folded into the code, and enums with scoped members and checked switch cases.",
-        "making-a-dll": "Build a Windows DLL, run code on load and export functions or shared data.",
-        "asm-blocks": "Use inline x86-64 assembly and follow the calling convention.",
-    },
-    libraries: {
-        archive: "Read and create archives, extract individual entries, and compress GZIP files.",
-        stdio: "Read from standard input and write strings, numbers and formatted values to standard output.",
-        array: "Find, transform, sort and reduce arrays of numbers or text.",
-        text: "Compare, search, split, build and convert UTF-8 text.",
-        math: "Integer arithmetic, floating-point functions and random numbers.",
-        json: "Parse JSON, read values and write JSON into a buffer.",
-        time: "Read clocks, work with UTC timestamps and measure elapsed time.",
-        filesystem: "Open files, read and write data, manipulate paths and list directories.",
-        windows: "Call the Windows API and declare functions from Windows DLLs.",
-        winsock: "Call Windows socket APIs for TCP, binary addresses and overlapped I/O.",
-        linux: "Call the Linux kernel and read the process environment.",
-        gui: "Make windows, draw graphics and use widgets on Windows, Wayland or X11.",
-        threads: "Start workers and coordinate them with synchronization and atomic operations.",
-        net: "Use buffered TCP streams, wait on multiple sockets, send datagrams and work with raw packets.",
-        http: "Serve routes and static files or fetch HTTPS responses with certificate verification.",
-        crypt: "Hash, authenticate and encrypt data and work with keys and certificates.",
-        process: "Run programs with input, output and resource limits.",
-        program: "Receive command-line arguments and manage memory with the bundled program runtime.",
-        "assembly-routines": "The hand-written rz@ routines that library razum files call, and how an asm block reaches them.",
-    },
-};
 
 function stripMarkdown(text) {
     return text
@@ -81,21 +51,6 @@ function stripMarkdown(text) {
         .replace(/[*|]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
-}
-
-function firstSentence(text, limit = 150) {
-    if (!text) {
-        return "";
-    }
-    const end = text.search(/[.!?](\s|$)/);
-    if (end >= 0 && end < limit) {
-        return text.slice(0, end + 1);
-    }
-    if (text.length <= limit) {
-        return text;
-    }
-    const boundary = text.lastIndexOf(" ", limit);
-    return text.slice(0, boundary > 0 ? boundary : limit) + "…";
 }
 
 function parseSource(text, source) {
@@ -148,7 +103,6 @@ function parseSource(text, source) {
     source.anchors = new Map();
     for (const item of sections) {
         item.plain = stripMarkdown(item.body.join("\n"));
-        item.summary = SUMMARY[source.id]?.[item.slug] || firstSentence(item.plain);
         for (const child of item.subs) {
             child.plain = stripMarkdown(child.body.join("\n"));
         }
@@ -211,12 +165,12 @@ function linkResolver(source, docs) {
             return url;
         }
         const [file, anchor] = url.split("#");
-        if (file === "tutorial.md") {
+        if (file === "tutorial.md" && !anchor) {
             return "#/learn";
         }
         const targetSource = docs.sources.find((item) => item.file === file);
         if (!targetSource) {
-            if (file === "../KNOWLEDGE.md") {
+            if (file === "benchmarks.md") {
                 return "#/benchmarks";
             }
             if (file === "linux-gui-notices.md") {
@@ -377,21 +331,20 @@ function overview(docs) {
     }).join("");
     return `
         <h1>Documentation</h1>
-        <p class="lead">Use the <a class="text-link" href="#/docs/api">function index</a> to look up a library call or the <a class="text-link" href="#/learn">interactive tutorial</a> to write your first program.</p>
         <div class="docs-directory">${groups}</div>`;
 }
 
 function sourcePage(docs, source) {
     const resolver = linkResolver(source, docs);
-    const topics = source.sections.map((section) => `<div>
-        <dt><a href="#/docs/${source.id}/${section.slug}">${escapeHtml(section.title)}</a></dt>
-        <dd>${escapeHtml(section.summary)}</dd></div>`).join("");
+    const topics = source.sections.map((section) =>
+        `<li><a href="#/docs/${source.id}/${section.slug}">${escapeHtml(section.title)}</a></li>`
+    ).join("");
     return `
         <p class="crumb"><a href="#/docs">Documentation</a></p>
         <h1>${escapeHtml(source.title)}</h1>
         <div class="lesson-body">${renderMarkdown(source.intro, { link: resolver })}</div>
         <h2 class="docs-contents-title">Contents</h2>
-        <dl class="link-index">${topics}</dl>`;
+        <ul class="docs-topic-list">${topics}</ul>`;
 }
 
 function apiPage(docs) {

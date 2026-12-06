@@ -1,9 +1,0 @@
-import gui;
-
-void ack_header(int x, int y, int w, int h) {
-    GuiInputRect area = {x, y, w, h};
-    ack_areas[ack_area_count] = area;
-    ack_area_count++;
-    ack_box(x, y, w, h, ack_colors[1]);
-    gui_fill(x + 2, y + 2, w - 4, 1, 0, ack_colors[0]);
-}

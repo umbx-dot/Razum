@@ -10,3 +10,5 @@ website/razum-learn
 website/*.asm
 resources/
 __pycache__/
+
+/examples/

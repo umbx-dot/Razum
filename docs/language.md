@@ -1,31 +1,22 @@
 # Razum language reference
 
-This reference describes the syntax and behavior of Razum programs. Use the [tutorial](tutorial.md) to learn the language from examples, the [library reference](libraries.md) to look up an API, and the [command-line reference](command-line.md) to configure a build.
-
-Contents: [first program](#a-first-program) · [files and comments](#source-files-and-comments) · [program structure](#program-structure) · [names](#names-and-keywords) · [types](#types) · [literals](#literals) · [variables](#variables) · [storage and lifetime](#storage-and-lifetime) · [conversions](#conversions) · [operators](#operators) · [statements](#statements) · [control flow](#control-flow) · [functions](#functions) · [strings](#strings) · [arrays](#arrays) · [structs](#structs) · [constants and enums](#constants-and-enums) · [pointers](#pointers) · [function values](#function-values-and-callbacks) · [modules](#modules-and-import) · [extern functions](#extern-functions) · [DLLs](#making-a-dll) · [asm blocks](#asm-blocks) · [errors](#errors)
+Use this reference to look up Razum syntax. Start with the [tutorial](tutorial.md) for a first program or the [standard library](libraries.md) for a function.
 
 ## A first program
 
-Save this as `hello.rz`:
-
 ```c
-import stdio;
+import stdio
 
-int main() {
-    print("Hello from razum!");
-    return 0;
+local main() {
+    print("Hello from Razum")
 }
 ```
 
-Run `rzc hello.rz --run` in a terminal with the compiler on `PATH`. On the learning site, paste the program into the Playground and select **Run**.
-
-```text
-Hello from razum!
+```sh
+rzc hello.rz --run
 ```
 
-- `import stdio;` brings in the standard input and output library.
-- `int main()` is the entry point. Its result is the process exit code. Use `return 0;` for success.
-- `print("Hello from razum!");` writes one line. See [stdio](libraries.md#stdio) for reading input or writing several values on the same line.
+Save the program as `hello.rz`. `main` runs first and returns zero if it reaches its closing brace. `print` writes a line to the terminal.
 
 ## Source files and comments
 
@@ -189,8 +180,8 @@ Lifetime checking covers the origins the compiler can trace. Older live allocati
 
 An `owned T *` holds one heap allocation. Initialize it with `new T`, move another owner into it, or call a function that returns `owned T *`. Assignment, passing an owned argument, and returning an owner transfer ownership. Reading through a moved owner is a compiler error.
 
-```rz
-import stdio;
+```c
+import stdio
 
 void increment(borrow_mut int *counter) {
     *counter += 1;
@@ -218,9 +209,9 @@ Use `owned T[]` for a heap array and initialize it with `new T[count]`. The arra
 
 A `borrow T[]` reads elements, and a `borrow_mut T[]` can also write them. Borrow a fixed local array, an owned array, or an existing compatible view. Use `slice(array, start, count)` to borrow a subrange. The start is zero-based, and a zero-length slice can start just after the last element. The compiler checks the range at runtime and rejects conflicting borrows, access to a moved owner, and writes through a shared slice.
 
-```rz
+```c
 checked;
-import stdio;
+import stdio
 
 void fill(borrow_mut int[] view) {
     for (int i = 0; i < view.length; i++) {
@@ -290,7 +281,7 @@ A function that uses managed values gets checked memory rules. Write `checked in
 
 Put `checked;` at the start of a source file to check all of its function definitions. Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
 
-```rz
+```c
 checked int interop_example() {
     unsafe {
         int *raw = new int;
@@ -586,7 +577,7 @@ write_string("no newline");
 You can store strings in variables, pass them to and return them from functions, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it. The `text` library ([libraries.md](libraries.md#text)) has `length`, `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. To build new text, use a `char` array:
 
 ```c
-import text;
+import text
 
 char line[64] = "total: ";
 char digits[24];
@@ -602,7 +593,7 @@ A string field or element of an array or struct that was never set has no text: 
 
 In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
 
-```rz
+```c
 local score = 25
 print(f"Score: {score}, doubled: {score * 2}")
 ```
@@ -655,8 +646,8 @@ long sum(int values[]) {
 ```
 
 ```c
-import stdio;
-import array;
+import stdio
+import array
 
 int main() {
     int scores[5] = {70, 95, 80, 60, 88};
@@ -671,7 +662,7 @@ int main() {
 
 ### List and map literals
 
-```rz
+```c
 local scores = [10, 25, 30]
 local ports = {"http": 80, "https": 443}
 print(scores[1])
@@ -687,7 +678,7 @@ A map literal fixes a set of unique text keys and infers one value type. Assign 
 A struct groups named fields into one value.
 
 ```c
-import stdio;
+import stdio
 
 struct Point {
     int x;
@@ -734,7 +725,7 @@ Field layout follows C: each field starts at a multiple of its own size (arrays 
 `const` declares a name for a value that never changes. `rzc` computes the value while compiling and writes it straight into each instruction that uses it, so a constant takes no memory and costs nothing at run time.
 
 ```c
-import stdio;
+import stdio
 
 const int SIZE = 16;
 const int CELLS = SIZE * SIZE;          // 256, computed while compiling
@@ -770,7 +761,7 @@ Global constants may refer to each other in any order; a constant that depends o
 An `enum` is a type with a fixed set of named values, its **members**:
 
 ```c
-import stdio;
+import stdio
 
 enum Color {
     RED,            // 0
@@ -816,7 +807,7 @@ int main() {
 A pointer holds the address of a value. `T *` is a pointer to a `T`: `int *`, `Point *`, `Node **`.
 
 ```c
-import stdio;
+import stdio
 
 struct Node {
     int value;
@@ -878,7 +869,7 @@ Use `&p[i]` to obtain the address `i` elements from `p`. Release each heap alloc
 A function type `fn(parameters) -> result` holds the address of a function; leave out `-> result` for `void`. Parameter names are optional and only document: `fn(long window, uint message) -> long`.
 
 ```c
-import stdio;
+import stdio
 
 long add(long a, long b) {
     return a + b;
@@ -912,7 +903,7 @@ A struct parameter in a function type is passed by reference, as everywhere in r
 
 ## Modules and import
 
-`import name;` makes the declarations in a library or project module available. Call the functions by their plain names, for example `print("hello")` after `import stdio;`.
+`import name` makes the declarations in a library or project module available. Call the functions by their plain names, for example `print("hello")` after `import stdio;`.
 
 Use [the project manifest](projects.md) to declare named build targets, compiler profiles and locked Git dependencies. `rz build` resolves package directories and passes them to `rzc` as import roots.
 
@@ -1027,7 +1018,7 @@ How razum types appear in C:
 ### Run code when Windows loads a DLL
 
 ```c
-import windows.dll;
+import windows.dll
 
 export int ready = 0;
 
@@ -1050,7 +1041,7 @@ The Windows loader holds its lock while calling the hook. Keep the hook to simpl
 `asm { ... }` inside a function puts NASM instructions directly into the output, unchanged except for indentation. Use it for anything razum cannot express yet.
 
 ```c
-import stdio;
+import stdio
 
 long add_three(long value) {
     asm {
@@ -1081,7 +1072,7 @@ int main() {
 | Labels | `.done:` is local to the function. Do not reuse a variable's name, since `.x` is already defined for variable `x` |
 | Comments | `;` to the end of the line, as in NASM |
 
-[examples/asm_tour.rz](../examples/asm_tour.rz) shows each of these: `popcnt` and `bswap` on parameters, `bsr` with a razum guard for 0, a loop with a local label, writing an `int` variable with the extend rule, reading the time stamp counter, calling `GetTickCount64` from `kernel32.dll`, and `cpuid` with `rbx` saved and its own stack space for a call.
+Common uses include `popcnt` and `bswap` on parameters, `bsr` with a razum guard for 0, a loop with a local label, writing an `int` variable with the extend rule, reading the time stamp counter, calling `GetTickCount64` from `kernel32.dll`, and `cpuid` with `rbx` saved and its own stack space for a call.
 
 Rules that keep the surrounding code correct:
 

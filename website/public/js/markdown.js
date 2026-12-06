@@ -1,4 +1,4 @@
-import { highlight, escapeHtml } from "./highlight.js";
+import { highlight, highlightFence, escapeHtml } from "./highlight.js";
 
 export function slugify(text) {
     return text
@@ -114,8 +114,7 @@ export function renderMarkdown(source, options = {}) {
             }
             index++;
             const text = code.join("\n");
-            const body = language === "c" || language === "rz" ? highlight(text) : escapeHtml(text);
-            html.push(`<pre class="code-block${language === "c" || language === "rz" ? " rz" : ""}"><code>${body}</code></pre>`);
+            html.push(`<pre class="code-block"><code>${highlightFence(text, language)}</code></pre>`);
             continue;
         }
         if (/^#{1,6} /.test(line)) {

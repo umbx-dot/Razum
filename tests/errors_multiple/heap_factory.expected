@@ -1,2 +1,0 @@
-heap_factory.rz:20:13: error: cannot access a heap allocation after it was freed
-heap_factory.rz:26:10: error: cannot free a pointer whose allocation was already freed

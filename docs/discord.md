@@ -4,11 +4,11 @@ The Discord source package lives outside the standard library. Bot logic, payloa
 
 ## Run a prefix bot
 
-The [prefix bot example](../examples/discord_prefix_bot/README.md) replies to `.ping` from one Discord user in servers and DMs. Set `DISCORD_BOT_TOKEN` and `DISCORD_ALLOWED_USER` before starting it. `rz build --profile release` fetches the pinned Discord package from GitHub. The example uses the Message Content Intent for server commands.
+The [prefix bot development fixture](https://github.com/umbx-dot/Razum-dev/blob/main/examples/discord_prefix_bot/README.md) replies to `.ping` from one Discord user in servers and DMs. Set `DISCORD_BOT_TOKEN` and `DISCORD_ALLOWED_USER` before starting it. `rz build --profile release` fetches the pinned Discord package from GitHub. The example uses the Message Content Intent for server commands.
 
 ## Run the ping bot
 
-From the Discord example folder, build the bot with `rz build --profile release`. Create an application and bot in Discord’s Developer Portal and install the application in a test server with the `bot` and `applications.commands` scopes. Copy its application ID and the test server’s ID.
+From the ping bot folder in the [development examples](https://github.com/umbx-dot/Razum-dev/tree/main/examples), run `rz build --profile release`. Create an application and bot in Discord’s Developer Portal and install the application in a test server with the `bot` and `applications.commands` scopes. Copy its application ID and the test server’s ID.
 
 Set `DISCORD_TOKEN`, `DISCORD_APPLICATION_ID`, and optionally `DISCORD_GUILD_ID` in the process environment. Use a secret store or a private shell for the bot token. The application ID is needed for registration. Setting a guild ID registers the command in that guild. Leaving it unset registers a global command.
 

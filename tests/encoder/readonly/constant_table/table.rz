@@ -1,5 +1,0 @@
-int table_result() {
-    asm {
-        call rz@table_result
-    }
-}

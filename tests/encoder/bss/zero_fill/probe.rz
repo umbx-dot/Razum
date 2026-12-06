@@ -1,5 +1,0 @@
-int use_zero_fill() {
-    asm {
-        call rz@zero_fill_probe
-    }
-}

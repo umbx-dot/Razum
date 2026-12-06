@@ -10,18 +10,18 @@
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --accent: #9d3929;
-    --accent-strong: #843124;
-    --accent-soft: #f1dfd7;
-    --accent-ink: #fffdf8;
-    --bg: #f5f1e8;
-    --surface: #fffcf5;
-    --surface-2: #eee8da;
-    --border: #d4cbb9;
-    --text: #242520;
-    --muted: #55574e;
+    --accent: #285d88;
+    --accent-strong: #18496f;
+    --accent-soft: #e7f0f8;
+    --accent-ink: #ffffff;
+    --bg: #f8f9fb;
+    --surface: #ffffff;
+    --surface-2: #edf1f5;
+    --border: #d5dce3;
+    --text: #202832;
+    --muted: #53606c;
     --shadow: 0 1px 2px rgba(24, 23, 17, 0.08);
-    --code-bg: #fffcf5;
+    --code-bg: #ffffff;
     --tok-keyword: #c2410c;
     --tok-type: #17615e;
     --tok-string: #15803d;
@@ -39,18 +39,18 @@
 
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --accent: #ed9b7d;
-    --accent-strong: #ffb498;
-    --accent-soft: #3c2a23;
-    --accent-ink: #261813;
-    --bg: #171915;
-    --surface: #1e201b;
-    --surface-2: #26291f;
-    --border: #3d4034;
-    --text: #f0eddf;
-    --muted: #acae9f;
+    --accent: #94c6ef;
+    --accent-strong: #afd5f5;
+    --accent-soft: #20374b;
+    --accent-ink: #132432;
+    --bg: #151a20;
+    --surface: #1c232c;
+    --surface-2: #252f3a;
+    --border: #3b4855;
+    --text: #eaeff3;
+    --muted: #adb8c3;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --code-bg: #1d201a;
+    --code-bg: #202833;
     --tok-keyword: #ff9a57;
     --tok-type: #99c6be;
     --tok-string: #8bd49c;
@@ -156,15 +156,6 @@ code {
     gap: 9px;
     font-weight: 700;
     letter-spacing: -0.015em;
-}
-
-.logo {
-    color: var(--text);
-    font: 700 1.06rem var(--mono);
-}
-
-.logo-cursor {
-    color: var(--accent);
 }
 
 .main-nav {
@@ -323,35 +314,23 @@ code {
 }
 
 .landing-view {
-    padding-top: clamp(32px, 7vw, 88px);
+    padding-top: clamp(32px, 6vw, 64px);
 }
 
 .language-intro {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: end;
-    gap: 24px 48px;
-    border-bottom: 2px solid var(--text);
-    padding-bottom: clamp(32px, 5vw, 56px);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 32px;
 }
 
-.language-title h1 {
+.language-intro h1 {
     margin: 0;
-    font: 400 clamp(4.75rem, 11vw, 9rem)/0.91 var(--display);
-    letter-spacing: -0.065em;
+    font: 600 clamp(2.6rem, 7vw, 4.2rem)/1.1 var(--font);
+    letter-spacing: -0.045em;
 }
 
-.language-subtitle {
-    margin: 18px 0 0;
-    font-size: clamp(1.05rem, 2.5vw, 1.4rem);
-    letter-spacing: -0.025em;
-}
-
-.language-description p {
-    max-width: 40ch;
-    margin: 0 0 22px;
-    font-size: clamp(1rem, 1.8vw, 1.16rem);
-    line-height: 1.55;
+.language-intro p {
+    margin: 14px 0 20px;
+    font-size: 1.15rem;
 }
 
 .home-actions,
@@ -639,82 +618,42 @@ code {
     font-variant-numeric: tabular-nums;
 }
 
-.chapter-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    transition: border-color 0.2s;
-}
-
-.chapter-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-}
-
 .chapters {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
+    columns: 2 290px;
+    column-gap: 48px;
+    max-width: 860px;
+    margin-top: 32px;
 }
 
-.chapter-card {
-    color: var(--text) !important;
+.course-chapter {
+    break-inside: avoid;
+    border-top: 1px solid var(--border);
+    padding: 14px 0 22px;
 }
 
-.chapter-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+.course-chapter h2 {
+    margin: 0 0 10px;
+    font-size: 1.2rem;
 }
 
-.chapter-head h3 {
-    margin: 0;
-    font-size: 17px;
-}
-
-.chapter-head span {
-    color: var(--muted);
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-
-.meter {
-    height: 5px;
-    background: var(--surface-2);
-    border-radius: var(--radius-small);
-    margin: 12px 0 14px;
-    overflow: hidden;
-}
-
-.meter span {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-    border-radius: inherit;
-    transition: width 0.8s var(--ease);
-}
-
-.chapter-card ol {
+.course-chapter ol {
     list-style: none;
     padding: 0;
     margin: 0;
-    font-size: 14px;
-    color: var(--muted);
 }
 
-.chapter-card li {
+.course-chapter li {
     display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 2px 0;
+    align-items: baseline;
+    gap: 9px;
+    padding: 4px 0;
 }
 
-.home-footer {
-    margin-top: 40px;
-    text-align: center;
+.course-chapter a {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
-
-/* status marks */
 
 .status {
     display: inline-grid;
@@ -1084,7 +1023,7 @@ code {
 .docs-article .lesson-body p,
 .docs-article .lesson-body > ul,
 .docs-article .lesson-body > ol {
-    max-width: 75ch;
+    max-width: 68ch;
 }
 
 .docs-article h1,
@@ -1100,8 +1039,7 @@ code {
 }
 
 .docs-directory {
-    columns: 2 300px;
-    column-gap: 30px;
+    max-width: 55ch;
 }
 
 .docs-directory section {
@@ -1116,8 +1054,18 @@ code {
 }
 
 .docs-directory .link-index,
-.docs-article > .link-index {
+.docs-topic-list {
     font-size: 0.94rem;
+}
+
+.docs-topic-list a {
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.docs-topic-list li + li {
+    margin-top: 6px;
 }
 
 .docs-contents-title {
@@ -1689,9 +1637,6 @@ code {
     .progress-pill .bar {
         width: 60px;
     }
-    .brand-text {
-        display: none;
-    }
 }
 
 @media (max-width: 520px) {
@@ -1726,6 +1671,10 @@ code {
         justify-content: space-between;
         overflow-x: auto;
     }
+    .main-nav a {
+        font-size: 13px;
+        padding-inline: 5px;
+    }
     .topbar > .spacer {
         display: none;
     }
@@ -1737,15 +1686,9 @@ code {
         grid-column: 3;
         grid-row: 1;
     }
-    .brand-text {
-        display: inline;
-    }
     .benchmarks-page,
     .home-view {
         padding: 32px 16px 56px;
-    }
-    .language-title h1 {
-        font-size: clamp(4.25rem, 20vw, 6.5rem);
     }
 }
 

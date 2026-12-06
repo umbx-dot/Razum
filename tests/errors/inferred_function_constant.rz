@@ -1,6 +1,0 @@
-// error: 2:11: type definitions and constant sizes cannot use inferred function 'capacity'
-int table[capacity()]
-
-local capacity() { return 7 }
-
-local main() {}

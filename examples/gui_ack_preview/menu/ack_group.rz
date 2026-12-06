@@ -1,7 +1,0 @@
-import gui;
-
-void ack_group(double x, double y, double w, double h, string label) {
-    ack_box(x, y, w, h, ack_colors[2]);
-    gui_fill(x + 9, y - 2, ack_measure(label) + 6, 6, 0, ack_colors[2]);
-    ack_label(x + 12, y - 7, label, ack_colors[6]);
-}

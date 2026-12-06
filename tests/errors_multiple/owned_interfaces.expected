@@ -1,7 +1,0 @@
-owned_interfaces.rz:1:1: error: a borrow cannot be returned
-owned_interfaces.rz:7:10: error: managed allocations are released automatically
-owned_interfaces.rz:12:16: error: managed pointers cannot be cast
-owned_interfaces.rz:16:5: error: managed pointer 'number' needs an initializer
-owned_interfaces.rz:21:11: error: a managed pointer addresses one value; use * or a field
-owned_interfaces.rz:26:12: error: 'raw_result' returns owned int*, but this expression has type int*
-owned_interfaces.rz:34:16: error: argument 1 of 'take_value' must be owned int*, but has type int*

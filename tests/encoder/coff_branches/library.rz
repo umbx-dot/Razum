@@ -1,5 +1,0 @@
-import foreign_payload;
-
-export int check_branches() {
-    return foreign_branch_result();
-}

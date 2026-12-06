@@ -33,7 +33,7 @@ hyprctl eval 'hl.bind("Page_Up", hl.dsp.global("razum.gui:toggle"))'
 
 ### Click-through annotations
 
-Open a screen canvas with `GUI_WINDOW_TRANSPARENT`, `GUI_WINDOW_CLICK_THROUGH` and `GUI_WINDOW_NO_ACTIVATE`. Use `gui_stroke` for boxes, `gui_line` for guides and the normal text and image commands for labels or symbols. The underlying application receives the pointer and keyboard events. [Annotation example](../examples/gui_annotations.rz)
+Open a screen canvas with `GUI_WINDOW_TRANSPARENT`, `GUI_WINDOW_CLICK_THROUGH` and `GUI_WINDOW_NO_ACTIVATE`. Use `gui_stroke` for boxes, `gui_line` for guides and the normal text and image commands for labels or symbols. The underlying application receives the pointer and keyboard events.
 
 A Wayland or X11 canvas can combine annotations with interactive controls by adding only the control rectangles to `gui_set_overlay_input_regions`. Windows supports a completely click-through layered canvas and normal input on the visible pixels of an interactive layered canvas.
 
@@ -43,11 +43,3 @@ A Wayland or X11 canvas can combine annotations with interactive controls by add
 Use `gui_input` for a field in a layout, or `gui_input_at` to position it directly. Both edit a UTF-8 character array in place and use its capacity as the limit. Click to position the caret, drag or Shift-click to select a range, double-click to select a word, or triple-click to select the field. Arrow keys move the caret. Shift extends the selection. Ctrl+A selects all, Ctrl+C copies the selection, and Ctrl+V replaces the selection or inserts at the caret. A pasted line break is skipped in a single-line field. Wayland uses the compositor’s key repetition rate and initial delay.
 
 On Wayland and X11 clipboard transfers are bounded at 4 KiB. A clipboard request on Wayland uses a nonblocking pipe. The backend continues handling pointer and keyboard events while the data arrives.
-
-## Examples and roadmap
-
-[Practice overlay](../examples/gui_overlay_cs2.rz) has a movable header, switches, sliders, a tracking preview and a profile text field. [ACK preview](../examples/gui_ack_preview/README.md) exercises the compact widgets, icon drawing and floating input regions with local sample UI.
-
-[Media preview](../examples/gui_media_preview/README.md) shows video rendering and audio playback in a Razum app using optional FFmpeg tools. The app streams into two reusable video buffers. The GUI toolkit supplies pixel drawing and timed wakeups.
-
-Future work includes richer widget navigation, input method composition, and renderer integration for Direct2D, Direct3D and Vulkan. The existing overlay backends present software-rendered buffers.

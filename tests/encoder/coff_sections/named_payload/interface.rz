@@ -1,5 +1,0 @@
-int named_section_result() {
-    asm {
-        call rz@named_dispatch
-    }
-}

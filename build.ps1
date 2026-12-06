@@ -13,7 +13,7 @@ Usage: .\build.ps1 [-Test] [-Installer] [-Install]
 
 Builds rzc.exe into .\build (or $env:RZ_BUILD) with CMake.
 
-  -Test        run the test suite afterwards (tests/run_all.sh, needs Git Bash)
+  -Test        run the test suite from the adjacent Razum-dev checkout (Git Bash)
   -Installer   also build build\installer\razum-setup.exe
   -Install     build the installer and install razum for this user (no administrator rights)
 
@@ -89,8 +89,14 @@ Write-Host "built $(Join-Path $build 'rzc.exe')"
 if ($Test) {
     $bash = Get-Command bash -ErrorAction SilentlyContinue
     if (-not $bash) { throw 'build.ps1: -Test needs Git Bash (bash) on PATH' }
-    $env:RZ_BUILD = $build
-    Invoke-Checked $bash.Source @((Join-Path $root 'tests/run_all.sh'))
+    $suite = Join-Path $root 'tests/run_all.sh'
+    if (Test-Path $suite) {
+        $env:RZ_BUILD = $build
+        Invoke-Checked $bash.Source @($suite)
+    } else {
+        $companion = if ($env:RZ_DEV) { $env:RZ_DEV } else { Join-Path $root '../razum-dev' }
+        Invoke-Checked $bash.Source @((Join-Path $companion 'check.sh'), $root)
+    }
 }
 if ($Installer -or $Install) {
     Invoke-Checked cmake @('--build', $build, '--target', 'razum-setup')

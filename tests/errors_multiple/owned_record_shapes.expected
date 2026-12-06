@@ -1,4 +1,0 @@
-owned_record_shapes.rz:6:1: error: a struct with owned fields must be a local binding
-owned_record_shapes.rz:9:5: error: struct 'no_initializer' has owned fields and needs an initializer
-owned_record_shapes.rz:10:25: error: initialize all 2 fields of 'Buffer'
-owned_record_shapes.rz:11:5: error: an array cannot contain structs with owned fields

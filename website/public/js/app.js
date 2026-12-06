@@ -5,14 +5,13 @@ import { store } from "./store.js";
 import { loadLessons } from "./lessons.js";
 import { renderDocs } from "./docs.js";
 import { renderBenchmarks } from "./benchmarks.js";
-import { escapeHtml, highlight } from "./highlight.js";
+import { escapeHtml, highlight, highlightFence } from "./highlight.js";
 
 let app = document.getElementById("app");
-const PLAYGROUND_START = `import stdio;
+const PLAYGROUND_START = `import stdio
 
-int main() {
-    print("Hello from the playground!");
-    return 0;
+local main() {
+    print("Hello, world!")
 }
 `;
 let course = null;
@@ -95,43 +94,31 @@ function show(html, className) {
 
 function renderHome() {
     setActiveNav("home");
-    const example = `import stdio;
-
-int main() {
-    print("Hello from Razum");
-    return 0;
-}`;
     show(`
         <header class="language-intro">
-            <div class="language-title">
-                <h1>Razum</h1>
-                <p class="language-subtitle">A systems language for x86-64.</p>
-            </div>
-            <div class="language-description">
-                <p>Write C-like code for native Windows and Linux programs. Razum has fixed-width types, explicit memory management, and a standard library for files, networking, and threads.</p>
-                <div class="home-actions">
-                    <a class="button primary" href="#/docs/install">Install Razum</a>
-                    <a class="text-link" href="#/docs/language">Language reference</a>
-                </div>
-            </div>
+            <h1>Razum</h1>
+            <p>A C-like programming language for Windows and Linux.</p>
+            <nav class="home-actions" aria-label="Get started">
+                <a class="button primary" href="#/docs/install">Install Razum</a>
+                <a class="text-link" href="#/learn">Learn the language</a>
+            </nav>
         </header>
         <div class="home-body">
             <section class="home-example" aria-labelledby="first-program">
                 <h2 id="first-program">Your first program</h2>
                 <div class="example-file">
                     <div class="example-caption"><span>hello.rz</span><a href="#/playground">Open Playground</a></div>
-                    <pre class="code-block rz"><code>${highlight(example)}</code></pre>
+                    <pre class="code-block rz"><code>${highlight(PLAYGROUND_START.trim())}</code></pre>
                 </div>
-                <pre class="code-block example-command"><code><span aria-hidden="true">$ </span>rzc hello.rz --run
-Hello from Razum</code></pre>
+                <pre class="code-block example-command"><code>${highlightFence("rzc hello.rz --run", "sh")}</code></pre>
             </section>
             <nav class="home-index" aria-labelledby="documentation-index">
                 <h2 id="documentation-index">Documentation</h2>
                 <dl class="link-index">
-                    <div><dt><a href="#/learn">Tutorial</a></dt><dd>Work through examples and checked exercises.</dd></div>
-                    <div><dt><a href="#/docs/libraries">Standard library</a></dt><dd>Look up functions, types, and return values.</dd></div>
-                    <div><dt><a href="#/docs/projects">Projects and packages</a></dt><dd>Set up <code>razum.toml</code> and build shared libraries.</dd></div>
-                    <div><dt><a href="#/docs/cli">Command-line reference</a></dt><dd>Compiler flags and project commands.</dd></div>
+                    <div><dt><a href="#/docs/language">Language reference</a></dt><dd>Types, expressions, and syntax.</dd></div>
+                    <div><dt><a href="#/docs/libraries">Standard library</a></dt><dd>Functions and examples by library.</dd></div>
+                    <div><dt><a href="#/docs/projects">Build a project</a></dt><dd>Set up <code>razum.toml</code> and use <code>rz</code>.</dd></div>
+                    <div><dt><a href="#/docs/cli">Command-line reference</a></dt><dd>Options for <code>rzc</code> and <code>rz</code>.</dd></div>
                 </dl>
             </nav>
         </div>
@@ -147,18 +134,15 @@ function renderCourse() {
     setActiveNav("learn");
     const last = course.lessons.find((item) => item.id === store.state.last);
     const resume = last && !store.isDone(last.id) ? last : nextUnfinished();
-    const chapters = course.chapters.map((chapter) => {
-        const done = chapter.lessons.filter((lesson) => store.isDone(lesson.id)).length;
-        return `<a class="chapter-card" href="#/learn/${chapter.lessons[0].id}">
-            <div class="chapter-head"><h3>${escapeHtml(chapter.title)}</h3><span>${done} / ${chapter.lessons.length}</span></div>
-            <div class="meter"><span style="width:${(done / chapter.lessons.length) * 100}%"></span></div>
-            <ol>${chapter.lessons.map((lesson) => `<li>${statusIcon(lesson)}${escapeHtml(lesson.title)}</li>`).join("")}</ol>
-        </a>`;
-    }).join("");
+    const chapters = course.chapters.map((chapter) => `<section class="course-chapter">
+        <h2>${escapeHtml(chapter.title)}</h2>
+        <ol>${chapter.lessons.map((lesson) => `<li>${statusIcon(lesson)}
+            <a href="#/learn/${lesson.id}">${escapeHtml(lesson.title)}</a></li>`).join("")}</ol>
+    </section>`).join("");
     show(`
         <header class="course-intro">
             <h1>Learn Razum</h1>
-            <p class="lead">Run the example first. Then try changing one thing and check what happens. Every exercise has a hint, and your work is saved in this browser.</p>
+            <p class="lead">Start with your first program. Run each example, then try the exercise beside it.</p>
             <a class="button primary" href="#/learn/${resume.id}">${last ? `Continue with ${escapeHtml(resume.title)}` : "Start the course"}</a>
         </header>
         <section class="chapters">${chapters}</section>

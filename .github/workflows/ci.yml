@@ -9,33 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build weston xvfb xauth libcurl4-openssl-dev
-      - name: Install reference assembler
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSLO --retry 3 https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.xz
-          echo '87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d  nasm-3.02.tar.xz' | sha256sum --check
-          tar -xf nasm-3.02.tar.xz
-          cd nasm-3.02
-          ./configure
-          make -j"$(nproc)" nasm
-          echo "$PWD" >> "$GITHUB_PATH"
-      - name: Build and test
-        run: |
-          export XDG_RUNTIME_DIR="$(mktemp -d)"
-          export WAYLAND_DISPLAY=razum-ci
-          weston --backend=headless --renderer=pixman --socket="$WAYLAND_DISPLAY" --idle-time=0 --no-config &
-          compositor=$!
-          trap 'kill "$compositor" 2>/dev/null || true; rm -rf "$XDG_RUNTIME_DIR"' EXIT
-          timeout 10 bash -c 'until [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do sleep 0.1; done'
-          RZ_REQUIRE_GUI=1 xvfb-run -a ./build.sh --test
-      - name: Check 64-target rebuilds
-        run: python3 benchmarks/run_projects.py build/rz --large --runs 3
-      - name: Check installer
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libcurl4-openssl-dev zip
+      - name: Build and verify installer
         run: |
           ./build.sh --installer
-          bash tests/test_installer_linux.sh build/razum-setup.sh
+          bash .github/smoke-linux.sh build/razum-setup.sh
 
   linux-package:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -48,7 +27,7 @@ jobs:
       - name: Build and verify Linux package
         run: |
           ./build.sh --installer
-          bash tests/test_installer_linux.sh build/razum-setup.sh
+          bash .github/smoke-linux.sh build/razum-setup.sh
       - uses: actions/upload-artifact@v7
         with:
           name: razum-linux-x86_64
@@ -68,18 +47,13 @@ jobs:
         with:
           msystem: UCRT64
           install: >-
-            diffutils
-            git
-            mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-nasm
-      - name: Build and test
+      - name: Build installer
         run: |
           export PATH="/c/Program Files/Git/cmd:$PATH"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/build.ps1")" -Installer
-          bash tests/run_all.sh
       - name: Check clean installer
         shell: powershell
         run: |
@@ -108,11 +82,13 @@ jobs:
               $env:PATH = "$bin;$env:SystemRoot\System32"
               rz.exe --help
               if ($LASTEXITCODE -ne 0) { throw 'Installed rz failed' }
-              $flags = rz.exe compiler-args --offline --manifest examples\project_build\razum.toml --target report --profile release
-              if ($LASTEXITCODE -ne 0 -or $flags -notcontains '-O') { throw 'Installed rz failed to read a manifest' }
-              rzc.exe examples\hello.rz -o "$scratch\hello.exe"
-              if ($LASTEXITCODE -ne 0) { throw 'Installed rzc failed' }
-              if ((& "$scratch\hello.exe") -ne 'Hello from razum!' -or $LASTEXITCODE -ne 0) {
+              $version = rz.exe --version
+              if ($LASTEXITCODE -ne 0 -or $version -notmatch '^rz [0-9]+\.[0-9]+\.[0-9]+$') { throw 'Installed rz failed to report its version' }
+              $program = Join-Path $scratch 'hello.rz'
+              Set-Content -Path $program -Encoding Ascii -Value 'import stdio', 'local main() { print("Hello from Razum") }'
+              rzc.exe $program -o "$scratch\hello.exe"
+              if ($LASTEXITCODE -ne 0) { throw 'Installed rzc failed to compile' }
+              if ((& "$scratch\hello.exe") -ne 'Hello from Razum' -or $LASTEXITCODE -ne 0) {
                   throw 'Installed rzc built an incorrect executable'
               }
           } finally {

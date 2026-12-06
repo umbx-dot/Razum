@@ -1,8 +1,10 @@
 set(INSTALLER_WARNINGS $<IF:$<C_COMPILER_ID:MSVC>,/W4;/WX,-Wall;-Wextra;-Wpedantic;-Werror>)
 
-add_executable(test_path_list ${PROJECT_SOURCE_DIR}/tests/installer/test_path_list.c src/path_list.c)
-target_include_directories(test_path_list PRIVATE src)
-target_compile_options(test_path_list PRIVATE ${INSTALLER_WARNINGS})
+if(EXISTS "${PROJECT_SOURCE_DIR}/tests/installer/test_path_list.c")
+    add_executable(test_path_list "${PROJECT_SOURCE_DIR}/tests/installer/test_path_list.c" src/path_list.c)
+    target_include_directories(test_path_list PRIVATE src)
+    target_compile_options(test_path_list PRIVATE ${INSTALLER_WARNINGS})
+endif()
 
 enable_language(RC)
 

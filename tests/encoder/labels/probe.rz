@@ -1,5 +1,0 @@
-int imported_label() {
-    asm {
-        call rz@encoder_label_probe
-    }
-}

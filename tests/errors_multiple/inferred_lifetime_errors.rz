@@ -1,7 +1,0 @@
-int main() {
-    local pointer = new int;
-    local alias = pointer;
-    free(pointer);
-    *alias = 2;
-    return 0;
-}

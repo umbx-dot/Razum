@@ -1,5 +1,0 @@
-// error: 3:5: 'x' is not declared
-int main() {
-    x = 1;
-    return 0;
-}

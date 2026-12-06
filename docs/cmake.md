@@ -1,35 +1,6 @@
 # razum in CMake projects
 
-C and C++ can link against Razum shared libraries on Windows and Linux. Windows Razum programs can also call the DLLs in the same CMake project. `tests/test_cmake.sh` builds and verifies the example on both hosts. [Mixed CMake example](../examples/mixed_project)
-
-```cmake
-cmake_minimum_required(VERSION 3.20)
-project(mixed_project C CXX)
-
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})    # all DLLs and programs side by side
-
-find_package(Razum REQUIRED)
-
-add_library(textutils SHARED c/textutils.c)                 # a C DLL
-set_target_properties(textutils PROPERTIES PREFIX "")       # textutils.dll, also with MinGW
-
-add_razum_library(fastmath razum/fastmath.rz)               # a razum DLL with export functions
-
-add_executable(app cpp/main.cpp)                            # C++ uses both
-target_link_libraries(app PRIVATE fastmath textutils)
-
-if(WIN32)
-    add_razum_executable(report razum/report.rz DEPENDS textutils fastmath)
-endif()
-```
-
-```powershell
-cmake -S . -B build -G Ninja
-```
-
-```powershell
-cmake --build build
-```
+Use the installed Razum CMake package to add Razum targets to a C or C++ project. Keep the generated C header with the library you link.
 
 ## Finding razum
 
