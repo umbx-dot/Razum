@@ -1,8 +1,17 @@
-import windows
-
 void start_input_reader(InputReader reader) {
+    long handle = 0
     uint mode = 0
-    reader.handle = GetStdHandle(-10)
-    reader.console = GetConsoleMode(reader.handle, &mode) != 0
+    int available = 0
+    asm {
+        mov ecx, -10
+        call [iat@GetStdHandle]
+        mov qword [rsp + .handle], rax
+        mov rcx, rax
+        lea rdx, [rsp + .mode]
+        call [iat@GetConsoleMode]
+        mov qword [rsp + .available], rax
+    }
+    reader.handle = handle
+    reader.console = available != 0
     reader.pending = -1
 }

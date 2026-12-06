@@ -1,0 +1,24 @@
+int read_redirected_byte(long handle) {
+    char value = (char)0
+    uint count = 0
+    uint error = 0
+    asm {
+        sub rsp, 48
+        mov rcx, qword [rsp + 48 + .handle]
+        lea rdx, [rsp + 48 + .value]
+        mov r8d, 1
+        lea r9, [rsp + 48 + .count]
+        mov qword [rsp + 32], 0
+        call [iat@ReadFile]
+        test eax, eax
+        jnz .done
+        call [iat@GetLastError]
+        mov qword [rsp + 48 + .error], rax
+    .done:
+        add rsp, 48
+    }
+    if (count == 1) {
+        return (int)value
+    }
+    return error == 0 || error == 38 || error == 109 ? -1 : -2
+}

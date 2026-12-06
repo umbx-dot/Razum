@@ -1,10 +1,21 @@
-import linux
-
 int read_input_byte(InputReader reader) {
+    long result = 0
     byte value = 0
-    long count = EINTR
-    while (count == EINTR) {
-        count = system_call(SYS_READ, reader.handle, (long)&value, 1, 0)
+    asm {
+        push rsi
+        push rdi
+    .read:
+        mov rdi, qword [rsp + 16 + .reader]
+        mov rdi, qword [rdi]
+        lea rsi, [rsp + 16 + .value]
+        mov edx, 1
+        xor eax, eax
+        syscall
+        cmp rax, -4
+        je .read
+        mov qword [rsp + 16 + .result], rax
+        pop rdi
+        pop rsi
     }
-    return count == 1 ? (int)value : count == 0 ? -1 : -2
+    return result == 1 ? (int)value : result == 0 ? -1 : -2
 }

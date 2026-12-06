@@ -1,9 +1,19 @@
-import windows
-
 int read_console_unit(long handle) {
     ushort unit = 0
     uint count = 0
-    if (ReadConsoleW(handle, &unit, 1, &count, 0) == 0) {
+    int available = 0
+    asm {
+        sub rsp, 48
+        mov rcx, qword [rsp + 48 + .handle]
+        lea rdx, [rsp + 48 + .unit]
+        mov r8d, 1
+        lea r9, [rsp + 48 + .count]
+        mov qword [rsp + 32], 0
+        call [iat@ReadConsoleW]
+        add rsp, 48
+        mov qword [rsp + .available], rax
+    }
+    if (available == 0) {
         return -2
     }
     return count == 0 || unit == 26 ? -1 : (int)unit
