@@ -1,0 +1,43 @@
+import read_path
+
+RzTomlNode *toml_read_header(TomlReader *reader, RzTomlNode *root) {
+    int start = reader->pos
+    reader->pos++
+    bool array = toml_peek(reader, 0) == "["
+    if (array) {
+        reader->pos++
+    }
+    TomlKey key
+    RzTomlNode *parent = toml_read_path(reader, root, &key, true)
+    if (parent == null) {
+        return null
+    }
+    if (toml_peek(reader, 0) != "]" || (array && toml_peek(reader, 1) != "]")) {
+        reader->status = TOML_SYNTAX
+        return null
+    }
+    reader->pos += array ? 2 : 1
+    RzTomlNode *table = toml_find_node(reader, parent, &key)
+    if (table == null) {
+        table = toml_new_node(reader, parent, &key, array ? TOML_ARRAY : TOML_TABLE,
+                              array ? TOML_TABLE_ARRAY : TOML_HEADER)
+        if (table == null) {
+            return null
+        }
+    } else if (array ? table->form != TOML_TABLE_ARRAY :
+               (table->kind != TOML_TABLE || table->form != TOML_IMPLICIT)) {
+        reader->status = TOML_DUPLICATE
+        return null
+    }
+    if (array) {
+        table = toml_new_node(reader, table, null, TOML_TABLE, TOML_HEADER)
+        if (table == null) {
+            return null
+        }
+    }
+    table->form = TOML_HEADER
+    table->line = key.line
+    table->start = start
+    table->end = reader->pos
+    return table
+}

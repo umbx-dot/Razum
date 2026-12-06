@@ -1,0 +1,50 @@
+const int LEX_NAME = 0;
+const int LEX_KEYWORD = 1;
+const int LEX_INT = 2;
+const int LEX_DOUBLE = 3;
+const int LEX_STRING = 4;
+const int LEX_FORMAT = 5;
+const int LEX_CHAR = 6;
+const int LEX_OPERATOR = 7;
+const int LEX_ASM = 8;
+const int LEX_END = 9;
+const int LEX_FORMAT_TEXT = 10;
+const int LEX_FORMAT_VALUE = 11;
+
+const int LEX_ERROR_UNKNOWN_ESCAPE = 1;
+const int LEX_ERROR_NUMBER_SUFFIX = 2;
+const int LEX_ERROR_INT_OVERFLOW = 3;
+const int LEX_ERROR_DOUBLE_OVERFLOW = 4;
+const int LEX_ERROR_OPERATOR = 5;
+const int LEX_ERROR_CAPACITY = 6;
+
+struct LexToken {
+    ulong integer;
+    int start;
+    int size;
+    int line;
+    int column;
+    int kind;
+    int next;
+    int value;
+    int value_size;
+}
+
+struct LexCursor {
+    byte *source;
+    int length;
+    int position;
+    int line;
+    int column;
+    LexToken *items;
+    int count;
+    int capacity;
+    byte *text;
+    int text_size;
+    string error;
+    int error_kind;
+    int error_line;
+    int error_column;
+    int error_start;
+    int error_size;
+}

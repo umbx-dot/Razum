@@ -1,0 +1,19 @@
+import put
+
+void toml_write_utf8(TomlReader *reader, uint value) {
+    if (value < 0x80) {
+        toml_put(reader, (int)value)
+    } else if (value < 0x800) {
+        toml_put(reader, 0xc0 | (int)(value >> 6))
+        toml_put(reader, 0x80 | (int)(value & 63))
+    } else if (value < 0x10000) {
+        toml_put(reader, 0xe0 | (int)(value >> 12))
+        toml_put(reader, 0x80 | (int)((value >> 6) & 63))
+        toml_put(reader, 0x80 | (int)(value & 63))
+    } else {
+        toml_put(reader, 0xf0 | (int)(value >> 18))
+        toml_put(reader, 0x80 | (int)((value >> 12) & 63))
+        toml_put(reader, 0x80 | (int)((value >> 6) & 63))
+        toml_put(reader, 0x80 | (int)(value & 63))
+    }
+}

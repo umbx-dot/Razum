@@ -134,6 +134,23 @@ def measure_large(driver, compiler, directory, count, jobs):
         print(f"{label:<23} {statistics.median(values):.2f} ms")
 
 
+def measure_manifest_args(driver, directory, count, runs):
+    rows = ['manifest_version = 1', 'project.name = "manifest-benchmark"']
+    for index in range(count):
+        rows.extend(("", "[[target]]", f'name = "tool-{index}"',
+                     'kind = "exe"', f'source = "src/tool_{index}.rz"'))
+    (directory / "razum.toml").write_text("\n".join(rows) + "\n", encoding="ascii")
+    command = [driver, "compiler-args", "--target", f"tool-{count - 1}", "--profile", "release", "--offline"]
+    samples = []
+    for index in range(runs + 1):
+        elapsed, output = run(command, directory)
+        if output.splitlines() != ["-O"]:
+            raise RuntimeError(output)
+        if index:
+            samples.append(elapsed)
+    print(f"{count} target manifest with compiler-args: {statistics.median(samples):.3f} ms")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("driver", type=Path)
@@ -141,13 +158,20 @@ def main():
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument("--native", action="store_true")
     workload.add_argument("--large", action="store_true", help="measure a synthetic multi-target Razum project")
+    workload.add_argument("--manifest-args", type=int, metavar="TARGETS",
+                          help="time loading a manifest and printing arguments without building")
     parser.add_argument("--jobs", type=int, help="override compiler concurrency for the large-project workload")
     parser.add_argument("--compiler", type=Path, help="rzc used by the large-project workload")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("use a positive number of runs")
+    if args.manifest_args is not None and args.manifest_args < 1:
+        parser.error("--manifest-args needs a positive target count")
     with tempfile.TemporaryDirectory(prefix="razum-project-bench-") as directory:
         temp = Path(directory)
+        if args.manifest_args is not None:
+            measure_manifest_args(args.driver.resolve(), temp, args.manifest_args, args.runs)
+            return
         if args.large:
             compiler = args.compiler or (args.driver.parent / ("rzc.exe" if os.name == "nt" else "rzc"))
             measure_large(args.driver.resolve(), compiler.resolve(), temp, args.runs, args.jobs)

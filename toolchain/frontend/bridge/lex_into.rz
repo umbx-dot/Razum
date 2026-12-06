@@ -1,0 +1,35 @@
+import lexing.tokenize
+
+struct LexReport {
+    string message;
+    int count;
+    int error_kind;
+    int error_line;
+    int error_column;
+    int error_start;
+    int error_size;
+}
+
+export int rzc_lex_tokens(byte *source, int length, LexToken items[], byte text[], LexReport result) {
+    if (length < 0 || text.length < length || items.length == 0) {
+        return 2
+    }
+    LexCursor cursor
+    cursor.source = source
+    cursor.length = length
+    cursor.items = &items[0]
+    cursor.capacity = (int)items.length
+    cursor.text = text.length == 0 ? null : &text[0]
+    lex_tokenize(&cursor)
+    if (cursor.error_kind == LEX_ERROR_CAPACITY) {
+        return 2
+    }
+    result.count = cursor.count
+    result.message = cursor.error
+    result.error_kind = cursor.error_kind
+    result.error_line = cursor.error_line
+    result.error_column = cursor.error_column
+    result.error_start = cursor.error_start
+    result.error_size = cursor.error_size
+    return lex_failed(&cursor) ? 1 : 0
+}

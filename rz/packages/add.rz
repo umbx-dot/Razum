@@ -1,0 +1,33 @@
+import packages.edit
+
+void rz_add_package(RzProject *project, RzOptions *options) {
+    string name = options->package_name
+    int slash = (int)find_char(name, "/")
+    int at = (int)find_char(name, "@")
+    int end = at < 0 ? (int)length(name) : at
+    if (slash < 1 || slash + 1 >= end) { rz_fail("specify OWNER/REPO[@TAG]"); }
+    string owner = rz_range(name, 0, slash)
+    string repo = rz_range(name, slash + 1, end - slash - 1)
+    if (!rz_name(owner) || !rz_name(repo)) { rz_fail("invalid GitHub owner or repository name"); }
+    string alias = starts_with(repo, "razum-") ? (string)&repo[6] : repo
+    if (!rz_name(alias) || find_char(alias, "-") >= 0 ||
+        !((alias[0] >= "a" && alias[0] <= "z") || alias[0] == "_")) {
+        rz_fail(rz_three("repository '", repo, "' does not yield a valid module alias; declare an alias in razum.toml"))
+    }
+    if (rz_find_package(&project->packages, alias) != null) {
+        string parts[] = {"package '", alias, "' already exists in razum.toml; use rz update ", alias}
+        rz_fail(rz_concat(parts))
+    }
+    string url = rz_pair("https://github.com/", rz_join(owner, repo))
+    string tag = at < 0 ? rz_latest_tag(project, url, (string)(char *)null) : (string)&name[at + 1]
+    if (!rz_tag_name(tag)) { rz_fail("invalid exact package tag"); }
+    string updated = rz_insert_package(project, alias, url, tag)
+    RzDocument *parsed = rz_parse(updated, (int)length(updated), "cannot append package to manifest")
+    RzPackage *package = rz_parse_package(alias, rz_lookup(rz_lookup(parsed->root, "dependencies"), alias), false)
+    rz_free_document(parsed)
+    rz_push(&project->packages, (long)package)
+    RzList paths
+    rz_packages(project, options, &paths)
+    rz_save_package_edit(project, updated)
+    print(f"Added {package->alias}@{package->tag} at {package->revision}")
+}

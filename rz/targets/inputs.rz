@@ -1,0 +1,117 @@
+import targets.fingerprint
+import toml.digit
+
+struct RzInputEntry {
+    string path;
+    ulong key;
+    ulong digest;
+    int kind;
+    char listing;
+    bool read;
+    bool valid;
+}
+
+struct RzInputCache {
+    long *entries;
+    int capacity;
+    int count;
+}
+
+long *rz_input_slot(RzInputCache *cache, string path, char listing, ulong key) {
+    int index = (int)(key & (ulong)(cache->capacity - 1))
+    while (cache->entries[index] != 0) {
+        RzInputEntry *entry = (RzInputEntry *)cache->entries[index]
+        if (entry->key == key && entry->listing == listing && equals(entry->path, path)) {
+            break
+        }
+        index = (index + 1) & (cache->capacity - 1)
+    }
+    return &cache->entries[index]
+}
+
+RzInputEntry *rz_input_lookup(RzInputCache *cache, string path, char listing) {
+    if (cache->count >= cache->capacity / 2) {
+        int prior_capacity = cache->capacity
+        if (prior_capacity >= 1073741824) { rz_fail("too many compiler inputs"); }
+        long *prior = cache->entries
+        cache->capacity = prior_capacity == 0 ? 128 : prior_capacity * 2
+        cache->entries = new long[cache->capacity]
+        if (cache->entries == null) { rz_fail("out of memory"); }
+        for (int i = 0; i < prior_capacity; i++) {
+            RzInputEntry *entry = (RzInputEntry *)prior[i]
+            if (entry != null) {
+                long *slot = rz_input_slot(cache, entry->path, entry->listing, entry->key)
+                slot[0] = (long)entry
+            }
+        }
+        if (prior != null) { free(prior); }
+    }
+    ulong key = rz_hash_bytes(RZ_HASH_SEED ^ (ulong)listing, (byte *)path, (int)length(path))
+    long *slot = rz_input_slot(cache, path, listing, key)
+    if (*slot == 0) {
+        RzInputEntry *entry = new RzInputEntry
+        if (entry == null) { rz_fail("out of memory"); }
+        entry->path = rz_range(path, 0, (int)length(path))
+        entry->key = key
+        entry->listing = listing
+        entry->kind = rz_path_kind(path, true)
+        slot[0] = (long)entry
+        cache->count++
+    }
+    return (RzInputEntry *)*slot
+}
+
+bool rz_match_hash(RzInputEntry *entry, ulong expected) {
+    if (!entry->read) {
+        entry->read = true
+        if (entry->listing == 0) {
+            entry->digest = RZ_HASH_SEED
+            entry->valid = entry->kind == PATH_FILE && rz_hash_file(&entry->digest, entry->path, false)
+        } else {
+            RzList paths
+            string extension = entry->listing == "A" ? ".asm" : ".rz"
+            entry->valid = rz_list_paths(entry->path, (string)(char *)null, extension, entry->listing != "M", false, &paths)
+            ulong hash = (RZ_HASH_SEED ^ (ulong)entry->kind) * RZ_HASH_MULTIPLIER
+            for (int i = 0; i < paths.count; i++) {
+                hash = rz_hash_text(hash, (string)(char *)paths.items[i])
+            }
+            if (paths.items != null) { free(paths.items); }
+            entry->digest = hash
+        }
+    }
+    return entry->valid && entry->digest == expected
+}
+
+bool rz_inputs_match(RzInputCache *cache, char *receipt) {
+    if (receipt[0] != "F") { return false; }
+    for (int begin = 0; receipt[begin] != 0;) {
+        int end = begin
+        while (receipt[end] != 0 && receipt[end] != "\n") { end++; }
+        if (receipt[end] == 0) { return false; }
+        char kind = receipt[begin]
+        bool listing = kind == "R" || kind == "A" || kind == "M"
+        bool hashed = listing || kind == "F"
+        if (hashed ? end - begin < 19 || receipt[begin + 17] != " " :
+                     end - begin < 2 || (kind != "f" && kind != "d")) {
+            return false
+        }
+        ulong expected = 0
+        if (hashed) {
+            for (int i = begin + 1; i < begin + 17; i++) {
+                int digit = toml_digit((int)receipt[i])
+                if (digit < 0) { return false; }
+                expected = (expected << 4) | (ulong)digit
+            }
+        }
+        receipt[end] = "\0"
+        char category = "\0"
+        if (listing) { category = kind; }
+        RzInputEntry *entry = rz_input_lookup(cache, (string)&receipt[begin + (hashed ? 18 : 1)], category)
+        bool matches = hashed ? rz_match_hash(entry, expected) : kind == "f" ? entry->kind != PATH_FILE :
+                       entry->kind != PATH_DIRECTORY
+        receipt[end] = "\n"
+        if (!matches) { return false; }
+        begin = end + 1
+    }
+    return true
+}

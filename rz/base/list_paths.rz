@@ -1,0 +1,88 @@
+import filesystem
+import text.compare
+import text.equals_ignore_case
+import base.staging
+
+bool rz_path_equal(string left, string right) {
+    return RZ_HOST == RZ_WINDOWS ? equals_ignore_case(left, right) : equals(left, right)
+}
+
+bool rz_suffix(string name, string extension) {
+    int length_name = (int)length(name)
+    int length_extension = (int)length(extension)
+    return length_name > length_extension && equals_ignore_case((string)&name[length_name - length_extension], extension)
+}
+
+void rz_sort_paths(RzList *paths) {
+    if (paths->count < 2) { return; }
+    long *items = paths->items
+    long *temp = new long[paths->count]
+    if (temp == null) { rz_fail("out of memory"); }
+    for (int step = 1; step < paths->count; step *= 2) {
+        for (int begin = 0; begin < paths->count; begin += step * 2) {
+            int middle = begin + step
+            if (middle > paths->count) { middle = paths->count; }
+            int end = middle + step
+            if (end > paths->count) { end = paths->count; }
+            int left = begin
+            int right = middle
+            for (int out = begin; out < end; out++) {
+                if (right == end || (left < middle &&
+                    compare((string)(char *)items[left], (string)(char *)items[right]) <= 0)) {
+                    temp[out] = items[left]
+                    left++
+                } else {
+                    temp[out] = items[right]
+                    right++
+                }
+            }
+        }
+        long *swap = items
+        items = temp
+        temp = swap
+    }
+    paths->items = items
+    if (paths->capacity > paths->count) { paths->capacity = paths->count; }
+    free(temp)
+}
+
+bool rz_collect_paths(string directory, string excluded, string extension, bool recursive, bool strict,
+                      int depth, RzList *paths) {
+    if (depth > 128) { return false; }
+    Directory folder
+    if (!open_directory(folder, directory)) { return !strict; }
+    char name[4096]
+    bool okay = true
+    while (okay && next_entry(folder, name)) {
+        string part = (string)&name[0]
+        if (part[0] == 0) { okay = false; continue; }
+        if (strict && rz_path_equal(part, ".git")) { continue; }
+        bool source = (long)extension == 0 ? rz_suffix(part, ".rz") || rz_suffix(part, ".asm") :
+                                            rz_suffix(part, extension)
+        int known = rz_directory_type(folder)
+        if (known == PATH_FILE && !source) { continue; }
+        string path = rz_join(directory, part)
+        if ((long)excluded != 0 && rz_path_equal(path, excluded)) { continue; }
+        int kind = known
+        if (kind == PATH_MISSING || (!strict && kind == PATH_OTHER)) {
+            kind = rz_path_kind(path, !strict)
+        }
+        if (kind == PATH_DIRECTORY) {
+            if (recursive) {
+                okay = rz_collect_paths(path, excluded, extension, recursive, strict, depth + 1, paths)
+            }
+        } else if (kind == PATH_FILE && source) {
+            rz_push(paths, (long)path)
+        } else if (strict && kind != PATH_FILE) {
+            okay = false
+        }
+    }
+    close_directory(folder)
+    return okay
+}
+
+bool rz_list_paths(string directory, string excluded, string extension, bool recursive, bool strict, RzList *paths) {
+    bool okay = rz_collect_paths(directory, excluded, extension, recursive, strict, 0, paths)
+    rz_sort_paths(paths)
+    return okay
+}

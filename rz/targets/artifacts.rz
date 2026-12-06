@@ -1,0 +1,51 @@
+import targets.jobs
+import base.list_paths
+
+void rz_target_outputs(RzProject *project, RzTarget *target, RzList *outputs) {
+    rz_add_arg(outputs, rz_target_filename(target, project->platform))
+    if (target->kind != RZ_CMAKE) {
+        RzList flags
+        rz_compiler_args(project, target, &flags)
+        for (int i = 0; i < flags.count; i++) {
+            if (equals((string)(char *)flags.items[i], "--asm")) {
+                rz_add_arg(outputs, rz_pair(target->name, ".asm"))
+            }
+        }
+        if (flags.items != null) { free(flags.items); }
+    }
+    if (target->kind == RZ_DLL || target->kind == RZ_OBJECT || target->kind == RZ_SHARED) {
+        rz_add_arg(outputs, rz_pair(target->name, ".h"))
+    }
+    if (target->kind == RZ_DLL || (target->kind == RZ_SHARED && project->platform == RZ_WINDOWS)) {
+        rz_add_arg(outputs, rz_pair(target->name, ".def"))
+    }
+}
+
+void rz_register_output(RzNameIndex *outputs, string entry) {
+    if (!rz_index_add(outputs, entry, 1)) {
+        rz_fail(rz_pair("multiple targets write ", entry))
+    }
+}
+
+bool rz_outputs_exist(string output, RzList *files) {
+    for (int i = 0; i < files->count; i++) {
+        if (rz_path_kind(rz_join(output, (string)(char *)files->items[i]), true) != PATH_FILE) {
+            return false
+        }
+    }
+    return true
+}
+
+bool rz_prerequisite_dirty(RzProject *project, RzTarget *target) {
+    for (int i = 0; i < target->needs.count; i++) {
+        RzTarget *need = rz_find_target(project, (string)(char *)target->needs.items[i])
+        if (need->dirty) { return true; }
+    }
+    return false
+}
+
+bool rz_stamp_matches(string prior, string prefix, string fingerprint, string name) {
+    if ((long)fingerprint == 0) { return false; }
+    string parts[] = {prefix, fingerprint, " ", name}
+    return equals(prior, rz_concat(parts))
+}

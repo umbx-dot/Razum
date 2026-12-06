@@ -1,0 +1,35 @@
+import windows
+import text.unicode
+
+struct RzFileIdentity {
+    uint attributes;
+    FILETIME creation;
+    FILETIME access;
+    FILETIME written;
+    uint volume;
+    uint size_high;
+    uint size_low;
+    uint links;
+    uint index_high;
+    uint index_low;
+}
+
+extern "kernel32" int GetFileInformationByHandle(long file, RzFileIdentity *information);
+
+bool rz_file_identity(string path, RzFileIdentity *identity) {
+    ushort wide[4096]
+    if (to_utf16(wide, path) < 0) { return false; }
+    long file = CreateFileW(wide, 128, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
+                           OPEN_EXISTING, 0x02000000, 0)
+    if (file == INVALID_HANDLE_VALUE) { return false; }
+    bool success = GetFileInformationByHandle(file, identity) != 0
+    CloseHandle(file)
+    return success
+}
+
+bool rz_same_file(string left, string right) {
+    RzFileIdentity first
+    RzFileIdentity second
+    return rz_file_identity(left, &first) && rz_file_identity(right, &second) && first.volume == second.volume &&
+           first.index_high == second.index_high && first.index_low == second.index_low
+}

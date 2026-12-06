@@ -1,0 +1,15 @@
+import linux
+
+bool rz_write_data(long descriptor, byte *data, int size) {
+    int written = 0
+    while (written < size) {
+        long count = system_call(SYS_WRITE, descriptor, (long)&data[written], size - written, 0)
+        if (count != EINTR) {
+            if (count <= 0) {
+                return false
+            }
+            written += (int)count
+        }
+    }
+    return true
+}

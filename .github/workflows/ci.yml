@@ -94,9 +94,12 @@ jobs:
               if ($install.ExitCode -ne 0) { throw "Setup failed with exit code $($install.ExitCode)" }
               Set-Content -Path "$bin\rzc.exe" -Value 'old compiler'
               Set-Content -Path "$bin\rz.exe" -Value 'old project driver'
+              $parserNotice = Join-Path (Split-Path $bin) 'tomlc17-LICENSE.txt'
+              Set-Content -Path $parserNotice -Value 'old parser license'
               $upgrade = Start-Process $setup -ArgumentList '--quiet', '--no-vscode' -Wait -PassThru
               if ($upgrade.ExitCode -ne 0) { throw "Setup upgrade failed with exit code $($upgrade.ExitCode)" }
               if (Test-Path "$bin\nasm.exe") { throw 'Setup installed NASM' }
+              if (Test-Path $parserNotice) { throw 'Setup retained the old TOML parser license' }
               foreach ($tool in 'rzc.exe', 'rz.exe') {
                   if ((Get-FileHash "build\$tool").Hash -ne (Get-FileHash "$bin\$tool").Hash) {
                       throw "Installed $tool has a different hash"
@@ -105,6 +108,8 @@ jobs:
               $env:PATH = "$bin;$env:SystemRoot\System32"
               rz.exe --help
               if ($LASTEXITCODE -ne 0) { throw 'Installed rz failed' }
+              $flags = rz.exe compiler-args --offline --manifest examples\project_build\razum.toml --target report --profile release
+              if ($LASTEXITCODE -ne 0 -or $flags -notcontains '-O') { throw 'Installed rz failed to read a manifest' }
               rzc.exe examples\hello.rz -o "$scratch\hello.exe"
               if ($LASTEXITCODE -ne 0) { throw 'Installed rzc failed' }
               if ((& "$scratch\hello.exe") -ne 'Hello from razum!' -or $LASTEXITCODE -ne 0) {

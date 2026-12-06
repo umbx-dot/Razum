@@ -1,0 +1,86 @@
+import read_path
+import read_boolean
+import read_integer
+import skip_trivia
+
+const char TOML_ARRAY_END = "]";
+const char TOML_TABLE_END = "}";
+
+void toml_read_value(TomlReader *reader, RzTomlNode *parent, TomlKey *key, int depth);
+
+void toml_read_assignment(TomlReader *reader, RzTomlNode *table, int depth) {
+    TomlKey key
+    RzTomlNode *parent = toml_read_path(reader, table, &key, false)
+    if (parent == null) {
+        return
+    }
+    if (toml_peek(reader, 0) != "=") {
+        reader->status = TOML_SYNTAX
+    } else if (toml_find_node(reader, parent, &key) != null) {
+        reader->status = TOML_DUPLICATE
+    } else {
+        reader->pos++
+        toml_skip_space(reader)
+        toml_read_value(reader, parent, &key, depth)
+    }
+}
+
+void toml_read_container(TomlReader *reader, RzTomlNode *node, int closing, int depth) {
+    reader->pos++
+    toml_skip_trivia(reader)
+    while (reader->status == TOML_OK && toml_peek(reader, 0) != closing) {
+        if (closing == "}") {
+            toml_read_assignment(reader, node, depth)
+        } else {
+            toml_read_value(reader, node, null, depth)
+        }
+        if (reader->status != TOML_OK) {
+            return
+        }
+        toml_skip_trivia(reader)
+        int next = toml_peek(reader, 0)
+        if (next != ",") {
+            if (next != closing && reader->status == TOML_OK) {
+                reader->status = TOML_SYNTAX
+            }
+            break
+        }
+        reader->pos++
+        toml_skip_trivia(reader)
+    }
+    if (reader->status == TOML_OK) {
+        reader->pos++
+    }
+}
+
+void toml_read_value(TomlReader *reader, RzTomlNode *parent, TomlKey *key, int depth) {
+    if (depth == 128) {
+        reader->status = TOML_NESTING
+        return
+    }
+    int next = toml_peek(reader, 0)
+    RzTomlNode *node = toml_new_node(reader, parent, key, 0, TOML_IMPLICIT)
+    if (node == null) {
+        return
+    }
+    node->line = reader->line
+    node->start = reader->pos
+    if (next == "\"" || next == "'") {
+        node->kind = TOML_STRING
+        node->text = &reader->text[reader->used]
+        node->size = toml_read_string(reader, true)
+    } else if (next == "[" || next == "{") {
+        node->kind = next == "[" ? TOML_ARRAY : TOML_TABLE
+        node->form = TOML_INLINE
+        toml_read_container(reader, node, next == "[" ? TOML_ARRAY_END : TOML_TABLE_END, depth + 1)
+    } else if (next == "t" || next == "f") {
+        node->kind = TOML_BOOLEAN
+        node->number = toml_read_boolean(reader, next == "t") ? 1 : 0
+    } else if (next == "+" || next == "-" || (next >= "0" && next <= "9")) {
+        node->kind = TOML_INT64
+        node->number = toml_read_integer(reader)
+    } else {
+        reader->status = TOML_UNSUPPORTED
+    }
+    node->end = reader->pos
+}

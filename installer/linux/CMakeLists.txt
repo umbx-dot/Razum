@@ -19,7 +19,7 @@ if(ZIP_EXECUTABLE AND PYTHON_EXECUTABLE)
     add_custom_command(
         OUTPUT ${VSIX}
         COMMAND bash ${EXTENSION_DIRECTORY}/package.sh $<TARGET_FILE:rzc> ${CMAKE_BINARY_DIR}
-        DEPENDS rzc rz ${EXTENSION_FILES} ${RAZUM_LICENSE} ${GUI_NOTICES} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
+        DEPENDS rzc rz "${RAZUM_RZ_IMAGE}" ${EXTENSION_FILES} ${RAZUM_LICENSE} ${GUI_NOTICES}
         VERBATIM
     )
     set(VSIX_ARGUMENTS ${VSIX} ${EXTENSION_PUBLISHER}.${EXTENSION_NAME})
@@ -30,9 +30,9 @@ endif()
 
 add_custom_command(
     OUTPUT ${SETUP}
-    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh ${SETUP} $<TARGET_FILE:rzc> $<TARGET_FILE:rz> ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh ${SETUP} $<TARGET_FILE:rzc> "${RAZUM_RZ_EXECUTABLE}" ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake
             ${VSIX_ARGUMENTS}
-    DEPENDS rzc rz ${VSIX_DEPENDENCY} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
+    DEPENDS rzc rz "${RAZUM_RZ_IMAGE}" ${VSIX_DEPENDENCY}
             ${CMAKE_CURRENT_SOURCE_DIR}/setup.sh ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh
             ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake ${RAZUM_LICENSE} ${GUI_NOTICES}
     VERBATIM

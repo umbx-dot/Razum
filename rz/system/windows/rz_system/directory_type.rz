@@ -1,0 +1,6 @@
+import filesystem.directory
+
+int rz_directory_type(Directory folder) {
+    uint attributes = folder.entry.attributes
+    return (attributes & 1024) != 0 ? PATH_OTHER : (attributes & 16) != 0 ? PATH_DIRECTORY : PATH_FILE
+}

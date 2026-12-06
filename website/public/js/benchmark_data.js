@@ -55,6 +55,13 @@ export function compilerBenchmarks(report) {
 
     addCompilerRun(workloads, table(report, "Arch Linux compiler benchmarks"), "Razum", "Zen 3 · Arch Linux");
 
+    for (const row of table(report, "Compiler frontend performance")) {
+        const bars = timings([["C lexer", row["C lexer"]], ["Razum lexer", row["Razum lexer"]]]);
+        if (row.Workload && complete(bars)) {
+            workloads.set(row.Workload, { bars, target: "Arch Linux" });
+        }
+    }
+
     const order = ["Mandelbrot", "Integer loop", "Quicksort"];
     const names = new Set([...order, ...workloads.keys()]);
     return [...names].filter((name) => workloads.has(name)).map((name) => ({ name, ...workloads.get(name) }));
@@ -100,6 +107,18 @@ export function projectBenchmarks(report) {
         const bars = timings([["v0.3.1", row["v0.3.1"]], ["Development", row.Development]]);
         if (row.Workload && complete(bars)) {
             platforms.push({ name: `64-target ${row.Workload.toLowerCase()} regression on Arch Linux`, bars });
+        }
+    }
+    for (const row of table(report, "TOML reader performance")) {
+        const bars = timings([["v0.3.2", row["v0.3.2"]], ["Current", row["Razum reader"]]]);
+        if (row["Workload per 1,000 parses"] && complete(bars)) {
+            platforms.push({ name: `1,000 TOML parses on Arch Linux · ${row["Workload per 1,000 parses"]}`, bars });
+        }
+    }
+    for (const row of table(report, "Razum project driver performance")) {
+        const bars = timings([["Previous driver", row["Previous driver"]], ["Current", row["Razum driver"]]]);
+        if (row.Workload && complete(bars)) {
+            platforms.push({ name: `${row.Workload} on Arch Linux`, bars });
         }
     }
     return platforms;

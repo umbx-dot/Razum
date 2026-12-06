@@ -1,0 +1,123 @@
+import targets.compiler_args
+import base.run_tools
+import base.publish
+
+bool rz_equal_files(string first, string second) {
+    long size = file_size(first)
+    if (size < 0 || size != file_size(second)) { return false; }
+    File left
+    File right
+    if (!open(left, first, "r")) { return false; }
+    if (!open(right, second, "r")) {
+        close(left)
+        return false
+    }
+    byte a[16384]
+    byte b[16384]
+    long offset = 0
+    bool same = true
+    while (same && offset < size) {
+        int limit = (int)(size - offset < a.length ? size - offset : a.length)
+        same = rz_read_up_to(left, &a[0], limit) == limit && rz_read_up_to(right, &b[0], limit) == limit &&
+               rz_equal_bytes(&a[0], &b[0], limit)
+        offset += limit
+    }
+    close(right)
+    close(left)
+    return same
+}
+
+void rz_copy_if_changed(string stage, string destination, string name) {
+    string source = rz_join(stage, name)
+    string output = rz_join(destination, name)
+    if (rz_path_kind(source, true) != PATH_FILE) { rz_fail(rz_pair("missing native build input ", source)); }
+    if (!rz_equal_files(source, output)) {
+        string temporary = rz_temporary_directory(destination, "copy")
+        string staged = rz_join(temporary, "new")
+        bool okay = copy_file(source, staged) && rz_replace(staged, output)
+        if (!okay) { delete_file(staged); }
+        delete_directory(temporary)
+        if (!okay) { rz_fail(rz_pair("cannot stage native input ", source)); }
+    }
+}
+
+void rz_collect_native_inputs(RzProject *project, RzTarget *target, RzList *dependencies) {
+    for (int i = 0; i < target->needs.count; i++) {
+        RzTarget *need = rz_find_target(project, (string)(char *)target->needs.items[i])
+        bool seen = false
+        for (int added = 0; added < dependencies->count; added++) {
+            if (dependencies->items[added] == (long)need) { seen = true; break; }
+        }
+        if (!seen) {
+            rz_push(dependencies, (long)need)
+            rz_collect_native_inputs(project, need, dependencies)
+        }
+    }
+}
+
+void rz_stage_native_inputs(RzProject *project, RzTarget *target, string stage, string directory) {
+    RzList dependencies
+    rz_collect_native_inputs(project, target, &dependencies)
+    rz_make_directories(directory)
+    for (int i = 0; i < dependencies.count; i++) {
+        RzTarget *need = (RzTarget *)dependencies.items[i]
+        string filename = rz_target_filename(need, project->platform)
+        rz_copy_if_changed(stage, directory, filename)
+        if ((need->kind == RZ_EXE || need->kind == RZ_CMAKE) && !rz_make_executable(rz_join(directory, filename))) {
+            rz_fail(rz_three("cannot mark native input ", filename, " as executable"))
+        }
+        if (need->kind == RZ_DLL || need->kind == RZ_OBJECT || need->kind == RZ_SHARED) {
+            rz_copy_if_changed(stage, directory, rz_pair(need->name, ".h"))
+        }
+        if (need->kind == RZ_DLL || (need->kind == RZ_SHARED && project->platform == RZ_WINDOWS)) {
+            rz_copy_if_changed(stage, directory, rz_pair(need->name, ".def"))
+        }
+    }
+}
+
+void rz_build_cmake(RzProject *project, RzTarget *target, RzOptions *options, string stage) {
+    string cmake = rz_tool("cmake", (string)(char *)null)
+    string source = rz_join(project->root, target->source)
+    string build = rz_join(project->root, rz_join("build/.cmake", rz_join(rz_platform(project->platform),
+                         rz_join(options->profile, target->name))))
+    string inputs = rz_join(build, "razum-inputs")
+    rz_stage_native_inputs(project, target, stage, inputs)
+    string configuration = equals(options->profile, "release") ? "Release" : "Debug"
+    RzList configure
+    rz_add_arg(&configure, cmake)
+    if ((long)target->preset != 0) {
+        rz_add_arg(&configure, "--preset")
+        rz_add_arg(&configure, target->preset)
+    }
+    if (project->platform != RZ_HOST) {
+        string toolchain = rz_env("CMAKE_TOOLCHAIN_FILE")
+        if ((long)target->preset == 0 && ((long)toolchain == 0 || toolchain[0] == 0)) {
+            rz_fail(rz_three("target '", target->name, "': cross builds need a CMake preset or CMAKE_TOOLCHAIN_FILE"))
+        }
+        if ((long)toolchain != 0 && toolchain[0] != 0) {
+            string path = rz_absolute(toolchain)
+            if (rz_path_kind(path, true) != PATH_FILE) {
+                string parts[] = {"target '", target->name, "': CMake toolchain file not found: ", path}
+                rz_fail(rz_concat(parts))
+            }
+            rz_add_arg(&configure, rz_pair("-DCMAKE_TOOLCHAIN_FILE:FILEPATH=", path))
+        }
+        rz_add_arg(&configure, project->platform == RZ_WINDOWS ? "-DCMAKE_SYSTEM_NAME=Windows" : "-DCMAKE_SYSTEM_NAME=Linux")
+    }
+    string settings[] = {"-S", source, "-B", build, rz_pair("-DCMAKE_BUILD_TYPE=", configuration),
+                         options->offline ? "-DFETCHCONTENT_FULLY_DISCONNECTED=ON" : "-DFETCHCONTENT_FULLY_DISCONNECTED=OFF",
+                         rz_pair("-DRAZUM_ARTIFACT_DIR:PATH=", inputs), rz_pair("-DRAZUM_COMPILER:FILEPATH=", rz_tool("rzc", "RZC"))}
+    rz_set_args(&configure, settings)
+    rz_run(&configure, source)
+    RzList arguments
+    string command[] = {cmake, "--build", build, "--config", configuration, "--target",
+                        (long)target->cmake_target != 0 ? target->cmake_target : target->name}
+    rz_set_args(&arguments, command)
+    rz_run(&arguments, source)
+    string artifact = rz_join(build, target->artifact)
+    string destination = rz_join(stage, rz_target_filename(target, project->platform))
+    if (!copy_file(artifact, destination) || !rz_make_executable(destination)) {
+        string parts[] = {"target '", target->name, "': cannot stage CMake artifact ", artifact}
+        rz_fail(rz_concat(parts))
+    }
+}

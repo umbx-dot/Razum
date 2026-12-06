@@ -27,7 +27,6 @@ cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.
 cp "$compiler" "$staging/extension/bin/rzc$suffix"
 cp "$driver" "$staging/extension/bin/rz$suffix"
 cp "$here/../../LICENSE" "$staging/extension/LICENSE.txt"
-cp "$here/../../rz/vendor/tomlc17/LICENSE" "$staging/extension/tomlc17-LICENSE.txt"
 cp "$here/../../docs/linux-gui-notices.md" "$staging/extension/linux-gui-NOTICES.txt"
 cat > "$staging/[Content_Types].xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>

@@ -89,7 +89,7 @@ work=$(mktemp -d "$data/.setup.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 tail -n +"$marker" "$0" | tar -xzf - -C "$work"
 
-for file in rzc rz tomlc17-LICENSE.txt RazumConfig.cmake LICENSE.txt linux-gui-NOTICES.txt; do
+for file in rzc rz RazumConfig.cmake LICENSE.txt linux-gui-NOTICES.txt; do
     if [ ! -f "$work/$file" ]; then
         echo "razum-setup.sh: missing $file in the installer payload" >&2
         exit 1
@@ -101,9 +101,10 @@ mkdir -p "$data/bin" "$data/cmake" "$bin"
 mv -fT "$work/rzc" "$data/bin/rzc"
 mv -fT "$work/rz" "$data/bin/rz"
 mv -fT "$work/RazumConfig.cmake" "$data/cmake/RazumConfig.cmake"
-for file in tomlc17-LICENSE.txt LICENSE.txt linux-gui-NOTICES.txt; do
+for file in LICENSE.txt linux-gui-NOTICES.txt; do
     mv -fT "$work/$file" "$data/$file"
 done
+rm -f "$data/tomlc17-LICENSE.txt"
 link_tool rzc
 link_tool rz
 if [ -f "$data/installed" ]; then

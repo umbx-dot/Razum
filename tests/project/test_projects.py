@@ -72,6 +72,43 @@ def project_builds(temp):
     print("ok   project targets, profile arguments, rebuilds and prior artifacts")
 
 
+def manifest_reader(temp):
+    project = temp / "manifest reader"
+    (project / "src").mkdir(parents=True)
+    manifest = project / "razum.toml"
+    command = (DRIVER, "compiler-args", "--offline")
+    valid = (
+        'manifest_version = 0x1\r\n'
+        'project . name = \'portable\'\r\n'
+        'project.version = """\r\nfirst \\\r\n  second \\xE9"""\r\n'
+        'profile."release".optimize = true\r\n'
+        'target = [\r\n'
+        '  { name = "t\\u006fol", # Unicode escape in the selected name\r\n'
+        '    kind = \'exe\', source = \'main.rz\', import_dirs = [\'src\',], keep_asm = true, },\r\n'
+        ']\r\n'
+    )
+    manifest.write_bytes(b"\xef\xbb\xbf" + valid.encode())
+    arguments = run(*command, "--profile", "release", "--target", "tool", cwd=project).splitlines()
+    assert arguments[:3] == ["-O", "--asm", "-I"] and Path(arguments[3]) == project / "src", arguments
+    valid_top = b'manifest_version = 1\nproject = { name = "portable" }\n'
+    cases = (
+        (b"", "missing or invalid 'manifest_version'"),
+        (valid_top + b'[project]\nname = "second"\n', "duplicate or conflicting TOML key"),
+        (b'manifest_version = 1\n[project]\nname = "first"\n"n\\u0061me" = "second"\n',
+         "duplicate or conflicting TOML key"),
+        (valid_top + b'target = [{name = "x" kind = "exe"}]\n', "invalid TOML syntax"),
+        (valid_top + b'# invalid UTF-8: \xc0\xaf\n', "invalid TOML text or UTF-8"),
+        (valid_top + b'profile = { release = { cpu = "\\uD800" } }\n', "invalid TOML string"),
+        (valid_top + b'profile = { release = { optimize = 9223372036854775808 } }\n', "invalid TOML integer"),
+        (valid_top + b'profile = { release = { optimize = 1.0 } }\n', "unsupported TOML value"),
+        (valid_top + b'target = ' + b'[' * 160 + b']' * 160 + b'\n', "nested too deeply"),
+    )
+    for data, error in cases:
+        manifest.write_bytes(data)
+        run(*command, cwd=project, error=error)
+    print("ok   Razum TOML reader handles manifest syntax and rejects malformed input")
+
+
 def assemblerless_build(temp):
     compiler = Path(os.environ.get("RZC") or DRIVER.with_name(f"rzc{SUFFIX}")).resolve()
     if not compiler.is_file() or "Built-in encoder enabled" not in run(compiler, "--help", cwd=temp):
@@ -455,6 +492,7 @@ def package_updates(temp, env, revision, replacement):
 
 with tempfile.TemporaryDirectory(prefix="razum-project-tests-") as folder:
     project_builds(Path(folder))
+    manifest_reader(Path(folder))
     assemblerless_build(Path(folder))
     assembly_include_builds(Path(folder))
     assembler_fingerprint(Path(folder))

@@ -1,0 +1,32 @@
+import state
+
+RzTomlNode *toml_new_node(TomlReader *reader, RzTomlNode *parent, TomlKey *key, int kind, int form) {
+    if (reader->count == reader->capacity) {
+        reader->status = TOML_CAPACITY
+        return null
+    }
+    RzTomlNode *node = &reader->nodes[reader->count]
+    reader->count++
+    node->first = null
+    node->last = null
+    node->next = null
+    node->key = key == null ? null : &reader->text[key->offset]
+    node->text = null
+    node->number = 0
+    node->kind = kind
+    node->form = form
+    node->size = 0
+    node->line = key == null ? reader->line : key->line
+    node->start = key == null ? reader->pos : key->start
+    node->end = node->start
+    if (parent != null) {
+        if (parent->last == null) {
+            parent->first = node
+        } else {
+            parent->last->next = node
+        }
+        parent->last = node
+        parent->size++
+    }
+    return node
+}

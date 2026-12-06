@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { renderBenchmarks } from "../../website/public/js/benchmarks.js";
-import { libraryBenchmarks, projectBenchmarks } from "../../website/public/js/benchmark_data.js";
+import { compilerBenchmarks, libraryBenchmarks, projectBenchmarks } from "../../website/public/js/benchmark_data.js";
 
 const fixture = `## Library performance
 
@@ -114,7 +114,14 @@ for (const [, value] of checkedWorkloads[checkedText].platforms[0].bars) {
     assert.ok(libraryGrid.innerHTML.includes(`${value} ms`));
 }
 assert.ok(projectBenchmarks(source).some(({ name }) => name === "64-target cold build regression on Arch Linux"));
+const toml = projectBenchmarks(source).find(({ name }) => name === "1,000 TOML parses on Arch Linux · 64 targets");
+assert.ok(toml && toml.bars.every(([, value]) => view.innerHTML.includes(`${value} ms`)));
+const driver = projectBenchmarks(source).find(({ name }) => name === "4,096-target compiler-args on Arch Linux");
+assert.ok(driver && driver.bars.every(([, value]) => view.innerHTML.includes(`${value} ms`)));
 assert.match(view.innerHTML, /benchmark-compiler-grid/);
+const lexer = compilerBenchmarks(source).find(({ name }) => name === "Tokenize bundled libraries");
+const lexerChart = view.innerHTML.split("<h3>Tokenize bundled libraries</h3>")[1]?.split("</article>")[0];
+assert.ok(lexer && lexer.bars.every(([, value]) => lexerChart?.includes(`${value} ms`)));
 assert.match(view.innerHTML, /benchmark-library-grid/);
 assert.match(view.innerHTML, /href="#\/benchmarks#project-charts"/);
 const warm = source.match(/^\| Project warm build \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \| (\d+\.\d+ ms) \|/m);

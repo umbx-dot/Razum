@@ -1,0 +1,110 @@
+import targets.compiler_args
+import base.run_tools
+import base.staging
+import threads
+
+struct RzBuildTarget {
+    RzTarget *target;
+    RzList files;
+    string stamp;
+    string receipt;
+}
+
+struct RzCompileJob {
+    string name;
+    string receipt;
+    RzList arguments;
+}
+
+struct RzWorker {
+    RzList *command;
+    string receipt;
+    string batch;
+    int first;
+    int count;
+}
+
+void rz_prepare_worker(RzWorker *worker, RzList *jobs, string stage, int first, int count) {
+    RzCompileJob *first_job = (RzCompileJob *)jobs->items[first]
+    worker->first = first
+    worker->count = count
+    if (count == 1) {
+        worker->command = &first_job->arguments
+        worker->receipt = first_job->receipt
+        return
+    }
+    RzBytes contents
+    for (int i = first; i < first + count; i++) {
+        RzCompileJob *job = (RzCompileJob *)jobs->items[i]
+        string size = rz_decimal(job->arguments.count)
+        string receipt = (long)job->receipt == 0 ? "" : job->receipt
+        rz_append_bytes(&contents, (byte *)size, (int)length(size) + 1)
+        rz_append_bytes(&contents, (byte *)receipt, (int)length(receipt) + 1)
+        for (int arg = 0; arg < job->arguments.count; arg++) {
+            string value = (string)(char *)job->arguments.items[arg]
+            rz_append_bytes(&contents, (byte *)value, (int)length(value) + 1)
+        }
+    }
+    worker->batch = rz_join(stage, rz_three(".compile-", rz_decimal(first), ".batch"))
+    if (!rz_write_file(worker->batch, contents.data, contents.size)) {
+        rz_fail(rz_pair("cannot write ", worker->batch))
+    }
+    free(contents.data)
+    worker->command = new RzList
+    if (worker->command == null) { rz_fail("out of memory"); }
+    rz_push(worker->command, first_job->arguments.items[0])
+    rz_add_arg(worker->command, "--project-batch-v1")
+    rz_add_arg(worker->command, worker->batch)
+}
+
+void rz_compile_wave(RzList *jobs, string directory, string stage, int workers, bool batch) {
+    if (jobs->count == 0) { return; }
+    for (int i = 0; batch && i < jobs->count; i++) {
+        RzCompileJob *job = (RzCompileJob *)jobs->items[i]
+        batch = job->arguments.count <= 4096
+    }
+    double started = rz_milliseconds()
+    int per_worker = batch ? (jobs->count - 1) / workers + 1 : 1
+    if (per_worker > 8) { per_worker = 8; }
+    int worker_count = (jobs->count - 1) / per_worker + 1
+    RzWorker *tasks = new RzWorker[worker_count]
+    if (tasks == null) { rz_fail("out of memory"); }
+    for (int i = 0; i < worker_count; i++) {
+        int first = i * per_worker
+        int left = jobs->count - first
+        rz_prepare_worker(&tasks[i], jobs, stage, first, left < per_worker ? left : per_worker)
+    }
+    long running[64]
+    int launched = 0
+    int reaped = 0
+    int failed = -1
+    int status = 0
+    while (reaped < launched || (failed < 0 && launched < worker_count)) {
+        while (failed < 0 && launched < worker_count && launched - reaped < workers) {
+            RzWorker *worker = &tasks[launched]
+            for (int i = worker->first; i < worker->first + worker->count; i++) {
+                RzCompileJob *job = (RzCompileJob *)jobs->items[i]
+                print(f"Compiling {job->name}")
+            }
+            flush_output()
+            running[launched % workers] = rz_start_process(worker->command, directory, (string)(char *)null, worker->receipt)
+            launched++
+        }
+        int result = rz_finish_process(running[reaped % workers])
+        if (result != 0 && failed < 0) {
+            failed = reaped
+            status = result
+        }
+        reaped++
+    }
+    for (int i = 0; i < worker_count; i++) {
+        if ((long)tasks[i].batch != 0) { delete_file(tasks[i].batch); }
+    }
+    if (failed >= 0) {
+        RzCompileJob *job = (RzCompileJob *)jobs->items[tasks[failed].first]
+        string parts[] = {"compilation starting at target '", job->name, "' exited with status ", rz_decimal(status)}
+        rz_fail(rz_concat(parts))
+    }
+    print(f"  {jobs->count} Razum target(s) in {rz_duration(rz_milliseconds() - started)} ms")
+    jobs->count = 0
+}

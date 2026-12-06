@@ -1,0 +1,47 @@
+import manifest.fields
+
+void rz_read_flags(RzTomlNode *table, RzFlags *flags) {
+    RzTomlNode *optimize = rz_field(table, "optimize", TOML_BOOLEAN, false)
+    RzTomlNode *assembly = rz_field(table, "keep_asm", TOML_BOOLEAN, false)
+    RzTomlNode *cpu = rz_field(table, "cpu", TOML_STRING, false)
+    if (optimize != null) {
+        flags->optimize = optimize->number != 0 ? 1 : 0
+    }
+    if (assembly != null) {
+        flags->assembly = assembly->number != 0 ? 1 : 0
+    }
+    if (cpu != null) {
+        string value = rz_string(cpu, "cpu")
+        if (equals(value, "portable")) {
+            flags->cpu = 1
+        } else if (equals(value, "znver3")) {
+            flags->cpu = 2
+            if (optimize == null) {
+                flags->optimize = 1
+            }
+        } else {
+            rz_fail(rz_at_line(cpu->line, rz_three("unknown CPU '", value, "'")))
+        }
+    }
+}
+
+void rz_select_profile(RzTomlNode *table, string profile, RzFlags *flags) {
+    string allowed[] = {"optimize", "keep_asm", "cpu"}
+    for (RzTomlNode *node = rz_first(table); node != null; node = node->next) {
+        if (!rz_name((string)node->key) || node->kind != TOML_TABLE) {
+            rz_fail(rz_three("invalid profile '", (string)node->key, "'"))
+        }
+        RzFlags checked_flags
+        rz_keys(node, allowed)
+        rz_read_flags(node, &checked_flags)
+    }
+    RzTomlNode *selected = rz_field(table, profile, TOML_TABLE, false)
+    bool release = equals(profile, "release")
+    if (selected == null && !release && !equals(profile, "dev")) {
+        rz_fail(rz_three("unknown profile '", profile, "'"))
+    }
+    flags->optimize = release ? 1 : 0
+    flags->assembly = 0
+    flags->cpu = 1
+    rz_read_flags(selected, flags)
+}

@@ -1,0 +1,7 @@
+import windows
+
+void frontend_error_null() {
+    char zero = "\0"
+    uint written = 0
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), &zero, 1, &written, 0)
+}

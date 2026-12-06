@@ -1,0 +1,42 @@
+import manifest.target
+import packages.spec
+
+RzProject *rz_load_project(string path, string profile, int platform) {
+    string keys[] = {"manifest_version", "project", "profile", "target", "dependencies"}
+    string metadata_keys[] = {"name", "version"}
+    RzProject *project = new RzProject
+    if (project == null) { rz_fail("out of memory"); }
+    project->platform = platform
+    project->file = path
+    project->root = rz_parent(path)
+    RzDocument *parsed = rz_read_document(path, &project->manifest_text)
+    RzTomlNode *root = parsed->root
+    rz_keys(root, keys)
+    RzTomlNode *version = rz_field(root, "manifest_version", TOML_INT64, true)
+    if (version->number != 1) {
+        rz_fail(rz_pair(path, ": unsupported manifest_version"))
+    }
+    RzTomlNode *metadata = rz_field(root, "project", TOML_TABLE, true)
+    rz_keys(metadata, metadata_keys)
+    project->name = rz_read_string_field(metadata, "name", true)
+    if (!rz_name(project->name)) {
+        rz_fail(rz_three("invalid project name '", project->name, "'"))
+    }
+    rz_read_string_field(metadata, "version", false)
+    rz_select_profile(rz_field(root, "profile", TOML_TABLE, false), profile, &project->flags)
+    RzTomlNode *targets = rz_field(root, "target", TOML_ARRAY, false)
+    rz_index_open(&project->target_index, targets == null ? 0 : targets->size, false)
+    for (RzTomlNode *node = rz_first(targets); node != null; node = node->next) {
+        RzTarget *target = rz_load_target(node, platform)
+        if (!rz_index_add(&project->target_index, target->name, (long)target)) {
+            rz_fail(rz_three("duplicate target '", target->name, "'"))
+        }
+        rz_push(&project->targets, (long)target)
+    }
+    RzTomlNode *packages = rz_field(root, "dependencies", TOML_TABLE, false)
+    for (RzTomlNode *node = rz_first(packages); node != null; node = node->next) {
+        rz_push(&project->packages, (long)rz_parse_package((string)node->key, node, false))
+    }
+    rz_free_document(parsed)
+    return project
+}

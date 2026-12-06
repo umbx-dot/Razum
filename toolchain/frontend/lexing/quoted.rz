@@ -1,0 +1,54 @@
+import lexing.storage
+import lexing.characters
+
+void lex_scan_string(LexCursor *cursor, int index) {
+    int start = cursor->text_size
+    lex_plain(cursor, 1)
+    while (lex_peek(cursor, 0) != "\"") {
+        int next = lex_peek(cursor, 0)
+        if (cursor->position == cursor->length || next == "\n") {
+            lex_error_at_token(cursor, index, "string is never closed with \"")
+            return
+        }
+        if (next == "\\") {
+            next = lex_escape(lex_peek(cursor, 1))
+            if (next < 0) {
+                lex_error_detail(cursor, LEX_ERROR_UNKNOWN_ESCAPE, cursor->line, cursor->column, cursor->position + 1, 1)
+                return
+            }
+            lex_plain(cursor, 1)
+        }
+        lex_put(cursor, next)
+        lex_plain(cursor, 1)
+    }
+    lex_plain(cursor, 1)
+    cursor->items[index].kind = LEX_STRING
+    cursor->items[index].value = start
+    cursor->items[index].value_size = cursor->text_size - start
+    lex_finish(cursor, index)
+}
+
+void lex_scan_char(LexCursor *cursor, int index) {
+    int next = lex_peek(cursor, 1)
+    int width = 1
+    if (next == "\\") {
+        next = lex_escape(lex_peek(cursor, 2))
+        if (next < 0) {
+            LexToken *token = &cursor->items[index]
+            lex_error_detail(cursor, LEX_ERROR_UNKNOWN_ESCAPE, token->line, token->column, cursor->position + 2, 1)
+            return
+        }
+        width = 2
+    } else if (next == "'" || next == "\n") {
+        lex_error_at_token(cursor, index, "a char literal holds exactly one character, as in 'a'")
+        return
+    }
+    if (lex_peek(cursor, 1 + width) != "'") {
+        lex_error_at_token(cursor, index, "a char literal holds exactly one character and ends with ', as in 'a'")
+        return
+    }
+    lex_plain(cursor, width + 2)
+    cursor->items[index].kind = LEX_CHAR
+    cursor->items[index].integer = (ulong)next
+    lex_finish(cursor, index)
+}

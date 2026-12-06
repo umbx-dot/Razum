@@ -1,0 +1,52 @@
+import linux
+import filesystem.paths
+import base.path_names
+
+string rz_read_link(string link) {
+    char target[4096]
+    int count = (int)system_call(89, (long)link, (long)&target[0], target.length, 0)
+    return count < 0 || count == target.length ? (string)(char *)null : rz_range((string)&target[0], 0, count)
+}
+
+string rz_absolute(string path) {
+    long descriptor = system_call(SYS_OPEN, (long)path, 2097152 | O_CLOEXEC, 0, 0)
+    if (descriptor < 0) {
+        rz_fail(rz_pair("cannot resolve ", path))
+    }
+    string resolved = rz_read_link(rz_pair("/proc/self/fd/", rz_decimal(descriptor)))
+    system_call(SYS_CLOSE, descriptor, 0, 0, 0)
+    if ((long)resolved == 0) {
+        char target[4096]
+        int size = (int)full_path(target, path)
+        if (size <= 0) { rz_fail(rz_pair("cannot resolve ", path)); }
+        return rz_range((string)&target[0], 0, size)
+    }
+    return resolved
+}
+
+string rz_sibling(string name) {
+    string path = rz_read_link("/proc/self/exe")
+    return (long)path == 0 ? (string)(char *)null : rz_join(rz_parent(path), name)
+}
+
+int rz_path_kind(string path, bool follow) {
+    long status[18]
+    long call = follow ? SYS_STAT : SYS_LSTAT
+    if (system_call(call, (long)path, (long)&status[0], 0, 0) < 0) {
+        return PATH_MISSING
+    }
+    long mode = status[3] & S_IFMT
+    return mode == S_IFREG ? PATH_FILE : mode == S_IFDIR ? PATH_DIRECTORY : PATH_OTHER
+}
+
+bool rz_make_directory(string path) {
+    return system_call(SYS_MKDIR, (long)path, 511, 0, 0) == 0
+}
+
+bool rz_replace(string from, string to) {
+    return system_call(SYS_RENAME, (long)from, (long)to, 0, 0) == 0
+}
+
+bool rz_make_executable(string path) {
+    return system_call(90, (long)path, 493, 0, 0) == 0
+}

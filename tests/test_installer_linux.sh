@@ -22,10 +22,12 @@ cmp "$root/LICENSE" "$folder/$prefix/share/razum/LICENSE.txt"
 cmp "$root/docs/linux-gui-notices.md" "$folder/$prefix/share/razum/linux-gui-NOTICES.txt"
 "$folder/$prefix/bin/rzc" --help > /dev/null
 "$folder/$prefix/bin/rz" --help > /dev/null
+"$folder/$prefix/bin/rz" compiler-args --offline --manifest "$root/examples/project_build/razum.toml" \
+    --target report --profile release | grep -qx -- '-O'
 env -i HOME="$HOME" PATH="$folder/$prefix/bin" RZ_NASM=/missing \
     "$folder/$prefix/bin/rzc" "$root/examples/hello.rz" -o "$folder/hello"
 [ "$("$folder/hello")" = "Hello from razum!" ]
-cmp "$root/rz/vendor/tomlc17/LICENSE" "$folder/$prefix/share/razum/tomlc17-LICENSE.txt"
+[ ! -e "$folder/$prefix/share/razum/tomlc17-LICENSE.txt" ]
 source "$HOME/.profile"
 [ "$(command -v rzc)" = "$folder/$prefix/bin/rzc" ]
 [ "$(command -v rz)" = "$folder/$prefix/bin/rz" ]
@@ -33,9 +35,11 @@ cp "$HOME/.profile" saved-profile
 printf 'vscode:idom.razum\n' >> "$folder/$prefix/share/razum/installed"
 printf 'old compiler\n' > "$folder/$prefix/share/razum/bin/rzc"
 printf 'old driver\n' > "$folder/$prefix/share/razum/bin/rz"
+printf 'old parser license\n' > "$folder/$prefix/share/razum/tomlc17-LICENSE.txt"
 cp "$installer" upgrade.sh
 chmod 644 upgrade.sh
 sh upgrade.sh --quiet --no-vscode --prefix "$prefix"
+[ ! -e "$folder/$prefix/share/razum/tomlc17-LICENSE.txt" ]
 cmp "$HOME/.profile" saved-profile
 grep -qxF 'vscode:idom.razum' "$folder/$prefix/share/razum/installed"
 for tool in rzc rz; do

@@ -1,0 +1,48 @@
+import read_header
+import read_value
+import validate_utf8
+
+int rz_toml_parse_memory(byte *source, int length, RzTomlNode *nodes, int capacity,
+                         char *text, int text_capacity, int *error) {
+    TomlReader reader
+    reader.input = source
+    reader.length = length
+    reader.pos = 0
+    reader.line = 1
+    reader.status = TOML_OK
+    reader.nodes = nodes
+    reader.capacity = capacity
+    reader.count = 0
+    reader.text = text
+    reader.text_capacity = text_capacity
+    reader.used = 0
+    if (!toml_validate_utf8(&reader)) {
+        error[0] = reader.line
+        error[1] = reader.pos
+        return TOML_ENCODING
+    }
+    reader.line = 1
+    reader.pos = reader.length >= 3 && source[0] == 239 && source[1] == 187 && source[2] == 191 ? 3 : 0
+    RzTomlNode *root = toml_new_node(&reader, null, null, TOML_TABLE, TOML_HEADER)
+    RzTomlNode *table = root
+    toml_skip_trivia(&reader)
+    while (reader.status == TOML_OK && reader.pos < reader.length) {
+        if (toml_peek(&reader, 0) == "[") {
+            table = toml_read_header(&reader, root)
+        } else {
+            toml_read_assignment(&reader, table, 0)
+        }
+        if (reader.status != TOML_OK) {
+            break
+        }
+        toml_skip_space(&reader)
+        toml_skip_comment(&reader)
+        if (reader.status == TOML_OK && reader.pos < reader.length && !toml_newline(&reader)) {
+            reader.status = TOML_SYNTAX
+        }
+        toml_skip_trivia(&reader)
+    }
+    error[0] = reader.line
+    error[1] = reader.pos
+    return reader.status
+}

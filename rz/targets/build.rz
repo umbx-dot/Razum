@@ -1,0 +1,133 @@
+import targets.order
+import targets.inputs
+import targets.schedule
+import targets.artifacts
+
+bool rz_prepare_targets(RzProject *project, RzList *order, RzBuildTarget *targets) {
+    if (order->count > 67108864) { rz_fail("too many build targets"); }
+    RzNameIndex outputs
+    rz_index_open(&outputs, order->count * 4, RZ_HOST == RZ_WINDOWS)
+    bool has_cmake = false
+    for (int i = 0; i < order->count; i++) {
+        RzTarget *target = (RzTarget *)order->items[i]
+        bool native_target = target->kind == RZ_CMAKE
+        int source = rz_path_kind(rz_join(project->root, target->source), true)
+        if (source != (native_target ? PATH_DIRECTORY : PATH_FILE)) {
+            string parts[] = {"target '", target->name, "': source not found: ", target->source}
+            rz_fail(rz_concat(parts))
+        }
+        RzBuildTarget *build = &targets[i]
+        build->target = target
+        build->stamp = rz_pair(".target-", target->name)
+        rz_target_outputs(project, target, &build->files)
+        for (int file = 0; file < build->files.count; file++) {
+            rz_register_output(&outputs, (string)(char *)build->files.items[file])
+        }
+        has_cmake = has_cmake || native_target
+    }
+    return has_cmake
+}
+
+bool rz_mark_dirty(RzProject *project, string output, string common, RzList *imports,
+                   RzBuildTarget *targets, int count, string *wide, bool *scanned) {
+    bool any_dirty = false
+    RzInputCache cache
+    for (int i = 0; i < count; i++) {
+        RzBuildTarget *build = &targets[i]
+        RzTarget *target = build->target
+        bool current = false
+        if ((long)common != 0 && !rz_prerequisite_dirty(project, target) && rz_outputs_exist(output, &build->files)) {
+            RzBytes previous
+            if (rz_read_file(rz_join(output, build->stamp), &previous)) {
+                if (previous.data[0] == "P" && target->needs.count == 0) {
+                    int split = (int)find_char((string)(char *)previous.data, "\n")
+                    if (split >= 0) {
+                        previous.data[split] = 0
+                        current = rz_stamp_matches((string)(char *)previous.data, "P", common, target->name) &&
+                                  rz_inputs_match(&cache, (char *)&previous.data[split + 1])
+                    }
+                } else if (previous.data[0] == "B") {
+                    if (!*scanned) {
+                        wide[0] = rz_build_fingerprint(project, common, imports)
+                        scanned[0] = true
+                    }
+                    current = rz_stamp_matches((string)(char *)previous.data, "B", *wide, target->name)
+                }
+                free(previous.data)
+            }
+        }
+        target->dirty = !current
+        any_dirty = any_dirty || target->dirty
+    }
+    return any_dirty
+}
+
+void rz_publish_build_stamps(string stage, string common, string wide, RzBuildTarget *targets, int count,
+                            RzList *published) {
+    for (int i = 0; i < count; i++) {
+        RzBuildTarget *build = &targets[i]
+        RzTarget *target = build->target
+        if (!target->dirty || target->kind == RZ_CMAKE) { continue; }
+        RzBytes receipt
+        string stamp = ""
+        if ((long)build->receipt != 0 && rz_read_file(build->receipt, &receipt) && receipt.size > 0 &&
+            receipt.data[0] == "F") {
+            string parts[] = {"P", common, " ", target->name, "\n", (string)(char *)receipt.data}
+            stamp = rz_concat(parts)
+        } else if ((long)wide != 0) {
+            string parts[] = {"B", wide, " ", target->name}
+            stamp = rz_concat(parts)
+        }
+        if (!rz_write_file(rz_join(stage, build->stamp), (byte *)stamp, (int)length(stamp))) {
+            rz_fail(rz_three("cannot stage the build stamp for '", target->name, "'"))
+        }
+        rz_add_arg(published, build->stamp)
+    }
+}
+
+void rz_build(RzProject *project, RzOptions *options, RzList *imports, RzList *order) {
+    double started = rz_milliseconds()
+    RzBuildTarget *targets = new RzBuildTarget[order->count]
+    if (targets == null) { rz_fail("out of memory"); }
+    string compiler = rz_tool("rzc", "RZC")
+    bool has_cmake = rz_prepare_targets(project, order, targets)
+    string output = rz_join(project->root, rz_join("build", rz_join(rz_platform(project->platform), options->profile)))
+    rz_make_directories(output)
+    long lock = rz_lock_file(rz_join(output, ".build-lock"))
+    if (lock == 0) {
+        rz_fail(rz_three("cannot lock ", output, "; another process may be building this profile"))
+    }
+    string common = has_cmake ? (string)(char *)null : rz_common_fingerprint(project, options, compiler, imports)
+    string wide
+    bool scanned
+    bool any_dirty = rz_mark_dirty(project, output, common, imports, targets, order->count, &wide, &scanned)
+    if (!any_dirty) {
+        print(f"Up to date ({options->profile}, {rz_duration(rz_milliseconds() - started)} ms)")
+        rz_unlock_file(lock)
+        return
+    }
+    if (!has_cmake && !scanned) {
+        wide = rz_build_fingerprint(project, common, imports)
+    }
+    string stage = rz_temporary_directory(output, "build")
+    rz_cleanup_path = stage
+    RzList published
+    for (int i = 0; i < order->count; i++) {
+        RzBuildTarget *build = &targets[i]
+        RzTarget *target = build->target
+        if (!target->dirty) { continue; }
+        for (int file = 0; file < build->files.count; file++) {
+            rz_push(&published, build->files.items[file])
+        }
+        if (!has_cmake && (long)common != 0 && target->needs.count == 0) {
+            build->receipt = rz_join(stage, rz_pair(".inputs-", target->name))
+        }
+    }
+    rz_compile_targets(project, options, stage, compiler, imports, targets, order->count)
+    rz_publish_build_stamps(stage, common, wide, targets, order->count, &published)
+    rz_publish_outputs(stage, output, &published)
+    rz_remove_tree(stage)
+    rz_cleanup_path = (string)(char *)null
+    print(f"Built {output} in {rz_duration(rz_milliseconds() - started)} ms")
+    rz_unlock_file(lock)
+}

@@ -1,0 +1,46 @@
+import packages.spec
+import base.publish
+
+void rz_load_lock(string file, RzList *pins) {
+    if (rz_path_kind(file, true) == PATH_MISSING) { return; }
+    string keys[] = {"lock_version", "package"}
+    RzDocument *parsed = rz_read_document(file, null)
+    rz_keys(parsed->root, keys)
+    RzTomlNode *version = rz_field(parsed->root, "lock_version", TOML_INT64, true)
+    if (version->number != 1) {
+        rz_fail(rz_pair(file, ": unsupported lock_version"))
+    }
+    RzTomlNode *packages = rz_field(parsed->root, "package", TOML_TABLE, true)
+    for (RzTomlNode *node = packages->first; node != null; node = node->next) {
+        rz_push(pins, (long)rz_parse_package((string)node->key, node, true))
+    }
+    rz_free_document(parsed)
+}
+
+void rz_lock_contents(RzList *packages, RzBytes *text) {
+    rz_append(text, "lock_version = 1\n[package]\n")
+    for (int i = 0; i < packages->count; i++) {
+        RzPackage *item = (RzPackage *)packages->items[i]
+        rz_append(text, "\n[package.")
+        rz_append(text, item->alias)
+        rz_append(text, "]\ngit = \"")
+        rz_append(text, item->url)
+        rz_append(text, "\"\ntag = \"")
+        rz_append(text, item->tag)
+        rz_append(text, "\"\ncommit = \"")
+        rz_append(text, item->revision)
+        rz_append(text, "\"\n")
+    }
+}
+
+void rz_save_lock(string file, RzList *packages) {
+    RzBytes next
+    RzBytes previous
+    rz_lock_contents(packages, &next)
+    bool present = rz_read_file(file, &previous)
+    if (!present || previous.size != next.size || !rz_equal_bytes(previous.data, next.data, next.size)) {
+        rz_save_file(file, next.data, next.size)
+    }
+    if (present) { free(previous.data); }
+    free(next.data)
+}

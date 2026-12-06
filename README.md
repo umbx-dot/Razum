@@ -65,11 +65,11 @@ The `net` library provides TCP and UDP sockets, name resolution, ICMP and raw IP
 | Install | `./build.sh --installer`, then `./build/razum-setup.sh` (see below), or `./build.sh --install` for the command-line tools | `.\build.ps1 -Install` (the installer below) |
 | Then | `rzc examples/hello.rz --run` | `rzc examples\hello.rz --run` |
 
-Both scripts build into `build/` or the directory in `RZ_BUILD`. On x86-64, a fresh checkout uses a checked-in, checksummed encoder object to build a seed under `.bootstrap`. The seed builds the current encoder from Razum source without NASM. Full test suites still use NASM for legacy comparisons and Git Bash on Windows. [Bootstrap details](docs/codegen.md#built-in-x86-64-backend)
+Both scripts build into `build/` or the directory in `RZ_BUILD`. On x86-64, a fresh checkout uses a checked-in, checksummed encoder object to build a seed under `.bootstrap`. The seed builds the current encoder, lexer, and project driver from Razum source without NASM. Full test suites still use NASM for legacy comparisons and Git Bash on Windows. [Bootstrap details](docs/codegen.md#built-in-x86-64-backend)
 
 `rzc` defaults to the host target. Pass `--target windows` or `--target linux` to cross-compile. [Platform support](docs/platforms.md) · [Cross-compilation](docs/codegen.md#cross-compilation)
 
-Build a multi-target project with `rz build --manifest examples/project_build/razum.toml --profile release`. The manifest chooses compiler settings and targets. Use `rz add OWNER/REPO` to install a source package and `rz update ALIAS` to upgrade it. `razum.lock` pins each package to its Git commit. [Project guide](docs/projects.md) · [Discord bot package](docs/discord.md)
+Build a multi-target project with `rz build --manifest examples/project_build/razum.toml --profile release`. The project driver is written in Razum and built with `rzc` on Windows and Linux. The manifest chooses compiler settings and targets. Use `rz add OWNER/REPO` to install a source package and `rz update ALIAS` to upgrade it. `razum.lock` pins each package to its Git commit. [Project guide](docs/projects.md) · [Discord bot package](docs/discord.md)
 
 Use `import archive;` to create ZIP, TAR, TAR.GZ and 7z archives, read RAR files and compress or decompress GZIP. [Archive library](docs/libraries.md#archive)
 
@@ -212,7 +212,7 @@ An x86-64 source build includes Rasm. It writes Windows PE and COFF and Linux EL
 
 ## Razum website
 
-`website/` is the local site for the Razum language. **Docs** includes installation, command-line and build guides, a [language reference](docs/language.md), and a searchable function index for the [bundled libraries](docs/libraries.md). **Playground** compiles and runs your programs. Choose Default, Optimize (`-O`), or Zen 3 (`-march=znver3`) per saved program. Zen 3 requires a compatible CPU on the machine running the server. **Benchmarks** charts Razum against C, C++ and Rust, and compares library timings on Windows, WSL and native Arch Linux. Expand the full report for target flags and reproduction commands. **Learn** has 32 lessons with checked exercises, step-by-step hints, saved progress, and a guide to all 18 bundled libraries.
+`website/` is the local site for the Razum language. **Docs** includes installation, command-line and build guides, a [language reference](docs/language.md), and a searchable function index for the [bundled libraries](docs/libraries.md). **Playground** compiles and runs your programs. Choose Default, Optimize (`-O`), or Zen 3 (`-march=znver3`) per saved program. Zen 3 requires a compatible CPU on the machine running the server. **Benchmarks** charts Razum against C, C++ and Rust, and compares library timings on Windows, WSL and native Arch Linux. Expand the full report for target flags and reproduction commands. **Learn** has 33 lessons with checked exercises, step-by-step hints, saved progress, and a guide to all 18 bundled libraries.
 
 ```powershell
 .\website\start.ps1
@@ -222,7 +222,9 @@ An x86-64 source build includes Rasm. It writes Windows PE and COFF and Linux EL
 ./website/start.sh
 ```
 
-These build `website/learn.rz` using `build/rzc.exe` or the installed `rzc` on Windows, and `build/rzc` or the installed `rzc` on Linux, then open `http://localhost:8765`. Pass `-Port 9000` (PowerShell) or `--port 9000` (Linux) to change the port. Pass `--rzc PATH` on Linux to select a compiler. Stop the server with Ctrl+C in the terminal that started it before launching another copy. The server listens on this computer only and checks the origin of Run and Check requests. Each program runs with a 5-second time limit, a 64 KiB output limit, and a 512 MiB memory limit. Docs loads the current reference from `docs/`, and Benchmarks reads the selected measurements from `KNOWLEDGE.md` each time the tab opens. A standalone copy needs that file beside the `docs/` directory to show the results. Use `python website/check_lessons.py 8765` to check the lessons against a running server, `bash tests/test_website.sh` to check the reference and benchmark pages, and `bash tests/test_website_server.sh` to build the server and check its endpoints.
+From a source checkout, both launchers first rebuild the `rzc` target with CMake in `build/` or `RZ_BUILD`. They use the resulting compiler for the server and for every Learn or Playground request. Pass `--rzc PATH` on Linux or `-Rzc PATH` in PowerShell to select an installed or alternate compiler. A standalone copy without the source tree uses `rzc` on PATH by default.
+
+The site opens at `http://localhost:8765`. Pass `-Port 9000` (PowerShell) or `--port 9000` (Linux) to change the port. Stop the server with Ctrl+C in the terminal that started it before launching another copy. The server listens on this computer only and checks the origin of Run and Check requests. Each program runs with a 5-second time limit, a 64 KiB output limit, and a 512 MiB memory limit. Docs loads the current reference from `docs/`, and Benchmarks reads the selected measurements from `KNOWLEDGE.md` each time the tab opens. A standalone copy needs that file beside the `docs/` directory to show the results. Use `python website/check_lessons.py 8765` to check the lessons against a running server, `bash tests/test_website.sh` to check the reference and benchmark pages, and `bash tests/test_website_server.sh` to build the server and check its endpoints.
 
 ## Editor support (VS Code)
 
@@ -234,7 +236,7 @@ Build both tools before packaging the extension. On Linux, run:
 
 ```bash
 ./build.sh --installer
-code --install-extension build/razum-0.2.6.vsix --force
+code --install-extension build/razum-0.2.7.vsix --force
 ```
 
 On Windows, run:
@@ -309,7 +311,7 @@ It builds `rzc` (into `build/`, or `$RZ_BUILD`) and runs the suites below; the p
 
 ## Licence
 
-Razum uses the [MIT License](LICENSE). The file icon, Linux GUI data, TOML parser and ACK preview assets carry their own notices. [Icon notice](installer/rz-icon-LICENSE.txt) · [Linux GUI notices](docs/linux-gui-notices.md) · [TOML parser license](rz/vendor/tomlc17/LICENSE) · [ACK preview notices](examples/gui_ack_preview/README.md)
+Razum uses the [MIT License](LICENSE). The file icon, Linux GUI data and ACK preview assets carry their own notices. [Icon notice](installer/rz-icon-LICENSE.txt) · [Linux GUI notices](docs/linux-gui-notices.md) · [ACK preview notices](examples/gui_ack_preview/README.md)
 
 ## Layout
 

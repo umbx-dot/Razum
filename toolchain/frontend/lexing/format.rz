@@ -1,0 +1,80 @@
+import lexing.storage
+import lexing.trivia
+import lexing.characters
+
+void lex_scan_token(LexCursor *cursor);
+
+void lex_scan_format_value(LexCursor *cursor, int index) {
+    lex_plain(cursor, 1)
+    int braces = 0
+    while (!lex_failed(cursor)) {
+        lex_skip_trivia(cursor)
+        if (lex_failed(cursor)) { return; }
+        if (cursor->position == cursor->length) {
+            lex_error_at_token(cursor, index, "an interpolation needs a closing '}'")
+            return
+        }
+        int next = lex_peek(cursor, 0)
+        if (next == "}" && braces == 0) {
+            lex_add(cursor, LEX_END)
+            lex_finish(cursor, index)
+            lex_plain(cursor, 1)
+            return
+        }
+        braces += next == "{" ? 1 : next == "}" ? -1 : 0
+        lex_scan_token(cursor)
+    }
+}
+
+void lex_format_literal(LexCursor *cursor, int index, int offset) {
+    int part = lex_add(cursor, LEX_FORMAT_TEXT)
+    if (part < 0) { return; }
+    cursor->items[part].line = cursor->items[index].line
+    cursor->items[part].column = cursor->items[index].column
+    cursor->items[part].value = offset
+    cursor->items[part].value_size = cursor->text_size - offset
+}
+
+void lex_scan_format(LexCursor *cursor, int index) {
+    int offset = cursor->text_size
+    int first = cursor->count
+    lex_plain(cursor, 2)
+    while (!lex_failed(cursor) && lex_peek(cursor, 0) != "\"") {
+        int next = lex_peek(cursor, 0)
+        if (cursor->position == cursor->length || next == "\n") {
+            lex_error_at_token(cursor, index, "formatted text is never closed with \"")
+            return
+        }
+        if ((next == "{" || next == "}") && lex_peek(cursor, 1) == next) {
+            lex_plain(cursor, 1)
+        } else if (next == "{") {
+            if (cursor->text_size > offset) { lex_format_literal(cursor, index, offset); }
+            if (lex_failed(cursor)) { return; }
+            int value = lex_add(cursor, LEX_FORMAT_VALUE)
+            if (value < 0) { return; }
+            lex_scan_format_value(cursor, value)
+            offset = cursor->text_size
+            continue
+        } else if (next == "}") {
+            lex_error(cursor, cursor->line, cursor->column, "write '}}' for a literal closing brace")
+            return
+        } else if (next == "\\") {
+            next = lex_escape(lex_peek(cursor, 1))
+            if (next < 0) {
+                lex_error(cursor, cursor->line, cursor->column, "unknown escape in formatted text")
+                return
+            }
+            lex_plain(cursor, 1)
+        }
+        lex_put(cursor, next)
+        lex_plain(cursor, 1)
+    }
+    if (lex_failed(cursor)) { return; }
+    if (cursor->text_size > offset || cursor->count == first) {
+        lex_format_literal(cursor, index, offset)
+        if (lex_failed(cursor)) { return; }
+    }
+    lex_plain(cursor, 1)
+    cursor->items[index].kind = LEX_FORMAT
+    lex_finish(cursor, index)
+}

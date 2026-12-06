@@ -1,0 +1,53 @@
+import lexing.storage
+import lexing.characters
+
+const string LEX_DOUBLE_OVERFLOW_DIGITS = "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792";
+
+bool lex_double_overflows(byte *source, int start, int end) {
+    int decimal = -1
+    int first = -1
+    int digits = 0
+    int exponent_position = end
+    for (int i = start; i < end; i++) {
+        int next = (int)source[i]
+        if (next == "e" || next == "E") {
+            exponent_position = i
+            break
+        }
+        if (next == ".") {
+            decimal = digits
+        } else {
+            if (first < 0 && next != "0") { first = digits; }
+            digits++
+        }
+    }
+    if (first < 0) { return false; }
+    if (decimal < 0) { decimal = digits; }
+    long exponent = 0
+    if (exponent_position < end) {
+        int i = exponent_position + 1
+        bool negative = source[i] == "-"
+        if (negative || source[i] == "+") { i++; }
+        while (i < end && exponent < 4294967296) {
+            exponent = exponent * 10 + (int)source[i] - "0"
+            i++
+        }
+        if (negative) { exponent = -exponent; }
+    }
+    long magnitude = (long)decimal - first - 1 + exponent
+    if (magnitude != 308) { return magnitude > 308; }
+    int threshold = 0
+    bool leading = true
+    for (int i = start; i < exponent_position && threshold < 309; i++) {
+        int next = (int)source[i]
+        if (next == "." || (leading && next == "0")) { continue; }
+        leading = false
+        int limit = (int)LEX_DOUBLE_OVERFLOW_DIGITS[threshold]
+        if (next != limit) { return next > limit; }
+        threshold++
+    }
+    for (int i = threshold; i < 309; i++) {
+        if (LEX_DOUBLE_OVERFLOW_DIGITS[i] != "0") { return false; }
+    }
+    return true
+}

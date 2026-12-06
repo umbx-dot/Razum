@@ -1,0 +1,74 @@
+import packages.cache
+
+bool rz_stable_version(string tag, ulong version[]) {
+    int pos = tag[0] == "v" ? 1 : 0
+    for (int i = 0; i < 3; i++) {
+        char ch = tag[pos]
+        if (ch < "0" || ch > "9" || (ch == "0" && tag[pos + 1] >= "0" && tag[pos + 1] <= "9")) {
+            return false
+        }
+        ulong number = 0
+        while (tag[pos] >= "0" && tag[pos] <= "9") {
+            ulong digit = (ulong)(tag[pos] - "0")
+            if (number > ((ulong)0xffffffffffffffff - digit) / (ulong)10) { return false; }
+            number = number * (ulong)10 + digit
+            pos++
+        }
+        version[i] = number
+        if (i == 2) { return tag[pos] == 0; }
+        if (tag[pos] != ".") { return false; }
+        pos++
+    }
+    return false
+}
+
+int rz_compare_versions(ulong left[], ulong right[]) {
+    for (int i = 0; i < 3; i++) {
+        if (left[i] != right[i]) { return left[i] > right[i] ? 1 : -1; }
+    }
+    return 0
+}
+
+string rz_latest_tag(RzProject *project, string url, string current) {
+    ulong best_version[3]
+    if ((long)current != 0 && !rz_stable_version(current, best_version)) {
+        rz_fail(rz_three("'", current, "' is not a stable version tag; specify the desired tag explicitly"))
+    }
+    string stage = rz_temporary_directory(rz_join(project->root, "build"), "tags")
+    string output = rz_join(stage, "refs")
+    RzList command
+    string arguments[] = {rz_tool("git", (string)(char *)null), "-c", "protocol.ext.allow=never",
+                          "ls-remote", "--tags", "--refs", "--", url}
+    rz_set_args(&command, arguments)
+    RzBytes refs
+    bool okay = rz_process(&command, project->root, output) == 0 && rz_read_file(output, &refs)
+    delete_file(output)
+    delete_directory(stage)
+    if (!okay) { rz_fail(rz_pair("cannot list package tags at ", url)); }
+    string best = current
+    for (int begin = 0; begin < refs.size;) {
+        int end = begin
+        int separator = -1
+        while (end < refs.size && refs.data[end] != "\n") {
+            if (separator < 0 && refs.data[end] == "\t") { separator = end; }
+            end++
+        }
+        int next = end + 1
+        if (end > begin && refs.data[end - 1] == "\r") { end--; }
+        refs.data[end] = 0
+        if (separator >= 0 && starts_with((string)(char *)&refs.data[separator], "\trefs/tags/")) {
+            string tag = (string)(char *)&refs.data[separator + 11]
+            ulong version[3]
+            if (rz_stable_version(tag, version)) {
+                int order = (long)best != 0 ? rz_compare_versions(version, best_version) : 1
+                if (order > 0 || ((long)best != (long)current && order == 0 && tag[0] == "v")) {
+                    best = tag
+                    for (int i = 0; i < 3; i++) { best_version[i] = version[i]; }
+                }
+            }
+        }
+        begin = next
+    }
+    if ((long)best == 0) { rz_fail(rz_three("no stable version tags at ", url, "; specify an exact tag")); }
+    return best
+}

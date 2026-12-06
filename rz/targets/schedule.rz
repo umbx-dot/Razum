@@ -1,0 +1,93 @@
+import targets.jobs
+import targets.cmake
+
+void rz_compile_arguments(RzProject *project, RzTarget *target, string compiler, string stage,
+                          RzList *imports, RzList *arguments) {
+    string core[] = {compiler, rz_join(project->root, target->source), "-o",
+                     rz_join(stage, rz_target_filename(target, project->platform))}
+    rz_set_args(arguments, core)
+    if (target->kind == RZ_DLL || target->kind == RZ_OBJECT || target->kind == RZ_SHARED) {
+        rz_add_arg(arguments, target->kind == RZ_DLL ? "--dll" : target->kind == RZ_OBJECT ? "--object" : "--shared")
+    }
+    rz_compiler_args(project, target, arguments)
+    for (int i = 0; i < imports->count; i++) {
+        rz_add_arg(arguments, "-I")
+        rz_push(arguments, imports->items[i])
+    }
+}
+
+int rz_build_wave(RzProject *project, RzTarget *target) {
+    int wave = 0
+    for (int i = 0; i < target->needs.count; i++) {
+        RzTarget *need = rz_find_target(project, (string)(char *)target->needs.items[i])
+        if (need->dirty && need->build_wave >= wave) { wave = need->build_wave + 1; }
+    }
+    return wave
+}
+
+bool rz_supports_batches(RzProject *project, string compiler, string stage) {
+    string help_path = rz_join(stage, ".compiler-help.batch")
+    RzList arguments
+    string command[] = {compiler, "--help"}
+    rz_set_args(&arguments, command)
+    RzBytes help
+    bool present = rz_process(&arguments, project->root, help_path) == 0 && rz_read_file(help_path, &help)
+    delete_file(help_path)
+    return present && contains((string)(char *)help.data, "Project compile batches v1 enabled.")
+}
+
+void rz_compile_targets(RzProject *project, RzOptions *options, string stage, string compiler,
+                        RzList *imports, RzBuildTarget *targets, int count) {
+    RzList *waves = new RzList[count]
+    if (waves == null) { rz_fail("out of memory"); }
+    int wave_count = 0
+    for (int i = 0; i < count; i++) {
+        RzTarget *target = targets[i].target
+        if (!target->dirty) { continue; }
+        int wave = rz_build_wave(project, target)
+        target->build_wave = wave
+        rz_push(&waves[wave], (long)&targets[i])
+        if (wave >= wave_count) { wave_count = wave + 1; }
+    }
+    int workers = options->jobs
+    if (workers == 0) {
+        int cores = cpu_count()
+        workers = cores < 1 ? 1 : cores < 8 ? cores : 8
+    }
+    string sibling = rz_sibling(rz_pair("rzc", rz_exe_suffix(RZ_HOST)))
+    bool bundled = (long)sibling != 0 && rz_same_file(compiler, sibling)
+    bool probed = false
+    bool batch = false
+    RzList jobs
+    for (int wave = 0; wave < wave_count; wave++) {
+        RzList *ready = &waves[wave]
+        for (int i = 0; i < ready->count; i++) {
+            RzBuildTarget *build = (RzBuildTarget *)ready->items[i]
+            RzTarget *target = build->target
+            if (target->kind != RZ_CMAKE) {
+                RzCompileJob *job = new RzCompileJob
+                if (job == null) { rz_fail("out of memory"); }
+                job->name = target->name
+                job->receipt = build->receipt
+                rz_compile_arguments(project, target, compiler, stage, imports, &job->arguments)
+                rz_push(&jobs, (long)job)
+            }
+        }
+        if (bundled && !probed && jobs.count > workers) {
+            batch = rz_supports_batches(project, compiler, stage)
+            probed = true
+        }
+        rz_compile_wave(&jobs, project->root, stage, workers, batch)
+        for (int i = 0; i < ready->count; i++) {
+            RzBuildTarget *build = (RzBuildTarget *)ready->items[i]
+            RzTarget *target = build->target
+            if (target->kind == RZ_CMAKE) {
+                double started = rz_milliseconds()
+                print(f"Building with CMake {target->name}")
+                flush_output()
+                rz_build_cmake(project, target, options, stage)
+                print(f"  {rz_duration(rz_milliseconds() - started)} ms")
+            }
+        }
+    }
+}

@@ -1,0 +1,48 @@
+import manifest.target
+
+void rz_visit_target(RzProject *project, RzTarget *target, RzList *order) {
+    if (target->visiting == 1) {
+        rz_fail(rz_three("target dependency cycle at '", target->name, "'"))
+    }
+    if (target->visiting == 2) { return; }
+    if (order != null && (target->platforms & project->platform) == 0) {
+        string parts[] = {"target '", target->name, "' is unavailable on ", rz_platform(project->platform)}
+        rz_fail(rz_concat(parts))
+    }
+    target->visiting = 1
+    for (int i = 0; i < target->needs.count; i++) {
+        string name = (string)(char *)target->needs.items[i]
+        RzTarget *need = rz_find_target(project, name)
+        if (need == null) {
+            string parts[] = {"target '", target->name, "' depends on missing target '", name, "'"}
+            rz_fail(rz_concat(parts))
+        }
+        rz_visit_target(project, need, order)
+    }
+    target->visiting = 2
+    if (order != null) { rz_push(order, (long)target); }
+}
+
+void rz_build_order(RzProject *project, string requested, RzList *order) {
+    for (int i = 0; i < project->targets.count; i++) {
+        RzTarget *target = (RzTarget *)project->targets.items[i]
+        rz_visit_target(project, target, null)
+    }
+    for (int i = 0; i < project->targets.count; i++) {
+        RzTarget *target = (RzTarget *)project->targets.items[i]
+        target->visiting = 0
+    }
+    if ((long)requested != 0) {
+        RzTarget *target = rz_find_target(project, requested)
+        if (target == null) { rz_fail(rz_three("unknown target '", requested, "'")); }
+        rz_visit_target(project, target, order)
+    } else {
+        for (int i = 0; i < project->targets.count; i++) {
+            RzTarget *target = (RzTarget *)project->targets.items[i]
+            if ((target->platforms & project->platform) != 0) { rz_visit_target(project, target, order); }
+        }
+    }
+    if (order->count == 0) {
+        rz_fail(rz_pair("no build targets available for ", rz_platform(project->platform)))
+    }
+}

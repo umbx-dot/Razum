@@ -27,7 +27,7 @@ Token scan_token(SourceCursor *cursor) {
     return scan_operator(cursor);
 }
 
-TokenArray tokenize(const char *text, size_t length) {
+TokenArray tokenize_reference(const char *text, size_t length) {
     SourceCursor cursor = {text, length, 0, 1, 1};
     static const char BYTE_ORDER_MARK[] = "\xEF\xBB\xBF";
     if (length >= 3 && memcmp(text, BYTE_ORDER_MARK, 3) == 0) {
@@ -52,3 +52,9 @@ TokenArray tokenize(const char *text, size_t length) {
     free(tokens.items);
     return result;
 }
+
+#ifndef RAZUM_FRONTEND_LEXER
+TokenArray tokenize(const char *text, size_t length) {
+    return tokenize_reference(text, length);
+}
+#endif

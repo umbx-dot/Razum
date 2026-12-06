@@ -1,39 +1,37 @@
-file(GLOB_RECURSE RZ_SOURCES CONFIGURE_DEPENDS
-    main.c cli/*.c manifest/*.c targets/*.c packages/*.c support/*.c)
-list(FILTER RZ_SOURCES EXCLUDE REGEX "/support/(windows|linux)/")
-file(GLOB RZ_HOST_SOURCES CONFIGURE_DEPENDS support/${RAZUM_HOST}/*.c)
-set(RZ_SHARED_SOURCE
-    arena_alloc arena_copy_text fatal_error input_list_hash list_push read_file write_file text_append text_append_bytes text_line text_append_formatted)
-list(TRANSFORM RZ_SHARED_SOURCE PREPEND "${PROJECT_SOURCE_DIR}/src/common/")
-list(TRANSFORM RZ_SHARED_SOURCE APPEND ".c")
-set(RZ_PLATFORM_SOURCE find_program list_files make_executable path_kind process_id run_process same_file)
-list(TRANSFORM RZ_PLATFORM_SOURCE PREPEND "${PROJECT_SOURCE_DIR}/src/platform/${RAZUM_HOST}/")
-list(TRANSFORM RZ_PLATFORM_SOURCE APPEND ".c")
+file(GLOB_RECURSE RZ_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.rz")
+set(RZ_VERSION_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/rz_build_version.rz")
+file(GENERATE OUTPUT "${RZ_VERSION_SOURCE}" CONTENT "const string RZ_TOOL_VERSION = \"rz ${PROJECT_VERSION}\";\n")
 
-add_library(razum-toml STATIC vendor/tomlc17/tomlc17.c)
-if(MSVC)
-    target_compile_definitions(razum-toml PRIVATE _CRT_SECURE_NO_WARNINGS)
-endif()
-add_executable(rz ${RZ_SOURCES} ${RZ_HOST_SOURCES} ${RZ_SHARED_SOURCE} ${RZ_PLATFORM_SOURCE})
-target_compile_definitions(rz PRIVATE RAZUM_TOOL_VERSION="${PROJECT_VERSION}")
-add_dependencies(rz rzc)
-target_link_libraries(rz PRIVATE razum-toml)
-target_include_directories(rz PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/src")
-set_target_properties(rz PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
-if(WIN32)
-    set(manifest "${PROJECT_SOURCE_DIR}/src/platform/windows/rzc.rc")
-    target_sources(rz PRIVATE "${manifest}")
-    set_property(SOURCE "${manifest}" APPEND PROPERTY
-                 OBJECT_DEPENDS "${PROJECT_SOURCE_DIR}/src/platform/windows/rzc.manifest")
-    if(MSVC)
-        target_link_options(rz PRIVATE /MANIFEST:NO)
+set(RZ_COMPILER rzc)
+if(CMAKE_CROSSCOMPILING AND NOT CMAKE_CROSSCOMPILING_EMULATOR)
+    if(NOT RAZUM_ENCODER_BOOTSTRAP)
+        message(FATAL_ERROR "Cross-building rz requires a host rzc in RAZUM_ENCODER_BOOTSTRAP")
     endif()
+    set(RZ_COMPILER "${RAZUM_ENCODER_BOOTSTRAP}")
 endif()
-if(MSVC)
-    target_compile_definitions(rz PRIVATE _CRT_SECURE_NO_WARNINGS)
-    target_compile_options(rz PRIVATE /W4 /WX)
-else()
-    target_compile_options(rz PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+set(RZ_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(CMAKE_CONFIGURATION_TYPES)
+    string(APPEND RZ_DIRECTORY "/$<CONFIG>")
 endif()
-install(TARGETS rz RUNTIME DESTINATION bin)
-install(FILES vendor/tomlc17/LICENSE DESTINATION share/razum RENAME tomlc17-LICENSE.txt)
+set(RZ_EXECUTABLE "${RZ_DIRECTORY}/rz${CMAKE_EXECUTABLE_SUFFIX}")
+set(RZ_IMAGE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/$<CONFIG>")
+set(RZ_IMAGE "${RZ_IMAGE_DIRECTORY}/rz${CMAKE_EXECUTABLE_SUFFIX}")
+set(RAZUM_RZ_EXECUTABLE "${RZ_EXECUTABLE}" PARENT_SCOPE)
+set(RAZUM_RZ_IMAGE "${RZ_IMAGE}" PARENT_SCOPE)
+add_custom_command(
+    OUTPUT "${RZ_IMAGE}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${RZ_IMAGE_DIRECTORY}"
+    COMMAND "${RZ_COMPILER}" "${CMAKE_CURRENT_SOURCE_DIR}/driver.rz"
+            -I "${CMAKE_CURRENT_SOURCE_DIR}" -I "${CMAKE_CURRENT_SOURCE_DIR}/system/${RAZUM_HOST}"
+            -I "${CMAKE_CURRENT_BINARY_DIR}" --target "${RAZUM_HOST}" -O -o "${RZ_IMAGE}"
+    DEPENDS rzc "${RZ_COMPILER}" "${RZ_VERSION_SOURCE}" ${RZ_SOURCES}
+    VERBATIM
+)
+add_custom_target(rz ALL
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${RZ_DIRECTORY}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${RZ_IMAGE}" "${RZ_EXECUTABLE}"
+    DEPENDS "${RZ_IMAGE}"
+    VERBATIM
+)
+install(PROGRAMS "${RZ_IMAGE}" DESTINATION bin)

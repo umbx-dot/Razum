@@ -1,0 +1,76 @@
+import lexing.number_range
+
+int lex_skip_digits(LexCursor *cursor, bool hexadecimal) {
+    int start = cursor->position
+    while (cursor->position < cursor->length) {
+        int next = (int)cursor->source[cursor->position]
+        if (!(hexadecimal ? lex_digit_value(next) >= 0 : lex_digit(next))) { break; }
+        cursor->position++
+    }
+    int count = cursor->position - start
+    cursor->column += count
+    return count
+}
+
+void lex_integer_value(LexCursor *cursor, int index, int start, bool hexadecimal) {
+    ulong base = hexadecimal ? (ulong)16 : (ulong)10
+    ulong limit = hexadecimal ? (ulong)1152921504606846975 : (ulong)1844674407370955161
+    int remainder = hexadecimal ? 15 : 5
+    ulong value = 0
+    for (int i = start; i < cursor->position; i++) {
+        int digit = hexadecimal ? lex_digit_value((int)cursor->source[i]) : (int)cursor->source[i] - "0"
+        if (value > limit || (value == limit && digit > remainder)) {
+            LexToken *token = &cursor->items[index]
+            lex_error_detail(cursor, LEX_ERROR_INT_OVERFLOW, token->line, token->column, token->start, token->size)
+            return
+        }
+        value = value * base + (ulong)digit
+    }
+    cursor->items[index].integer = value
+}
+
+void lex_scan_number(LexCursor *cursor, int index) {
+    int start = cursor->position
+    int prefix = lex_peek(cursor, 1)
+    bool hexadecimal = lex_peek(cursor, 0) == "0" && (prefix == "x" || prefix == "X")
+    bool real_number = false
+    if (hexadecimal) {
+        lex_plain(cursor, 2)
+        if (lex_skip_digits(cursor, true) == 0) {
+            lex_error_at_token(cursor, index, "a hexadecimal number needs digits after 0x")
+            return
+        }
+    } else {
+        lex_skip_digits(cursor, false)
+        if (lex_peek(cursor, 0) == ".") {
+            real_number = true
+            lex_plain(cursor, 1)
+            lex_skip_digits(cursor, false)
+        }
+        int next = lex_peek(cursor, 0)
+        if (next == "e" || next == "E") {
+            real_number = true
+            lex_plain(cursor, 1)
+            next = lex_peek(cursor, 0)
+            if (next == "+" || next == "-") { lex_plain(cursor, 1); }
+            if (lex_skip_digits(cursor, false) == 0) {
+                lex_error_at_token(cursor, index, "an exponent needs digits, as in 1e10")
+                return
+            }
+        }
+    }
+    LexToken *token = &cursor->items[index]
+    if (lex_word_part(lex_peek(cursor, 0))) {
+        lex_error_detail(cursor, LEX_ERROR_NUMBER_SUFFIX, token->line, token->column, cursor->position, 1)
+        return
+    }
+    token->kind = real_number ? LEX_DOUBLE : LEX_INT
+    lex_finish(cursor, index)
+    if (real_number) {
+        if (token->size >= 5 && lex_double_overflows(cursor->source, start, cursor->position)) {
+            lex_error_detail(cursor, LEX_ERROR_DOUBLE_OVERFLOW, token->line, token->column, token->start, token->size)
+        }
+    } else {
+        lex_integer_value(cursor, index, start + (hexadecimal ? 2 : 0), hexadecimal)
+    }
+}

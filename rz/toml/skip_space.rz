@@ -1,0 +1,11 @@
+import state
+
+void toml_skip_space(TomlReader *reader) {
+    while (reader->pos < reader->length) {
+        int next = reader->input[reader->pos]
+        if (next != " " && next != "\t") {
+            break
+        }
+        reader->pos++
+    }
+}

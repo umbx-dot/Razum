@@ -1,0 +1,68 @@
+import stdio
+import text.int_to_text
+import lexing.state
+import frontend_error_null
+
+void frontend_error_byte(int value) {
+    if (value == 0) {
+        frontend_error_null()
+        return
+    }
+    char text[2]
+    text[0] = (char)value
+    write_error((string)&text[0])
+}
+
+void frontend_error_number(int value) {
+    char text[16]
+    int_to_text(text, value)
+    write_error((string)&text[0])
+}
+
+void frontend_lex_error(string path, LexCursor *cursor) {
+    write_error(path)
+    write_error(":")
+    frontend_error_number(cursor->error_line)
+    write_error(":")
+    frontend_error_number(cursor->error_column)
+    write_error(": error: ")
+    int at = cursor->error_start
+    int next = at < cursor->length ? (int)cursor->source[at] : 0
+    if (cursor->error_kind == LEX_ERROR_INT_OVERFLOW || cursor->error_kind == LEX_ERROR_DOUBLE_OVERFLOW) {
+        for (int i = 0; i < cursor->error_size; i++) {
+            frontend_error_byte((int)cursor->source[at + i])
+        }
+        print_error(cursor->error_kind == LEX_ERROR_INT_OVERFLOW ?
+            " does not fit in 64 bits; the largest number is 18446744073709551615" :
+            " is too large for a double")
+        return
+    }
+    switch (cursor->error_kind) {
+        case LEX_ERROR_UNKNOWN_ESCAPE:
+            write_error("unknown escape \\")
+            frontend_error_byte(next)
+            print_error("; use \\n \\t \\r \\0 \\\\ \\\" or \\'")
+            break
+        case LEX_ERROR_NUMBER_SUFFIX:
+            write_error("a number cannot be followed directly by '")
+            frontend_error_byte(next)
+            print_error("'")
+            break
+        case LEX_ERROR_OPERATOR:
+            if (next < 32 || next >= 127) {
+                string digits = "0123456789ABCDEF"
+                write_error("unexpected byte 0x")
+                frontend_error_byte((int)digits[next >> 4])
+                frontend_error_byte((int)digits[next & 15])
+                print_error("")
+            } else {
+                write_error("unexpected character '")
+                frontend_error_byte(next)
+                print_error("'")
+            }
+            break
+        default:
+            print_error(cursor->error)
+            break
+    }
+}

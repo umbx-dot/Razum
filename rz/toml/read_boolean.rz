@@ -1,0 +1,14 @@
+import peek
+
+bool toml_read_boolean(TomlReader *reader, bool value) {
+    string word = value ? "true" : "false"
+    int size = value ? 4 : 5
+    for (int i = 0; i < size; i++) {
+        if (toml_peek(reader, i) != (int)word[i]) {
+            reader->status = TOML_UNSUPPORTED
+            return false
+        }
+    }
+    reader->pos += size
+    return value
+}

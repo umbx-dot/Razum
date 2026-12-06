@@ -1,0 +1,10 @@
+import state
+
+void toml_put(TomlReader *reader, int value) {
+    if (reader->used == reader->text_capacity) {
+        reader->status = TOML_CAPACITY
+        return
+    }
+    reader->text[reader->used] = (char)value
+    reader->used++
+}

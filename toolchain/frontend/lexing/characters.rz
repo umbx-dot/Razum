@@ -1,0 +1,35 @@
+bool lex_space(int value) {
+    return value == " " || value == "\t" || value == "\r" || value == "\n"
+}
+
+bool lex_digit(int value) {
+    return value >= "0" && value <= "9"
+}
+
+bool lex_word_start(int value) {
+    int lower = value | 32
+    return (lower >= "a" && lower <= "z") || value == "_"
+}
+
+bool lex_word_part(int value) {
+    return lex_word_start(value) || lex_digit(value)
+}
+
+int lex_digit_value(int value) {
+    if (lex_digit(value)) { return value - "0"; }
+    int lower = value | 32
+    return lower >= "a" && lower <= "f" ? lower - "a" + 10 : -1
+}
+
+int lex_escape(int value) {
+    switch (value) {
+        case "n": return 10
+        case "t": return 9
+        case "r": return 13
+        case "0": return 0
+        case "\\": return 92
+        case "\"": return 34
+        case "'": return 39
+        default: return -1
+    }
+}

@@ -1,0 +1,52 @@
+import peek
+import digit
+import skip_space
+import newline
+import write_utf8
+
+bool toml_read_escape(TomlReader *reader, bool multiline) {
+    int next = toml_peek(reader, 0)
+    if (multiline && (next == " " || next == "\t" || next == "\n" || next == "\r")) {
+        toml_skip_space(reader)
+        if (!toml_newline(reader)) {
+            return false
+        }
+        do {
+            toml_skip_space(reader)
+        } while (toml_newline(reader))
+        return true
+    }
+    if (next < 0) {
+        return false
+    }
+    reader->pos++
+    if (next == "x" || next == "u" || next == "U") {
+        int width = next == "x" ? 2 : next == "u" ? 4 : 8
+        uint value = 0
+        for (int i = 0; i < width; i++) {
+            int digit = toml_digit(toml_peek(reader, 0))
+            if (digit < 0) {
+                return false
+            }
+            reader->pos++
+            value = (value << 4) | (uint)digit
+        }
+        if (value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) {
+            return false
+        }
+        toml_write_utf8(reader, value)
+        return true
+    }
+    switch (next) {
+        case "\"": case "\\": break
+        case "b": next = 8; break
+        case "t": next = 9; break
+        case "n": next = 10; break
+        case "f": next = 12; break
+        case "r": next = 13; break
+        case "e": next = 27; break
+        default: return false
+    }
+    toml_put(reader, next)
+    return true
+}

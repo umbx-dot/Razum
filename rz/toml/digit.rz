@@ -1,0 +1,10 @@
+int toml_digit(int value) {
+    if (value >= "0" && value <= "9") {
+        return value - "0"
+    }
+    int lower = value | 32
+    if (lower >= "a" && lower <= "f") {
+        return lower - 87
+    }
+    return -1
+}

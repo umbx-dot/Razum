@@ -1,0 +1,112 @@
+import linux
+import base.path_names
+import base.list_push
+
+int rz_finish_process(long process) {
+    if (process == 0) { return -1; }
+    int status = 0
+    long waited = EINTR
+    while (waited == EINTR) {
+        waited = system_call(SYS_WAIT4, process, (long)&status, 0, 0)
+    }
+    if (waited < 0) { return -1; }
+    int signal_code = status & 127
+    return signal_code == 0 ? (status >> 8) & 255 : 128 + signal_code
+}
+
+long *rz_child_environment(string receipt) {
+    long *current = environment_entries()
+    int count = 0
+    while (current[count] != 0) { count++; }
+    long *entries = new long[count + 2]
+    if (entries == null) { rz_fail("out of memory"); }
+    int used = 0
+    for (int i = 0; i < count; i++) {
+        string item = (string)(char *)current[i]
+        if (!starts_with(item, "RZ_BUILD_INPUTS=")) {
+            entries[used] = current[i]
+            used++
+        }
+    }
+    if ((long)receipt != 0) {
+        entries[used] = (long)rz_pair("RZ_BUILD_INPUTS=", receipt)
+        used++
+    }
+    entries[used] = 0
+    return entries
+}
+
+bool rz_capture_stdout(string output) {
+    if ((long)output == 0) { return true; }
+    long file = system_call(SYS_OPEN, (long)output, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384, 0)
+    if (file < 0) { return false; }
+    if (file == 1) { return system_call(SYS_FCNTL, file, 2, 0, 0) == 0; }
+    long result = system_call(SYS_DUP2, file, 1, 0, 0)
+    system_call(SYS_CLOSE, file, 0, 0, 0)
+    return result >= 0
+}
+
+long rz_start_process(RzList *arguments, string directory, string output, string receipt) {
+    int report[2]
+    if (system_call(SYS_PIPE2, (long)&report[0], O_CLOEXEC, 0, 0) < 0) {
+        return 0
+    }
+    rz_push(arguments, 0)
+    arguments->count--
+    long *environment = rz_child_environment(receipt)
+    long child = system_call(SYS_FORK, 0, 0, 0, 0)
+    if (child == 0) {
+        system_call(SYS_CLOSE, report[0], 0, 0, 0)
+        if (rz_capture_stdout(output) && ((long)directory == 0 || system_call(SYS_CHDIR, (long)directory, 0, 0, 0) == 0)) {
+            system_call(SYS_EXECVE, arguments->items[0], (long)arguments->items, (long)environment, 0)
+        }
+        int error = 1
+        system_call(SYS_WRITE, report[1], (long)&error, 4, 0)
+        system_call(SYS_EXIT, 127, 0, 0, 0)
+    }
+    free(environment)
+    system_call(SYS_CLOSE, report[1], 0, 0, 0)
+    long received = -1
+    if (child > 0) {
+        int error = 0
+        received = EINTR
+        while (received == EINTR) {
+            received = system_call(SYS_READ, report[0], (long)&error, 4, 0)
+        }
+    }
+    system_call(SYS_CLOSE, report[0], 0, 0, 0)
+    if (child <= 0 || received != 0) {
+        if (child > 0) { rz_finish_process(child); }
+        return 0
+    }
+    return child
+}
+
+string rz_search_tool(string name) {
+    char search[16384]
+    if (environment_value("PATH", search) < 0) {
+        return (string)(char *)null
+    }
+    string paths = (string)&search[0]
+    int start = 0
+    for (int i = 0;; i++) {
+        if (paths[i] == ":" || paths[i] == 0) {
+            string folder = i == start ? "." : rz_range(paths, start, i - start)
+            string path = rz_join(folder, name)
+            if (system_call(21, (long)path, 1, 0, 0) == 0 && rz_path_kind(path, true) == PATH_FILE) {
+                return rz_absolute(path)
+            }
+            if (paths[i] == 0) { return (string)(char *)null; }
+            start = i + 1
+        }
+    }
+    return (string)(char *)null
+}
+
+bool rz_same_file(string left, string right) {
+    long first[18]
+    long second[18]
+    return system_call(SYS_STAT, (long)left, (long)&first[0], 0, 0) == 0 &&
+           system_call(SYS_STAT, (long)right, (long)&second[0], 0, 0) == 0 &&
+           first[0] == second[0] && first[1] == second[1]
+}

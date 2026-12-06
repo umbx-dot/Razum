@@ -1,0 +1,17 @@
+import stdio
+import rz_system
+
+string rz_cleanup_path;
+void rz_remove_tree(string path);
+
+void rz_fail(string message) {
+    flush_output()
+    write_error("rz: error: ")
+    print_error(message)
+    if ((long)rz_cleanup_path != 0) {
+        string path = rz_cleanup_path
+        rz_cleanup_path = (string)(char *)null
+        rz_remove_tree(path)
+    }
+    rz_exit(1)
+}

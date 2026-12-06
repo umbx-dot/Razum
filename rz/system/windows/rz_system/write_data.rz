@@ -1,0 +1,13 @@
+import windows
+
+bool rz_write_data(long handle, byte *data, int size) {
+    int written = 0
+    while (written < size) {
+        uint count[1]
+        if (WriteFile(handle, (char *)&data[written], (uint)(size - written), count, 0) == 0 || count[0] == 0) {
+            return false
+        }
+        written += (int)count[0]
+    }
+    return true
+}

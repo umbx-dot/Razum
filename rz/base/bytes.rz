@@ -1,0 +1,32 @@
+import model
+import base.fail
+
+void rz_append_bytes(RzBytes *bytes, byte *source, int size) {
+    if (size < 0 || bytes->size > 2147483646 - size) {
+        rz_fail("data is too large")
+    }
+    int needed = bytes->size + size + 1
+    if (needed > bytes->capacity) {
+        int capacity = bytes->capacity == 0 ? 128 : bytes->capacity
+        while (capacity < needed) {
+            capacity = capacity > 1073741823 ? needed : capacity * 2
+        }
+        byte *data = new byte[capacity]
+        if (data == null) {
+            rz_fail("out of memory")
+        }
+        for (int i = 0; i < bytes->size; i++) {
+            data[i] = bytes->data[i]
+        }
+        if (bytes->data != null) {
+            free(bytes->data)
+        }
+        bytes->data = data
+        bytes->capacity = capacity
+    }
+    for (int i = 0; i < size; i++) {
+        bytes->data[bytes->size + i] = source[i]
+    }
+    bytes->size += size
+    bytes->data[bytes->size] = 0
+}

@@ -1,0 +1,42 @@
+import stdio
+import lexing.state
+
+void lex_dump_bytes(byte *bytes, int size) {
+    string digits = "0123456789abcdef"
+    for (int i = 0; i < size; i++) {
+        int value = (int)bytes[i]
+        write_char(digits[value >> 4])
+        write_char(digits[value & 15])
+    }
+}
+
+void lex_dump_range(LexCursor *cursor, int first, int end) {
+    for (int index = first; index < end; index = cursor->items[index].next) {
+        LexToken *token = &cursor->items[index]
+        write_long(token->kind)
+        write_char("\t")
+        write_long(token->line)
+        write_char("\t")
+        write_long(token->column)
+        write_char("\t")
+        if (token->kind == LEX_FORMAT_TEXT) {
+            lex_dump_bytes(&cursor->text[token->value], token->value_size)
+        } else if (token->kind != LEX_FORMAT_VALUE) {
+            int length = 0
+            while (length < token->size && cursor->source[token->start + length] != 0) { length++; }
+            lex_dump_bytes(&cursor->source[token->start], length)
+            if (token->kind == LEX_INT || token->kind == LEX_CHAR) {
+                write_char("\t")
+                write_ulong(token->integer)
+            } else if (token->kind == LEX_STRING) {
+                write_char("\t")
+                lex_dump_bytes(&cursor->text[token->value], token->value_size)
+            }
+        }
+        print("")
+        if (token->kind == LEX_FORMAT || token->kind == LEX_FORMAT_VALUE) {
+            lex_dump_range(cursor, index + 1, token->next)
+            print(")")
+        }
+    }
+}

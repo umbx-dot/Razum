@@ -1,0 +1,75 @@
+import base.staging
+import base.file_bytes
+
+struct RzOutput {
+    string from;
+    string to;
+    string backup;
+    bool saved;
+    bool published;
+}
+
+void rz_publish_outputs(string stage, string output, RzList *files) {
+    RzOutput *entries = new RzOutput[files->count]
+    if (entries == null) { rz_fail("out of memory"); }
+    for (int i = 0; i < files->count; i++) {
+        string entry = (string)(char *)files->items[i]
+        RzOutput *file = &entries[i]
+        file->from = rz_join(stage, entry)
+        file->to = rz_join(output, entry)
+        file->backup = rz_join(stage, rz_pair(".previous-", rz_decimal(i)))
+        int target_kind = rz_path_kind(file->to, false)
+        if (rz_path_kind(file->from, false) != PATH_FILE ||
+            (target_kind != PATH_MISSING && target_kind != PATH_FILE)) {
+            rz_fail(rz_pair("cannot publish ", file->to))
+        }
+    }
+    for (int i = 0; i < files->count; i++) {
+        RzOutput *file = &entries[i]
+        bool okay = true
+        if (rz_path_kind(file->to, false) == PATH_FILE) {
+            file->saved = rz_replace(file->to, file->backup)
+            okay = file->saved
+        }
+        if (okay && rz_replace(file->from, file->to)) {
+            file->published = true
+            continue
+        }
+        bool restored = true
+        for (int j = i; j >= 0; j--) {
+            RzOutput *undo = &entries[j]
+            if (undo->saved) {
+                if (!rz_replace(undo->backup, undo->to)) { restored = false; }
+            } else if (undo->published && !delete_file(undo->to)) {
+                restored = false
+            }
+        }
+        if (!restored) {
+            rz_cleanup_path = (string)(char *)null
+            string parts[] = {"cannot publish ", file->to, "; previous files are in ", stage}
+            rz_fail(rz_concat(parts))
+        }
+        rz_fail(rz_three("cannot publish ", file->to, "; previous files were restored"))
+    }
+    for (int i = 0; i < files->count; i++) {
+        if (entries[i].saved) { delete_file(entries[i].backup); }
+    }
+}
+
+void rz_save_file(string path, byte *bytes, int size) {
+    string stage = rz_temporary_directory(rz_parent(path), "write")
+    string temp = rz_join(stage, "new")
+    if (!rz_write_file(temp, bytes, size) || !rz_replace(temp, path)) {
+        delete_file(temp)
+        delete_directory(stage)
+        rz_fail(rz_pair("cannot write ", path))
+    }
+    delete_directory(stage)
+}
+
+bool rz_equal_bytes(byte *first, byte *second, int size) {
+    for (int i = 0; i < size; i++) {
+        if (first[i] != second[i]) { return false; }
+    }
+    return true
+}

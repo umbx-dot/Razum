@@ -2,7 +2,7 @@
 
 #include <windows.h>
 
-static void delete_installed(const wchar_t *directory, const wchar_t *name) {
+void delete_installed(const wchar_t *directory, const wchar_t *name) {
     wchar_t path[PATH_SIZE];
     swprintf(path, PATH_SIZE, L"%ls\\%ls", directory, name);
     DeleteFileW(path);

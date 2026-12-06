@@ -1,0 +1,24 @@
+import rz_system
+import base.path_names
+
+string rz_manifest_path(string given) {
+    if ((long)given != 0) {
+        string path = rz_absolute(given)
+        if (rz_path_kind(path, true) != PATH_FILE) {
+            rz_fail(rz_pair("manifest not found: ", path))
+        }
+        return path
+    }
+    string folder = rz_absolute(".")
+    for (;;) {
+        string manifest = rz_join(folder, "razum.toml")
+        if (rz_path_kind(manifest, true) == PATH_FILE) {
+            return manifest
+        }
+        string parent = rz_parent(folder)
+        if (equals(folder, parent) || equals(parent, ".")) {
+            rz_fail("no razum.toml found; pass --manifest FILE")
+        }
+        folder = parent
+    }
+}

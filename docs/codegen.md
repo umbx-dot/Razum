@@ -9,7 +9,7 @@ Rasm is the compiler’s built-in x86-64 encoder for executables, objects and sh
 
 ## Built-in x86-64 backend
 
-The standard x86-64 build scripts build a local seed from the checked-in encoder object, then use that seed to rebuild the encoder from the current Razum sources. Set `RZ_SEED` to an existing encoder-enabled compiler to use it as the seed. A direct CMake build with no seed links the verified snapshot. The build scripts use the current encoder sources for the final compiler. [Snapshot provenance and refresh](../toolchain/bootstrap/README.md)
+The standard x86-64 build scripts build a local seed from the checked-in encoder object, then use that seed to rebuild the encoder, lexer, and project driver from the current Razum sources. Set `RZ_SEED` to an existing encoder-enabled compiler to use it as the seed. A direct CMake build with no seed links the verified encoder snapshot and uses the C lexer. [Snapshot provenance and refresh](../toolchain/bootstrap/README.md)
 
 Set `RZ_SEED_SHA256` to the expected SHA-256 for an explicit seed executable. The build verifies the hash before invoking the seed. Direct CMake builds can set `RAZUM_ENCODER_BOOTSTRAP_SHA256` with `RAZUM_ENCODER_BOOTSTRAP`. A configured pin persists in that build directory.
 
@@ -145,7 +145,7 @@ Use `times (2 + 1) nop` to repeat one instruction. The count is a nonnegative in
 
 `rzc --target windows` selects PE executables and DLLs or COFF objects. `rzc --target linux` selects ELF executables, objects or shared libraries. Both use the selected platform's bundled source and entry code. The built-in encoder emits supported executables and objects in either direction and supported Linux shared libraries from both hosts without external build tools. Assembly listings follow the same target selection. `--run` requires the host target. After moving a Linux executable built on Windows to Linux, set its executable bit with `chmod +x`.
 
-A compiler with `--target` support can build the encoder object for a different CMake target. Set `RAZUM_ENCODER_BOOTSTRAP` to the host `rzc`, set `RAZUM_ENCODER_BOOTSTRAP_TARGET` to the destination system, and configure CMake with that system's x86-64 C toolchain. On Windows, the legacy Linux shared-library path needs a Linux cross compiler in `RZ_CC`. [Project builds](projects.md#cross-compilation) · [Verification](../KNOWLEDGE.md#cross-target-builds)
+A compiler with `--target` support can build the encoder and project manifest reader objects for a different CMake target. Set `RAZUM_ENCODER_BOOTSTRAP` to the host `rzc`, set `RAZUM_ENCODER_BOOTSTRAP_TARGET` to the destination system, and configure CMake with that system's x86-64 C toolchain. On Windows, the legacy Linux shared-library path needs a Linux cross compiler in `RZ_CC`. [Project builds](projects.md#cross-compilation) · [Verification](../KNOWLEDGE.md#cross-target-builds)
 
 To cross-build programs that use archive support, build the `razum-archive-backend` target for the program's OS. Configure the compiler build with `-DRAZUM_FOREIGN_ARCHIVE_BACKEND=/full/path/to/razum-archive-backend` or the Windows `.exe`. To compile Linux HTTPS clients with a Windows compiler, build `razum-https-backend` on Linux with libcurl development files available and configure the Windows compiler build with `-DRAZUM_LINUX_HTTPS_BACKEND=/full/path/to/razum-https-backend`.
 

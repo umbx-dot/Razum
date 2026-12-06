@@ -1,0 +1,40 @@
+import lexing.cursor
+import lexing.characters
+
+void lex_skip_line(LexCursor *cursor) {
+    int start = cursor->position
+    while (cursor->position < cursor->length && cursor->source[cursor->position] != "\n") {
+        cursor->position++
+    }
+    cursor->column += cursor->position - start
+}
+
+void lex_skip_block(LexCursor *cursor) {
+    int line = cursor->line
+    int column = cursor->column
+    lex_plain(cursor, 2)
+    while (cursor->position < cursor->length) {
+        if (lex_peek(cursor, 0) == "*" && lex_peek(cursor, 1) == "/") {
+            lex_plain(cursor, 2)
+            return
+        }
+        lex_advance(cursor)
+    }
+    lex_error(cursor, line, column, "comment is never closed with */")
+}
+
+void lex_skip_trivia(LexCursor *cursor) {
+    while (cursor->position < cursor->length) {
+        int next = (int)cursor->source[cursor->position]
+        if (lex_space(next)) {
+            lex_advance(cursor)
+        } else if (next == "/" && lex_peek(cursor, 1) == "/") {
+            lex_skip_line(cursor)
+        } else if (next == "/" && lex_peek(cursor, 1) == "*") {
+            lex_skip_block(cursor)
+            if (lex_failed(cursor)) { return; }
+        } else {
+            return
+        }
+    }
+}

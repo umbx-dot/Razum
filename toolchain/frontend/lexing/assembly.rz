@@ -1,0 +1,54 @@
+import lexing.storage
+import lexing.trivia
+
+void lex_asm_quote(LexCursor *cursor, int quote) {
+    int line = cursor->line
+    int column = cursor->column
+    lex_plain(cursor, 1)
+    while (lex_peek(cursor, 0) != quote) {
+        if (cursor->position == cursor->length || lex_peek(cursor, 0) == "\n") {
+            lex_error(cursor, line, column, "a quoted text inside this asm block is never closed")
+            return
+        }
+        if (quote == "`" && lex_peek(cursor, 0) == "\\") {
+            lex_advance(cursor)
+            if (cursor->position < cursor->length) { lex_advance(cursor); }
+        } else {
+            lex_plain(cursor, 1)
+        }
+    }
+    lex_plain(cursor, 1)
+}
+
+void lex_scan_assembly(LexCursor *cursor, int index) {
+    while (lex_space(lex_peek(cursor, 0))) { lex_advance(cursor); }
+    if (lex_peek(cursor, 0) != "{") {
+        lex_error_at_token(cursor, index, "asm must be followed by a block: asm { instructions }")
+        return
+    }
+    lex_plain(cursor, 1)
+    cursor->items[index].kind = LEX_ASM
+    cursor->items[index].start = cursor->position
+    int depth = 1
+    while (cursor->position < cursor->length) {
+        int next = (int)cursor->source[cursor->position]
+        if (next == ";") {
+            lex_skip_line(cursor)
+        } else if (next == "'" || next == "\"" || next == "`") {
+            lex_asm_quote(cursor, next)
+            if (lex_failed(cursor)) { return; }
+        } else {
+            if (next == "{") { depth++; }
+            if (next == "}") {
+                depth--
+                if (depth == 0) {
+                    lex_finish(cursor, index)
+                    lex_plain(cursor, 1)
+                    return
+                }
+            }
+            lex_advance(cursor)
+        }
+    }
+    lex_error_at_token(cursor, index, "the asm block opened here is never closed with }")
+}

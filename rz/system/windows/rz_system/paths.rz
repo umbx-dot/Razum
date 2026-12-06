@@ -1,0 +1,52 @@
+import windows
+import text.unicode
+import base.path_names
+
+string rz_absolute(string path) {
+    ushort wide[4096]
+    ushort target[4096]
+    char result[8192]
+    uint size = to_utf16(wide, path) < 0 ? 0 : GetFullPathNameW(wide, (uint)target.length, target, 0)
+    if (size == 0 || size >= target.length || from_utf16(result, target) < 0) {
+        rz_fail(rz_pair("cannot resolve ", path))
+    }
+    string full = (string)&result[0]
+    return rz_range(full, 0, (int)length(full))
+}
+
+string rz_sibling(string name) {
+    ushort wide[4096]
+    char target[8192]
+    uint size = GetModuleFileNameW(0, wide, (uint)wide.length)
+    if (size == 0 || size >= wide.length || from_utf16(target, wide) < 0) {
+        return (string)(char *)null
+    }
+    return rz_join(rz_parent((string)&target[0]), name)
+}
+
+int rz_path_kind(string path, bool follow) {
+    ushort wide[4096]
+    uint attributes = to_utf16(wide, path) < 0 ? 0xffffffff : GetFileAttributesW(wide)
+    if (attributes == 0xffffffff) {
+        return PATH_MISSING
+    }
+    if (!follow && (attributes & 1024) != 0) {
+        return PATH_OTHER
+    }
+    return (attributes & 16) != 0 ? PATH_DIRECTORY : PATH_FILE
+}
+
+bool rz_make_directory(string path) {
+    ushort wide[4096]
+    return to_utf16(wide, path) >= 0 && CreateDirectoryW(wide, 0) != 0
+}
+
+bool rz_replace(string from, string to) {
+    ushort first[4096]
+    ushort last[4096]
+    return to_utf16(first, from) >= 0 && to_utf16(last, to) >= 0 && MoveFileExW(first, last, 1) != 0
+}
+
+bool rz_make_executable(string path) {
+    return true
+}

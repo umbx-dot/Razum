@@ -1,0 +1,62 @@
+import packages.resolve
+import packages.latest_tag
+
+void rz_save_package_edit(RzProject *project, string manifest) {
+    int start = 0
+    for (int i = 0; project->file[i] != 0; i++) {
+        if (project->file[i] == "/" || project->file[i] == "\\") { start = i + 1; }
+    }
+    string name = (string)&project->file[start]
+    if (equals(name, "razum.lock")) { rz_fail("the manifest and lockfile need different paths"); }
+    RzBytes lock
+    rz_lock_contents(&project->packages, &lock)
+    string stage = rz_temporary_directory(project->root, "package")
+    rz_cleanup_path = stage
+    string config = rz_join(stage, name)
+    string pin = rz_join(stage, "razum.lock")
+    if (!rz_write_file(config, (byte *)manifest, (int)length(manifest)) ||
+        !rz_write_file(pin, lock.data, lock.size)) {
+        rz_fail("cannot stage the project manifest and lockfile")
+    }
+    RzList files
+    rz_push(&files, (long)name)
+    rz_push(&files, (long)"razum.lock")
+    rz_publish_outputs(stage, project->root, &files)
+    rz_remove_tree(stage)
+    rz_cleanup_path = (string)(char *)null
+}
+
+string rz_insert_package(RzProject *project, string alias, string url, string tag) {
+    string source = project->manifest_text
+    RzDocument *parsed = rz_parse(source, (int)length(source), project->file)
+    RzTomlNode *dependencies = rz_lookup(parsed->root, "dependencies")
+    string updated
+    if (dependencies != null && dependencies->form == TOML_INLINE) {
+        int start = dependencies->start + 1
+        string parts[] = {rz_range(source, 0, start), " ", alias, " = { git = \"", url, "\", tag = \"", tag,
+                          "\" }", dependencies->size > 0 ? "," : "", " ", (string)&source[start]}
+        updated = rz_concat(parts)
+    } else {
+        string parts[] = {source, "\n[dependencies.", alias, "]\ngit = \"", url, "\"\ntag = \"", tag, "\"\n"}
+        updated = rz_concat(parts)
+    }
+    rz_free_document(parsed)
+    return updated
+}
+
+string rz_replace_tag(RzProject *project, string alias, string tag) {
+    string source = project->manifest_text
+    RzDocument *parsed = rz_parse(source, (int)length(source), project->file)
+    RzTomlNode *package = rz_lookup(rz_lookup(parsed->root, "dependencies"), alias)
+    RzTomlNode *value = rz_field(package, "tag", TOML_STRING, true)
+    string parts[] = {rz_range(source, 0, value->start), "\"", tag, "\"", (string)&source[value->end]}
+    string updated = rz_concat(parts)
+    rz_free_document(parsed)
+    parsed = rz_parse(updated, (int)length(updated), "cannot update package in manifest")
+    package = rz_lookup(rz_lookup(parsed->root, "dependencies"), alias)
+    if (!equals(rz_read_string_field(package, "tag", true), tag)) {
+        rz_fail(rz_three("cannot locate the manifest tag for '", alias, "'"))
+    }
+    rz_free_document(parsed)
+    return updated
+}

@@ -1,0 +1,31 @@
+import read_key
+import new_node
+import find_node
+
+RzTomlNode *toml_read_path(TomlReader *reader, RzTomlNode *table, TomlKey *key, bool header) {
+    while (toml_read_key(reader, key)) {
+        if (toml_peek(reader, 0) != ".") {
+            return table
+        }
+        reader->pos++
+        RzTomlNode *child = toml_find_node(reader, table, key)
+        if (child == null) {
+            table = toml_new_node(reader, table, key, TOML_TABLE, header ? TOML_IMPLICIT : TOML_DOTTED)
+        } else if (header && child->form == TOML_TABLE_ARRAY) {
+            table = child->last
+        } else if (child->kind == TOML_TABLE && child->form != TOML_INLINE &&
+                   (header || child->form != TOML_HEADER)) {
+            table = child
+            if (!header) {
+                table->form = TOML_DOTTED
+            }
+        } else {
+            reader->status = TOML_DUPLICATE
+            return null
+        }
+        if (table == null) {
+            return null
+        }
+    }
+    return null
+}

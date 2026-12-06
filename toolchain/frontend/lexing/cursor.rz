@@ -1,0 +1,42 @@
+import lexing.state
+
+int lex_peek(LexCursor *cursor, int offset) {
+    return offset < cursor->length - cursor->position ? (int)cursor->source[cursor->position + offset] : 0
+}
+
+void lex_plain(LexCursor *cursor, int count) {
+    cursor->position += count
+    cursor->column += count
+}
+
+void lex_advance(LexCursor *cursor) {
+    if (cursor->source[cursor->position] == "\n") {
+        cursor->line++
+        cursor->column = 1
+        cursor->position++
+    } else {
+        lex_plain(cursor, 1)
+    }
+}
+
+void lex_error(LexCursor *cursor, int line, int column, string message) {
+    cursor->error_line = line
+    cursor->error_column = column
+    cursor->error = message
+}
+
+void lex_error_at_token(LexCursor *cursor, int index, string message) {
+    lex_error(cursor, cursor->items[index].line, cursor->items[index].column, message)
+}
+
+void lex_error_detail(LexCursor *cursor, int kind, int line, int column, int start, int count) {
+    cursor->error_kind = kind
+    cursor->error_line = line
+    cursor->error_column = column
+    cursor->error_start = start
+    cursor->error_size = count
+}
+
+bool lex_failed(LexCursor *cursor) {
+    return cursor->error_line != 0
+}

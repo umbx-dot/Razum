@@ -1,0 +1,7 @@
+import linux
+
+const int RZ_HOST = 2;
+
+void rz_exit(int code) {
+    system_call(231, code, 0, 0, 0)
+}

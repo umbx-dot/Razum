@@ -1,0 +1,83 @@
+import stdio
+import cli.options
+import base.manifest_path
+import targets.compiler_args
+import packages.add
+import packages.update
+import targets.build
+import rz_build_version
+
+int main(string args[]) {
+    if (args.length == 1) {
+        rz_usage()
+        return 2
+    }
+    string command = args[1]
+    if (equals(command, "--help") || equals(command, "help")) {
+        rz_usage()
+        return 0
+    }
+    if (args.length == 2 && (equals(command, "-v") || equals(command, "-version") || equals(command, "--version"))) {
+        print(RZ_TOOL_VERSION)
+        return 0
+    }
+    RzOptions *options = rz_options(args)
+    string manifest = rz_manifest_path(options->manifest)
+    RzProject *project = rz_load_project(manifest, options->profile, options->platform)
+    bool add = equals(command, "add")
+    bool update = equals(command, "update")
+    long lock = 0
+    if (add || update || project->packages.count > 0 ||
+        rz_path_kind(rz_join(project->root, "razum.lock"), true) != PATH_MISSING) {
+        string state = rz_join(project->root, "build")
+        rz_make_directories(state)
+        lock = rz_lock_file(rz_join(state, ".package-lock"))
+        if (lock == 0) {
+            rz_fail(rz_pair("another command may be using package metadata under ", state))
+        }
+        project = rz_load_project(manifest, options->profile, options->platform)
+    }
+    if (add || update) {
+        if (add) { rz_add_package(project, options); }
+        else { rz_update_package(project, options); }
+        rz_unlock_file(lock)
+        return 0
+    }
+    if (equals(command, "compiler-args")) {
+        RzList arguments
+        if ((long)options->target != 0) {
+            RzTarget *target = rz_find_target(project, options->target)
+            if (target == null || target->kind == RZ_CMAKE || (target->platforms & project->platform) == 0) {
+                rz_fail(rz_three("unavailable Razum target '", options->target, "'"))
+            }
+            rz_compiler_args(project, target, &arguments)
+        } else {
+            rz_platform_args(project->platform, &arguments)
+        }
+        RzList imports
+        rz_packages(project, options, &imports)
+        rz_unlock_file(lock)
+        for (int i = 0; i < arguments.count; i++) {
+            print((string)(char *)arguments.items[i])
+        }
+        for (int i = 0; i < imports.count; i++) {
+            print("-I")
+            print((string)(char *)imports.items[i])
+        }
+        return 0
+    }
+    double started = rz_milliseconds()
+    bool building = equals(command, "build")
+    RzList order
+    if (building) {
+        rz_build_order(project, options->target, &order)
+    }
+    RzList imports
+    rz_packages(project, options, &imports)
+    rz_unlock_file(lock)
+    print(f"Dependencies: {rz_duration(rz_milliseconds() - started)} ms")
+    if (building) {
+        rz_build(project, options, &imports, &order)
+    }
+    return 0
+}

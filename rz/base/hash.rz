@@ -1,0 +1,26 @@
+import text.length
+
+const ulong RZ_HASH_SEED = 14695981039346656037;
+const ulong RZ_HASH_MULTIPLIER = 1099511628211;
+
+ulong rz_hash_bytes(ulong hash, byte *bytes, int size) {
+    for (int i = 0; i < size; i++) {
+        hash = (hash ^ (ulong)bytes[i]) * RZ_HASH_MULTIPLIER
+    }
+    return hash
+}
+
+ulong rz_hash_text(ulong hash, string text) {
+    return rz_hash_bytes(hash, (byte *)text, (int)length(text) + 1)
+}
+
+ulong rz_hash_name(string name, bool insensitive) {
+    if (!insensitive) { return rz_hash_text(RZ_HASH_SEED, name); }
+    ulong hash = RZ_HASH_SEED
+    for (int i = 0; name[i] != 0; i++) {
+        int next = (int)name[i]
+        if (next >= "A" && next <= "Z") { next |= 32; }
+        hash = (hash ^ (ulong)next) * RZ_HASH_MULTIPLIER
+    }
+    return hash * RZ_HASH_MULTIPLIER
+}

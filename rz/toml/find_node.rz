@@ -1,0 +1,16 @@
+import state
+
+RzTomlNode *toml_find_node(TomlReader *reader, RzTomlNode *table, TomlKey *key) {
+    char *text = &reader->text[key->offset]
+    for (RzTomlNode *node = table->first; node != null; node = node->next) {
+        int i = 0
+        while (i < key->size && node->key[i] == text[i]) {
+            i++
+        }
+        if (i == key->size && node->key[i] == 0) {
+            reader->used = key->offset
+            return node
+        }
+    }
+    return null
+}

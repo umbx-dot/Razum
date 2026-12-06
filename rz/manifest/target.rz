@@ -1,0 +1,86 @@
+import manifest.flags
+import base.name_index
+
+int rz_target_kind(string value) {
+    if (equals(value, "exe")) { return RZ_EXE; }
+    if (equals(value, "dll")) { return RZ_DLL; }
+    if (equals(value, "object")) { return RZ_OBJECT; }
+    if (equals(value, "shared")) { return RZ_SHARED; }
+    if (equals(value, "cmake")) { return RZ_CMAKE; }
+    rz_fail(rz_three("unknown target kind '", value, "'"))
+    return -1
+}
+
+int rz_parse_platform(string platform) {
+    return equals(platform, "windows") ? RZ_WINDOWS : equals(platform, "linux") ? RZ_LINUX : 0
+}
+
+int rz_target_platforms(RzTomlNode *table, int kind) {
+    RzTomlNode *array = rz_field(table, "platforms", TOML_ARRAY, false)
+    int allowed = kind == RZ_DLL ? RZ_WINDOWS : RZ_WINDOWS | RZ_LINUX
+    if (array == null) { return allowed; }
+    int mask = 0
+    for (RzTomlNode *node = array->first; node != null; node = node->next) {
+        string name = rz_string(node, "platforms")
+        int platform = rz_parse_platform(name)
+        if ((platform & allowed) == 0 || (mask & platform) != 0) {
+            rz_fail(rz_at_line(array->line, rz_three("invalid or duplicate platform '", name, "'")))
+        }
+        mask |= platform
+    }
+    if (mask == 0) {
+        rz_fail(rz_at_line(array->line, "platforms cannot be empty"))
+    }
+    return mask
+}
+
+RzTarget *rz_load_target(RzTomlNode *table, int platform) {
+    string keys[] = {"name", "kind", "source", "platforms", "subsystem", "depends_on", "import_dirs",
+                    "optimize", "keep_asm", "cpu", "cmake_target", "artifact", "preset"}
+    if (table->kind != TOML_TABLE) {
+        rz_fail(rz_at_line(table->line, "each target must be a table"))
+    }
+    rz_keys(table, keys)
+    RzTarget *target = new RzTarget
+    if (target == null) { rz_fail("out of memory"); }
+    target->name = rz_read_string_field(table, "name", true)
+    target->kind = rz_target_kind(rz_read_string_field(table, "kind", true))
+    target->source = rz_read_string_field(table, "source", true)
+    target->platforms = rz_target_platforms(table, target->kind)
+    target->flags.optimize = -1
+    target->flags.assembly = -1
+    rz_read_flags(table, &target->flags)
+    if (!rz_name(target->name) || !rz_relative(target->source)) {
+        rz_fail(rz_at_line(table->line, "invalid target name or source"))
+    }
+    rz_strings(rz_field(table, "depends_on", TOML_ARRAY, false), &target->needs, "depends_on", false)
+    RzTomlNode *imports = rz_field(table, "import_dirs", TOML_ARRAY, false)
+    rz_strings(imports, &target->imports, "import_dirs", true)
+    string subsystem = rz_read_string_field(table, "subsystem", false)
+    if ((long)subsystem != 0) {
+        target->subsystem = equals(subsystem, "gui") ? 1 : equals(subsystem, "console") ? -1 : 0
+        if (target->kind != RZ_EXE || target->subsystem == 0 || (target->platforms & RZ_WINDOWS) == 0) {
+            rz_fail(rz_three("target '", target->name, "': subsystem requires a Windows executable"))
+        }
+    }
+    target->cmake_target = rz_read_string_field(table, "cmake_target", false)
+    target->artifact = rz_read_string_field(table, "artifact", false)
+    target->preset = rz_read_string_field(table, "preset", false)
+    if (target->kind == RZ_CMAKE) {
+        if ((long)target->artifact == 0) {
+            target->artifact = rz_pair((long)target->cmake_target == 0 ? target->name : target->cmake_target, rz_exe_suffix(platform))
+        }
+        if (!rz_relative(target->artifact) || ((long)target->preset != 0 && !rz_name(target->preset)) ||
+            ((long)target->cmake_target != 0 && !rz_name(target->cmake_target)) || imports != null ||
+            target->flags.optimize >= 0 || target->flags.assembly >= 0 || target->flags.cpu != 0) {
+            rz_fail(rz_three("target '", target->name, "': invalid CMake artifact, preset, target name or Razum-only setting"))
+        }
+    } else if ((long)target->artifact != 0 || (long)target->preset != 0 || (long)target->cmake_target != 0) {
+        rz_fail(rz_three("target '", target->name, "': artifact, preset and cmake_target need kind = \"cmake\""))
+    }
+    return target
+}
+
+RzTarget *rz_find_target(RzProject *project, string name) {
+    return (RzTarget *)rz_index_get(&project->target_index, name)
+}

@@ -2,6 +2,8 @@
 
 Use `rz` when a project has named targets, compiler settings, or dependencies. From a directory inside the project, `rz` finds the nearest `razum.toml`. Pass `--manifest FILE` to pick another one. The `rzc` command remains available for compiling an individual source file.
 
+The project driver is written in Razum and built by `rzc` for Windows and Linux. It uses Git for source package downloads and CMake for the native targets that request it.
+
 ## Build a project
 
 The [project-build example](../examples/project_build/razum.toml) contains a portable executable and a Windows app that calls a DLL. From the repository root:
@@ -31,6 +33,8 @@ For a mixed project, provide a CMake preset that selects the target toolchain or
 Legacy output and targets with explicit prerequisites use a conservative project-wide input key. Projects with selected CMake targets keep the existing staged build and let CMake reuse its incremental work. The driver publishes rebuilt files and their cache records together after the build succeeds. [Large-project measurements](../KNOWLEDGE.md#large-manifest-builds)
 
 ### Manifest fields
+
+`rz` reads `razum.toml` and `razum.lock` with its built-in Razum parser. It accepts strings, booleans, signed 64-bit integers, arrays, regular and inline tables, and arrays of tables. It accepts quoted and dotted keys, multiline strings, comments, and UTF-8 files with LF or CRLF line endings and an optional BOM. Floating-point values and date/time literals are outside the project format. Use a quoted string for either when writing metadata such as `project.version`. [TOML syntax](https://toml.io/en/v1.1.0)
 
 | Table or field | Purpose |
 |---|---|
@@ -155,4 +159,4 @@ Run `python tests/project/test_mixed_static.py build/rz.exe` on Windows or `pyth
 
 Supply the entry point in the native host. Windows objects cannot use the PE imports required by libraries such as `stdio`. On Linux, libraries that rely on the standalone entry point or embedded HTTPS image need a standalone executable. Windows DLL hooks and direct `extern` DLL calls remain Windows features. Use a native host to load and call Linux shared libraries. Keep exceptions on their own side of the ABI boundary.
 
-[TOML parser notice](../rz/vendor/tomlc17/LICENSE) · [Lua license](https://www.lua.org/license.html)
+[Lua license](https://www.lua.org/license.html)

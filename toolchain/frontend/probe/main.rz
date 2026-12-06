@@ -1,0 +1,65 @@
+import text.equals
+import text.parse_int
+import stdio
+import lexing.tokenize
+import source.read_source
+import source.diagnostic
+import probe.dump_token
+
+void lex_probe_run(LexCursor *cursor) {
+    if (cursor->capacity == 0) {
+        cursor->capacity = cursor->length / 4 + 16
+        cursor->items = new LexToken[cursor->capacity]
+        if (cursor->items == null) {
+            lex_error(cursor, 1, 1, "out of memory while recording tokens")
+            return
+        }
+    }
+    lex_tokenize(cursor)
+    while (cursor->error_kind == LEX_ERROR_CAPACITY) {
+        if (cursor->capacity >= cursor->length + 1) {
+            cursor->error_kind = 0
+            lex_error(cursor, 1, 1, "too many tokens")
+            return
+        }
+        free(cursor->items)
+        cursor->capacity = cursor->capacity > (cursor->length + 1) / 2 ?
+            cursor->length + 1 : cursor->capacity * 2
+        cursor->items = new LexToken[cursor->capacity]
+        if (cursor->items == null) {
+            cursor->error_kind = 0
+            lex_error(cursor, 1, 1, "out of memory while recording tokens")
+            return
+        }
+        lex_tokenize(cursor)
+    }
+}
+
+int main(string args[]) {
+    bool repeat = args.length == 4 && equals(args[1], "--repeat")
+    int runs = repeat ? (int)parse_int(args[2]) : 1
+    if (args.length < 2 || runs < 1) { return 2; }
+    int failed = 0
+    for (int i = repeat ? 3 : 1; i < args.length; i++) {
+        LexCursor cursor
+        if (!frontend_read_source(&cursor, args[i])) {
+            print_error("cannot read source")
+            return 2
+        }
+        if (!repeat) { print("@"); }
+        for (int iteration = 0; iteration < runs; iteration++) {
+            lex_probe_run(&cursor)
+            if (lex_failed(&cursor)) { break; }
+        }
+        if (lex_failed(&cursor)) {
+            frontend_lex_error(args[i], &cursor)
+            failed = 1
+        } else if (repeat) {
+            print(cursor.count)
+        } else {
+            lex_dump_range(&cursor, 0, cursor.count)
+        }
+        frontend_close_source(&cursor)
+    }
+    return failed
+}

@@ -27,7 +27,6 @@ Copy-Item -LiteralPath $compiler -Destination (Join-Path $extension "bin/rzc.exe
 Copy-Item -LiteralPath $driver -Destination (Join-Path $extension "bin/rz.exe")
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Copy-Item -LiteralPath (Join-Path $root "LICENSE") -Destination (Join-Path $extension "LICENSE.txt")
-Copy-Item -LiteralPath (Join-Path $root "rz/vendor/tomlc17/LICENSE") -Destination (Join-Path $extension "tomlc17-LICENSE.txt")
 Copy-Item -LiteralPath (Join-Path $root "docs/linux-gui-notices.md") -Destination (Join-Path $extension "linux-gui-NOTICES.txt")
 
 $contentTypes = @'

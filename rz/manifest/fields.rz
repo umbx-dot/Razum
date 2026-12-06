@@ -1,0 +1,68 @@
+import manifest.document
+import base.path_names
+import base.list_push
+
+RzTomlNode *rz_first(RzTomlNode *node) {
+    return node == null ? null : node->first
+}
+
+RzTomlNode *rz_lookup(RzTomlNode *table, string key) {
+    if (table != null && table->kind == TOML_TABLE) {
+        for (RzTomlNode *node = table->first; node != null; node = node->next) {
+            if (equals((string)node->key, key)) {
+                return node
+            }
+        }
+    }
+    return null
+}
+
+string rz_at_line(int line, string message) {
+    return rz_three(rz_pair("line ", rz_decimal(line)), ": ", message)
+}
+
+RzTomlNode *rz_field(RzTomlNode *table, string key, int kind, bool required) {
+    RzTomlNode *node = rz_lookup(table, key)
+    if (node == null ? required : node->kind != kind) {
+        int line = node != null ? node->line : table != null ? table->line : 1
+        rz_fail(rz_at_line(line, rz_three("missing or invalid '", key, "'")))
+    }
+    return node
+}
+
+string rz_string(RzTomlNode *node, string field) {
+    if (node == null || node->kind != TOML_STRING || node->size <= 0 ||
+        node->size != length((string)node->text)) {
+        rz_fail(rz_at_line(node == null ? 1 : node->line, rz_pair(field, " must be a nonempty string")))
+    }
+    return rz_range((string)node->text, 0, node->size)
+}
+
+string rz_read_string_field(RzTomlNode *table, string key, bool required) {
+    RzTomlNode *node = rz_field(table, key, TOML_STRING, required)
+    return node == null ? (string)(char *)null : rz_string(node, key)
+}
+
+void rz_keys(RzTomlNode *table, string keys[]) {
+    for (RzTomlNode *node = rz_first(table); node != null; node = node->next) {
+        string key = (string)node->key
+        int i = 0
+        while (i < keys.length && !equals(keys[i], key)) {
+            i++
+        }
+        if (i == keys.length) {
+            rz_fail(rz_at_line(node->line, rz_three("unknown setting '", key, "'")))
+        }
+    }
+}
+
+void rz_strings(RzTomlNode *array, RzList *items, string field, bool paths) {
+    for (RzTomlNode *node = rz_first(array); node != null; node = node->next) {
+        string value = rz_string(node, field)
+        if (!(paths ? rz_relative(value) : rz_name(value))) {
+            string parts[] = {"invalid ", field, " entry '", value, "'"}
+            rz_fail(rz_at_line(node->line, rz_concat(parts)))
+        }
+        rz_push(items, (long)value)
+    }
+}

@@ -1,0 +1,60 @@
+import text.length
+import text.int_to_text
+import base.bytes
+
+void rz_append(RzBytes *bytes, string value) {
+    rz_append_bytes(bytes, (byte *)value, (int)length(value))
+}
+
+string rz_range(string value, int start, int count) {
+    if (start < 0 || count < 0 || count == 2147483647) {
+        rz_fail("text range is too large")
+    }
+    char *result = new char[count + 1]
+    if (result == null) {
+        rz_fail("out of memory")
+    }
+    for (int i = 0; i < count; i++) {
+        result[i] = value[start + i]
+    }
+    result[count] = "\0"
+    return (string)result
+}
+
+string rz_concat(string pieces[]) {
+    long size = 0
+    for (int i = 0; i < pieces.length; i++) {
+        size += length(pieces[i])
+    }
+    if (size >= 2147483647) { rz_fail("text is too large"); }
+    char *result = new char[size + 1]
+    if (result == null) {
+        rz_fail("out of memory")
+    }
+    int at = 0
+    for (int i = 0; i < pieces.length; i++) {
+        string part = pieces[i]
+        for (int j = 0; part[j] != 0; j++) {
+            result[at] = part[j]
+            at++
+        }
+    }
+    result[at] = "\0"
+    return (string)result
+}
+
+string rz_pair(string first, string last) {
+    string pieces[] = {first, last}
+    return rz_concat(pieces)
+}
+
+string rz_three(string first, string middle, string last) {
+    string pieces[] = {first, middle, last}
+    return rz_concat(pieces)
+}
+
+string rz_decimal(long value) {
+    char result[24]
+    int size = (int)int_to_text(result, value)
+    return rz_range((string)&result[0], 0, size)
+}

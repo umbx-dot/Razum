@@ -1,0 +1,37 @@
+import lexing.storage
+import lexing.characters
+import lexing.assembly
+
+string lex_keywords[] = {"import", "if", "else", "while", "for", "return", "break", "continue", "true",
+    "false", "struct", "switch", "case", "default", "do", "extern", "export", "null", "new", "sizeof",
+    "fn", "const", "enum", "void", "bool", "char", "byte", "sbyte", "short", "ushort", "int", "uint",
+    "long", "ulong", "float", "double", "string"};
+
+bool lex_word_is(byte *source, int size, string word) {
+    int i = 0
+    while (i < size && source[i] == word[i]) { i++; }
+    return i == size && word[i] == 0
+}
+
+void lex_scan_word(LexCursor *cursor, int index) {
+    int start = cursor->position
+    while (cursor->position < cursor->length && lex_word_part((int)cursor->source[cursor->position])) {
+        cursor->position++
+    }
+    int size = cursor->position - start
+    cursor->column += size
+    byte *word = &cursor->source[start]
+    if (size == 3 && word[0] == "a" && word[1] == "s" && word[2] == "m") {
+        lex_scan_assembly(cursor, index)
+        return
+    }
+    if (size >= 2 && size <= 8) {
+        for (int i = 0; i < lex_keywords.length; i++) {
+            if (lex_word_is(word, size, lex_keywords[i])) {
+                cursor->items[index].kind = LEX_KEYWORD
+                break
+            }
+        }
+    }
+    lex_finish(cursor, index)
+}

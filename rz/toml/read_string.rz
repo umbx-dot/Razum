@@ -1,0 +1,50 @@
+import read_escape
+
+const char TOML_NEWLINE = "\n";
+
+int toml_read_string(TomlReader *reader, bool allow_multiline) {
+    int begin = reader->used
+    int quote = toml_peek(reader, 0)
+    bool multiline = allow_multiline && toml_peek(reader, 1) == quote && toml_peek(reader, 2) == quote
+    reader->pos += multiline ? 3 : 1
+    if (multiline) {
+        toml_newline(reader)
+    }
+    while (reader->status == TOML_OK) {
+        int next = toml_peek(reader, 0)
+        if (next == quote) {
+            if (!multiline) {
+                reader->pos++
+                break
+            }
+            if (toml_peek(reader, 1) == quote && toml_peek(reader, 2) == quote) {
+                reader->pos += 3
+                for (int extra = 0; extra < 2 && toml_peek(reader, 0) == quote; extra++) {
+                    toml_put(reader, quote)
+                    reader->pos++
+                }
+                break
+            }
+        }
+        if (multiline && (next == "\n" || next == "\r")) {
+            toml_newline(reader)
+            toml_put(reader, TOML_NEWLINE)
+        } else if ((next < 32 && next != "\t") || next == 127) {
+            reader->status = TOML_STRING_ERROR
+        } else {
+            reader->pos++
+            if (quote == "\"" && next == "\\") {
+                if (!toml_read_escape(reader, multiline)) {
+                    reader->status = TOML_STRING_ERROR
+                }
+            } else {
+                toml_put(reader, next)
+            }
+        }
+    }
+    int size = reader->used - begin
+    if (reader->status == TOML_OK) {
+        toml_put(reader, 0)
+    }
+    return size
+}

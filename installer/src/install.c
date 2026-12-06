@@ -59,13 +59,13 @@ void install(const InstallPaths *paths, InstallOptions options) {
     create_directory(paths->cmake);
     extract(RESOURCE_RZC, paths->bin, L"rzc.exe");
     extract(RESOURCE_RZ, paths->bin, L"rz.exe");
-    extract(RESOURCE_TOML_LICENSE, paths->root, L"tomlc17-LICENSE.txt");
     extract(RESOURCE_FILE_ICON, paths->root, L"rz.ico");
     extract(RESOURCE_ICON_LICENSE, paths->root, L"rz-icon-LICENSE.txt");
     extract(RESOURCE_RAZUM_LICENSE, paths->root, L"LICENSE.txt");
     extract(RESOURCE_GUI_NOTICES, paths->root, L"linux-gui-NOTICES.txt");
     extract(RESOURCE_CMAKE_PACKAGE, paths->cmake, L"RazumConfig.cmake");
     extract(RESOURCE_VSIX, paths->root, L"razum.vsix");
+    delete_installed(paths->root, L"tomlc17-LICENSE.txt");
     copy_uninstaller(paths);
     if (options.path && !add_to_user_path(paths->bin)) {
         fail(L"Could not add\n%ls\nto your PATH.", paths->bin);

@@ -1,0 +1,6 @@
+import linux
+
+void frontend_error_null() {
+    byte zero = 0
+    system_call(SYS_WRITE, 2, (long)&zero, 1, 0)
+}

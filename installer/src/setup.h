@@ -29,6 +29,7 @@ typedef struct {
 bool choose_install_options(const InstallPaths *paths, InstallOptions *options);
 void install(const InstallPaths *paths, InstallOptions options);
 void uninstall(void);
+void delete_installed(const wchar_t *directory, const wchar_t *name);
 
 bool install_paths(InstallPaths *paths);
 bool extract_resource(int id, const wchar_t *path);

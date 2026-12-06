@@ -1,0 +1,60 @@
+import manifest.fields
+import text.contains
+import text.ends_with
+
+bool rz_tag_name(string tag) {
+    int size = (int)length(tag)
+    if (size == 0 || size > 128 || tag[0] == "-" || tag[0] == "." || tag[size - 1] == "." ||
+        contains(tag, "..") || ends_with(tag, ".lock")) {
+        return false
+    }
+    for (int i = 0; i < size; i++) {
+        char ch = tag[i]
+        if (!(ch >= "a" && ch <= "z") && !(ch >= "A" && ch <= "Z") &&
+            !(ch >= "0" && ch <= "9") && find_char("._-", ch) < 0) {
+            return false
+        }
+    }
+    return true
+}
+
+bool rz_revision(string revision) {
+    int size = (int)length(revision)
+    if (size != 40 && size != 64) { return false; }
+    for (int i = 0; i < size; i++) {
+        if (find_char("0123456789abcdef", revision[i]) < 0) { return false; }
+    }
+    return true
+}
+
+RzPackage *rz_parse_package(string name, RzTomlNode *table, bool locked) {
+    string requested[] = {"git", "tag"}
+    string pinned[] = {"git", "tag", "commit"}
+    if (!rz_name(name) || table == null || table->kind != TOML_TABLE || find_char(name, "-") >= 0 ||
+        !((name[0] >= "a" && name[0] <= "z") || name[0] == "_")) {
+        rz_fail(rz_three("package '", name, "': expected a module alias and a table"))
+    }
+    if (locked) { rz_keys(table, pinned); }
+    else { rz_keys(table, requested); }
+    RzPackage *package = new RzPackage
+    if (package == null) { rz_fail("out of memory"); }
+    package->alias = rz_range(name, 0, (int)length(name))
+    package->url = rz_read_string_field(table, "git", true)
+    package->tag = rz_read_string_field(table, "tag", true)
+    string url = package->url
+    int protocol = starts_with(url, "https://") ? 8 : starts_with(url, "file:///") ? 7 : 0
+    bool valid = protocol != 0 && length(url) > protocol && rz_tag_name(package->tag)
+    for (int i = 0; valid && url[i] != 0; i++) {
+        valid = find_char("\r\n\t\"\\", url[i]) < 0
+    }
+    if (!valid) {
+        rz_fail(rz_three("package '", name, "': use an HTTPS or absolute file URL and an exact tag"))
+    }
+    if (locked) {
+        package->revision = rz_read_string_field(table, "commit", true)
+        if (!rz_revision(package->revision)) {
+            rz_fail(rz_three("package '", name, "': invalid locked commit"))
+        }
+    }
+    return package
+}

@@ -1,0 +1,51 @@
+import peek
+import digit
+
+long toml_read_integer(TomlReader *reader) {
+    int head = toml_peek(reader, 0)
+    bool signed_value = head == "+" || head == "-"
+    if (signed_value) {
+        reader->pos++
+    }
+    int base = 10
+    bool leading_zero = toml_peek(reader, 0) == "0"
+    if (!signed_value && leading_zero) {
+        int prefix = toml_peek(reader, 1)
+        base = prefix == "x" ? 16 : prefix == "o" ? 8 : prefix == "b" ? 2 : 10
+        if (base != 10) {
+            reader->pos += 2
+        }
+    }
+    ulong limit = head == "-" ? (ulong)0x8000000000000000 : (ulong)0x7fffffffffffffff
+    ulong value = 0
+    int digits = 0
+    bool needs_digit = true
+    while (true) {
+        int next = toml_peek(reader, 0)
+        int digit = toml_digit(next)
+        if (digit >= 0 && digit < base) {
+            if ((leading_zero && base == 10 && digits != 0) || value > (limit - (ulong)digit) / (ulong)base) {
+                reader->status = TOML_INTEGER_ERROR
+                return 0
+            }
+            value = value * (ulong)base + (ulong)digit
+            needs_digit = false
+            digits++
+        } else if (next == "_" && !needs_digit) {
+            needs_digit = true
+        } else {
+            break
+        }
+        reader->pos++
+    }
+    if (needs_digit) {
+        reader->status = TOML_INTEGER_ERROR
+    } else {
+        int end = toml_peek(reader, 0)
+        if (end != -1 && end != "\t" && end != "\n" && end != "\r" && end != " " &&
+            end != "#" && end != "," && end != "]" && end != "}") {
+            reader->status = TOML_UNSUPPORTED
+        }
+    }
+    return head == "-" ? (long)((ulong)0 - value) : (long)value
+}

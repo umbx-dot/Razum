@@ -1,0 +1,21 @@
+import linux
+
+long rz_lock_file(string path) {
+    long descriptor = system_call(SYS_OPEN, (long)path, 2 | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 384, 0)
+    if (descriptor < 0) { return 0; }
+    long lock[4]
+    lock[0] = 1
+    if (system_call(SYS_FCNTL, descriptor, 6, (long)&lock[0], 0) == 0) {
+        return descriptor + 1
+    }
+    system_call(SYS_CLOSE, descriptor, 0, 0, 0)
+    return 0
+}
+
+void rz_unlock_file(long lock) {
+    if (lock != 0) { system_call(SYS_CLOSE, lock - 1, 0, 0, 0); }
+}
+
+long rz_process_id() {
+    return system_call(39, 0, 0, 0, 0)
+}

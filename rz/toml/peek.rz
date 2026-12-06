@@ -1,0 +1,8 @@
+import state
+
+int toml_peek(TomlReader *reader, int ahead) {
+    if (ahead >= reader->length - reader->pos) {
+        return -1
+    }
+    return reader->input[reader->pos + ahead]
+}

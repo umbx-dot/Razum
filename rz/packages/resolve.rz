@@ -1,0 +1,67 @@
+import packages.cache
+import packages.lock
+
+RzPackage *rz_find_package(RzList *packages, string name) {
+    for (int i = 0; i < packages->count; i++) {
+        RzPackage *package = (RzPackage *)packages->items[i]
+        if (equals(package->alias, name)) { return package; }
+    }
+    return null
+}
+
+bool rz_same_package(RzPackage *first, RzPackage *second) {
+    return equals(first->url, second->url) && equals(first->tag, second->tag)
+}
+
+void rz_package_dependencies(RzProject *project, string checkout) {
+    string file = rz_join(checkout, "razum.toml")
+    if (rz_path_kind(file, true) != PATH_FILE) { return; }
+    RzDocument *parsed = rz_read_document(file, null)
+    RzTomlNode *version = rz_field(parsed->root, "manifest_version", TOML_INT64, true)
+    if (version->number != 1) {
+        rz_fail(rz_pair(file, ": unsupported package manifest_version"))
+    }
+    RzTomlNode *dependencies = rz_field(parsed->root, "dependencies", TOML_TABLE, false)
+    for (RzTomlNode *node = rz_first(dependencies); node != null; node = node->next) {
+        RzPackage *item = rz_parse_package((string)node->key, node, false)
+        RzPackage *already = rz_find_package(&project->packages, item->alias)
+        if (already == null) {
+            rz_push(&project->packages, (long)item)
+        } else if (!rz_same_package(already, item)) {
+            rz_fail(rz_three("conflicting versions or sources for package '", item->alias, "'"))
+        }
+    }
+    rz_free_document(parsed)
+}
+
+void rz_packages(RzProject *project, RzOptions *options, RzList *paths) {
+    string lockfile = rz_join(project->root, "razum.lock")
+    RzList pins
+    rz_load_lock(lockfile, &pins)
+    for (int i = 0; i < project->packages.count; i++) {
+        if (i >= 256) { rz_fail("too many source packages"); }
+        RzPackage *package = (RzPackage *)project->packages.items[i]
+        RzPackage *pin = rz_find_package(&pins, package->alias)
+        if (pin != null && rz_same_package(pin, package)) {
+            package->revision = pin->revision
+        } else if (options->locked) {
+            rz_fail(rz_three("package '", package->alias, "' has no matching pin in razum.lock; run rz fetch"))
+        }
+        string checkout = rz_cached_package(package, options->offline)
+        if (rz_path_kind(rz_join(checkout, package->alias), true) != PATH_DIRECTORY &&
+            rz_path_kind(rz_join(checkout, rz_pair(package->alias, ".rz")), true) != PATH_FILE) {
+            string parts[] = {"package '", package->alias, "' must provide ", package->alias,
+                              ".rz or a ", package->alias, "/ directory at its root"}
+            rz_fail(rz_concat(parts))
+        }
+        rz_push(paths, (long)checkout)
+        rz_package_dependencies(project, checkout)
+    }
+    if (options->locked && pins.count != project->packages.count) {
+        rz_fail("razum.lock has unused entries; run rz fetch")
+    }
+    if (!options->locked && !equals(options->command, "add") && !equals(options->command, "update") &&
+        (project->packages.count != 0 || pins.count != 0)) {
+        rz_save_lock(lockfile, &project->packages)
+    }
+}

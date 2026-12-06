@@ -1,0 +1,38 @@
+import filesystem.file
+import filesystem.paths
+import lexing.state
+
+bool frontend_read_source(LexCursor *cursor, string path) {
+    long size = file_size(path)
+    if (size < 0 || size >= 2147483647) { return false; }
+    File file
+    if (!open(file, path, "r")) { return false; }
+    cursor->source = new byte[size + 1]
+    cursor->text = new byte[size + 1]
+    if (cursor->source == null || cursor->text == null) {
+        close(file)
+        return false
+    }
+    cursor->length = (int)size
+    int offset = 0
+    while (offset < size) {
+        int count = file_read_buffer(file, &cursor->source[offset], (int)size - offset)
+        if (count <= 0) {
+            close(file)
+            return false
+        }
+        offset += count
+    }
+    close(file)
+    return true
+}
+
+void frontend_close_source(LexCursor *cursor) {
+    if (cursor->source != null) { free(cursor->source); }
+    if (cursor->text != null) { free(cursor->text); }
+    if (cursor->items != null) { free(cursor->items); }
+    cursor->source = null
+    cursor->text = null
+    cursor->items = null
+    cursor->capacity = 0
+}

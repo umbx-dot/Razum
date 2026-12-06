@@ -28,25 +28,39 @@ done
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-build="${RZ_BUILD:-$root/build}"
-if [ -z "$rzc" ]; then
-    rzc="$build/rzc"
-    if [ ! -x "$rzc" ]; then
-        rzc="$(command -v rzc || true)"
-    fi
-fi
-if [ -z "$rzc" ] || [ ! -x "$rzc" ]; then
-    echo "rzc was not found: install razum (razum-setup.sh) or build it into build/rzc." >&2
-    exit 1
-fi
-
-rzc="$(realpath "$rzc")"
 server="$here/razum-learn"
 if pgrep -x razum-learn > /dev/null 2>&1; then
     echo "This copy of the Razum site is already running. Use its open browser tab, or stop it with Ctrl+C in the terminal that started it and run this script again." >&2
     exit 1
 fi
 
+if [ -z "$rzc" ]; then
+    if [ -f "$root/CMakeLists.txt" ]; then
+        if ! command -v cmake > /dev/null 2>&1; then
+            echo "start.sh: install the source build tools or pass --rzc PATH to use an installed compiler." >&2
+            exit 1
+        fi
+        build="${RZ_BUILD:-$root/build}"
+        configure=()
+        if [ ! -f "$build/CMakeCache.txt" ]; then
+            configure+=(-DCMAKE_BUILD_TYPE=Release)
+            if command -v ninja > /dev/null 2>&1; then
+                configure+=(-G Ninja)
+            fi
+        fi
+        cmake -S "$root" -B "$build" "${configure[@]}"
+        cmake --build "$build" --target rzc
+        rzc="$build/rzc"
+    else
+        rzc="$(command -v rzc || true)"
+    fi
+fi
+if [ -z "$rzc" ] || [ ! -x "$rzc" ]; then
+    echo "start.sh: rzc was not found. Pass --rzc PATH to select an installed compiler." >&2
+    exit 1
+fi
+
+rzc="$(realpath "$rzc")"
 "$rzc" "$here/learn.rz" -o "$server"
 
 url="http://localhost:$port"

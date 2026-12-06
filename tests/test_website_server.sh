@@ -46,9 +46,13 @@ check "docs" "200" "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "http:
 benchmarks=$(curl -s --max-time 5 "$origin/api/benchmarks")
 check "library benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Library performance$')"
 check "Arch benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Arch Linux compiler benchmarks$')"
+check "compiler frontend benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Compiler frontend performance$')"
 check "project benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Project build performance$')"
-check "check" "1" "$(curl -s --max-time 30 -X POST "http://127.0.0.1:$port/api/check" -H "Origin: $origin" -H 'Content-Type: application/json' -d '{"code":"import stdio;\nint main() { print(42); return 0; }"}' | grep -c '"check".*"exit_code": 0')"
-check "run" "1" "$(curl -s --max-time 30 -X POST "http://127.0.0.1:$port/api/run" -H "Origin: $origin" -H 'Content-Type: application/json' -d '{"code":"import stdio;\nint main() { print(42); return 0; }"}' | grep -c '"run".*"output": "42')"
+check "TOML reader benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## TOML reader performance$')"
+check "Razum project driver benchmarks" "1" "$(printf '%s' "$benchmarks" | grep -c '^## Razum project driver performance$')"
+sample='{"code":"import stdio\nlocal main() {\n    local score = 42\n    print(f\"Score: {score}\")\n}"}'
+check "check with optional semicolons" "1" "$(curl -s --max-time 30 "$origin/api/check" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$sample" | grep -c '"check".*"exit_code": 0')"
+check "run with optional semicolons" "1" "$(curl -s --max-time 30 "$origin/api/run" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$sample" | grep -c '"run".*"output": "Score: 42')"
 run_request() {
     curl -s --max-time 30 "$origin/api/run" -H "Origin: $origin" -H 'Content-Type: application/json' -d "$1"
 }

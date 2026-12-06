@@ -1,0 +1,51 @@
+import filesystem
+import base.bytes
+
+int rz_read_up_to(File file, byte *bytes, int limit) {
+    int total = 0
+    while (total < limit) {
+        int received = file_read_buffer(file, &bytes[total], limit - total)
+        if (received < 0) { return -1; }
+        if (received == 0) { break; }
+        total += received
+    }
+    return total
+}
+
+bool rz_read_file(string path, RzBytes *data) {
+    long size = file_size(path)
+    if (size < 0 || size >= 2147483647) {
+        return false
+    }
+    int capacity = (int)size + 1
+    byte *contents = new byte[capacity]
+    if (contents == null) {
+        rz_fail("out of memory")
+    }
+    File file
+    if (!open(file, path, "r")) {
+        free(contents)
+        return false
+    }
+    int actual = rz_read_up_to(file, contents, (int)size)
+    close(file)
+    if (actual != size || file.failed) {
+        free(contents)
+        return false
+    }
+    contents[actual] = 0
+    data->data = contents
+    data->size = (int)actual
+    data->capacity = capacity
+    return true
+}
+
+bool rz_write_file(string path, byte *contents, int size) {
+    File file
+    if (!open(file, path, "w")) {
+        return false
+    }
+    bool okay = rz_write_data(file.handle, contents, size)
+    close(file)
+    return okay
+}

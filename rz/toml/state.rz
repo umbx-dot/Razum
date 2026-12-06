@@ -1,0 +1,57 @@
+const int TOML_STRING = 1;
+const int TOML_INT64 = 2;
+const int TOML_BOOLEAN = 3;
+const int TOML_ARRAY = 4;
+const int TOML_TABLE = 5;
+
+const int TOML_IMPLICIT = 0;
+const int TOML_INLINE = 1;
+const int TOML_DOTTED = 2;
+const int TOML_HEADER = 3;
+const int TOML_TABLE_ARRAY = 4;
+
+const int TOML_OK = 0;
+const int TOML_CAPACITY = 1;
+const int TOML_SYNTAX = 2;
+const int TOML_DUPLICATE = 3;
+const int TOML_STRING_ERROR = 4;
+const int TOML_INTEGER_ERROR = 5;
+const int TOML_UNSUPPORTED = 6;
+const int TOML_NESTING = 7;
+const int TOML_ENCODING = 8;
+
+struct RzTomlNode {
+    RzTomlNode *first;
+    RzTomlNode *last;
+    RzTomlNode *next;
+    char *key;
+    char *text;
+    long number;
+    int kind;
+    int form;
+    int size;
+    int line;
+    int start;
+    int end;
+}
+
+struct TomlReader {
+    byte *input;
+    int length;
+    int pos;
+    int line;
+    int status;
+    RzTomlNode *nodes;
+    int capacity;
+    int count;
+    char *text;
+    int text_capacity;
+    int used;
+}
+
+struct TomlKey {
+    int offset;
+    int size;
+    int line;
+    int start;
+}

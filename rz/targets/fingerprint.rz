@@ -1,0 +1,70 @@
+import filesystem
+import base.list_paths
+import base.hash
+
+string rz_hash_hex(ulong value) {
+    string digits = "0123456789abcdef"
+    char *text = new char[17]
+    if (text == null) { rz_fail("out of memory"); }
+    for (int i = 15; i >= 0; i--) {
+        text[i] = digits[(int)(value & (ulong)15)]
+        value >>= 4
+    }
+    text[16] = "\0"
+    return (string)text
+}
+
+bool rz_hash_file(ulong *hash, string path, bool named) {
+    File file
+    if (!open(file, path, "r")) { return false; }
+    if (named) { *hash = rz_hash_text(*hash, path); }
+    byte buffer[16384]
+    int count = file_read_buffer(file, &buffer[0], (int)buffer.length)
+    while (count > 0) {
+        hash[0] = rz_hash_bytes(*hash, &buffer[0], count)
+        count = file_read_buffer(file, &buffer[0], (int)buffer.length)
+    }
+    close(file)
+    if (named) { *hash = *hash * RZ_HASH_MULTIPLIER; }
+    return count == 0
+}
+
+bool rz_hash_sources(ulong *hash, string folder, string excluded) {
+    RzList paths
+    if (!rz_list_paths(folder, excluded, (string)(char *)null, true, true, &paths)) { return false; }
+    for (int i = 0; i < paths.count; i++) {
+        if (!rz_hash_file(hash, (string)(char *)paths.items[i], true)) { return false; }
+    }
+    if (paths.items != null) { free(paths.items); }
+    return true
+}
+
+string rz_common_fingerprint(RzProject *project, RzOptions *options, string compiler, RzList *imports) {
+    ulong hash = rz_hash_text(RZ_HASH_SEED, "rz build v5")
+    hash = rz_hash_text(hash, options->profile)
+    hash = rz_hash_text(hash, rz_platform_name(project->platform))
+    hash = rz_hash_text(hash, project->file)
+    hash = rz_hash_text(hash, project->manifest_text)
+    for (int i = 0; i < project->packages.count; i++) {
+        RzPackage *package = (RzPackage *)project->packages.items[i]
+        hash = rz_hash_text(hash, package->alias)
+        hash = rz_hash_text(hash, package->revision)
+    }
+    if (!rz_hash_file(&hash, compiler, true)) { return (string)(char *)null; }
+    for (int i = 0; i < imports->count; i++) {
+        hash = rz_hash_text(hash, (string)(char *)imports->items[i])
+    }
+    return rz_hash_hex(hash)
+}
+
+string rz_build_fingerprint(RzProject *project, string common, RzList *imports) {
+    if ((long)common == 0) { return (string)(char *)null; }
+    ulong hash = rz_hash_text(RZ_HASH_SEED, common)
+    if (!rz_hash_sources(&hash, project->root, rz_join(project->root, "build"))) { return (string)(char *)null; }
+    for (int i = 0; i < imports->count; i++) {
+        if (!rz_hash_sources(&hash, (string)(char *)imports->items[i], (string)(char *)null)) {
+            return (string)(char *)null
+        }
+    }
+    return rz_hash_hex(hash)
+}

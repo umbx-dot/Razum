@@ -18,7 +18,9 @@ void learn_benchmarks(HttpRequest *request, HttpResponse *response) {
             selected = equals(line, "## Project build performance") || equals(line, "## Library performance") ||
                        equals(line, "## Arch Linux compiler benchmarks") || equals(line, "## Compiler build baseline on Arch Linux") || equals(line, "## Masked double loops") ||
                        equals(line, "## Inlining and loop invariants") || equals(line, "## Loop optimization") ||
-                       equals(line, "## Compiler optimization on Zen 3") || equals(line, "## Current compiler benchmarks");
+                       equals(line, "## Compiler optimization on Zen 3") || equals(line, "## Current compiler benchmarks") ||
+                       equals(line, "## TOML reader performance") || equals(line, "## Razum project driver performance") ||
+                       equals(line, "## Compiler frontend performance");
         } else if (equals(line, "### Quick source review")) {
             selected = false;
         }

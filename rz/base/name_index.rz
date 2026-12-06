@@ -1,0 +1,47 @@
+import model
+import base.fail
+import base.hash
+import text.equals
+import text.equals_ignore_case
+
+void rz_index_open(RzNameIndex *index, int maximum, bool insensitive) {
+    if (maximum < 0 || maximum > 268435456) {
+        rz_fail("too many named entries")
+    }
+    if (maximum == 0) { return; }
+    int capacity = 8
+    while (capacity < maximum * 2) { capacity *= 2; }
+    index->entries = new RzNameEntry[capacity]
+    if (index->entries == null) { rz_fail("out of memory"); }
+    index->capacity = capacity
+    index->insensitive = insensitive
+}
+
+RzNameEntry *rz_index_slot(RzNameIndex *index, string name, ulong key) {
+    int mask = index->capacity - 1
+    int slot = (int)(key & (ulong)mask)
+    while ((long)index->entries[slot].name != 0) {
+        RzNameEntry *entry = &index->entries[slot]
+        if (entry->hash == key && (index->insensitive ? equals_ignore_case(entry->name, name) : equals(entry->name, name))) {
+            return entry
+        }
+        slot = (slot + 1) & mask
+    }
+    return &index->entries[slot]
+}
+
+long rz_index_get(RzNameIndex *index, string name) {
+    if (index->capacity == 0) { return 0; }
+    RzNameEntry *slot = rz_index_slot(index, name, rz_hash_name(name, index->insensitive))
+    return slot->value
+}
+
+bool rz_index_add(RzNameIndex *index, string name, long value) {
+    ulong key = rz_hash_name(name, index->insensitive)
+    RzNameEntry *slot = rz_index_slot(index, name, key)
+    if ((long)slot->name != 0) { return false; }
+    slot->name = name
+    slot->hash = key
+    slot->value = value
+    return true
+}

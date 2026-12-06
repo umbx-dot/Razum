@@ -1,0 +1,25 @@
+import model
+import base.fail
+
+void rz_push(RzList *list, long value) {
+    if (list->count == list->capacity) {
+        if (list->capacity >= 536870912) {
+            rz_fail("too many entries")
+        }
+        int capacity = list->capacity == 0 ? 8 : list->capacity * 2
+        long *items = new long[capacity]
+        if (items == null) {
+            rz_fail("out of memory")
+        }
+        for (int i = 0; i < list->count; i++) {
+            items[i] = list->items[i]
+        }
+        if (list->items != null) {
+            free(list->items)
+        }
+        list->items = items
+        list->capacity = capacity
+    }
+    list->items[list->count] = value
+    list->count++
+}

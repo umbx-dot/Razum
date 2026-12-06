@@ -1,0 +1,46 @@
+import lexing.word
+import lexing.operator
+import lexing.number
+import lexing.quoted
+import lexing.format
+
+void lex_scan_token(LexCursor *cursor) {
+    int index = lex_add(cursor, LEX_NAME)
+    if (index < 0) { return; }
+    int next = (int)cursor->source[cursor->position]
+    if (next == "f" && lex_peek(cursor, 1) == "\"") {
+        lex_scan_format(cursor, index)
+    } else if (lex_word_start(next)) {
+        lex_scan_word(cursor, index)
+    } else if (lex_digit(next) || (next == "." && lex_digit(lex_peek(cursor, 1)))) {
+        lex_scan_number(cursor, index)
+    } else if (next == "\"") {
+        lex_scan_string(cursor, index)
+    } else if (next == "'") {
+        lex_scan_char(cursor, index)
+    } else {
+        lex_scan_operator(cursor, index)
+    }
+}
+
+void lex_tokenize(LexCursor *cursor) {
+    cursor->position = 0
+    cursor->line = 1
+    cursor->column = 1
+    cursor->count = 0
+    cursor->text_size = 0
+    cursor->error_line = 0
+    cursor->error_kind = 0
+    if (cursor->length >= 3 && cursor->source[0] == 0xef && cursor->source[1] == 0xbb && cursor->source[2] == 0xbf) {
+        cursor->position = 3
+    }
+    while (!lex_failed(cursor)) {
+        lex_skip_trivia(cursor)
+        if (lex_failed(cursor)) { return; }
+        if (cursor->position == cursor->length) {
+            lex_add(cursor, LEX_END)
+            return
+        }
+        lex_scan_token(cursor)
+    }
+}

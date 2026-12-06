@@ -106,6 +106,35 @@ The Arch Linux 64-target manifest fixture uses 1,024 module files and 16 common 
 | No-op rebuild | 3.84 ms | 3.87 ms |
 | One-file rebuild | 11.07 ms | 10.82 ms |
 
+## Razum project driver performance
+
+Native Arch Linux on a Ryzen 7 5700X. The baseline is the last C driver with the Razum TOML reader. Both drivers used the same compiler binary for builds. The results are medians of seven interleaved batches of nine runs.
+
+| Workload | Previous driver | Razum driver |
+|---|---:|---:|
+| 4,096-target compiler-args | 28.556 ms | 7.312 ms |
+| 64-target cold build | 17.720 ms | 16.510 ms |
+| 64-target no-op rebuild | 3.700 ms | 3.510 ms |
+| 64-target one-file rebuild | 10.750 ms | 10.660 ms |
+
+Target names and output names use pre-sized hash indexes. The original declaration order still controls scheduling whenever two targets are otherwise independent. Both drivers match the same per-target receipts and rebuild exactly one target after the edit. The driver also streams native artifact comparisons in 16 KiB chunks so large CMake outputs do not have to fit in memory.
+
+Run `python3 benchmarks/run_projects.py build/rz --manifest-args 4096 --runs 9` for manifest loading and argument resolution. Run `python3 benchmarks/run_projects.py build/rz --compiler build/rzc --large --runs 9` for the build comparison.
+
+## TOML reader performance
+
+This measurement compares the vendored parser with the first Razum reader, which was linked as a native object during the migration. The current driver shares the reader directly. It stores exact source spans, including the opening and closing delimiters of multiline strings. Package updates use those spans to replace a tag. Floating-point and date/time literals are outside the project schema. Arrays and inline tables may nest up to 128 levels. [Project format](docs/projects.md#manifest-fields)
+
+Native Arch Linux on a Ryzen 7 5700X. The timed loop reused the manifest input in memory and included parse allocation and cleanup. Each of the nine samples parsed 30,000, 5,000 or 650 documents for the 1-, 64- or 512-target workload. The table scales the median to 1,000 parses. The v0.3.2 parser was compiled with GCC `-O3` and the Razum reader with `rzc -O`. Both versions returned the expected target count for every run.
+
+| Workload per 1,000 parses | v0.3.2 | Razum reader |
+|---|---:|---:|
+| 1 target | 2.767 ms | 1.464 ms |
+| 64 targets | 67.587 ms | 38.537 ms |
+| 512 targets | 544.498 ms | 307.202 ms |
+
+The full 64-target build used the same compiled `rzc` for both drivers and took the median of seven interleaved batches of nine runs. Cold build was 26.31 to 27.29 ms, no-op was 4.03 to 3.94 ms, and one-file rebuild was 10.97 to 11.22 ms. Both drivers rebuilt exactly one target after the edit. Reproduce each batch with `python3 benchmarks/run_projects.py PATH_TO_RZ --compiler PATH_TO_RZC --large --runs 9`.
+
 ## Checked buffer performance
 
 Native Arch Linux on a Ryzen 7 5700X. These are elapsed milliseconds measured inside each program, the median of nine runs after one warm-up. Search covers 65,000 shared slice lookups on 8 KiB buffers. Copy covers 20,000 allocations, 8 KiB copies, slice lookups and releases. File reads cover 64 reads of a cached 1 MiB file into a reusable buffer, including open, close and a checked view of each result. Tests verify the output for every sample.
@@ -255,6 +284,19 @@ Measured on native Arch Linux x86-64 on November 29, 2026. Ryzen 7 5700X, Linux 
 | Sieve | 199.74 | 174.95 | 174.67 | 173.64 | 1424 |
 
 Reproduce the Zen 3 and portable comparisons with `python3 benchmarks/run.py --runs 7 --compare c --compare cpp --compare rust --cpu znver3 -- -march=znver3` and `python3 benchmarks/run.py --runs 7 --compare c --compare cpp --compare rust -- -O`.
+
+## Compiler frontend performance
+
+Measured on native Arch Linux x86-64 with a Ryzen 7 5700X. The lexer harness checks token kind, source bytes, byte positions, nested interpolation parts, integer values, decoded bytes, and exact diagnostics against the C lexer. It matched 1,350 source files and 39 generated fixtures. The lexer-only timing reads 813,488 bytes of bundled library source and scans 179,365 tokens and interpolation parts. Both scanners start with the source in memory. Run `bash tests/test_lexer.sh --benchmark` after `./build.sh`.
+
+| Workload | C lexer | Razum lexer |
+|---|---:|---:|
+| Tokenize bundled libraries | 39.289 ms | 14.445 ms |
+| Check Hello World | 2.877 ms | 2.426 ms |
+| Check Learn server | 47.357 ms | 36.327 ms |
+| Check Rasm | 14.757 ms | 10.777 ms |
+
+The three `--check` rows include process startup, imports and semantic checks. They use medians of 21 interleaved runs and compare the stage-0 compiler with the seeded compiler. Peak RSS changed from 8,472 to 8,472 KiB for Hello World, 19,600 to 15,512 KiB for Learn, and 8,816 to 8,480 KiB for Rasm. The Razum scanner validates floating-point spelling and range. The production bridge uses the same `strtod` conversion as the C lexer to round those values.
 
 ## Compiler build baseline on Arch Linux
 

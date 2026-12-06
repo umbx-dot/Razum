@@ -1,0 +1,17 @@
+import windows
+import text.unicode
+
+long rz_lock_file(string path) {
+    ushort wide[4096]
+    if (to_utf16(wide, path) < 0) { return 0; }
+    long file = CreateFileW(wide, GENERIC_WRITE, 0, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0)
+    return file == INVALID_HANDLE_VALUE ? 0 : file
+}
+
+void rz_unlock_file(long lock) {
+    if (lock != 0) { CloseHandle(lock); }
+}
+
+long rz_process_id() {
+    return (long)GetCurrentProcessId()
+}

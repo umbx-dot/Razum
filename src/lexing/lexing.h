@@ -6,6 +6,7 @@
 void enable_module_token_cache(void);
 TokenArray tokenize_module(const char *text, size_t length);
 TokenArray tokenize(const char *text, size_t length);
+TokenArray tokenize_reference(const char *text, size_t length);
 
 void skip_trivia(SourceCursor *cursor);
 Token scan_token(SourceCursor *cursor);

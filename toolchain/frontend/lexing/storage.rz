@@ -1,0 +1,31 @@
+import lexing.cursor
+
+int lex_add(LexCursor *cursor, int kind) {
+    if (cursor->count == cursor->capacity) {
+        lex_error_detail(cursor, LEX_ERROR_CAPACITY, cursor->line, cursor->column, 0, 0)
+        return -1
+    }
+    int index = cursor->count
+    cursor->count++
+    LexToken *token = &cursor->items[index]
+    token->start = cursor->position
+    token->size = 0
+    token->line = cursor->line
+    token->column = cursor->column
+    token->kind = kind
+    token->next = cursor->count
+    token->integer = 0
+    token->value = 0
+    token->value_size = 0
+    return index
+}
+
+void lex_finish(LexCursor *cursor, int index) {
+    cursor->items[index].size = cursor->position - cursor->items[index].start
+    cursor->items[index].next = cursor->count
+}
+
+void lex_put(LexCursor *cursor, int value) {
+    cursor->text[cursor->text_size] = (byte)value
+    cursor->text_size++
+}

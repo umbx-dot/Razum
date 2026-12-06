@@ -1,0 +1,94 @@
+import packages.spec
+import base.run_tools
+import base.staging
+
+string rz_cache_root() {
+    string root = rz_env("RZ_CACHE")
+    if ((long)root != 0 && root[0] != 0) { return root; }
+    if (RZ_HOST == RZ_WINDOWS) {
+        root = rz_env("LOCALAPPDATA")
+        return (long)root == 0 ? (string)(char *)null : rz_join(root, "razum/cache/packages")
+    }
+    root = rz_env("XDG_CACHE_HOME")
+    if ((long)root != 0 && root[0] != 0) { return rz_join(root, "razum/packages"); }
+    root = rz_env("HOME")
+    return (long)root == 0 ? (string)(char *)null : rz_join(root, ".cache/razum/packages")
+}
+
+string rz_head_revision(string checkout) {
+    RzBytes bytes
+    if (!rz_read_file(rz_join(checkout, ".git/HEAD"), &bytes)) {
+        return (string)(char *)null
+    }
+    while (bytes.size > 0 && (bytes.data[bytes.size - 1] == "\r" || bytes.data[bytes.size - 1] == "\n")) {
+        bytes.size--
+        bytes.data[bytes.size] = 0
+    }
+    string head = (string)(char *)bytes.data
+    if (!rz_revision(head) || length(head) != bytes.size) {
+        free(bytes.data)
+        return (string)(char *)null
+    }
+    return head
+}
+
+void rz_git(string checkout, string arguments[]) {
+    RzList command
+    string prefix[] = {rz_tool("git", (string)(char *)null), "-c", "core.hooksPath=.git/razum-no-hooks",
+                       "-c", "protocol.ext.allow=never"}
+    rz_set_args(&command, prefix)
+    rz_set_args(&command, arguments)
+    rz_run(&command, checkout)
+    free(command.items)
+}
+
+string rz_cached_package(RzPackage *package, bool offline) {
+    string root = rz_cache_root()
+    if ((long)root == 0) {
+        rz_fail("cannot locate the package cache; set RZ_CACHE")
+    }
+    if (rz_path_kind(root, true) == PATH_DIRECTORY) {
+        root = rz_absolute(root)
+    }
+    if ((long)package->revision != 0) {
+        string path = rz_join(root, package->revision)
+        if (rz_path_kind(path, false) == PATH_DIRECTORY) {
+            string head = rz_head_revision(path)
+            if ((long)head == 0 || !equals(head, package->revision)) {
+                string parts[] = {"package '", package->alias, "': checkout does not match locked commit in ", path}
+                rz_fail(rz_concat(parts))
+            }
+            return path
+        }
+    }
+    if (offline) {
+        rz_fail(rz_three("package '", package->alias, "' is missing from cache; run rz fetch"))
+    }
+    rz_make_directories(root)
+    root = rz_absolute(root)
+    string checkout = rz_temporary_directory(root, "fetch")
+    rz_cleanup_path = checkout
+    string initialize[] = {"init", "-q", "--template="}
+    rz_git(checkout, initialize)
+    string reference = (long)package->revision != 0 ? package->revision : rz_pair("refs/tags/", package->tag)
+    string fetch[] = {"fetch", "-q", "--no-tags", "--depth=1", "--", package->url, reference}
+    rz_git(checkout, fetch)
+    string detach[] = {"checkout", "-q", "--detach", "FETCH_HEAD"}
+    rz_git(checkout, detach)
+    string head = rz_head_revision(checkout)
+    if ((long)head == 0 || ((long)package->revision != 0 && !equals(head, package->revision)) ||
+        !rz_no_links(checkout, true)) {
+        rz_fail(rz_three("package '", package->alias, "': checkout has unexpected contents or commit"))
+    }
+    package->revision = head
+    string path = rz_join(root, head)
+    if (!rz_replace(checkout, path)) {
+        string existing = rz_head_revision(path)
+        if ((long)existing == 0 || !equals(existing, head)) {
+            rz_fail(rz_pair("cannot publish package cache directory ", path))
+        }
+        rz_remove_tree(checkout)
+    }
+    rz_cleanup_path = (string)(char *)null
+    return path
+}

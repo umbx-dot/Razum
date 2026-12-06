@@ -1,0 +1,81 @@
+import stdio
+import manifest.target
+import rz_system
+
+void rz_usage() {
+    print("rz -v | -version | --version")
+    print("rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--jobs N] [--offline|--locked]")
+    print("rz fetch [--manifest FILE] [--offline|--locked]")
+    print("rz add OWNER/REPO[@TAG] [--manifest FILE]")
+    print("rz update ALIAS[@TAG] [--manifest FILE]")
+    print("rz compiler-args [--target NAME] [--platform windows|linux] [--profile NAME] [--manifest FILE] [--offline|--locked]")
+}
+
+int rz_jobs(string value) {
+    int pos = 0
+    while (value[pos] == " " || value[pos] == "\t" || value[pos] == "\n" || value[pos] == "\r") { pos++; }
+    if (value[pos] == "+") { pos++; }
+    int count = 0
+    while (value[pos] >= "0" && value[pos] <= "9" && count <= 64) {
+        count = count * 10 + value[pos] - "0"
+        pos++
+    }
+    if (value[pos] != 0 || count == 0 || count > 64) {
+        rz_fail("--jobs needs an integer from 1 to 64")
+    }
+    return count
+}
+
+RzOptions *rz_options(string args[]) {
+    RzOptions *result = new RzOptions
+    if (result == null) { rz_fail("out of memory"); }
+    result->platform = RZ_HOST
+    result->profile = "dev"
+    result->command = args[1]
+    bool platform_selected = false
+    bool add = equals(result->command, "add")
+    bool edit = add || equals(result->command, "update")
+    bool build = equals(result->command, "build")
+    bool flags = equals(result->command, "compiler-args")
+    if (!edit && !build && !flags && !equals(result->command, "fetch")) {
+        rz_fail(rz_three("unknown command '", result->command, "'; run rz --help"))
+    }
+    for (int i = 2; i < args.length; i++) {
+        string arg = args[i]
+        if (equals(arg, "--offline") && !edit) {
+            result->offline = true
+            result->locked = true
+        } else if (equals(arg, "--locked") && !edit) {
+            result->locked = true
+        } else if (equals(arg, "--manifest") && i + 1 < args.length) {
+            i++
+            result->manifest = args[i]
+        } else if (build && equals(arg, "--jobs") && i + 1 < args.length) {
+            i++
+            result->jobs = rz_jobs(args[i])
+        } else if ((build || flags) && equals(arg, "--profile") && i + 1 < args.length) {
+            i++
+            result->profile = args[i]
+        } else if ((build || flags) && equals(arg, "--target") && i + 1 < args.length) {
+            i++
+            result->target = args[i]
+        } else if ((build || flags) && equals(arg, "--platform") && i + 1 < args.length) {
+            if (platform_selected) { rz_fail("--platform may be specified once"); }
+            i++
+            result->platform = rz_parse_platform(args[i])
+            if (result->platform == 0) { rz_fail(rz_three("--platform needs windows or linux, got '", args[i], "'")); }
+            platform_selected = true
+        } else if (edit && (long)result->package_name == 0 && arg[0] != "-") {
+            result->package_name = arg
+        } else {
+            rz_fail(rz_three("unexpected argument '", arg, "'; run rz --help"))
+        }
+    }
+    if (!rz_name(result->profile) || ((long)result->target != 0 && !rz_name(result->target))) {
+        rz_fail("invalid profile or target name")
+    }
+    if (edit && (long)result->package_name == 0) {
+        rz_fail(add ? "specify OWNER/REPO[@TAG]" : "specify ALIAS[@TAG]")
+    }
+    return result
+}

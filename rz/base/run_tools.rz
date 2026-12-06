@@ -1,0 +1,55 @@
+import process
+import time
+import base.path_names
+import rz_system
+
+string rz_env(string name) {
+    char value[8192]
+    if (!process_getenv(name, value)) { return (string)(char *)null; }
+    return rz_range((string)&value[0], 0, (int)length((string)&value[0]))
+}
+
+string rz_tool(string name, string override) {
+    string configured = (long)override == 0 ? (string)(char *)null : rz_env(override)
+    if ((long)configured != 0 && configured[0] != 0) {
+        string path = rz_absolute(configured)
+        if (rz_path_kind(path, true) != PATH_FILE) {
+            rz_fail(rz_three(override, " does not point to a file: ", path))
+        }
+        return path
+    }
+    if (equals(name, "rzc")) {
+        string path = rz_sibling(rz_pair("rzc", rz_exe_suffix(RZ_HOST)))
+        if ((long)path != 0 && rz_path_kind(path, true) == PATH_FILE) { return path; }
+    }
+    string path = rz_search_tool(name)
+    if ((long)path == 0) { rz_fail(rz_pair(name, " was not found on PATH")); }
+    return path
+}
+
+void rz_set_args(RzList *list, string arguments[]) {
+    for (int i = 0; i < arguments.length; i++) {
+        rz_push(list, (long)arguments[i])
+    }
+}
+
+int rz_process(RzList *arguments, string directory, string output) {
+    flush_output()
+    return rz_finish_process(rz_start_process(arguments, directory, output, (string)(char *)null))
+}
+
+void rz_run(RzList *arguments, string directory) {
+    int result = rz_process(arguments, directory, (string)(char *)null)
+    if (result != 0) {
+        rz_fail(rz_three((string)(char *)arguments->items[0], " exited with status ", rz_decimal(result)))
+    }
+}
+
+double rz_milliseconds() {
+    return (double)time_monotonic_ns() / 1000000.0
+}
+
+string rz_duration(double elapsed) {
+    long tenths = (long)(elapsed * 10.0 + 0.5)
+    return rz_three(rz_decimal(tenths / 10), ".", rz_decimal(tenths % 10))
+}

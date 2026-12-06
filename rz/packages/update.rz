@@ -1,0 +1,24 @@
+import packages.edit
+
+void rz_update_package(RzProject *project, RzOptions *options) {
+    string name = options->package_name
+    int at = (int)find_char(name, "@")
+    string alias = at < 0 ? name : rz_range(name, 0, at)
+    RzPackage *package = rz_find_package(&project->packages, alias)
+    if (package == null) { rz_fail(rz_three("'", alias, "' is not a direct dependency in razum.toml")); }
+    string prior = package->tag
+    string tag = at < 0 ? rz_latest_tag(project, package->url, prior) : (string)&name[at + 1]
+    if (!rz_tag_name(tag)) { rz_fail("invalid exact package tag"); }
+    bool changed = !equals(prior, tag)
+    string updated = changed ? rz_replace_tag(project, alias, tag) : (string)(char *)null
+    package->tag = tag
+    RzList paths
+    rz_packages(project, options, &paths)
+    if (changed) {
+        rz_save_package_edit(project, updated)
+        print(f"Updated {alias} {prior} -> {tag} at {package->revision}")
+    } else {
+        rz_save_lock(rz_join(project->root, "razum.lock"), &project->packages)
+        print(f"{alias} is pinned to {tag} at {package->revision}")
+    }
+}

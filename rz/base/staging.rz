@@ -1,0 +1,65 @@
+import filesystem
+import base.path_names
+import base.list_push
+import rz_system
+
+int rz_stage_serial;
+
+void rz_make_directories(string path) {
+    int kind = rz_path_kind(path, true)
+    if (kind == PATH_DIRECTORY) { return; }
+    if (kind != PATH_MISSING) {
+        rz_fail(rz_pair("expected a directory at ", path))
+    }
+    string parent = rz_parent(path)
+    if (equals(parent, path)) {
+        rz_fail(rz_pair("cannot create directory ", path))
+    }
+    rz_make_directories(parent)
+    if (!rz_make_directory(path) && rz_path_kind(path, true) != PATH_DIRECTORY) {
+        rz_fail(rz_pair("cannot create directory ", path))
+    }
+}
+
+string rz_temporary_directory(string parent, string prefix) {
+    string process = rz_decimal(rz_process_id())
+    for (int attempt = 0; attempt < 50; attempt++) {
+        string parts[] = {parent, "/.", prefix, "-", process, "-", rz_decimal(rz_stage_serial)}
+        rz_stage_serial++
+        string path = rz_concat(parts)
+        if (rz_path_kind(path, false) == PATH_MISSING && rz_make_directory(path)) { return path; }
+    }
+    rz_fail(rz_pair("cannot create staging directory under ", parent))
+    return (string)(char *)null
+}
+
+bool rz_no_links(string path, bool recursive) {
+    int kind = rz_path_kind(path, false)
+    if (kind != PATH_FILE && kind != PATH_DIRECTORY) { return false; }
+    if (!recursive || kind != PATH_DIRECTORY) { return true; }
+    Directory folder
+    if (!open_directory(folder, path)) { return false; }
+    char name[4096]
+    bool okay = true
+    while (okay && next_entry(folder, name)) {
+        okay = rz_no_links(rz_join(path, (string)&name[0]), true)
+    }
+    close_directory(folder)
+    return okay
+}
+
+void rz_remove_tree(string path) {
+    if (rz_path_kind(path, false) != PATH_DIRECTORY) {
+        delete_file(path)
+        return
+    }
+    Directory folder
+    if (open_directory(folder, path)) {
+        char name[4096]
+        while (next_entry(folder, name)) {
+            rz_remove_tree(rz_join(path, (string)&name[0]))
+        }
+        close_directory(folder)
+    }
+    delete_directory(path)
+}

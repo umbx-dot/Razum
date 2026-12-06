@@ -1,0 +1,25 @@
+import lexing.storage
+import text.find_char
+
+void lex_scan_operator(LexCursor *cursor, int index) {
+    int first = (int)cursor->source[cursor->position]
+    int second = lex_peek(cursor, 1)
+    int width = 1
+    if (first == "<" || first == ">") {
+        if (second == first) {
+            width = lex_peek(cursor, 2) == "=" ? 3 : 2
+        } else if (second == "=") {
+            width = 2
+        }
+    } else if (first == "+" || first == "-" || first == "&" || first == "|") {
+        if (second == first || second == "=" || (first == "-" && second == ">")) { width = 2; }
+    } else if (find_char("^*/%=!", (char)first) >= 0) {
+        if (second == "=") { width = 2; }
+    } else if (find_char("~?:(){}[],;.", (char)first) < 0) {
+        lex_error_detail(cursor, LEX_ERROR_OPERATOR, cursor->line, cursor->column, cursor->position, 1)
+        return
+    }
+    cursor->items[index].kind = LEX_OPERATOR
+    lex_plain(cursor, width)
+    lex_finish(cursor, index)
+}

@@ -60,7 +60,8 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `source_cursor.h`, `source_cursor.c` | Position, line and column while reading |
 | `vocabulary.h`, `vocabulary.c` | Keywords, type names, operators, escapes, character classes |
 | `lexing.h` | Lexer functions |
-| `tokenize.c` | Read a whole file into tokens |
+| `tokenize.c` | Select the lexer and provide the C reference used by the stage-0 build |
+| `tokenize_razum.c` | Convert the Razum lexer's flat stream and decoded byte pool to parser tokens. Convert floating-point values with the existing C runtime |
 | `tokenize_module.c` | Reuse immutable tokens within one project compiler worker after a content match |
 | `skip_trivia.c` | Skip whitespace and comments |
 | `scan_word.c` | Names and keywords; hands `asm` to `scan_asm_block` |
@@ -320,10 +321,12 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 
 | Path | Job |
 |---|---|
-| `rz/cli/`, `rz/manifest/` | Select project commands, translate validated TOML into typed targets and compiler profiles, and map parser positions back to manifest text for package edits. |
+| `rz/driver.rz`, `rz/model.rz` | Native Razum entry point and project types. CMake invokes `rzc -O` to build the complete driver and generates a one-constant module for its version. |
+| `rz/cli/`, `rz/manifest/` | Select project commands, own parse buffers, validate targets and profiles, and index target names. |
+| `rz/toml/` | Razum reader for `razum.toml` and `razum.lock`. `parse_document.rz` validates UTF-8 and reads the document, `read_header.rz` and `read_path.rz` open table paths, and `read_value.rz` builds values. The nodes store exact byte ranges for package edits. |
 | `rz/targets/` | Build targets in dependency order, reuse current Razum artifacts, stage results before publication and coordinate local CMake targets. |
 | `rz/packages/` | Select stable or exact Git tags, resolve them to locked commits, materialize them in a shared source cache and stage manifest edits with the lockfile. |
-| `rz/support/`, `rz/vendor/tomlc17/` | Thin program and filesystem helpers and the pinned MIT-licensed TOML parser. The parser records string coordinates at the opening delimiter. |
+| `rz/base/`, `rz/system/` | Shared buffer, name index and filesystem logic with separate Linux syscall and Windows process and filesystem bindings. CMake selects the matching `rz_system` import directory. |
 | `examples/packages/discord/` | Installable Razum package and slash-command example. The package maps relative REST routes, processes Gateway JSON, and verifies signed HTTP deliveries. |
 | `examples/discord_prefix_bot/` | Standalone project with a Git-pinned Discord dependency, environment-based credentials and an author filter for `.ping` in servers and DMs. |
 | `examples/project_build/`, `examples/packages/csv/`, `examples/mixed_static/` | Portable manifest example, publishable CSV example and a Windows native link with Go, Rust, C, C++, Razum, NASM and Lua. |
@@ -429,10 +432,15 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `examples/mixed_project/` | C, C++ and razum in one CMake project; built by `tests/test_cmake.sh` |
 | `cmake/embed_libraries.cmake` | Turns every `libraries/**/*.rz` and `*.asm` into a byte array in `build/embedded_files.c` |
 | `cmake/verify_encoder_seed.cmake` | Verifies the pinned compiler checksum before generating the encoder object |
+| `cmake/build_razum_lexer.cmake` | Uses the same verified seed to build the Razum lexer object and its C header for the host ABI |
 | `cmake/use_encoder_snapshot.cmake`, `toolchain/bootstrap/` | Check and link the frozen x86-64 encoder object when building without an existing compiler seed |
 | `CMakeLists.txt` | Builds `rzc.exe` from `src/` plus the generated file |
 | `editors/vscode/` | VS Code syntax, diagnostics, symbols, Run and Show Assembly. `project.js` gets package import paths from bundled `rz compiler-args --offline` and watches manifest and lockfile changes. The VSIX ships `rzc` and `rz`. |
 | `tests/` | `run_all.sh`, three script suites with their `programs/`, `errors/`, `shapes/` and `modules/` cases, and `installer/test_path_list.c` |
+| `tests/lexer/`, `tests/test_lexer.sh` | Compare complete token streams and lexical diagnostics with the C reference and measure both scanners |
+| `toolchain/frontend/lexing/` | Scan byte spans into caller-owned token records and a shared decoded byte pool. Token offsets preserve positions and interpolation boundaries |
+| `toolchain/frontend/bridge/lex_into.rz` | Export a lexer entry point with no file I/O or allocation across the C ABI |
+| `toolchain/frontend/source/`, `host/`, `probe/` | Load source, print lexical errors, and dump tokens for the standalone comparison on Windows and Linux |
 | `toolchain/encoder/x64/` | Standalone Razum x86-64 encoders. Append to caller-provided byte buffers, then resolve relative branches by offset. Prefer shorter equivalent immediate moves and resolved jumps |
 | `toolchain/encoder/bytes/write_le.rz` | Writes known-size little-endian fields after the caller checks capacity |
 | `src/codegen/internal/` | Lowers the checked x86-64 console subset to typed instructions and literal data, then calls the linked Razum encoder |
@@ -528,22 +536,21 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `tests/environment.sh` | Shared by the test scripts: build folder (`RZ_BUILD`), `.exe` or not, `fits_host` for `// platform:` lines |
 | `benchmarks/http_load.c` | Linux load generator for `http` (epoll, pthreads; connections, pipeline depth, seconds, threads) |
 | `benchmarks/` | Six matched workloads in Razum, C/C++, and Rust, plus optional Goose Fibonacci. `run.py` builds programs, validates output on every run, and measures median execution time |
-| `rz/targets/fingerprint.c` | Hashes the manifest, compiler and dependencies for native input receipts. The conservative fallback fingerprint additionally hashes NASM, the system linker and all source contents. |
+| `rz/targets/fingerprint.rz` | Hashes the manifest, compiler and dependencies for per-target receipts. The conservative build key also hashes the project and imported source trees. |
 | `src/driver/record_input.c` | Records bytes read by the compiler and import candidates that were absent |
-| `rz/targets/inputs_match.c` | Validates per-target input receipts and shares each path check and file digest within an invocation |
-| `rz/targets/build_targets.c` | Selects stale targets and publishes staged artifacts and receipts |
-| `rz/targets/schedule_targets.c` | Groups stale targets by prerequisite completion and prepares their compile arguments |
-| `rz/targets/compile_wave.c` | Starts bounded compiler workers, waits for completion and drains workers on error |
+| `rz/targets/inputs.rz` | Validates per-target input receipts and shares each path check and file digest within an invocation |
+| `rz/targets/build.rz` | Selects stale targets and publishes staged artifacts and receipts |
+| `rz/targets/schedule.rz` | Groups stale targets by prerequisite completion and prepares their compile arguments |
+| `rz/targets/jobs.rz` | Starts bounded compiler workers, waits for completion and drains workers on error |
 | `src/driver/compile_project_batch.c`, `src/project/batch_format.h` | Read bounded compiler jobs with individual arguments and receipt paths |
 | `src/common/input_list_hash.c`, `src/driver/record_input.c` | Hash sorted input listings and record them alongside source files and missing candidates |
-| `rz/targets/inputs_match.c` | Validates file contents and directory membership once per distinct request in each build |
-| `rz/support/{linux,windows}/list_inputs.c` | Collects and sorts Razum and assembly inputs in one traversal per tree |
+| `rz/base/list_paths.rz` | Collects and sorts Razum and assembly inputs in one traversal per tree |
 | `benchmarks/run_compiler.py` | Measures check, assembly text, NASM and end-to-end compiler invocations. Verifies the direct NASM output matches the compiled executable |
-| `benchmarks/run_projects.py` | Measures small project builds, optional native linking and a 64-target manifest workload with a one-file edit |
+| `benchmarks/run_projects.py` | Measures small project builds, native linking, large manifest validation and a 64-target build workload with a one-file edit |
 | `benchmarks/run_libraries.py` | Builds and checks all supported library workloads, optionally interleaving a baseline compiler and a candidate, with a local pipeline driver for the HTTP server |
 | `benchmarks/gcm_phases.rz`, `tests/programs/gcm_hardware_linux.rz` | Linux AES-GCM phase timing probe and scalar-versus-default differential coverage |
 | `benchmarks/libraries/` | One standalone Razum probe for each bundled library, including the `program` runtime and native API wrappers |
-| `website/` | The Razum language site. `learn.rz` serves `public/`, `docs/` and the local API. `server/` handles request checks, JSON and running code through `process`. `start.ps1` and `start.sh` build and open the site, and `check_lessons.py` checks lesson solutions |
+| `website/` | The Razum language site. `learn.rz` serves `public/`, `docs/` and the local API. `server/` handles request checks, JSON and running code through `process`. `start.ps1` and `start.sh` update the checkout's compiler and use it to build and run the site. `check_lessons.py` checks lesson solutions |
 | `website/server/learn_benchmarks.rz` | Streams the selected compiler and library measurement sections of `KNOWLEDGE.md` at `/api/benchmarks` |
 | `website/public/` | `index.html`, `css/style.css`, `lessons.txt` (examples, tasks, tests, one section per hint, and solutions), `js/app.js` (routing, staged hints, exercise feedback and playground), `js/docs.js` (guide navigation, function index, and signature search), `js/editor.js` (code input, highlighting and diagnostics), `js/highlight.js`, `js/markdown.js` (reference, lesson and benchmark rendering), `js/api.js`, `js/store.js` (progress in `localStorage`), `js/lessons.js` (lesson parsing) |
 | `website/public/js/benchmarks.js` | Renders elapsed-time charts and the expandable report, including commands to reproduce the results |

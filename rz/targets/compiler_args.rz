@@ -1,0 +1,59 @@
+import manifest.project
+import rz_system
+
+string rz_target_filename(RzTarget *target, int platform) {
+    if (target->kind == RZ_CMAKE) {
+        string name = target->artifact
+        for (int i = 0; target->artifact[i] != 0; i++) {
+            if (target->artifact[i] == "/" || target->artifact[i] == "\\") {
+                name = (string)&target->artifact[i + 1]
+            }
+        }
+        return name
+    }
+    string suffix = rz_exe_suffix(platform)
+    if (target->kind == RZ_DLL || target->kind == RZ_SHARED) { suffix = platform == RZ_WINDOWS ? ".dll" : ".so"; }
+    if (target->kind == RZ_OBJECT) { suffix = platform == RZ_WINDOWS ? ".obj" : ".o"; }
+    return rz_pair(target->name, suffix)
+}
+
+void rz_add_arg(RzList *arguments, string value) {
+    rz_push(arguments, (long)value)
+}
+
+void rz_platform_args(int platform, RzList *arguments) {
+    if (platform != RZ_HOST) {
+        rz_add_arg(arguments, "--target")
+        rz_add_arg(arguments, rz_platform_name(platform))
+    }
+}
+
+void rz_compiler_args(RzProject *project, RzTarget *target, RzList *arguments) {
+    rz_platform_args(project->platform, arguments)
+    int optimize = target->flags.optimize >= 0 ? target->flags.optimize : project->flags.optimize
+    int assembly = target->flags.assembly >= 0 ? target->flags.assembly : project->flags.assembly
+    int cpu = target->flags.cpu != 0 ? target->flags.cpu : project->flags.cpu
+    if (cpu == 2 && optimize == 0) {
+        rz_fail(rz_three("target '", target->name, "': znver3 requires optimize = true"))
+    }
+    if (cpu == 2) {
+        rz_add_arg(arguments, "-march=znver3")
+    } else if (optimize != 0) {
+        rz_add_arg(arguments, "-O")
+    }
+    if (assembly != 0) {
+        rz_add_arg(arguments, "--asm")
+    }
+    if (target->subsystem != 0 && project->platform == RZ_WINDOWS) {
+        rz_add_arg(arguments, target->subsystem > 0 ? "--gui" : "--console")
+    }
+    for (int i = 0; i < target->imports.count; i++) {
+        string path = rz_join(project->root, (string)(char *)target->imports.items[i])
+        if (rz_path_kind(path, true) != PATH_DIRECTORY) {
+            string parts[] = {"target '", target->name, "': import directory does not exist: ", path}
+            rz_fail(rz_concat(parts))
+        }
+        rz_add_arg(arguments, "-I")
+        rz_add_arg(arguments, path)
+    }
+}

@@ -1,0 +1,89 @@
+const int RZ_WINDOWS = 1;
+const int RZ_LINUX = 2;
+const int RZ_EXE = 0;
+const int RZ_DLL = 1;
+const int RZ_OBJECT = 2;
+const int RZ_SHARED = 3;
+const int RZ_CMAKE = 4;
+const int PATH_MISSING = 0;
+const int PATH_FILE = 1;
+const int PATH_DIRECTORY = 2;
+const int PATH_OTHER = 3;
+
+struct RzList {
+    long *items;
+    int count;
+    int capacity;
+}
+
+struct RzBytes {
+    byte *data;
+    int size;
+    int capacity;
+}
+
+struct RzNameEntry {
+    string name;
+    ulong hash;
+    long value;
+}
+
+struct RzNameIndex {
+    RzNameEntry *entries;
+    int capacity;
+    bool insensitive;
+}
+
+struct RzFlags {
+    int optimize;
+    int assembly;
+    int cpu;
+}
+
+struct RzTarget {
+    string name;
+    string source;
+    int kind;
+    int platforms;
+    int subsystem;
+    string cmake_target;
+    string artifact;
+    string preset;
+    RzFlags flags;
+    RzList needs;
+    RzList imports;
+    int visiting;
+    int build_wave;
+    bool dirty;
+}
+
+struct RzPackage {
+    string alias;
+    string url;
+    string tag;
+    string revision;
+}
+
+struct RzProject {
+    string file;
+    string manifest_text;
+    string root;
+    string name;
+    RzFlags flags;
+    int platform;
+    RzList targets;
+    RzNameIndex target_index;
+    RzList packages;
+}
+
+struct RzOptions {
+    string command;
+    string manifest;
+    string profile;
+    string target;
+    string package_name;
+    int platform;
+    bool offline;
+    bool locked;
+    int jobs;
+}

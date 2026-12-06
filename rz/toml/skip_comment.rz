@@ -1,0 +1,15 @@
+import peek
+
+void toml_skip_comment(TomlReader *reader) {
+    if (toml_peek(reader, 0) != "#") {
+        return
+    }
+    reader->pos++
+    for (int next = toml_peek(reader, 0); next >= 0 && next != "\n" && next != "\r"; next = toml_peek(reader, 0)) {
+        if ((next < 32 && next != "\t") || next == 127) {
+            reader->status = TOML_ENCODING
+            return
+        }
+        reader->pos++
+    }
+}

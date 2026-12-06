@@ -12,7 +12,6 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 cp "$compiler" "$stage/rzc"
 cp "$driver" "$stage/rz"
-cp "$here/../../rz/vendor/tomlc17/LICENSE" "$stage/tomlc17-LICENSE.txt"
 cp "$package" "$stage/RazumConfig.cmake"
 cp "$here/../../LICENSE" "$stage/LICENSE.txt"
 cp "$here/../../docs/linux-gui-notices.md" "$stage/linux-gui-NOTICES.txt"
