@@ -115,13 +115,35 @@ static void load_register_argument(FunctionContext *context, int position, const
 }
 
 void emit_call(FunctionContext *context, Expression *call) {
+    if (owned_record(call->shape)) {
+        emit_record_binding(context, NULL, call, false);
+        return;
+    }
+    emit_call_with_record_slot(context, call, NULL);
+}
+
+void emit_call_with_record_slot(FunctionContext *context, Expression *call, const Operand *record_slot) {
+    if (call->call.shrinks_array) {
+        emit_shrink_array(context, call);
+        return;
+    }
+    if (call->call.map_keys != NULL) {
+        emit_map_lookup(context, call);
+        return;
+    }
+    if (call->call.is_print_sequence) {
+        for (int index = 0; index < call->call.arguments.count; index++) {
+            emit_call(context, LIST_AT(call->call.arguments, Expression, index));
+        }
+        return;
+    }
     if (call->call.is_free) {
         emit_int(context, LIST_AT(call->call.arguments, Expression, 0));
         emit(context, "mov rcx, rax");
         emit(context, "call rz@release");
         return;
     }
-    if (emit_single_scalar_call(context, call)) {
+    if (record_slot == NULL && emit_single_scalar_call(context, call)) {
         return;
     }
     Function *target = call->call.target;
@@ -160,6 +182,9 @@ void emit_call(FunctionContext *context, Expression *call) {
         } else {
             slot->operand = scalar_operand(context, argument, shape->kind, &temps);
         }
+    }
+    if (record_slot != NULL) {
+        arguments[positions++] = (Argument){*record_slot, false};
     }
     if (positions - 4 > context->stack_argument_count) {
         context->stack_argument_count = positions - 4;

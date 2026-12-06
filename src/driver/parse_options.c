@@ -5,6 +5,7 @@
 
 static const char USAGE[] =
     "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
+    "  -v, -version, --version  print the compiler version\n"
     "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
     "  --target <linux|windows>  choose the x86-64 target (default: the host)\n"
     "  -S         write only the .asm file next to the executable path, do not assemble\n"

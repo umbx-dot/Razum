@@ -6,6 +6,7 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 #include "common/files.h"
+#include "common/version_option.h"
 #include "driver/driver.h"
 #include "platform/filesystem.h"
 #include "platform/process.h"
@@ -179,6 +180,10 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
 }
 
 int main(int argc, char **argv) {
+    if (version_option(argc, argv)) {
+        puts("rzc " RAZUM_TOOL_VERSION);
+        return 0;
+    }
     if (argc == 3 && strcmp(argv[1], RZ_BATCH_OPTION) == 0) {
         return compile_project_batch(argv[2]);
     }

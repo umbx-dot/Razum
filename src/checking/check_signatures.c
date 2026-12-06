@@ -31,11 +31,14 @@ static void check_signature(void *data) {
         resolve_shape(program, function->return_shape);
         function->return_type = function->return_shape->kind;
         PointerMode result_mode = pointer_mode(function->return_shape);
-        if (result_mode == POINTER_SHARED || result_mode == POINTER_EXCLUSIVE) {
+        if ((result_mode == POINTER_SHARED || result_mode == POINTER_EXCLUSIVE) && function->borrow_source == 0) {
+            if (result_mode == POINTER_SHARED && function->return_type == TYPE_ARRAY) {
+                compile_error(function->line, function->column, "a returned slice needs 'from' and the name of its source parameter");
+            }
             compile_error(function->line, function->column, "a borrow cannot be returned");
         }
-        function->has_managed_values = result_mode != POINTER_RAW;
-        if (function->return_type == TYPE_STRUCT) {
+        function->has_managed_values = result_mode != POINTER_RAW || owned_record(function->return_shape);
+        if (function->return_type == TYPE_STRUCT && !owned_record(function->return_shape)) {
             compile_error(function->line, function->column, "a function cannot return a struct; pass one as a parameter and fill it in");
         }
         Function *first = find_function(program, function->name);
@@ -53,6 +56,9 @@ static void check_signature(void *data) {
             Parameter *parameter = LIST_AT(function->parameters, Parameter, parameter_index);
             resolve_shape(program, parameter->shape);
             parameter->type = parameter->shape->kind;
+            if (owned_record(parameter->shape)) {
+                compile_error(parameter->line, parameter->column, "pass a struct with owned fields through a checked borrow");
+            }
             function->has_managed_values |= pointer_mode(parameter->shape) != POINTER_RAW;
             if (parameter->type == TYPE_VOID) {
                 compile_error(parameter->line, parameter->column, "a parameter cannot be void");

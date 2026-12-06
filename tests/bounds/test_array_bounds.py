@@ -62,6 +62,27 @@ int main() {
     return values.length;
 }
 """, TRAP),
+    ("""
+struct Buffer { owned int[] values }
+int read_last(borrow Buffer *buffer, int index) {
+    return buffer.values[index]
+}
+int main() {
+    Buffer buffer = {new int[2]}
+    return read_last(&buffer, 2)
+}
+""", TRAP),
+    ("""
+struct Buffer { owned int[] values }
+borrow int[] part(borrow Buffer *buffer) from buffer {
+    return slice(buffer.values, 1, 1)
+}
+int main() {
+    Buffer buffer = {new int[2]}
+    borrow int[] view = part(&buffer)
+    return view[1]
+}
+""", TRAP),
 )
 
 CASES = (

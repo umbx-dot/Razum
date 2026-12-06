@@ -196,6 +196,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             }
             Function *function = symbol == NULL ? find_function(checker->program, expression->name.name) : NULL;
             if (function != NULL) {
+                if (function->result == RESULT_PENDING || function->result == RESULT_INFERRED_BODY) {
+                    infer_function_result(checker->program, function, expression->line, expression->column);
+                }
                 if (function->managed_signature) {
                     compile_error(expression->line, expression->column, "a function with managed pointers must be called directly");
                 }
@@ -248,6 +251,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             expression->type = check_sizeof(checker, expression);
             break;
         case EXPRESSION_LIST:
+            if (expression->is_format) {
+                compile_error(expression->line, expression->column, "use formatted text directly in print or printf");
+            }
             compile_error(expression->line, expression->column, "a { } list can only give the first value of an array or struct");
     }
     return expression->type;

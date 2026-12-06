@@ -1,0 +1,3 @@
+borrow char[] text_buffer_view(borrow TextBuffer *buffer) from buffer {
+    return buffer.bytes
+}

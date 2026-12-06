@@ -15,12 +15,14 @@ The setup window shows the per-user destination and offers separate checkboxes f
 
 Quiet mode also accepts `--no-path`, `--no-file-association` and `--no-cmake`. For a quiet install without the editor extension, run `.\razum-setup.exe --quiet --no-vscode | Out-Host`. To remove the installation, use **Settings → Apps → Installed apps**, or run `.\razum-setup.exe --uninstall --quiet | Out-Host`.
 
+Run Windows setup again to update an existing per-user installation. Close running Razum tools before running setup. To check the installed version, run `rzc -v` and `rz -v`.
+
 ## Linux
 
-The Razum 0.3.1 Linux package runs on x86-64 with glibc 2.35 or later. This command downloads the release installer, checks its SHA-256 hash against the release manifest, and installs it for the current user without root.
+The Razum Linux package runs on x86-64 with glibc 2.35 or later. This command downloads the release installer, checks its SHA-256 hash against the release manifest, and installs it for the current user without root. Run it again with the same prefix to install the latest release over the existing installation. Use `RAZUM_INSTALL_VERSION=v0.3.2 sh` after the pipe to select a release tag.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.1/installer/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh
 ```
 
 The one-liner skips the VS Code extension. For a manual or interactive installation, download the shell installer and checksum from the release.

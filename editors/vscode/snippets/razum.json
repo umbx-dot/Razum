@@ -2,14 +2,22 @@
     "Program": {
         "prefix": "main",
         "body": [
-            "import stdio;",
+            "import stdio",
             "",
-            "int main() {",
+            "local main() {",
             "\t$0",
-            "\treturn 0;",
             "}"
         ],
-        "description": "A program with import stdio and int main()"
+        "description": "A program with an int entry point that defaults to exit status 0"
+    },
+    "Inferred function": {
+        "prefix": "localfn",
+        "body": [
+            "local ${1:name}(${2:int value}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "A function with an inferred return type"
     },
     "Function": {
         "prefix": "fn",
@@ -74,7 +82,7 @@
             "\t$0",
             "}"
         ],
-        "description": "inline NASM assembly"
+        "description": "inline Rasm assembly"
     },
     "Import": {
         "prefix": "import",
@@ -164,5 +172,28 @@
             "const ${1:int} ${2:NAME} = ${3:0};$0"
         ],
         "description": "a constant"
+    },
+    "Value loop": {
+        "prefix": "foreach",
+        "body": [
+            "for ${1:value} in ${2:values} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Read each value in a list or slice"
+    },
+    "Read a line": {
+        "prefix": "input",
+        "body": [
+            "local ${1:name} = input(\"${2:Name? }\")"
+        ],
+        "description": "Read a line of text with an optional prompt"
+    },
+    "Formatted output": {
+        "prefix": "fprint",
+        "body": [
+            "print(f\"${1:Value}: {${2:value}}\")"
+        ],
+        "description": "Print a message with an interpolated value"
     }
 }

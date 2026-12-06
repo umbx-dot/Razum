@@ -58,6 +58,24 @@ static Function *parse_function(TokenStream *stream, const Token *start, const S
         } while (stream_accept_operator(stream, ","));
     }
     stream_expect_operator(stream, ")");
+    const Token *origin = stream_current(stream);
+    if (origin->kind == TOKEN_NAME && strcmp(origin->text, "from") == 0) {
+        stream_advance(stream);
+        const Token *source = stream_expect_name(stream, "a borrowed return's source parameter");
+        if (shape->kind != TYPE_ARRAY || pointer_mode(shape) != POINTER_SHARED) {
+            compile_error(origin->line, origin->column, "'from' requires a shared slice return type");
+        }
+        for (int index = 0; index < function->parameters.count; index++) {
+            const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+            if (strcmp(parameter->name, source->text) == 0 && pointer_mode(parameter->shape) == POINTER_SHARED) {
+                function->borrow_source = index + 1;
+                break;
+            }
+        }
+        if (function->borrow_source == 0) {
+            compile_error(source->line, source->column, "'%s' must name a shared borrow parameter", source->text);
+        }
+    }
     function->extern_dll = extern_dll;
     if (extern_dll != NULL) {
         stream_end_statement(stream);
@@ -204,10 +222,26 @@ static void parse_item(void *data) {
         if (checked_memory) {
             stream_advance(stream);
         }
-        Shape *base = parse_shape(stream);
+        bool infer_result = stream_current(stream)->kind == TOKEN_NAME &&
+                            strcmp(stream_current(stream)->text, "local") == 0 &&
+                            stream_peek(stream, 1)->kind == TOKEN_NAME && stream_is_operator(stream, "(", 2);
+        Shape *base = infer_result ? new_shape(TYPE_UNKNOWN, start->line, start->column) : parse_shape(stream);
+        if (infer_result) {
+            stream_advance(stream);
+        }
         const Token *name = stream_expect_name(stream, "a function or variable name");
         if (stream_is_operator(stream, "(", 0)) {
             Function *function = parse_function(stream, start, base, name, NULL);
+            if (infer_result) {
+                if (is_exported || function->is_prototype) {
+                    compile_error(start->line, start->column, "exported functions and forward declarations need an explicit return type");
+                }
+                function->result = strcmp(name->text, "main") == 0 ? RESULT_MAIN : RESULT_PENDING;
+                if (function->result == RESULT_MAIN) {
+                    function->return_type = TYPE_INT;
+                    base->kind = TYPE_INT;
+                }
+            }
             function->is_exported = is_exported;
             function->checked_memory = checked_memory || context->checked_by_default;
             function->source_path = source_path;

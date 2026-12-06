@@ -52,6 +52,9 @@ ValueType check_deref(Checker *checker, Expression *expression) {
 ValueType check_new(Checker *checker, Expression *expression) {
     Shape *element = expression->allocation.element;
     resolve_shape(checker->program, element);
+    if (owned_record(element)) {
+        compile_error(expression->line, expression->column, "create a struct with owned fields in a local binding");
+    }
     if (element->kind == TYPE_VOID || (element->kind == TYPE_ARRAY && element->count < 0)) {
         compile_error(expression->line, expression->column, "new needs a type with a size, not %s", describe_shape(element));
     }

@@ -43,6 +43,15 @@ static LocalRange integer_type_range(ValueType type) {
 
 void infer_local_declaration(Checker *checker, Statement *statement) {
     Expression *value = statement->declaration.initial;
+    if (value->kind == EXPRESSION_LIST && !value->is_format) {
+        Shape *shape = infer_collection_shape(checker, value);
+        statement->declaration.shape = shape;
+        statement->declaration.type = shape->kind;
+        statement->declaration.symbol = scopes_declare(&checker->scopes, statement->declaration.name, shape, SYMBOL_LOCAL,
+                                                        statement->line, statement->column, 0);
+        statement->declaration.symbol->is_readonly = statement->declaration.is_readonly;
+        return;
+    }
     ValueType type = check_any_expression(checker, value);
     LocalRange range = {0};
     inferred_local_value(&range, value);
@@ -79,7 +88,7 @@ void infer_local_declaration(Checker *checker, Statement *statement) {
         type = TYPE_CHAR;
     }
     if (type == TYPE_VOID || (type == TYPE_POINTER && value->shape == NULL) ||
-        (type == TYPE_ARRAY && value->shape->count < 0)) {
+        (type == TYPE_ARRAY && value->shape->count < 0 && !managed_array(value->shape))) {
         compile_error(value->line, value->column, "cannot infer storage for '%s'; give it an explicit type",
                       statement->declaration.name);
     }

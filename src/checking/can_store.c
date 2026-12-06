@@ -46,8 +46,10 @@ bool can_store_shape(const Shape *target, const Expression *value) {
             return (value->type == TYPE_ARRAY && value_mode == POINTER_OWNED) ||
                    (value->kind == EXPRESSION_NEW && value->allocation.count != NULL);
         }
-        return value->type == TYPE_ARRAY &&
-               (value->kind == EXPRESSION_NAME || (value->kind == EXPRESSION_CALL && value->call.is_slice)) &&
+        bool returns_view = value->kind == EXPRESSION_CALL &&
+                            (value->call.is_slice || (value->call.target != NULL && value->call.target->borrow_source != 0));
+        bool owned_field = value->kind == EXPRESSION_FIELD && value_mode == POINTER_OWNED;
+        return value->type == TYPE_ARRAY && (value->kind == EXPRESSION_NAME || owned_field || returns_view) &&
                (wanted_mode == POINTER_SHARED || value_mode != POINTER_SHARED);
     }
     if (wanted_mode != POINTER_RAW) {

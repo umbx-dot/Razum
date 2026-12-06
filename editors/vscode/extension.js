@@ -3,7 +3,7 @@ const path = require("path");
 const os = require("os");
 const fs = require("fs");
 const { spawn } = require("child_process");
-const { createProjectImports } = require("./project");
+const { createProjectImports, driverPath, findManifest } = require("./project");
 
 const CHECK_DELAY_MS = 250;
 const IMPORT_RETRY_MS = 2000;
@@ -58,9 +58,13 @@ function toDiagnostics(document, output) {
     return diagnostics;
 }
 
-function sourceArgs(document, imports, ...rest) {
+function fileArgs(document, imports) {
     const folder = vscode.workspace.getWorkspaceFolder && vscode.workspace.getWorkspaceFolder(document.uri);
-    return [document.fileName, ...imports, ...(folder ? ["-I", folder.uri.fsPath] : []), "--stdin", ...rest];
+    return [document.fileName, ...imports, ...(folder ? ["-I", folder.uri.fsPath] : [])];
+}
+
+function sourceArgs(document, imports, ...rest) {
+    return [...fileArgs(document, imports), "--stdin", ...rest];
 }
 
 async function checkDocument(context, projects, diagnostics, document, current) {
@@ -191,21 +195,49 @@ function libraryContentProvider(context) {
     };
 }
 
-function quote(text) {
-    return `'${text.replace(/'/g, "''")}'`;
+function toolTerminal(name, command, args, cwd, env) {
+    const options = { name, cwd, env };
+    if (process.platform === "win32") {
+        const words = [command, ...args].map((word) => `'${word.replace(/'/g, "''")}'`);
+        const script = `& ${words.join(" ")}; Write-Host "Exit code: $LASTEXITCODE"`;
+        options.shellPath = "powershell.exe";
+        options.shellArgs = ["-NoLogo", "-NoProfile", "-NoExit", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")];
+    } else {
+        options.shellPath = "/bin/sh";
+        options.shellArgs = ["-c", '"$@"; status=$?; printf "\\nExit code: %s\\n" "$status"; if [ -t 0 ]; then exec /bin/sh -i; fi; exit "$status"',
+            "razum", command, ...args];
+    }
+    vscode.window.createTerminal(options).show();
 }
 
 async function runFile(context, projects) {
-    const editor = vscode.window.activeTextEditor;
-    if (!editor || editor.document.languageId !== "razum") {
+    const document = vscode.window.activeTextEditor?.document;
+    if (!document || document.languageId !== "razum" || vscode.workspace.isTrusted === false) {
         return;
     }
-    await editor.document.save();
-    const { args } = await projects.forDocument(editor.document);
-    const command = [compilerPath(context), editor.document.fileName, ...args].map(quote).join(" ");
-    const terminal = vscode.window.terminals.find((existing) => existing.name === "Razum") || vscode.window.createTerminal({ name: "Razum", shellPath: "powershell.exe" });
-    terminal.show(true);
-    terminal.sendText(`& ${command} --run; "exit code: $LASTEXITCODE"`);
+    if (!(await document.save()) || document.uri.scheme !== "file") {
+        return;
+    }
+    const { args } = await projects.forDocument(document);
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    const workingDirectory = folder?.uri.fsPath ?? path.dirname(document.fileName);
+    toolTerminal("Razum Run", compilerPath(context), [...fileArgs(document, args), "--run"], workingDirectory);
+}
+
+async function buildProject(context) {
+    const document = vscode.window.activeTextEditor?.document;
+    if (document?.uri.scheme !== "file" || vscode.workspace.isTrusted === false) {
+        return;
+    }
+    const manifest = await findManifest(document.fileName);
+    if (!manifest) {
+        vscode.window.showErrorMessage("No razum.toml was found above the active file.");
+        return;
+    }
+    if (await vscode.workspace.saveAll()) {
+        toolTerminal("Razum Build", driverPath(context), ["build", "--manifest", manifest], path.dirname(manifest),
+            { RZC: compilerPath(context) });
+    }
 }
 
 async function showAsm(context, projects) {
@@ -270,6 +302,7 @@ function activate(context) {
         vscode.languages.registerDefinitionProvider(selector, definitionProvider(context, projects)),
         vscode.workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, libraryContentProvider(context)),
         vscode.commands.registerCommand("razum.run", () => runFile(context, projects)),
+        vscode.commands.registerCommand("razum.buildProject", () => buildProject(context)),
         vscode.commands.registerCommand("razum.showAsm", () => showAsm(context, projects)),
     );
     vscode.workspace.textDocuments.forEach((document) => schedule(document));
@@ -277,4 +310,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, parseSymbols, resolveSymbol, sourceArgs, toDiagnostics };
+module.exports = { activate, deactivate, buildProject, parseSymbols, resolveSymbol, runFile, sourceArgs, toDiagnostics };

@@ -1,0 +1,43 @@
+import stdio
+import text
+import time
+
+int main(string args[]) {
+    char seed[8192]
+    for (int i = 0; i < seed.length; i++) {
+        seed[i] = "a"
+    }
+    seed[7] = "!"
+    seed[8191] = "?"
+    TextBuffer data = {text_buffer_copy(seed)}
+    long total = 0
+    bool early = false
+    bool copying = false
+    long start = 0
+    long elapsed = 0
+    unsafe {
+        early = equals(args[1], "early")
+        copying = equals(args[1], "copy")
+        start = time_monotonic_ns()
+    }
+    if (copying) {
+        for (int i = 0; i < 20000; i++) {
+            TextBuffer duplicate = {text_buffer_copy(text_buffer_view(&data))}
+            total += text_find_byte(text_slice(text_buffer_view(&duplicate), 8184, 8), "?")
+        }
+    } else {
+        for (int i = 0; i < 65000; i++) {
+            borrow char[] view = text_slice(text_buffer_view(&data), 0, seed.length)
+            total += text_find_byte(view, early ? "!" : "?")
+        }
+    }
+    unsafe {
+        elapsed = time_monotonic_ns() - start
+    }
+    long expected = copying ? 20000 * 7 : (early ? 7 : 8191) * 65000
+    if (total != expected || start < 0 || elapsed <= 0) {
+        return 1
+    }
+    print(elapsed)
+    return 0
+}

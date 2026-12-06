@@ -23,6 +23,10 @@ static void print_signature(const Function *function) {
         printf("%s%s %s", index > 0 ? ", " : "", describe_shape(parameter->shape), parameter->name);
     }
     printf(")");
+    if (function->borrow_source != 0) {
+        const Parameter *source = LIST_AT(function->parameters, Parameter, function->borrow_source - 1);
+        printf(" from %s", source->name);
+    }
 }
 
 static void print_constant_value(const Expression *value) {

@@ -9,6 +9,13 @@ static bool is_place(const Expression *expression) {
 
 void check_copy_source(Checker *checker, const Shape *target, Expression *value, const char *name) {
     check_any_expression(checker, value);
+    if (owned_record(target)) {
+        if ((value->kind == EXPRESSION_CALL || (value->kind == EXPRESSION_NAME && value->name.symbol->kind == SYMBOL_LOCAL)) &&
+            value->shape != NULL && same_shape(value->shape, target)) {
+            return;
+        }
+        compile_error(value->line, value->column, "move a whole local %s or use a function that returns it", describe_shape(target));
+    }
     if (!is_place(value) || !is_aggregate(value->type) || !same_shape(value->shape, target)) {
         compile_error(value->line, value->column, "%s '%s' can only be set from another %s or a { } list, not from %s",
                       describe_shape(target), name, describe_shape(target),
@@ -30,6 +37,9 @@ static void check_list(Checker *checker, Shape *shape, Expression *list, const c
         return;
     }
     const StructType *structure = shape->structure;
+    if (owned_record(shape) && list->list.count != structure->fields.count) {
+        compile_error(list->line, list->column, "initialize all %d fields of '%s'", structure->fields.count, structure->name);
+    }
     if (list->list.count > structure->fields.count) {
         compile_error(list->line, list->column, "struct '%s' has %d fields, not %d", structure->name, structure->fields.count, list->list.count);
     }
@@ -40,6 +50,12 @@ static void check_list(Checker *checker, Shape *shape, Expression *list, const c
 }
 
 void check_initial_value(Checker *checker, Shape *shape, Expression *initial, const char *name) {
+    if (initial->is_format) {
+        compile_error(initial->line, initial->column, "use formatted text directly in print or printf");
+    }
+    if (initial->literal_keys != NULL && shape->map_keys == NULL) {
+        compile_error(initial->line, initial->column, "declare a map with local or localconst");
+    }
     if (!is_aggregate(shape->kind) || managed_array(shape)) {
         if (initial->kind == EXPRESSION_LIST) {
             compile_error(initial->line, initial->column, "a { } list needs an array or struct, but '%s' is %s", name, type_with_article(shape->kind));

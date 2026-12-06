@@ -1,0 +1,3 @@
+borrow byte[] file_buffer_view(borrow FileBuffer *buffer) from buffer {
+    return slice(buffer.bytes, 0, buffer.used)
+}

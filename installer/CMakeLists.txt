@@ -14,10 +14,15 @@ set(VSIX ${CMAKE_BINARY_DIR}/razum-${EXTENSION_VERSION}.vsix)
 set(RAZUM_LICENSE ${PROJECT_SOURCE_DIR}/LICENSE)
 set(GUI_NOTICES ${PROJECT_SOURCE_DIR}/docs/linux-gui-notices.md)
 file(GLOB_RECURSE EXTENSION_FILES CONFIGURE_DEPENDS ${EXTENSION_DIRECTORY}/*)
+if(CMAKE_HOST_WIN32)
+    set(EXTENSION_PACKAGER powershell.exe -NoProfile -ExecutionPolicy Bypass -File ${EXTENSION_DIRECTORY}/package.ps1
+        -Compiler $<TARGET_FILE:rzc> -OutputDirectory ${CMAKE_BINARY_DIR})
+else()
+    set(EXTENSION_PACKAGER bash ${EXTENSION_DIRECTORY}/package.sh $<TARGET_FILE:rzc> ${CMAKE_BINARY_DIR})
+endif()
 add_custom_command(
     OUTPUT ${VSIX}
-    COMMAND powershell.exe -NoProfile -ExecutionPolicy Bypass -File ${EXTENSION_DIRECTORY}/package.ps1
-            -Compiler $<TARGET_FILE:rzc> -OutputDirectory ${CMAKE_BINARY_DIR}
+    COMMAND ${EXTENSION_PACKAGER}
     DEPENDS rzc rz ${EXTENSION_FILES} ${RAZUM_LICENSE} ${GUI_NOTICES} ${PROJECT_SOURCE_DIR}/rz/vendor/tomlc17/LICENSE
     VERBATIM
 )

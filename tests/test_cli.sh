@@ -35,6 +35,17 @@ report "--run passes on a program's own exit code 127" $(( $? == 127 ? 0 : 1 ))
 "$rzc" --help > /dev/null
 report "--help succeeds" $?
 
+version=$(sed -n 's/^project(razum VERSION \([0-9.]*\).*/\1/p' "$root/CMakeLists.txt")
+for flag in -v -version --version; do
+    [ "$("$rzc" "$flag" | tr -d '\r')" = "rzc $version" ] &&
+        [ "$("$build/rz$exe" "$flag" | tr -d '\r')" = "rz $version" ]
+    report "both tools accept $flag without a project" $?
+done
+
+printf 'local main(string args[]) { return args.length > 0 ? 17 : 1 }\n' > local_entry.rz
+"$rzc" local_entry.rz -o "local_entry$exe" --run > /dev/null 2>&1
+report "local main accepts command-line arguments and returns an int status" $(( $? == 17 ? 0 : 1 ))
+
 inferred_symbols="$("$rzc" "$root/tests/programs/inferred_locals.rz" --symbols | awk -F '\t' '$1 == "local" { print $3 }')"
 printf '%s\n' "$inferred_symbols" | grep -Fxq 'byte tiny' &&
     printf '%s\n' "$inferred_symbols" | grep -Fxq 'sbyte signed_tiny' &&

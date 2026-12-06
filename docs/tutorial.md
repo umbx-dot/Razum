@@ -33,7 +33,7 @@ razum is **compiled** (translated once, then run as often as you like) and **sta
 
 ## 1. Setting up
 
-1. Run `razum-setup.exe` (the installer; [README.md](../README.md#build) shows how to build it). It installs `rzc` and NASM, adds them to your PATH, gives `.rz` files their icon, and offers the VS Code extension.
+1. Run `razum-setup.exe` (the installer; [README.md](../README.md#build) shows how to build it). It installs the compiler and project driver and offers a PATH entry, a file association, and the VS Code extension.
 2. Open a **new** terminal (PowerShell) so it sees the new PATH, and check:
 
    ```powershell
@@ -46,69 +46,19 @@ razum is **compiled** (translated once, then run as often as you like) and **sta
 
 ## 2. Your first program
 
-Create `hello.rz` with this text:
+Save this as `hello.rz`.
 
-```c
-import stdio;
+```rz
+import stdio
 
-int main() {
-    print("Hello, world!");
-    return 0;
+local main() {
+    print("Hello, world!")
 }
 ```
 
-Run it:
+Run it with `rzc hello.rz --run` or press F5 in VS Code. Razum starts inside `main`. The words inside quotes are text, and `print` writes them on their own line.
 
-```powershell
-rzc hello.rz --run
-```
-
-```
-Hello, world!
-```
-
-Line by line:
-
-| Line | Meaning |
-|---|---|
-| `import stdio;` | Use the standard input/output library, which contains `print`. |
-| `int main() {` | Every program starts in a **function** called `main`. `int` says it gives back a whole number when it ends. |
-| `print("Hello, world!");` | Write the text and go to the next line. Text in double quotes is a **string**. |
-| `return 0;` | End `main` and give back 0, which tells Windows "finished without problems". |
-| `}` | The end of `main`. Braces `{ }` group the lines that belong together. |
-
-An instruction such as `print("Hello, world!")` is a **statement**. A line break can end a complete statement. Use a semicolon `;` to separate two statements on the same line. Indentation helps people see the structure.
-
-`rzc hello.rz --run` built `hello.exe` and ran it. You can run the `.exe` again without compiling: `.\hello.exe`.
-
-**Comments** are notes for people; the compiler ignores them:
-
-```c
-// this is a comment until the end of the line
-/* this one can
-   span several lines */
-```
-
-### Tasks
-
-1. Print your name on one line and your favourite food on the next.
-2. Remove the semicolons from the two `print(...)` lines and run the program again. Then put both calls on one line and separate them with a semicolon.
-
-<details><summary>Solution</summary>
-
-```c
-import stdio;
-
-int main() {
-    print("Ada");
-    print("pancakes");
-    return 0;
-}
-```
-
-Both versions print the same output. On one line, keep the semicolon between the calls so the compiler knows where the first call ends.
-
-</details>
+Try printing your name on one line and your favorite food on the next. Add one `print` call per line inside the braces.
 
 ## 3. Output
 
@@ -180,86 +130,23 @@ int main() {
 
 ## 4. Variables and types
 
-A **variable** is a named place that holds a value. You create it with a **declaration**: its type, its name, and usually a starting value.
+Use `local` to give a value a name. Razum chooses a type from the starting value and how it is used. Use `localconst` if you want to keep the value fixed.
 
-```c
-import stdio;
+```rz
+import stdio
 
-int main() {
-    int apples = 12;
-    double price = 0.25;
-    bool ripe = true;
-    char grade = "A";
-    string fruit = "apple";
-
-    print(apples);
-    apples = apples + 3;
-    print(apples);
-    print(price);
-    print(ripe);
-    print(grade);
-    print(fruit);
-    return 0;
+local main() {
+    local apples = 12
+    local price = 0.25
+    localconst fruit = "apples"
+    apples = apples + 3
+    print(f"{apples} {fruit} cost {apples * price}")
 }
 ```
 
-```
-12
-15
-0.25
-true
-A
-apple
-```
+This prints `15 apples cost 3.75`. Inside a formatted message, braces show where each value goes. You can also write a type such as `int` or `double` when you need to choose one explicitly.
 
-`apples = apples + 3;` is an **assignment**: compute the right side (12 + 3), then store the result in the variable on the left. The `=` means "store", not "is equal".
-
-The **type** says what kind of value a variable holds. The ones you need most:
-
-| Type | Holds | Example |
-|---|---|---|
-| `int` | whole numbers from about -2.1 billion to 2.1 billion | `int count = 10;` |
-| `long` | whole numbers up to about 9.2 × 10¹⁸ | `long stars = 100000000000;` |
-| `double` | numbers with a fraction, about 15 digits exact | `double pi = 3.14159;` |
-| `bool` | `true` or `false` | `bool done = false;` |
-| `char` | one character | `char letter = "x";` |
-| `string` | text | `string city = "Vienna";` |
-
-There are more (`byte`, `short`, `uint`, `float`, ...) for special needs; [language.md](language.md#types) lists them all.
-
-Rules for names: they start with a letter or `_`, continue with letters, digits or `_`, and case matters (`total` and `Total` are different). Choose names that say what the value means: `seconds_left` beats `s`.
-
-A variable without a starting value starts at zero: `0`, `0.0`, `false`, or empty text.
-
-A variable cannot change its type. `int count = 2.5;` is an error, because 2.5 does not fit in a whole number. That is what **statically typed** means: `rzc` knows every type before the program runs and catches the mismatch for you.
-
-### Tasks
-
-1. Make variables for your age (`int`), your height in metres (`double`) and your name (`string`), and print them.
-2. Make an `int` called `score` that starts at 10. Add 5, then double it, using assignments. Print it (the answer is 30).
-
-<details><summary>Solution</summary>
-
-```c
-import stdio;
-
-int main() {
-    int age = 30;
-    double height = 1.72;
-    string name = "Ada";
-    print(age);
-    print(height);
-    print(name);
-
-    int score = 10;
-    score = score + 5;
-    score = score * 2;
-    print(score);
-    return 0;
-}
-```
-
-</details>
+Try storing your name, age and height in three locals. Then print them in a sentence.
 
 ## 5. Arithmetic
 
@@ -349,66 +236,21 @@ int main() {
 
 ## 6. Reading input
 
-Programs become interesting when they react to the person using them. `stdio` reads one line at a time:
+Use `input()` to read one line as text, including spaces. You can add a prompt inside the parentheses.
 
-| Function | Reads |
-|---|---|
-| `read_int()` | a line as a whole number (`int`); 0 if it is not a number |
-| `read_long()` | the same as a `long` |
-| `read_double()` | a line as a `double` |
-| `read_input(line)` | a line of text into a `char` array (lesson 11 explains arrays of characters) |
+```rz
+import stdio
 
-```c
-import stdio;
-
-int main() {
-    write_string("First number: ");
-    int a = read_int();
-    write_string("Second number: ");
-    int b = read_int();
-    write_string("Sum: ");
-    print(a + b);
-    return 0;
+local main() {
+    local name = input("Name? ")
+    local town = input("Town? ")
+    print(f"{name} lives in {town}.")
 }
 ```
 
-```
-First number: 5
-Second number: 8
-Sum: 13
-```
+Use `read_int()` for a whole number or `read_double()` for a fraction. Each call reads the next input line.
 
-The question uses `write_string`, so the answer is typed on the same line.
-
-### Tasks
-
-1. Ask for a temperature in Celsius and print it in Fahrenheit: F = C × 9 / 5 + 32. (37 gives 98.6.)
-2. Ask for the width and height of a rectangle and print its area and perimeter.
-
-<details><summary>Solution</summary>
-
-```c
-import stdio;
-
-int main() {
-    write_string("Celsius: ");
-    double celsius = read_double();
-    write_string("Fahrenheit: ");
-    print(celsius * 9 / 5 + 32);
-
-    write_string("Width: ");
-    double width = read_double();
-    write_string("Height: ");
-    double height = read_double();
-    write_string("Area: ");
-    print(width * height);
-    write_string("Perimeter: ");
-    print(2 * (width + height));
-    return 0;
-}
-```
-
-</details>
+Try asking for a name and a whole number, then print a sentence with the number doubled.
 
 ## 7. Decisions
 
@@ -906,118 +748,21 @@ int main() {
 
 ## 11. Text
 
-A `string` points at text that already exists, such as `"hello"`. You can print it, pass it around and read its characters with `text[i]`, but not change it. To **build** or **change** text, use an array of characters, `char name[32]`, which has room for up to 31 characters plus an invisible end marker `'\0'`.
+You can print the text from `input()` directly or include it in a message.
 
-razum has no `+` or `==` for text; the `text` library has functions instead:
+```rz
+import stdio
 
-```c
-import stdio;
-import text;
-
-int main() {
-    char name[32];
-    write_string("What is your name? ");
-    read_input(name);
-
-    char greeting[64] = "Hello, ";
-    concat(greeting, name);
-    concat(greeting, "!");
-    print(greeting);
-
-    write_string("Letters: ");
-    print(length(name));
-    print(name[0]);
-
-    if (equals(name, "Ada")) {
-        print("Nice to meet you, Countess.");
-    }
-
-    to_upper(name);
-    print(name);
-
-    char number[16];
-    int_to_text(number, 2026);
-    concat(greeting, number);
-    print(greeting);
-    return 0;
+local main() {
+    local dish = input("Favorite dish? ")
+    print(f"Today we are making {dish}.")
+    print(f"You typed {dish.length} bytes.")
 }
 ```
 
-```
-What is your name? Ada
-Hello, Ada!
-Letters: 3
-A
-Nice to meet you, Countess.
-ADA
-Hello, Ada!2026
-```
+A character can occupy more than one byte. When you need to edit text in place or work with an external API, see the [text library](libraries.md#text) for character arrays and checked text buffers.
 
-| Function | Does |
-|---|---|
-| `length(text)` | number of characters |
-| `copy(target, text)` | replaces the text in a `char` array |
-| `concat(target, text)` | appends to the text in a `char` array |
-| `equals(a, b)` | `true` if the texts are the same |
-| `find(text, part)` | where `part` starts, or -1 |
-| `to_upper(target)`, `to_lower(target)` | changes letter case in place |
-| `int_to_text(target, number)`, `parse_int(text)` | number to text and back |
-
-[libraries.md](libraries.md#text) has the full list. These functions never write past the end of the array; text that does not fit is cut off.
-
-A `char` is a small number (its character code), so characters can be compared: `c >= "a" && c <= "z"` is true for a lowercase letter.
-
-### Tasks
-
-1. Read a word and count its vowels (a, e, i, o, u, upper or lower case). Tip: `lower_char(c)` gives the lowercase version of a character.
-2. Read a word and print whether it is a **palindrome** (the same backwards, like `level` or `racecar`).
-
-<details><summary>Solution</summary>
-
-```c
-import stdio;
-import text;
-
-bool is_vowel(char c) {
-    switch (lower_char(c)) {
-        case "a", "e", "i", "o", "u":
-            return true;
-        default:
-            return false;
-    }
-}
-
-bool is_palindrome(string word) {
-    int size = (int)length(word);
-    for (int i = 0; i < size / 2; i++) {
-        if (word[i] != word[size - 1 - i]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-int main() {
-    char word[64];
-    write_string("Word: ");
-    read_input(word);
-    int vowels = 0;
-    for (int i = 0; i < length(word); i++) {
-        if (is_vowel(word[i])) {
-            vowels++;
-        }
-    }
-    write_string("Vowels: ");
-    print(vowels);
-    write_string("Palindrome: ");
-    print(is_palindrome(word));
-    return 0;
-}
-```
-
-The palindrome check compares the first character with the last, the second with the second-to-last, and so on, until the middle.
-
-</details>
+Try reading a person's first and last names separately and printing the last name first.
 
 ## 12. Structs
 

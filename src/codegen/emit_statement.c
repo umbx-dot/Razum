@@ -19,6 +19,11 @@ void emit_simple_statement(FunctionContext *context, Statement *statement) {
             emit_assignment(context, statement);
             return;
         case STATEMENT_RETURN:
+            if (owned_record(context->function->return_shape)) {
+                emit_record_return(context, statement);
+                emit_epilogue(context);
+                return;
+            }
             if (statement->owner_drops != NULL || context->function->return_type == TYPE_ARRAY) {
                 emit_owner_return(context, statement);
                 emit_epilogue(context);

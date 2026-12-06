@@ -1,0 +1,40 @@
+import windows
+
+int read_input_byte(InputReader reader) {
+    if (!reader.console) {
+        char value = (char)0
+        uint count = 0
+        if (ReadFile(reader.handle, &value, 1, &count, 0) == 0) {
+            uint error = GetLastError()
+            return error == 38 || error == 109 ? -1 : -2
+        }
+        return count == 0 ? -1 : (int)value
+    }
+    if (reader.position < reader.length) {
+        int value = (int)reader.bytes[reader.position]
+        reader.position++
+        return value
+    }
+    int unit = reader.pending == -1 ? read_console_unit(reader.handle) : reader.pending
+    reader.pending = -1
+    if (unit < 0) {
+        return unit
+    }
+    ushort wide[2] = {(ushort)unit, 0}
+    int units = 1
+    if (unit >= 55296 && unit <= 56319) {
+        int next = read_console_unit(reader.handle)
+        if (next >= 56320 && next <= 57343) {
+            wide[1] = (ushort)next
+            units = 2
+        } else {
+            reader.pending = next
+        }
+    }
+    reader.length = WideCharToMultiByte(65001, 0, wide, units, reader.bytes, reader.bytes.length, 0, 0)
+    reader.position = 1
+    if (reader.length <= 0) {
+        return -2
+    }
+    return (int)reader.bytes[0]
+}

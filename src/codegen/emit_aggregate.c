@@ -46,6 +46,26 @@ static void emit_fill(FunctionContext *context, const char *base, long long offs
         emit_fill_text(context, base, offset, initial);
         return;
     }
+    if (managed_array(shape)) {
+        emit_array_value(context, initial);
+        emit(context, "mov qword [%s], rax", place);
+        emit(context, "mov qword [%s + 8], rdx", place);
+        return;
+    }
+    if (owned_record(shape) && initial->kind == EXPRESSION_NAME) {
+        emit_address(context, initial);
+        emit(context, "mov rcx, rax");
+        emit(context, "lea rax, [%s]", place);
+        emit_copy_bytes(context, shape_size(shape));
+        emit_record_owners(context, initial->name.symbol, shape->structure, 0, true);
+        return;
+    }
+    if (owned_record(shape) && initial->kind == EXPRESSION_CALL) {
+        Operand destination = {.is_address = true};
+        snprintf(destination.text, sizeof destination.text, "[%s + %lld]", base, offset);
+        emit_call_with_record_slot(context, initial, &destination);
+        return;
+    }
     if (initial->kind != EXPRESSION_LIST) {
         Operand operand = {0};
         if (is_floating(shape->kind)) {
@@ -70,7 +90,7 @@ static void emit_fill(FunctionContext *context, const char *base, long long offs
     }
 }
 
-static void emit_copy_bytes(FunctionContext *context, int size) {
+void emit_copy_bytes(FunctionContext *context, int size) {
     if (size > UNROLL_LIMIT) {
         const char *loop = new_label(context, "copy");
         emit(context, "mov r8d, %d", size / 8);
@@ -123,7 +143,14 @@ void emit_aggregate_declaration(FunctionContext *context, Statement *statement) 
     self.name.symbol = symbol;
     bool is_copy = initial != NULL && initial->kind != EXPRESSION_LIST && initial->kind != EXPRESSION_STRING;
     if (is_copy) {
+        if (owned_record(symbol->shape) && initial->kind == EXPRESSION_CALL) {
+            emit_record_binding(context, symbol, initial, false);
+            return;
+        }
         emit_copy(context, &self, initial);
+        if (owned_record(symbol->shape)) {
+            emit_record_owners(context, initial->name.symbol, symbol->shape->structure, 0, true);
+        }
         return;
     }
     char base[OPERAND_SIZE];

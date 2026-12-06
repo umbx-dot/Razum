@@ -1,0 +1,12 @@
+void print_chars(borrow char[] value) {
+    unsafe {
+        asm {
+            call rz@lock_output
+            mov rcx, qword [rsp + .value]
+            mov rdx, qword [rsp + .value@length]
+            call rz@write
+            call rz@write_newline
+            call rz@unlock_output
+        }
+    }
+}

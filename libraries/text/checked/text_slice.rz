@@ -1,0 +1,3 @@
+borrow char[] text_slice(borrow char[] input, int start, int count) from input {
+    return slice(input, start, count)
+}

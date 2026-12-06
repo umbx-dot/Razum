@@ -17,8 +17,18 @@ void owner_access(Ownership *check, const Symbol *root, const OwnerLoan *through
         return;
     }
     for (const OwnerLoan *loan = check->loans; loan != NULL; loan = loan->next) {
-        if (loan != through && loan->root == root && (mode == POINTER_EXCLUSIVE || loan->mode == POINTER_EXCLUSIVE)) {
-            compile_error(value->line, value->column, "cannot access '%s' while a conflicting borrow is active", root->name);
+        if (loan->binding != NULL && loan->binding->last_loan_use != 0 &&
+            loan->binding->last_loan_use < check->top_level_statement) {
+            continue;
+        }
+        if (loan->root == root && (mode == POINTER_EXCLUSIVE || loan->mode == POINTER_EXCLUSIVE)) {
+            const OwnerLoan *ancestor = through;
+            while (ancestor != NULL && ancestor != loan) {
+                ancestor = ancestor->parent;
+            }
+            if (ancestor == NULL) {
+                compile_error(value->line, value->column, "cannot access '%s' while a conflicting borrow is active", root->name);
+            }
         }
     }
 }
@@ -26,6 +36,9 @@ void owner_access(Ownership *check, const Symbol *root, const OwnerLoan *through
 static const Symbol *borrow_root(Ownership *check, OwnerState state, Expression *place) {
     switch (place->kind) {
         case EXPRESSION_NAME:
+            if (owned_record(place->shape)) {
+                owner_read(check, state, place->name.symbol, place);
+            }
             return place->name.symbol;
         case EXPRESSION_INDEX:
             owner_expression(check, state, place->index.index, false);
@@ -62,9 +75,9 @@ static const Symbol *borrow_root(Ownership *check, OwnerState state, Expression 
     }
 }
 
-void owner_borrow(Ownership *check, OwnerState state, Expression *value, PointerMode mode, const Symbol *binding) {
+const OwnerLoan *owner_borrow(Ownership *check, OwnerState state, Expression *value, PointerMode mode, const Symbol *binding) {
     if (value == NULL) {
-        return;
+        return NULL;
     }
     const OwnerLoan *source = NULL;
     const Symbol *root = NULL;
@@ -72,6 +85,8 @@ void owner_borrow(Ownership *check, OwnerState state, Expression *value, Pointer
         owner_expression(check, state, LIST_AT(value->call.arguments, Expression, 1), false);
         owner_expression(check, state, LIST_AT(value->call.arguments, Expression, 2), false);
         value = LIST_AT(value->call.arguments, Expression, 0);
+    } else if (value->kind == EXPRESSION_CALL && value->call.target != NULL && value->call.target->borrow_source != 0) {
+        return owner_call(check, state, value, true, binding);
     }
     if (value->kind == EXPRESSION_NAME && value->type == TYPE_ARRAY) {
         const Symbol *symbol = value->name.symbol;
@@ -83,28 +98,31 @@ void owner_borrow(Ownership *check, OwnerState state, Expression *value, Pointer
             root = symbol;
         } else if (array_mode != POINTER_RAW) {
             source = owner_find_loan(check, symbol);
-            if (source != NULL && (source->mode == POINTER_SHARED || binding == NULL)) {
+            if (source != NULL) {
                 root = source->root;
             }
         }
+    } else if (value->kind == EXPRESSION_FIELD && value->type == TYPE_ARRAY && pointer_mode(value->shape) == POINTER_OWNED) {
+        root = owner_record_origin(check, state, value, &source);
     } else if (value->kind == EXPRESSION_ADDRESS) {
         root = borrow_root(check, state, value->unary.operand);
     } else if (value->kind == EXPRESSION_NAME) {
         source = owner_find_loan(check, value->name.symbol);
-        if (source != NULL && (source->mode == POINTER_SHARED || binding == NULL)) {
+        if (source != NULL) {
             root = source->root;
         }
     }
     if (root == NULL || root->kind == SYMBOL_GLOBAL ||
-        (mode == POINTER_EXCLUSIVE && ((root->is_readonly && pointer_mode(root->shape) != POINTER_OWNED) ||
+        (mode == POINTER_EXCLUSIVE && ((root->is_readonly && !owns_storage(root->shape)) ||
                                        (source != NULL && source->mode == POINTER_SHARED)))) {
         if (check->report) {
             compile_error(value->line, value->column, "a borrow needs a compatible local place, such as &value or &*owner");
         }
-        return;
+        return NULL;
     }
     owner_access(check, root, source, mode, value);
     OwnerLoan *loan = arena_alloc(sizeof *loan);
-    *loan = (OwnerLoan){.binding = binding, .root = root, .mode = mode, .next = check->loans};
+    *loan = (OwnerLoan){.binding = binding, .root = root, .mode = mode, .parent = source, .next = check->loans};
     check->loans = loan;
+    return loan;
 }

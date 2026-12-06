@@ -1,0 +1,37 @@
+import stdio
+
+borrow int[] tail(borrow int[] input, int start) from input {
+    return slice(input, start, input.length - start)
+}
+
+borrow int[] select_tail(bool skip, borrow int[] first, borrow int[] second) from second {
+    if (skip) {
+        return tail(second, first.length)
+    }
+    borrow int[] view = second
+    return view
+}
+
+checked int sum(borrow int[] input) {
+    int total = 0
+    for (int i = 0; i < input.length; i++) {
+        total += input[i]
+    }
+    return total
+}
+
+int main() {
+    int prefix[] = {99}
+    owned int[] data = new int[4]
+    data[1] = 4
+    data[2] = 7
+    data[3] = 9
+    {
+        borrow int[] out = select_tail(true, prefix, data)
+        print(out.length)
+        print(sum(tail(out, 1)))
+    }
+    data[0] = 21
+    print(sum(select_tail(false, prefix, data)))
+    return 0
+}

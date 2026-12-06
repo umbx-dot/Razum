@@ -45,7 +45,7 @@ $vsixManifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Language="en-US" Id="$($manifest.name)" Version="$($manifest.version)" Publisher="$($manifest.publisher)"/>
+    <Identity Language="en-US" Id="$($manifest.name)" Version="$($manifest.version)" Publisher="$($manifest.publisher)" TargetPlatform="win32-x64"/>
     <DisplayName>$($manifest.displayName)</DisplayName>
     <Description xml:space="preserve">$($manifest.description)</Description>
     <Categories>Programming Languages</Categories>

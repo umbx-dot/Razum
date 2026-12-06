@@ -1,6 +1,10 @@
 #include "codegen/codegen.h"
 
 void emit_release_owner(FunctionContext *context, const Symbol *symbol) {
+    if (owned_record(symbol->shape)) {
+        emit_record_owners(context, symbol, symbol->shape->structure, 0, false);
+        return;
+    }
     Operand operand = memory_operand(symbol);
     emit(context, "mov rcx, %s", operand.text);
     emit(context, "call rz@release");

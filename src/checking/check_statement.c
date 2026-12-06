@@ -2,6 +2,10 @@
 #include "checking/reference_lifetime.h"
 #include "checking/inferred_local.h"
 
+#include <stdio.h>
+#include <string.h>
+
+#include "common/arena.h"
 #include "common/diagnostics.h"
 
 static void check_branch(Checker *checker, Statement *statement) {
@@ -46,6 +50,19 @@ static void check_declaration(Checker *checker, Statement *statement) {
     }
     Shape *shape = statement->declaration.shape;
     const char *name = statement->declaration.name;
+    if (statement->declaration.array_view) {
+        Symbol *view = scopes_declare(&checker->scopes, name, shape, SYMBOL_LOCAL, statement->line, statement->column, 0);
+        view->is_reference = true;
+        view->size = 16;
+        if (view->length_label == NULL) {
+            size_t length = strlen(view->label) + sizeof "@length";
+            char *label = arena_alloc(length);
+            snprintf(label, length, "%s@length", view->label);
+            view->length_label = label;
+        }
+        statement->declaration.symbol = view;
+        return;
+    }
     for (Shape *level = shape; level->kind == TYPE_ARRAY; level = (Shape *)level->element) {
         resolve_count(checker, level);
     }
@@ -60,6 +77,9 @@ static void check_declaration(Checker *checker, Statement *statement) {
     }
     if (pointer_mode(shape) != POINTER_RAW && statement->declaration.initial == NULL) {
         compile_error(statement->line, statement->column, "managed pointer '%s' needs an initializer", name);
+    }
+    if (owned_record(shape) && statement->declaration.initial == NULL) {
+        compile_error(statement->line, statement->column, "struct '%s' has owned fields and needs an initializer", name);
     }
     if (statement->declaration.initial != NULL) {
         InitialWork work = {checker, shape, statement->declaration.initial, name};
@@ -110,6 +130,9 @@ static void check_assignment(Checker *checker, Statement *statement) {
         statement->assignment.value = value->binary.right;
     }
     Operator operator = statement->assignment.operator;
+    if (owns_storage(target->shape) && target->kind != EXPRESSION_NAME) {
+        compile_error(target->line, target->column, "replace the whole owner binding rather than an owned field");
+    }
     if (managed_array(target->shape)) {
         if (operator != OP_ASSIGN || target->kind != EXPRESSION_NAME) {
             compile_error(target->line, target->column, "managed arrays can only be moved into a binding");
@@ -153,7 +176,15 @@ static void check_increment(Checker *checker, Statement *statement) {
 
 static void check_return(Checker *checker, Statement *statement) {
     Function *function = checker->function;
+    if (function->result == RESULT_INFERRED_BODY) {
+        infer_return_value(checker, statement);
+        return;
+    }
     Expression *value = statement->return_value;
+    if (value == NULL && function->result == RESULT_MAIN) {
+        value = new_expression(EXPRESSION_INT, statement->line, statement->column);
+        statement->return_value = value;
+    }
     if (value == NULL) {
         if (function->return_type != TYPE_VOID) {
             compile_error(statement->line, statement->column, "'%s' must return %s", function->name, type_with_article(function->return_type));
@@ -162,6 +193,10 @@ static void check_return(Checker *checker, Statement *statement) {
     }
     if (function->return_type == TYPE_VOID) {
         compile_error(statement->line, statement->column, "'%s' is void and cannot return a value", function->name);
+    }
+    if (owned_record(function->return_shape)) {
+        check_copy_source(checker, function->return_shape, value, function->name);
+        return;
     }
     ValueType type = check_expression(checker, value);
     store_text_as_char(function->return_shape, value);
@@ -233,7 +268,11 @@ void check_statement(Checker *checker, Statement *statement) {
             check_switch(checker, statement);
             break;
         case STATEMENT_FOR:
-            check_for(checker, statement);
+            if (statement->for_statement.iterable != NULL) {
+                lower_for_each(checker, statement);
+            } else {
+                check_for(checker, statement);
+            }
             break;
         case STATEMENT_RETURN:
             check_return(checker, statement);

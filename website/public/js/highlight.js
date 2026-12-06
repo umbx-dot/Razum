@@ -6,7 +6,7 @@ const TYPES = new Set([
     "void", "bool", "char", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong", "float", "double", "string",
 ]);
 const LITERALS = new Set(["true", "false", "null"]);
-const BUILT_IN = new Set(["print", "printf", "free"]);
+const BUILT_IN = new Set(["print", "printf", "free", "input", "try_input", "has_key", "shrink_array"]);
 const TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+|[A-Za-z_]\w*|\s+|[\s\S]/gy;
 
 export function escapeHtml(text) {
@@ -28,19 +28,23 @@ function classify(token, code, end) {
         return "number";
     }
     if (/[A-Za-z_]/.test(first)) {
+        const tail = code.slice(end);
         if (KEYWORDS.has(token) ||
-            (token === "unsafe" && /^\s*\{/.test(code.slice(end))) ||
-            (token === "checked" && /^(?:\s*;|\s+\w+\s+\w+)/.test(code.slice(end)))) {
+            (token === "in" && /\bfor\s+[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)?\s+$/.test(code.slice(0, end - 2))) ||
+            (token === "unsafe" && /^\s*\{/.test(tail)) ||
+            (token === "checked" && /^(?:\s*;|\s+\w+\s+\w+)/.test(tail)) ||
+            (token === "from" && /^\s+[A-Za-z_]\w*\s*(?:[;{]|$)/.test(tail) && /\)\s*$/.test(code.slice(0, end - token.length)))) {
             return "keyword";
         }
-        if (TYPES.has(token) || ((token === "local" || token === "localconst") && /^\s+[A-Za-z_]\w*\s*=/.test(code.slice(end))) ||
-            ((token === "owned" || token === "borrow" || token === "borrow_mut") && /^\s+[A-Za-z_]\w*\s*\*/.test(code.slice(end)))) {
+        if (TYPES.has(token) || ((token === "local" || token === "localconst") && /^\s+[A-Za-z_]\w*\s*=/.test(tail)) ||
+            (token === "local" && /^\s+[A-Za-z_]\w*\s*\(/.test(tail)) ||
+            ((token === "owned" || token === "borrow" || token === "borrow_mut") && /^\s+[A-Za-z_]\w*\s*(?:\*|\[\s*\])/.test(tail))) {
             return "type";
         }
         if (LITERALS.has(token)) {
             return "literal";
         }
-        const rest = code.slice(end).match(/^\s*(.)/);
+        const rest = tail.match(/^\s*(.)/);
         if (rest && rest[1] === "(") {
             return BUILT_IN.has(token) ? "builtin" : "function";
         }
@@ -61,13 +65,54 @@ function classify(token, code, end) {
     return null;
 }
 
+function formatEnd(code, at) {
+    const lexer = new RegExp(TOKEN.source, "gy");
+    let depth = 1;
+    lexer.lastIndex = at;
+    for (let match; (match = lexer.exec(code));) {
+        if (match[0] === "{") { depth++; }
+        if (match[0] === "}" && --depth === 0) { return match.index; }
+    }
+    return -1;
+}
+
+function formattedText(code, start) {
+    let html = "";
+    let literal = start;
+    for (let index = start + 2; index < code.length && code[index] !== "\n"; index++) {
+        const character = code[index];
+        if (character === "\\" || ((character === "{" || character === "}") && code[index + 1] === character)) {
+            index++;
+        } else if (character === "{") {
+            const end = formatEnd(code, index + 1);
+            if (end < 0) { break; }
+            html += `<span class="tok-string">${escapeHtml(code.slice(literal, index))}</span>`;
+            html += `<span class="tok-punctuation">{</span>${highlight(code.slice(index + 1, end))}<span class="tok-punctuation">}</span>`;
+            literal = end + 1;
+            index = end;
+        } else if (character === '"') {
+            html += `<span class="tok-string">${escapeHtml(code.slice(literal, index + 1))}</span>`;
+            return { html, end: index + 1 };
+        }
+    }
+    const end = code.indexOf("\n", literal);
+    const limit = end < 0 ? code.length : end;
+    return { html: html + `<span class="tok-string">${escapeHtml(code.slice(literal, limit))}</span>`, end: limit };
+}
+
 export function highlight(code) {
     let html = "";
-    TOKEN.lastIndex = 0;
+    const lexer = new RegExp(TOKEN.source, "gy");
     let match;
-    while (TOKEN.lastIndex < code.length && (match = TOKEN.exec(code))) {
+    while (lexer.lastIndex < code.length && (match = lexer.exec(code))) {
         const token = match[0];
-        const kind = classify(token, code, TOKEN.lastIndex);
+        if (token === "f" && code[lexer.lastIndex] === '"') {
+            const format = formattedText(code, match.index);
+            html += format.html;
+            lexer.lastIndex = format.end;
+            continue;
+        }
+        const kind = classify(token, code, lexer.lastIndex);
         const escaped = escapeHtml(token);
         html += kind ? `<span class="tok-${kind}">${escaped}</span>` : escaped;
     }

@@ -104,6 +104,9 @@ static void emit_index_address(FunctionContext *context, Expression *expression)
     if (expression->index.needs_bounds_check) {
         emit_array_bounds(context, expression);
     }
+    if (base->kind == EXPRESSION_FIELD && managed_array(base->shape)) {
+        emit(context, "mov rax, qword [rax]");
+    }
     emit_scaled_add(context, element_size);
 }
 
@@ -138,5 +141,10 @@ void emit_length(FunctionContext *context, const Expression *expression) {
         emit(context, "mov eax, %d", array->shape->count);
         return;
     }
-    emit(context, "mov rax, qword [rsp + %s]", array->name.symbol->length_label);
+    if (array->kind == EXPRESSION_FIELD) {
+        emit_address(context, (Expression *)array);
+        emit(context, "mov rax, qword [rax + 8]");
+    } else {
+        emit(context, "mov rax, qword [rsp + %s]", array->name.symbol->length_label);
+    }
 }

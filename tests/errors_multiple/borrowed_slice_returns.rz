@@ -1,0 +1,39 @@
+borrow int[] local_escape(borrow int[] input) from input {
+    int local_data[] = {10, 20}
+    return slice(local_data, 0, 1)
+}
+
+borrow int[] wrong_source(borrow int[] first, borrow int[] second) from first {
+    return second
+}
+
+borrow int[] identity(borrow int[] data) from data {
+    return data
+}
+
+void move_while_borrowed() {
+    owned int[] data = new int[1]
+    borrow int[] view = identity(data)
+    owned int[] moved = data
+    int count = view.length
+}
+
+void write_while_borrowed() {
+    int data[] = {1, 2}
+    borrow int[] view = identity(identity(data))
+    data[0] = 10
+    int count = view.length
+}
+
+void conflict(borrow int[] view, borrow_mut int[] other) {
+    other[0] = view[0]
+}
+
+void simultaneous() {
+    int data[] = {1, 2}
+    conflict(identity(data), data)
+}
+
+int main() {
+    return 0
+}

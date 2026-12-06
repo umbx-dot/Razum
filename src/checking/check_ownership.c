@@ -1,12 +1,21 @@
 #include "checking/ownership.h"
 
+#include <string.h>
+
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
+bool owner_borrowable_shape(const Shape *shape) {
+    PointerMode mode = pointer_mode(shape);
+    return owner_plain_shape(shape->element) ||
+           (shape->kind == TYPE_POINTER && mode != POINTER_OWNED && owned_record(shape->element));
+}
+
 static void check_interface_shape(const Shape *shape, bool result) {
     PointerMode mode = pointer_mode(shape);
-    bool valid = mode != POINTER_RAW ? owner_plain_shape(shape->element) :
-                 (owner_plain_shape(shape) && !is_aggregate(shape->kind)) || (result && shape->kind == TYPE_VOID);
+    bool valid = mode != POINTER_RAW ? owner_borrowable_shape(shape) :
+                 (owner_plain_shape(shape) && !is_aggregate(shape->kind)) ||
+                 (result ? shape->kind == TYPE_VOID || owned_record(shape) : shape->kind == TYPE_STRING);
     if (!valid) {
         compile_error(shape->line, shape->column, "checked function interfaces require plain scalars or managed pointers");
     }
@@ -16,10 +25,11 @@ static void check_managed_function(void *data) {
     Function *function = data;
     diagnostic_source_path = function->source_path;
     Ownership check = {.function = function, .report = true};
+    record_last_loan_uses(function);
     check_interface_shape(function->return_shape, true);
     for (int index = 0; index < function->declared.count; index++) {
         Symbol *symbol = LIST_AT(function->declared, Symbol, index);
-        if (pointer_mode(symbol->shape) == POINTER_OWNED) {
+        if (owns_storage(symbol->shape)) {
             symbol->owner_index = check.count++;
         }
     }
@@ -30,8 +40,14 @@ static void check_managed_function(void *data) {
     for (int index = 0; index < function->parameters.count; index++) {
         Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
         const Symbol *symbol = parameter->symbol;
-        check_interface_shape(parameter->shape, false);
         PointerMode mode = pointer_mode(parameter->shape);
+        bool entry_arguments = !function->is_library && strcmp(function->name, "main") == 0 &&
+                               function->parameters.count == 1 && parameter->type == TYPE_ARRAY &&
+                               mode == POINTER_RAW && parameter->shape->count < 0 &&
+                               parameter->shape->element->kind == TYPE_STRING;
+        if (!entry_arguments) {
+            check_interface_shape(parameter->shape, false);
+        }
         if (mode == POINTER_OWNED) {
             state.values[symbol->owner_index] = OWNER_LIVE;
             owner_scope(&check, symbol);

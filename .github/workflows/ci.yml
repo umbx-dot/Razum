@@ -30,6 +30,8 @@ jobs:
           trap 'kill "$compositor" 2>/dev/null || true; rm -rf "$XDG_RUNTIME_DIR"' EXIT
           timeout 10 bash -c 'until [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]; do sleep 0.1; done'
           RZ_REQUIRE_GUI=1 xvfb-run -a ./build.sh --test
+      - name: Check 64-target rebuilds
+        run: python3 benchmarks/run_projects.py build/rz --large --runs 3
       - name: Check installer
         run: |
           ./build.sh --installer
@@ -50,7 +52,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: razum-linux-x86_64
-          path: build/razum-setup.sh
+          path: |
+            build/razum-setup.sh
+            build/*.vsix
           if-no-files-found: error
 
   windows:
@@ -88,6 +92,10 @@ jobs:
           try {
               $install = Start-Process $setup -ArgumentList '--quiet', '--no-vscode' -Wait -PassThru
               if ($install.ExitCode -ne 0) { throw "Setup failed with exit code $($install.ExitCode)" }
+              Set-Content -Path "$bin\rzc.exe" -Value 'old compiler'
+              Set-Content -Path "$bin\rz.exe" -Value 'old project driver'
+              $upgrade = Start-Process $setup -ArgumentList '--quiet', '--no-vscode' -Wait -PassThru
+              if ($upgrade.ExitCode -ne 0) { throw "Setup upgrade failed with exit code $($upgrade.ExitCode)" }
               if (Test-Path "$bin\nasm.exe") { throw 'Setup installed NASM' }
               foreach ($tool in 'rzc.exe', 'rz.exe') {
                   if ((Get-FileHash "build\$tool").Hash -ne (Get-FileHash "$bin\$tool").Hash) {
@@ -112,5 +120,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: razum-windows-x86_64
-          path: build/installer/razum-setup.exe
+          path: |
+            build/installer/razum-setup.exe
+            build/*.vsix
           if-no-files-found: error

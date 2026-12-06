@@ -47,7 +47,7 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     symbol->column = column;
     if (scopes->function != NULL) {
         list_push(&scopes->function->declared, symbol);
-        scopes->function->has_managed_values |= pointer_mode(shape) != POINTER_RAW;
+        scopes->function->has_managed_values |= pointer_mode(shape) != POINTER_RAW || owned_record(shape);
     }
     symbol->kind = kind;
     symbol->scope_depth = scopes->depth;

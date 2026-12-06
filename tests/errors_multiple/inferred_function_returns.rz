@@ -1,0 +1,14 @@
+local recursive(int n) {
+    return recursive(n)
+}
+
+local mixed(bool flag) {
+    if (flag) { return 1 }
+    return "one"
+}
+
+local missing(bool flag) {
+    if (flag) { return 2 }
+}
+
+local main() {}

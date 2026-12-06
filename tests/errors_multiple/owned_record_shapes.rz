@@ -1,0 +1,14 @@
+struct Buffer {
+    owned int[] data
+    int used
+}
+
+Buffer global_buffer
+
+void invalid_buffer() {
+    Buffer no_initializer
+    Buffer incomplete = {new int[5]}
+    Buffer container[2]
+}
+
+int main() { return 0 }

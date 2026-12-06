@@ -96,6 +96,7 @@ struct Shape {
     PointerList parameters;
     const Shape *result;
     const EnumType *enumeration;
+    const PointerList *map_keys;
     struct Expression *count_expression;
     int line;
     int column;
@@ -148,7 +149,16 @@ struct StructType {
     int column;
     const char *source_path;
     LayoutState layout;
+    bool has_owned_fields;
 };
+
+static inline bool owned_record(const Shape *shape) {
+    return shape != NULL && shape->kind == TYPE_STRUCT && shape->structure != NULL && shape->structure->has_owned_fields;
+}
+
+static inline bool owns_storage(const Shape *shape) {
+    return pointer_mode(shape) == POINTER_OWNED || owned_record(shape);
+}
 
 typedef enum {
     SYMBOL_GLOBAL,
@@ -167,6 +177,7 @@ typedef struct Symbol {
     int scope_depth;
     int parameter_number;
     int owner_index;
+    int last_loan_use;
     bool is_reference;
     bool is_used;
     bool address_taken;
@@ -214,6 +225,8 @@ struct Expression {
     int column;
     ValueType type;
     const Shape *shape;
+    bool is_format;
+    const PointerList *literal_keys;
     union {
         struct {
             int64_t value;
@@ -238,6 +251,10 @@ struct Expression {
             bool is_free;
             bool is_print;
             bool is_slice;
+            bool is_print_sequence;
+            const PointerList *map_keys;
+            bool map_membership;
+            bool shrinks_array;
             Expression *callee;
         } call;
         struct {
@@ -265,6 +282,7 @@ struct Expression {
             Expression *base;
             Expression *index;
             bool needs_bounds_check;
+            bool map_index_lowered;
         } index;
         struct {
             Expression *base;
@@ -333,6 +351,7 @@ struct Statement {
             bool is_const;
             bool inferred;
             bool is_readonly;
+            bool array_view;
         } declaration;
         struct {
             Expression *target;
@@ -357,6 +376,9 @@ struct Statement {
             Expression *condition;
             Statement *step;
             Statement *body;
+            Expression *iterable;
+            const char *element_name;
+            const char *index_name;
         } for_statement;
         struct {
             Expression *value;
@@ -377,9 +399,20 @@ typedef struct {
     Symbol *symbol;
 } Parameter;
 
+typedef enum {
+    RESULT_EXPLICIT,
+    RESULT_PENDING,
+    RESULT_INFERRED_BODY,
+    RESULT_RESOLVED,
+    RESULT_MAIN,
+} FunctionResult;
+
 struct Function {
     ValueType return_type;
     Shape *return_shape;
+    FunctionResult result;
+    int borrow_source;
+    int return_position;
     const char *name;
     PointerList parameters;
     Statement *body;
@@ -406,6 +439,7 @@ struct Function {
 
 typedef struct GlobalVariable {
     ValueType type;
+    bool declaration_checked;
     Shape *shape;
     const char *name;
     Expression *initial;
@@ -437,6 +471,7 @@ typedef struct {
     PointerList prototypes;
     const char *main_path;
     bool is_window_program;
+    bool signatures_ready;
     bool optimize;
     bool zen3;
     Target target;

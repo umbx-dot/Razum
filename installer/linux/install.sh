@@ -2,8 +2,12 @@
 set -eu
 
 install_release() {
-    version=v0.3.1
-    release="https://github.com/umbx-dot/Razum/releases/download/$version"
+    version=${RAZUM_INSTALL_VERSION:-latest}
+    if [ "$version" = latest ]; then
+        release=https://github.com/umbx-dot/Razum/releases/latest/download
+    else
+        release="https://github.com/umbx-dot/Razum/releases/download/$version"
+    fi
     case "$(uname -s):$(uname -m)" in
         Linux:x86_64) ;;
         *) printf '%s\n' 'This Razum installer requires x86-64 Linux.' >&2; return 1 ;;

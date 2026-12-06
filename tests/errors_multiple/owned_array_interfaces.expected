@@ -1,2 +1,2 @@
-owned_array_interfaces.rz:1:1: error: a borrow cannot be returned
+owned_array_interfaces.rz:1:1: error: a returned slice needs 'from' and the name of its source parameter
 owned_array_interfaces.rz:11:15: error: a managed array needs a checked array parameter

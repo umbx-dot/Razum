@@ -1,0 +1,27 @@
+import stdio
+
+int find_port(string name) {
+    local ports = {"http": 80, "https": 443}
+    if (!has_key(ports, name)) {
+        return -1
+    }
+    return ports[name]
+}
+
+local main() {
+    local scores = [10, 25, 30]
+    local table = [[1, 2], [3, 4]]
+    local labels = ["one", "two"]
+    local ports = {"http": 80, "https": 443}
+    ports["http"] = 81
+    int total = 0
+    for value in scores {
+        total += value
+    }
+    print(total)
+    print(table[1][0])
+    print(labels[1])
+    print(ports["http"])
+    print(find_port("https"))
+    print(find_port("smtp"))
+}

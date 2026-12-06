@@ -26,7 +26,7 @@ int main() {
 .\build\rzc.exe examples\hello.rz --run
 ```
 
-Razum 0.3.1 adds owned arrays, checked slices, parallel project builds, and optional statement semicolons. [Install Razum](docs/install.md)
+Razum 0.3.2 adds inferred function results, value loops, formatted output, list and map literals, whole-line input, and simpler checked memory. [Install Razum](docs/install.md)
 
 A hello world is a 1,328-byte `.exe` on Windows and a 728-byte executable on Linux. `rzc` is written in C17. Its standard libraries are written in razum itself, with `asm { }` blocks where they need the machine directly, and are embedded into `rzc.exe`.
 
@@ -76,7 +76,7 @@ Use `import archive;` to create ZIP, TAR, TAR.GZ and 7z archives, read RAR files
 ## Install (Linux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/v0.3.1/installer/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh
 ```
 
 To build the installer from a checkout:
@@ -226,17 +226,25 @@ These build `website/learn.rz` using `build/rzc.exe` or the installed `rzc` on W
 
 ## Editor support (VS Code)
 
-`editors/vscode/` is a VS Code extension. It gives `.rz` files an icon and syntax highlighting, including assembly inside `asm { }`. It closes pairs and provides snippets (`main`, `fn`, `if`, `ife`, `elif`, `for`, `fori`, `while`, `do`, `switch`, `struct`, `asm`, `import`, `print`). It checks code while you type, shows types and signatures on hover, jumps to declarations with F12 and adds Run and Show Generated Assembly. The extension bundles `rzc` and `rz` so it can resolve cached source packages from `razum.toml`. Build both tools before packaging the extension.
+Install the VSIX for your platform. Each package includes `rzc` and `rz`, so Run, project builds, diagnostics and navigation work with the bundled tools. Use **Razum: Run File** or F5 for the active `.rz` file. **Razum: Build Project** finds the nearest `razum.toml` above the active file. Both commands keep their output in a terminal.
+
+The extension highlights Razum and inline Rasm, supports hover and Go to Definition, and includes snippets for inferred functions and `local main()`. Set `razum.compilerPath` to use a different compiler.
+
+Build both tools before packaging the extension. On Linux, run:
+
+```bash
+./build.sh --installer
+code --install-extension build/razum-0.2.6.vsix --force
+```
+
+On Windows, run:
 
 ```powershell
 $vsix = & .\editors\vscode\package.ps1
-```
-
-```powershell
 code --install-extension $vsix --force
 ```
 
-Then reload VS Code (`Developer: Reload Window`). The installer does both steps for you. To use another `rzc.exe`, set `razum.compilerPath` in the settings.
+You can also select **Extensions → Install from VSIX** in VS Code.
 
 ## Examples
 

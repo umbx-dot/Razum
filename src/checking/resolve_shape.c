@@ -61,9 +61,10 @@ void layout_struct(const Program *program, StructType *structure) {
         if (field->shape->kind == TYPE_VOID) {
             compile_error(field->line, field->column, "a field cannot be void");
         }
-        if (field->shape->kind == TYPE_ARRAY && field->shape->count < 0) {
+        if (field->shape->kind == TYPE_ARRAY && field->shape->count < 0 && !managed_array(field->shape)) {
             compile_error(field->line, field->column, "an array field needs a size, as in char name[32];");
         }
+        structure->has_owned_fields |= owns_storage(field->shape);
         int field_alignment = shape_alignment(field->shape);
         offset = round_up(offset, field_alignment);
         offset += shape_size(field->shape);
@@ -127,6 +128,9 @@ void resolve_shape(const Program *program, Shape *shape) {
     if (shape->kind == TYPE_ARRAY) {
         resolve_count_here(program, shape);
         resolve_shape(program, (Shape *)shape->element);
+        if (owned_record(shape->element)) {
+            compile_error(shape->line, shape->column, "an array cannot contain structs with owned fields");
+        }
         if (shape->count > 0 && (long long)shape->count * shape_size(shape->element) > 0x7FFFFFFF) {
             compile_error(shape->line, shape->column, "%s is larger than 2 GiB", describe_shape(shape));
         }

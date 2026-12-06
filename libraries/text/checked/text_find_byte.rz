@@ -1,0 +1,41 @@
+int text_find_byte(borrow char[] text, char needle) {
+    unsafe {
+        asm {
+            mov rdx, qword [rsp + .text]
+            mov rcx, qword [rsp + .text@length]
+            movzx r8d, byte [rsp + .needle]
+            xor eax, eax
+            cmp rcx, 16
+            jb .tail
+            movd xmm0, r8d
+            punpcklbw xmm0, xmm0
+            punpcklwd xmm0, xmm0
+            pshufd xmm0, xmm0, 0
+        .vector:
+            movdqu xmm1, [rdx + rax]
+            pcmpeqb xmm1, xmm0
+            pmovmskb r9d, xmm1
+            test r9d, r9d
+            jnz .found
+            add eax, 16
+            sub rcx, 16
+            cmp rcx, 16
+            jae .vector
+        .tail:
+            test rcx, rcx
+            jz .missing
+            cmp byte [rdx + rax], r8b
+            je .done
+            inc eax
+            dec rcx
+            jmp .tail
+        .found:
+            bsf r9d, r9d
+            add eax, r9d
+            jmp .done
+        .missing:
+            mov rax, -1
+        .done:
+        }
+    }
+}

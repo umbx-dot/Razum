@@ -7,7 +7,8 @@ ValueType check_slice(Checker *checker, Expression *call) {
         compile_error(call->line, call->column, "slice takes an array name, a start index and a length");
     }
     Expression *array = LIST_AT(call->call.arguments, Expression, 0);
-    if (check_expression(checker, array) != TYPE_ARRAY || array->kind != EXPRESSION_NAME) {
+    if (check_expression(checker, array) != TYPE_ARRAY ||
+        (array->kind != EXPRESSION_NAME && !(array->kind == EXPRESSION_FIELD && managed_array(array->shape)))) {
         compile_error(array->line, array->column, "slice needs a named array");
     }
     for (int index = 1; index < 3; index++) {

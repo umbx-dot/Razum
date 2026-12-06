@@ -51,6 +51,15 @@ native_code() {
     return 0
 }
 
+link_tool() {
+    target="$data/bin/$1"
+    link="$bin/$1"
+    if [ "$(readlink "$link" 2>/dev/null || true)" != "$target" ]; then
+        ln -sfnT "$target" "$link"
+    fi
+    printf 'link:%s\n' "$link" >> "$work/installed"
+}
+
 if [ "$action" = uninstall ]; then
     if [ ! -f "$data/installed" ]; then
         echo "razum is not installed in $prefix"
@@ -75,41 +84,53 @@ fi
 
 ask "Install razum into $prefix?" || exit 1
 marker=$(awk '/^__RAZUM_PAYLOAD__$/ { print NR + 1; exit }' "$0")
-work=$(mktemp -d)
+mkdir -p "$data"
+work=$(mktemp -d "$data/.setup.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 tail -n +"$marker" "$0" | tar -xzf - -C "$work"
 
-if [ -f "$data/installed" ]; then
-    "$0" --quiet --prefix "$prefix" --uninstall > /dev/null
-fi
+for file in rzc rz tomlc17-LICENSE.txt RazumConfig.cmake LICENSE.txt linux-gui-NOTICES.txt; do
+    if [ ! -f "$work/$file" ]; then
+        echo "razum-setup.sh: missing $file in the installer payload" >&2
+        exit 1
+    fi
+done
+chmod 755 "$work/rzc" "$work/rz"
 mkdir -p "$data/bin" "$data/cmake" "$bin"
-: > "$data/installed"
-cp "$work/rzc" "$data/bin/rzc"
-cp "$work/rz" "$data/bin/rz"
-cp "$work/tomlc17-LICENSE.txt" "$data/tomlc17-LICENSE.txt"
-cp "$work/RazumConfig.cmake" "$data/cmake/RazumConfig.cmake"
-cp "$work/LICENSE.txt" "$data/LICENSE.txt"
-cp "$work/linux-gui-NOTICES.txt" "$data/linux-gui-NOTICES.txt"
-chmod 755 "$data/bin/rzc" "$data/bin/rz"
-ln -sf "$data/bin/rzc" "$bin/rzc"
-ln -sf "$data/bin/rz" "$bin/rz"
-echo "link:$bin/rzc" >> "$data/installed"
-echo "link:$bin/rz" >> "$data/installed"
+: > "$work/installed"
+mv -fT "$work/rzc" "$data/bin/rzc"
+mv -fT "$work/rz" "$data/bin/rz"
+mv -fT "$work/RazumConfig.cmake" "$data/cmake/RazumConfig.cmake"
+for file in tomlc17-LICENSE.txt LICENSE.txt linux-gui-NOTICES.txt; do
+    mv -fT "$work/$file" "$data/$file"
+done
+link_tool rzc
+link_tool rz
+if [ -f "$data/installed" ]; then
+    grep '^vscode:' "$data/installed" >> "$work/installed" || true
+    if grep -qxF "path:$path_line" "$data/installed" && grep -qxF "$path_line" "$profile" 2>/dev/null; then
+        printf 'path:%s\n' "$path_line" >> "$work/installed"
+    fi
+fi
 case ":$PATH:" in
     *":$bin:"*) ;;
     *)
         if ! grep -qxF "$path_line" "$profile" 2>/dev/null; then
             printf '%s\n' "$path_line" >> "$profile"
-            printf 'path:%s\n' "$path_line" >> "$data/installed"
+            printf 'path:%s\n' "$path_line" >> "$work/installed"
         fi
         ;;
 esac
 if [ "$vscode" = 1 ] && [ -f "$work/razum.vsix" ] && native_code && ask "Install the razum extension for VS Code?"; then
     if code --install-extension "$work/razum.vsix" --force > /dev/null 2>&1; then
-        echo "vscode:$(cat "$work/extension-id")" >> "$data/installed"
+        extension="vscode:$(cat "$work/extension-id")"
+        if ! grep -qxF "$extension" "$work/installed"; then
+            printf '%s\n' "$extension" >> "$work/installed"
+        fi
         echo "VS Code extension installed"
     fi
 fi
+mv -fT "$work/installed" "$data/installed"
 echo "razum installed: $bin/rzc"
 case ":$PATH:" in
     *":$bin:"*) echo "try: rzc hello.rz --run" ;;

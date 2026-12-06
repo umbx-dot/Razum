@@ -50,7 +50,7 @@ Place declarations such as imports and functions at the top level. Put statement
 | Function | `int add(int a, int b) { return a + b; }` |
 | Program kind | `program gui;` (a window program, no console window) or `program console;` (the default) |
 
-- An executable starts at `int main()` or `int main(string args[])`. The second form receives the [command-line arguments](libraries.md#program). In PowerShell, read the exit code with `$LASTEXITCODE`; in Bash, use `$?`.
+- An executable starts at `int main()` or `local main()`. Add `string args[]` to receive the [command-line arguments](libraries.md#program). In PowerShell, read the exit code with `$LASTEXITCODE`; in Bash, use `$?`.
 - A function or global can be used above the line that defines it, so razum needs no forward declarations. A C-style declaration without a body, `int add(int a, int b);`, is still accepted; it must match the function's definition exactly and is otherwise ignored.
 - `program gui;` makes Windows start the program without a console window (PE subsystem 2), for programs that only show windows. `rzc --gui` and `rzc --console` choose the same from the command line and win over the source. A gui program has no console, so `print` output goes nowhere unless it is redirected.
 - Statements only appear inside functions; `asm { }` blocks only inside functions.
@@ -237,9 +237,52 @@ int main() {
 }
 ```
 
-Name a view before reading `.length` or indexing it. Only a function argument can temporarily reborrow a mutable view. A named borrow lasts to the end of its block. Slices cannot be returned or reassigned. Array elements must be plain values without reference fields. Managed arrays use internal Razum calling conventions and cannot cross a foreign or exported interface directly.
+Name a view before reading `.length` or indexing it. Only a function argument can temporarily reborrow a mutable view. A borrow introduced at the top level of a function ends after its last top-level use. A use inside a compound statement keeps the borrow active for that whole statement. Nested scopes and inline assembly retain lexical borrow lifetimes. A slice binding cannot be reassigned. Array elements must be plain values without reference fields. Managed arrays use internal Razum calling conventions and cannot cross a foreign or exported interface directly.
 
 With `-O`, a loop that starts from a known nonnegative index and tests `i < view.length` can omit the per-element bounds checks. Changing the index or rebinding the array in the loop keeps the checks in place.
+
+### Structs with owned fields
+
+A local struct can hold an owned pointer, an owned array, or another struct with owned fields. Initialize every field when you create the struct. Owning records move as a unit and release their remaining owned fields when the record leaves scope.
+
+```c
+struct Buffer {
+    owned byte[] bytes
+    int used
+}
+
+borrow byte[] contents(borrow Buffer *buffer) from buffer {
+    return slice(buffer.bytes, 0, buffer.used)
+}
+
+checked int first_byte() {
+    Buffer buffer = {new byte[16], 1}
+    buffer.bytes[0] = 123
+    Buffer moved = buffer
+    borrow byte[] view = contents(&moved)
+    return (int)view[0]
+}
+```
+
+Move the whole binding to transfer its fields. Use `borrow Buffer *` for reads and `borrow_mut Buffer *` for writes. A borrow of a field protects the entire backing record. The compiler rejects moving the record while a view is active and rejects reading it after a move. An owning record can contain plain values and owned fields. Pass it to other functions by borrow. A Razum function can return an owning record by value, transferring its fields to the caller’s binding. The same move rules apply when forwarding another function’s result.
+
+### Returning a borrowed slice
+
+A function can return a shared slice and identify its backing input with `from`. The source parameter must be a shared borrow of a slice or a record containing the slice's storage. Every return must use that parameter, a slice of it, or a call whose result borrows from it.
+
+```c
+borrow int[] tail(borrow int[] input, int start) from input {
+    return slice(input, start, input.length - start)
+}
+
+checked int first_of_tail() {
+    int values[] = {10, 20, 30}
+    borrow int[] rest = tail(values, 1)
+    return rest[0]
+}
+```
+
+A named result keeps the input's storage borrowed while the result is in use. You can also pass the result directly to another shared slice parameter, which keeps the borrow active for that call. A local array created inside the function cannot back the result. Shared slice returns can use managed Razum calls and named bindings.
 
 ### Checked functions and unsafe blocks
 
@@ -411,6 +454,22 @@ for (;;) {
 }
 ```
 
+
+To read every element of an array or checked slice, use a value loop. Use two names to include the zero-based index.
+
+```c
+int scores[] = {7, 9, 20}
+for score in scores {
+    print(score)
+}
+for index, score in scores {
+    print(index)
+    print(score)
+}
+```
+
+Razum evaluates the collection once. Each iteration binds a local copy of the element and, when requested, the index. The checked loop holds a shared view of the collection and uses the same bounds proof as a counted loop.
+
 ### do / while
 
 Runs the body first and tests afterwards, so the body runs at least once.
@@ -491,9 +550,27 @@ void greet(string name, int times) {
 - Parameters are local variables: assigning to one does not change the caller's variable.
 - Functions may call themselves (recursion) and each other in any order.
 - An array or struct parameter refers to the caller's array or struct; nothing is copied, and changes are visible to the caller (see [arrays](#arrays) and [structs](#structs)).
-- A function cannot return an array or struct; pass one in and fill it.
+- Functions can return owned arrays, owning records and [borrowed slices](#returning-a-borrowed-slice). Pass owning records through a checked borrow when supplying an argument.
 - Two functions cannot share a name, and a function cannot have a global's name.
 - `int main()` is the entry point. When it returns, the program ends with that exit code. Write `int main(string args[])` to receive the command line: `args[0]` is the program as it was started, `args[1]` the first argument, and `args.length` their count. Words are separated by spaces; double quotes keep spaces inside one argument (`"two words"`) and are removed.
+
+### Inferred return types
+
+Write `local` in place of a named function's return type. The compiler infers a scalar, enum or owned result from its return expressions. A function without a return value has type `void`. When numeric branches return different widths, the compiler chooses a type that accepts both. A value-returning function needs a return on every path.
+
+```c
+local square(int number) {
+    return number * number
+}
+
+local main() {
+    return square(3) == 9 ? 0 : 1
+}
+```
+
+With `local main()` or `local main(string args[])`, the result is always `int`. Reaching the end of the function or writing a bare `return` exits with status 0. Use an explicit `return` value to report another status. Linux shells report the low eight bits of that value.
+
+Return types on exported and forward declarations must be explicit. A recursive dependency between inferred function returns also needs an explicit type to break the cycle. Use explicit signatures for raw pointers, callbacks and borrowed results.
 
 ## Strings
 
@@ -520,6 +597,17 @@ print(line[0]);             // t
 ```
 
 A string field or element of an array or struct that was never set has no text: `print` and the `text` functions treat it as empty, but `s[i]` on it stops the program.
+
+### Formatted output
+
+In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
+
+```rz
+local score = 25
+print(f"Score: {score}, doubled: {score * 2}")
+```
+
+Formatted output accepts numbers, booleans, characters, strings and checked character arrays. The formatted literal goes directly in `print` or `printf`.
 
 ## Arrays
 
@@ -580,6 +668,19 @@ int main() {
     return 0;
 }
 ```
+
+### List and map literals
+
+```rz
+local scores = [10, 25, 30]
+local ports = {"http": 80, "https": 443}
+print(scores[1])
+print(ports["https"])
+```
+
+A list literal creates a fixed-size array. Razum infers a common element type, and nested lists with matching shapes form multidimensional arrays. Use an explicit element type for an empty list, as in `int values[] = []`.
+
+A map literal fixes a set of unique text keys and infers one value type. Assign to an existing key with `ports["http"] = 8080`. Use `has_key(ports, name)` to check a key obtained at runtime before indexing. A missing literal key is a compile-time error. A missing runtime key traps. Literal lookups resolve to array offsets at compile time. The values use ordinary local storage and leave scope with the binding.
 
 ## Structs
 

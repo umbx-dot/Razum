@@ -96,6 +96,33 @@ The Arch benchmark has 64 executable targets, 1,024 module files, and 16 common 
 
 Run `python3 benchmarks/run_projects.py build/rz --compiler build/rzc --large --runs 9`. Add `--jobs 1` to measure batching without concurrent workers. Each compiler worker reuses tokens only when the source bytes match. It still parses and checks each target independently and records the source files it actually read. [Project builds](docs/projects.md#parallel-builds)
 
+## 64-target compiler regression
+
+The Arch Linux 64-target manifest fixture uses 1,024 module files and 16 common imports per target. The figures are nine-run medians on a Ryzen 7 5700X. The fixture fails if the initial build compiles fewer than 64 targets, a no-op rebuild compiles a target, or the one-file edit rebuilds anything beyond its target. It runs the rebuilt executable to check the edit took effect. CI records elapsed times and enforces the rebuild counts.
+
+| Workload | v0.3.1 | Development |
+|---|---:|---:|
+| Cold build | 17.79 ms | 17.19 ms |
+| No-op rebuild | 3.84 ms | 3.87 ms |
+| One-file rebuild | 11.07 ms | 10.82 ms |
+
+## Checked buffer performance
+
+Native Arch Linux on a Ryzen 7 5700X. These are elapsed milliseconds measured inside each program, the median of nine runs after one warm-up. Search covers 65,000 shared slice lookups on 8 KiB buffers. Copy covers 20,000 allocations, 8 KiB copies, slice lookups and releases. File reads cover 64 reads of a cached 1 MiB file into a reusable buffer, including open, close and a checked view of each result. Tests verify the output for every sample.
+
+| Workload | Plain | -O |
+|---|---:|---:|
+| Checked text, early search | 0.408 ms | 0.461 ms |
+| Checked text, late search | 16.489 ms | 15.469 ms |
+| Checked text, owned copy | 240.892 ms | 194.050 ms |
+| Checked file buffers, 64 MiB total | 19.568 ms | 19.164 ms |
+
+The same nine-run comparison against the pre-SSE2 compiler measured the late search at 542.746 to 16.489 ms in plain builds and 346.779 to 15.469 ms with `-O`. The early optimized search was 0.777 to 0.461 ms. SSE2 compares complete 16-byte chunks and the scalar tail reads the remaining bytes. The buffer copy and file-read timings stayed within 3%.
+
+Existing `-O` text and filesystem probes were also compared against v0.3.1. The early text probe was 0.287 to 0.300 ms, the late probe 118.560 to 116.507 ms, and the filesystem probe 25.519 to 24.999 ms. The raw text API scans for a terminating zero. The checked API searches the supplied extent and can match embedded zero bytes.
+
+Run `python3 benchmarks/run_libraries.py --only text --only filesystem --runs 9` and repeat with `--plain`. Add `--baseline PATH` to compare older implementations where a matching probe is available.
+
 ## Library performance
 
 Use `benchmarks/run_libraries.py` with `--baseline PATH` to run the previous and current portable `-O` builds in alternating order. It discards a warm-up and checks each run's result. The suite covers all 18 bundled modules across Windows and Linux. The `linux` API runs on Linux. The `windows` and `winsock` API probes run on Windows. An older baseline skips modules it does not include.

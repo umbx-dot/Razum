@@ -4,7 +4,11 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 compiler="${1:?usage: package.sh RZC OUTPUT_DIRECTORY}"
 output="${2:?usage: package.sh RZC OUTPUT_DIRECTORY}"
-driver="$(dirname "$compiler")/rz"
+case "$compiler" in
+    *.exe) suffix=.exe; target=win32-x64 ;;
+    *) suffix=; target=linux-x64 ;;
+esac
+driver="$(dirname "$compiler")/rz$suffix"
 [ -x "$driver" ] || { echo "package.sh: build rz beside rzc first" >&2; exit 1; }
 command -v zip > /dev/null || { echo "package.sh: zip is missing" >&2; exit 1; }
 field() {
@@ -20,8 +24,8 @@ staging="$output/vscode-package"
 rm -rf "$staging"
 mkdir -p "$staging/extension/bin"
 cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.js" "$here/project.js" "$here/icons" "$here/syntaxes" "$here/snippets" "$staging/extension/"
-cp "$compiler" "$staging/extension/bin/rzc"
-cp "$driver" "$staging/extension/bin/rz"
+cp "$compiler" "$staging/extension/bin/rzc$suffix"
+cp "$driver" "$staging/extension/bin/rz$suffix"
 cp "$here/../../LICENSE" "$staging/extension/LICENSE.txt"
 cp "$here/../../rz/vendor/tomlc17/LICENSE" "$staging/extension/tomlc17-LICENSE.txt"
 cp "$here/../../docs/linux-gui-notices.md" "$staging/extension/linux-gui-NOTICES.txt"
@@ -32,6 +36,7 @@ cat > "$staging/[Content_Types].xml" <<'XML'
   <Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".svg" ContentType="image/svg+xml"/>
   <Default Extension=".txt" ContentType="text/plain"/>
+  <Default Extension=".exe" ContentType="application/octet-stream"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Default Extension="" ContentType="application/octet-stream"/>
 </Types>
@@ -40,7 +45,7 @@ cat > "$staging/extension.vsixmanifest" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Language="en-US" Id="$name" Version="$version" Publisher="$publisher"/>
+    <Identity Language="en-US" Id="$name" Version="$version" Publisher="$publisher" TargetPlatform="$target"/>
     <DisplayName>$display</DisplayName>
     <Description xml:space="preserve">$description</Description>
     <Categories>Programming Languages</Categories>

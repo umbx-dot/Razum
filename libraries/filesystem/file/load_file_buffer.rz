@@ -1,0 +1,10 @@
+struct FileRead {
+    FileBuffer buffer
+    FileBufferStatus status
+}
+
+FileRead load_file_buffer(borrow char[] path, int capacity) {
+    FileRead result = {{new byte[capacity], 0}, FileBufferStatus.OK}
+    result.status = file_buffer_read(&result.buffer, path)
+    return result
+}

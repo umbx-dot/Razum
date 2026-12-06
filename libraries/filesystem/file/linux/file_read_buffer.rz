@@ -1,0 +1,9 @@
+import linux
+
+int file_read_buffer(File file, byte *bytes, int capacity) {
+    long count = EINTR
+    while (count == EINTR) {
+        count = system_call(SYS_READ, file.handle, (long)bytes, capacity, 0)
+    }
+    return count < 0 ? -1 : (int)count
+}

@@ -22,6 +22,9 @@
             "include": "#struct-type"
         },
         {
+            "include": "#value-loop"
+        },
+        {
             "include": "#keywords"
         },
         {
@@ -30,7 +33,10 @@
         },
         {
             "name": "storage.type.razum",
-            "match": "\\b(?:owned|borrow|borrow_mut)(?=\\s+[A-Za-z_]\\w*\\s*\\*)"
+            "match": "\\b(?:owned|borrow|borrow_mut)(?=\\s+[A-Za-z_]\\w*\\s*(?:\\*|\\[\\s*\\]))"
+        },
+        {
+            "include": "#borrow-origin"
         },
         {
             "name": "keyword.control.razum",
@@ -41,6 +47,9 @@
         },
         {
             "include": "#constants"
+        },
+        {
+            "include": "#interpolated-strings"
         },
         {
             "include": "#strings"
@@ -59,6 +68,30 @@
         }
     ],
     "repository": {
+        "value-loop": {
+            "match": "\\b(for)\\s+[A-Za-z_]\\w*(?:\\s*,\\s*[A-Za-z_]\\w*)?\\s+(in)\\b",
+            "captures": {
+                "1": { "name": "keyword.control.razum" },
+                "2": { "name": "keyword.control.razum" }
+            }
+        },
+        "interpolated-strings": {
+            "name": "string.quoted.double.interpolated.razum",
+            "begin": "\\bf\"",
+            "end": "\"|$",
+            "patterns": [
+                { "name": "constant.character.escape.razum", "match": "\\\\.|\\{\\{|\\}\\}" },
+                {
+                    "name": "meta.interpolation.razum",
+                    "contentName": "source.razum",
+                    "begin": "\\{",
+                    "end": "\\}",
+                    "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.razum" } },
+                    "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.razum" } },
+                    "patterns": [{ "include": "$self" }]
+                }
+            ]
+        },
         "comments": {
             "patterns": [
                 {
@@ -140,13 +173,24 @@
             }
         },
         "function-definition": {
-            "match": "\\b(void|bool|char|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|string)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
+            "match": "\\b((?:(?:owned|borrow|borrow_mut)\\s+)?(?:local|void|bool|char|byte|sbyte|short|ushort|int|uint|long|ulong|float|double|string|[A-Z]\\w*)(?:\\s*(?:\\*+|\\[\\s*\\]))?)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
             "captures": {
                 "1": {
                     "name": "storage.type.razum"
                 },
                 "2": {
                     "name": "entity.name.function.razum"
+                }
+            }
+        },
+        "borrow-origin": {
+            "match": "(?:^|(?<=\\)))\\s*(from)\\s+([A-Za-z_]\\w*)(?=\\s*(?:[;{]|$))",
+            "captures": {
+                "1": {
+                    "name": "keyword.control.razum"
+                },
+                "2": {
+                    "name": "variable.parameter.razum"
                 }
             }
         },

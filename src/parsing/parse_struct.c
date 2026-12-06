@@ -10,8 +10,8 @@ static Field *parse_field(TokenStream *stream) {
     }
     Field *field = arena_alloc(sizeof *field);
     Shape *base = parse_shape(stream);
-    if (pointer_mode(base) != POINTER_RAW) {
-        compile_error(start->line, start->column, "managed pointers cannot be stored in struct fields");
+    if (pointer_mode(base) == POINTER_SHARED || pointer_mode(base) == POINTER_EXCLUSIVE) {
+        compile_error(start->line, start->column, "borrows cannot be stored in struct fields");
     }
     field->name = stream_expect_name(stream, "a field name")->text;
     field->shape = parse_array_suffix(stream, base);

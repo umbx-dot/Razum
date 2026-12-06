@@ -20,12 +20,23 @@ void check_program(Program *program, bool requires_main) {
     check_enums(program);
     declare_globals(program);
     check_structs(program);
-    check_globals(program);
+    check_global_declarations(program);
     check_signatures(program, requires_main);
+    program->signatures_ready = true;
+    check_globals(program);
+    for (int index = 0; index < program->functions.count; index++) {
+        Function *function = LIST_AT(program->functions, Function, index);
+        if (function->result == RESULT_PENDING) {
+            infer_function_result(program, function, function->line, function->column);
+        }
+    }
     check_prototypes(program);
     for (int index = 0; index < program->functions.count; index++) {
-        FunctionWork work = {&checker, LIST_AT(program->functions, Function, index)};
-        diagnostic_try(check_function_work, &work);
+        Function *function = LIST_AT(program->functions, Function, index);
+        if (function->result != RESULT_RESOLVED) {
+            FunctionWork work = {&checker, function};
+            diagnostic_try(check_function_work, &work);
+        }
     }
     if (diagnostic_count == 0) {
         check_reference_lifetimes(program);

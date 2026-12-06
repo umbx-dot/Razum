@@ -1,0 +1,48 @@
+import stdio
+
+struct Payload {
+    owned int[] words
+    owned int *tag
+}
+
+struct Packet {
+    int code
+    Payload body
+}
+
+borrow int[] packet_words(borrow Packet *packet, int offset) from packet {
+    return slice(packet.body.words, offset, packet.body.words.length - offset)
+}
+
+void set_first(borrow_mut Packet *packet, int word) {
+    packet.body.words[0] = word;
+    *packet.body.tag = 11
+}
+
+void replace_record(bool move_early) {
+    Payload first = {new int[2], new int}
+    first.words[1] = 9
+    Packet source = {4, first}
+    Packet result = {0, {new int[1], new int}}
+    if (move_early) {
+        result = source
+    } else {
+        source = result
+        result = source
+    }
+    result = result
+    set_first(&result, 8)
+    {
+        borrow int[] words = packet_words(&result, 0)
+        print(words.length)
+        print(words[0])
+    }
+    print(result.code)
+    print(*result.body.tag)
+}
+
+int main() {
+    replace_record(true)
+    replace_record(false)
+    return 0
+}

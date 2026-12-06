@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { renderBenchmarks } from "../../website/public/js/benchmarks.js";
+import { libraryBenchmarks, projectBenchmarks } from "../../website/public/js/benchmark_data.js";
 
 const fixture = `## Library performance
 
@@ -104,6 +105,15 @@ assert.match(currentCharts, /<option selected>linux, environment A \| B<\/option
 
 source = fs.readFileSync(new URL("../../KNOWLEDGE.md", import.meta.url), "utf8");
 await renderBenchmarks(view);
+const checkedWorkloads = libraryBenchmarks(source);
+const checkedText = checkedWorkloads.findIndex(({ name }) => name === "Checked text, early search");
+assert.notEqual(checkedText, -1);
+workload.selectedIndex = checkedText;
+workload.change();
+for (const [, value] of checkedWorkloads[checkedText].platforms[0].bars) {
+    assert.ok(libraryGrid.innerHTML.includes(`${value} ms`));
+}
+assert.ok(projectBenchmarks(source).some(({ name }) => name === "64-target cold build regression on Arch Linux"));
 assert.match(view.innerHTML, /benchmark-compiler-grid/);
 assert.match(view.innerHTML, /benchmark-library-grid/);
 assert.match(view.innerHTML, /href="#\/benchmarks#project-charts"/);

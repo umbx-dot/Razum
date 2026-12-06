@@ -168,6 +168,9 @@ static Expression *parse_primary(TokenStream *stream) {
             expression->string.bytes = token->string_value;
             expression->string.length = token->string_length;
             break;
+        case TOKEN_FORMAT:
+            stream_advance(stream);
+            return parse_format(token);
         case TOKEN_NAME:
             stream_advance(stream);
             if (stream_is_operator(stream, "(", 0)) {
@@ -182,6 +185,9 @@ static Expression *parse_primary(TokenStream *stream) {
             }
             return expression;
         default:
+            if (stream_is_operator(stream, "[", 0)) {
+                return parse_collection_literal(stream, "]", false);
+            }
             if (stream_accept_keyword(stream, "null")) {
                 expression = new_expression(EXPRESSION_INT, token->line, token->column);
                 expression->int_literal.literal_type = TYPE_POINTER;

@@ -15,6 +15,8 @@ void emit_array_bounds(FunctionContext *context, const Expression *access) {
     }
     if (count >= 0) {
         emit(context, "cmp rcx, %d", count);
+    } else if (array->kind == EXPRESSION_FIELD) {
+        emit(context, "cmp rcx, qword [rax + 8]");
     } else {
         emit(context, "cmp rcx, qword [rsp + %s]", array->name.symbol->length_label);
     }

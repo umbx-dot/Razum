@@ -90,6 +90,8 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `parsing.h` | Parser functions |
 | `parse_file.c` | File-level `checked;`, imports, structs, enums, globals, foreign declarations and function definitions |
 | `parse_block.c`, `parse_statement.c` | `{ }` blocks; choose the statement kind, including `asm` |
+| `parse_for_each.c`, `lower_for_each.c` | Read value loops and lower their once-evaluated arrays to bounded counted loops |
+| `scan_format.c`, `parse_format.c` | Scan interpolation chunks and parse their embedded expressions at the original source positions |
 | `parse_declaration.c` | Explicit declarations and contextual `local` and `localconst` declarations |
 | `parse_simple_statement.c` | Assignments, `++`/`--`, call statements |
 | `parse_control_statement.c` | `if`, `while`, `for`, `return`, `break`, `continue` |
@@ -151,10 +153,14 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `reference_replace_output.c` | Drop stale heap identity from an output field that may be replaced while preserving lifetime origins and copied aliases |
 | `reference_parameters_overlap.c` | Check whether two parameter origin sets share a value, storage location, or field |
 | `check_reference_escape.c` | Diagnose returns and stores that let known references escape their backing scope |
+| `infer_function_result.c`, `infer_return_value.c` | Resolve local function result types through checked bodies and their inferred callees |
 | `check_ownership.c`, `ownership.h`, `owner_plain_shape.c` | Validate checked interfaces and create ownership-analysis state only for participating functions |
 | `owner_state.c`, `owner_statement.c`, `owner_loop.c` | Track definite and possible moves across conditionals, switch arms and loops |
 | `owner_drops.c`, `owner_assignment.c` | Plan releases on scope and control-flow exits, and preserve ownership during replacement |
-| `owner_expression.c`, `owner_raw_expression.c` | Check transfers, evaluation order, and explicit boundaries around raw operations and calls |
+| `owner_expression.c`, `owner_raw_expression.c` | Check transfers, evaluation order, and explicit boundaries around raw operations |
+| `owner_call.c` | Check call arguments and carry the declared source loan out of a borrowed-result call |
+| `record_last_loan_uses.c` | Record the last top-level use of each eligible local borrow |
+| `owner_record_access.c` | Resolve owning field accesses to the backing record and its current loan |
 | `owner_access.c`, `owner_borrow.c` | Enforce lexical loans and shared or exclusive access to their backing places |
 | `can_store.c` | Widening or a literal that fits the target |
 | `operation_type.c` | The common type of a binary operation (promotion, literals, signedness) |
@@ -187,6 +193,9 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | `function_label_prefix.c` | Keep internal ELF function labels distinct from public native ABI entry points. |
 | `emit_import_section.c` | Import tables grouped by DLL from `iat@Name` / `iat@dll@Name` references |
 | `emit_function.c` | Frame layout with packed inferred integers, argument positions and register save slots, plus prologue and parameter spills |
+| `emit_record_return.c` | Pass the caller’s destination to an owning record return and preserve cleanup during replacement |
+| `emit_record_owners.c` | Walk an owning record to release its fields or clear the moved-from owner slots |
+| `emit_map_lookup.c`, `emit_shrink_array.c` | Emit checked text key lookup and update an owned array’s length without reallocating |
 | `emit_owner_drops.c` | Call the heap release routine on live owners and preserve the return value across cleanup |
 | `emit_statement.c` | Statement dispatch, `return`, `break`, `continue`, epilogue |
 | `emit_assignment.c` | Declarations, assignments, compound assignments, `++`/`--` for every type |
@@ -262,6 +271,7 @@ Each `.c` file holds one public function (plus `static` helpers it alone uses), 
 | File | Job |
 |---|---|
 | `driver/driver.h` | `Options`, `LoadedProgram` and driver functions |
+| `common/version_option.h` | Match the shared version aliases before tools load a source or manifest |
 | `driver/parse_options.c` | Command line and target selection for the loader, code generator and assembler |
 | `driver/analyze_source.c`, `driver/print_symbols.c`, `driver/print_embedded_source.c` | `--symbols`: load and check while tolerating errors, then print every declaration as tab-separated fields; `--source`: print an embedded library file |
 | `driver/read_source.c` | The source from a file or from standard input |
@@ -317,6 +327,8 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `examples/packages/discord/` | Installable Razum package and slash-command example. The package maps relative REST routes, processes Gateway JSON, and verifies signed HTTP deliveries. |
 | `examples/discord_prefix_bot/` | Standalone project with a Git-pinned Discord dependency, environment-based credentials and an author filter for `.ping` in servers and DMs. |
 | `examples/project_build/`, `examples/packages/csv/`, `examples/mixed_static/` | Portable manifest example, publishable CSV example and a Windows native link with Go, Rust, C, C++, Razum, NASM and Lua. |
+| `libraries/text/checked/` | Length-delimited owned text buffers, borrowing views and byte search |
+| `libraries/filesystem/file/file_buffer*.rz`, `libraries/filesystem/file/*/file_read_buffer.rz` | Checked reusable file buffers and platform reads into a caller-provided extent |
 | `libraries/array/` | Array methods: `each/` (templates for every number type: reverse, fill, contains, index_of, min, max, sum, sort_descending), `integers/` (templates for integer types: sort, introsort, insertion sort, heapsort, radix sort), `sort_double.rz` and `sort_float.rz` (ordered integer keys) |
 | `libraries/stdio/assembly/windows/`, `linux/` | The runtime routines that talk to the system (`rz@write`, `rz@write_to`, `rz@write_newline`, `rz@write_error`, `rz@read_line`, the output lock); the same names on both |
 | `libraries/program/assembly/windows/`, `linux/` | `rz@allocate`, `rz@release`, `rz@arguments`: `HeapAlloc` and the command line on Windows, an `mmap` allocator with size classes and `argv` on Linux |
@@ -505,8 +517,8 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `tests/errors_multiple/`, `tests/editor/` | Files with several errors and their whole expected output; the VS Code lookup test (`test_extension.js` with a `vscode` stub in `stubs/`), run by `tests/test_editor.sh` when Node is installed |
 | `examples/` | Example programs |
 | `KNOWLEDGE.md`, `LICENSE` | Benchmark and implementation notes, and the MIT license |
-| `installer/linux/` | Installs and uninstalls the tools and the editor extension. `make_setup.sh` bundles `rzc`, `rz`, `RazumConfig.cmake` and the optional `.vsix` into `build/razum-setup.sh`. |
-| `editors/vscode/package.sh`, `package.ps1` | Build the Linux and Windows VSIX files with the compiler, project driver and license notices. |
+| `installer/linux/` | Installs, updates and uninstalls the tools and editor extension. `make_setup.sh` bundles `rzc`, `rz`, `RazumConfig.cmake` and the optional `.vsix` into `build/razum-setup.sh`. |
+| `editors/vscode/package.sh`, `package.ps1` | Build platform-specific VSIX files with both tools and license notices. |
 | `build.sh`, `build.ps1` | Build with a supplied seed or create a recovery seed, configure the encoder with CMake, and optionally test and install |
 | `.github/workflows/ci.yml` | GitHub Actions runs the encoder-enabled build and tests on Ubuntu and on Windows with MSYS2. Ubuntu uses Weston with Pixman for the Wayland smoke test and pins NASM 3.02 for reference comparisons. |
 | `tests/test_cli.sh` | Temporary assembly and output collisions, exit codes, module lookup, Unicode Windows paths |
@@ -537,7 +549,7 @@ A Windows GUI program in C (wide-character Win32 API), built only on request (`-
 | `website/public/js/benchmarks.js` | Renders elapsed-time charts and the expandable report, including commands to reproduce the results |
 | `website/public/js/benchmark_data.js` | Reads the measurement tables. Complete Arch Linux rows take priority over earlier compiler comparisons. Each comparison uses timings from one run, and library charts omit platforms without timings |
 | `docs/` | Installation, tutorial, language, library, project, platform, CMake, code generation and optimizer references |
-| `installer/linux/install.sh` | Checks the pinned release download and launches the per-user Linux installer |
+| `installer/linux/install.sh` | Verifies the selected release and launches the per-user Linux installer |
 | `src/checking/check_slice.c` | Resolves the slice source and validates its integer bounds before loan checking |
 | `src/codegen/emit_array_value.c`, `emit_array_binding.c` | Evaluate and store managed array addresses and lengths |
 | `docs/install.md` | Installer verification, Windows and Linux setup, and source build commands |

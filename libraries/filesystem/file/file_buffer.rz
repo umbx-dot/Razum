@@ -1,0 +1,12 @@
+struct FileBuffer {
+    owned byte[] bytes
+    int used
+}
+
+enum FileBufferStatus {
+    OK,
+    INVALID_PATH,
+    OPEN_FAILED,
+    READ_FAILED,
+    TOO_SMALL
+}

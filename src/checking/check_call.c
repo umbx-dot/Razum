@@ -17,14 +17,33 @@ static const char *print_function_name(ValueType type, bool line_end) {
     }
 }
 
-static ValueType check_print(Checker *checker, Expression *call, bool line_end) {
+static ValueType check_print(Checker *checker, Expression *call, bool line_end, bool interpolated) {
     const char *name = call->call.name;
     if (call->call.arguments.count != 1) {
         compile_error(call->line, call->column, "%s takes exactly one argument, not %d", name, call->call.arguments.count);
     }
     Expression *argument = LIST_AT(call->call.arguments, Expression, 0);
+    if (argument->is_format) {
+        if (interpolated) {
+            compile_error(argument->line, argument->column, "an interpolation needs a value");
+        }
+        call->call.arguments = (PointerList){0};
+        call->call.is_print_sequence = true;
+        for (int index = 0; index < argument->list.count; index++) {
+            Expression *value = LIST_AT(argument->list, Expression, index);
+            Expression *part = new_expression(EXPRESSION_CALL, value->line, value->column);
+            part->call.name = name;
+            list_push(&part->call.arguments, value);
+            part->type = check_print(checker, part, line_end && index + 1 == argument->list.count, true);
+            list_push(&call->call.arguments, part);
+        }
+        return TYPE_VOID;
+    }
     ValueType type = check_expression(checker, argument);
-    if (type == TYPE_ARRAY && can_store(TYPE_STRING, argument)) {
+    bool checked_text = managed_array(argument->shape) && argument->shape->element->kind == TYPE_CHAR;
+    if (checked_text) {
+        type = TYPE_STRING;
+    } else if (type == TYPE_ARRAY && can_store(TYPE_STRING, argument)) {
         type = TYPE_STRING;
     } else if (type == TYPE_POINTER && can_store(TYPE_STRING, argument)) {
         type = TYPE_STRING;
@@ -38,12 +57,17 @@ static ValueType check_print(Checker *checker, Expression *call, bool line_end) 
             compile_error(argument->line, argument->column, "print a pointer's address as a number: %s((ulong)p)", name);
         }
     }
-    Function *target = find_function(checker->program, print_function_name(type, line_end));
+    const char *output = checked_text ? (line_end ? "print_chars" : "write_chars") :
+                         interpolated && type == TYPE_STRING && !line_end ? "write_string" : print_function_name(type, line_end);
+    Function *target = find_function(checker->program, output);
     if (target == NULL) {
         compile_error(call->line, call->column, "%s needs 'import stdio;' at the top of the file", name);
     }
     call->call.target = target;
     call->call.is_print = true;
+    if (checked_text && checker->function != NULL) {
+        checker->function->has_managed_values = true;
+    }
     return TYPE_VOID;
 }
 
@@ -123,6 +147,12 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
 }
 
 ValueType check_call(Checker *checker, Expression *call) {
+    if (call->call.map_keys != NULL) {
+        return call->call.map_membership ? TYPE_BOOL : TYPE_INT;
+    }
+    if (call->call.is_print_sequence) {
+        return TYPE_VOID;
+    }
     if (call->call.callee == NULL) {
         Symbol *variable = scopes_find(&checker->scopes, call->call.name);
         if (variable != NULL) {
@@ -135,24 +165,39 @@ ValueType check_call(Checker *checker, Expression *call) {
         return check_indirect_call(checker, call);
     }
     if (strcmp(call->call.name, "print") == 0) {
-        return check_print(checker, call, true);
+        return check_print(checker, call, true, false);
     }
     if (strcmp(call->call.name, "free") == 0) {
         return check_free(checker, call);
     }
     Function *function = find_function(checker->program, call->call.name);
     if (function == NULL) {
+        if (strcmp(call->call.name, "shrink_array") == 0) {
+            return check_shrink_array(checker, call);
+        }
+        if (strcmp(call->call.name, "has_key") == 0) {
+            return check_map_membership(checker, call);
+        }
         if (strcmp(call->call.name, "slice") == 0) {
             return check_slice(checker, call);
         }
         if (strcmp(call->call.name, "printf") == 0) {
-            return check_print(checker, call, false);
+            return check_print(checker, call, false, false);
         }
         compile_error(call->line, call->column, "function '%s' is not declared", call->call.name);
+    }
+    if (strcmp(function->name, "input") == 0 && function->is_library && call->call.arguments.count == 0 &&
+        function->parameters.count == 1) {
+        Expression *prompt = new_expression(EXPRESSION_STRING, call->line, call->column);
+        prompt->string.bytes = "";
+        list_push(&call->call.arguments, prompt);
     }
     if (call->call.arguments.count != function->parameters.count) {
         compile_error(call->line, call->column, "'%s' takes %d argument(s), not %d",
                       function->name, function->parameters.count, call->call.arguments.count);
+    }
+    if (function->result == RESULT_PENDING || function->result == RESULT_INFERRED_BODY) {
+        infer_function_result(checker->program, function, call->line, call->column);
     }
     for (int index = 0; index < call->call.arguments.count; index++) {
         Expression *argument = LIST_AT(call->call.arguments, Expression, index);

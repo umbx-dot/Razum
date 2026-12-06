@@ -31,6 +31,7 @@ typedef struct {
 
 void check_program(Program *program, bool requires_main);
 void check_globals(Program *program);
+void check_global_declarations(Program *program);
 void check_structs(const Program *program);
 void layout_struct(const Program *program, StructType *structure);
 void resolve_shape(const Program *program, Shape *shape);
@@ -40,9 +41,15 @@ void check_initial_value(Checker *checker, Shape *shape, Expression *initial, co
 void check_copy_source(Checker *checker, const Shape *target, Expression *value, const char *name);
 void check_signatures(const Program *program, bool requires_main);
 void check_function(Checker *checker, Function *function);
+void infer_function_result(Program *program, Function *function, int line, int column);
+void infer_return_value(Checker *checker, Statement *statement);
 void check_reference_lifetimes(const Program *program);
 void check_statement(Checker *checker, Statement *statement);
+void lower_for_each(Checker *checker, Statement *statement);
 void infer_local_declaration(Checker *checker, Statement *statement);
+Shape *infer_collection_shape(Checker *checker, Expression *literal);
+void check_map_index(Checker *checker, Expression *expression);
+ValueType check_map_membership(Checker *checker, Expression *call);
 void check_statement_safely(Checker *checker, Statement *statement);
 void check_store(Checker *checker, const Shape *target, Expression *value, const char *name);
 bool is_one_character_text(const Expression *value);
@@ -54,6 +61,7 @@ ValueType check_expression(Checker *checker, Expression *expression);
 ValueType check_any_expression(Checker *checker, Expression *expression);
 ValueType check_call(Checker *checker, Expression *call);
 ValueType check_slice(Checker *checker, Expression *call);
+ValueType check_shrink_array(Checker *checker, Expression *call);
 Function *find_function(const Program *program, const char *name);
 bool check_dll_main(const Program *program);
 

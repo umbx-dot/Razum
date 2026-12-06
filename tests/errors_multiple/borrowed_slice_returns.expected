@@ -1,0 +1,5 @@
+borrowed_slice_returns.rz:3:5: error: returned slice must borrow from parameter 'input'
+borrowed_slice_returns.rz:7:5: error: returned slice must borrow from parameter 'first'
+borrowed_slice_returns.rz:17:25: error: cannot access 'data' while a conflicting borrow is active
+borrowed_slice_returns.rz:24:5: error: cannot access 'data' while a conflicting borrow is active
+borrowed_slice_returns.rz:34:30: error: cannot access 'data' while a conflicting borrow is active

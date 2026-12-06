@@ -26,21 +26,33 @@ static void emit_array_slice(FunctionContext *context, Expression *value) {
     Operand start = acquire_temp(context);
     emit(context, "mov %s, rax", start.text);
     emit_int(context, LIST_AT(value->call.arguments, Expression, 2));
-    emit(context, "mov rdx, rax");
-    emit(context, "mov rcx, %s", start.text);
-    release_temp(context);
-    if (array->shape->count >= 0) {
-        emit(context, "mov r8d, %d", array->shape->count);
+    if (array->kind == EXPRESSION_FIELD) {
+        Operand length = acquire_temp(context);
+        emit(context, "mov %s, rax", length.text);
+        emit_array_value(context, array);
+        emit(context, "mov r8, rdx");
+        emit(context, "mov rdx, %s", length.text);
+        release_temp(context);
+        emit(context, "mov rcx, %s", start.text);
     } else {
-        emit(context, "mov r8, qword [rsp + %s]", array->name.symbol->length_label);
+        emit(context, "mov rdx, rax");
+        emit(context, "mov rcx, %s", start.text);
+        if (array->shape->count >= 0) {
+            emit(context, "mov r8d, %d", array->shape->count);
+        } else {
+            emit(context, "mov r8, qword [rsp + %s]", array->name.symbol->length_label);
+        }
     }
+    release_temp(context);
     emit(context, "cmp rcx, r8");
     emit(context, "ja .@bounds_failure");
     emit(context, "sub r8, rcx");
     emit(context, "cmp rdx, r8");
     emit(context, "ja .@bounds_failure");
     context->has_bounds_trap = true;
-    emit_address(context, array);
+    if (array->kind != EXPRESSION_FIELD) {
+        emit_address(context, array);
+    }
     int size = shape_size(array->shape->element);
     if (size != 1) {
         emit(context, "imul rcx, rcx, %d", size);
@@ -58,6 +70,15 @@ void emit_array_value(FunctionContext *context, Expression *value) {
                 emit_array_slice(context, value);
             } else {
                 emit_call(context, value);
+            }
+            return;
+        case EXPRESSION_FIELD:
+            emit_address(context, value);
+            if (managed_array(value->shape)) {
+                emit(context, "mov rdx, qword [rax + 8]");
+                emit(context, "mov rax, qword [rax]");
+            } else {
+                emit(context, "mov edx, %d", value->shape->count);
             }
             return;
         case EXPRESSION_CONDITIONAL: {

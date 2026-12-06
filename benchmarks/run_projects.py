@@ -113,18 +113,19 @@ def measure_large(driver, compiler, directory, count, jobs):
         (project / "razum.toml").write_text("\n".join(manifest) + "\n", encoding="ascii")
         cold, cold_output = run(command, project, environment)
         warm, warm_output = run(command, project, environment)
-        if cold_output.count("Compiling ") != target_count or "Up to date" not in warm_output:
+        if cold_output.count("Compiling ") != target_count or "Up to date" not in warm_output or "Compiling " in warm_output:
             raise RuntimeError(cold_output + warm_output)
         (sources / "main_0.rz").write_text(imports + "int main() { return 73; }\n", encoding="ascii")
         changed, changed_output = run(command, project, environment)
-        if "Compiling tool-0" not in changed_output:
+        rebuilt = changed_output.count("Compiling ")
+        if rebuilt != 1 or "Compiling tool-0" not in changed_output:
             raise RuntimeError(changed_output)
         platform = "windows-x64" if os.name == "nt" else "linux-x64"
         executable = project / "build" / platform / "release" / ("tool-0.exe" if os.name == "nt" else "tool-0")
         if subprocess.run([executable], check=False).returncode != 73:
             raise RuntimeError("one-file rebuild did not update tool-0")
         if iteration:
-            rebuild_counts.add(changed_output.count("Compiling "))
+            rebuild_counts.add(rebuilt)
             for bucket, elapsed in zip(samples, (cold, warm, changed)):
                 bucket.append(elapsed)
     print(f"{target_count} executable targets, {module_count} module files, {shared_count} common imports per target")

@@ -74,6 +74,9 @@ static int emit_frame(TextBuffer *output, const Function *function, const Functi
             text_line(output, "%s equ %d", symbol->length_label, size + 8 + SLOT_SIZE * (symbol->index + 1));
         }
     }
+    if (owned_record(function->return_shape)) {
+        text_line(output, ".@return_slot equ %d", size + 8 + SLOT_SIZE * function->return_position);
+    }
     return size;
 }
 
@@ -97,6 +100,9 @@ static void emit_parameter_spills(TextBuffer *output, const Function *function) 
         if (parameter->symbol->length_label != NULL) {
             spill(output, parameter->symbol->index + 1, false);
         }
+    }
+    if (owned_record(function->return_shape)) {
+        spill(output, function->return_position, false);
     }
 }
 

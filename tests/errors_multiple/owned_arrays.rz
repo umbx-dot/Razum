@@ -17,6 +17,7 @@ void conflict() {
     owned int[] data = new int[3];
     borrow int[] part = slice(data, 0, 2);
     data = new int[4];
+    int count = part.length;
 }
 
 int main() {

@@ -3,9 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "common/version_option.h"
 #include "platform/filesystem.h"
 
 int main(int argc, char **argv) {
+    if (version_option(argc, argv)) {
+        puts("rz " RAZUM_TOOL_VERSION);
+        return 0;
+    }
     RzOptions options = rz_options(argc, argv);
     const char *manifest = rz_manifest_path(options.manifest);
     RzProject project = rz_load_project(manifest, options.profile, options.platform);

@@ -17,6 +17,10 @@ void owner_pointer_access(Ownership *check, OwnerState state, Expression *value,
         owner_expression(check, state, value, false);
         return;
     }
+    if (value->kind == EXPRESSION_FIELD && mode == POINTER_OWNED) {
+        owner_record_access(check, state, value, write);
+        return;
+    }
     if (value->kind != EXPRESSION_NAME) {
         if (check->report) {
             compile_error(value->line, value->column, "bind a managed pointer before accessing its value");

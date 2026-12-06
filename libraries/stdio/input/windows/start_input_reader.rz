@@ -1,0 +1,8 @@
+import windows
+
+void start_input_reader(InputReader reader) {
+    uint mode = 0
+    reader.handle = GetStdHandle(-10)
+    reader.console = GetConsoleMode(reader.handle, &mode) != 0
+    reader.pending = -1
+}

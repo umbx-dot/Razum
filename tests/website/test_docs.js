@@ -33,8 +33,17 @@ globalThis.location = { replace() {} };
 const { renderDocs } = await import(pathToFileURL(path.join(root, "website", "public", "js", "docs.js")).href);
 const { renderMarkdown, slugify, tableApi } = await import(pathToFileURL(path.join(root, "website", "public", "js", "markdown.js")).href);
 const { parseLessons } = await import(pathToFileURL(path.join(root, "website", "public", "js", "lessons.js")).href);
+const { highlight } = await import(pathToFileURL(path.join(root, "website", "public", "js", "highlight.js")).href);
+assert.match(highlight("local main() {}"), /class="tok-type">local<\/span> .*class="tok-function">main<\/span>/);
+const borrowedHighlight = highlight("borrow int[] tail(borrow Buffer *input) from input {");
+assert.match(borrowedHighlight, /class="tok-type">borrow<\/span> .*class="tok-keyword">from<\/span>/);
+assert.doesNotMatch(highlight("local from = 1"), /class="tok-keyword">from<\/span>/);
+const valueLoop = highlight('for index, score in scores { print(f"Score: {score + 1}") }');
+assert.match(valueLoop, /class="tok-keyword">in<\/span>/);
+assert.match(valueLoop, /class="tok-string">f"Score: <\/span>.*class="tok-number">1<\/span>/);
 const lessonText = fs.readFileSync(path.join(root, "website", "public", "lessons.txt"), "utf8");
 const lessons = parseLessons(lessonText);
+assert.ok(lessons.findIndex(({ id }) => id === "maps") < lessons.findIndex(({ id }) => id === "pointers"));
 for (const lesson of lessons.filter((lesson) => lesson.task)) {
     assert.ok(lesson.hints.length && lesson.tests.length, `${lesson.id} has a hint and a checked exercise`);
 }

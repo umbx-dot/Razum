@@ -1,0 +1,10 @@
+import windows
+
+int read_console_unit(long handle) {
+    ushort unit = 0
+    uint count = 0
+    if (ReadConsoleW(handle, &unit, 1, &count, 0) == 0) {
+        return -2
+    }
+    return count == 0 || unit == 26 ? -1 : (int)unit
+}

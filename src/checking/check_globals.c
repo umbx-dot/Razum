@@ -57,7 +57,7 @@ typedef struct {
     int index;
 } GlobalWork;
 
-static void check_global(void *data) {
+static void check_global_declaration(void *data) {
     GlobalWork *work = data;
     Program *program = work->program;
     int index = work->index;
@@ -67,6 +67,9 @@ static void check_global(void *data) {
         resolve_shape(program, variable->shape);
         variable->type = variable->shape->kind;
         variable->symbol->type = variable->type;
+        if (owned_record(variable->shape)) {
+            compile_error(variable->line, variable->column, "a struct with owned fields must be a local binding");
+        }
         if (variable->type == TYPE_VOID) {
             compile_error(variable->line, variable->column, "a variable cannot be void");
         }
@@ -75,11 +78,28 @@ static void check_global(void *data) {
                 compile_error(variable->line, variable->column, "global '%s' is declared twice", variable->name);
             }
         }
-        if (variable->is_const) {
-            resolve_global_constant(program, variable);
-        } else {
-            check_initial(program, variable);
-        }
+        variable->declaration_checked = true;
+    }
+}
+
+static void check_global(void *data) {
+    GlobalWork *work = data;
+    GlobalVariable *variable = LIST_AT(work->program->globals, GlobalVariable, work->index);
+    if (!variable->declaration_checked) {
+        return;
+    }
+    diagnostic_source_path = variable->source_path;
+    if (variable->is_const) {
+        resolve_global_constant(work->program, variable);
+    } else {
+        check_initial(work->program, variable);
+    }
+}
+
+void check_global_declarations(Program *program) {
+    for (int index = 0; index < program->globals.count; index++) {
+        GlobalWork work = {program, index};
+        diagnostic_try(check_global_declaration, &work);
     }
 }
 

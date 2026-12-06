@@ -16,7 +16,8 @@ void separate_prototypes(Program *program) {
 }
 
 static bool same_signature_as(const Function *prototype, const Function *definition) {
-    if (prototype->parameters.count != definition->parameters.count || !same_shape(prototype->return_shape, definition->return_shape)) {
+    if (prototype->borrow_source != definition->borrow_source ||
+        prototype->parameters.count != definition->parameters.count || !same_shape(prototype->return_shape, definition->return_shape)) {
         return false;
     }
     for (int index = 0; index < prototype->parameters.count; index++) {

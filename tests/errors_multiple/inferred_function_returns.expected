@@ -1,0 +1,3 @@
+inferred_function_returns.rz:2:12: error: recursive return inference for 'recursive' needs an explicit return type
+inferred_function_returns.rz:7:5: error: 'mixed' has incompatible inferred return types int and string
+inferred_function_returns.rz:10:1: error: 'missing' can reach its end without returning an int

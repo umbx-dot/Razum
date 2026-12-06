@@ -1,0 +1,5 @@
+// error: 4:19: expected one expression inside the interpolation
+import stdio
+local main() {
+    print(f"Num {9:hex}")
+}

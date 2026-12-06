@@ -1,0 +1,51 @@
+import filesystem
+import stdio
+import time
+
+int main() {
+    char path[] = "checked-sample.bin"
+    File file
+    byte block[65536]
+    block[0] = 255
+    block[65535] = 17
+    unsafe {
+        if (!open(file, path, "w")) {
+            return 1
+        }
+        for (int i = 0; i < 16; i++) {
+            write_bytes(file, block, block.length)
+        }
+        bool complete = flush(file)
+        close(file)
+        if (!complete) {
+            return 2
+        }
+    }
+
+    FileBuffer data = {new byte[1048576], 0}
+    long start = 0
+    long elapsed = 0
+    unsafe {
+        start = time_monotonic_ns()
+    }
+    for (int i = 0; i < 64; i++) {
+        if (file_buffer_read(&data, path) != FileBufferStatus.OK) {
+            return 3
+        }
+        borrow byte[] view = file_buffer_view(&data)
+        if (view.length != 1048576 || view[0] != 255 || view[1] != 0 || view[1048575] != 17) {
+            return 4
+        }
+    }
+    unsafe {
+        elapsed = time_monotonic_ns() - start
+        if (!delete_file(path)) {
+            return 5
+        }
+    }
+    if (start < 0 || elapsed <= 0) {
+        return 6
+    }
+    print(elapsed)
+    return 0
+}

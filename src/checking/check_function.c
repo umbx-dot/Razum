@@ -30,10 +30,20 @@ void check_function(Checker *checker, Function *function) {
         parameter->symbol->parameter_number = index;
         position += parameter->symbol->length_label != NULL ? 2 : 1;
     }
+    function->return_position = position;
+    if (function->result == RESULT_MAIN && !always_returns(function->body)) {
+        Statement *fallback = new_statement(STATEMENT_RETURN, function->end_line, 1);
+        list_push(&function->body->block, fallback);
+    }
     for (int index = 0; index < function->body->block.count; index++) {
         check_statement_safely(checker, LIST_AT(function->body->block, Statement, index));
     }
-    if (function->return_type != TYPE_VOID && !always_returns(function->body) && !ends_with_asm(function->body)) {
+    if (function->return_type == TYPE_UNKNOWN && function->result == RESULT_INFERRED_BODY) {
+        function->return_type = TYPE_VOID;
+        function->return_shape->kind = TYPE_VOID;
+    }
+    if (function->return_type != TYPE_VOID && !always_returns(function->body) &&
+        (function->result == RESULT_INFERRED_BODY || owned_record(function->return_shape) || !ends_with_asm(function->body))) {
         compile_error(function->line, function->column, "'%s' can reach its end without returning %s",
                       function->name, type_with_article(function->return_type));
     }

@@ -1,0 +1,10 @@
+import linux
+
+int read_input_byte(InputReader reader) {
+    byte value = 0
+    long count = EINTR
+    while (count == EINTR) {
+        count = system_call(SYS_READ, reader.handle, (long)&value, 1, 0)
+    }
+    return count == 1 ? (int)value : count == 0 ? -1 : -2
+}

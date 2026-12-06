@@ -61,7 +61,7 @@ function librarySection(workloads) {
         bars.length === 2 ? Number(bars[0][1]) - Number(bars[1][1]) : 0)));
     const initial = Math.max(0, savings.indexOf(Math.max(0, ...savings)));
     return `<section class="benchmark-section" aria-labelledby="library-charts">
-        <div class="benchmark-section-heading"><h2 id="library-charts">Standard libraries</h2><p>Portable <code>-O</code></p></div>
+        <div class="benchmark-section-heading"><h2 id="library-charts">Standard libraries</h2></div>
         <label class="benchmark-workload" for="benchmark-workload">Workload</label>
         <select id="benchmark-workload">${workloads.map(({ name }, index) =>
             `<option${index === initial ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>

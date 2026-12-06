@@ -28,6 +28,9 @@ static Statement *parse_while(TokenStream *stream, const Token *start) {
 }
 
 static Statement *parse_for(TokenStream *stream, const Token *start) {
+    if (stream_current(stream)->kind == TOKEN_NAME) {
+        return parse_for_each(stream, start);
+    }
     Statement *statement = new_statement(STATEMENT_FOR, start->line, start->column);
     stream_expect_operator(stream, "(");
     if (!stream_is_operator(stream, ";", 0)) {

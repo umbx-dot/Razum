@@ -68,9 +68,13 @@ bool always_returns(const Statement *statement) {
             return always_returns(statement->if_statement.then_branch) && always_returns(statement->if_statement.else_branch);
         case STATEMENT_SWITCH:
             return switch_always_returns(statement);
+        case STATEMENT_FOR:
+            if (statement->for_statement.iterable != NULL) {
+                return false;
+            }
+            return never_ends(statement);
         case STATEMENT_WHILE:
         case STATEMENT_DO:
-        case STATEMENT_FOR:
             return never_ends(statement);
         default:
             return false;

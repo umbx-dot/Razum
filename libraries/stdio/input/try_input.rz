@@ -1,0 +1,46 @@
+import stdio.output
+
+owned char[] try_input(string prompt, borrow_mut bool *complete) {
+    InputReader reader
+    unsafe {
+        write_string(prompt)
+        flush_output()
+        start_input_reader(reader)
+    }
+    owned char[] buffer = new char[128]
+    int used = 0
+    bool at_line_end = false;
+    *complete = false;
+    while (true) {
+        int value = 0
+        unsafe {
+            value = read_input_byte(reader)
+        }
+        if (value == 10) {
+            at_line_end = true;
+            *complete = true
+            break
+        }
+        if (value < 0) {
+            *complete = value == -1 && used > 0
+            break
+        }
+        if (used == buffer.length) {
+            if (used == 2147483647) {
+                unsafe { asm { ud2 } }
+            }
+            int next = used <= 1073741823 ? used * 2 : 2147483647
+            owned char[] grown = new char[next]
+            for (int i = 0; i < buffer.length; i++) {
+                grown[i] = buffer[i]
+            }
+            buffer = grown
+        }
+        buffer[used] = (char)value
+        used++
+    }
+    if (at_line_end && used > 0 && buffer[used - 1] == (char)13) {
+        used--
+    }
+    return shrink_array(buffer, used)
+}

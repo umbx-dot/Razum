@@ -148,6 +148,7 @@ bool is_immediate(const Operand *operand);
 bool is_memory_symbol(const Symbol *symbol);
 void emit_new(FunctionContext *context, Expression *expression);
 void emit_release_owner(FunctionContext *context, const Symbol *symbol);
+void emit_record_owners(FunctionContext *context, const Symbol *symbol, const StructType *structure, int base, bool clear);
 void emit_owner_drops(FunctionContext *context, const OwnerDrop *drop);
 void emit_owner_return(FunctionContext *context, const Statement *statement);
 
@@ -196,6 +197,12 @@ void emit_aggregate_declaration(FunctionContext *context, Statement *statement);
 void jump_if(FunctionContext *context, Expression *expression, const char *target, bool when_true);
 void emit_condition_value(FunctionContext *context, Expression *expression);
 void emit_call(FunctionContext *context, Expression *call);
+void emit_call_with_record_slot(FunctionContext *context, Expression *call, const Operand *record_slot);
+void emit_record_binding(FunctionContext *context, const Symbol *target, Expression *call, bool replaces_owner);
+void emit_record_return(FunctionContext *context, const Statement *statement);
+void emit_copy_bytes(FunctionContext *context, int size);
+void emit_map_lookup(FunctionContext *context, Expression *call);
+void emit_shrink_array(FunctionContext *context, Expression *call);
 
 void emit_statement(FunctionContext *context, Statement *statement);
 void emit_simple_statement(FunctionContext *context, Statement *statement);

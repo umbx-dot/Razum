@@ -8,6 +8,8 @@ Use `rzc` to compile a source file and `rz` to build a project with a [manifest]
 rzc [options] FILE.rz
 rzc --source PATH
 rzc --help
+rzc -v
+rz -v
 ```
 
 `rzc` accepts one source file per invocation. Use [imports](language.md#modules-and-import) to bring in other source files. By default the compiler writes an executable for its host platform next to the source. The output has an `.exe` suffix on Windows and no suffix on Linux. Use `-o PATH` to override it.
@@ -30,6 +32,7 @@ rzc --help
 | `--symbols` | Print declaration information in tab-separated fields for editors. [Symbol format](language.md#errors) |
 | `--source PATH` | Print an embedded library source file. The path starts with `<rzc>/libraries/`. Quote it to protect shell metacharacters. |
 | `-h`, `--help` | Print usage. |
+| `-v`, `-version`, `--version` | Print the installed tool version. All three forms work with both `rzc` and `rz`. |
 
 `--run` requires an executable. Object and shared-library modes cannot be combined with `--gui` or `--console`. See [native ABI details](projects.md#native-abi) before linking Razum with another toolchain.
 

@@ -1,140 +1,104 @@
-=== lesson welcome | Getting started | Hello, razum
-razum is a small programming language that looks like C. You write a `.rz` file, and the compiler **rzc** translates it into a native program on Windows or Linux. The learning site runs on Windows and builds an `.exe` you can run on its own. In between, rzc writes plain assembly, so you can see what the processor will do.
+=== lesson welcome | Getting started | Hello, Razum
+Press **Run** to see a program work. The editor holds your code and the output below shows what it printed.
 
-On this page, the compiler runs on your own computer: press **Run** (or Ctrl+Enter) and the program on the right is compiled and started.
+```rz
+import stdio
 
-```c
-import stdio;
-
-int main() {
-    print("Hello, world!");
-    return 0;
+local main() {
+    print("Hello, world!")
 }
 ```
 
-| Line | Meaning |
-|---|---|
-| `import stdio;` | use the standard input/output library, which has `print` |
-| `int main() {` | every program starts in the function `main` |
-| `print("...");` | write text and end the line; text in double quotes is a *string* |
-| `return 0;` | end the program; 0 means "no problems" |
+`import stdio` gives you commands such as `print`. Razum starts inside `main`. The words inside double quotes are text.
 
-A line break can end a complete statement such as `print(...)` or `return 0`. Use a semicolon `;` to separate two statements on the same line. Braces `{ }` group the statements inside `main`.
 --- starter
-import stdio;
+import stdio
 
-int main() {
-    print("Hello, world!");
-    return 0;
+local main() {
+    print("Hello, world!")
 }
 --- task
-Change the program so it prints **two lines**: `Hello, razum!` and then `I am learning.`
+Print two lines. Write `Hello, razum!` on the first and `I am learning.` on the second.
 --- test
 --- expect
 Hello, razum!
 I am learning.
 --- hint
-First change just the words between the quotes. Press **Run** and check the new greeting.
+Replace the words between the quotes in the first `print` call. Run the program to see the greeting change.
 --- hint
-Put a second `print` call below the first one, before `return 0;`. Each call puts its text on its own line.
+Put a second `print` call on the next line, inside the braces.
 --- solution
-import stdio;
+import stdio
 
-int main() {
-    print("Hello, razum!");
-    print("I am learning.");
-    return 0;
+local main() {
+    print("Hello, razum!")
+    print("I am learning.")
 }
 
-=== lesson output | Getting started | Output on one line
-Use `print(value)` to write a value and end the line. It reads the type for you, so numbers, text, and results like `print(1000 * 1000)` work the same way.
+=== lesson output | Getting started | Put values in a message
+Put an `f` before the opening quote to include a calculation or a value inside a message. The braces show Razum where to put the result.
 
-Use `printf(value)` to keep writing on the current line. It also reads the type for you. In text, `%n` starts a new line and `%%` writes one percent sign.
-
-```c
-printf("Apples: ");
-printf(12);
-printf(" total%n");
-printf("Progress: 50%%%n");
+```rz
+print(f"Apples: {3 + 4}")
 ```
 
-This writes `Apples: 12 total` and `Progress: 50%` on separate lines. Each call prints one value. Sequences such as `%d` print as ordinary text.
+This prints `Apples: 7`. Everything outside the braces is ordinary text.
 
-The `write_*` functions are also available when you want to choose how a value is written. For example, `write_long(42)` writes a whole number, `write_string("%n")` writes those two characters literally, and `print_line()` ends the line.
 --- starter
-import stdio;
+import stdio
 
-int main() {
-    printf("Apples: ");
-    printf(12);
-    printf(" total%n");
-    return 0;
+local main() {
+    print(f"Apples: {3 + 4}")
 }
 --- task
-Print `3 + 4 = 7` on one line. Let razum compute the result from `3 + 4`.
---- requires (?:printf|write_long)\s*\(\s*3\s*\+\s*4\s*\) :: Pass 3 + 4 to printf or write_long.
+Print `3 + 4 = 7`. Let Razum calculate the answer inside the message.
 --- test
 --- expect
 3 + 4 = 7
 --- hint
-Start with `printf(3);` and `printf(" + ");`. Finish the line with `printf("%n");`.
+Write `3 + 4 = ` as the label. Put the calculation `3 + 4` inside the braces after it.
 --- solution
-import stdio;
+import stdio
 
-int main() {
-    printf(3);
-    printf(" + ");
-    printf(4);
-    printf(" = ");
-    printf(3 + 4);
-    printf("%n");
-    return 0;
+local main() {
+    print(f"3 + 4 = {3 + 4}")
 }
 
-=== lesson variables | Getting started | Variables and types
-A **variable** is a named place that holds a value. Its **type** says what kind of value:
+=== lesson variables | Getting started | Give values names
+Use `local` to give a value a name. Razum looks at the starting value to work out its type. Text goes in quotes. Numbers and `true` or `false` go directly after `=`.
 
-| Type | Holds | Example |
-|---|---|---|
-| `int` | whole numbers up to about 2 billion | `int count = 10;` |
-| `long` | much larger whole numbers | `long stars = 100000000000;` |
-| `double` | numbers with a fraction | `double price = 0.25;` |
-| `bool` | `true` or `false` | `bool done = false;` |
-| `char` | one character | `char grade = "A";` |
-| `string` | text | `string name = "Ada";` |
+```rz
+local name = "Ada"
+local count = 10
+count = count + 1
+print(f"{name} has {count} apples")
+```
 
-`count = count + 1;` means "compute the right side, then store it on the left". If `count` starts at 10, the right side gives 11 and the assignment stores 11. The type stays `int` even as the value changes. The compiler rejects `int count = 2.5;` because an `int` holds whole numbers.
+Razum reads the right side before storing the result on the left. Here, `count` starts at 10 and becomes 11.
+
 --- starter
-import stdio;
+import stdio
 
-int main() {
-    int count = 10;
-    count = count + 1;
-    print(count);
-    string name = "Ada";
-    print(name);
-    return 0;
+local main() {
+    local name = "Ada"
+    local count = 10
+    count = count + 1
+    print(f"{name} has {count} apples")
 }
 --- task
-Make an `int` called `apples` that holds 5 and a `double` called `price` that holds 0.5. Print `5 apples cost 2.5`, computing the cost as `apples * price`.
---- requires int\s+apples :: Declare int apples.
---- requires double\s+price :: Declare double price.
---- requires apples\s*\*\s*price|price\s*\*\s*apples :: Compute the cost with apples * price.
+Use two locals to store 5 apples and a price of 0.5 each. Print `5 apples cost 2.5` by multiplying the two values.
 --- test
 --- expect
 5 apples cost 2.5
 --- hint
-`printf(apples);` begins the line and `printf(" apples cost ");` adds the label. Use `print(apples * price);` to display the cost and end the line.
+Start with `local apples = 5` and `local price = 0.5`. Put `apples * price` inside braces in the message.
 --- solution
-import stdio;
+import stdio
 
-int main() {
-    int apples = 5;
-    double price = 0.5;
-    printf(apples);
-    printf(" apples cost ");
-    print(apples * price);
-    return 0;
+local main() {
+    local apples = 5
+    local price = 0.5
+    print(f"{apples} apples cost {apples * price}")
 }
 
 === lesson inferred-locals | Getting started | Let Razum choose the type
@@ -237,56 +201,48 @@ int main() {
     return 0;
 }
 
-=== lesson input | Getting started | Reading input
-Programs become interesting when they react to their user. `stdio` reads one line at a time:
+=== lesson input | Getting started | Read what the user types
+`input()` reads a whole line, including spaces, as text. Put the line in the **Input** box before pressing **Run**. When you run the program in a terminal, type the line and press Enter.
 
-| Function | Reads |
-|---|---|
-| `read_int()` | a whole number |
-| `read_double()` | a number with a fraction |
-| `read_input(line)` | a line of text into a `char` array |
-
-On this page, the **Input** box under the editor is what the program reads, one value per line.
-
-```c
-int age = read_int();
-print(age + 1);
+```rz
+local name = input("What is your name? ")
+print(f"Hello, {name}")
 ```
---- starter
-import stdio;
 
-int main() {
-    int age = read_int();
-    write_string("Next year you will be ");
-    print(age + 1);
-    return 0;
+The optional text inside `input(...)` is a prompt. Use `read_int()` when you want a whole number for arithmetic, or `read_double()` when you expect a fraction.
+
+--- starter
+import stdio
+
+local main() {
+    local name = input("Name? ")
+    print(f"Hello, {name}")
 }
 --- input
-41
+Ada Lovelace
 --- task
-Read two whole numbers and print their product, and nothing else. Checked with `6` and `7` (prints `42`) and with `-3` and `5` (prints `-15`).
+Read a name on the first line and a hometown on the second. Print a message like `Ada Lovelace lives in London.`
 --- test
-6
-7
+Ada Lovelace
+London
 --- expect
-42
+Ada Lovelace lives in London.
 --- test
--3
-5
+Grace Hopper
+New York
 --- expect
--15
+Grace Hopper lives in New York.
 --- hint
-Call `read_int()` twice. The first call reads the first input line and the second call reads the next one.
+Use `local name = input()` and `local town = input()`. The tests expect the final message only, so leave the parentheses empty.
 --- hint
-Store the two results in separate `int` variables. Print their product with one call, as in `print(a * b);`.
+Write one formatted message with `{name}` and `{town}` in the places you want those values to appear.
 --- solution
-import stdio;
+import stdio
 
-int main() {
-    int a = read_int();
-    int b = read_int();
-    print(a * b);
-    return 0;
+local main() {
+    local name = input()
+    local town = input()
+    print(f"{name} lives in {town}.")
 }
 
 === lesson decisions | Control flow | Decisions with if
@@ -558,11 +514,11 @@ int main() {
 }
 
 === lesson functions | Functions and data | Functions
-A **function** is a named piece of program you can use again and again. It takes **parameters** and can **return** a value; `void` means it returns nothing. Functions can be written in any order.
+A **function** is a named piece of code you can call again. It takes **parameters** and can **return** a value. Write `void` for a function that returns nothing, or write `local` to let the compiler work out the return type. Functions can be written in any order.
 
 ```c
-int square(int x) {
-    return x * x;
+local square(int x) {
+    return x * x
 }
 
 void greet(string name) {
@@ -571,18 +527,17 @@ void greet(string name) {
 }
 ```
 
-Good names make code explain itself: `is_prime(n)` says what it checks.
+`square` returns an `int` because both operands of the multiplication are `int`. `local main()` uses an `int` exit status and returns 0 when it reaches the end.
 --- starter
 import stdio;
 
-int square(int x) {
-    return x * x;
+local square(int x) {
+    return x * x
 }
 
-int main() {
-    print(square(7));
-    print(square(3) + square(4));
-    return 0;
+local main() {
+    print(square(7))
+    print(square(3) + square(4))
 }
 --- task
 Write `bool is_prime(int n)` (a prime has exactly two divisors, 1 and itself; 1 is not prime) and print all primes below 30 on one line, separated by spaces.
@@ -674,63 +629,89 @@ int main() {
     return 0;
 }
 
-=== lesson arrays | Functions and data | Arrays
-An **array** holds a fixed number of values of one type. Each element has an **index**, starting at **0**; `.length` is how many there are.
+=== lesson arrays | Functions and data | Lists and value loops
+Put values inside brackets to make a list. A list made this way has a fixed length, and its values share one type.
 
-```c
-int scores[5] = {72, 95, 61, 88, 79};
-print(scores[0]);         // 72, the first
-print(scores.length);     // 5
-scores[2] = 65;
-for (int i = 0; i < scores.length; i++) {
-    print(scores[i]);
+```rz
+local scores = [72, 95, 61]
+for score in scores {
+    print(score)
 }
 ```
 
-The first and last elements have names of their own: `scores.first` and `scores.last` (the same as `scores[0]` and `scores[scores.length - 1]`, and you can assign to them). Loop with `i < scores.length`, never `<=`, or you read past the end.
---- starter
-import stdio;
+Inside the braces, `score` is the current value. Use `for index, score in scores` when you also need its position. The first position is 0, so `scores[0]` is 72 and `scores.length` is 3.
 
-int main() {
-    int scores[5] = {72, 95, 61, 88, 79};
-    int total = 0;
-    for (int i = 0; i < scores.length; i++) {
-        total += scores[i];
+--- starter
+import stdio
+
+local main() {
+    local scores = [72, 95, 61]
+    for score in scores {
+        print(score)
     }
-    print(total);
-    return 0;
 }
 --- task
-Given `int scores[8] = {72, 95, 61, 88, 79, 54, 99, 67};`, print the largest score, the smallest score, and the average (as a `double`), each on its own line.
---- requires \.length :: Loop with scores.length.
+Add up the scores and print their total, `228`, on a single line.
+--- requires for\s+score\s+in\s+scores :: Use a value loop to visit every score.
 --- test
 --- expect
-99
-54
-76.875
+228
 --- hint
-Start `best` and `worst` at `scores[0]` and compare with each element. The average is `(double)total / scores.length`.
+Start with `local total = 0` above the loop.
+--- hint
+Use `total += score` inside the loop. Put `print(total)` after the closing brace so it runs once.
 --- solution
-import stdio;
+import stdio
 
-int main() {
-    int scores[8] = {72, 95, 61, 88, 79, 54, 99, 67};
-    int best = scores[0];
-    int worst = scores[0];
-    long total = 0;
-    for (int i = 0; i < scores.length; i++) {
-        if (scores[i] > best) {
-            best = scores[i];
-        }
-        if (scores[i] < worst) {
-            worst = scores[i];
-        }
-        total += scores[i];
+local main() {
+    local scores = [72, 95, 61]
+    local total = 0
+    for score in scores {
+        total += score
     }
-    print(best);
-    print(worst);
-    print((double)total / scores.length);
-    return 0;
+    print(total)
+}
+
+=== lesson maps | Functions and data | Look things up by name
+A map gives each value a text key. Put the keys and values inside braces, separated by a colon.
+
+```rz
+local ports = {"http": 80, "https": 443}
+print(ports["https"])
+```
+
+For a key you read from the user, check it with `has_key(ports, name)` before looking it up. A map literal fixes the set of keys. You can change the value for an existing key.
+
+--- starter
+import stdio
+
+local main() {
+    local ports = {"http": 80, "https": 443}
+    print(ports["https"])
+}
+--- task
+Read a protocol name. Print its port if it is in the map, or print `Unknown protocol`.
+--- test
+https
+--- expect
+443
+--- test
+ssh
+--- expect
+Unknown protocol
+--- hint
+Read the name with `local name = input()`. Use `if (has_key(ports, name))` to check the map first.
+--- solution
+import stdio
+
+local main() {
+    local ports = {"http": 80, "https": 443}
+    local name = input()
+    if (has_key(ports, name)) {
+        print(ports[name])
+    } else {
+        print("Unknown protocol")
+    }
 }
 
 === lesson arraytools | Functions and data | Sorting and array tools
@@ -802,62 +783,43 @@ int main() {
     return 0;
 }
 
-=== lesson text | Functions and data | Text
-A `string` points at text that exists already, like `"hello"`. To build or change text, use a `char` array, and the `text` library:
+=== lesson text | Functions and data | Work with text
+Use quotes for a message that stays the same and a formatted message for anything that includes values. A line from `input()` can go straight into `print` or into braces inside a formatted message.
 
-| Function | Does |
-|---|---|
-| `length(text)` | number of bytes |
-| `copy(target, text)`, `concat(target, text)` | replace, append |
-| `equals(a, b)` | the same text? (`==` does not work on text) |
-| `to_upper(target)`, `reverse(target)` | change the text in place |
-| `int_to_text(target, 42)` | a number as text |
-
-```c
-char name[32];
-read_input(name);
-char greeting[64] = "Hello, ";
-concat(greeting, name);
-print(greeting);
+```rz
+local dish = input()
+print(f"Today we are making {dish}.")
 ```
---- starter
-import stdio;
-import text;
 
-int main() {
-    char name[32];
-    read_input(name);
-    char greeting[64] = "Hello, ";
-    concat(greeting, name);
-    concat(greeting, "!");
-    print(greeting);
-    return 0;
+The text has a length. Use `dish.length` for the number of bytes in the line. A character such as an accented letter can use more than one byte. You can learn about that in the Unicode lesson.
+
+--- starter
+import stdio
+
+local main() {
+    local dish = input()
+    print(f"Today we are making {dish}.")
 }
 --- input
-Ada
+tomato soup
 --- task
-Read a word and print it in capital letters and backwards: `razum` becomes `MUZAR`.
+Read a line and report its size in a sentence. For `tomato soup`, print `tomato soup has 11 bytes.`
 --- test
-razum
+tomato soup
 --- expect
-MUZAR
+tomato soup has 11 bytes.
 --- test
-Hello
+tea
 --- expect
-OLLEH
+tea has 3 bytes.
 --- hint
-`read_input(word); to_upper(word); reverse(word); print(word);` with `import text;`.
+Use the input variable twice in the message. Write `{dish}` for the original line and `{dish.length}` for its size.
 --- solution
-import stdio;
-import text;
+import stdio
 
-int main() {
-    char word[64];
-    read_input(word);
-    to_upper(word);
-    reverse(word);
-    print(word);
-    return 0;
+local main() {
+    local dish = input()
+    print(f"{dish} has {dish.length} bytes.")
 }
 
 === lesson structs | Functions and data | Structs
@@ -1016,237 +978,6 @@ int main() {
     return 0;
 }
 
-=== lesson pointers | Going deeper | Pointers and the heap
-A **pointer** holds the address of a value. `&x` is the address of `x`; `*p` is the value at an address.
-
-```c
-void double_it(int *value) {
-    *value = *value * 2;
-}
-
-int x = 21;
-double_it(&x);    // x is now 42
-```
-
-`new` asks for memory while the program runs. Check for `null` before using the result. `free` gives the memory back when you finish. An allocation of `count` elements has indices from 0 to `count - 1`.
-
-```c
-long *squares = new long[count];
-if (squares != null) {
-    squares[0] = 0;
-    free(squares);
-}
-```
---- starter
-import stdio;
-
-void double_it(int *value) {
-    *value = *value * 2;
-}
-
-int main() {
-    int x = 21;
-    double_it(&x);
-    print(x);
-    return 0;
-}
---- input
-5
---- task
-Write `void swap(int *a, int *b)` and use it so `int x = 3; int y = 9;` prints `9 3`. Then read a count between 1 and 1000. Allocate that many `long`s, fill them with 1 squared, 2 squared, and so on. Print their sum and release the allocation.
---- requires void\s+swap\s*\(\s*int\s*\*\s*\w+\s*,\s*int\s*\* :: Write void swap(int *a, int *b).
---- requires new\s+long\s*\[ :: Use new long[n].
---- requires free\s*\( :: Free the array.
---- test
-5
---- expect
-9 3
-55
---- test
-3
---- expect
-9 3
-14
---- hint
-Write and test the swap first. Save `*a` in a temporary variable before you replace it. Call the function with `swap(&x, &y);`.
---- hint
-Check the count, then allocate `new long[n]`. The first index is 0, so its value is the square of `i + 1`. Add each value to a running total.
---- hint
-Check that `squares` is different from `null` before the loop. Call `free(squares);` once, after you are done reading the values.
---- solution
-import stdio;
-
-void swap(int *a, int *b) {
-    int keep = *a;
-    *a = *b;
-    *b = keep;
-}
-
-int main() {
-    int x = 3;
-    int y = 9;
-    swap(&x, &y);
-    write_long(x);
-    write_char(" ");
-    print(y);
-    int n = read_int();
-    if (n < 1 || n > 1000) {
-        return 1;
-    }
-    long *squares = new long[n];
-    if (squares == null) {
-        return 1;
-    }
-    long sum = 0;
-    for (int i = 0; i < n; i++) {
-        squares[i] = (long)(i + 1) * (i + 1);
-        sum += squares[i];
-    }
-    print(sum);
-    free(squares);
-    return 0;
-}
-
-=== lesson lifetimes | Going deeper | Use memory while it is alive
-A pointer keeps an address. Copying that pointer gives you a second name for the same address. This second name is called an **alias**.
-
-```rz
-int *value = new int;
-if (value != null) {
-    int *alias = value;
-    *alias = 12;
-    print(*value);
-    free(value);
-}
-```
-
-Once `free(value);` runs, both addresses refer to released memory. Reading `*alias` afterwards is a use-after-free. Razum catches cases it can trace, including calls to a regular Razum function that frees its argument. Only give `free` the starting address returned by `new`.
-
-A local variable belongs to its block. You can hand its address to a function that uses it during the call. If you try to return that address from the function that created the variable, the compiler reports an escape.
-
-For code you write next, try `owned int *value = new int;`. Razum releases it when the block ends. Use `borrow int *view = &*value;` inside a smaller block when you only need to read it. End that block before moving `value` into another owner. [Owned values and borrows](#/docs/language/storage-and-lifetime#owned-values-and-borrows)
---- starter
-import stdio;
-
-void release(int *value) {
-    free(value);
-}
-
-int main() {
-    int *value = new int;
-    if (value == null) {
-        return 1;
-    }
-    *value = 12;
-    int *alias = value;
-    print(*alias);
-    release(value);
-    return 0;
-}
---- task
-Change the stored number to 21. Read it through `alias` into a separate integer called `saved`. Call `release(value);` and then print `saved`.
---- requires \bint\s+saved\s*=\s*\*alias\s*; :: Copy the number out of the allocation before releasing it.
---- requires \brelease\s*\(\s*value\s*\)\s*;\s*print\s*\(\s*saved\s*\) :: Release value and then print saved.
---- test
---- expect
-21
---- hint
-The address and the number at that address are different values. You can keep a copy of the number even after releasing the memory.
---- hint
-Write `int saved = *alias;` while the allocation is live. After `release(value);`, print `saved` without using either pointer again.
---- solution
-import stdio;
-
-void release(int *value) {
-    free(value);
-}
-
-int main() {
-    int *value = new int;
-    if (value == null) {
-        return 1;
-    }
-    *value = 21;
-    int *alias = value;
-    int saved = *alias;
-    release(value);
-    print(saved);
-    return 0;
-}
-
-=== lesson functionvalues | Going deeper | Functions as values
-A function can be stored in a variable and handed to another function. `fn(long) -> long` is the type of "a function that takes a long and returns a long":
-
-```c
-long twice(long x) {
-    return x * 2;
-}
-
-fn(long) -> long change = twice;
-print(change(21));    // 42
-```
-
-Passing functions around is how you write code that decides *what* to do later: a sort that takes a comparison, a button that takes what to do when clicked.
---- starter
-import stdio;
-
-long twice(long x) {
-    return x * 2;
-}
-
-long apply_twice(fn(long) -> long change, long value) {
-    return change(change(value));
-}
-
-int main() {
-    print(apply_twice(twice, 5));
-    return 0;
-}
---- task
-Write `void apply(long values[], fn(long) -> long change)` that replaces every element with `change(element)`. Start with `{1, 2, 3, 4}`, apply a doubling function and print the values on one line, then apply a squaring function and print them again: `2 4 6 8` and `4 16 36 64`.
---- requires fn\s*\(\s*long\s*\)\s*->\s*long :: Take a fn(long) -> long parameter.
---- test
---- expect
-2 4 6 8
-4 16 36 64
---- hint
-Write the doubling function first and call it with 2. Once it returns 4, pass its name to `apply`.
---- hint
-Inside `apply`, loop over the array and replace each element with `values[i] = change(values[i]);`. Reuse the same loop by passing the squaring function on the second call.
---- solution
-import stdio;
-
-long double_it(long x) {
-    return x * 2;
-}
-
-long square(long x) {
-    return x * x;
-}
-
-void apply(long values[], fn(long) -> long change) {
-    for (int i = 0; i < values.length; i++) {
-        values[i] = change(values[i]);
-    }
-}
-
-void show(long values[]) {
-    for (int i = 0; i < values.length; i++) {
-        write_long(values[i]);
-        write_char(' ');
-    }
-    print_line();
-}
-
-int main() {
-    long values[4] = {1, 2, 3, 4};
-    apply(values, double_it);
-    show(values);
-    apply(values, square);
-    show(values);
-    return 0;
-}
-
 === lesson errors | Going deeper | Reading error messages
 Mistakes are normal. rzc reports every error it finds as `file:line:column: error: message`, and the editor marks the lines. Read the message, look at the line, and look just **before** the column: a missing `;` is reported at the first thing after it.
 
@@ -1290,185 +1021,6 @@ int main() {
     string label = "total ";
     write_string(label);
     print(total);
-    return 0;
-}
-
-=== lesson unicode | Going deeper | Text in every language
-razum text is **UTF-8**: strings may hold any language and emoji, and the console, file names and command-line arguments all handle it. Characters outside English take more than one byte, so there are two different counts:
-
-```c
-import text;
-
-string word = "Grüße";
-print(length(word));        // 7 bytes
-print(utf8_length(word));   // 5 characters
-```
---- starter
-import stdio;
-import text;
-
-int main() {
-    string word = "Grüße";
-    print(word);
-    print(length(word));
-    print(utf8_length(word));
-    return 0;
-}
---- task
-Print `Grüße, 世界!`, then on the next line its length in bytes and in characters, separated by a space: `16 10`.
---- requires utf8_length :: Count characters with utf8_length.
---- test
---- expect
-Grüße, 世界!
-16 10
---- hint
-Reuse the two functions in the example with the exact text from the task. The comma, space, and exclamation mark all count.
---- hint
-Use `printf(length(text));` and `printf(" ");` to stay on the same line. Then use `print(utf8_length(text));` to finish it.
---- solution
-import stdio;
-import text;
-
-int main() {
-    string text = "Grüße, 世界!";
-    print(text);
-    write_long(length(text));
-    write_char(' ');
-    print(utf8_length(text));
-    return 0;
-}
-
-=== lesson threads | Going deeper | Threads and channels
-Modern computers have many cores. `import threads;` runs functions on real threads at the same time, and **channels** let them hand values to each other safely, as in Go:
-
-```c
-Channel *results = channel_new(16);
-
-void work(long part) {
-    channel_send(results, part * part);
-}
-
-long worker = thread_start(work, 7);
-long value = 0;
-channel_receive(results, &value);   // waits for the worker: 49
-thread_join(worker);
-```
-
-A thread function takes one `long` and returns nothing.
---- starter
-import stdio;
-import threads;
-
-Channel *results;
-
-void work(long part) {
-    channel_send(results, part * part);
-}
-
-int main() {
-    results = channel_new(16);
-    long worker = thread_start(work, 7);
-    long value = 0;
-    channel_receive(results, &value);
-    print(value);
-    thread_join(worker);
-    return 0;
-}
---- task
-Add up 1 to 1,000,000 with **four** threads: thread `part` (0 to 3) sums its quarter (`part * 250000 + 1` to `(part + 1) * 250000`) and sends the result through a channel. `main` receives the four results and prints the total, `500000500000`.
---- requires thread_start :: Start threads with thread_start.
---- requires channel_send :: Send results through a channel.
---- test
---- expect
-500000500000
---- hint
-Start with one worker. For a part numbered 0, its first number is 1 and its last number is 250000. Use the same formula for parts 1, 2 and 3.
---- hint
-Let each worker send one number, its subtotal. In `main`, keep the four thread handles, receive four subtotals, and join all four workers before you close the channel.
---- solution
-import stdio;
-import threads;
-
-Channel *results;
-
-void sum_quarter(long part) {
-    long total = 0;
-    for (long n = part * 250000 + 1; n <= (part + 1) * 250000; n++) {
-        total += n;
-    }
-    channel_send(results, total);
-}
-
-int main() {
-    results = channel_new(4);
-    long workers[4];
-    for (int part = 0; part < 4; part++) {
-        workers[part] = thread_start(sum_quarter, part);
-    }
-    long total = 0;
-    long value = 0;
-    for (int i = 0; i < 4; i++) {
-        channel_receive(results, &value);
-        total += value;
-    }
-    for (int part = 0; part < 4; part++) {
-        thread_join(workers[part]);
-    }
-    print(total);
-    return 0;
-}
-
-=== lesson assembly | Going deeper | A look at the machine
-razum lets you write processor instructions directly in an `asm { }` block. A variable `x` is at `[rsp + .x]`, and a function's result goes in `rax`:
-
-```c
-long add_one(long value) {
-    asm {
-        mov rax, qword [rsp + .value]
-        add rax, 1
-    }
-}
-```
-
-This is how the libraries reach instructions that no language has a word for, like counting bits.
-
-Razum's built-in assembler, **Rasm**, turns these instructions into machine code. Use `rzc file.rz --asm` to build a program and save an assembly listing beside it. With `-S`, you can inspect the listing without building an executable.
---- starter
-import stdio;
-
-long add_one(long value) {
-    asm {
-        mov rax, qword [rsp + .value]
-        add rax, 1
-    }
-}
-
-int main() {
-    print(add_one(41));
-    return 0;
-}
---- task
-Write `long bits(long value)` that returns how many bits are 1, using the `popcnt` instruction (`popcnt rax, rcx` counts the bits of `rcx` into `rax`). Print `bits(255)` and `bits(1024)`.
---- requires popcnt :: Use the popcnt instruction.
---- test
---- expect
-8
-1
---- hint
-Follow the example's `mov` using `[rsp + .value]`. Load the input into `rcx` before calling `popcnt rax, rcx`. The caller takes the result from `rax`.
---- solution
-import stdio;
-
-long bits(long value) {
-    asm {
-        mov rcx, qword [rsp + .value]
-        popcnt rax, rcx
-    }
-}
-
-int main() {
-    print(bits(255));
-    print(bits(1024));
     return 0;
 }
 
@@ -1922,6 +1474,416 @@ int main() {
     string sample = "Grüße";
     print(length(sample));
     print(utf8_length(sample));
+    return 0;
+}
+
+=== lesson pointers | Going deeper | Pointers and the heap
+A **pointer** holds the address of a value. `&x` is the address of `x`; `*p` is the value at an address.
+
+```c
+void double_it(int *value) {
+    *value = *value * 2;
+}
+
+int x = 21;
+double_it(&x);    // x is now 42
+```
+
+`new` asks for memory while the program runs. Check for `null` before using the result. `free` gives the memory back when you finish. An allocation of `count` elements has indices from 0 to `count - 1`.
+
+```c
+long *squares = new long[count];
+if (squares != null) {
+    squares[0] = 0;
+    free(squares);
+}
+```
+--- starter
+import stdio;
+
+void double_it(int *value) {
+    *value = *value * 2;
+}
+
+int main() {
+    int x = 21;
+    double_it(&x);
+    print(x);
+    return 0;
+}
+--- input
+5
+--- task
+Write `void swap(int *a, int *b)` and use it so `int x = 3; int y = 9;` prints `9 3`. Then read a count between 1 and 1000. Allocate that many `long`s, fill them with 1 squared, 2 squared, and so on. Print their sum and release the allocation.
+--- requires void\s+swap\s*\(\s*int\s*\*\s*\w+\s*,\s*int\s*\* :: Write void swap(int *a, int *b).
+--- requires new\s+long\s*\[ :: Use new long[n].
+--- requires free\s*\( :: Free the array.
+--- test
+5
+--- expect
+9 3
+55
+--- test
+3
+--- expect
+9 3
+14
+--- hint
+Write and test the swap first. Save `*a` in a temporary variable before you replace it. Call the function with `swap(&x, &y);`.
+--- hint
+Check the count, then allocate `new long[n]`. The first index is 0, so its value is the square of `i + 1`. Add each value to a running total.
+--- hint
+Check that `squares` is different from `null` before the loop. Call `free(squares);` once, after you are done reading the values.
+--- solution
+import stdio;
+
+void swap(int *a, int *b) {
+    int keep = *a;
+    *a = *b;
+    *b = keep;
+}
+
+int main() {
+    int x = 3;
+    int y = 9;
+    swap(&x, &y);
+    write_long(x);
+    write_char(" ");
+    print(y);
+    int n = read_int();
+    if (n < 1 || n > 1000) {
+        return 1;
+    }
+    long *squares = new long[n];
+    if (squares == null) {
+        return 1;
+    }
+    long sum = 0;
+    for (int i = 0; i < n; i++) {
+        squares[i] = (long)(i + 1) * (i + 1);
+        sum += squares[i];
+    }
+    print(sum);
+    free(squares);
+    return 0;
+}
+
+=== lesson lifetimes | Going deeper | Use memory while it is alive
+A pointer keeps an address. Copying that pointer gives you a second name for the same address. This second name is called an **alias**.
+
+```rz
+int *value = new int;
+if (value != null) {
+    int *alias = value;
+    *alias = 12;
+    print(*value);
+    free(value);
+}
+```
+
+Once `free(value);` runs, both addresses refer to released memory. Reading `*alias` afterwards is a use-after-free. Razum catches cases it can trace, including calls to a regular Razum function that frees its argument. Only give `free` the starting address returned by `new`.
+
+A local variable belongs to its block. You can hand its address to a function that uses it during the call. If you try to return that address from the function that created the variable, the compiler reports an escape.
+
+For code you write next, try `owned int *value = new int;`. Razum releases it when the block ends. Use `borrow int *view = &*value;` inside a smaller block when you only need to read it. End that block before moving `value` into another owner. [Owned values and borrows](#/docs/language/storage-and-lifetime#owned-values-and-borrows)
+--- starter
+import stdio;
+
+void release(int *value) {
+    free(value);
+}
+
+int main() {
+    int *value = new int;
+    if (value == null) {
+        return 1;
+    }
+    *value = 12;
+    int *alias = value;
+    print(*alias);
+    release(value);
+    return 0;
+}
+--- task
+Change the stored number to 21. Read it through `alias` into a separate integer called `saved`. Call `release(value);` and then print `saved`.
+--- requires \bint\s+saved\s*=\s*\*alias\s*; :: Copy the number out of the allocation before releasing it.
+--- requires \brelease\s*\(\s*value\s*\)\s*;\s*print\s*\(\s*saved\s*\) :: Release value and then print saved.
+--- test
+--- expect
+21
+--- hint
+The address and the number at that address are different values. You can keep a copy of the number even after releasing the memory.
+--- hint
+Write `int saved = *alias;` while the allocation is live. After `release(value);`, print `saved` without using either pointer again.
+--- solution
+import stdio;
+
+void release(int *value) {
+    free(value);
+}
+
+int main() {
+    int *value = new int;
+    if (value == null) {
+        return 1;
+    }
+    *value = 21;
+    int *alias = value;
+    int saved = *alias;
+    release(value);
+    print(saved);
+    return 0;
+}
+
+=== lesson functionvalues | Going deeper | Functions as values
+A function can be stored in a variable and handed to another function. `fn(long) -> long` is the type of "a function that takes a long and returns a long":
+
+```c
+long twice(long x) {
+    return x * 2;
+}
+
+fn(long) -> long change = twice;
+print(change(21));    // 42
+```
+
+Passing functions around is how you write code that decides *what* to do later: a sort that takes a comparison, a button that takes what to do when clicked.
+--- starter
+import stdio;
+
+long twice(long x) {
+    return x * 2;
+}
+
+long apply_twice(fn(long) -> long change, long value) {
+    return change(change(value));
+}
+
+int main() {
+    print(apply_twice(twice, 5));
+    return 0;
+}
+--- task
+Write `void apply(long values[], fn(long) -> long change)` that replaces every element with `change(element)`. Start with `{1, 2, 3, 4}`, apply a doubling function and print the values on one line, then apply a squaring function and print them again: `2 4 6 8` and `4 16 36 64`.
+--- requires fn\s*\(\s*long\s*\)\s*->\s*long :: Take a fn(long) -> long parameter.
+--- test
+--- expect
+2 4 6 8
+4 16 36 64
+--- hint
+Write the doubling function first and call it with 2. Once it returns 4, pass its name to `apply`.
+--- hint
+Inside `apply`, loop over the array and replace each element with `values[i] = change(values[i]);`. Reuse the same loop by passing the squaring function on the second call.
+--- solution
+import stdio;
+
+long double_it(long x) {
+    return x * 2;
+}
+
+long square(long x) {
+    return x * x;
+}
+
+void apply(long values[], fn(long) -> long change) {
+    for (int i = 0; i < values.length; i++) {
+        values[i] = change(values[i]);
+    }
+}
+
+void show(long values[]) {
+    for (int i = 0; i < values.length; i++) {
+        write_long(values[i]);
+        write_char(' ');
+    }
+    print_line();
+}
+
+int main() {
+    long values[4] = {1, 2, 3, 4};
+    apply(values, double_it);
+    show(values);
+    apply(values, square);
+    show(values);
+    return 0;
+}
+
+=== lesson unicode | Going deeper | Text in every language
+razum text is **UTF-8**: strings may hold any language and emoji, and the console, file names and command-line arguments all handle it. Characters outside English take more than one byte, so there are two different counts:
+
+```c
+import text;
+
+string word = "Grüße";
+print(length(word));        // 7 bytes
+print(utf8_length(word));   // 5 characters
+```
+--- starter
+import stdio;
+import text;
+
+int main() {
+    string word = "Grüße";
+    print(word);
+    print(length(word));
+    print(utf8_length(word));
+    return 0;
+}
+--- task
+Print `Grüße, 世界!`, then on the next line its length in bytes and in characters, separated by a space: `16 10`.
+--- requires utf8_length :: Count characters with utf8_length.
+--- test
+--- expect
+Grüße, 世界!
+16 10
+--- hint
+Reuse the two functions in the example with the exact text from the task. The comma, space, and exclamation mark all count.
+--- hint
+Use `printf(length(text));` and `printf(" ");` to stay on the same line. Then use `print(utf8_length(text));` to finish it.
+--- solution
+import stdio;
+import text;
+
+int main() {
+    string text = "Grüße, 世界!";
+    print(text);
+    write_long(length(text));
+    write_char(' ');
+    print(utf8_length(text));
+    return 0;
+}
+
+=== lesson threads | Going deeper | Threads and channels
+Modern computers have many cores. `import threads;` runs functions on real threads at the same time, and **channels** let them hand values to each other safely, as in Go:
+
+```c
+Channel *results = channel_new(16);
+
+void work(long part) {
+    channel_send(results, part * part);
+}
+
+long worker = thread_start(work, 7);
+long value = 0;
+channel_receive(results, &value);   // waits for the worker: 49
+thread_join(worker);
+```
+
+A thread function takes one `long` and returns nothing.
+--- starter
+import stdio;
+import threads;
+
+Channel *results;
+
+void work(long part) {
+    channel_send(results, part * part);
+}
+
+int main() {
+    results = channel_new(16);
+    long worker = thread_start(work, 7);
+    long value = 0;
+    channel_receive(results, &value);
+    print(value);
+    thread_join(worker);
+    return 0;
+}
+--- task
+Add up 1 to 1,000,000 with **four** threads: thread `part` (0 to 3) sums its quarter (`part * 250000 + 1` to `(part + 1) * 250000`) and sends the result through a channel. `main` receives the four results and prints the total, `500000500000`.
+--- requires thread_start :: Start threads with thread_start.
+--- requires channel_send :: Send results through a channel.
+--- test
+--- expect
+500000500000
+--- hint
+Start with one worker. For a part numbered 0, its first number is 1 and its last number is 250000. Use the same formula for parts 1, 2 and 3.
+--- hint
+Let each worker send one number, its subtotal. In `main`, keep the four thread handles, receive four subtotals, and join all four workers before you close the channel.
+--- solution
+import stdio;
+import threads;
+
+Channel *results;
+
+void sum_quarter(long part) {
+    long total = 0;
+    for (long n = part * 250000 + 1; n <= (part + 1) * 250000; n++) {
+        total += n;
+    }
+    channel_send(results, total);
+}
+
+int main() {
+    results = channel_new(4);
+    long workers[4];
+    for (int part = 0; part < 4; part++) {
+        workers[part] = thread_start(sum_quarter, part);
+    }
+    long total = 0;
+    long value = 0;
+    for (int i = 0; i < 4; i++) {
+        channel_receive(results, &value);
+        total += value;
+    }
+    for (int part = 0; part < 4; part++) {
+        thread_join(workers[part]);
+    }
+    print(total);
+    return 0;
+}
+
+=== lesson assembly | Going deeper | A look at the machine
+razum lets you write processor instructions directly in an `asm { }` block. A variable `x` is at `[rsp + .x]`, and a function's result goes in `rax`:
+
+```c
+long add_one(long value) {
+    asm {
+        mov rax, qword [rsp + .value]
+        add rax, 1
+    }
+}
+```
+
+This is how the libraries reach instructions that no language has a word for, like counting bits.
+
+Razum's built-in assembler, **Rasm**, turns these instructions into machine code. Use `rzc file.rz --asm` to build a program and save an assembly listing beside it. With `-S`, you can inspect the listing without building an executable.
+--- starter
+import stdio;
+
+long add_one(long value) {
+    asm {
+        mov rax, qword [rsp + .value]
+        add rax, 1
+    }
+}
+
+int main() {
+    print(add_one(41));
+    return 0;
+}
+--- task
+Write `long bits(long value)` that returns how many bits are 1, using the `popcnt` instruction (`popcnt rax, rcx` counts the bits of `rcx` into `rax`). Print `bits(255)` and `bits(1024)`.
+--- requires popcnt :: Use the popcnt instruction.
+--- test
+--- expect
+8
+1
+--- hint
+Follow the example's `mov` using `[rsp + .value]`. Load the input into `rcx` before calling `popcnt rax, rcx`. The caller takes the result from `rax`.
+--- solution
+import stdio;
+
+long bits(long value) {
+    asm {
+        mov rcx, qword [rsp + .value]
+        popcnt rax, rcx
+    }
+}
+
+int main() {
+    print(bits(255));
+    print(bits(1024));
     return 0;
 }
 

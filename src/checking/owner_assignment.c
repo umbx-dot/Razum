@@ -16,7 +16,7 @@ static const Symbol *aggregate_root(const Ownership *check, const Expression *va
         return NULL;
     }
     const Symbol *symbol = value->name.symbol;
-    if (pointer_mode(symbol->shape) == POINTER_OWNED) {
+    if (owns_storage(symbol->shape)) {
         return symbol;
     }
     const OwnerLoan *loan = owner_find_loan(check, symbol);
@@ -27,7 +27,7 @@ void owner_assignment(Ownership *check, OwnerState state, Statement *statement) 
     Expression *target = statement->assignment.target;
     Expression *value = statement->assignment.value;
     PointerMode mode = pointer_mode(target->shape);
-    if (mode == POINTER_RAW || target->kind != EXPRESSION_NAME) {
+    if ((mode == POINTER_RAW && !owned_record(target->shape)) || target->kind != EXPRESSION_NAME) {
         if (check->report && !check->unsafe_region && target->type == TYPE_STRING && value->type == TYPE_ARRAY) {
             compile_error(value->line, value->column, "converting an array to NUL-terminated text requires an unsafe block");
         }
@@ -43,7 +43,7 @@ void owner_assignment(Ownership *check, OwnerState state, Statement *statement) 
         return;
     }
     const Symbol *symbol = target->name.symbol;
-    if (mode != POINTER_OWNED) {
+    if (!owns_storage(target->shape)) {
         if (check->report) {
             compile_error(target->line, target->column, "borrow '%s' cannot be reassigned", symbol->name);
         }

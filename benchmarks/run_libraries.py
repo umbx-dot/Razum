@@ -23,6 +23,7 @@ class Case(NamedTuple):
     name: str
     arguments: tuple[str, ...] = ()
     host: str = ""
+    probe: str = ""
 
 
 CASES = (
@@ -35,6 +36,7 @@ CASES = (
     Case("crypt.sha256", ("sha256",)),
     Case("crypt.aes_gcm", ("aes_gcm",)),
     Case("filesystem"),
+    Case("filesystem.checked", probe="checked_filesystem"),
     Case("gui"),
     Case("http"),
     Case("json"),
@@ -47,6 +49,9 @@ CASES = (
     Case("stdio"),
     Case("text.early", ("early",)),
     Case("text.late", ("late",)),
+    Case("text.checked-early", ("early",), probe="checked_text"),
+    Case("text.checked-late", ("late",), probe="checked_text"),
+    Case("text.checked-copy", ("copy",), probe="checked_text"),
     Case("threads"),
     Case("time"),
     Case("windows", host="windows"),
@@ -101,7 +106,7 @@ def run(case, executable):
         capture_output=True, timeout=60, check=True,
     )
     elapsed = time.perf_counter_ns() - start
-    if library(case) == "text":
+    if library(case) == "text" or case.name == "filesystem.checked":
         elapsed = int(result.stdout)
         if elapsed <= 0:
             raise RuntimeError(f"{case.name} reported an invalid elapsed time")
@@ -114,7 +119,7 @@ def run(case, executable):
 
 def build(rzc, case, executable, flags):
     if not executable.exists():
-        source = ROOT / "benchmarks" / "libraries" / f"{library(case)}_probe.rz"
+        source = ROOT / "benchmarks" / "libraries" / f"{case.probe or library(case)}_probe.rz"
         subprocess.run([str(rzc), str(source), *flags, "-o", str(executable)], check=True)
     return executable
 
@@ -135,9 +140,11 @@ def main():
     default_build = Path(os.environ.get("RZ_BUILD", ROOT / "build"))
     parser.add_argument("--rzc", type=Path, default=default_build / f"rzc{EXE}")
     parser.add_argument("--baseline", type=Path, help="previous compiler built for the same host")
-    parser.add_argument("--only", choices=sorted({library(case) for case in CASES}))
+    parser.add_argument("--only", action="append", choices=sorted({library(case) for case in CASES} | {case.name for case in CASES}))
     parser.add_argument("--runs", type=int, default=5)
-    parser.add_argument("--zen3", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--zen3", action="store_true")
+    mode.add_argument("--plain", action="store_true")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
@@ -146,22 +153,29 @@ def main():
     if modules != covered:
         parser.error(f"benchmark inventory mismatch: {', '.join(sorted(modules ^ covered))}")
     compilers = [rzc.resolve() for rzc in (args.baseline, args.rzc) if rzc is not None]
-    missing_baseline = {name for name in ("archive", "net") if args.baseline is not None and subprocess.run(
-        [str(compilers[0]), "--source", f"<rzc>/libraries/{name}/types.rz"], capture_output=True,
+    library_markers = {
+        "archive": "archive/types.rz",
+        "net": "net/types.rz",
+        "checked_filesystem": "filesystem/file/file_buffer.rz",
+        "checked_text": "text/checked/text_buffer.rz",
+    }
+    missing_baseline = {name for name, path in library_markers.items() if args.baseline is not None and subprocess.run(
+        [str(compilers[0]), "--source", f"<rzc>/libraries/{path}"], capture_output=True,
     ).returncode != 0}
-    flags = ["-march=znver3"] if args.zen3 else ["-O"]
-    print(f"{HOST} {flags[0]} | median ms, {args.runs} measured runs", flush=True)
+    flags = [] if args.plain else ["-march=znver3"] if args.zen3 else ["-O"]
+    print(f"{HOST} {' '.join(flags) or 'plain'} | median ms, {args.runs} measured runs", flush=True)
     with tempfile.TemporaryDirectory(prefix="razum-libraries-") as directory:
         work = Path(directory).resolve()
         for case in CASES:
-            if args.only and args.only != library(case):
+            if args.only and case.name not in args.only and library(case) not in args.only:
                 continue
             if case.host and case.host != HOST:
                 print(f"{case.name:<17} {case.host} only", flush=True)
                 continue
-            start = 1 if library(case) in missing_baseline else 0
+            probe = case.probe or library(case)
+            start = 1 if probe in missing_baseline else 0
             programs = [
-                build(rzc, case, work / f"{library(case)}-{i}{EXE}", flags)
+                build(rzc, case, work / f"{probe}-{i}{EXE}", flags)
                 for i, rzc in enumerate(compilers) if i >= start
             ]
             try:

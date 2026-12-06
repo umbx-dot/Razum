@@ -7,8 +7,11 @@
 #include "common/arena.h"
 #include "lexing/vocabulary.h"
 
-static Token scan_token(SourceCursor *cursor) {
+Token scan_token(SourceCursor *cursor) {
     char character = cursor_peek(cursor, 0);
+    if (character == 'f' && cursor_peek(cursor, 1) == '"') {
+        return scan_format(cursor);
+    }
     if (is_word_start(character)) {
         return scan_word(cursor);
     }

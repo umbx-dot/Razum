@@ -1,0 +1,63 @@
+FileBufferStatus file_buffer_read(borrow_mut FileBuffer *buffer, borrow char[] path) {
+    buffer.used = 0
+    int length = path.length
+    if (length > 0 && path[length - 1] == (char)0) {
+        length--
+    }
+    if (length == 0 || length == 2147483647) {
+        return FileBufferStatus.INVALID_PATH
+    }
+    owned char[] name = new char[length + 1]
+    for (int i = 0; i < length; i++) {
+        char character = path[i]
+        if (character == (char)0) {
+            return FileBufferStatus.INVALID_PATH
+        }
+        name[i] = character
+    }
+    name[length] = (char)0
+    File file
+    bool opened = false
+    unsafe {
+        opened = open(file, (string)&name[0], "r")
+    }
+    if (!opened) {
+        return FileBufferStatus.OPEN_FAILED
+    }
+    FileBufferStatus status = FileBufferStatus.OK
+    int capacity = buffer.bytes.length
+    while (buffer.used < capacity) {
+        int remaining = capacity - buffer.used
+        int count = 0
+        unsafe {
+            count = file_read_buffer(file, &buffer.bytes[buffer.used], remaining)
+        }
+        if (count < 0 || count > remaining) {
+            status = FileBufferStatus.READ_FAILED
+            break
+        }
+        if (count == 0) {
+            break
+        }
+        buffer.used += count
+    }
+    if (status == FileBufferStatus.OK && buffer.used == capacity) {
+        byte extra = 0
+        int count = 0
+        unsafe {
+            count = file_read_buffer(file, &extra, 1)
+        }
+        if (count < 0) {
+            status = FileBufferStatus.READ_FAILED
+        } else if (count > 0) {
+            status = FileBufferStatus.TOO_SMALL
+        }
+    }
+    unsafe {
+        close(file)
+    }
+    if (status == FileBufferStatus.READ_FAILED) {
+        buffer.used = 0
+    }
+    return status
+}

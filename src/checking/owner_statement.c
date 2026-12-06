@@ -18,6 +18,9 @@ static OwnerFlow block_flow(Ownership *check, OwnerState state, Statement *state
     check->unsafe_region |= statement->is_unsafe;
     OwnerFlow flow = {.normal = state};
     for (int index = 0; index < statement->block.count && flow.normal.reachable; index++) {
+        if (statement == check->function->body) {
+            check->top_level_statement = index + 1;
+        }
         OwnerFlow next = owner_statement(check, flow.normal, LIST_AT(statement->block, Statement, index));
         flow.normal = next.normal;
         flow.broken = owner_merge(check, flow.broken, next.broken);
@@ -70,17 +73,25 @@ static void declaration(Ownership *check, OwnerState state, Statement *statement
     const Symbol *symbol = statement->declaration.symbol;
     Expression *value = statement->declaration.initial;
     PointerMode mode = pointer_mode(symbol->shape);
-    if (mode != POINTER_RAW && check->report && !owner_plain_shape(symbol->shape->element)) {
+    if (statement->declaration.array_view && mode == POINTER_RAW) {
+        owner_expression(check, state, value, false);
+        return;
+    }
+    if (mode != POINTER_RAW && check->report && !owner_borrowable_shape(symbol->shape)) {
         compile_error(statement->line, statement->column, "managed storage needs a plain value type without reference fields");
     }
-    if (mode == POINTER_OWNED) {
+    if (owns_storage(symbol->shape)) {
         owner_transfer(check, state, value);
         state.values[symbol->owner_index] = OWNER_LIVE;
         owner_scope(check, symbol);
     } else if (mode != POINTER_RAW) {
         owner_borrow(check, state, value, mode, symbol);
     } else {
-        if (check->report && !check->unsafe_region && symbol->type != TYPE_STRING && !owner_plain_shape(symbol->shape)) {
+        const Shape *shape = symbol->shape;
+        while (shape->kind == TYPE_ARRAY && shape->count >= 0) {
+            shape = shape->element;
+        }
+        if (check->report && !check->unsafe_region && shape->kind != TYPE_STRING && !owner_plain_shape(symbol->shape)) {
             compile_error(statement->line, statement->column, "declaring raw storage requires an unsafe block");
         }
         if (check->report && !check->unsafe_region && symbol->type == TYPE_STRING &&
@@ -124,8 +135,14 @@ OwnerFlow owner_statement(Ownership *check, OwnerState state, Statement *stateme
         case STATEMENT_SWITCH:
             return switch_flow(check, state, statement);
         case STATEMENT_RETURN:
-            if (pointer_mode(check->function->return_shape) == POINTER_OWNED) {
+            if (owns_storage(check->function->return_shape)) {
                 owner_transfer(check, state, statement->return_value);
+            } else if (check->function->borrow_source != 0) {
+                const Parameter *source = LIST_AT(check->function->parameters, Parameter, check->function->borrow_source - 1);
+                const OwnerLoan *loan = owner_borrow(check, state, statement->return_value, POINTER_SHARED, source->symbol);
+                if (check->report && (loan == NULL || loan->root != source->symbol)) {
+                    compile_error(statement->line, statement->column, "returned slice must borrow from parameter '%s'", source->name);
+                }
             } else {
                 owner_expression(check, state, statement->return_value, false);
             }
@@ -144,7 +161,7 @@ OwnerFlow owner_statement(Ownership *check, OwnerState state, Statement *stateme
             }
             return (OwnerFlow){.continued = state};
         case STATEMENT_CALL:
-            if (pointer_mode(statement->call->shape) == POINTER_OWNED) {
+            if (owns_storage(statement->call->shape)) {
                 owner_transfer(check, state, statement->call);
             } else {
                 owner_expression(check, state, statement->call, false);

@@ -5,6 +5,10 @@ const { execFile } = require("child_process");
 
 const EMPTY = { args: [], retry: false };
 
+function driverPath(context) {
+    return path.join(context.extensionPath, "bin", process.platform === "win32" ? "rz.exe" : "rz");
+}
+
 async function findManifest(file) {
     let directory = path.dirname(file);
     while (true) {
@@ -34,7 +38,7 @@ function readImports(driver, manifest) {
 }
 
 function createProjectImports(context, onChange) {
-    const driver = path.join(context.extensionPath, "bin", process.platform === "win32" ? "rz.exe" : "rz");
+    const driver = driverPath(context);
     const projects = new Map();
     return {
         async forDocument(document) {
@@ -72,4 +76,4 @@ function createProjectImports(context, onChange) {
     };
 }
 
-module.exports = { createProjectImports };
+module.exports = { createProjectImports, driverPath, findManifest };

@@ -61,7 +61,7 @@ export function compilerBenchmarks(report) {
 }
 
 export function libraryBenchmarks(report) {
-    return table(report, "Library performance").flatMap((row) => {
+    const libraries = table(report, "Library performance").flatMap((row) => {
         const platforms = ["Windows", "WSL"].flatMap((name) => {
             const [before, after] = (row[`${name} before → after`] ?? "").split("→").map((cell) => cell.trim());
             const bars = timings(before === "new" ? [["Current", after]] : [["Before", before], ["After", after]]);
@@ -73,6 +73,11 @@ export function libraryBenchmarks(report) {
         }
         return row.Workload && platforms.length ? [{ name: row.Workload, platforms }] : [];
     });
+    const checked = table(report, "Checked buffer performance").flatMap((row) => {
+        const bars = timings([["Plain", row.Plain], ["-O", row["-O"]]]);
+        return row.Workload && complete(bars) ? [{ name: row.Workload, platforms: [{ name: "Arch Linux", bars }] }] : [];
+    });
+    return [...libraries, ...checked];
 }
 
 export function projectBenchmarks(report) {
@@ -89,6 +94,12 @@ export function projectBenchmarks(report) {
         ]);
         if (row.Workload && complete(bars)) {
             platforms.push({ name: `64-target ${row.Workload.toLowerCase()} on Arch Linux`, bars });
+        }
+    }
+    for (const row of table(report, "64-target compiler regression")) {
+        const bars = timings([["v0.3.1", row["v0.3.1"]], ["Development", row.Development]]);
+        if (row.Workload && complete(bars)) {
+            platforms.push({ name: `64-target ${row.Workload.toLowerCase()} regression on Arch Linux`, bars });
         }
     }
     return platforms;

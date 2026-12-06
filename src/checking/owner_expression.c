@@ -3,39 +3,6 @@
 
 #include "common/diagnostics.h"
 
-static void owner_call(Ownership *check, OwnerState state, Expression *call) {
-    if (call->call.is_slice) {
-        if (check->report) {
-            compile_error(call->line, call->column, "bind a slice to a borrow or pass it to a checked array parameter");
-        }
-        return;
-    }
-    const Function *target = call->call.target;
-    bool builtin = call->call.is_print;
-    if (check->report && !check->unsafe_region && !builtin &&
-        (target == NULL || target->extern_dll != NULL || (!target->checked_memory && !target->has_managed_values))) {
-        compile_error(call->line, call->column, "calling a function without a checked interface requires an unsafe block");
-    }
-    const OwnerLoan *base = check->loans;
-    owner_expression(check, state, call->call.callee, false);
-    for (int index = 0; index < call->call.arguments.count; index++) {
-        Expression *argument = LIST_AT(call->call.arguments, Expression, index);
-        if (builtin && check->report && !check->unsafe_region && is_aggregate(argument->type)) {
-            compile_error(argument->line, argument->column, "printing an array as NUL-terminated text requires an unsafe block");
-        }
-        PointerMode mode = target == NULL ? POINTER_RAW :
-                           pointer_mode(LIST_AT(target->parameters, Parameter, index)->shape);
-        if (mode == POINTER_OWNED) {
-            owner_transfer(check, state, argument);
-        } else if (mode != POINTER_RAW) {
-            owner_borrow(check, state, argument, mode, NULL);
-        } else {
-            owner_expression(check, state, argument, false);
-        }
-    }
-    check->loans = base;
-}
-
 static void choice(Ownership *check, OwnerState state, Expression *value, bool transfer) {
     Expression *condition = value->conditional.condition;
     owner_expression(check, state, condition, false);
@@ -59,12 +26,22 @@ void owner_transfer(Ownership *check, OwnerState state, Expression *value) {
     if (!state.reachable || value == NULL) {
         return;
     }
-    if (value->kind == EXPRESSION_NEW) {
+    if (value->kind == EXPRESSION_LIST && owned_record(value->shape)) {
+        for (int index = 0; index < value->list.count; index++) {
+            const Field *field = LIST_AT(value->shape->structure->fields, Field, index);
+            Expression *item = LIST_AT(value->list, Expression, index);
+            if (owns_storage(field->shape)) {
+                owner_transfer(check, state, item);
+            } else {
+                owner_expression(check, state, item, false);
+            }
+        }
+    } else if (value->kind == EXPRESSION_NEW) {
         owner_expression(check, state, value->allocation.count, false);
         value->allocation.checked = true;
-    } else if (value->kind == EXPRESSION_CALL && pointer_mode(value->shape) == POINTER_OWNED) {
-        owner_call(check, state, value);
-    } else if (value->kind == EXPRESSION_NAME && pointer_mode(value->shape) == POINTER_OWNED) {
+    } else if (value->kind == EXPRESSION_CALL && owns_storage(value->shape)) {
+        owner_call(check, state, value, false, NULL);
+    } else if (value->kind == EXPRESSION_NAME && owns_storage(value->shape)) {
         const Symbol *symbol = value->name.symbol;
         owner_read(check, state, symbol, value);
         owner_access(check, symbol, NULL, POINTER_EXCLUSIVE, value);
@@ -100,7 +77,7 @@ static void check_binary(Ownership *check, OwnerState state, Expression *value) 
 
 static void check_name(Ownership *check, Expression *value, bool write) {
     const Symbol *symbol = value->name.symbol;
-    if (check->report && pointer_mode(value->shape) != POINTER_RAW) {
+    if (check->report && (pointer_mode(value->shape) != POINTER_RAW || owned_record(value->shape))) {
         compile_error(value->line, value->column, "use '%s' by dereferencing, borrowing or transferring it", symbol->name);
     }
     if (check->report && !check->unsafe_region &&
@@ -119,8 +96,8 @@ void owner_expression(Ownership *check, OwnerState state, Expression *value, boo
             check_name(check, value, write);
             return;
         case EXPRESSION_CALL:
-            owner_call(check, state, value);
-            if (check->report && pointer_mode(value->shape) == POINTER_OWNED) {
+            owner_call(check, state, value, false, NULL);
+            if (check->report && owns_storage(value->shape)) {
                 compile_error(value->line, value->column, "bind or transfer the owned function result");
             }
             return;
@@ -130,6 +107,8 @@ void owner_expression(Ownership *check, OwnerState state, Expression *value, boo
         case EXPRESSION_FIELD:
             if (value->field.base->type == TYPE_POINTER || managed_array(value->field.base->shape)) {
                 owner_pointer_access(check, state, value->field.base, write);
+            } else if (owned_record(value->field.base->shape)) {
+                owner_record_access(check, state, value, write);
             } else {
                 owner_expression(check, state, value->field.base, write);
             }

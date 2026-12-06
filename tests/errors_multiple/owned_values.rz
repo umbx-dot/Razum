@@ -37,13 +37,15 @@ void mutate_through_shared() {
 int read_while_exclusive() {
     int number = 1;
     borrow_mut int *exclusive = &number;
-    return number;
+    int before = number;
+    return before + *exclusive;
 }
 
 int move_while_borrowed() {
     owned int *number = new int;
     borrow int *shared = &*number;
-    return consume(number);
+    int result = consume(number);
+    return result + *shared;
 }
 
 void duplicate_exclusive_argument() {

@@ -1,0 +1,14 @@
+import stdio
+
+local main() {
+    local name = input("Name? ")
+    local text = input()
+    local empty = input()
+    local ending = input()
+    print(f"Hello, {name}")
+    print(text.length)
+    print(text[0])
+    print(text[text.length - 1])
+    print(empty.length)
+    print(ending)
+}

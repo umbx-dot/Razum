@@ -1,0 +1,3 @@
+void start_input_reader(InputReader reader) {
+    reader.handle = 0
+}

@@ -13,11 +13,16 @@ ValueType check_index(Checker *checker, Expression *expression) {
     if (base_type != TYPE_ARRAY && base_type != TYPE_STRING && (base_type != TYPE_POINTER || base->shape == NULL)) {
         compile_error(expression->line, expression->column, "[ ] needs an array, a pointer or a string, but this is %s", type_with_article(base->type));
     }
+    if (base_type == TYPE_ARRAY && base->shape->map_keys != NULL && !expression->index.map_index_lowered) {
+        check_map_index(checker, expression);
+        index = expression->index.index;
+    }
     ValueType index_type = check_expression(checker, index);
     if (!is_integer(index_type)) {
         compile_error(index->line, index->column, "an array index must be an integer, not %s", type_with_article(index_type));
     }
-    if (base_type == TYPE_ARRAY && base->shape->count < 0 && base->kind != EXPRESSION_NAME) {
+    if (base_type == TYPE_ARRAY && base->shape->count < 0 && base->kind != EXPRESSION_NAME &&
+        !(base->kind == EXPRESSION_FIELD && managed_array(base->shape))) {
         compile_error(base->line, base->column, "bind the array before indexing it");
     }
     expression->index.needs_bounds_check = base_type == TYPE_ARRAY;
@@ -82,7 +87,8 @@ ValueType check_field(Checker *checker, Expression *expression) {
     }
     ValueType base_type = check_any_expression(checker, base);
     if (base_type == TYPE_ARRAY && strcmp(name, "length") == 0) {
-        if (base->shape->count < 0 && base->kind != EXPRESSION_NAME) {
+        if (base->shape->count < 0 && base->kind != EXPRESSION_NAME &&
+            !(base->kind == EXPRESSION_FIELD && managed_array(base->shape))) {
             compile_error(base->line, base->column, "bind the array before reading its length");
         }
         expression->field.is_length = true;
@@ -97,6 +103,12 @@ ValueType check_field(Checker *checker, Expression *expression) {
                       strcmp(name, "length") == 0 ? " or an array" : "", type_with_article(base_type));
     }
     const StructType *structure = through_pointer ? base->shape->element->structure : base->shape->structure;
+    if (structure->has_owned_fields && checker->function != NULL) {
+        checker->function->has_managed_values = true;
+        if (through_pointer && pointer_mode(base->shape) == POINTER_RAW) {
+            compile_error(base->line, base->column, "access a struct with owned fields through a checked borrow");
+        }
+    }
     for (int index = 0; index < structure->fields.count; index++) {
         const Field *field = LIST_AT(structure->fields, Field, index);
         if (strcmp(field->name, name) == 0) {

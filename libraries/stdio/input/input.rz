@@ -1,0 +1,4 @@
+owned char[] input(string prompt) {
+    bool complete = false
+    return try_input(prompt, &complete)
+}

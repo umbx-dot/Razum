@@ -1,0 +1,7 @@
+owned char[] text_buffer_copy(borrow char[] input) {
+    owned char[] storage = new char[input.length]
+    for (int i = 0; i < input.length; i++) {
+        storage[i] = input[i]
+    }
+    return storage
+}

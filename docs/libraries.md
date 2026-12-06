@@ -92,6 +92,19 @@ Output is buffered in 64 KiB. It is sent when the buffer fills, when the program
 
 ### Input
 
+Use `local name = input("Name? ")` to read a line as text. Use `input()` if you want no prompt. Spaces and embedded bytes are preserved, and Razum grows and releases the storage automatically. The returned array’s `.length` excludes the line ending. An empty line or immediate end-of-input produces empty text.
+
+```rz
+import stdio
+
+local main() {
+    local name = input("Name? ")
+    print(f"Hello, {name}")
+}
+```
+
+`try_input(prompt, &complete)` also reports whether it read a complete line, including a final line ending at EOF. Immediate EOF and read failure set `complete` to false. On read failure, it returns the bytes already read. Use the numeric readers below for numbers.
+
 | Function | Reads |
 |---|---|
 | `bool read_input(char line[])` | one line of text into `line` (cut to fit, without its line end); `false` at the end of input |
@@ -149,6 +162,29 @@ The functions are written once in `libraries/array/each/` (every number type) an
 `import text;` — the character tests are in `text.characters`, the Unicode functions in `text.unicode`.
 
 Text uses UTF-8. Use `string` for text you read and a `char` array as the destination when building or changing text. `length` counts bytes, while `utf8_length` counts Unicode code points. For example, `"Grüße"` is seven bytes and five code points.
+
+### Checked text buffers
+
+Import `text` or `text.checked` to use length-delimited text. The functions work on bytes and preserve embedded zero bytes. For a character array initialized from a string literal, use a slice that excludes the extra terminating byte when you want only the literal's contents.
+
+| Declaration | Behavior |
+|---|---|
+| `TextBuffer` | Owns a `char[]` field named `bytes`. |
+| `owned char[] text_buffer_copy(borrow char[] input)` | Copies the exact input range into a new owned array. |
+| `borrow char[] text_buffer_view(borrow TextBuffer *buffer) from buffer` | Borrows the buffer's bytes without copying. |
+| `borrow char[] text_slice(borrow char[] input, int start, int count) from input` | Borrows a byte range. Bounds violations trap. |
+| `int text_find_byte(borrow char[] text, char needle)` | Returns the first matching byte's index, or `-1`. |
+
+```c
+import text.checked
+
+int main() {
+    char input[] = {"r", "a", "z", "u", "m"}
+    TextBuffer name = {text_buffer_copy(input)}
+    borrow char[] tail = text_slice(text_buffer_view(&name), 2, 3)
+    return text_find_byte(tail, "m") == 2 ? 0 : 1
+}
+```
 
 ### Unicode and Windows conversions
 
@@ -319,6 +355,32 @@ The clocks use the [Windows performance counter](https://learn.microsoft.com/en-
 Use `import filesystem;`. Use `read_text` and `write_text` for small text files, or `open` to read or write in chunks. A relative path starts from the process's current directory. Use UTF-8 for paths and `/` as the separator in code that runs on both platforms.
 
 On Linux the same functions call the kernel directly (`libraries/filesystem/*/linux/`) and behave the same, with the system's own conventions: `write_line` ends lines with `\n` (Windows: `\r\n`); `temp_directory` is `$TMPDIR` or `/tmp/`, always with a trailing `/`; `full_path` resolves `.` and `..` like `GetFullPathNameW` (without following symbolic links); `rename` copies and deletes when the target is on another file system, as Windows does; `entry_size` is 0 for folders, as on Windows. `tests/programs/files_portable.rz` runs the same checks on both systems.
+
+### Checked file buffers
+
+Import `filesystem` or `filesystem.file`. A `FileBuffer` holds an owned `byte[]` plus an `int used` field. Allocate the capacity once and reuse the buffer across reads. Each successful read opens the given UTF-8 path, reads in binary mode, and closes the file.
+
+| Function | Behavior |
+|---|---|
+| `FileRead load_file_buffer(borrow char[] path, int capacity)` | Allocates a buffer, reads the file and returns the owning buffer together with its status. |
+| `FileBufferStatus file_buffer_read(borrow_mut FileBuffer *buffer, borrow char[] path)` | Reads up to capacity and sets `used`. An optional trailing zero in the path is accepted. |
+| `borrow byte[] file_buffer_view(borrow FileBuffer *buffer) from buffer` | Returns a view of the first `used` bytes. End the view's scope before reusing the buffer. |
+
+`FileBufferStatus.OK` means the file fit. `TOO_SMALL` means the buffer contains a prefix and at least one further byte exists. `INVALID_PATH` covers an empty path or an interior zero. `OPEN_FAILED` and `READ_FAILED` report failures and leave an empty view.
+
+```c
+import filesystem.file
+
+int main() {
+    char path[] = "input.bin"
+    FileBuffer input = {new byte[4096], 0}
+    if (file_buffer_read(&input, path) != FileBufferStatus.OK) {
+        return 1
+    }
+    borrow byte[] data = file_buffer_view(&input)
+    return data.length == 0 ? 2 : 0
+}
+```
 
 ### Open files
 

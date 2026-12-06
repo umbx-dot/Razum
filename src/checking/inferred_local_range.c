@@ -54,6 +54,14 @@ static void scan_assignment(LocalScan *scan, const Statement *statement, LocalLo
 
 static void scan_loop(LocalScan *scan, const Statement *statement, bool visible, LocalLoopRange *outer) {
     bool counted = statement->kind == STATEMENT_FOR;
+    bool body_visible = visible;
+    if (counted && statement->for_statement.iterable != NULL) {
+        scan_expression(scan, statement->for_statement.iterable, visible);
+        const char *name = scan->declaration->declaration.name;
+        const char *index = statement->for_statement.index_name;
+        body_visible &= strcmp(statement->for_statement.element_name, name) != 0 &&
+                        (index == NULL || strcmp(index, name) != 0);
+    }
     if (counted) {
         visible = scan_statement(scan, statement->for_statement.initial, visible, outer);
     }
@@ -62,7 +70,7 @@ static void scan_loop(LocalScan *scan, const Statement *statement, bool visible,
         .do_first = statement->kind == STATEMENT_DO,
     };
     scan_expression(scan, loop.condition, visible);
-    scan_statement(scan, counted ? statement->for_statement.body : statement->while_statement.body, visible, &loop);
+    scan_statement(scan, counted ? statement->for_statement.body : statement->while_statement.body, body_visible && visible, &loop);
     if (counted) {
         scan_statement(scan, statement->for_statement.step, visible, &loop);
     }

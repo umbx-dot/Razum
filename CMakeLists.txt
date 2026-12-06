@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(razum VERSION 0.3.1 LANGUAGES C)
+project(razum VERSION 0.3.2 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -31,6 +31,7 @@ add_custom_command(
 
 add_executable(rzc ${COMPILER_SOURCES} ${PLATFORM_SOURCES} ${EMBEDDED_SOURCE})
 target_include_directories(rzc PRIVATE src)
+target_compile_definitions(rzc PRIVATE RAZUM_TOOL_VERSION="${PROJECT_VERSION}")
 set(RAZUM_ENCODER_BOOTSTRAP "" CACHE FILEPATH "Existing host x86-64 rzc used to build the internal machine-code encoder")
 set(RAZUM_ENCODER_BOOTSTRAP_SHA256 "" CACHE STRING "Expected SHA-256 of the host rzc used to build the encoder")
 set(RAZUM_ENCODER_BOOTSTRAP_TARGET "" CACHE STRING "Explicit linux or windows target for a cross-compiling rzc bootstrap")

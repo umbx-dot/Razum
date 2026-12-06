@@ -1,0 +1,9 @@
+import windows
+
+int file_read_buffer(File file, byte *bytes, int capacity) {
+    uint count[1]
+    if (ReadFile(file.handle, (char *)bytes, (uint)capacity, count, 0) == 0) {
+        return -1
+    }
+    return (int)count[0]
+}

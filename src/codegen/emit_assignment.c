@@ -136,7 +136,7 @@ static void emit_increment(FunctionContext *context, const Symbol *symbol, bool 
 void emit_assignment(FunctionContext *context, Statement *statement) {
     switch (statement->kind) {
         case STATEMENT_DECLARATION:
-            if (managed_array(statement->declaration.shape)) {
+            if (managed_array(statement->declaration.shape) || statement->declaration.array_view) {
                 emit_array_binding(context, statement->declaration.symbol, statement->declaration.initial, false);
             } else if (is_aggregate(statement->declaration.type)) {
                 emit_aggregate_declaration(context, statement);
@@ -161,6 +161,21 @@ void emit_assignment(FunctionContext *context, Statement *statement) {
     }
     Expression *target = statement->assignment.target;
     Operator operator = statement->assignment.operator;
+    if (owned_record(target->shape)) {
+        Expression *value = statement->assignment.value;
+        if (value->kind == EXPRESSION_CALL) {
+            emit_record_binding(context, target->name.symbol, value, statement->replaces_owner);
+            return;
+        }
+        if (target->name.symbol != value->name.symbol) {
+            if (statement->replaces_owner) {
+                emit_release_owner(context, target->name.symbol);
+            }
+            emit_copy(context, target, value);
+            emit_record_owners(context, value->name.symbol, value->shape->structure, 0, true);
+        }
+        return;
+    }
     if (managed_array(target->shape)) {
         emit_array_binding(context, target->name.symbol, statement->assignment.value, statement->replaces_owner);
         return;

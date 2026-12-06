@@ -5,6 +5,7 @@
 
 RzOptions rz_options(int argc, char **argv) {
     static const char usage[] =
+        "rz -v | -version | --version\n"
         "rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--jobs N] [--offline|--locked]\n"
         "rz fetch [--manifest FILE] [--offline|--locked]\n"
         "rz add OWNER/REPO[@TAG] [--manifest FILE]\n"
