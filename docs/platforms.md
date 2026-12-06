@@ -75,8 +75,4 @@ WSLg worked with both paths. Native Wayland was tested with `DISPLAY` unset. X11
 
 ## Tests per platform
 
-`bash tests/run_all.sh` runs on both. Tests marked `// platform: windows` or `// platform: linux` run on the named host. The manifest, CMake, HTTPS and parallel-print suites run on both. The Windows console, DLL lifecycle and installer PATH tests run on Windows. The Linux suite checks the ELF entry point, an offscreen GUI regression and each display protocol whose local socket is available.
-
-Linux CI starts headless Weston and Xvfb and sets `RZ_REQUIRE_GUI=1` so missing displays fail the suite. It also installs into a relative prefix in a temporary home, checks PATH, and uninstalls.
-
-The build folder can be chosen with `RZ_BUILD`, which lets Windows and WSL share one checkout: `RZ_BUILD=$HOME/razum-build ./build.sh --test` in WSL builds outside the Windows `build/` folder.
+The Windows checks cover native executables, DLLs, and installer upgrades. The Linux checks include ELF output and GUI tests under X11 and Wayland. See [development checks](development.md#verify-a-change) to run the full suite from the companion checkout.

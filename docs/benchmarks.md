@@ -138,27 +138,6 @@ Elapsed times are in milliseconds. Archive, network, and GUI entries use the wor
 | 256 | 250,000 | 505.296 → 198.262 ms | 17,723 → 10,798 | 39,572 → 12,386 | 31,293 → 4,955 |
 | 4,096 | 250,000 | 486.583 → 181.702 ms | 17,838 → 6,366 | 39,614 → 7,133 | 31,266 → 2,221 |
 
-### Quick source review
-
-| Library | What to profile or improve |
-|---|---|
-| `array` | Radix sort allocates scratch space and builds a histogram for each byte pass on every sort. Separate allocation cost from histogram cost for repeated sorts. [Radix sort](libraries/array/integers/radix_sort.rz) |
-| `crypt` | Linux AES-GCM uses AES-NI and carryless multiplication on supported CPUs. The remaining bulk cost includes per-byte buffer work, and the separate P-256 timing review remains open. [Phase timings](#linux-aes-gcm-phase-timings) |
-| `filesystem` | Binary reads and writes copy contiguous buffer sections. The portable regression covers buffer boundaries, partial reads, seek and sticky write failures. [Read](libraries/filesystem/file/read_bytes.rz) · [Write](libraries/filesystem/file/write_bytes.rz) |
-| `gui` | Linux rendering clears the whole buffer each frame. Add separate tests for full redraws and small updates before attempting less repaint work. [Linux rendering](libraries/gui/render/linux/gui_render.rz) |
-| `http` | Static responses read chunks into a temporary buffer and copy them into the response. Benchmark large files and HTTPS handshakes separately from the lightweight route before changing this. [Linux file responses](libraries/http/routing/linux/http_serve_file.rz) · [Windows file responses](libraries/http/routing/windows/http_serve_file.rz) |
-| `json` | Object member lookup uses the escape-aware byte loop for plain keys too. Measure that path separately before adding a fast path. [Key matching](libraries/json/strings/json_key_matches.rz) |
-| `linux` | Environment lookups scan the original entries on each call. The probe measures that scan and depends on the environment size. [Environment lookup](libraries/linux/environment_value.rz) |
-| `math` | The combined benchmark uses `sqrt`, `sin` and `log`. Split those timings and verify numerical error before changing the x87 routines. [Sine](libraries/math/real/sin.rz) · [Logarithm](libraries/math/real/log.rz) |
-| `process` | Profile startup, pipe drain and wait separately. Preserve timeout and output limits when changing the capture loop. [Windows process run](libraries/process/windows/process_run.rz) · [Linux process run](libraries/process/linux/process_run.rz) |
-| `program` | The Linux small-block allocator uses a global lock. Add a contended allocation probe before choosing an allocator change. [Linux allocator](libraries/program/assembly/linux/allocate.asm) |
-| `stdio` | Integer formatting divides by 10 for each digit. Benchmark digit-pair formatting separately from pipe output. [Integer formatting](libraries/stdio/assembly/format_int.asm) |
-| `text` | `find_char` used to scan the entire string for its length before searching. A single byte scan now returns as soon as it finds the match or the terminator. [Character search](libraries/text/find_char.rz) |
-| `threads` | Linux conditions skip wake syscalls when their registered waiter count is zero. Capacity 0 and 1 still repeatedly hand off between threads. [Channel timings](#linux-channel-wakeups) |
-| `time` | UTC formatting emits decimal fields one digit at a time. Measure a fixed-width digit-pair formatter alongside date boundary tests. [Decimal fields](libraries/time/utc/time_put_decimal.rz) |
-| `windows` | Native DLL calls make a useful baseline for call overhead. This probe times `GetCurrentProcessId`. [Kernel32 bindings](libraries/windows/kernel32.rz) |
-| `winsock` | Address conversion runs in Winsock. The probe checks the native binding and can help verify changes in its callers. [Winsock bindings](libraries/winsock/ws2_32.rz) |
-
 ## Arch Linux compiler benchmarks
 
 Native Arch Linux on Ryzen 7 5700X. Each program ran with the same input across compilers.
