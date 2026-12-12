@@ -43,13 +43,15 @@ jobs:
       - name: Build on Alpine
         run: |
           mkdir "$RUNNER_TEMP/razum-musl"
-          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build" -w /src -e RZ_BUILD=/build alpine:3.25 +            sh -ec 'apk add --no-cache bash build-base cmake ninja curl-dev zip python3
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build" -w /src -e RZ_BUILD=/build alpine:3.25 sh -ec '
+                    apk add --no-cache bash build-base cmake ninja curl-dev zip python3
                     ./build.sh --installer
                     unzip -p /build/*.vsix extension.vsixmanifest | grep -q "TargetPlatform=\"alpine-x64\""
                     cp /build/razum-setup.sh /build/razum-setup-musl.sh'
       - name: Verify the Alpine package on a fresh system
         run: |
-          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build:ro" -w /src alpine:3.25 +            sh -ec 'apk add --no-cache bash libcurl openssl python3
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build:ro" -w /src alpine:3.25 sh -ec '
+                    apk add --no-cache bash libcurl openssl python3
                     bash .github/smoke-linux.sh /build/razum-setup-musl.sh --https'
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
