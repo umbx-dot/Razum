@@ -1,0 +1,34 @@
+import bridge.encode_arm64_payload;
+import elf.header;
+import object.elf;
+import shared.elf;
+
+export int rzc_encode_arm64_library(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                                  EncoderObjectSymbol symbols[], byte names[], byte soname[]) {
+    bool shared = soname.length != 0;
+    EncoderLayout layout;
+    layout.code_offset = shared ? ELF64_SHARED_CODE : 64;
+    layout.code_rva = layout.code_offset;
+    layout.page_alignment = 65536;
+    if (data.length != 0) { return -1; }
+    int end = arm64_encode_payload(image, instructions, data, labels, layout.code_offset);
+    if (end <= layout.code_offset) { return -1; }
+    layout.code_end = end;
+    long data_offset = ((long)end + 7) & -(long)8;
+    long data_rva = data_offset;
+    if (shared) {
+        int alignment = layout.page_alignment;
+        long next_page = ((long)end + alignment - 1) & -(long)alignment;
+        data_rva = next_page + (data_offset & (alignment - 1));
+    }
+    if (data_offset > image.length || data_rva > 2147483647) { return -1; }
+    layout.data_offset = (int)data_offset;
+    layout.data_rva = (int)data_rva;
+    for (int i = end; i < layout.data_offset; i++) {
+        image[i] = 0;
+    }
+    if (shared) {
+        return elf64_shared(image, ELF64_MACHINE_ARM64, layout.data_offset, instructions, labels, symbols, names, soname, &layout);
+    }
+    return elf64_object(image, ELF64_MACHINE_ARM64, layout.data_offset, instructions, labels, symbols, names, names, &layout);
+}

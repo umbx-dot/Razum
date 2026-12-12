@@ -1,0 +1,41 @@
+import arm64.encode_instruction;
+import arm64.instruction_size;
+
+int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int code_offset) {
+    if (image.length > 2147483647 || image.length < code_offset || data.length > image.length - code_offset) {
+        return -1;
+    }
+    int limit = (int)(image.length - data.length);
+    for (int label = 0; label < labels.length; label++) {
+        labels[label] = -1;
+    }
+    int at = code_offset;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        int size = arm64_instruction_size(instruction);
+        if (size == 0) {
+            int label = instruction.first;
+            if (label < 0 || label >= labels.length || labels[label] >= 0) { return -1; }
+            labels[label] = at;
+        } else if (at > limit - size) {
+            return -1;
+        }
+        at += size;
+    }
+    int data_at = at;
+    at = code_offset;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (!arm64_encode_instruction(image, at, instruction, labels, data_at, (int)data.length)) {
+            return -1;
+        }
+        at += arm64_instruction_size(instruction);
+    }
+    for (int label = 0; label < labels.length; label++) {
+        labels[label]++;
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[data_at + index] = data[index];
+    }
+    return data_at + (int)data.length;
+}

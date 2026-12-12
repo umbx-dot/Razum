@@ -53,12 +53,15 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
-        TextBuffer arm64 = emit_internal_program(loaded.program, cpu);
+        TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name) : emit_internal_program(loaded.program, cpu);
         if (arm64.data == NULL) {
             fatal_error("Rasm's Linux ARM64 backend cannot lower this program yet");
         }
         result.binary = arm64.data;
         result.binary_length = arm64.length;
+        if (object) {
+            result.header = emit_c_header(loaded.program, false);
+        }
         return result;
 #else
         fatal_error("this compiler build does not include the Linux ARM64 encoder");

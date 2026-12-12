@@ -1,5 +1,6 @@
 import bridge.encode_linux;
 import bridge.encode_linux_arm64;
+import bridge.encode_arm64_library;
 import bridge.encode_windows;
 import pe.import_slot;
 import bridge.encode_object;

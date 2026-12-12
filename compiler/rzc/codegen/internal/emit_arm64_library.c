@@ -1,0 +1,64 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_ARM64_ENCODER
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "common/arena.h"
+
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
+    if (program->is_window_program) {
+        return (TextBuffer){0};
+    }
+    for (int index = 0; index < program->globals.count; index++) {
+        if (LIST_AT(program->globals, GlobalVariable, index)->is_exported) {
+            return (TextBuffer){0};
+        }
+    }
+    InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize, .cpu = TARGET_CPU_ARM64};
+    TextBuffer names = {0};
+    TextBuffer symbols = {0};
+    TextBuffer result = {0};
+    for (int index = 0; index < program->functions.count; index++) {
+        const Function *function = LIST_AT(program->functions, Function, index);
+        if (!function->is_exported) {
+            continue;
+        }
+        if (names.length >= INT_MAX) {
+            goto cleanup;
+        }
+        EncoderObjectSymbol symbol = {.label = internal_function_label(&lowered, function),
+                                      .name = (int)names.length, .section = 1};
+        text_append_bytes(&symbols, (const char *)&symbol, sizeof symbol);
+        text_append_bytes(&names, function->name, strlen(function->name) + 1);
+    }
+    if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes) {
+        goto cleanup;
+    }
+    size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
+    size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
+    size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;
+    uint64_t capacity = 4096 + 12 * (uint64_t)instructions + 40 * (uint64_t)exports + names.length + soname;
+    if (capacity > INT_MAX) {
+        goto cleanup;
+    }
+    int32_t *positions = arena_alloc((size_t)lowered.label_count * sizeof *positions);
+    uint8_t *image = arena_alloc((size_t)capacity);
+    int length = rzc_encode_arm64_library(image, (int64_t)capacity,
+                                          (EncoderInstruction *)lowered.instructions.data, (int64_t)instructions,
+                                          (uint8_t *)lowered.data.data, (int64_t)lowered.data.length, positions, lowered.label_count,
+                                          (EncoderObjectSymbol *)symbols.data, (int64_t)exports,
+                                          (uint8_t *)names.data, (int64_t)names.length,
+                                          (uint8_t *)shared_name, (int64_t)soname);
+    if (length >= 0) {
+        result = (TextBuffer){.data = (char *)image, .length = (size_t)length, .capacity = (size_t)capacity};
+    }
+cleanup:
+    free(lowered.instructions.data);
+    free(lowered.data.data);
+    free(names.data);
+    free(symbols.data);
+    return result;
+}
+#endif

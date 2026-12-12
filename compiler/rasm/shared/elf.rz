@@ -9,7 +9,7 @@ import shared.segment;
 
 const int ELF64_SHARED_CODE = 288;
 
-int elf64_shared(byte image[], int end, EncoderInstruction instructions[], int labels[], EncoderObjectSymbol symbols[],
+int elf64_shared(byte image[], int machine, int end, EncoderInstruction instructions[], int labels[], EncoderObjectSymbol symbols[],
                   byte names[], byte soname[], EncoderLayout *layout) {
     if (soname.length < 2 || soname[soname.length - 1] != 0 || symbols.length > 0x1000000) {
         return -1;
@@ -55,7 +55,7 @@ int elf64_shared(byte image[], int end, EncoderInstruction instructions[], int l
     }
     encoder_write_le(image, 0, 0x00010102464c457f, 8);
     encoder_write_le(image, 16, 3, 2);
-    encoder_write_le(image, 18, 62, 2);
+    encoder_write_le(image, 18, (uint)machine, 2);
     encoder_write_le(image, 20, 1, 4);
     encoder_write_le(image, 32, 64, 8);
     encoder_write_le(image, 40, (uint)section_table, 8);
@@ -65,19 +65,19 @@ int elf64_shared(byte image[], int end, EncoderInstruction instructions[], int l
     encoder_write_le(image, 58, 64, 2);
     encoder_write_le(image, 60, (uint)section_count, 2);
     encoder_write_le(image, 62, 8, 2);
-    elf64_shared_segment(image, 64, 1, 5, 0, 0, layout.code_end, layout.code_end, 4096);
+    elf64_shared_segment(image, 64, 1, 5, 0, 0, layout.code_end, layout.code_end, layout.page_alignment);
     int segment = 120;
     if (has_readonly) {
         elf64_shared_segment(image, segment, 1, 4, layout.readonly_offset, layout.readonly_rva,
-                             layout.readonly_size, layout.readonly_size, 4096);
+                             layout.readonly_size, layout.readonly_size, layout.page_alignment);
         segment += 56;
     }
     if (has_bss) {
-        elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.bss_rva, 0, layout.bss_size, 4096);
+        elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.bss_rva, 0, layout.bss_size, layout.page_alignment);
         segment += 56;
     }
     int data_span = (int)section_names - layout.data_offset;
-    elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.data_rva, data_span, data_span, 4096);
+    elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.data_rva, data_span, data_span, layout.page_alignment);
     elf64_shared_segment(image, segment + 56, 2, 6, dynamic, dynamic + address_delta, ELF64_DYN_SIZE, ELF64_DYN_SIZE, 8);
     elf64_shared_segment(image, segment + 112, 0x6474e551, 6, 0, 0, 0, 0, 16);
 

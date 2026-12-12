@@ -48,7 +48,7 @@ rzc api.rz --shared
 rzc --source "<rzc>/libraries/stdio/output/print_long.rz"
 ```
 
-Rasm writes native executables and objects. On x86-64 Linux, shared libraries also require a native C driver to link the generated object. See [platforms](platforms.md#linux-arm64-preview) for the ARM64 output modes.
+Rasm writes native executables, objects, and shared libraries. See [platforms](platforms.md#linux-arm64-preview) for the ARM64 output modes.
 
 ## Diagnostics and exit status
 

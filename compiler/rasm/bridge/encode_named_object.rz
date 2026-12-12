@@ -1,4 +1,5 @@
 import bridge.encode_payload;
+import elf.header;
 import object.coff;
 import object.elf;
 import object.symbol;
@@ -44,5 +45,5 @@ export int rzc_encode_named_object(byte image[], EncoderInstruction instructions
     if (windows) {
         return coff64_object(image, end, instructions, labels, symbols, names, section_names, &layout);
     }
-    return elf64_object(image, end, instructions, labels, symbols, names, section_names, &layout);
+    return elf64_object(image, ELF64_MACHINE_X64, end, instructions, labels, symbols, names, section_names, &layout);
 }

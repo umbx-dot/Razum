@@ -91,6 +91,7 @@ bool internal_arm64_call(InternalProgram *program, const Expression *value);
 bool internal_arm64_boolean(InternalProgram *program, const Expression *value);
 bool internal_arm64_scalar(ValueType type);
 void internal_return(InternalProgram *program, int tail_label);
+bool internal_lower_functions(InternalProgram *program, bool console);
 bool internal_utf16(TextBuffer *data, const char *text, size_t length);
 bool internal_constant(const Expression *value);
 bool internal_print(InternalProgram *program, const Expression *call);
@@ -100,4 +101,5 @@ InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu);
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name);
 #endif

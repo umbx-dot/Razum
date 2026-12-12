@@ -1,4 +1,5 @@
 import bridge.encode_payload;
+import elf.header;
 import object.symbol;
 import shared.elf;
 
@@ -19,5 +20,5 @@ export int rzc_encode_shared(byte image[], EncoderInstruction instructions[], by
     if (end < 0) {
         return -1;
     }
-    return elf64_shared(image, end, instructions, labels, symbols, names, soname, &layout);
+    return elf64_shared(image, ELF64_MACHINE_X64, end, instructions, labels, symbols, names, soname, &layout);
 }

@@ -9,8 +9,8 @@ void rz_visit_target(RzProject *project, RzTarget *target, RzList *order) {
         string parts[] = {"target '", target->name, "' is unavailable on ", rz_platform(project->platform, project->architecture)}
         rz_fail(rz_concat(parts))
     }
-    if (order != null && project->architecture == RZ_ARM64 && target->kind != RZ_EXE) {
-        rz_fail(rz_three("target '", target->name, "': linux-arm64 currently supports executables"))
+    if (order != null && project->architecture == RZ_ARM64 && target->kind == RZ_CMAKE) {
+        rz_fail(rz_three("target '", target->name, "': CMake targets are unavailable for linux-arm64"))
     }
     target->visiting = 1
     for (int i = 0; i < target->needs.count; i++) {
