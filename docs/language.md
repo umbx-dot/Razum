@@ -375,7 +375,7 @@ So `byte + byte` is `int`, `"a" + 1` is `int` (98), and `float * int` is `float`
 ### Notes
 
 - `<<` shifts left; `>>` shifts right, keeping the sign for signed types (`-64 >> 2` is -16) and filling with zeros for unsigned ones. The shift count is taken modulo 32 for types up to `int`/`uint` and modulo 64 for `long`/`ulong`, as in C#: `1 << 33` on an `int` is 2.
-- Integer `/` truncates toward zero and `%` takes the sign of the left side, as in C: `-7 / 2` is -3, `-7 % 3` is -1. Nonconstant integer division by zero traps on x86-64. Windows reports exception `0xC0000094` and Linux raises `SIGFPE`.
+- Integer `/` truncates toward zero and `%` takes the sign of the left side, as in C: `-7 / 2` is -3, `-7 % 3` is -1. Runtime integer division by zero raises `SIGFPE` on Linux. Windows x86-64 reports exception `0xC0000094`.
 - `float` expressions are computed in double precision and rounded to `float` when stored, passed, returned or cast. This is like C on x86-64 with `FLT_EVAL_METHOD` 1.
 - Comparisons involving NaN are false, except `!=`, which is true.
 - Conditions (`if`, `while`, `for`, `&&`, `||`, `!`) take a `bool` or any integer; an integer is true when it is not 0. For a floating value, compare explicitly: `if (x != 0.0)`.

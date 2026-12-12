@@ -18,14 +18,17 @@ typedef enum {
     ENCODER_DATA_LABEL, ENCODER_DATA_POINTER, ENCODER_AVX_SCALAR, ENCODER_TRAP, ENCODER_PAUSE, ENCODER_REP_STOSB, ENCODER_CALL_IMPORT, ENCODER_RDTSC, ENCODER_CLC, ENCODER_STC, ENCODER_CODE_LITERAL, ENCODER_CODE_ALIGN, ENCODER_VZEROUPPER, ENCODER_REP_MOVSB, ENCODER_LOCKED_SCALAR, ENCODER_REP_STOSD, ENCODER_REP_MOVSD, ENCODER_CPUID, ENCODER_SSE_MAPPED, ENCODER_LOAD_IMPORT, ENCODER_NOP,
     ENCODER_BSS_SIZE, ENCODER_BSS_LABEL, ENCODER_READONLY_START, ENCODER_READONLY_LABEL, ENCODER_DATA_ALIGNMENT, ENCODER_READONLY_ALIGN,
     ENCODER_COUNTER_BRANCH, ENCODER_EXTERNAL_BRANCH, ENCODER_OBJECT_SECTION_START, ENCODER_OBJECT_SECTION_BRANCH,
-    ENCODER_LINUX_EXIT, ENCODER_LINUX_WRITE_STDOUT, ENCODER_ARM64_SET_CONDITION
+    ENCODER_LINUX_EXIT, ENCODER_LINUX_WRITE_STDOUT, ENCODER_ARM64_SET_CONDITION, ENCODER_ARM64_EXTEND,
+    ENCODER_ARM64_LOAD_STACK, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_INTEGER_BINARY, ENCODER_ARM64_NEGATE,
+    ENCODER_ARM64_NOT, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_ARM64_DIVIDE_FAULT
 } EncoderOperation;
 
 enum {
     ENCODER_RAX = 0, ENCODER_RCX = 1, ENCODER_RDX = 2, ENCODER_RBX = 3, ENCODER_RSP = 4, ENCODER_RSI = 6, ENCODER_RDI = 7,
     ENCODER_R8 = 8, ENCODER_R9 = 9, ENCODER_R12 = 12, ENCODER_R13 = 13,
     ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
-    ENCODER_EQUAL = 4, ENCODER_NOT_EQUAL = 5, ENCODER_ABOVE = 7, ENCODER_LESS = 12, ENCODER_GREATER_EQUAL = 13,
+    ENCODER_BELOW = 2, ENCODER_ABOVE_EQUAL = 3, ENCODER_EQUAL = 4, ENCODER_NOT_EQUAL = 5, ENCODER_BELOW_EQUAL = 6,
+    ENCODER_ABOVE = 7, ENCODER_LESS = 12, ENCODER_GREATER_EQUAL = 13,
     ENCODER_LESS_EQUAL = 14, ENCODER_GREATER = 15,
     ENCODER_WRITE_LABEL = 0, ENCODER_WRITE_AGAIN = 1, ENCODER_WRITE_DONE = 2,
     ENCODER_WRITE_FILE = 3, ENCODER_FUNCTION_LABEL = 4,
@@ -35,6 +38,12 @@ enum {
     ENCODER_BRANCH_SHORT = 1, ENCODER_BRANCH_NEAR = 2,
     ENCODER_SECTION_ALIGNMENT = 1,
     ENCODER_WINDOWS_LITERAL_LIMIT = 8192
+};
+
+enum {
+    ARM64_ADD, ARM64_SUBTRACT, ARM64_MULTIPLY, ARM64_AND, ARM64_OR, ARM64_XOR,
+    ARM64_SHIFT_LEFT, ARM64_SHIFT_RIGHT, ARM64_DIVIDE, ARM64_REMAINDER,
+    ARM64_WIDE = 1, ARM64_SIGNED = 2,
 };
 
 typedef struct {
@@ -57,6 +66,8 @@ typedef struct {
     TextBuffer import_libraries;
     TextBuffer import_symbols;
     bool writes;
+    int decimal_label;
+    int divide_fault_label;
     bool optimize;
     bool windows;
     TargetCPU cpu;
@@ -88,8 +99,17 @@ void internal_stdout(InternalProgram *program);
 void internal_stdout_windows(InternalProgram *program);
 void internal_call(InternalProgram *program, int label);
 bool internal_arm64_call(InternalProgram *program, const Expression *value);
-bool internal_arm64_boolean(InternalProgram *program, const Expression *value);
 bool internal_arm64_scalar(ValueType type);
+int internal_arm64_slot(const Function *function, const Symbol *symbol);
+bool internal_arm64_value(InternalProgram *program, const Expression *value, ValueType type);
+void internal_arm64_narrow(InternalProgram *program, ValueType type);
+bool internal_arm64_expression(InternalProgram *program, const Expression *value);
+bool internal_arm64_binary(InternalProgram *program, const Expression *value);
+bool internal_arm64_arithmetic(InternalProgram *program, Operator op, ValueType type);
+bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
+bool internal_arm64_print(InternalProgram *program, const Function *target, const Expression *value);
+void internal_arm64_divide_fault(InternalProgram *program);
+bool internal_print_literal(InternalProgram *program, const char *bytes, size_t length);
 void internal_return(InternalProgram *program, int tail_label);
 bool internal_lower_functions(InternalProgram *program, bool console);
 bool internal_utf16(TextBuffer *data, const char *text, size_t length);

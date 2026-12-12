@@ -2,6 +2,17 @@
 
 Compiler and library timings. Each section gives the platform and the work measured.
 
+## ARM64 integer loop
+
+Raspberry Pi 5, Linux ARM64 preview. Both builds used `-O` and printed the same checksum after 50 million iterations. Times are medians of nine alternating runs and include process startup.
+
+| Expression operands | Elapsed time | Executable size |
+|---|---:|---:|
+| Temporary stack storage | 690.02 ms | 564 bytes |
+| Register for a literal or local right operand | 358.13 ms | 544 bytes |
+
+The loop starts with `long value = 3` and runs `value = (value * 1664525 + i) & 4294967295` and `value ^= value >> 11`.
+
 ## Project build performance
 
 Median times for the example manifest on Ryzen 7 5700X. Cold runs start with an empty dependency cache.

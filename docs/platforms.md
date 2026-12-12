@@ -43,7 +43,7 @@ rzc hello.rz --target linux-arm64 -o hello-arm64
 rz build --platform linux-arm64
 ```
 
-The preview supports console programs with `int` and `bool` locals, addition, subtraction, multiplication, comparisons, direct calls with up to eight `int` or `bool` arguments, counted loops, `while`, `if`, and `print` with a string literal. It supports plain and `-O` builds. Rasm emits the executable directly. Copy it to an ARM64 Linux host to run it.
+The preview supports integer and Boolean locals, arithmetic, shifts, comparisons, casts, `if`, counted loops, and `while`. Direct calls support up to eight integer or Boolean arguments. Console `print` accepts integers, Booleans, characters, and string literals. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
 
 Use `--object` or `--shared` for scalar functions exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention. The preview's library outputs currently cover scalar functions that call other scalar Razum functions in the same artifact. Exported data, native external calls, the remaining standard library, and a native ARM64 toolchain are separate porting milestones. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
 

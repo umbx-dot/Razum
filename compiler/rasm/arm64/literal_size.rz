@@ -1,0 +1,10 @@
+import arm64.literal_default;
+
+int arm64_literal_size(ulong value) {
+    uint fill = arm64_literal_default(value);
+    int size = 0;
+    for (int shift = 0; shift < 64; shift += 16) {
+        if (((uint)(value >> shift) & 65535) != fill) { size += 4; }
+    }
+    return size == 0 ? 4 : size;
+}

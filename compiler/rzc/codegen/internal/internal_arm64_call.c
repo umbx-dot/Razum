@@ -15,7 +15,7 @@ bool internal_arm64_call(InternalProgram *program, const Expression *value) {
     for (int index = 0; index < count; index++) {
         const Expression *argument = LIST_AT(value->call.arguments, Expression, index);
         const Parameter *parameter = LIST_AT(target->parameters, Parameter, index);
-        if (!internal_arm64_scalar(parameter->type) || !internal_expression(program, argument)) {
+        if (!internal_arm64_value(program, argument, parameter->type)) {
             program->spills = spills;
             return false;
         }

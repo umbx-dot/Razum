@@ -1,11 +1,21 @@
 import bridge.instruction;
+import arm64.integer_operation;
+import arm64.literal_size;
+import arm64.write_decimal;
+import arm64.write_divide_fault;
 
 int arm64_instruction_size(EncoderInstruction instruction) {
     switch ((EncoderOperation)instruction.operation) {
         case EncoderOperation.LABEL: return 0;
         case EncoderOperation.MOV_IMM: return instruction.second <= 65535 ? 4 : 8;
+        case EncoderOperation.MOV_LITERAL: return arm64_literal_size(((ulong)instruction.extra << 32) | instruction.second);
         case EncoderOperation.DATA_ADDRESS, EncoderOperation.JUMP_IF: return 8;
         case EncoderOperation.LINUX_EXIT, EncoderOperation.LINUX_WRITE_STDOUT: return 12;
+        case EncoderOperation.ARM64_PRINT_DECIMAL: return ARM64_DECIMAL_SIZE;
+        case EncoderOperation.ARM64_DIVIDE_FAULT: return ARM64_DIVIDE_FAULT_SIZE;
+        case EncoderOperation.ARM64_INTEGER_BINARY:
+            if (instruction.first == (int)Arm64IntegerOperation.DIVIDE) { return 12; }
+            return instruction.first == (int)Arm64IntegerOperation.REMAINDER ? 16 : 4;
         default: return 4;
     }
 }

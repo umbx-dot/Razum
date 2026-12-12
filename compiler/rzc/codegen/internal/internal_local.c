@@ -5,19 +5,11 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
     if (symbol == NULL) {
         return -1;
     }
-    int spill_width = 8;
-    int parameters = 0;
 #ifdef RAZUM_ARM64_ENCODER
     if (program->cpu == TARGET_CPU_ARM64) {
-        if (!internal_arm64_scalar(symbol->type)) {
-            return -1;
-        }
-        spill_width = 16;
-        parameters = program->function->parameters.count;
-        if (symbol->kind == SYMBOL_PARAMETER) {
-            return symbol->parameter_number * 4 + program->spills * spill_width;
-        }
-    } else
+        int offset = internal_arm64_slot(program->function, symbol);
+        return offset < 0 ? -1 : offset + 16 * program->spills;
+    }
 #endif
     if (symbol->type != TYPE_INT) {
         return -1;
@@ -27,7 +19,7 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
     }
     for (int index = 0; index < program->function->locals.count; index++) {
         if (program->function->locals.items[index] == symbol) {
-            return (parameters + index) * 4 + program->spills * spill_width;
+            return index * 4 + 8 * program->spills;
         }
     }
     return -1;

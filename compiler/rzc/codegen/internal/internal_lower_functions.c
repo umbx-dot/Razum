@@ -22,7 +22,12 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             return false;
         }
         program->function = function;
-        program->frame = ((function->locals.count + function->parameters.count) * 4 + 15) & ~15;
+        program->frame = (function->locals.count * 4 + 15) & ~15;
+#ifdef RAZUM_ARM64_ENCODER
+        if (arm64) {
+            program->frame = internal_arm64_slot(function, NULL);
+        }
+#endif
         internal_instruction(program, ENCODER_LABEL, pending->label, 0);
         if (arm64) {
             internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
@@ -30,9 +35,16 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (program->frame != 0) {
             internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)program->frame);
         }
-        for (int parameter = 0; parameter < function->parameters.count; parameter++) {
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_ARM64_FIRST_ARGUMENT + parameter, (uint32_t)parameter * 4);
+#ifdef RAZUM_ARM64_ENCODER
+        if (arm64) {
+            for (int index = 0; index < function->parameters.count; index++) {
+                const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+                int offset = internal_arm64_slot(function, parameter->symbol);
+                internal_instruction_extra(program, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_FIRST_ARGUMENT + index,
+                                           (uint32_t)offset, (uint32_t)type_info(parameter->type)->size);
+            }
         }
+#endif
         InternalFlow flow = internal_statement(program, function->body);
         if (flow == INTERNAL_RETURNS) {
             continue;

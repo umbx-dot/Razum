@@ -8,13 +8,15 @@
 
 TextBuffer internal_image(InternalProgram *program) {
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
-    enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, MAX_INSTRUCTION = 15 };
+    enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
+    size_t max_instruction = program->cpu == TARGET_CPU_ARM64 ? 16 : 15;
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding;
+    reserve += program->decimal_label != 0 ? DECIMAL_RESERVE : 0;
     if (reserve >= INT_MAX || program->data.length > INT_MAX - reserve ||
-        count > (INT_MAX - reserve - program->data.length) / MAX_INSTRUCTION) {
+        count > (INT_MAX - reserve - program->data.length) / max_instruction) {
         fatal_error("the internal encoder output exceeds the image size limit");
     }
-    size_t capacity = (size_t)reserve + count * MAX_INSTRUCTION + program->data.length;
+    size_t capacity = (size_t)reserve + count * max_instruction + program->data.length;
     bool foreign = program->import_symbols.length != 0;
     size_t library_count = program->import_libraries.length / sizeof(EncoderPeLibrary);
     size_t import_count = program->import_symbols.length / sizeof(EncoderPeImport);

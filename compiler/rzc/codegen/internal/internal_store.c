@@ -2,6 +2,11 @@
 
 #ifdef RAZUM_INTERNAL_ENCODER
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op) {
+#ifdef RAZUM_ARM64_ENCODER
+    if (program->cpu == TARGET_CPU_ARM64) {
+        return internal_arm64_store(program, symbol, value, op);
+    }
+#endif
     int offset = internal_local(program, symbol);
     if (offset < 0) {
         return false;

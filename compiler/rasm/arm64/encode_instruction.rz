@@ -3,6 +3,11 @@ import arm64.condition;
 import arm64.data_address;
 import arm64.register;
 import arm64.register_word;
+import arm64.stack_access;
+import arm64.write_decimal;
+import arm64.write_divide_fault;
+import arm64.write_integer_operation;
+import arm64.write_literal;
 import bytes.write_le;
 
 bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instruction, int labels[], int data_at, int data_length) {
@@ -30,6 +35,21 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         encoder_write_le(image, at, 0xd65f03c0, 4);
         return true;
     }
+    if (op == EncoderOperation.ARM64_PRINT_DECIMAL) {
+        return label >= 0 && label < labels.length && labels[label] >= 0 && arm64_write_decimal(image, at, labels[label]);
+    }
+    if (op == EncoderOperation.ARM64_DIVIDE_FAULT) {
+        arm64_write_divide_fault(image, at);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_INTEGER_BINARY) {
+        int fault = instruction.extra < (uint)labels.length ? labels[instruction.extra] : -1;
+        return arm64_write_integer_operation(image, at, (Arm64IntegerOperation)instruction.first, imm, fault);
+    }
+    if (op == EncoderOperation.ARM64_NEGATE || op == EncoderOperation.ARM64_NOT) {
+        encoder_write_le(image, at, (uint)(op == EncoderOperation.ARM64_NEGATE ? 0xcb0003e0 : 0xaa2003e0), 4);
+        return true;
+    }
     if (op == EncoderOperation.SUB_RSP || op == EncoderOperation.ADD_RSP) {
         if (imm > 4095 || (imm & 15) != 0) { return false; }
         uint base = (uint)(op == EncoderOperation.SUB_RSP ? 0xd10003ff : 0x910003ff);
@@ -48,6 +68,21 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
             if (imm > 65535) {
                 encoder_write_le(image, at + 4, 0x72a00000 | ((imm >> 16) << 5) | rd, 4);
             }
+            break;
+        case EncoderOperation.MOV_LITERAL:
+            arm64_write_literal(image, at, rd, ((ulong)instruction.extra << 32) | imm);
+            return true;
+        case EncoderOperation.ARM64_EXTEND:
+            if (imm != 1 && imm != 2 && imm != 4) { return false; }
+            uint extend = (uint)((instruction.extra & ARM64_SIGNED) != 0 ? 0x93400000 : 0xd3400000);
+            word = extend | ((imm * 8 - 1) << 10) | (rd << 5) | rd;
+            break;
+        case EncoderOperation.ARM64_LOAD_STACK, EncoderOperation.ARM64_STORE_STACK:
+            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_STACK, rd, imm, instruction.extra);
+            break;
+        case EncoderOperation.ADDRESS_STACK:
+            if (imm > 4095) { return false; }
+            word = 0x910003e0 | (imm << 10) | rd;
             break;
         case EncoderOperation.DATA_ADDRESS:
             if (imm >= (uint)data_length) { return false; }

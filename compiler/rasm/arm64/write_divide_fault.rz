@@ -1,0 +1,19 @@
+import bytes.write_le;
+
+const int ARM64_DIVIDE_FAULT_SIZE = 44;
+const uint ARM64_LINUX_GETPID = 172;
+const uint ARM64_LINUX_GETTID = 178;
+const uint ARM64_LINUX_TGKILL = 131;
+const uint ARM64_LINUX_SIGFPE = 8;
+
+void arm64_write_divide_fault(byte image[], int at) {
+    uint syscall = 0xd4000001;
+    uint syscall_number = 0x52800008;
+    uint code[] = {syscall_number | (ARM64_LINUX_GETPID << 5), syscall, 0x2a0003e9,
+                   syscall_number | (ARM64_LINUX_GETTID << 5), syscall, 0x2a0003e1,
+                   0x2a0903e0, 0x52800002 | (ARM64_LINUX_SIGFPE << 5),
+                   syscall_number | (ARM64_LINUX_TGKILL << 5), syscall, 0};
+    for (int index = 0; index < code.length; index++) {
+        encoder_write_le(image, at + index * 4, code[index], 4);
+    }
+}

@@ -2,6 +2,6 @@
 
 #ifdef RAZUM_ARM64_ENCODER
 bool internal_arm64_scalar(ValueType type) {
-    return type == TYPE_INT || type == TYPE_BOOL;
+    return type == TYPE_BOOL || is_integer(type);
 }
 #endif

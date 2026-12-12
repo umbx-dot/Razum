@@ -1,0 +1,20 @@
+import arm64.literal_default;
+import bytes.write_le;
+
+void arm64_write_literal(byte image[], int at, uint reg, ulong value) {
+    uint fill = arm64_literal_default(value);
+    uint initial = (uint)(fill == 0 ? 0xd2800000 : 0x92800000);
+    bool started = false;
+    for (int part = 0; part < 4; part++) {
+        uint piece = (uint)(value >> (part * 16)) & 65535;
+        if (piece == fill) { continue; }
+        uint opcode = started ? 0xf2800000 : initial;
+        uint immediate = started ? piece : piece ^ fill;
+        encoder_write_le(image, at, opcode | ((uint)part << 21) | (immediate << 5) | reg, 4);
+        at += 4;
+        started = true;
+    }
+    if (!started) {
+        encoder_write_le(image, at, initial | reg, 4);
+    }
+}

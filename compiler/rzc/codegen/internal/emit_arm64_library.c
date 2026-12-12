@@ -36,10 +36,11 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
     if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes) {
         goto cleanup;
     }
+    internal_arm64_divide_fault(&lowered);
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
     size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;
-    uint64_t capacity = 4096 + 12 * (uint64_t)instructions + 40 * (uint64_t)exports + names.length + soname;
+    uint64_t capacity = 4096 + 16 * (uint64_t)instructions + 40 * (uint64_t)exports + names.length + soname;
     if (capacity > INT_MAX) {
         goto cleanup;
     }

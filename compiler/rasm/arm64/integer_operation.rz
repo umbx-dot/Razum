@@ -1,0 +1,6 @@
+enum Arm64IntegerOperation {
+    ADD, SUBTRACT, MULTIPLY, AND, OR, XOR, SHIFT_LEFT, SHIFT_RIGHT, DIVIDE, REMAINDER
+}
+
+const uint ARM64_WIDE = 1;
+const uint ARM64_SIGNED = 2;

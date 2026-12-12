@@ -16,7 +16,7 @@
 
 The checker resolves names, types, and lifetimes. After lowering and any requested optimization, Rasm encodes the instructions and writes the native file.
 
-The ARM64 preview reuses the typed scalar lowering and the ELF header writer. Rasm encodes AArch64 instructions in `compiler/rasm/arm64/`, with Linux startup and output using the AArch64 syscall ABI. The project driver keys build output and receipts by OS and CPU.
+The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF writers. Its integer lowering uses the language's storage widths and converts values for the AArch64 calling convention. Rasm encodes AArch64 instructions and the Linux output routines in `compiler/rasm/arm64/`. The project driver keys build output and receipts by OS and CPU.
 
 ## Build a project
 

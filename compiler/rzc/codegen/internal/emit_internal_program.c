@@ -26,6 +26,13 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
             internal_stdout(&lowered);
         }
     }
+    if (lowered.decimal_label != 0) {
+        internal_instruction(&lowered, ENCODER_LABEL, lowered.decimal_label, 0);
+        internal_instruction(&lowered, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
+    }
+#ifdef RAZUM_ARM64_ENCODER
+    internal_arm64_divide_fault(&lowered);
+#endif
     TextBuffer image = internal_image(&lowered);
     free(lowered.instructions.data);
     free(lowered.data.data);

@@ -1,0 +1,35 @@
+import arm64.integer_operation;
+import arm64.branch;
+import bytes.write_le;
+
+bool arm64_write_integer_operation(byte image[], int at, Arm64IntegerOperation op, uint flags, int fault) {
+    if ((flags & ~(ARM64_WIDE | ARM64_SIGNED)) != 0) { return false; }
+    uint wide = (uint)((flags & ARM64_WIDE) == 0 ? 0 : 0x80000000);
+    bool signed = (flags & ARM64_SIGNED) != 0;
+    uint word = 0;
+    switch (op) {
+        case Arm64IntegerOperation.ADD: word = 0x0b000060; break;
+        case Arm64IntegerOperation.SUBTRACT: word = 0x4b000060; break;
+        case Arm64IntegerOperation.MULTIPLY: word = 0x1b007c60; break;
+        case Arm64IntegerOperation.AND: word = 0x0a000060; break;
+        case Arm64IntegerOperation.OR: word = 0x2a000060; break;
+        case Arm64IntegerOperation.XOR: word = 0x4a000060; break;
+        case Arm64IntegerOperation.SHIFT_LEFT: word = 0x1ac02060; break;
+        case Arm64IntegerOperation.SHIFT_RIGHT:
+            word = (uint)(signed ? 0x1ac02860 : 0x1ac02460);
+            break;
+        case Arm64IntegerOperation.DIVIDE, Arm64IntegerOperation.REMAINDER:
+            bool remainder = op == Arm64IntegerOperation.REMAINDER;
+            encoder_write_le(image, at, 0x35000040 | wide, 4);
+            if (fault < 0 || !arm64_branch(image, at + 4, fault, false, -1)) { return false; }
+            uint divide = (uint)(signed ? 0x1ac00c60 : 0x1ac00860);
+            encoder_write_le(image, at + 8, divide | wide | (remainder ? (uint)9 : (uint)0), 4);
+            if (remainder) {
+                encoder_write_le(image, at + 12, 0x1b008d20 | wide, 4);
+            }
+            return true;
+        default: return false;
+    }
+    encoder_write_le(image, at, word | wide, 4);
+    return true;
+}
