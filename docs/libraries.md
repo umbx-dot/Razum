@@ -938,7 +938,7 @@ int main() {
 
 Pass a new or freed response. A successful call returns `0` and provides `body`, its byte `length`, and `status`. The body may contain zeros. Its last byte is followed by a convenience zero terminator. The body limit is at most 16 MiB. Negative results distinguish invalid input, an unavailable backend, timeout, body limit, TLS verification failure, and other transfer or protocol errors.
 
-Requests require HTTPS and TLS 1.2 or later. Redirects are returned to the caller. The timeout covers the request and the body. Windows uses the built-in WinHTTP and trust store. Linux embeds a small backend in executables that call the client. The backend uses glibc, `libcurl.so.4` from libcurl 7.85 or later, and a CA store at runtime. It launches from sealed memory and needs no separately installed helper or curl command. Build Linux `rzc` with the libcurl development package to include the backend. [WinHTTP](https://learn.microsoft.com/en-us/windows/win32/winhttp/winhttp-start-page) · [libcurl certificate verification](https://curl.se/libcurl/c/CURLOPT_SSL_VERIFYPEER.html)
+Requests require HTTPS and TLS 1.2 or later. Redirects are returned to the caller. The timeout covers the request and the body. Windows uses WinHTTP and the system trust store. Linux embeds a backend in executables that call the client. The backend uses the compiler package's C library, `libcurl.so.4` from libcurl 7.85 or later, and a CA store at runtime. On Alpine, install `libcurl` and `ca-certificates`. Build Linux `rzc` with the libcurl development package to include the backend. [Linux packages](install.md#linux) · [libcurl certificate verification](https://curl.se/libcurl/c/CURLOPT_SSL_VERIFYPEER.html)
 
 ### Secure WebSocket client
 

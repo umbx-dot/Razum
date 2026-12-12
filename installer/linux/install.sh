@@ -12,15 +12,22 @@ install_release() {
         Linux:x86_64) ;;
         *) printf '%s\n' 'This Razum installer requires x86-64 Linux.' >&2; return 1 ;;
     esac
+    asset=razum-setup.sh
+    if [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        asset=razum-setup-musl.sh
+    fi
     work=$(mktemp -d)
     trap 'rm -rf "$work"' 0
     cd "$work"
     curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o SHA256SUMS "$release/SHA256SUMS"
-    curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o razum-setup.sh "$release/razum-setup.sh"
-    awk '$2 == "razum-setup.sh" && $1 ~ /^[a-fA-F0-9]+$/ && length($1) == 64 { print $1 "  razum-setup.sh"; ++matches } END { if (matches != 1) exit 1 }' SHA256SUMS > installer.sha256
-    sha256sum --check installer.sha256
+    if ! awk -v asset="$asset" '$2 == asset && $1 ~ /^[a-fA-F0-9]+$/ && length($1) == 64 { print $1 "  " asset; ++matches } END { if (matches != 1) exit 1 }' SHA256SUMS > installer.sha256; then
+        printf 'Razum release %s has no valid checksum for %s.\n' "$version" "$asset" >&2
+        return 1
+    fi
+    curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$asset" "$release/$asset"
+    sha256sum -c installer.sha256
     cd "$previous"
-    sh "$work/razum-setup.sh" --quiet --no-vscode "$@"
+    sh "$work/$asset" --quiet --no-vscode "$@"
 }
 
 previous=$(pwd -P)

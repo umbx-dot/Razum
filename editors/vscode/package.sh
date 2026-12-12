@@ -6,7 +6,13 @@ compiler="${1:?usage: package.sh RZC OUTPUT_DIRECTORY}"
 output="${2:?usage: package.sh RZC OUTPUT_DIRECTORY}"
 case "$compiler" in
     *.exe) suffix=.exe; target=win32-x64 ;;
-    *) suffix=; target=linux-x64 ;;
+    *)
+        suffix=
+        target=linux-x64
+        if [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+            target=alpine-x64
+        fi
+        ;;
 esac
 driver="$(dirname "$compiler")/rz$suffix"
 [ -x "$driver" ] || { echo "package.sh: build rz beside rzc first" >&2; exit 1; }

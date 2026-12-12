@@ -96,6 +96,12 @@ for file in rzc rz RazumConfig.cmake LICENSE.txt linux-gui-NOTICES.txt; do
     fi
 done
 chmod 755 "$work/rzc" "$work/rz"
+for tool in rzc rz; do
+    if ! "$work/$tool" --version >/dev/null; then
+        echo "razum-setup.sh: cannot run $tool on this system. Use the installer that matches your system's C library." >&2
+        exit 1
+    fi
+done
 mkdir -p "$data/bin" "$data/cmake" "$bin"
 : > "$work/installed"
 mv -fT "$work/rzc" "$data/bin/rzc"

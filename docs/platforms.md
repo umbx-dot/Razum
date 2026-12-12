@@ -25,7 +25,9 @@ Razum targets Windows and Linux on x86-64. The compiler selects the output forma
 | `--object` | x64 COFF `.obj` and C ABI header | x64 ELF `.o` and C ABI header |
 | `--shared` | DLL, C ABI header and `.def` | `.so` and C ABI header. Requires `cc` or `RZ_CC`. |
 | `rz build` | Manifest targets, profiles and locked source packages | Same driver for Linux targets |
-| Installer | `razum-setup.exe` installs `rzc` and `rz` | `razum-setup.sh` installs `rzc` and `rz`, the CMake package and the VS Code extension |
+| Installer | `razum-setup.exe` | `razum-setup.sh` for glibc or `razum-setup-musl.sh` for Alpine |
+
+Both Linux packages target the same x86-64 Linux kernel ABI. Standalone executables that use only the kernel can run with either userspace. If you use the embedded HTTPS or archive helpers, build with the compiler package for the deployment system's C library. [Installation](install.md#linux)
 | Razum website server | yes | yes: `./website/start.sh` builds and serves the site with the host `rzc` |
 
 Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 under WSL 2 (GCC 16.2, NASM 3.02, curl, OpenSSL, gawk). ARM64 Linux (for example a Raspberry Pi) can build `rzc`. Generated programs require x86-64. macOS is not supported.
@@ -65,7 +67,7 @@ The regular standalone Linux executable uses static ELF without a C runtime or E
 
 `main(string args[])` reads `argc` and `argv` from the stack the kernel prepared, so arguments arrive exactly as the shell split them. Line ends are `\n` on Linux and `\r\n` on Windows.
 
-razum code keeps the Windows x64 calling convention on both systems (arguments in `rcx`, `rdx`, `r8`, `r9`, 32 bytes of shadow space, `rbx`, `rsi`, `rdi`, `r12`-`r15` and `xmm6`-`xmm15` preserved). On Linux, direct C library calls would need the System V convention. The HTTPS client keeps the outer executable static and runs an embedded backend in a separate process, where glibc and libcurl use their native ABI and thread-local storage.
+razum code keeps the Windows x64 calling convention on both systems (arguments in `rcx`, `rdx`, `r8`, `r9`, 32 bytes of shadow space, `rbx`, `rsi`, `rdi`, `r12`-`r15` and `xmm6`-`xmm15` preserved). On Linux, direct C library calls would need the System V convention. The HTTPS client keeps the outer executable static and runs an embedded backend in a separate process, where the system C library and libcurl use their native ABI and thread-local storage.
 
 ## Linux desktop sessions
 

@@ -17,19 +17,24 @@ Run setup again to upgrade. Use **Settings → Apps → Installed apps** to remo
 
 ## Linux
 
-The Linux package requires glibc 2.35 or later. This checks the release checksum and installs the tools under `~/.local/bin`.
+The installer selects the package for your C library and checks its release checksum. It installs the tools under `~/.local/bin`.
+
+| System | Installer |
+|---|---|
+| x86-64 Linux with glibc 2.35 or later | `razum-setup.sh` |
+| x86-64 Alpine Linux 3.25 with musl | `razum-setup-musl.sh` |
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh
 ```
 
-Run it again to upgrade. To install a specific release, replace `| sh` with `| RAZUM_INSTALL_VERSION=v0.3.3 sh`. To uninstall, use `| sh -s -- --uninstall`.
+Run it again to upgrade. To install a specific release, pass its tag as `RAZUM_INSTALL_VERSION` to `sh`. To uninstall, use `| sh -s -- --uninstall`. Tags through v0.3.3 contain only the glibc Linux package. See [building from source](development.md#build-from-source) for Alpine build commands.
 
-For an interactive install or to add the VS Code extension, download `razum-setup.sh` and `SHA256SUMS`.
+For an interactive install or to add the VS Code extension, download the installer for your system and `SHA256SUMS`. On Alpine, use `razum-setup-musl.sh` in the command below.
 
 ```sh
-sha256sum --ignore-missing --check SHA256SUMS
-bash razum-setup.sh
+grep '  razum-setup.sh$' SHA256SUMS | sha256sum -c
+sh razum-setup.sh
 ```
 
 Use `--prefix DIRECTORY` to install elsewhere. Use the same prefix when uninstalling.
