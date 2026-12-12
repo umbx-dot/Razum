@@ -1,5 +1,7 @@
 const int RZ_WINDOWS = 1;
 const int RZ_LINUX = 2;
+const int RZ_X64 = 0;
+const int RZ_ARM64 = 1;
 const int RZ_EXE = 0;
 const int RZ_DLL = 1;
 const int RZ_OBJECT = 2;
@@ -71,6 +73,7 @@ struct RzProject {
     string name;
     RzFlags flags;
     int platform;
+    int architecture;
     RzList targets;
     RzNameIndex target_index;
     RzList packages;
@@ -83,6 +86,7 @@ struct RzOptions {
     string target;
     string package_name;
     int platform;
+    int architecture;
     bool offline;
     bool locked;
     int jobs;

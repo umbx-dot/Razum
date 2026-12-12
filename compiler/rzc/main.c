@@ -113,7 +113,7 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     const char *receipt = use_encoder && !options.read_stdin && !options.check_only ? receipt_path : NULL;
     bool trace_inputs = receipt != NULL && receipt[0] != '\0';
     const char *artifact_name = file_name_of(output_path);
-    CompiledProgram compiled = compile_source(options.source_path, source, length, options.target, options.check_only,
+    CompiledProgram compiled = compile_source(options.source_path, source, length, options.target, options.cpu, options.check_only,
                                               options.dll ? artifact_name : NULL, shared_elf ? artifact_name : NULL,
                                               options.window_program,
                                               options.optimize, options.zen3, object_code, use_encoder, options.keep_asm, trace_inputs);

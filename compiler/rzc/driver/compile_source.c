@@ -22,7 +22,7 @@ static bool has_export(const Program *program) {
     return false;
 }
 
-CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, bool check_only,
+CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
                                bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs) {
     CompiledProgram result = {0};
@@ -51,10 +51,23 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+    if (cpu == TARGET_CPU_ARM64) {
+#ifdef RAZUM_ARM64_ENCODER
+        TextBuffer arm64 = emit_internal_program(loaded.program, cpu);
+        if (arm64.data == NULL) {
+            fatal_error("Rasm's Linux ARM64 backend cannot lower this program yet");
+        }
+        result.binary = arm64.data;
+        result.binary_length = arm64.length;
+        return result;
+#else
+        fatal_error("this compiler build does not include the Linux ARM64 encoder");
+#endif
+    }
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
     if (use_encoder && !object && dll_name == NULL) {
-        binary = emit_internal_program(loaded.program);
+        binary = emit_internal_program(loaded.program, cpu);
         if (binary.data != NULL && !keep_assembly) {
             result.binary = binary.data;
             result.binary_length = binary.length;

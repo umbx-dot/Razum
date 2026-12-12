@@ -23,7 +23,7 @@ int main(string args[]) {
     }
     RzOptions *options = rz_options(args)
     string manifest = rz_manifest_path(options->manifest)
-    RzProject *project = rz_load_project(manifest, options->profile, options->platform)
+    RzProject *project = rz_load_project(manifest, options->profile, options->platform, options->architecture)
     bool add = equals(command, "add")
     bool update = equals(command, "update")
     long lock = 0
@@ -35,7 +35,7 @@ int main(string args[]) {
         if (lock == 0) {
             rz_fail(rz_pair("another command may be using package metadata under ", state))
         }
-        project = rz_load_project(manifest, options->profile, options->platform)
+        project = rz_load_project(manifest, options->profile, options->platform, options->architecture)
     }
     if (add || update) {
         if (add) { rz_add_package(project, options); }
@@ -52,7 +52,7 @@ int main(string args[]) {
             }
             rz_compiler_args(project, target, &arguments)
         } else {
-            rz_platform_args(project->platform, &arguments)
+            rz_platform_args(project, &arguments)
         }
         RzList imports
         rz_packages(project, options, &imports)

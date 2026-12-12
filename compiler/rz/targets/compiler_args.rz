@@ -21,15 +21,15 @@ void rz_add_arg(RzList *arguments, string value) {
     rz_push(arguments, (long)value)
 }
 
-void rz_platform_args(int platform, RzList *arguments) {
-    if (platform != RZ_HOST) {
+void rz_platform_args(RzProject *project, RzList *arguments) {
+    if (project->platform != RZ_HOST || project->architecture != RZ_X64) {
         rz_add_arg(arguments, "--target")
-        rz_add_arg(arguments, rz_platform_name(platform))
+        rz_add_arg(arguments, rz_platform_name(project->platform, project->architecture))
     }
 }
 
 void rz_compiler_args(RzProject *project, RzTarget *target, RzList *arguments) {
-    rz_platform_args(project->platform, arguments)
+    rz_platform_args(project, arguments)
     int optimize = target->flags.optimize >= 0 ? target->flags.optimize : project->flags.optimize
     int assembly = target->flags.assembly >= 0 ? target->flags.assembly : project->flags.assembly
     int cpu = target->flags.cpu != 0 ? target->flags.cpu : project->flags.cpu

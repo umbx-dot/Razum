@@ -1,0 +1,40 @@
+import arm64.encode_instruction;
+import arm64.instruction_size;
+import elf.header;
+
+export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[], byte data[], int labels[]) {
+    if (image.length > 2147483647 || image.length < ELF64_CODE_OFFSET || data.length > image.length - ELF64_CODE_OFFSET) {
+        return -1;
+    }
+    int limit = (int)(image.length - data.length);
+    for (int label = 0; label < labels.length; label++) {
+        labels[label] = -1;
+    }
+    int at = ELF64_CODE_OFFSET;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        int size = arm64_instruction_size(instruction);
+        if (size == 0) {
+            int label = instruction.first;
+            if (label < 0 || label >= labels.length || labels[label] >= 0) { return -1; }
+            labels[label] = at;
+        } else if (at > limit - size) {
+            return -1;
+        }
+        at += size;
+    }
+    int data_at = at;
+    at = ELF64_CODE_OFFSET;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction instruction = instructions[index];
+        if (!arm64_encode_instruction(image, at, instruction, labels, data_at, (int)data.length)) {
+            return -1;
+        }
+        at += arm64_instruction_size(instruction);
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[data_at + index] = data[index];
+    }
+    return elf64_header(image, ELF64_MACHINE_ARM64, ELF64_CODE_OFFSET, data_at + (int)data.length - ELF64_CODE_OFFSET,
+                        0, 0, 0, 0, 0, 0, 0, 0);
+}

@@ -33,7 +33,14 @@ TextBuffer internal_image(InternalProgram *program) {
     int imports = program->imports.length != 0 ? ENCODER_PE_IMPORT_LINKED :
                   program->arguments ? ENCODER_PE_IMPORT_ARGUMENTS :
                   program->writes ? ENCODER_PE_IMPORT_STDIO : ENCODER_PE_IMPORT_EXIT;
-    int size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+    int size;
+#ifdef RAZUM_ARM64_ENCODER
+    if (program->cpu == TARGET_CPU_ARM64) {
+        size = rzc_encode_linux_arm64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                      data, (int64_t)program->data.length, positions, labels);
+    } else
+#endif
+    size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
                                                       data, (int64_t)program->data.length, positions, labels,
                                                       (EncoderPeLibrary *)program->import_libraries.data, (int64_t)library_count,
                                                       (EncoderPeImport *)program->import_symbols.data, (int64_t)import_count,

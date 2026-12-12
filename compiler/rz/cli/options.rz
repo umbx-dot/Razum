@@ -4,11 +4,11 @@ import rz_system
 
 void rz_usage() {
     print("rz -v | -version | --version")
-    print("rz build [--manifest FILE] [--target NAME] [--platform windows|linux] [--profile NAME] [--jobs N] [--offline|--locked]")
+    print("rz build [--manifest FILE] [--target NAME] [--platform windows-x64|linux-x64|linux-arm64] [--profile NAME] [--jobs N] [--offline|--locked]")
     print("rz fetch [--manifest FILE] [--offline|--locked]")
     print("rz add OWNER/REPO[@TAG] [--manifest FILE]")
     print("rz update ALIAS[@TAG] [--manifest FILE]")
-    print("rz compiler-args [--target NAME] [--platform windows|linux] [--profile NAME] [--manifest FILE] [--offline|--locked]")
+    print("rz compiler-args [--target NAME] [--platform windows-x64|linux-x64|linux-arm64] [--profile NAME] [--manifest FILE] [--offline|--locked]")
 }
 
 int rz_jobs(string value) {
@@ -30,6 +30,7 @@ RzOptions *rz_options(string args[]) {
     RzOptions *result = new RzOptions
     if (result == null) { rz_fail("out of memory"); }
     result->platform = RZ_HOST
+    result->architecture = RZ_X64
     result->profile = "dev"
     result->command = args[1]
     bool platform_selected = false
@@ -62,8 +63,19 @@ RzOptions *rz_options(string args[]) {
         } else if ((build || flags) && equals(arg, "--platform") && i + 1 < args.length) {
             if (platform_selected) { rz_fail("--platform may be specified once"); }
             i++
-            result->platform = rz_parse_platform(args[i])
-            if (result->platform == 0) { rz_fail(rz_three("--platform needs windows or linux, got '", args[i], "'")); }
+            if (equals(args[i], "linux-arm64")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARM64
+            } else if (equals(args[i], "linux-x64")) {
+                result->platform = RZ_LINUX
+            } else if (equals(args[i], "windows-x64")) {
+                result->platform = RZ_WINDOWS
+            } else {
+                result->platform = rz_parse_platform(args[i])
+                if (result->platform == 0) {
+                    rz_fail(rz_three("--platform needs windows or linux with an optional CPU suffix, got '", args[i], "'"))
+                }
+            }
             platform_selected = true
         } else if (edit && (long)result->package_name == 0 && arg[0] != "-") {
             result->package_name = arg

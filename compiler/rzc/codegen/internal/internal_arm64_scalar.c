@@ -1,0 +1,7 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_ARM64_ENCODER
+bool internal_arm64_scalar(ValueType type) {
+    return type == TYPE_INT || type == TYPE_BOOL;
+}
+#endif

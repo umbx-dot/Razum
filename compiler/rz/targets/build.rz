@@ -91,7 +91,7 @@ void rz_build(RzProject *project, RzOptions *options, RzList *imports, RzList *o
     if (targets == null) { rz_fail("out of memory"); }
     string compiler = rz_tool("rzc", "RZC")
     bool has_cmake = rz_prepare_targets(project, order, targets)
-    string output = rz_join(project->root, rz_join("build", rz_join(rz_platform(project->platform), options->profile)))
+    string output = rz_join(project->root, rz_join("build", rz_join(rz_platform(project->platform, project->architecture), options->profile)))
     rz_make_directories(output)
     long lock = rz_lock_file(rz_join(output, ".build-lock"))
     if (lock == 0) {

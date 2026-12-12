@@ -27,7 +27,7 @@ The first command puts the executable in `build/linux-x64/dev/` or `build/window
 
 ### Cross-compilation
 
-Use `rz build --platform windows` or `rz build --platform linux`. The driver selects the output suffixes and a separate build directory for each target system. Use `--manifest PATH` to select a manifest outside the current project.
+Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. The ARM64 preview handles Razum executable targets. A manifest entry with `platforms = ["linux"]` applies to both Linux architectures. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64 preview](platforms.md#linux-arm64-preview)
 
 ### Incremental builds
 

@@ -42,7 +42,7 @@ bool rz_hash_sources(ulong *hash, string folder, string excluded) {
 string rz_common_fingerprint(RzProject *project, RzOptions *options, string compiler, RzList *imports) {
     ulong hash = rz_hash_text(RZ_HASH_SEED, "rz build v5")
     hash = rz_hash_text(hash, options->profile)
-    hash = rz_hash_text(hash, rz_platform_name(project->platform))
+    hash = rz_hash_text(hash, rz_platform_name(project->platform, project->architecture))
     hash = rz_hash_text(hash, project->file)
     hash = rz_hash_text(hash, project->manifest_text)
     for (int i = 0; i < project->packages.count; i++) {

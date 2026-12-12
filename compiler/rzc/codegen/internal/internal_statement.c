@@ -43,30 +43,30 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         }
         case STATEMENT_RETURN: {
             const Expression *value = statement->return_value;
-            if (value == NULL) {
+            int tail_label = -1;
+            if (value == NULL && program->cpu != TARGET_CPU_ARM64) {
                 return INTERNAL_UNSUPPORTED;
             }
-            if (value->kind == EXPRESSION_CALL && value->call.callee == NULL && value->call.target != NULL &&
+            if (value != NULL && value->kind == EXPRESSION_CALL && value->call.callee == NULL && value->call.target != NULL &&
                 value->call.arguments.count == 0 && value->type == TYPE_INT) {
                 int label = internal_function_label(program, value->call.target);
                 if (program->optimize) {
-                    if (program->frame != 0) {
-                        internal_instruction(program, ENCODER_ADD_RSP, 0, (uint32_t)program->frame);
-                    }
-                    internal_instruction(program, ENCODER_JUMP, label, 0);
-                    return INTERNAL_RETURNS;
+                    tail_label = label;
+                } else {
+                    internal_call(program, label);
                 }
-                internal_call(program, label);
-            } else if (!internal_expression(program, value)) {
+            } else if (value != NULL && !internal_expression(program, value)) {
                 return INTERNAL_UNSUPPORTED;
             }
-            if (program->frame != 0) {
-                internal_instruction(program, ENCODER_ADD_RSP, 0, (uint32_t)program->frame);
-            }
-            internal_instruction(program, ENCODER_RET, 0, 0);
+            internal_return(program, tail_label);
             return INTERNAL_RETURNS;
         }
         case STATEMENT_CALL:
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64 && !statement->call->call.is_print) {
+                return internal_arm64_call(program, statement->call) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
             return internal_print(program, statement->call) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
         default:
             return INTERNAL_UNSUPPORTED;

@@ -6,8 +6,11 @@ void rz_visit_target(RzProject *project, RzTarget *target, RzList *order) {
     }
     if (target->visiting == 2) { return; }
     if (order != null && (target->platforms & project->platform) == 0) {
-        string parts[] = {"target '", target->name, "' is unavailable on ", rz_platform(project->platform)}
+        string parts[] = {"target '", target->name, "' is unavailable on ", rz_platform(project->platform, project->architecture)}
         rz_fail(rz_concat(parts))
+    }
+    if (order != null && project->architecture == RZ_ARM64 && target->kind != RZ_EXE) {
+        rz_fail(rz_three("target '", target->name, "': linux-arm64 currently supports executables"))
     }
     target->visiting = 1
     for (int i = 0; i < target->needs.count; i++) {
@@ -43,6 +46,6 @@ void rz_build_order(RzProject *project, string requested, RzList *order) {
         }
     }
     if (order->count == 0) {
-        rz_fail(rz_pair("no build targets available for ", rz_platform(project->platform)))
+        rz_fail(rz_pair("no build targets available for ", rz_platform(project->platform, project->architecture)))
     }
 }

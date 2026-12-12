@@ -7,7 +7,11 @@ static const char USAGE[] =
     "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
     "  -v, -version, --version  print the compiler version\n"
     "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
-    "  --target <linux|windows>  choose the x86-64 target (default: the host)\n"
+#ifdef RAZUM_ARM64_ENCODER
+    "  --target <linux-x64|windows-x64|linux-arm64>  choose the output platform (default: the host)\n"
+#else
+    "  --target <linux-x64|windows-x64>  choose the output platform (default: the host)\n"
+#endif
     "  -S         write only the .asm file next to the executable path, do not assemble\n"
     "  --asm      build the executable and keep the .asm file next to it\n"
     "  --run      run the program after building and exit with its exit code\n"
@@ -38,7 +42,7 @@ static bool usage_error(const char *message, const char *detail) {
 }
 
 bool parse_options(int argc, char **argv, Options *options) {
-    *options = (Options){.target = host_target()};
+    *options = (Options){.target = host_target(), .cpu = host_cpu()};
     bool target_selected = false;
     for (int index = 1; index < argc; index++) {
         const char *argument = argv[index];
@@ -52,12 +56,17 @@ bool parse_options(int argc, char **argv, Options *options) {
                 return usage_error("--target may be specified once", "");
             }
             const char *target = argument[8] == '=' ? argument + 9 : index + 1 < argc ? argv[++index] : "";
-            if (strcmp(target, "windows") == 0) {
+            if (strcmp(target, "windows") == 0 || strcmp(target, "windows-x64") == 0) {
                 options->target = TARGET_WINDOWS;
-            } else if (strcmp(target, "linux") == 0) {
+                options->cpu = TARGET_CPU_X64;
+            } else if (strcmp(target, "linux") == 0 || strcmp(target, "linux-x64") == 0) {
                 options->target = TARGET_LINUX;
+                options->cpu = TARGET_CPU_X64;
+            } else if (strcmp(target, "linux-arm64") == 0) {
+                options->target = TARGET_LINUX;
+                options->cpu = TARGET_CPU_ARM64;
             } else {
-                return usage_error("--target needs windows or linux, got ", target);
+                return usage_error("--target needs windows or linux with an optional CPU suffix, got ", target);
             }
             target_selected = true;
         } else if (strcmp(argument, "-I") == 0) {
@@ -112,8 +121,17 @@ bool parse_options(int argc, char **argv, Options *options) {
     if (options->source_path == NULL && options->show_source == NULL) {
         return usage_error("no source file given", "");
     }
-    if (options->run && options->target != host_target()) {
+    if (options->run && (options->target != host_target() || options->cpu != host_cpu())) {
         return usage_error("--run requires the host target", "");
+    }
+    if (options->cpu == TARGET_CPU_ARM64) {
+        if (options->target != TARGET_LINUX) {
+            return usage_error("ARM64 currently targets Linux", "");
+        }
+        if (options->asm_only || options->keep_asm || options->object || options->dll || options->shared ||
+            options->zen3 || options->window_program > 0) {
+            return usage_error("linux-arm64 currently supports console executables with default CPU tuning", "");
+        }
     }
     if (options->dll && options->run) {
         return usage_error("--run cannot run a DLL", "");

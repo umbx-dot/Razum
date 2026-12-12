@@ -4,7 +4,7 @@
 |---|---|
 | `compiler/rzc/` | Compiler entry point, frontend, checker, optimizer, and lowering |
 | `compiler/rz/` | Project manifests, packages, target scheduling, and build state |
-| `compiler/rasm/` | x86-64 instruction encoding and executable, object, and library formats |
+| `compiler/rasm/` | x86-64 and AArch64 instruction encoding and native file formats |
 | `libraries/` | Standard library, including the native archive and HTTPS helpers |
 | `installer/` | Windows and Linux installers |
 | `editors/vscode/` | VS Code syntax highlighting, diagnostics, and run commands |
@@ -15,6 +15,8 @@
 `rzc` loads the source and imports, then tokenizes and parses them. The Razum frontend is under `compiler/rzc/frontend/`. Its parser builds indexed syntax nodes, which the C checker reads through an adapter.
 
 The checker resolves names, types, and lifetimes. After lowering and any requested optimization, Rasm encodes the instructions and writes the native file.
+
+The ARM64 preview reuses the typed scalar lowering and the ELF header writer. Rasm encodes AArch64 instructions in `compiler/rasm/arm64/`, with Linux startup and output using the AArch64 syscall ABI. The project driver keys build output and receipts by OS and CPU.
 
 ## Build a project
 

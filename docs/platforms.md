@@ -1,6 +1,6 @@
 # Platforms
 
-Razum targets Windows and Linux on x86-64. The compiler selects the output format for its host at build time. Use the Windows compiler for PE executables and DLLs and the Linux compiler for ELF executables and shared objects. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows and Linux x86-64. Either compiler can produce executables for both x86-64 systems. Source builds also provide a Linux ARM64 preview. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -30,9 +30,22 @@ Razum targets Windows and Linux on x86-64. The compiler selects the output forma
 Both Linux packages target the same x86-64 Linux kernel ABI. Standalone executables that use only the kernel can run with either userspace. If you use the embedded HTTPS or archive helpers, build with the compiler package for the deployment system's C library. [Installation](install.md#linux)
 | Razum website server | yes | yes: `./website/start.sh` builds and serves the site with the host `rzc` |
 
-Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 under WSL 2 (GCC 16.2, NASM 3.02, curl, OpenSSL, gawk). ARM64 Linux (for example a Raspberry Pi) can build `rzc`. Generated programs require x86-64. macOS is not supported.
+Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 under WSL 2 (GCC 16.2, NASM 3.02, curl, OpenSSL, gawk).
 
 Unicode source, import directory, and output paths in Windows `rzc` require Windows 10 version 1903 or later.
+
+## Linux ARM64 preview
+
+Build a static ARM64 executable from an x86-64 source build of Razum:
+
+```sh
+rzc hello.rz --target linux-arm64 -o hello-arm64
+rz build --platform linux-arm64
+```
+
+The preview supports console programs with `int` and `bool` locals, addition, subtraction, multiplication, comparisons, direct calls with up to eight `int` or `bool` arguments, counted loops, `while`, `if`, and `print` with a string literal. It supports plain and `-O` builds. Rasm emits the executable directly. Copy it to an ARM64 Linux host to run it.
+
+The preview currently covers the executable format and scalar backend. The remaining standard library, object files, shared libraries, and a native ARM64 toolchain are separate porting milestones. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
 
 ## How the source is split
 

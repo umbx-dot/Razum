@@ -1,0 +1,87 @@
+import arm64.branch;
+import arm64.condition;
+import arm64.data_address;
+import arm64.register;
+import arm64.register_word;
+import bytes.write_le;
+
+bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instruction, int labels[], int data_at, int data_length) {
+    EncoderOperation op = (EncoderOperation)instruction.operation;
+    int label = instruction.first;
+    int first = arm64_register(instruction.first);
+    uint imm = instruction.second;
+    if (op == EncoderOperation.LABEL) {
+        return true;
+    }
+    if (op == EncoderOperation.JUMP || op == EncoderOperation.CALL || op == EncoderOperation.JUMP_IF) {
+        int condition = op == EncoderOperation.JUMP_IF ? arm64_condition(imm) : -1;
+        return label >= 0 && label < labels.length && labels[label] >= 0 &&
+               (op != EncoderOperation.JUMP_IF || condition >= 0) &&
+               arm64_branch(image, at, labels[label], op == EncoderOperation.CALL, condition);
+    }
+    if (op == EncoderOperation.LINUX_EXIT || op == EncoderOperation.LINUX_WRITE_STDOUT) {
+        bool exit = op == EncoderOperation.LINUX_EXIT;
+        encoder_write_le(image, at, (uint)(exit ? 0x52800bc8 : 0x52800020), 4);
+        encoder_write_le(image, at + 4, (uint)(exit ? 0xd4000001 : 0x52800808), 4);
+        encoder_write_le(image, at + 8, (uint)(exit ? 0xd4200000 : 0xd4000001), 4);
+        return true;
+    }
+    if (op == EncoderOperation.RET) {
+        encoder_write_le(image, at, 0xd65f03c0, 4);
+        return true;
+    }
+    if (op == EncoderOperation.SUB_RSP || op == EncoderOperation.ADD_RSP) {
+        if (imm > 4095 || (imm & 15) != 0) { return false; }
+        uint base = (uint)(op == EncoderOperation.SUB_RSP ? 0xd10003ff : 0x910003ff);
+        encoder_write_le(image, at, base | (imm << 10), 4);
+        return true;
+    }
+    if (first < 0) { return false; }
+    uint rd = (uint)first;
+    uint word = 0;
+    switch (op) {
+        case EncoderOperation.ZERO_REG32:
+            word = 0x52800000 | rd;
+            break;
+        case EncoderOperation.MOV_IMM:
+            word = 0x52800000 | ((imm & 65535) << 5) | rd;
+            if (imm > 65535) {
+                encoder_write_le(image, at + 4, 0x72a00000 | ((imm >> 16) << 5) | rd, 4);
+            }
+            break;
+        case EncoderOperation.DATA_ADDRESS:
+            if (imm >= (uint)data_length) { return false; }
+            arm64_data_address(image, at, data_at + (int)imm, rd);
+            return true;
+        case EncoderOperation.PUSH: word = 0xf81f0fe0 | rd; break;
+        case EncoderOperation.POP: word = 0xf84107e0 | rd; break;
+        case EncoderOperation.STORE_STACK32, EncoderOperation.LOAD_STACK32:
+            if (imm > 16380 || (imm & 3) != 0) { return false; }
+            uint base = (uint)(op == EncoderOperation.LOAD_STACK32 ? 0xb94003e0 : 0xb90003e0);
+            word = base | ((imm >> 2) << 10) | rd;
+            break;
+        case EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64:
+            uint test = (uint)(op == EncoderOperation.TEST_REG32 ? 0x6a00001f : 0xea00001f);
+            word = test | (rd << 16) | (rd << 5);
+            break;
+        case EncoderOperation.CMP_IMM8:
+            int value = (int)imm;
+            if (value < -4095 || value > 4095) { return false; }
+            uint compare = (uint)(value < 0 ? 0xb100001f : 0xf100001f);
+            word = compare | ((uint)(value < 0 ? -value : value) << 10) | (rd << 5);
+            break;
+        case EncoderOperation.ARM64_SET_CONDITION:
+            int condition = arm64_condition(imm);
+            if (condition < 0) { return false; }
+            word = 0x1a9f07e0 | ((uint)(condition ^ 1) << 12) | rd;
+            break;
+        default:
+            int second = arm64_register((int)imm);
+            if (second < 0) { return false; }
+            word = arm64_register_word(op, rd, (uint)second);
+            break;
+    }
+    if (word == 0) { return false; }
+    encoder_write_le(image, at, word, 4);
+    return true;
+}

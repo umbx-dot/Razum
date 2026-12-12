@@ -55,11 +55,13 @@ string rz_parent(string path) {
     return rz_range(path, 0, end > 1 && path[end - 2] != ":" ? end - 1 : end)
 }
 
-string rz_platform(int platform) {
+string rz_platform(int platform, int architecture) {
+    if (architecture == RZ_ARM64) { return "linux-arm64"; }
     return platform == RZ_WINDOWS ? "windows-x64" : "linux-x64"
 }
 
-string rz_platform_name(int platform) {
+string rz_platform_name(int platform, int architecture) {
+    if (architecture == RZ_ARM64) { return "linux-arm64"; }
     return platform == RZ_WINDOWS ? "windows" : "linux"
 }
 

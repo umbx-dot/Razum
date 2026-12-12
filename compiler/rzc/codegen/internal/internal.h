@@ -17,12 +17,14 @@ typedef enum {
     ENCODER_SCALAR, ENCODER_MOV_LITERAL, ENCODER_CDQ, ENCODER_CQO, ENCODER_BMI_SHIFT,
     ENCODER_DATA_LABEL, ENCODER_DATA_POINTER, ENCODER_AVX_SCALAR, ENCODER_TRAP, ENCODER_PAUSE, ENCODER_REP_STOSB, ENCODER_CALL_IMPORT, ENCODER_RDTSC, ENCODER_CLC, ENCODER_STC, ENCODER_CODE_LITERAL, ENCODER_CODE_ALIGN, ENCODER_VZEROUPPER, ENCODER_REP_MOVSB, ENCODER_LOCKED_SCALAR, ENCODER_REP_STOSD, ENCODER_REP_MOVSD, ENCODER_CPUID, ENCODER_SSE_MAPPED, ENCODER_LOAD_IMPORT, ENCODER_NOP,
     ENCODER_BSS_SIZE, ENCODER_BSS_LABEL, ENCODER_READONLY_START, ENCODER_READONLY_LABEL, ENCODER_DATA_ALIGNMENT, ENCODER_READONLY_ALIGN,
-    ENCODER_COUNTER_BRANCH, ENCODER_EXTERNAL_BRANCH, ENCODER_OBJECT_SECTION_START, ENCODER_OBJECT_SECTION_BRANCH
+    ENCODER_COUNTER_BRANCH, ENCODER_EXTERNAL_BRANCH, ENCODER_OBJECT_SECTION_START, ENCODER_OBJECT_SECTION_BRANCH,
+    ENCODER_LINUX_EXIT, ENCODER_LINUX_WRITE_STDOUT, ENCODER_ARM64_SET_CONDITION
 } EncoderOperation;
 
 enum {
     ENCODER_RAX = 0, ENCODER_RCX = 1, ENCODER_RDX = 2, ENCODER_RBX = 3, ENCODER_RSP = 4, ENCODER_RSI = 6, ENCODER_RDI = 7,
     ENCODER_R8 = 8, ENCODER_R9 = 9, ENCODER_R12 = 12, ENCODER_R13 = 13,
+    ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
     ENCODER_EQUAL = 4, ENCODER_NOT_EQUAL = 5, ENCODER_ABOVE = 7, ENCODER_LESS = 12, ENCODER_GREATER_EQUAL = 13,
     ENCODER_LESS_EQUAL = 14, ENCODER_GREATER = 15,
     ENCODER_WRITE_LABEL = 0, ENCODER_WRITE_AGAIN = 1, ENCODER_WRITE_DONE = 2,
@@ -57,6 +59,7 @@ typedef struct {
     bool writes;
     bool optimize;
     bool windows;
+    TargetCPU cpu;
     bool window_program;
     bool arguments;
     bool separate_data;
@@ -79,10 +82,15 @@ bool internal_pair(InternalProgram *program, const Expression *left, const Expre
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arithmetic(InternalProgram *program, Operator op);
 bool internal_branch_false(InternalProgram *program, const Expression *value, int label);
+int internal_condition(Operator op);
 int internal_function_label(InternalProgram *program, const Function *function);
 void internal_stdout(InternalProgram *program);
 void internal_stdout_windows(InternalProgram *program);
 void internal_call(InternalProgram *program, int label);
+bool internal_arm64_call(InternalProgram *program, const Expression *value);
+bool internal_arm64_boolean(InternalProgram *program, const Expression *value);
+bool internal_arm64_scalar(ValueType type);
+void internal_return(InternalProgram *program, int tail_label);
 bool internal_utf16(TextBuffer *data, const char *text, size_t length);
 bool internal_constant(const Expression *value);
 bool internal_print(InternalProgram *program, const Expression *call);
@@ -91,5 +99,5 @@ typedef enum { INTERNAL_UNSUPPORTED, INTERNAL_CONTINUES, INTERNAL_RETURNS } Inte
 InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
-TextBuffer emit_internal_program(const Program *program);
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu);
 #endif

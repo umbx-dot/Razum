@@ -18,9 +18,10 @@ rz -v
 |---|---|
 | `-o PATH` | Choose the output path. For modes that write sidecar files, the compiler derives their names from this path. |
 | `-I DIRECTORY` | Add an import directory after the importing file's local search and the main file's directory. Repeat the option to add multiple directories. |
+| `--target PLATFORM` | Choose `linux-x64`, `windows-x64`, or the preview `linux-arm64` target. `linux` and `windows` are x86-64 aliases. |
 | `-O` | Optimize for portable x86-64. |
 | `-march=znver3` | Enable optimization and permit Zen 3 instructions. Use `-O` for portable binaries. [Optimizer details](optimizer.md) |
-| `--run` | Run the generated executable without additional arguments. To pass arguments, run the executable yourself. |
+| `--run` | Run the generated executable on the host. The target OS and CPU must both match. |
 | `--check` | Check the source and its imports without writing output. |
 | `--stdin` | Read the source from standard input. `FILE.rz` still determines its name for diagnostics, output naming and import resolution. |
 | `-S` | Write assembly without assembling or running. `-o PATH` names the assembly directly when it ends in `.asm`. |
@@ -47,7 +48,7 @@ rzc api.rz --shared
 rzc --source "<rzc>/libraries/stdio/output/print_long.rz"
 ```
 
-For released compilers, `-S` works without NASM. Building artifacts through the NASM backend requires NASM. Linux shared libraries also require a native C driver to link the generated object. See [code generation](codegen.md) for backend details.
+Rasm writes native executables and objects. On x86-64 Linux, shared libraries also require a native C driver to link the generated object. See [platforms](platforms.md#linux-arm64-preview) for the ARM64 output modes.
 
 ## Diagnostics and exit status
 

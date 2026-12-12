@@ -1,12 +1,13 @@
 import manifest.target
 import packages.spec
 
-RzProject *rz_load_project(string path, string profile, int platform) {
+RzProject *rz_load_project(string path, string profile, int platform, int architecture) {
     string keys[] = {"manifest_version", "project", "profile", "target", "dependencies"}
     string metadata_keys[] = {"name", "version"}
     RzProject *project = new RzProject
     if (project == null) { rz_fail("out of memory"); }
     project->platform = platform
+    project->architecture = architecture
     project->file = path
     project->root = rz_parent(path)
     RzDocument *parsed = rz_read_document(path, &project->manifest_text)

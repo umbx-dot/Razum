@@ -78,7 +78,7 @@ void rz_stage_native_inputs(RzProject *project, RzTarget *target, string stage, 
 void rz_build_cmake(RzProject *project, RzTarget *target, RzOptions *options, string stage) {
     string cmake = rz_tool("cmake", (string)(char *)null)
     string source = rz_join(project->root, target->source)
-    string build = rz_join(project->root, rz_join("build/.cmake", rz_join(rz_platform(project->platform),
+    string build = rz_join(project->root, rz_join("build/.cmake", rz_join(rz_platform(project->platform, project->architecture),
                          rz_join(options->profile, target->name))))
     string inputs = rz_join(build, "razum-inputs")
     rz_stage_native_inputs(project, target, stage, inputs)

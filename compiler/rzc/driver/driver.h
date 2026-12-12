@@ -11,6 +11,7 @@ typedef struct {
     const char *source_path;
     const char *output_path;
     Target target;
+    TargetCPU cpu;
     bool asm_only;
     bool keep_asm;
     bool check_only;
@@ -61,7 +62,7 @@ char *instantiate_template(const char *text, const TemplateType *type);
 extern PointerList import_folders;
 
 LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, bool allow_module, TextBuffer *inputs);
-CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, bool check_only,
+CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
                                bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs);
 void record_input(TextBuffer **inputs, char kind, const char *path, const char *text, size_t size);

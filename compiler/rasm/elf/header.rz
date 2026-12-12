@@ -3,6 +3,8 @@ import bytes.write_le;
 const int ELF64_CODE_OFFSET = 176;
 const long ELF64_BASE = 0x400000;
 const int ELF64_PAGE_ALIGNMENT = 4096;
+const int ELF64_MACHINE_X64 = 62;
+const int ELF64_MACHINE_ARM64 = 183;
 
 void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, int file_size, int memory_size) {
     encoder_write_le(image, at, 1, 4);
@@ -15,7 +17,7 @@ void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, i
     encoder_write_le(image, at + 48, ELF64_PAGE_ALIGNMENT, 8);
 }
 
-int elf64_header(byte image[], int code_offset, int size, int entry, int data_offset, int data_rva, int data_size, int data_memory,
+int elf64_header(byte image[], int machine, int code_offset, int size, int entry, int data_offset, int data_rva, int data_size, int data_memory,
                  int readonly_offset, int readonly_rva, int readonly_size) {
     int headers = 2 + (data_memory > 0 ? 1 : 0) + (readonly_size > 0 ? 1 : 0);
     if (code_offset < 64 + 56 * headers || size <= 0 || size > image.length - code_offset || entry < 0 || entry >= size) {
@@ -43,7 +45,7 @@ int elf64_header(byte image[], int code_offset, int size, int entry, int data_of
     }
     encoder_write_le(image, 0, 0x00010102464c457f, 8);
     encoder_write_le(image, 16, 2, 2);
-    encoder_write_le(image, 18, 62, 2);
+    encoder_write_le(image, 18, (uint)machine, 2);
     encoder_write_le(image, 20, 1, 4);
     encoder_write_le(image, 24, (ulong)(ELF64_BASE + code_offset + entry), 8);
     encoder_write_le(image, 32, 64, 8);
@@ -57,7 +59,7 @@ int elf64_header(byte image[], int code_offset, int size, int entry, int data_of
     encoder_write_le(image, 88, ELF64_BASE, 8);
     encoder_write_le(image, 96, (ulong)code_end, 8);
     encoder_write_le(image, 104, (ulong)code_end, 8);
-    encoder_write_le(image, 112, ELF64_PAGE_ALIGNMENT, 8);
+    encoder_write_le(image, 112, (ulong)(machine == ELF64_MACHINE_ARM64 ? 65536 : ELF64_PAGE_ALIGNMENT), 8);
     int stack = 120;
     if (readonly_size > 0) {
         elf64_load_segment(image, stack, 4, readonly_offset, readonly_rva, readonly_size, readonly_size);

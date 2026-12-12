@@ -1,0 +1,11 @@
+int arm64_condition(uint condition) {
+    switch (condition) {
+        case 4: return 0;
+        case 5: return 1;
+        case 12: return 11;
+        case 13: return 10;
+        case 14: return 13;
+        case 15: return 12;
+        default: return -1;
+    }
+}

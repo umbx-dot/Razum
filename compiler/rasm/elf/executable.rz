@@ -5,7 +5,7 @@ int elf64_executable(byte image[], byte code[], int size, int entry) {
         entry < 0 || entry >= size || &image[0] == &code[0]) {
         return -1;
     }
-    int total = elf64_header(image, ELF64_CODE_OFFSET, size, entry, 0, 0, 0, 0, 0, 0, 0);
+    int total = elf64_header(image, ELF64_MACHINE_X64, ELF64_CODE_OFFSET, size, entry, 0, 0, 0, 0, 0, 0, 0);
     for (int offset = 0; offset < size; offset++) {
         image[ELF64_CODE_OFFSET + offset] = code[offset];
     }

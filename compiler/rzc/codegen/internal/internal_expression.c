@@ -20,6 +20,15 @@ bool internal_expression(InternalProgram *program, const Expression *value) {
         internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
         return true;
     }
+#ifdef RAZUM_ARM64_ENCODER
+    if (value->kind == EXPRESSION_CALL && program->cpu == TARGET_CPU_ARM64) {
+        return internal_arm64_call(program, value);
+    }
+    if (program->cpu == TARGET_CPU_ARM64 && value->type == TYPE_BOOL &&
+        (value->kind == EXPRESSION_BINARY || value->kind == EXPRESSION_UNARY)) {
+        return internal_arm64_boolean(program, value);
+    }
+#endif
     if (value->kind == EXPRESSION_UNARY && value->type == TYPE_INT && value->unary.operator == OP_NEGATE) {
         if (!internal_expression(program, value->unary.operand)) {
             return false;

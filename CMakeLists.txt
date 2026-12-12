@@ -91,6 +91,7 @@ if(RAZUM_ENCODER_BOOTSTRAP)
         VERBATIM
     )
     include(cmake/build_razum_frontend.cmake)
+    target_compile_definitions(rzc PRIVATE RAZUM_ARM64_ENCODER=1)
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
     include(cmake/use_encoder_snapshot.cmake)
     use_encoder_snapshot("${CMAKE_CURRENT_SOURCE_DIR}/compiler/rzc/bootstrap" "${ENCODER_EXTENSION}")

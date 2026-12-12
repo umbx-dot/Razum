@@ -21,6 +21,6 @@ export int rzc_encode_linux(byte image[], EncoderInstruction instructions[], byt
         data_memory = layout.bss_rva - layout.data_rva + layout.bss_size;
     }
     int code_end = separate_data || readonly ? layout.code_end : end;
-    return elf64_header(image, layout.code_offset, code_end - layout.code_offset, 0, layout.data_offset, layout.data_rva,
+    return elf64_header(image, ELF64_MACHINE_X64, layout.code_offset, code_end - layout.code_offset, 0, layout.data_offset, layout.data_rva,
                         data_size, data_memory, layout.readonly_offset, layout.readonly_rva, layout.readonly_size);
 }

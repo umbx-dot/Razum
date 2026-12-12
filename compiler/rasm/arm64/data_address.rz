@@ -1,0 +1,9 @@
+import bytes.write_le;
+
+void arm64_data_address(byte image[], int at, int target, uint reg) {
+    uint page_delta = (uint)((target >> 12) - (at >> 12));
+    uint low = (uint)target & 4095;
+    uint adrp = 0x90000000 | ((page_delta & 3) << 29) | ((page_delta & 0x1ffffc) << 3) | reg;
+    encoder_write_le(image, at, adrp, 4);
+    encoder_write_le(image, at + 4, 0x91000000 | (low << 10) | (reg << 5) | reg, 4);
+}
