@@ -114,6 +114,8 @@ static void emit_int_arithmetic(FunctionContext *context, Expression *expression
     emit_divide(context, expression->type);
     if (expression->binary.operator == OP_REMAINDER) {
         emit(context, "mov rax, rdx");
+    } else if (expression->type == TYPE_INT) {
+        emit_narrow(context, TYPE_INT);
     }
 }
 
