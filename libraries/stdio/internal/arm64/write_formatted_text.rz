@@ -1,0 +1,30 @@
+import stdio.output.write_chars
+
+void arm64_write_formatted_text(string text) {
+    char buffer[256]
+    int used = 0
+    long index = 0
+    if ((ulong)text == 0) { return }
+    while (true) {
+        char value = (char)0
+        unsafe {
+            value = text[index]
+            if (value == "%") {
+                char next = text[index + 1]
+                if (next == "%" || next == "n") {
+                    value = next == "n" ? (char)10 : (char)37
+                    index++
+                }
+            }
+        }
+        if (value == (char)0) { break }
+        buffer[used] = value
+        used++
+        index++
+        if (used == buffer.length) {
+            write_chars(slice(buffer, 0, used))
+            used = 0
+        }
+    }
+    if (used != 0) { write_chars(slice(buffer, 0, used)) }
+}

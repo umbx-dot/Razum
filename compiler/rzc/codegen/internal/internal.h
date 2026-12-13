@@ -56,7 +56,7 @@ enum {
 
 typedef enum {
     ARM64_FLOAT_MOVE, ARM64_FLOAT_FROM_BITS, ARM64_FLOAT_NARROW, ARM64_FLOAT_WIDEN,
-    ARM64_FLOAT_FROM_SIGNED, ARM64_FLOAT_FROM_UNSIGNED, ARM64_FLOAT_TO_SIGNED, ARM64_FLOAT_NEGATE
+    ARM64_FLOAT_FROM_SIGNED, ARM64_FLOAT_FROM_UNSIGNED, ARM64_FLOAT_TO_SIGNED, ARM64_FLOAT_NEGATE, ARM64_FLOAT_TO_BITS
 } Arm64FloatUnary;
 
 typedef enum {
@@ -109,6 +109,7 @@ typedef struct {
     int read_input_byte_label;
     int read_input_line_label;
     int read_integer_label;
+    const Program *arm64_stdio;
     bool optimize;
     bool windows;
     TargetCPU cpu;
@@ -205,6 +206,6 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
-TextBuffer emit_internal_program(const Program *program, TargetCPU cpu);
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *stdio);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name);
 #endif

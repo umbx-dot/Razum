@@ -3,6 +3,8 @@
 #ifdef RAZUM_ARM64_ENCODER
 #include <string.h>
 
+#include "checking/checking.h"
+
 bool internal_arm64_print(InternalProgram *program, const Function *target, const Expression *value) {
     static const char ROOT[] = "<rzc>/libraries/stdio/output/";
     if (strncmp(target->source_path, ROOT, sizeof ROOT - 1) != 0) {
@@ -32,6 +34,31 @@ bool internal_arm64_print(InternalProgram *program, const Function *target, cons
         }
         internal_arm64_write(program);
         return !newline || internal_print_literal(program, "", 0);
+    }
+    if (strcmp(name, "double.rz") == 0 || strcmp(name, "float.rz") == 0) {
+        bool single = name[0] == 'f';
+        const Function *writer = program->arm64_stdio == NULL ? NULL : find_function(program->arm64_stdio, "arm64_write_real");
+        if (writer == NULL || !internal_arm64_value(program, value, single ? TYPE_FLOAT : TYPE_DOUBLE)) {
+            return false;
+        }
+        if (single) {
+            internal_arm64_float_unary(program, ARM64_FLOAT_WIDEN, ENCODER_ARM64_FLOAT0, ENCODER_ARM64_FLOAT0);
+        }
+        internal_arm64_float_unary(program, ARM64_FLOAT_TO_BITS, ENCODER_RAX, ENCODER_ARM64_FLOAT0);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_ARM64_FIRST_ARGUMENT + 1, single ? 7 : 15);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDX, newline ? 1 : 0);
+        internal_call(program, internal_function_label(program, writer));
+        program->writes = true;
+        return true;
+    }
+    if (strcmp(name, "formatted_text.rz") == 0 && !newline) {
+        const Function *writer = program->arm64_stdio == NULL ? NULL : find_function(program->arm64_stdio, "arm64_write_formatted_text");
+        if (writer == NULL || !internal_arm64_value(program, value, TYPE_STRING)) {
+            return false;
+        }
+        internal_call(program, internal_function_label(program, writer));
+        program->writes = true;
+        return true;
     }
     ValueType type;
     if (strcmp(name, "long.rz") == 0) {

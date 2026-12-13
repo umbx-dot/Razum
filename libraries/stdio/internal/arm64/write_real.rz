@@ -1,0 +1,12 @@
+import stdio.output.write_chars
+
+void arm64_write_real(ulong bits, int precision, bool newline) {
+    char output[48]
+    int used = 0
+    unsafe { used = arm64_format_real(output, bits, precision) }
+    if (newline) {
+        output[used] = (char)10
+        used++
+    }
+    write_chars(slice(output, 0, used))
+}

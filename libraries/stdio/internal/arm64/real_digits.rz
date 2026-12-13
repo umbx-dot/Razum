@@ -1,0 +1,67 @@
+int arm64_real_digits(ulong significand, int binary, char digits[], int precision, int *exponent) {
+    ulong chunks[86]
+    chunks[0] = significand % 1000000000
+    chunks[1] = significand / 1000000000
+    int used = chunks[1] == 0 ? 1 : 2
+    int base = binary < 0 ? 5 : 2
+    int batch = binary < 0 ? 12 : 29
+    ulong factor = (ulong)(binary < 0 ? 244140625 : 536870912)
+    int remaining = binary < 0 ? -binary : binary
+    while (remaining > 0) {
+        ulong multiplier = factor
+        if (remaining < batch) {
+            multiplier = 1
+            for (int i = 0; i < remaining; i++) { multiplier *= (ulong)base }
+        }
+        ulong carry = 0
+        for (int i = 0; i < used; i++) {
+            ulong product = chunks[i] * multiplier + carry
+            chunks[i] = product % 1000000000
+            carry = product / 1000000000
+        }
+        if (carry != 0) {
+            chunks[used] = carry
+            used++
+        }
+        remaining -= batch
+    }
+    char reversed[774]
+    for (int i = 0; i < used; i++) {
+        ulong block = chunks[i]
+        for (int j = 0; j < 9; j++) {
+            reversed[i * 9 + j] = (char)(block % 10 + 48)
+            block /= 10
+        }
+    }
+    int length = used * 9
+    while (reversed[length - 1] == "0") { length-- }
+    *exponent = length - 1 + (binary < 0 ? binary : 0)
+    int count = length < precision ? length : precision
+    for (int i = 0; i < count; i++) { digits[i] = reversed[length - 1 - i] }
+    int discarded = length - count
+    if (discarded > 0) {
+        char boundary = reversed[discarded - 1]
+        bool round_up = boundary > "5"
+        if (boundary == "5") {
+            round_up = (digits[count - 1] & 1) != 0
+            for (int i = 0; i < discarded - 1 && !round_up; i++) {
+                round_up = reversed[i] != "0"
+            }
+        }
+        if (round_up) {
+            int index = count - 1
+            while (index >= 0 && digits[index] == "9") {
+                digits[index] = "0"
+                index--
+            }
+            if (index >= 0) {
+                digits[index]++
+            } else {
+                digits[0] = "1";
+                *exponent += 1
+            }
+        }
+    }
+    while (count > 1 && digits[count - 1] == "0") { count-- }
+    return count
+}

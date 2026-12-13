@@ -157,13 +157,17 @@ static bool is_windows_only_library(const char *name, size_t length) {
 }
 
 static bool load_embedded(Loader *loader, const char *relative) {
+    static const char PRIVATE_STDIO[] = "stdio/internal/arm64/";
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");
+    bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool found = false;
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const EmbeddedFile *embedded = &EMBEDDED_FILES[index];
         bool in_folder = strncmp(embedded->path, folder, strlen(folder)) == 0 && has_suffix(embedded->path, ".rz");
-        if ((strcmp(embedded->path, file) == 0 || in_folder) && fits_target(embedded->path, loader->program->target)) {
+        if ((strcmp(embedded->path, file) == 0 || in_folder) &&
+            (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
+            fits_target(embedded->path, loader->program->target)) {
             parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
             found = true;
         }

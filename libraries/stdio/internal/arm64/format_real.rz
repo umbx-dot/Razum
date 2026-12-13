@@ -1,0 +1,76 @@
+int arm64_format_real(char output[], ulong bits, int precision) {
+    ulong fraction = bits & 4503599627370495
+    int biased = (int)((bits >> 52) & 2047)
+    if (biased == 2047 && fraction != 0) {
+        output[0] = "n"
+        output[1] = "a"
+        output[2] = "n"
+        return 3
+    }
+    int at = 0
+    if ((bits >> 63) != 0) {
+        output[at] = "-"
+        at++
+    }
+    if (biased == 2047) {
+        output[at] = "i"
+        output[at + 1] = "n"
+        output[at + 2] = "f"
+        return at + 3
+    }
+    if (biased == 0 && fraction == 0) {
+        output[at] = "0"
+        output[at + 1] = "."
+        output[at + 2] = "0"
+        return at + 3
+    }
+    ulong significand = biased == 0 ? fraction : fraction + 4503599627370496
+    int binary = biased == 0 ? -1074 : biased - 1075
+    char digits[15]
+    int exponent = 0
+    int count = arm64_real_digits(significand, binary, digits, precision, &exponent)
+    bool scientific = exponent < -4 || exponent >= precision
+    int whole = scientific ? 1 : exponent + 1
+    int digit = 0
+    if (whole <= 0) {
+        output[at] = "0"
+        at++
+    }
+    while (digit < whole) {
+        output[at] = digit < count ? digits[digit] : (char)48
+        at++
+        digit++
+    }
+    output[at] = "."
+    at++
+    for (int i = whole; i < 0; i++) {
+        output[at] = "0"
+        at++
+    }
+    if (digit >= count) {
+        output[at] = "0"
+        at++
+    }
+    while (digit < count) {
+        output[at] = digits[digit]
+        at++
+        digit++
+    }
+    if (scientific) {
+        output[at] = "e"
+        at++
+        if (exponent < 0) {
+            output[at] = "-"
+            at++
+            exponent = -exponent
+        }
+        int divisor = exponent >= 100 ? 100 : exponent >= 10 ? 10 : 1
+        while (divisor > 0) {
+            output[at] = (char)(exponent / divisor + 48)
+            at++
+            exponent %= divisor
+            divisor /= 10
+        }
+    }
+    return at
+}

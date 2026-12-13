@@ -65,6 +65,8 @@ static ValueType check_print(Checker *checker, Expression *call, bool line_end, 
     }
     call->call.target = target;
     call->call.is_print = true;
+    checker->program->arm64_stdio |= target->is_library &&
+                                     (is_floating(type) || (!line_end && !interpolated && type == TYPE_STRING && !checked_text));
     if (checked_text && checker->function != NULL) {
         checker->function->has_managed_values = true;
     }
@@ -231,6 +233,18 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     call->call.target = function;
     call->shape = function->return_shape;
+    if (function->is_library && function->return_type == TYPE_VOID && function->parameters.count == 1) {
+        const char *path = function->source_path;
+        ValueType parameter = LIST_AT(function->parameters, Parameter, 0)->type;
+        if (is_floating(parameter)) {
+            checker->program->arm64_stdio |= strcmp(path, "<rzc>/libraries/stdio/output/print_double.rz") == 0 ||
+                                             strcmp(path, "<rzc>/libraries/stdio/output/print_float.rz") == 0 ||
+                                             strcmp(path, "<rzc>/libraries/stdio/output/write_double.rz") == 0 ||
+                                             strcmp(path, "<rzc>/libraries/stdio/output/write_float.rz") == 0;
+        } else if (parameter == TYPE_STRING) {
+            checker->program->arm64_stdio |= strcmp(path, "<rzc>/libraries/stdio/output/write_formatted_text.rz") == 0;
+        }
+    }
     if (checker->function != NULL) {
         checker->function->has_managed_values |= function->managed_signature;
     }

@@ -474,6 +474,7 @@ typedef struct {
     bool signatures_ready;
     bool optimize;
     bool zen3;
+    bool arm64_stdio;
     Target target;
 } Program;
 

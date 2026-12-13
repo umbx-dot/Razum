@@ -53,7 +53,9 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
-        TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name) : emit_internal_program(loaded.program, cpu);
+        const Program *stdio = !object && loaded.program->arm64_stdio ? load_arm64_stdio() : NULL;
+        TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name) :
+                           emit_internal_program(loaded.program, cpu, stdio);
         if (arm64.data == NULL) {
             fatal_error("Rasm's Linux ARM64 backend cannot lower this program yet");
         }
@@ -70,7 +72,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
     if (use_encoder && !object && dll_name == NULL) {
-        binary = emit_internal_program(loaded.program, cpu);
+        binary = emit_internal_program(loaded.program, cpu, NULL);
         if (binary.data != NULL && !keep_assembly) {
             result.binary = binary.data;
             result.binary_length = binary.length;

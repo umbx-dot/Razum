@@ -6,12 +6,12 @@
 #include "checking/checking.h"
 #include "common/diagnostics.h"
 
-TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *stdio) {
     if (program->is_window_program) {
         return (TextBuffer){0};
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
-                               .windows = program->target == TARGET_WINDOWS, .cpu = cpu};
+                               .windows = program->target == TARGET_WINDOWS, .cpu = cpu, .arm64_stdio = stdio};
     const Function *main_function = find_function(program, "main");
     lowered.arguments = cpu == TARGET_CPU_ARM64 && main_function->parameters.count != 0;
     int main_label = internal_function_label(&lowered, main_function);
