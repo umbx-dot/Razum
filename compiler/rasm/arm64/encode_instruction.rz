@@ -14,7 +14,8 @@ import arm64.write_literal;
 import arm64.write_stack_adjust;
 import bytes.write_le;
 
-bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instruction, int labels[], int data_at, int data_length) {
+bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instruction, int labels[], int data_at, int data_length,
+                              int globals_at, int globals_length, int zero_at, int zero_length) {
     EncoderOperation op = (EncoderOperation)instruction.operation;
     int label = instruction.first;
     int first = arm64_register(instruction.first);
@@ -120,6 +121,11 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         case EncoderOperation.DATA_ADDRESS:
             if (imm >= (uint)data_length) { return false; }
             arm64_data_address(image, at, data_at + (int)imm, rd);
+            return true;
+        case EncoderOperation.ARM64_GLOBAL_ADDRESS:
+            bool zero = instruction.extra != 0;
+            if (imm >= (uint)(zero ? zero_length : globals_length)) { return false; }
+            arm64_data_address(image, at, (zero ? zero_at : globals_at) + (int)imm, rd);
             return true;
         case EncoderOperation.PUSH: word = 0xf81f0fe0 | rd; break;
         case EncoderOperation.POP: word = 0xf84107e0 | rd; break;

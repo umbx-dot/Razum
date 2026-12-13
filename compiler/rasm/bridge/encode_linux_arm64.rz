@@ -1,9 +1,17 @@
 import bridge.encode_arm64_payload;
+import arm64.writable_rva;
 import elf.header;
 
-export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[], byte data[], int labels[]) {
-    int end = arm64_encode_payload(image, instructions, data, labels, ELF64_CODE_OFFSET);
+export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[], byte data[], int labels[], byte globals[],
+                                 int zero_length) {
+    bool writable = globals.length > 0 || zero_length > 0;
+    int code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0);
+    int end = arm64_encode_payload(image, instructions, data, labels, code_offset, globals, zero_length);
     if (end < 0) { return -1; }
-    return elf64_header(image, ELF64_MACHINE_ARM64, ELF64_CODE_OFFSET, end - ELF64_CODE_OFFSET,
-                        0, 0, 0, 0, 0, 0, 0, 0);
+    int writable_at = writable ? end - (int)globals.length : 0;
+    int code_end = writable ? writable_at : end;
+    int writable_rva = writable ? (int)arm64_writable_rva(writable_at) : 0;
+    int writable_size = zero_length == 0 ? (int)globals.length : (int)((globals.length + 15) & -(long)16) + zero_length;
+    return elf64_header(image, ELF64_MACHINE_ARM64, code_offset, code_end - code_offset, 0,
+                        writable_at, writable_rva, (int)globals.length, writable_size, 0, 0, 0);
 }

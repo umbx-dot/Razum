@@ -10,7 +10,8 @@ TextBuffer internal_image(InternalProgram *program) {
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
     size_t max_instruction = program->cpu == TARGET_CPU_ARM64 ? 16 : 15;
-    uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding;
+    uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +
+                       program->writable.length;
     reserve += program->decimal_label != 0 ? DECIMAL_RESERVE : 0;
     if (reserve >= INT_MAX || program->data.length > INT_MAX - reserve ||
         count > (INT_MAX - reserve - program->data.length) / max_instruction) {
@@ -39,7 +40,9 @@ TextBuffer internal_image(InternalProgram *program) {
 #ifdef RAZUM_ARM64_ENCODER
     if (program->cpu == TARGET_CPU_ARM64) {
         size = rzc_encode_linux_arm64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
-                                      data, (int64_t)program->data.length, positions, labels);
+                                      data, (int64_t)program->data.length, positions, labels,
+                                      (uint8_t *)program->writable.data, (int64_t)program->writable.length,
+                                      (int32_t)program->arm64_zero_fill);
     } else
 #endif
     size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,

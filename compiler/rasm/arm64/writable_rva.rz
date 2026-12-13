@@ -1,0 +1,6 @@
+import elf.header;
+
+long arm64_writable_rva(int offset) {
+    long alignment = ELF64_ARM64_PAGE_ALIGNMENT;
+    return (((long)offset + alignment - 1) & -alignment) + (offset & (alignment - 1));
+}

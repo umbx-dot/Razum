@@ -39,7 +39,7 @@ bool internal_arm64_assign(InternalProgram *program, const Expression *target, c
         internal_arm64_copy(program, size);
         return true;
     }
-    if (target->kind == EXPRESSION_NAME) {
+    if (target->kind == EXPRESSION_NAME && target->name.symbol->kind != SYMBOL_GLOBAL) {
         if (replaces) {
             return target->type == TYPE_POINTER && internal_arm64_replace_pointer(program, target->name.symbol, value);
         }

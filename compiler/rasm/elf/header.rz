@@ -5,8 +5,9 @@ const long ELF64_BASE = 0x400000;
 const int ELF64_PAGE_ALIGNMENT = 4096;
 const int ELF64_MACHINE_X64 = 62;
 const int ELF64_MACHINE_ARM64 = 183;
+const int ELF64_ARM64_PAGE_ALIGNMENT = 65536;
 
-void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, int file_size, int memory_size) {
+void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, int file_size, int memory_size, int alignment) {
     encoder_write_le(image, at, 1, 4);
     encoder_write_le(image, at + 4, flags, 4);
     encoder_write_le(image, at + 8, (uint)offset, 8);
@@ -14,7 +15,7 @@ void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, i
     encoder_write_le(image, at + 24, (ulong)(ELF64_BASE + rva), 8);
     encoder_write_le(image, at + 32, (uint)file_size, 8);
     encoder_write_le(image, at + 40, (uint)memory_size, 8);
-    encoder_write_le(image, at + 48, ELF64_PAGE_ALIGNMENT, 8);
+    encoder_write_le(image, at + 48, (uint)alignment, 8);
 }
 
 int elf64_header(byte image[], int machine, int code_offset, int size, int entry, int data_offset, int data_rva, int data_size, int data_memory,
@@ -24,20 +25,21 @@ int elf64_header(byte image[], int machine, int code_offset, int size, int entry
         return -1;
     }
     int code_end = code_offset + size;
+    int alignment = machine == ELF64_MACHINE_ARM64 ? ELF64_ARM64_PAGE_ALIGNMENT : ELF64_PAGE_ALIGNMENT;
     int file_end = code_end;
     long virtual_end = code_end;
     if (readonly_size > 0) {
         if (readonly_offset < code_end || readonly_offset > image.length - readonly_size ||
-            readonly_rva / ELF64_PAGE_ALIGNMENT <= (code_end - 1) / ELF64_PAGE_ALIGNMENT ||
-            readonly_rva % ELF64_PAGE_ALIGNMENT != readonly_offset % ELF64_PAGE_ALIGNMENT) {
+            readonly_rva / alignment <= (code_end - 1) / alignment ||
+            readonly_rva % alignment != readonly_offset % alignment) {
             return -1;
         }
         file_end = readonly_offset + readonly_size;
         virtual_end = (long)readonly_rva + readonly_size;
     }
     if (data_size < 0 || data_memory < data_size || (data_memory > 0 && (data_offset < file_end || data_offset > image.length - data_size ||
-        data_rva / ELF64_PAGE_ALIGNMENT <= (virtual_end - 1) / ELF64_PAGE_ALIGNMENT ||
-        data_rva % ELF64_PAGE_ALIGNMENT != data_offset % ELF64_PAGE_ALIGNMENT))) {
+        data_rva / alignment <= (virtual_end - 1) / alignment ||
+        data_rva % alignment != data_offset % alignment))) {
         return -1;
     }
     for (int offset = 0; offset < code_offset; offset++) {
@@ -59,14 +61,14 @@ int elf64_header(byte image[], int machine, int code_offset, int size, int entry
     encoder_write_le(image, 88, ELF64_BASE, 8);
     encoder_write_le(image, 96, (ulong)code_end, 8);
     encoder_write_le(image, 104, (ulong)code_end, 8);
-    encoder_write_le(image, 112, (ulong)(machine == ELF64_MACHINE_ARM64 ? 65536 : ELF64_PAGE_ALIGNMENT), 8);
+    encoder_write_le(image, 112, (uint)alignment, 8);
     int stack = 120;
     if (readonly_size > 0) {
-        elf64_load_segment(image, stack, 4, readonly_offset, readonly_rva, readonly_size, readonly_size);
+        elf64_load_segment(image, stack, 4, readonly_offset, readonly_rva, readonly_size, readonly_size, alignment);
         stack += 56;
     }
     if (data_memory > 0) {
-        elf64_load_segment(image, stack, 6, data_offset, data_rva, data_size, data_memory);
+        elf64_load_segment(image, stack, 6, data_offset, data_rva, data_size, data_memory, alignment);
         stack += 56;
         file_end = data_offset + data_size;
     }

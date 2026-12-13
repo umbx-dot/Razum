@@ -33,7 +33,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
         text_append_bytes(&symbols, (const char *)&symbol, sizeof symbol);
         text_append_bytes(&names, function->name, strlen(function->name) + 1);
     }
-    if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes) {
+    if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes || lowered.globals.count != 0) {
         goto cleanup;
     }
     internal_arm64_traps(&lowered);
@@ -58,6 +58,8 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
 cleanup:
     free(lowered.instructions.data);
     free(lowered.data.data);
+    free(lowered.writable.data);
+    free(lowered.globals.items);
     free(names.data);
     free(symbols.data);
     return result;

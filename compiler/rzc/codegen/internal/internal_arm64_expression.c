@@ -17,11 +17,19 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
             internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)value->int_literal.value);
             return true;
         case EXPRESSION_NAME: {
+            const TypeInfo *info = type_info(value->type);
+            if (value->name.symbol->kind == SYMBOL_GLOBAL) {
+                if (!internal_arm64_global(program, value->name.symbol)) {
+                    return false;
+                }
+                internal_instruction_extra(program, ENCODER_ARM64_LOAD_MEMORY, ENCODER_RAX, ENCODER_RAX,
+                                           (uint32_t)info->size | (info->is_signed ? 16U : 0U));
+                return true;
+            }
             int offset = internal_local(program, value->name.symbol);
             if (offset < 0) {
                 return false;
             }
-            const TypeInfo *info = type_info(value->type);
             internal_arm64_stack(program, true, ENCODER_RAX, offset, (unsigned)info->size, info->is_signed);
             if (value->name.moves_owner) {
                 internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);

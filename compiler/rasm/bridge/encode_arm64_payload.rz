@@ -1,11 +1,14 @@
 import arm64.encode_instruction;
 import arm64.instruction_size;
+import arm64.writable_rva;
 
-int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int code_offset) {
-    if (image.length > 2147483647 || image.length < code_offset || data.length > image.length - code_offset) {
+int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int code_offset,
+                         byte globals[], int zero_length) {
+    if (image.length > 2147483647 || image.length < code_offset || data.length > image.length - code_offset ||
+        globals.length > image.length - code_offset - data.length || zero_length < 0) {
         return -1;
     }
-    int limit = (int)(image.length - data.length);
+    int limit = (int)(image.length - data.length - globals.length);
     for (int label = 0; label < labels.length; label++) {
         labels[label] = -1;
     }
@@ -23,10 +26,18 @@ int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte d
         at += size;
     }
     int data_at = at;
+    int data_end = data_at + (int)data.length;
+    bool writable = globals.length != 0 || zero_length != 0;
+    long globals_at = writable ? ((long)data_end + 15) & -(long)16 : data_end;
+    if (globals_at > image.length - globals.length) { return -1; }
+    long globals_rva = writable ? arm64_writable_rva((int)globals_at) : 0;
+    long zero_rva = (globals_rva + globals.length + 15) & -(long)16;
+    if (zero_rva > 2147483647 - zero_length) { return -1; }
     at = code_offset;
     for (int index = 0; index < instructions.length; index++) {
         EncoderInstruction instruction = instructions[index];
-        if (!arm64_encode_instruction(image, at, instruction, labels, data_at, (int)data.length)) {
+        if (!arm64_encode_instruction(image, at, instruction, labels, data_at, (int)data.length,
+                                      (int)globals_rva, (int)globals.length, (int)zero_rva, zero_length)) {
             return -1;
         }
         at += arm64_instruction_size(instruction);
@@ -37,5 +48,11 @@ int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte d
     for (int index = 0; index < data.length; index++) {
         image[data_at + index] = data[index];
     }
-    return data_at + (int)data.length;
+    for (int offset = data_end; offset < globals_at; offset++) {
+        image[offset] = 0;
+    }
+    for (int index = 0; index < globals.length; index++) {
+        image[globals_at + index] = globals[index];
+    }
+    return (int)(globals_at + globals.length);
 }

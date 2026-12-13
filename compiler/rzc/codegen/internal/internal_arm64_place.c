@@ -5,6 +5,9 @@ bool internal_arm64_place(InternalProgram *program, const Expression *value) {
     switch (value->kind) {
         case EXPRESSION_NAME: {
             const Symbol *symbol = value->name.symbol;
+            if (symbol->kind == SYMBOL_GLOBAL) {
+                return internal_arm64_global(program, symbol);
+            }
             int offset = internal_local(program, symbol);
             if (offset < 0) {
                 return false;

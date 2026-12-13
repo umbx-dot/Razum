@@ -22,7 +22,7 @@ typedef enum {
     ENCODER_ARM64_LOAD_STACK, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_INTEGER_BINARY, ENCODER_ARM64_NEGATE,
     ENCODER_ARM64_NOT, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_ARM64_DIVIDE_FAULT, ENCODER_ARM64_LOAD_MEMORY,
     ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_MEMORY, ENCODER_ARM64_BOUNDS_FAULT,
-    ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS
+    ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS
 } EncoderOperation;
 
 enum {
@@ -56,7 +56,14 @@ typedef struct {
 } InternalFunction;
 
 typedef struct {
+    const Symbol *symbol;
+    uint32_t offset;
+    bool zero_fill;
+} InternalGlobal;
+
+typedef struct {
     PointerList functions;
+    PointerList globals;
     int label_count;
     const Function *function;
     int frame;
@@ -67,6 +74,8 @@ typedef struct {
     TextBuffer instructions;
     size_t extra_code_padding;
     TextBuffer data;
+    TextBuffer writable;
+    size_t arm64_zero_fill;
     TextBuffer imports;
     TextBuffer import_libraries;
     TextBuffer import_symbols;
@@ -118,6 +127,8 @@ int internal_arm64_parameters(const Function *function);
 void internal_arm64_immediate(InternalProgram *program, int reg, uint64_t bits);
 void internal_arm64_stack(InternalProgram *program, bool load, int reg, int offset, unsigned size, bool sign);
 bool internal_arm64_place(InternalProgram *program, const Expression *value);
+bool internal_arm64_global(InternalProgram *program, const Symbol *symbol);
+bool internal_arm64_global_value(char *data, const Shape *shape, const Expression *value);
 bool internal_arm64_array(InternalProgram *program, const Expression *value);
 bool internal_arm64_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_arm64_slice(InternalProgram *program, const Expression *value);

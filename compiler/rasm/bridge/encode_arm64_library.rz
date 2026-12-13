@@ -11,7 +11,7 @@ export int rzc_encode_arm64_library(byte image[], EncoderInstruction instruction
     layout.code_rva = layout.code_offset;
     layout.page_alignment = 65536;
     if (data.length != 0) { return -1; }
-    int end = arm64_encode_payload(image, instructions, data, labels, layout.code_offset);
+    int end = arm64_encode_payload(image, instructions, data, labels, layout.code_offset, data, 0);
     if (end <= layout.code_offset) { return -1; }
     layout.code_end = end;
     long data_offset = ((long)end + 7) & -(long)8;

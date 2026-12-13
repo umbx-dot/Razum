@@ -17,6 +17,8 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
     if (!internal_lower_functions(&lowered, true)) {
         free(lowered.instructions.data);
         free(lowered.data.data);
+        free(lowered.writable.data);
+        free(lowered.globals.items);
         return (TextBuffer){0};
     }
     if (lowered.writes) {
@@ -36,6 +38,8 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
     TextBuffer image = internal_image(&lowered);
     free(lowered.instructions.data);
     free(lowered.data.data);
+    free(lowered.writable.data);
+    free(lowered.globals.items);
     if (image.data == NULL) {
         fatal_error("the internal encoder could not lay out the executable");
     }
