@@ -24,7 +24,8 @@ typedef enum {
     ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_BLOCKS, ENCODER_ARM64_BOUNDS_FAULT,
     ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS,
     ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE, ENCODER_ARM64_READ_INPUT_BYTE, ENCODER_ARM64_READ_INPUT_LINE,
-    ENCODER_ARM64_READ_INTEGER, ENCODER_ARM64_FLOAT_UNARY, ENCODER_ARM64_FLOAT_BINARY, ENCODER_ARM64_CODE_ADDRESS
+    ENCODER_ARM64_READ_INTEGER, ENCODER_ARM64_FLOAT_UNARY, ENCODER_ARM64_FLOAT_BINARY, ENCODER_ARM64_CODE_ADDRESS,
+    ENCODER_ARM64_SYSCALL
 } EncoderOperation;
 
 enum {
@@ -147,6 +148,7 @@ static inline bool internal_arm64_call(InternalProgram *program, const Expressio
 }
 bool internal_arm64_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
 bool internal_arm64_scalar(ValueType type);
+bool internal_arm64_linux_leaf(InternalProgram *program, const InternalFunction *entry);
 int internal_arm64_slot(const Function *function, const Symbol *symbol);
 int internal_arm64_storage(const Shape *shape, bool reference);
 int internal_arm64_parameters(PointerList parameters, bool shapes, int locations[], int *stack_size);

@@ -1,0 +1,4 @@
+struct LinuxClockStamp {
+    long seconds
+    long nanoseconds
+}

@@ -48,6 +48,10 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         encoder_write_le(image, at, 0xd65f03c0, 4);
         return true;
     }
+    if (op == EncoderOperation.ARM64_SYSCALL) {
+        encoder_write_le(image, at, 0xd4000001, 4);
+        return true;
+    }
     if (op == EncoderOperation.ARM64_PRINT_DECIMAL) {
         return label >= 0 && label < labels.length && labels[label] >= 0 && arm64_write_decimal(image, at, labels[label]);
     }

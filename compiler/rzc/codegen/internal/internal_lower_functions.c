@@ -8,6 +8,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         const Function *function = pending->function;
         bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
 #ifdef RAZUM_ARM64_ENCODER
+        if (arm64 && internal_arm64_linux_leaf(program, pending)) {
+            continue;
+        }
         if (arm64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1) {
             Arm64FloatUnary operation = internal_arm64_math_unary(function);
             if (operation != ARM64_FLOAT_UNRECOGNIZED) {
