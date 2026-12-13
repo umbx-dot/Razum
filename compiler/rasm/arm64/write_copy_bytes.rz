@@ -1,8 +1,14 @@
 import bytes.write_le;
 
 const int ARM64_COPY_BYTES_SIZE = 72;
+const int ARM64_COPY_PIXELS_SIZE = ARM64_COPY_BYTES_SIZE + 8;
 
-void arm64_write_copy_bytes(byte image[], int at) {
+void arm64_write_copy_bytes(byte image[], int at, bool pixels) {
+    if (pixels) {
+        encoder_write_le(image, at, 0x93407c42, 4);
+        encoder_write_le(image, at + 4, 0xd37ef442, 4);
+        at += 8;
+    }
     uint words[] = {0xeb01001f, 0x54000089, 0xcb010005, 0xeb0200bf, 0x540000e3, 0xf100405f,
                     0x540000ab, 0xa8c11023, 0xa8811003, 0xd1004042, 0x17fffffb, 0xf100005f,
                     0x540000ad, 0x38401423, 0x38001403, 0xf1000442, 0x54ffffa1, 0xd65f03c0};

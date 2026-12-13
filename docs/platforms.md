@@ -53,6 +53,8 @@ The `filesystem` library supports buffered reads and writes, checked file buffer
 
 Standalone programs use hardware AES and GHASH when Linux reports the necessary instructions. The software implementation supports CPUs without those capabilities.
 
+Offscreen GUI rendering and text editing are verified on the Pi. Interactive X11 and Wayland checks are pending for ARM64.
+
 Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split

@@ -16,6 +16,7 @@ import arm64.write_json_ascii_end;
 import arm64.write_aes_cpu_features;
 import arm64.write_aes_encrypt_hardware;
 import arm64.write_gcm_multiply_hardware;
+import arm64.write_fill_pixels;
 
 int arm64_instruction_size(EncoderInstruction instruction) {
     switch ((EncoderOperation)instruction.operation) {
@@ -32,6 +33,8 @@ int arm64_instruction_size(EncoderInstruction instruction) {
         case EncoderOperation.ARM64_CLEAR_BLOCKS: return 12;
         case EncoderOperation.ARM64_COPY_BLOCKS: return 16;
         case EncoderOperation.ARM64_COPY_BYTES: return ARM64_COPY_BYTES_SIZE;
+        case EncoderOperation.ARM64_COPY_PIXELS: return ARM64_COPY_PIXELS_SIZE;
+        case EncoderOperation.ARM64_FILL_PIXELS: return ARM64_FILL_PIXELS_SIZE;
         case EncoderOperation.ARM64_THREAD_PRIMITIVE: return arm64_thread_primitive_size((Arm64ThreadPrimitive)instruction.first);
         case EncoderOperation.ARM64_JSON_ASCII_END: return ARM64_JSON_ASCII_END_SIZE;
         case EncoderOperation.ARM64_AES_CPU_FEATURES: return ARM64_AES_CPU_FEATURES_SIZE;

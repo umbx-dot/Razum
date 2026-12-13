@@ -9,7 +9,7 @@ int gui_x11_authority(string display, byte hello[]) {
         }
         concat(path, "/.Xauthority");
     }
-    long fd = system_call(SYS_OPEN, (long)&path[0], O_RDONLY | O_CLOEXEC, 0, 0);
+    long fd = system_call(SYS_OPENAT, AT_FDCWD, (long)&path[0], O_RDONLY | O_CLOEXEC, 0);
     if (fd < 0) {
         return 12;
     }

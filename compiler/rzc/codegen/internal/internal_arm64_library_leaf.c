@@ -17,15 +17,21 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
         program->writes = true;
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/json/strings/json_ascii_end.rz") == 0) {
-        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
-        internal_instruction(program, ENCODER_ARM64_JSON_ASCII_END, 0, 0);
-        return true;
-    }
-    if (strcmp(function->source_path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0) {
-        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
-        internal_instruction(program, ENCODER_ARM64_COPY_BYTES, 0, 0);
-        return true;
+    static const struct {
+        const char *path;
+        EncoderOperation operation;
+    } leaves[] = {
+        {"<rzc>/libraries/json/strings/json_ascii_end.rz", ENCODER_ARM64_JSON_ASCII_END},
+        {"<rzc>/libraries/filesystem/file/file_copy_bytes.rz", ENCODER_ARM64_COPY_BYTES},
+        {"<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz", ENCODER_ARM64_FILL_PIXELS},
+        {"<rzc>/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz", ENCODER_ARM64_COPY_PIXELS},
+    };
+    for (size_t index = 0; index < sizeof leaves / sizeof leaves[0]; index++) {
+        if (strcmp(function->source_path, leaves[index].path) == 0) {
+            internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+            internal_instruction(program, leaves[index].operation, 0, 0);
+            return true;
+        }
     }
     if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);

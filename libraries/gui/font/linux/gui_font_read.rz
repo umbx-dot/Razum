@@ -1,7 +1,7 @@
 import linux;
 
 int gui_font_read(string path, byte **result) {
-    long file = system_call(SYS_OPEN, (long)path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0, 0);
+    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)path, O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0);
     if (file < 0) {
         return 0;
     }
