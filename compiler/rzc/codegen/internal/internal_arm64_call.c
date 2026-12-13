@@ -14,6 +14,16 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         returned->kind != TYPE_VOID && !internal_arm64_scalar(returned->kind) && !managed_array(returned)) {
         return false;
     }
+    if (callee == NULL && returned->kind == TYPE_DOUBLE && value->call.arguments.count == 1) {
+        Arm64FloatUnary operation = internal_arm64_math_unary(target);
+        if (operation != ARM64_FLOAT_UNRECOGNIZED) {
+            if (!internal_arm64_double(program, LIST_AT(value->call.arguments, Expression, 0))) {
+                return false;
+            }
+            internal_arm64_float_unary(program, operation, ENCODER_ARM64_FLOAT0, ENCODER_ARM64_FLOAT0);
+            return true;
+        }
+    }
     if (callee == NULL && result < 0 && value->call.arguments.count == 1 &&
         strcmp(target->source_path, "<rzc>/libraries/text/length.rz") == 0) {
         if (!internal_arm64_value(program, LIST_AT(value->call.arguments, Expression, 0), TYPE_STRING)) {

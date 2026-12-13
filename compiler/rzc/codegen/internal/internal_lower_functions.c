@@ -8,6 +8,15 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         const Function *function = pending->function;
         bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
 #ifdef RAZUM_ARM64_ENCODER
+        if (arm64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1) {
+            Arm64FloatUnary operation = internal_arm64_math_unary(function);
+            if (operation != ARM64_FLOAT_UNRECOGNIZED) {
+                internal_instruction(program, ENCODER_LABEL, pending->label, 0);
+                internal_arm64_float_unary(program, operation, ENCODER_ARM64_FLOAT0, ENCODER_ARM64_FLOAT0);
+                internal_instruction(program, ENCODER_RET, 0, 0);
+                continue;
+            }
+        }
         int locations[ENCODER_ARM64_ARGUMENT_SLOTS];
         if (arm64 && (!console || index != 0)) {
             signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type) ||

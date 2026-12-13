@@ -22,6 +22,8 @@ The ARM64 stdio module under `libraries/stdio/internal/arm64/` implements decima
 
 `compiler/rasm/arm64/code_address.rz` materializes local function addresses within the text section. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
 
+`compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
+
 ## Build a project
 
 `rz` reads `razum.toml` and the lockfile. It resolves packages, selects targets and profiles, and invokes `rzc` for inputs that changed. It writes outputs and their build records together after a successful compile.

@@ -56,7 +56,8 @@ enum {
 
 typedef enum {
     ARM64_FLOAT_MOVE, ARM64_FLOAT_FROM_BITS, ARM64_FLOAT_NARROW, ARM64_FLOAT_WIDEN,
-    ARM64_FLOAT_FROM_SIGNED, ARM64_FLOAT_FROM_UNSIGNED, ARM64_FLOAT_TO_SIGNED, ARM64_FLOAT_NEGATE, ARM64_FLOAT_TO_BITS
+    ARM64_FLOAT_FROM_SIGNED, ARM64_FLOAT_FROM_UNSIGNED, ARM64_FLOAT_TO_SIGNED, ARM64_FLOAT_NEGATE, ARM64_FLOAT_TO_BITS,
+    ARM64_FLOAT_SQRT, ARM64_FLOAT_FLOOR, ARM64_FLOAT_CEIL, ARM64_FLOAT_TRUNCATE, ARM64_FLOAT_UNRECOGNIZED
 } Arm64FloatUnary;
 
 typedef enum {
@@ -157,6 +158,7 @@ bool internal_arm64_float_assign(InternalProgram *program, const Expression *tar
 bool internal_arm64_float_integer(InternalProgram *program, const Expression *value, ValueType type);
 void internal_arm64_float_literal(InternalProgram *program, int reg, double value);
 void internal_arm64_float_unary(InternalProgram *program, Arm64FloatUnary operation, int target, int source);
+Arm64FloatUnary internal_arm64_math_unary(const Function *function);
 void internal_arm64_float_operation(InternalProgram *program, Arm64FloatBinary operation, int left, int right);
 void internal_arm64_immediate(InternalProgram *program, int reg, uint64_t bits);
 void internal_arm64_stack(InternalProgram *program, bool load, int reg, int offset, unsigned size, bool sign);
