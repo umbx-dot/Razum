@@ -1,61 +1,64 @@
-double arm64_parse_real(char line[]) {
-    int at = 0
-    while (line[at] == " ") { at++ }
-    bool negative = line[at] == "-"
-    if (negative) { at++ }
-    ulong mantissa = 0
-    int scale = 0
-    bool has_digit = false
-    bool has_radix = false
-    while (true) {
-        int digit = (int)line[at] - 48
-        if (digit < 0 || digit > 9) { break }
-        has_digit = true
-        if (mantissa > 1844674407370955160) { scale++ }
-        else { mantissa = mantissa * 10 + (ulong)digit }
-        at++
-    }
-    if (line[at] == ".") {
-        has_radix = true
-        at++
+double arm64_parse_real(string line) {
+    if ((ulong)line == 0) { return 0.0 }
+    unsafe {
+        long at = 0
+        while (line[at] == " ") { at++ }
+        bool negative = line[at] == "-"
+        if (negative) { at++ }
+        ulong mantissa = 0
+        int scale = 0
+        bool has_digit = false
+        bool has_radix = false
         while (true) {
             int digit = (int)line[at] - 48
             if (digit < 0 || digit > 9) { break }
             has_digit = true
-            if (mantissa <= 1844674407370955160) {
-                mantissa = mantissa * 10 + (ulong)digit
-                scale--
+            if (mantissa > 1844674407370955160) { scale++ }
+            else { mantissa = mantissa * 10 + (ulong)digit }
+            at++
+        }
+        if (line[at] == ".") {
+            has_radix = true
+            at++
+            while (true) {
+                int digit = (int)line[at] - 48
+                if (digit < 0 || digit > 9) { break }
+                has_digit = true
+                if (mantissa <= 1844674407370955160) {
+                    mantissa = mantissa * 10 + (ulong)digit
+                    scale--
+                }
+                at++
             }
-            at++
         }
-    }
-    if (!has_digit) { return 0.0 }
-    if (line[at] == "e" || line[at] == "E") {
-        has_radix = true
-        at++
-        bool exponent_negative = line[at] == "-"
-        if (exponent_negative || line[at] == "+") { at++ }
-        int digit = (int)line[at] - 48
-        if (digit < 0 || digit > 9) { return 0.0 }
-        int exponent = 0
-        while (digit >= 0 && digit <= 9) {
-            if (exponent < 100000) { exponent = exponent * 10 + digit }
+        if (!has_digit) { return 0.0 }
+        if (line[at] == "e" || line[at] == "E") {
+            has_radix = true
             at++
-            digit = (int)line[at] - 48
+            bool exponent_negative = line[at] == "-"
+            if (exponent_negative || line[at] == "+") { at++ }
+            int digit = (int)line[at] - 48
+            if (digit < 0 || digit > 9) { return 0.0 }
+            int exponent = 0
+            while (digit >= 0 && digit <= 9) {
+                if (exponent < 100000) { exponent = exponent * 10 + digit }
+                at++
+                digit = (int)line[at] - 48
+            }
+            scale += exponent_negative ? -exponent : exponent
         }
-        scale += exponent_negative ? -exponent : exponent
+        bool single = line[at] == "f" || line[at] == "F"
+        if (!has_radix && !single) {
+            ulong limit = negative ? (ulong)9223372036854775808 : (ulong)9223372036854775807
+            if (scale != 0 || mantissa > limit) { return 0.0 }
+            return (double)(negative ? -(long)mantissa : (long)mantissa)
+        }
+        if ((mantissa >> 63) != 0) {
+            mantissa /= 10
+            scale++
+        }
+        double magnitude = arm64_scaled_decimal(mantissa, scale)
+        double value = negative ? -magnitude : magnitude
+        return single ? (double)(float)value : value
     }
-    bool single = line[at] == "f" || line[at] == "F"
-    if (!has_radix && !single) {
-        ulong limit = negative ? (ulong)9223372036854775808 : (ulong)9223372036854775807
-        if (scale != 0 || mantissa > limit) { return 0.0 }
-        return (double)(negative ? -(long)mantissa : (long)mantissa)
-    }
-    if ((mantissa >> 63) != 0) {
-        mantissa /= 10
-        scale++
-    }
-    double magnitude = arm64_scaled_decimal(mantissa, scale)
-    double value = negative ? -magnitude : magnitude
-    return single ? (double)(float)value : value
 }

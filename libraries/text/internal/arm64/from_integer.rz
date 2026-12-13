@@ -1,0 +1,23 @@
+long arm64_text_from_integer(char target[], ulong magnitude, bool negative) {
+    if (target.length <= 0) { return 0 }
+    char digits[20]
+    int remaining = 0
+    do {
+        ulong quotient = magnitude / 10
+        digits[remaining] = (char)(magnitude - quotient * 10 + 48)
+        remaining++
+        magnitude = quotient
+    } while (magnitude != 0)
+    long at = 0
+    if (negative && target.length > 1) {
+        target[at] = "-"
+        at++
+    }
+    while (remaining > 0 && at < target.length - 1) {
+        remaining--
+        target[at] = digits[remaining]
+        at++
+    }
+    target[at] = "\0"
+    return at
+}

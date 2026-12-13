@@ -18,7 +18,7 @@ The checker resolves names, types, and lifetimes. After lowering and any request
 
 The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF writers. Its lowering uses the language's storage widths, passes slices as address and length pairs, and returns owned records into caller-provided storage. Scalar calls use separate integer and floating-point register banks and aligned stack slots. Bounds checks and the checker's ownership cleanup lists lower to native instructions. Rasm encodes AArch64 instructions and the Linux I/O and heap routines in `compiler/rasm/arm64/`. It writes executable globals into a writable ELF segment separate from code. The project driver keys build output and receipts by OS and CPU.
 
-The ARM64 stdio module under `libraries/stdio/internal/arm64/` implements decimal input, decimal output, and text formatting in Razum. The compiler checks it separately from user modules and lowers only the referenced routines.
+`libraries/stdio/internal/arm64/` implements decimal input, decimal output, and text formatting in Razum. `libraries/text/internal/arm64/` shares those decimal routines and supplies the ARM64 implementations of the text library's native functions. `compiler/rzc/driver/load_arm64_runtime.c` checks the modules separately from user sources. Lowering emits only the referenced routines.
 
 `compiler/rasm/arm64/code_address.rz` materializes local function addresses within the text section. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
 

@@ -110,7 +110,7 @@ typedef struct {
     int read_input_byte_label;
     int read_input_line_label;
     int read_integer_label;
-    const Program *arm64_stdio;
+    const Program *arm64_libraries;
     bool optimize;
     bool windows;
     TargetCPU cpu;

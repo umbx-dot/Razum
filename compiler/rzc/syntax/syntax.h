@@ -475,10 +475,13 @@ typedef struct {
     bool optimize;
     bool zen3;
     bool arm64_stdio;
+    bool arm64_text;
     Target target;
+    TargetCPU cpu;
 } Program;
 
 Expression *new_expression(ExpressionKind kind, int line, int column);
+const char *arm64_text_replacement(const Function *function);
 Statement *new_statement(StatementKind kind, int line, int column);
 Shape *new_shape(ValueType kind, int line, int column);
 int shape_size(const Shape *shape);

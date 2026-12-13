@@ -205,6 +205,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 expression->kind = EXPRESSION_FUNCTION;
                 expression->function_value = function;
                 function->address_taken = true;
+                if (checker->program->cpu == TARGET_CPU_ARM64 && !checker->program->arm64_text) {
+                    checker->program->arm64_text = arm64_text_replacement(function) != NULL;
+                }
                 expression->shape = function_shape(function, expression->line, expression->column);
                 expression->type = TYPE_FUNCTION;
                 break;

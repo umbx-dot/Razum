@@ -1,0 +1,8 @@
+long arm64_text_length(string text) {
+    if ((ulong)text == 0) { return 0 }
+    long size = 0
+    unsafe {
+        while (text[size] != "\0") { size++ }
+    }
+    return size
+}

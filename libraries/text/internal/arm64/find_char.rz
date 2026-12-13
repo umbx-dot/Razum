@@ -1,0 +1,13 @@
+long arm64_text_find_char(string text, char needle) {
+    if ((ulong)text == 0 || needle == "\0") { return -1 }
+    unsafe {
+        long index = 0
+        char value = text[index]
+        while (value != "\0") {
+            if (value == needle) { return index }
+            index++
+            value = text[index]
+        }
+    }
+    return -1
+}

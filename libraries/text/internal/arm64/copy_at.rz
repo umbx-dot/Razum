@@ -1,0 +1,17 @@
+long arm64_text_copy_at(char target[], string source, long at) {
+    if (target.length <= 0) { return 0 }
+    if ((ulong)source != 0) {
+        long offset = 0
+        unsafe {
+            while (at < target.length - 1) {
+                char value = source[offset]
+                if (value == "\0") { break }
+                target[at] = value
+                at++
+                offset++
+            }
+        }
+    }
+    target[at] = "\0"
+    return at
+}

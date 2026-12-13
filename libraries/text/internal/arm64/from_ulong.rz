@@ -1,0 +1,3 @@
+long arm64_text_from_ulong(char target[], ulong value) {
+    return arm64_text_from_integer(target, value, false)
+}

@@ -1,0 +1,17 @@
+long arm64_text_parse_int(string text) {
+    if ((ulong)text == 0) { return 0 }
+    unsafe {
+        long at = 0
+        while (text[at] == " " || text[at] == "\t") { at++ }
+        bool negative = text[at] == "-"
+        if (negative || text[at] == "+") { at++ }
+        ulong magnitude = 0
+        while (true) {
+            int digit = (int)text[at] - 48
+            if (digit < 0 || digit > 9) { break }
+            magnitude = magnitude * 10 + (ulong)digit
+            at++
+        }
+        return (long)(negative ? (ulong)0 - magnitude : magnitude)
+    }
+}

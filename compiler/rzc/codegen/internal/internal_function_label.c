@@ -1,9 +1,17 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
+#include "checking/checking.h"
 #include "common/arena.h"
 
 int internal_function_label(InternalProgram *program, const Function *function) {
+    if (program->arm64_libraries != NULL) {
+        const char *name = arm64_text_replacement(function);
+        const Function *replacement = name == NULL ? NULL : find_function(program->arm64_libraries, name);
+        if (replacement != NULL) {
+            function = replacement;
+        }
+    }
     for (int index = 0; index < program->functions.count; index++) {
         const InternalFunction *pending = LIST_AT(program->functions, InternalFunction, index);
         if (pending->function == function) {

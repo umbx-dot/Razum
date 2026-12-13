@@ -1,0 +1,3 @@
+long arm64_text_copy(char target[], string source) {
+    return arm64_text_copy_at(target, source, 0)
+}

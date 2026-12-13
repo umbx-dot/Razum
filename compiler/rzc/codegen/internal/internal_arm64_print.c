@@ -37,7 +37,7 @@ bool internal_arm64_print(InternalProgram *program, const Function *target, cons
     }
     if (strcmp(name, "double.rz") == 0 || strcmp(name, "float.rz") == 0) {
         bool single = name[0] == 'f';
-        const Function *writer = program->arm64_stdio == NULL ? NULL : find_function(program->arm64_stdio, "arm64_write_real");
+        const Function *writer = program->arm64_libraries == NULL ? NULL : find_function(program->arm64_libraries, "arm64_write_real");
         if (writer == NULL || !internal_arm64_value(program, value, single ? TYPE_FLOAT : TYPE_DOUBLE)) {
             return false;
         }
@@ -52,7 +52,7 @@ bool internal_arm64_print(InternalProgram *program, const Function *target, cons
         return true;
     }
     if (strcmp(name, "formatted_text.rz") == 0 && !newline) {
-        const Function *writer = program->arm64_stdio == NULL ? NULL : find_function(program->arm64_stdio, "arm64_write_formatted_text");
+        const Function *writer = program->arm64_libraries == NULL ? NULL : find_function(program->arm64_libraries, "arm64_write_formatted_text");
         if (writer == NULL || !internal_arm64_value(program, value, TYPE_STRING)) {
             return false;
         }

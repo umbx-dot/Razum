@@ -233,6 +233,9 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     call->call.target = function;
     call->shape = function->return_shape;
+    if (checker->program->cpu == TARGET_CPU_ARM64 && !checker->program->arm64_text) {
+        checker->program->arm64_text = arm64_text_replacement(function) != NULL && strcmp(function->name, "length") != 0;
+    }
     if (function->is_library && function->return_type == TYPE_VOID && function->parameters.count == 1) {
         const char *path = function->source_path;
         ValueType parameter = LIST_AT(function->parameters, Parameter, 0)->type;
