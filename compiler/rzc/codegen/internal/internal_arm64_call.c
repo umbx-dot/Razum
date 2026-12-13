@@ -106,6 +106,11 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
     }
     if (callee != NULL) {
         internal_instruction(program, ENCODER_CALL_REG, ENCODER_ARM64_CALLEE, 0);
+        if (returned->kind == TYPE_BOOL) {
+            internal_instruction_extra(program, ENCODER_ARM64_EXTEND, ENCODER_RAX, 1, 0);
+        } else if (is_integer(returned->kind)) {
+            internal_arm64_narrow(program, returned->kind);
+        }
     } else if (strcmp(target->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0) {
         if (program->find_byte_label == 0) {
             program->find_byte_label = internal_label(program);

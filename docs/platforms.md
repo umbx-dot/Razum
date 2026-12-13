@@ -55,9 +55,9 @@ Standalone programs use hardware AES and GHASH when Linux reports the necessary 
 
 Offscreen GUI rendering and text editing are verified on the Pi. Interactive X11 and Wayland checks are pending for ARM64.
 
-The HTTP server supports plain HTTP and TLS 1.2 and 1.3 on ARM64. The bundled HTTPS client helper is still being ported.
+The HTTP server supports plain HTTP and TLS 1.2 and 1.3 on ARM64. The bundled HTTPS client helper is still being ported. All 90 Linux program fixtures, including [ARM64 assembly](assembly.md#linux-arm64), pass on the Pi in plain and optimized builds.
 
-Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
+Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library data, native external calls, and a native ARM64 toolchain are still being ported. [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split
 

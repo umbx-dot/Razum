@@ -1,6 +1,8 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
+#include "analysis/analysis.h"
+
 bool internal_lower_functions(InternalProgram *program, bool console) {
     bool arm64 = program->cpu == TARGET_CPU_ARM64;
     for (int index = 0; index < program->functions.count; index++) {
@@ -80,7 +82,12 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (flow == INTERNAL_RETURNS) {
             continue;
         }
-        if (flow == INTERNAL_CONTINUES && function->return_type == TYPE_VOID) {
+        if (flow == INTERNAL_CONTINUES && (function->return_type == TYPE_VOID || (arm64 && ends_with_asm(function->body)))) {
+#ifdef RAZUM_ARM64_ENCODER
+            if (arm64 && (is_integer(function->return_type) || function->return_type == TYPE_BOOL)) {
+                internal_arm64_narrow(program, function->return_type);
+            }
+#endif
             internal_return(program, -1);
             continue;
         }

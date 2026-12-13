@@ -6,7 +6,7 @@
 #include "checking/checking.h"
 #include "common/diagnostics.h"
 
-TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime) {
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units) {
     if (program->is_window_program) {
         return (TextBuffer){0};
     }
@@ -22,6 +22,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         free(lowered.writable.data);
         free(lowered.globals.items);
         free(lowered.strings.items);
+        free(lowered.arm64_asm_labels.items);
         free(lowered.arm64_pointer_fixups.data);
         return (TextBuffer){0};
     }
@@ -37,7 +38,12 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         internal_instruction(&lowered, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
     }
 #ifdef RAZUM_ARM64_ENCODER
+    if (cpu == TARGET_CPU_ARM64) {
+        internal_arm64_link_asm(&lowered, units);
+    }
     internal_arm64_runtime(&lowered);
+#else
+    (void)units;
 #endif
     TextBuffer image = internal_image(&lowered);
     free(lowered.instructions.data);
@@ -45,6 +51,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
     free(lowered.writable.data);
     free(lowered.globals.items);
     free(lowered.strings.items);
+    free(lowered.arm64_asm_labels.items);
     free(lowered.arm64_pointer_fixups.data);
     if (image.data == NULL) {
         fatal_error("the internal encoder could not lay out the executable");

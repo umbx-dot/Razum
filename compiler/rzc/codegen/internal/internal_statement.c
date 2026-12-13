@@ -66,7 +66,9 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             return program->cpu == TARGET_CPU_ARM64 ? internal_finish_statement(program, statement, internal_arm64_switch(program, statement)) :
                    INTERNAL_UNSUPPORTED;
         case STATEMENT_ASM:
-            return program->cpu == TARGET_CPU_ARM64 ? internal_arm64_asm(program, statement->asm_text) : INTERNAL_UNSUPPORTED;
+            return program->cpu == TARGET_CPU_ARM64 ?
+                   internal_arm64_asm(program, statement->asm_text, program->function->source_path, statement->line) :
+                   INTERNAL_UNSUPPORTED;
 #endif
         case STATEMENT_BREAK:
         case STATEMENT_CONTINUE: {

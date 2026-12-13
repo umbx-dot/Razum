@@ -22,6 +22,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rasm/arm64/code_address.rz` materializes local function addresses within the text section. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
 
+`compiler/rzc/codegen/internal/internal_arm64_asm.c` parses ARM64 inline instructions. Its operand, instruction, and branch helpers lower to the shared encoder stream. `internal_arm64_link_asm.c` adds assembly units when their labels are referenced. `load_program.c` selects `native-x64` and `native-arm64` consistently for embedded and disk modules.
+
 `compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
 
 The `exp2` and `fmod` directories under `libraries/math/real/` contain implementations selected by target CPU. ARM64's `exp2` reduces to a short polynomial interval. Its `fmod` uses integer arithmetic on the binary64 significands.

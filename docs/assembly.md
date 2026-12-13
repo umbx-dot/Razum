@@ -52,3 +52,20 @@ Use `%ifdef` to test for a definition, `%if` for an integer expression, and `%if
 Run `rzc file.rz --asm` to keep the listing with a normal build. Run `rzc file.rz -S` to emit the listing alone. Rasm reports an unsupported operand or directive before replacing an existing output.
 
 [Compiler output](codegen.md) · [Inline assembly and the language](language.md#asm-blocks)
+
+## Linux ARM64
+
+Use AArch64 instruction syntax for `--target linux-arm64`. Put CPU-specific modules and assembly in `native-arm64/` or `native-x64/` within the imported folder. Common source files can call the same function on both targets.
+
+```razum
+int answer() {
+    asm {
+        mov w0, #42
+        ret
+    }
+}
+```
+
+Inline `ret` returns through the enclosing Razum function's epilogue. Imported assembly functions manage their own frames. A local operand such as `[sp + .count]` uses the enclosing function's stack slot. Preserve the callee-saved registers required by AAPCS64.
+
+Supported forms include scalar `mov`, `ldr`, `str`, `add`, `sub`, `cmp`, `fmov`, FPCR and FPSR access, `b`, `b.<condition>`, `bl`, `blr`, `ret`, and `nop`. Use `.word` or `.inst` to emit a 32-bit instruction word. A dot label is local to its assembly block or imported file.

@@ -1,6 +1,6 @@
 # Rasm and compiler output
 
-`rzc` lowers Razum source to x86-64 code. Rasm assembles it and writes the executable, object, or shared library directly.
+`rzc` lowers Razum source to x86-64 or AArch64 code. Rasm assembles it and writes the executable, object, or shared library directly.
 
 ## Built-in x86-64 backend
 
@@ -21,6 +21,8 @@ rzc hello.rz -O -o hello
 ## User assembly
 
 Use `asm { ... }` for inline x86-64 code. Rasm supports common Intel-style instructions, labels, data and section directives, and macro preprocessing. [Assembly reference](assembly.md)
+
+Linux ARM64 supports [native inline and imported assembly](assembly.md#linux-arm64).
 
 ```sh
 rzc hello.rz --asm

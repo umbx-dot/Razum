@@ -133,8 +133,21 @@ static bool has_suffix(const char *text, const char *suffix) {
     return text_length >= suffix_length && strcmp(text + text_length - suffix_length, suffix) == 0;
 }
 
+static bool fits_cpu(const char *path, TargetCPU cpu) {
+    const char *other = cpu == TARGET_CPU_ARM64 ? "native-x64" : "native-arm64";
+    size_t other_length = strlen(other);
+    for (const char *segment = path; *segment != '\0';) {
+        size_t length = strcspn(segment, "/\\");
+        if (length == other_length && strncmp(segment, other, length) == 0) {
+            return false;
+        }
+        segment += length + (segment[length] != '\0');
+    }
+    return true;
+}
+
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
-    if (strstr(path, cpu == TARGET_CPU_ARM64 ? "/native-x64/" : "/native-arm64/") != NULL) {
+    if (!fits_cpu(path, cpu)) {
         return false;
     }
     const char *other = target == TARGET_WINDOWS ? "linux" : "windows";
@@ -203,6 +216,9 @@ static void load_disk_units(Loader *loader, const char *folder) {
     list_input_files(loader, folder, INPUT_ASSEMBLY_TREE, &paths);
     for (int index = 0; index < paths.count; index++) {
         const char *path = LIST_AT(paths, const char, index);
+        if (!fits_cpu(path + strlen(folder), loader->program->cpu)) {
+            continue;
+        }
         size_t length = 0;
         AsmUnit *unit = arena_alloc(sizeof *unit);
         unit->origin = path;
@@ -231,7 +247,10 @@ static bool load_disk(Loader *loader, const char *base, const char *relative) {
     PointerList paths = {0};
     list_input_files(loader, folder, INPUT_RAZUM_TREE, &paths);
     for (int index = 0; index < paths.count; index++) {
-        load_disk_file(loader, LIST_AT(paths, const char, index));
+        const char *path = LIST_AT(paths, const char, index);
+        if (fits_cpu(path + strlen(folder), loader->program->cpu)) {
+            load_disk_file(loader, path);
+        }
     }
     free(paths.items);
     load_disk_units(loader, folder);
