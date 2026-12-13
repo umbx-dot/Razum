@@ -8,7 +8,8 @@ export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[
     bool writable = globals.length > 0 || zero_length > 0;
     int code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0);
     int literal_at;
-    int end = arm64_encode_payload(image, instructions, data, labels, code_offset, globals, zero_length, &literal_at);
+    byte *writable_bytes = globals.length == 0 ? (byte *)0 : &globals[0];
+    int end = arm64_encode_payload(image, instructions, data, labels, code_offset, writable_bytes, globals.length, zero_length, &literal_at);
     if (end < 0) { return -1; }
     int writable_at = writable ? end - (int)globals.length : 0;
     for fixup in pointer_fixups {

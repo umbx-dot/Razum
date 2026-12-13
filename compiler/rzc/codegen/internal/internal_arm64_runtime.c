@@ -2,6 +2,13 @@
 
 #ifdef RAZUM_ARM64_ENCODER
 void internal_arm64_runtime(InternalProgram *program) {
+    if (program->writes) {
+        internal_stdout(program);
+    }
+    if (program->decimal_label != 0) {
+        internal_instruction(program, ENCODER_LABEL, program->decimal_label, 0);
+        internal_instruction(program, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
+    }
     if (program->divide_fault_label != 0) {
         internal_instruction(program, ENCODER_LABEL, program->divide_fault_label, 0);
         internal_instruction(program, ENCODER_ARM64_DIVIDE_FAULT, 0, 0);

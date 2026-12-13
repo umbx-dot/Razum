@@ -20,7 +20,7 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `libraries/stdio/internal/arm64/` implements decimal input, decimal output, and text formatting in Razum. `libraries/text/internal/arm64/` shares those decimal routines and supplies the ARM64 implementations of the text library's native functions. `compiler/rzc/driver/load_arm64_runtime.c` checks the modules separately from user sources. Lowering emits only the referenced routines.
 
-`compiler/rasm/arm64/code_address.rz` materializes local function addresses within the text section. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
+`compiler/rasm/arm64/code_address.rz` materializes local function and relocatable literal addresses within the text section. `compiler/rasm/object/elf.rz` marks the ARM64 code and literal ranges for ELF tools. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
 
 `compiler/rzc/codegen/internal/internal_arm64_asm.c` parses ARM64 inline instructions. Its operand, instruction, and branch helpers lower to the shared encoder stream. `internal_arm64_link_asm.c` adds assembly units when their labels are referenced. `load_program.c` selects `native-x64` and `native-arm64` consistently for embedded and disk modules.
 

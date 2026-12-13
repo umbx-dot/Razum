@@ -212,6 +212,10 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
             if (imm >= (uint)data_length) { return false; }
             arm64_data_address(image, at, data_at + (int)imm, rd);
             return true;
+        case EncoderOperation.ARM64_LITERAL_ADDRESS:
+            if (imm >= (uint)data_length) { return false; }
+            arm64_code_address(image, at, data_at + (int)imm, rd);
+            return true;
         case EncoderOperation.ARM64_GLOBAL_ADDRESS:
             bool zero = instruction.extra != 0;
             if (imm >= (uint)(zero ? zero_length : globals_length)) { return false; }

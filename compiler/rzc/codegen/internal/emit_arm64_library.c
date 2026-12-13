@@ -17,7 +17,8 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         }
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
-                               .cpu = TARGET_CPU_ARM64, .arm64_libraries = runtime};
+                               .cpu = TARGET_CPU_ARM64, .arm64_libraries = runtime,
+                               .arm64_relocatable = shared_name == NULL};
     TextBuffer names = {0};
     TextBuffer symbols = {0};
     TextBuffer result = {0};
@@ -34,7 +35,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         text_append_bytes(&symbols, (const char *)&symbol, sizeof symbol);
         text_append_bytes(&names, function->name, strlen(function->name) + 1);
     }
-    if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes || lowered.globals.count != 0) {
+    if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.globals.count != 0) {
         goto cleanup;
     }
     internal_arm64_link_asm(&lowered, units);
@@ -42,7 +43,8 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
     size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;
-    uint64_t capacity = 4096 + 16 * (uint64_t)instructions + 40 * (uint64_t)exports + names.length + soname;
+    uint64_t capacity = 4096 + 16 * (uint64_t)instructions + 40 * (uint64_t)exports + lowered.data.length +
+                        names.length + soname;
     if (capacity > INT_MAX) {
         goto cleanup;
     }

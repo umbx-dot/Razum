@@ -13,7 +13,9 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
     int bss_count = has_bss ? 1 : 0;
     int mapping_symbol = 3 + bss_count + (has_readonly ? 1 : 0);
     bool arm64 = machine == ELF64_MACHINE_ARM64;
-    int first_named_symbol = mapping_symbol + (arm64 ? 1 : 0);
+    bool arm64_literals = arm64 && layout.text_end < layout.code_end;
+    int mapping_names = (arm64 ? 3 : 0) + (arm64_literals ? 3 : 0);
+    int first_named_symbol = mapping_symbol + mapping_names / 3;
     int first_global = first_named_symbol + layout.named_count;
     int code_reloc = (end + 7) & -8;
     int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
@@ -41,7 +43,7 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
         return -1;
     }
     long strings_offset = (long)symbol_table + (long)24 * (symbols.length + first_global);
-    long string_size = 1 + names.length + (arm64 ? 3 : 0);
+    long string_size = 1 + names.length + mapping_names;
     long section_names = strings_offset + string_size;
     string section_strings = "\0.text\0.data\0.rela.text\0.rela.data\0.symtab\0.strtab\0.shstrtab\0.note.GNU-stack";
     const int base_name_size = 77;
@@ -93,6 +95,11 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
         int mapping_name = (int)names.length + 1;
         encoder_write_le(image, strings + mapping_name, 0x7824, 3);
         elf64_object_symbol(image, symbol_table + mapping_symbol * 24, mapping_name, 0, 0, 1, 0, 0);
+        if (arm64_literals) {
+            encoder_write_le(image, strings + mapping_name + 3, 0x6424, 3);
+            elf64_object_symbol(image, symbol_table + (mapping_symbol + 1) * 24, mapping_name + 3, 0, 0, 1,
+                                layout.text_end - layout.code_offset, 0);
+        }
     }
     for (int index = 0; index < symbols.length; index++) {
         EncoderObjectSymbol symbol = symbols[index];

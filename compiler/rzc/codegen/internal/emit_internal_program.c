@@ -26,22 +26,18 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         free(lowered.arm64_pointer_fixups.data);
         return (TextBuffer){0};
     }
-    if (lowered.writes) {
+    if (cpu != TARGET_CPU_ARM64 && lowered.writes) {
         if (lowered.windows) {
             internal_stdout_windows(&lowered);
         } else {
             internal_stdout(&lowered);
         }
     }
-    if (lowered.decimal_label != 0) {
-        internal_instruction(&lowered, ENCODER_LABEL, lowered.decimal_label, 0);
-        internal_instruction(&lowered, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
-    }
 #ifdef RAZUM_ARM64_ENCODER
     if (cpu == TARGET_CPU_ARM64) {
+        internal_arm64_runtime(&lowered);
         internal_arm64_link_asm(&lowered, units);
     }
-    internal_arm64_runtime(&lowered);
 #else
     (void)units;
 #endif

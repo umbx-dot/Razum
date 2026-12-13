@@ -6,6 +6,9 @@ void internal_instruction(InternalProgram *program, EncoderOperation operation, 
 }
 
 void internal_instruction_extra(InternalProgram *program, EncoderOperation operation, int first, uint32_t second, uint32_t extra) {
+    if (program->arm64_relocatable && operation == ENCODER_DATA_ADDRESS) {
+        operation = ENCODER_ARM64_LITERAL_ADDRESS;
+    }
     EncoderInstruction instruction = {.operation = operation, .first = first, .second = second, .extra = extra};
     text_append_bytes(&program->instructions, (const char *)&instruction, sizeof instruction);
 }
