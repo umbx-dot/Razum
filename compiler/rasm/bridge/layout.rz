@@ -31,4 +31,6 @@ struct EncoderLayout {
     int *label_sections;
     int named_count;
     int text_end;
+    ulong *arm64_pointer_fixups;
+    int arm64_pointer_count;
 }

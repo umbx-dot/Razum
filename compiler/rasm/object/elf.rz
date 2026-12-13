@@ -1,3 +1,6 @@
+import arm64.elf_pointer_relocations;
+import arm64.elf_symbol_value;
+import arm64.elf_text_relocations;
 import bytes.write_le;
 import elf.header;
 import object.elf_section;
@@ -19,8 +22,9 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
     int first_global = first_named_symbol + layout.named_count;
     int code_reloc = (end + 7) & -8;
     int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
-    int code_reloc_end = elf64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_global,
-                                                 false, 0, 0, text_end);
+    int code_reloc_end = arm64 ? arm64_elf_text_relocations(image, code_reloc, instructions, layout) :
+                         elf64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_global,
+                                                  false, 0, 0, text_end);
     if (code_reloc_end < 0) {
         return -1;
     }
@@ -37,8 +41,9 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
         layout.named_sections[index].reloc_size = stop - data_reloc;
         data_reloc = stop;
     }
-    int symbol_table = elf64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_global,
-                                               true, 0, 0, (int)instructions.length);
+    int symbol_table = arm64 ? arm64_elf_pointer_relocations(image, data_reloc, end, labels, layout, false) :
+                        elf64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_global,
+                                                 true, 0, 0, (int)instructions.length);
     if (symbol_table < 0) {
         return -1;
     }
@@ -104,7 +109,8 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
     for (int index = 0; index < symbols.length; index++) {
         EncoderObjectSymbol symbol = symbols[index];
         bool undefined = symbol.section == 0;
-        int value = undefined ? 0 : object_symbol_value(symbol, labels, layout, end);
+        int value = undefined ? 0 : arm64 ? arm64_elf_symbol_value(symbol, labels, layout, end) :
+                    object_symbol_value(symbol, labels, layout, end);
         if (value < 0 || symbol.name < 0 || symbol.name >= names.length ||
             (undefined && (symbol.label != -1 || symbol.size != 0))) {
             return -1;

@@ -4,32 +4,21 @@ import object.elf;
 import shared.elf;
 
 export int rzc_encode_arm64_library(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
-                                  EncoderObjectSymbol symbols[], byte names[], byte soname[]) {
+                                  EncoderObjectSymbol symbols[], byte names[], byte soname[], byte globals[],
+                                  int zero_length, ulong pointer_fixups[]) {
     bool shared = soname.length != 0;
     EncoderLayout layout;
-    layout.code_offset = shared ? ELF64_SHARED_CODE : 64;
+    layout.code_offset = shared ? ELF64_SHARED_CODE + (zero_length != 0 ? 56 : 0) : 64;
     layout.code_rva = layout.code_offset;
-    layout.page_alignment = 65536;
-    int literal_at;
-    int end = arm64_encode_payload(image, instructions, data, labels, layout.code_offset, (byte *)0, 0, 0, &literal_at);
-    if (end <= layout.code_offset) { return -1; }
-    layout.code_end = end;
-    layout.text_end = literal_at;
-    long data_offset = ((long)end + 7) & -(long)8;
-    long data_rva = data_offset;
+    layout.page_alignment = ELF64_ARM64_PAGE_ALIGNMENT;
+    layout.relocatable = !shared;
+    layout.page_aligned_bss = shared;
+    layout.arm64_pointer_count = (int)pointer_fixups.length;
+    layout.arm64_pointer_fixups = pointer_fixups.length == 0 ? (ulong *)0 : &pointer_fixups[0];
+    int end = arm64_encode_payload(image, instructions, data, labels, globals, zero_length, &layout);
+    if (end < layout.code_offset) { return -1; }
     if (shared) {
-        int alignment = layout.page_alignment;
-        long next_page = ((long)end + alignment - 1) & -(long)alignment;
-        data_rva = next_page + (data_offset & (alignment - 1));
+        return elf64_shared(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, soname, &layout);
     }
-    if (data_offset > image.length || data_rva > 2147483647) { return -1; }
-    layout.data_offset = (int)data_offset;
-    layout.data_rva = (int)data_rva;
-    for (int i = end; i < layout.data_offset; i++) {
-        image[i] = 0;
-    }
-    if (shared) {
-        return elf64_shared(image, ELF64_MACHINE_ARM64, layout.data_offset, instructions, labels, symbols, names, soname, &layout);
-    }
-    return elf64_object(image, ELF64_MACHINE_ARM64, layout.data_offset, instructions, labels, symbols, names, names, &layout);
+    return elf64_object(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, names, &layout);
 }

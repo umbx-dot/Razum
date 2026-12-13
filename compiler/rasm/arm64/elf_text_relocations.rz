@@ -1,0 +1,23 @@
+import bridge.instruction;
+import bridge.layout;
+import bytes.write_le;
+
+int arm64_elf_text_relocations(byte image[], int at, EncoderInstruction instructions[], EncoderLayout *layout) {
+    for instruction in instructions {
+        if (instruction.operation != (int)EncoderOperation.ARM64_GLOBAL_ADDRESS) {
+            continue;
+        }
+        int site = instruction.fixup - 1;
+        if (at > image.length - 48 || site < layout.code_offset || site > layout.text_end - 8) { return -1; }
+        uint offset = (uint)(site - layout.code_offset);
+        ulong symbol = (ulong)(instruction.extra == 0 ? 2 : 3) << 32;
+        encoder_write_le(image, at, offset, 8);
+        encoder_write_le(image, at + 8, symbol | 275, 8);
+        encoder_write_le(image, at + 16, instruction.second, 8);
+        encoder_write_le(image, at + 24, offset + 4, 8);
+        encoder_write_le(image, at + 32, symbol | 277, 8);
+        encoder_write_le(image, at + 40, instruction.second, 8);
+        at += 48;
+    }
+    return at;
+}

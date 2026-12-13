@@ -2,6 +2,15 @@
 
 #ifdef RAZUM_INTERNAL_ENCODER
 #include "analysis/analysis.h"
+#include "common/diagnostics.h"
+
+static bool lower_failure(bool arm64, const Function *function, const char *reason) {
+    if (arm64) {
+        diagnostic_source_path = function->source_path;
+        compile_error(function->line, function->column, "cannot lower %s for Linux ARM64: %s", function->name, reason);
+    }
+    return false;
+}
 
 bool internal_lower_functions(InternalProgram *program, bool console) {
     bool arm64 = program->cpu == TARGET_CPU_ARM64;
@@ -39,7 +48,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)console;
 #endif
         if (!signature || function->body == NULL || function->locals.count > 128) {
-            return false;
+            return lower_failure(arm64, function, "unsupported signature or local layout");
         }
         program->function = function;
         program->frame = (function->locals.count * 4 + 15) & ~15;
@@ -47,7 +56,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (arm64) {
             program->frame = internal_arm64_slot(function, NULL);
             if (program->frame < 0) {
-                return false;
+                return lower_failure(arm64, function, "unsupported stack frame");
             }
             if (owned_record(function->return_shape)) {
                 program->frame += 16;
@@ -91,7 +100,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             internal_return(program, -1);
             continue;
         }
-        return false;
+        return lower_failure(arm64, function, "unsupported function body");
     }
     return true;
 }

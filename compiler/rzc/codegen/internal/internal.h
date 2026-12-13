@@ -173,6 +173,7 @@ void internal_arm64_immediate(InternalProgram *program, int reg, uint64_t bits);
 void internal_arm64_stack(InternalProgram *program, bool load, int reg, int offset, unsigned size, bool sign);
 bool internal_arm64_place(InternalProgram *program, const Expression *value);
 bool internal_arm64_global(InternalProgram *program, const Symbol *symbol);
+const InternalGlobal *internal_arm64_global_slot(InternalProgram *program, const Symbol *symbol);
 bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value);
 int internal_arm64_string(InternalProgram *program, const char *text, size_t length);
 bool internal_arm64_array(InternalProgram *program, const Expression *value);

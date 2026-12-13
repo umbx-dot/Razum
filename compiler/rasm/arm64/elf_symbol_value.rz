@@ -1,0 +1,12 @@
+import object.symbol;
+
+int arm64_elf_symbol_value(EncoderObjectSymbol symbol, int labels[], EncoderLayout *layout, int end) {
+    if (symbol.section == 1) {
+        return object_symbol_value(symbol, labels, layout, end);
+    }
+    int size = symbol.section == 2 ? end - layout.data_offset : symbol.section == 9 ? layout.bss_size : 0;
+    if (symbol.label < 0 || symbol.size <= 0 || symbol.size > size || symbol.label > size - symbol.size) {
+        return -1;
+    }
+    return symbol.label;
+}
