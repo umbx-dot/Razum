@@ -19,6 +19,7 @@ const long SYS_FUTEX = 202;
 const long SYS_SCHED_GETAFFINITY = 204;
 const long SYS_CLOCK_GETTIME = 228;
 const long SYS_POLL = 7;
+const long SYS_PPOLL = 271;
 const long SYS_IOCTL = 16;
 const long SYS_RT_SIGACTION = 13;
 const long SYS_DUP2 = 33;

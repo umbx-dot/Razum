@@ -11,7 +11,7 @@ int gui_wl_poll(int delay) {
     long remaining = gui_desktop.wl_paste_until - time_monotonic_ns();
     int limit = remaining <= 0 ? 0 : (int)((remaining + 999999) / 1000000);
     int timeout = delay < 0 || limit < delay ? limit : delay;
-    long status = system_call(SYS_POLL, (long)&poll[0], 2, timeout, 0);
+    long status = linux_poll((long)&poll[0], 2, timeout);
     if (status < 0 && status != EINTR) {
         gui.quit = true;
         return -1;

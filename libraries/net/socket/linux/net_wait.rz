@@ -8,5 +8,5 @@ int net_wait(long socket, int events, int timeout_ms) {
     NetPollState descriptor;
     descriptor.socket = (int)socket;
     descriptor.requested = (short)(((events & NET_READ) != 0 ? 1 : 0) | ((events & NET_WRITE) != 0 ? 4 : 0));
-    return (int)system_call(SYS_POLL, (long)&descriptor, 1, timeout_ms, 0);
+    return (int)linux_poll((long)&descriptor, 1, timeout_ms);
 }

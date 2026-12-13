@@ -11,7 +11,7 @@ int http_backend_transfer(long socket, long buffer, long size, bool writing, lon
         long remaining = deadline - process_clock();
         if (remaining <= 0) { return HTTP_CLIENT_TIMEOUT; }
         int poll_fd[2] = {(int)socket, (int)(writing ? POLLOUT : POLLIN)};
-        long ready = system_call(SYS_POLL, (long)&poll_fd[0], 1, remaining, 0);
+        long ready = linux_poll((long)&poll_fd[0], 1, remaining);
         if (ready == 0) { return HTTP_CLIENT_TIMEOUT; }
         if (ready < 0 && ready != EINTR) { return HTTP_CLIENT_TRANSFER; }
     }

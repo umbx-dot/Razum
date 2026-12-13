@@ -28,6 +28,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `libraries/linux/abi/` contains the target-specific Linux syscall tables and file metadata layouts. `compiler/rzc/driver/load_program.c` selects the matching embedded modules before type checking. Filesystem routines share the file APIs across both Linux CPUs and use `compiler/rasm/arm64/write_copy_bytes.rz` for ARM64 buffer copies.
 
+`libraries/linux/poll.rz` supplies deadline-aware descriptor waits to the Linux networking, process, and GUI libraries.
+
 ## Build a project
 
 `rz` reads `razum.toml` and the lockfile. It resolves packages, selects targets and profiles, and invokes `rzc` for inputs that changed. It writes outputs and their build records together after a successful compile.

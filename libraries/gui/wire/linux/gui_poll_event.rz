@@ -3,7 +3,7 @@ import linux;
 
 int gui_poll_event(int timeout) {
     int poll[2] = {(int)gui_desktop.socket, 1};
-    long status = system_call(SYS_POLL, (long)&poll[0], 1, timeout, 0);
+    long status = linux_poll((long)&poll[0], 1, timeout);
     if (status == EINTR || status == 0) {
         return 0;
     }
