@@ -6,7 +6,7 @@ bool process_stream_open(ProcessStream stream, string command) {
     }
     int output[2];
     int report[2];
-    long input = system_call(SYS_OPEN, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0, 0);
+    long input = system_call(SYS_OPENAT, AT_FDCWD, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0);
     if (input < 0) {
         return false;
     }
@@ -20,7 +20,7 @@ bool process_stream_open(ProcessStream stream, string command) {
         system_call(SYS_CLOSE, output[1], 0, 0, 0);
         return false;
     }
-    long child = system_call(SYS_FORK, 0, 0, 0, 0);
+    long child = linux_fork();
     if (child == 0) {
         ProcessLimits limits;
         process_child(command, "", limits, (int)input, output[1], report[1], 0, -1);

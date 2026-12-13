@@ -1,5 +1,5 @@
+import linux.environment_entries
+
 long process_environment() {
-    asm {
-        mov rax, [rz@environment]
-    }
+    return (long)environment_entries()
 }

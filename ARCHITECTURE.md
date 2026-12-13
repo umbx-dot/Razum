@@ -30,6 +30,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `libraries/linux/poll.rz` supplies deadline-aware descriptor waits to the Linux networking, process, and GUI libraries.
 
+`libraries/linux/fork.rz` and `libraries/linux/dup_to.rz` provide child creation and descriptor redirection to the process and HTTPS client libraries.
+
 `compiler/rzc/codegen/internal/internal_arm64_thread_primitive.c` selects native thread operations. Rasm emits their ARM64 instructions from `compiler/rasm/arm64/write_thread_primitive.rz`. Thread lifecycle and channel logic share the Linux Razum sources.
 
 `compiler/rasm/arm64/write_json_ascii_end.rz` scans 16 bytes at a time when the input contains a full block. It scans the tail or first candidate block byte by byte.

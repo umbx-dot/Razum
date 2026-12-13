@@ -3,9 +3,9 @@ import text;
 
 void process_child(string command, string directory, ProcessLimits limits, int input, int output, int report, long tasks, long executable_fd) {
     system_call(SYS_SETPGID, 0, 0, 0, 0);
-    system_call(SYS_DUP2, (long)input, 0, 0, 0);
-    system_call(SYS_DUP2, (long)output, 1, 0, 0);
-    system_call(SYS_DUP2, (long)output, 2, 0, 0);
+    linux_dup_to(input, 0);
+    linux_dup_to(output, 1);
+    linux_dup_to(output, 2);
     int error = 0;
     if (length(directory) > 0) {
         error = (int)system_call(SYS_CHDIR, (long)directory, 0, 0, 0);

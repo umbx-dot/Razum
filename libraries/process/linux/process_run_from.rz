@@ -34,7 +34,7 @@ bool process_run_from(ProcessResult result, string command, string input, string
     }
     long tasks = limits.max_processes > 0 ? process_task_count() : 0;
     long started_at = process_clock();
-    long child = system_call(SYS_FORK, 0, 0, 0, 0);
+    long child = linux_fork();
     if (child == 0) {
         process_child(command, directory, limits, input_pipe[0], output_pipe[1], report_pipe[1], tasks, executable_fd);
     }

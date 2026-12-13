@@ -1,0 +1,13 @@
+import constants
+import system_call
+
+long linux_dup_to(long source, long target) {
+    if (SYS_DUP2 >= 0) {
+        return system_call(SYS_DUP2, source, target, 0, 0)
+    }
+    if (source == target) {
+        long flags = system_call(SYS_FCNTL, source, F_GETFD, 0, 0)
+        return flags < 0 ? flags : target
+    }
+    return system_call(SYS_DUP3, source, target, 0, 0)
+}
