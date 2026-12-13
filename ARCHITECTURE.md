@@ -24,6 +24,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
 
+The `exp2` and `fmod` directories under `libraries/math/real/` contain implementations selected by target CPU. ARM64's `exp2` reduces to a short polynomial interval. Its `fmod` uses integer arithmetic on the binary64 significands.
+
 `compiler/rzc/codegen/internal/internal_arm64_library_leaf.c` selects native routines for clocks, process environment access, file copies, and JSON string scanning. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
 
 `libraries/linux/abi/` contains the target-specific Linux syscall tables and file metadata layouts. `compiler/rzc/driver/load_program.c` selects the matching embedded modules before type checking. Filesystem routines share the file APIs across both Linux CPUs and use `compiler/rasm/arm64/write_copy_bytes.rz` for ARM64 buffer copies.

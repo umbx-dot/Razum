@@ -1,0 +1,48 @@
+import math.real.floor
+
+double exp2(double value) {
+    if (value != value) { return value + value }
+    if (value >= 1024.0) {
+        double largest_power = 8.98846567431158e307
+        return largest_power * 2.0
+    }
+    if (value <= -1075.0) { return 0.0 }
+
+    int scale = (int)floor(value + 0.5)
+    double offset = value - (double)scale
+    double polynomial = 6.778726354822545e-14
+    polynomial = 1.3691488853904128e-12 + offset * polynomial
+    polynomial = 2.5678435993488206e-11 + offset * polynomial
+    polynomial = 4.4455382718708116e-10 + offset * polynomial
+    polynomial = 7.054911620801123e-9 + offset * polynomial
+    polynomial = 1.01780860092397e-7 + offset * polynomial
+    polynomial = 1.321548679014431e-6 + offset * polynomial
+    polynomial = 1.5252733804059841e-5 + offset * polynomial
+    polynomial = 1.540353039338161e-4 + offset * polynomial
+    polynomial = 1.3333558146428443e-3 + offset * polynomial
+    polynomial = 9.618129107628477e-3 + offset * polynomial
+    polynomial = 5.550410866482158e-2 + offset * polynomial
+    polynomial = 2.4022650695910072e-1 + offset * polynomial
+    polynomial = 6.931471805599453e-1 + offset * polynomial
+    double result = 1.0 + offset * polynomial
+
+    if (scale == 1024) {
+        result *= 2.0
+        scale = 1023
+    }
+    if (scale < -1022) {
+        double shift
+        unsafe {
+            ulong *shift_bits = (ulong *)&shift;
+            *shift_bits = (ulong)(scale + 2045) << 52
+        }
+        result *= shift
+        scale = -1022
+    }
+    double power
+    unsafe {
+        ulong *power_bits = (ulong *)&power;
+        *power_bits = (ulong)(scale + 1023) << 52
+    }
+    return result * power
+}

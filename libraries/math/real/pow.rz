@@ -1,3 +1,6 @@
+import math.real.exp2;
+import math.real.fmod;
+
 double pow(double base, double exponent) {
     if (exponent == 0.0) {
         return 1.0;
