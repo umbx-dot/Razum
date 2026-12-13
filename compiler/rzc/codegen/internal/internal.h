@@ -207,5 +207,5 @@ InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *st
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *stdio);
-TextBuffer emit_arm64_library(const Program *program, const char *shared_name);
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *stdio);
 #endif

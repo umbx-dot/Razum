@@ -1,0 +1,7 @@
+import stdio.input.read_input
+
+double arm64_read_real() {
+    char line[256]
+    read_input(line)
+    return arm64_parse_real(line)
+}

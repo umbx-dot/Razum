@@ -7,7 +7,7 @@
 
 #include "common/arena.h"
 
-TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *stdio) {
     if (program->is_window_program) {
         return (TextBuffer){0};
     }
@@ -16,7 +16,8 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
             return (TextBuffer){0};
         }
     }
-    InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize, .cpu = TARGET_CPU_ARM64};
+    InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
+                               .cpu = TARGET_CPU_ARM64, .arm64_stdio = stdio};
     TextBuffer names = {0};
     TextBuffer symbols = {0};
     TextBuffer result = {0};

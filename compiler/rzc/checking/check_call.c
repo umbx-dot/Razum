@@ -244,6 +244,8 @@ ValueType check_call(Checker *checker, Expression *call) {
         } else if (parameter == TYPE_STRING) {
             checker->program->arm64_stdio |= strcmp(path, "<rzc>/libraries/stdio/output/write_formatted_text.rz") == 0;
         }
+    } else if (function->is_library && function->return_type == TYPE_DOUBLE && function->parameters.count == 0) {
+        checker->program->arm64_stdio |= strcmp(function->source_path, "<rzc>/libraries/stdio/input/read_double.rz") == 0;
     }
     if (checker->function != NULL) {
         checker->function->has_managed_values |= function->managed_signature;

@@ -1,0 +1,4 @@
+struct Arm64Extended {
+    ulong significand
+    int exponent
+}

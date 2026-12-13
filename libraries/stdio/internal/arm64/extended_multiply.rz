@@ -1,0 +1,22 @@
+void arm64_extended_multiply(Arm64Extended left, Arm64Extended right) {
+    ulong a = left.significand
+    ulong b = right.significand
+    ulong low = (ulong)(uint)a * (ulong)(uint)b
+    ulong first = (a >> 32) * (ulong)(uint)b + (low >> 32)
+    ulong second = (ulong)(uint)first + (ulong)(uint)a * (b >> 32)
+    ulong high = (a >> 32) * (b >> 32) + (first >> 32) + (second >> 32)
+    low = (second << 32) | (ulong)(uint)low
+    bool normalized = (high >> 63) != 0
+    ulong significand = normalized ? high : (high << 1) | (low >> 63)
+    ulong trailing = normalized ? low : low << 1
+    int exponent = left.exponent + right.exponent + (normalized ? 1 : 0)
+    if (trailing > 9223372036854775808 || (trailing == 9223372036854775808 && (significand & 1) != 0)) {
+        significand++
+        if (significand == 0) {
+            significand = 9223372036854775808
+            exponent++
+        }
+    }
+    left.significand = significand
+    left.exponent = exponent
+}

@@ -1,0 +1,30 @@
+double arm64_extended_double(Arm64Extended number) {
+    int exponent = number.exponent
+    if (exponent > 1023) {
+        double largest = 1.7976931348623157e308
+        return largest * 2.0
+    }
+    if (exponent < -1075) { return 0.0 }
+    int discarded = 11
+    if (exponent < -1022) {
+        discarded += -1022 - exponent
+        exponent = -1022
+    }
+    ulong halfway = (ulong)1 << (discarded - 1)
+    ulong lower = number.significand & ((halfway << 1) - 1)
+    ulong kept = discarded == 64 ? (ulong)0 : number.significand >> discarded
+    if (lower > halfway || (lower == halfway && (kept & 1) != 0)) { kept++ }
+
+    double value = (double)kept
+    int count = exponent - 52
+    while (count >= 32) {
+        value *= 4294967296.0
+        count -= 32
+    }
+    while (count <= -32) {
+        value /= 4294967296.0
+        count += 32
+    }
+    if (count < 0) { return value / (double)((ulong)1 << -count) }
+    return value * (double)((ulong)1 << count)
+}
