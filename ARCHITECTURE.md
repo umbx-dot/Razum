@@ -24,13 +24,15 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
 
-`compiler/rzc/codegen/internal/internal_arm64_linux_leaf.c` emits the ARM64 Linux clock syscall and reads the standalone process environment. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
+`compiler/rzc/codegen/internal/internal_arm64_library_leaf.c` selects native routines for clocks, process environment access, file copies, and JSON string scanning. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
 
 `libraries/linux/abi/` contains the target-specific Linux syscall tables and file metadata layouts. `compiler/rzc/driver/load_program.c` selects the matching embedded modules before type checking. Filesystem routines share the file APIs across both Linux CPUs and use `compiler/rasm/arm64/write_copy_bytes.rz` for ARM64 buffer copies.
 
 `libraries/linux/poll.rz` supplies deadline-aware descriptor waits to the Linux networking, process, and GUI libraries.
 
 `compiler/rzc/codegen/internal/internal_arm64_thread_primitive.c` selects native thread operations. Rasm emits their ARM64 instructions from `compiler/rasm/arm64/write_thread_primitive.rz`. Thread lifecycle and channel logic share the Linux Razum sources.
+
+`compiler/rasm/arm64/write_json_ascii_end.rz` scans 16 bytes at a time when the input contains a full block. It scans the tail or first candidate block byte by byte.
 
 ## Build a project
 

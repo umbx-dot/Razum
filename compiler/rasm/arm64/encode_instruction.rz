@@ -11,6 +11,7 @@ import arm64.stack_access;
 import arm64.write_decimal;
 import arm64.write_copy_bytes;
 import arm64.thread_primitive_size;
+import arm64.write_json_ascii_end;
 import arm64.write_divide_fault;
 import arm64.write_find_byte;
 import arm64.write_allocate_array;
@@ -104,6 +105,10 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         Arm64ThreadPrimitive primitive = (Arm64ThreadPrimitive)instruction.first;
         if (arm64_thread_primitive_size(primitive) == 0) { return false; }
         arm64_write_thread_primitive(image, at, primitive);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_JSON_ASCII_END) {
+        arm64_write_json_ascii_end(image, at);
         return true;
     }
     if (op == EncoderOperation.ARM64_TEXT_LENGTH) {

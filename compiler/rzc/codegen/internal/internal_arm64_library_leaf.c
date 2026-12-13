@@ -3,10 +3,15 @@
 #ifdef RAZUM_ARM64_ENCODER
 #include <string.h>
 
-bool internal_arm64_linux_leaf(InternalProgram *program, const InternalFunction *entry, bool console) {
+bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunction *entry, bool console) {
     const Function *function = entry->function;
     if (!function->is_library) {
         return false;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/json/strings/json_ascii_end.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_ARM64_JSON_ASCII_END, 0, 0);
+        return true;
     }
     if (strcmp(function->source_path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);

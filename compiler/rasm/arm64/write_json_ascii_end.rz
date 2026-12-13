@@ -1,0 +1,14 @@
+import arm64.write_words;
+
+const int ARM64_JSON_ASCII_END_SIZE = 148;
+
+void arm64_write_json_ascii_end(byte image[], int at) {
+    uint words[] = {0x6b01005f, 0x5400044a, 0x4b020023, 0x7100407f, 0x5400026b, 0x4f01e450,
+                    0x4f02e791, 0x4f01e412, 0x3ce24800, 0x6e308c01, 0x6e318c02, 0x6e203643,
+                    0x4e20a804, 0x4ea21c21, 0x4ea41c63, 0x4ea31c21, 0x6e30a821, 0x0e013c23,
+                    0x350000a3, 0x11004042, 0x4b020023, 0x7100407f, 0x54fffe4a, 0x6b01005f,
+                    0x5400016a, 0x38624803, 0x7100887f, 0x54000100, 0x7101707f, 0x540000c0,
+                    0x51008063, 0x7101807f, 0x54000062, 0x11000442, 0x17fffff5, 0x2a0203e0,
+                    0xd65f03c0};
+    arm64_write_words(image, at, words);
+}
