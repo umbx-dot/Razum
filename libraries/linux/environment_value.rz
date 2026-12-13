@@ -1,6 +1,9 @@
 import text;
 
 long environment_value(string name, char target[]) {
+    if (target.length <= 0) {
+        return -1;
+    }
     long *entries = environment_entries();
     long size = length(name);
     target[0] = "\0";

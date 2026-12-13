@@ -9,9 +9,12 @@ void internal_console_entry(InternalProgram *program, int main_label, int argume
         internal_instruction(program, ENCODER_CALL, argument_label, 0);
         internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
 #ifdef RAZUM_ARM64_ENCODER
-    } else if (program->cpu == TARGET_CPU_ARM64 && program->arguments) {
-        internal_arm64_stack(program, true, ENCODER_ARM64_FIRST_ARGUMENT + 1, 0, 8, false);
-        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_ARM64_FIRST_ARGUMENT, 8);
+    } else if (program->cpu == TARGET_CPU_ARM64) {
+        internal_instruction(program, ENCODER_ARM64_SAVE_ENTRY_STACK, 0, 0);
+        if (program->arguments) {
+            internal_arm64_stack(program, true, ENCODER_ARM64_FIRST_ARGUMENT + 1, 0, 8, false);
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_ARM64_FIRST_ARGUMENT, 8);
+        }
 #endif
     }
     internal_instruction(program, ENCODER_CALL, main_label, 0);

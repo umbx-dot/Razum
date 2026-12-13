@@ -24,7 +24,7 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
 
-`compiler/rzc/codegen/internal/internal_arm64_linux_leaf.c` emits the ARM64 Linux clock syscall. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
+`compiler/rzc/codegen/internal/internal_arm64_linux_leaf.c` emits the ARM64 Linux clock syscall and reads the standalone process environment. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
 
 ## Build a project
 

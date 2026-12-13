@@ -52,6 +52,16 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         encoder_write_le(image, at, 0xd4000001, 4);
         return true;
     }
+    if (op == EncoderOperation.ARM64_SAVE_ENTRY_STACK) {
+        encoder_write_le(image, at, 0x910003fc, 4);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_GET_ENVIRONMENT) {
+        encoder_write_le(image, at, 0xf9400380, 4);
+        encoder_write_le(image, at + 4, 0x8b000f80, 4);
+        encoder_write_le(image, at + 8, 0x91004000, 4);
+        return true;
+    }
     if (op == EncoderOperation.ARM64_PRINT_DECIMAL) {
         return label >= 0 && label < labels.length && labels[label] >= 0 && arm64_write_decimal(image, at, labels[label]);
     }

@@ -3,9 +3,18 @@
 #ifdef RAZUM_ARM64_ENCODER
 #include <string.h>
 
-bool internal_arm64_linux_leaf(InternalProgram *program, const InternalFunction *entry) {
+bool internal_arm64_linux_leaf(InternalProgram *program, const InternalFunction *entry, bool console) {
     const Function *function = entry->function;
-    if (!function->is_library || strcmp(function->source_path, "<rzc>/libraries/linux/read_clock.rz") != 0) {
+    if (!function->is_library) {
+        return false;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, console ? ENCODER_ARM64_GET_ENVIRONMENT : ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/linux/read_clock.rz") != 0) {
         return false;
     }
     const int clock_gettime = 113;
