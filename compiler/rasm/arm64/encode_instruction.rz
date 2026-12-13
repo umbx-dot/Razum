@@ -64,8 +64,8 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         arm64_write_release_array(image, at);
         return true;
     }
-    if (op == EncoderOperation.ARM64_CLEAR_MEMORY) {
-        encoder_write_le(image, at, 0x3800141f, 4);
+    if (op == EncoderOperation.ARM64_CLEAR_BLOCKS) {
+        encoder_write_le(image, at, 0xa8817c1f, 4);
         encoder_write_le(image, at + 4, 0xf1000442, 4);
         encoder_write_le(image, at + 8, 0x54ffffc1, 4);
         return true;

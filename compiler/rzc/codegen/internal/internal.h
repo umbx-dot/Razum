@@ -21,7 +21,7 @@ typedef enum {
     ENCODER_LINUX_EXIT, ENCODER_LINUX_WRITE_STDOUT, ENCODER_ARM64_SET_CONDITION, ENCODER_ARM64_EXTEND,
     ENCODER_ARM64_LOAD_STACK, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_INTEGER_BINARY, ENCODER_ARM64_NEGATE,
     ENCODER_ARM64_NOT, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_ARM64_DIVIDE_FAULT, ENCODER_ARM64_LOAD_MEMORY,
-    ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_MEMORY, ENCODER_ARM64_BOUNDS_FAULT,
+    ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_BLOCKS, ENCODER_ARM64_BOUNDS_FAULT,
     ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS,
     ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE, ENCODER_ARM64_READ_INPUT_BYTE, ENCODER_ARM64_READ_INPUT_LINE,
     ENCODER_ARM64_READ_INTEGER
@@ -151,6 +151,7 @@ bool internal_arm64_bind_array(InternalProgram *program, const Symbol *symbol, c
 bool internal_arm64_drops(InternalProgram *program, const OwnerDrop *drop);
 void internal_arm64_record_owners(InternalProgram *program, const StructType *structure, int offset, bool clear);
 void internal_arm64_copy(InternalProgram *program, int size);
+void internal_arm64_clear(InternalProgram *program, int offset, int size);
 bool internal_arm64_replace_pointer(InternalProgram *program, const Symbol *symbol, const Expression *value);
 void internal_arm64_release(InternalProgram *program, int offset);
 bool internal_arm64_managed(const Function *function);

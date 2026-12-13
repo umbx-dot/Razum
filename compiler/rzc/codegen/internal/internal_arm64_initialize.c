@@ -30,9 +30,7 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
             return false;
         }
         if (bytes > length) {
-            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)(offset + length));
-            internal_arm64_immediate(program, ENCODER_RDX, (uint64_t)(bytes - length));
-            internal_instruction(program, ENCODER_ARM64_CLEAR_MEMORY, 0, 0);
+            internal_arm64_clear(program, offset + length, bytes - length);
         }
         internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RCX, (uint32_t)literal);
         internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
@@ -58,10 +56,8 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
     }
     int count = value == NULL ? 0 : value->list.count;
     int elements = shape->kind == TYPE_ARRAY ? shape->count : shape->structure->fields.count;
-    if (bytes > 0 && count < elements) {
-        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
-        internal_arm64_immediate(program, ENCODER_RDX, (uint64_t)bytes);
-        internal_instruction(program, ENCODER_ARM64_CLEAR_MEMORY, 0, 0);
+    if (count < elements) {
+        internal_arm64_clear(program, offset, bytes);
     }
     for (int index = 0; index < count; index++) {
         const Shape *item;
