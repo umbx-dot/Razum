@@ -1,7 +1,7 @@
 import linux;
 
 const long THREAD_STACK_SIZE = 1048576;
-const long THREAD_GUARD_SIZE = 4096;
+const long THREAD_GUARD_SIZE = 65536;
 
 long thread_start(fn(long argument) work, long argument) {
     thread_reap();
@@ -15,9 +15,12 @@ long thread_start(fn(long argument) work, long argument) {
         free(control);
         return 0;
     }
-    system_call(SYS_MPROTECT, stack, THREAD_GUARD_SIZE, PROT_NONE, 0);
     control.stack = stack;
     control.stack_size = size;
+    if (system_call(SYS_MPROTECT, stack, THREAD_GUARD_SIZE, PROT_NONE, 0) != 0) {
+        thread_release(control);
+        return 0;
+    }
     control.work = work;
     control.argument = argument;
     if (thread_clone(stack + size, control, thread_run) <= 0) {

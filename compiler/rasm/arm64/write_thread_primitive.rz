@@ -1,0 +1,91 @@
+import arm64.write_words;
+
+enum Arm64ThreadPrimitive {
+    ATOMIC_LOAD,
+    ATOMIC_STORE,
+    ATOMIC_ADD,
+    ATOMIC_EXCHANGE,
+    ATOMIC_COMPARE_EXCHANGE,
+    FUTEX_LOAD,
+    FUTEX_EXCHANGE,
+    FUTEX_COMPARE_EXCHANGE,
+    FUTEX_BEGIN_WAIT,
+    FUTEX_END_WAIT,
+    FUTEX_ADVANCE_IF_WAITING,
+    THREAD_CLONE
+}
+
+void arm64_write_thread_primitive(byte image[], int at, Arm64ThreadPrimitive operation) {
+    switch (operation) {
+        case Arm64ThreadPrimitive.ATOMIC_LOAD: {
+            uint words[] = {0xc8dffc00, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.ATOMIC_STORE: {
+            uint words[] = {0xc89ffc01, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.ATOMIC_ADD: {
+            uint words[] = {0xc85ffc02, 0x8b010042, 0xc803fc02, 0x35ffffa3, 0xaa0203e0,
+                            0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.ATOMIC_EXCHANGE: {
+            uint words[] = {0xc85ffc02, 0xc803fc01, 0x35ffffc3, 0xaa0203e0, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.ATOMIC_COMPARE_EXCHANGE: {
+            uint words[] = {0xc85ffc03, 0xeb01007f, 0x540000a1, 0xc804fc02, 0x35ffff84,
+                            0x52800020, 0xd65f03c0, 0xd5033f5f, 0x52800000, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_LOAD: {
+            uint words[] = {0x88dffc00, 0x93407c00, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_EXCHANGE: {
+            uint words[] = {0x885ffc02, 0x8803fc01, 0x35ffffc3, 0x93407c40, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_COMPARE_EXCHANGE: {
+            uint words[] = {0x885ffc03, 0x6b01007f, 0x540000a1, 0x8804fc02, 0x35ffff84,
+                            0x93407c60, 0xd65f03c0, 0xd5033f5f, 0x93407c60, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_BEGIN_WAIT: {
+            uint words[] = {0xd2c00021, 0xc85ffc02, 0x8b010043, 0xc804fc03, 0x35ffffa4,
+                            0x93407c40, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_END_WAIT: {
+            uint words[] = {0xd2c00021, 0xc85ffc02, 0xcb010043, 0xc804fc03, 0x35ffffa4,
+                            0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.FUTEX_ADVANCE_IF_WAITING: {
+            uint words[] = {0xc85ffc01, 0xd360fc22, 0xb40000e2, 0x11000422, 0xb3407c41,
+                            0xc803fc01, 0x35ffff43, 0x52800020, 0xd65f03c0, 0xd5033f5f,
+                            0x52800000, 0xd65f03c0};
+            arm64_write_words(image, at, words);
+            break;
+        }
+        case Arm64ThreadPrimitive.THREAD_CLONE: {
+            uint words[] = {0xd1004000, 0xa9000402, 0xaa0103e4, 0xaa0103e2, 0xaa0003e1,
+                            0xd2800003, 0x5281e000, 0x72a006a0, 0x52801b88, 0xd4000001,
+                            0xb4000040, 0xd65f03c0, 0xa8c103e9, 0xd63f0120, 0x52800000,
+                            0x52800ba8, 0xd4000001, 0xd4200000};
+            arm64_write_words(image, at, words);
+            break;
+        }
+    }
+}

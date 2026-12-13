@@ -30,6 +30,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `libraries/linux/poll.rz` supplies deadline-aware descriptor waits to the Linux networking, process, and GUI libraries.
 
+`compiler/rzc/codegen/internal/internal_arm64_thread_primitive.c` selects native thread operations. Rasm emits their ARM64 instructions from `compiler/rasm/arm64/write_thread_primitive.rz`. Thread lifecycle and channel logic share the Linux Razum sources.
+
 ## Build a project
 
 `rz` reads `razum.toml` and the lockfile. It resolves packages, selects targets and profiles, and invokes `rzc` for inputs that changed. It writes outputs and their build records together after a successful compile.
