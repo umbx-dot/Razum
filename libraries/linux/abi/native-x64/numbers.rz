@@ -55,6 +55,7 @@ const long SYS_SETSOCKOPT = 54;
 const long SYS_GETSOCKOPT = 55;
 const long SYS_FSTAT = 5;
 const long SYS_EPOLL_WAIT = 232;
+const long SYS_EPOLL_PWAIT = 281;
 const long SYS_EPOLL_CTL = 233;
 const long SYS_ACCEPT4 = 288;
 const long SYS_EPOLL_CREATE1 = 291;

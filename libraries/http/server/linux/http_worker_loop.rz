@@ -6,14 +6,12 @@ import threads;
 void http_worker_loop(long argument) {
     HttpWorker *worker = (HttpWorker *)argument;
     HttpServer *server = worker.server;
-    byte events[1536];
+    LinuxEpollEvent events[128];
     while (!server.stopping) {
-        long count = system_call(SYS_EPOLL_WAIT, worker.events, (long)&events[0], 128, 250);
+        long count = linux_epoll_wait(worker.events, events, 250);
         for (long index = 0; index < count; index++) {
-            uint *flags_at = (uint *)&events[index * 12];
-            long *data_at = (long *)&events[index * 12 + 4];
-            uint flags = *flags_at;
-            long data = *data_at;
+            uint flags = events[index].flags;
+            long data = (long)(((ulong)events[index].data_high << 32) | (ulong)events[index].data_low);
             if (data < server.listeners.length) {
                 http_accept_all(worker, (int)data);
             } else {

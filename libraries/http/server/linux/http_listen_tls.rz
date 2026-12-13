@@ -3,7 +3,7 @@ import crypt.certificate;
 import linux;
 
 bool http_listen_tls(HttpServer *server, string host, int port, string certificate_file, string password) {
-    long file = system_call(SYS_OPEN, (long)certificate_file, O_RDONLY | O_CLOEXEC, 0, 0);
+    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)certificate_file, O_RDONLY | O_CLOEXEC, 0);
     if (file < 0) {
         http_last_error = (uint)(-file);
         return false;

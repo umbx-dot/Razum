@@ -8,7 +8,7 @@ void arm64_write_find_byte(byte image[], int at) {
                    0x6e30a821, 0x0e013c29, 0x350000a9, 0x91004084,
                    0xd1004042, 0xf100405f, 0x54ffff02, 0xb4000122,
                    0x38646809, 0x6b03013f, 0x54000080, 0x91000484,
-                   0xd1000442, 0x17fffffa, 0x2a0403e0, 0xd65f03c0,
+                   0xd1000442, 0x17fffffa, 0xaa0403e0, 0xd65f03c0,
                    0x92800000, 0xd65f03c0};
     for (int index = 0; index < code.length; index++) {
         encoder_write_le(image, at + index * 4, code[index], 4);

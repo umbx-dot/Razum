@@ -1,0 +1,12 @@
+import linux
+
+void http_signal_action(LinuxSignalAction action, fn(uint type) -> int handler) {
+    asm {
+        mov rcx, qword [rsp + .action]
+        lea rax, [rz@http_interrupt]
+        mov [rcx], rax
+        lea rax, [rz@signal_return]
+        mov [rcx + 16], rax
+    }
+    action.flags = SA_RESTORER | SA_RESTART
+}

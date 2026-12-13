@@ -23,6 +23,8 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
     } leaves[] = {
         {"<rzc>/libraries/json/strings/json_ascii_end.rz", ENCODER_ARM64_JSON_ASCII_END},
         {"<rzc>/libraries/filesystem/file/file_copy_bytes.rz", ENCODER_ARM64_COPY_BYTES},
+        {"<rzc>/libraries/http/memory/http_copy.rz", ENCODER_ARM64_COPY_BYTES},
+        {"<rzc>/libraries/http/memory/http_find.rz", ENCODER_ARM64_FIND_BYTE},
         {"<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz", ENCODER_ARM64_FILL_PIXELS},
         {"<rzc>/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz", ENCODER_ARM64_COPY_PIXELS},
     };
@@ -32,6 +34,15 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
             internal_instruction(program, leaves[index].operation, 0, 0);
             return true;
         }
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/http/server/linux/http_signal_action.rz") == 0) {
+        const uint32_t restart = UINT32_C(0x10000000);
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction_extra(program, ENCODER_ARM64_STORE_MEMORY, ENCODER_RSI, ENCODER_RAX, 8);
+        internal_arm64_immediate(program, ENCODER_RCX, restart);
+        internal_instruction_extra(program, ENCODER_ARM64_STORE_MEMORY, ENCODER_RCX, ENCODER_RAX, (8 << 5) | 8);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
     }
     if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
