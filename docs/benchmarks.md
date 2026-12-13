@@ -13,6 +13,19 @@ Raspberry Pi 5, Linux ARM64 preview. Both builds used `-O` and printed the same 
 
 The loop starts with `long value = 3` and runs `value = (value * 1664525 + i) & 4294967295` and `value ^= value >> 11`.
 
+## ARM64 checked memory
+
+Raspberry Pi 5, Linux ARM64 preview. The array workload initializes a 524,289-byte stack array 128 times. The search workload finds the final byte of a 1 MiB checked slice 128 times. Each pair produced identical output.
+
+| Workload | Implementation | Plain | `-O` |
+|---|---|---:|---:|
+| Stack array initialization | Byte loop | 35.67 ms | 28.26 ms |
+| Stack array initialization | 16-byte stores | 2.26 ms | 2.44 ms |
+| Checked byte search | Scalar Razum loop | 811.31 ms | 602.61 ms |
+| Checked byte search | `text_find_byte` with NEON | 11.85 ms | 11.87 ms |
+
+Times include process startup. Array results are medians of five runs and search results are medians of three runs. Each series starts after one warm-up run.
+
 ## Project build performance
 
 Median times for the example manifest on Ryzen 7 5700X. Cold runs start with an empty dependency cache.
