@@ -1,0 +1,12 @@
+import bytes.write_le;
+
+const int ARM64_RELEASE_ARRAY_SIZE = 24;
+const uint ARM64_LINUX_MUNMAP = 215;
+
+void arm64_write_release_array(byte image[], int at) {
+    uint code[] = {0xb40000a0, 0xd1004000, 0xf9400001, 0x52800008 | (ARM64_LINUX_MUNMAP << 5),
+                   0xd4000001, 0xd65f03c0};
+    for (int index = 0; index < code.length; index++) {
+        encoder_write_le(image, at + index * 4, code[index], 4);
+    }
+}

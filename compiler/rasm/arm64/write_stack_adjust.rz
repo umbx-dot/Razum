@@ -1,0 +1,15 @@
+import bytes.write_le;
+
+bool arm64_write_stack_adjust(byte image[], int at, uint reg, uint amount, bool subtract) {
+    if (amount > 0xffffff) { return false; }
+    uint opcode = (uint)(subtract ? 0xd1000000 : 0x91000000);
+    uint low = amount & 4095;
+    uint high = amount >> 12;
+    if (high == 0) {
+        encoder_write_le(image, at, opcode | (low << 10) | ((uint)31 << 5) | reg, 4);
+    } else {
+        encoder_write_le(image, at, opcode | 0x00400000 | (high << 10) | ((uint)31 << 5) | reg, 4);
+        encoder_write_le(image, at + 4, opcode | (low << 10) | (reg << 5) | reg, 4);
+    }
+    return true;
+}

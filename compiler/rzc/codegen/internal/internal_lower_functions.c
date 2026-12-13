@@ -9,16 +9,17 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         bool signature = function->return_type == TYPE_INT && function->parameters.count == 0;
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64 && (!console || index != 0)) {
-            signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type);
-            for (int parameter = 0; signature && parameter < function->parameters.count; parameter++) {
-                signature = internal_arm64_scalar(LIST_AT(function->parameters, Parameter, parameter)->type);
-            }
+            signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type) ||
+                        managed_array(function->return_shape);
+            signature = signature && function->body != NULL && internal_arm64_parameters(function) >= 0;
+        }
+        if (arm64 && signature && function->has_managed_values) {
+            signature = internal_arm64_managed(function);
         }
 #else
         (void)console;
 #endif
-        if (!signature || function->body == NULL || function->locals.count > 128 ||
-            (arm64 && (function->has_managed_values || function->parameters.count > ENCODER_ARM64_ARGUMENTS))) {
+        if (!signature || function->body == NULL || function->locals.count > 128) {
             return false;
         }
         program->function = function;
@@ -26,6 +27,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
             program->frame = internal_arm64_slot(function, NULL);
+            if (program->frame < 0) {
+                return false;
+            }
         }
 #endif
         internal_instruction(program, ENCODER_LABEL, pending->label, 0);
@@ -37,11 +41,17 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
+            int reg = ENCODER_ARM64_FIRST_ARGUMENT;
             for (int index = 0; index < function->parameters.count; index++) {
                 const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
                 int offset = internal_arm64_slot(function, parameter->symbol);
-                internal_instruction_extra(program, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_FIRST_ARGUMENT + index,
-                                           (uint32_t)offset, (uint32_t)type_info(parameter->type)->size);
+                unsigned size = parameter->symbol->is_reference ? 8U : (unsigned)type_info(parameter->type)->size;
+                internal_arm64_stack(program, false, reg++, offset, size, false);
+                if (parameter->symbol->length_label != NULL) {
+                    internal_arm64_immediate(program, ENCODER_ARM64_SCRATCH, INT32_MAX);
+                    internal_arm64_bounds(program, reg, ENCODER_ARM64_SCRATCH, ENCODER_ABOVE);
+                    internal_arm64_stack(program, false, reg++, offset + 8, 8, false);
+                }
             }
         }
 #endif

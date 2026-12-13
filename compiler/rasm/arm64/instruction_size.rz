@@ -3,6 +3,8 @@ import arm64.integer_operation;
 import arm64.literal_size;
 import arm64.write_decimal;
 import arm64.write_divide_fault;
+import arm64.write_allocate_array;
+import arm64.write_release_array;
 
 int arm64_instruction_size(EncoderInstruction instruction) {
     switch ((EncoderOperation)instruction.operation) {
@@ -13,6 +15,14 @@ int arm64_instruction_size(EncoderInstruction instruction) {
         case EncoderOperation.LINUX_EXIT, EncoderOperation.LINUX_WRITE_STDOUT: return 12;
         case EncoderOperation.ARM64_PRINT_DECIMAL: return ARM64_DECIMAL_SIZE;
         case EncoderOperation.ARM64_DIVIDE_FAULT: return ARM64_DIVIDE_FAULT_SIZE;
+        case EncoderOperation.ARM64_ALLOCATE_ARRAY: return ARM64_ALLOCATE_ARRAY_SIZE;
+        case EncoderOperation.ARM64_RELEASE_ARRAY: return ARM64_RELEASE_ARRAY_SIZE;
+        case EncoderOperation.ARM64_CLEAR_MEMORY: return 12;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP, EncoderOperation.ADDRESS_STACK:
+            return instruction.second <= 4095 ? 4 : 8;
+        case EncoderOperation.ARM64_SCALED_ADD:
+            uint scale = instruction.second;
+            return scale == 1 || scale == 2 || scale == 4 || scale == 8 ? 4 : 12;
         case EncoderOperation.ARM64_INTEGER_BINARY:
             if (instruction.first == (int)Arm64IntegerOperation.DIVIDE) { return 12; }
             return instruction.first == (int)Arm64IntegerOperation.REMAINDER ? 16 : 4;

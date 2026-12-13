@@ -10,12 +10,37 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                     return result;
                 }
             }
-            return INTERNAL_CONTINUES;
-        case STATEMENT_DECLARATION:
-            return internal_store(program, statement->declaration.symbol, statement->declaration.initial, OP_ASSIGN)
-                ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            return internal_finish_statement(program, statement, INTERNAL_CONTINUES);
+        case STATEMENT_DECLARATION: {
+            const Symbol *symbol = statement->declaration.symbol;
+            const Expression *value = statement->declaration.initial;
+            bool stored;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64 && symbol != NULL &&
+                (statement->declaration.array_view || managed_array(symbol->shape))) {
+                stored = internal_arm64_bind_array(program, symbol, value, false);
+            } else
+#endif
+            stored = internal_store(program, symbol, value, OP_ASSIGN);
+            return internal_finish_statement(program, statement, stored ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED);
+        }
         case STATEMENT_ASSIGNMENT: {
             const Expression *target = statement->assignment.target;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64) {
+                if (target->kind == EXPRESSION_NAME && managed_array(target->shape)) {
+                    return internal_arm64_bind_array(program, target->name.symbol, statement->assignment.value,
+                                                     statement->replaces_owner) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                }
+                if (statement->replaces_owner) {
+                    return target->kind == EXPRESSION_NAME && target->type == TYPE_POINTER &&
+                           internal_arm64_replace_pointer(program, target->name.symbol, statement->assignment.value) ?
+                           INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                }
+                return internal_arm64_assign(program, target, statement->assignment.value, statement->assignment.operator) ?
+                       INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
             return target->kind == EXPRESSION_NAME &&
                    internal_store(program, target->name.symbol, statement->assignment.value, statement->assignment.operator)
                 ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
@@ -24,26 +49,46 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Expression *target = statement->increment.target;
             Expression one = {.kind = EXPRESSION_INT, .type = TYPE_INT, .int_literal = {.value = 1, .literal_type = TYPE_INT}};
             Operator op = statement->increment.is_increment ? OP_ADD : OP_SUBTRACT;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64) {
+                return internal_arm64_assign(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
             return target->kind == EXPRESSION_NAME && internal_store(program, target->name.symbol, &one, op)
                 ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
         }
         case STATEMENT_IF:
-            return internal_if(program, statement);
+            return internal_finish_statement(program, statement, internal_if(program, statement));
         case STATEMENT_WHILE:
         case STATEMENT_FOR:
-            return internal_loop(program, statement);
+            return internal_finish_statement(program, statement, internal_loop(program, statement));
         case STATEMENT_BREAK:
         case STATEMENT_CONTINUE: {
             int target = statement->kind == STATEMENT_BREAK ? program->loop_end : program->loop_continue;
             if (target == 0) {
                 return INTERNAL_UNSUPPORTED;
             }
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64 && !internal_arm64_drops(program, statement->owner_drops)) {
+                return INTERNAL_UNSUPPORTED;
+            }
+#endif
             internal_instruction(program, ENCODER_JUMP, target, 0);
             return INTERNAL_RETURNS;
         }
         case STATEMENT_RETURN: {
             const Expression *value = statement->return_value;
             int tail_label = -1;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64 &&
+                (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY)) {
+                if (!internal_arm64_return_value(program, statement)) {
+                    return INTERNAL_UNSUPPORTED;
+                }
+                internal_return(program, -1);
+                return INTERNAL_RETURNS;
+            }
+#endif
             if (value == NULL && program->cpu != TARGET_CPU_ARM64) {
                 return INTERNAL_UNSUPPORTED;
             }
@@ -74,11 +119,24 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         case STATEMENT_CALL:
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64) {
+                if (statement->call->call.is_free) {
+                    const Expression *argument = LIST_AT(statement->call->call.arguments, Expression, 0);
+                    if (!internal_arm64_value(program, argument, TYPE_POINTER)) {
+                        return INTERNAL_UNSUPPORTED;
+                    }
+                    internal_arm64_release(program, -1);
+                    return INTERNAL_CONTINUES;
+                }
                 if (internal_print(program, statement->call)) {
                     return INTERNAL_CONTINUES;
                 }
-                return !statement->call->call.is_print && internal_arm64_call(program, statement->call) ?
-                       INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                if (statement->call->call.is_print || !internal_arm64_call(program, statement->call)) {
+                    return INTERNAL_UNSUPPORTED;
+                }
+                if (pointer_mode(statement->call->shape) == POINTER_OWNED) {
+                    internal_arm64_release(program, -1);
+                }
+                return INTERNAL_CONTINUES;
             }
 #endif
             return internal_print(program, statement->call) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;

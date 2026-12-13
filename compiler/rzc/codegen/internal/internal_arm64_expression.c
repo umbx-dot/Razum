@@ -9,23 +9,50 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
     }
     const Expression *folded = fold_constant(value);
     if (folded != NULL && folded->kind == EXPRESSION_INT) {
-        uint64_t bits = (uint64_t)folded->int_literal.value;
-        if (bits <= UINT32_MAX) {
-            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)bits);
-        } else {
-            internal_instruction_extra(program, ENCODER_MOV_LITERAL, ENCODER_RAX, (uint32_t)bits, (uint32_t)(bits >> 32));
-        }
+        internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)folded->int_literal.value);
         return true;
     }
     switch (value->kind) {
+        case EXPRESSION_INT:
+            internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)value->int_literal.value);
+            return true;
         case EXPRESSION_NAME: {
             int offset = internal_local(program, value->name.symbol);
             if (offset < 0) {
                 return false;
             }
             const TypeInfo *info = type_info(value->type);
-            internal_instruction_extra(program, ENCODER_ARM64_LOAD_STACK, ENCODER_RAX, (uint32_t)offset,
-                                       (uint32_t)info->size | (info->is_signed ? 16 : 0));
+            internal_arm64_stack(program, true, ENCODER_RAX, offset, (unsigned)info->size, info->is_signed);
+            if (value->name.moves_owner) {
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+                internal_arm64_stack(program, false, ENCODER_RCX, offset, 8, false);
+            }
+            return true;
+        }
+        case EXPRESSION_NEW:
+            return internal_arm64_allocate(program, value, false);
+        case EXPRESSION_ADDRESS:
+            return internal_arm64_place(program, value->unary.operand);
+        case EXPRESSION_FIELD:
+        case EXPRESSION_DEREF:
+        case EXPRESSION_INDEX: {
+            if (value->kind == EXPRESSION_FIELD && value->field.is_length) {
+                if (value->field.base->shape->count >= 0) {
+                    internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)value->field.base->shape->count);
+                    return true;
+                }
+                if (!internal_arm64_array(program, value->field.base)) {
+                    return false;
+                }
+                internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RAX, ENCODER_RDX);
+                return true;
+            }
+            if (!internal_arm64_place(program, value)) {
+                return false;
+            }
+            const TypeInfo *info = type_info(value->type);
+            internal_instruction_extra(program, ENCODER_ARM64_LOAD_MEMORY, ENCODER_RAX, ENCODER_RAX,
+                                       (uint32_t)info->size | (info->is_signed ? 16U : 0U));
             return true;
         }
         case EXPRESSION_CALL:

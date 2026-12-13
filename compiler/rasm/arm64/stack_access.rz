@@ -1,8 +1,8 @@
-uint arm64_stack_access(bool load, uint reg, uint offset, uint format) {
+uint arm64_stack_access(bool load, uint reg, uint base, uint offset, uint format) {
     uint size = format & 15;
     if (size != 1 && size != 2 && size != 4 && size != 8) { return 0; }
     if ((format & ~31) != 0 || offset % size != 0 || offset / size > 4095) { return 0; }
-    uint word = 0x390003e0;
+    uint word = 0x39000000 | (base << 5);
     switch (size) {
         case 2: word |= 0x40000000; break;
         case 4: word |= 0x80000000; break;

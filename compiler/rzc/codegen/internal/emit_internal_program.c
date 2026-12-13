@@ -31,7 +31,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
         internal_instruction(&lowered, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
     }
 #ifdef RAZUM_ARM64_ENCODER
-    internal_arm64_divide_fault(&lowered);
+    internal_arm64_traps(&lowered);
 #endif
     TextBuffer image = internal_image(&lowered);
     free(lowered.instructions.data);
