@@ -21,7 +21,7 @@ int internal_arm64_storage(const Shape *shape, bool reference) {
         }
         return shape->count * element;
     }
-    if (shape->kind == TYPE_STRUCT && !owned_record(shape)) {
+    if (shape->kind == TYPE_STRUCT) {
         for (int field = 0; field < shape->structure->fields.count; field++) {
             if (internal_arm64_storage(LIST_AT(shape->structure->fields, Field, field)->shape, false) < 0) {
                 return -1;

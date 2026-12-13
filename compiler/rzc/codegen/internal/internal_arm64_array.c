@@ -36,6 +36,11 @@ bool internal_arm64_array(InternalProgram *program, const Expression *value) {
         internal_arm64_immediate(program, ENCODER_RDX, (uint64_t)value->shape->count);
         return true;
     }
+    if (value->kind == EXPRESSION_FIELD && managed_array(value->shape)) {
+        internal_instruction_extra(program, ENCODER_ARM64_LOAD_MEMORY, ENCODER_RDX, ENCODER_RAX, (8U << 5) | 8U);
+        internal_instruction_extra(program, ENCODER_ARM64_LOAD_MEMORY, ENCODER_RAX, ENCODER_RAX, 8);
+        return true;
+    }
     if (value->kind != EXPRESSION_NAME || value->name.symbol->length_label == NULL) {
         return false;
     }

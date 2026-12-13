@@ -64,6 +64,13 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         encoder_write_le(image, at + 8, 0x54ffffc1, 4);
         return true;
     }
+    if (op == EncoderOperation.ARM64_COPY_BLOCKS) {
+        encoder_write_le(image, at, 0xa8c12869, 4);
+        encoder_write_le(image, at + 4, 0xa8812809, 4);
+        encoder_write_le(image, at + 8, 0xf1000442, 4);
+        encoder_write_le(image, at + 12, 0x54ffffa1, 4);
+        return true;
+    }
     if (op == EncoderOperation.ARM64_SCALED_ADD) {
         return arm64_scaled_add(image, at, imm);
     }
@@ -105,7 +112,8 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         case EncoderOperation.ARM64_LOAD_MEMORY, EncoderOperation.ARM64_STORE_MEMORY:
             int memory = arm64_register((int)imm);
             if (memory < 0) { return false; }
-            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, rd, (uint)memory, 0, instruction.extra);
+            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, rd, (uint)memory,
+                                      instruction.extra >> 5, instruction.extra & 31);
             break;
         case EncoderOperation.ADDRESS_STACK:
             return arm64_write_stack_adjust(image, at, rd, imm, false);

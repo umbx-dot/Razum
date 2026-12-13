@@ -4,9 +4,8 @@
 bool internal_arm64_managed(const Function *function) {
     for (int index = 0; index < function->declared.count; index++) {
         const Shape *shape = LIST_AT(function->declared, Symbol, index)->shape;
-        if ((pointer_mode(shape) != POINTER_RAW && !managed_array(shape) &&
-             (shape->kind != TYPE_POINTER || internal_arm64_storage(shape->element, false) < 0)) ||
-            owned_record(shape)) {
+        if (pointer_mode(shape) != POINTER_RAW && !managed_array(shape) &&
+            (shape->kind != TYPE_POINTER || internal_arm64_storage(shape->element, false) < 0)) {
             return false;
         }
     }

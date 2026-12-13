@@ -10,7 +10,8 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64 && (!console || index != 0)) {
             signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type) ||
-                        managed_array(function->return_shape);
+                        managed_array(function->return_shape) || (owned_record(function->return_shape) &&
+                        internal_arm64_storage(function->return_shape, false) >= 0);
             signature = signature && function->body != NULL && internal_arm64_parameters(function) >= 0;
         }
         if (arm64 && signature && function->has_managed_values) {
@@ -30,6 +31,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             if (program->frame < 0) {
                 return false;
             }
+            if (owned_record(function->return_shape)) {
+                program->frame += 16;
+            }
         }
 #endif
         internal_instruction(program, ENCODER_LABEL, pending->label, 0);
@@ -41,6 +45,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
+            if (owned_record(function->return_shape)) {
+                internal_arm64_stack(program, false, ENCODER_ARM64_RESULT, program->frame - 8, 8, false);
+            }
             int reg = ENCODER_ARM64_FIRST_ARGUMENT;
             for (int index = 0; index < function->parameters.count; index++) {
                 const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);

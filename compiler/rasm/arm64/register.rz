@@ -2,6 +2,7 @@ int arm64_register(int reg) {
     if (reg >= 32 && reg < 40) { return reg - 32; }
     if (reg == 40) { return 9; }
     if (reg == 41) { return 10; }
+    if (reg == 42) { return 8; }
     switch (reg) {
         case 0, 2, 30: return reg;
         case 1: return 3;

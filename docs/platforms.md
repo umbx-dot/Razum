@@ -45,9 +45,9 @@ rz build --platform linux-arm64
 
 The preview supports integer and Boolean locals, arithmetic, shifts, comparisons, casts, `if`, counted loops, and `while`. Direct calls support up to eight integer or Boolean arguments. Console `print` accepts integers, Booleans, characters, and string literals. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
 
-Integer, Boolean, and pointer elements work in fixed arrays, including nested arrays. The preview also supports owned arrays and pointers, checked slices, borrowed slice returns, and `for … in` over supported arrays. Array views use an address and length, which occupy two argument registers.
+Integer, Boolean, and pointer elements work in fixed arrays, including nested arrays. The preview also supports owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in` over supported arrays. Array views use an address and length, which occupy two argument registers.
 
-Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention, including a signed 64-bit length for an unsized array parameter. Floating-point values, records with owned fields, exported data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
+Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention, including a signed 64-bit length for an unsized array parameter. Floating-point values, exported data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
 
 ## How the source is split
 

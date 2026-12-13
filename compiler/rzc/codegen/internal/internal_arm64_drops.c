@@ -5,10 +5,16 @@ bool internal_arm64_drops(InternalProgram *program, const OwnerDrop *drop) {
     for (; drop != NULL; drop = drop->next) {
         int offset = internal_local(program, drop->symbol);
         const Shape *shape = drop->symbol->shape;
-        if (offset < 0 || (shape->kind != TYPE_POINTER && !managed_array(shape)) || pointer_mode(shape) != POINTER_OWNED) {
+        if (offset < 0) {
             return false;
         }
-        internal_arm64_release(program, offset);
+        if (owned_record(shape)) {
+            internal_arm64_record_owners(program, shape->structure, offset, false);
+        } else if (pointer_mode(shape) == POINTER_OWNED) {
+            internal_arm64_release(program, offset);
+        } else {
+            return false;
+        }
     }
     return true;
 }
