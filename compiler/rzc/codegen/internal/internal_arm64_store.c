@@ -7,7 +7,7 @@ bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const 
         return false;
     }
     ValueType type = symbol->type;
-    if (!internal_arm64_scalar(type)) {
+    if (!internal_arm64_scalar(type) || is_floating(type)) {
         return !symbol->is_reference && op == OP_ASSIGN && internal_arm64_initialize(program, symbol->shape, offset, value);
     }
     const TypeInfo *info = type_info(type);

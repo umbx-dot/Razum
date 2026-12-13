@@ -19,11 +19,17 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         return true;
     }
     int count = value->call.arguments.count;
-    int slots = internal_arm64_parameters(target);
+    int locations[ENCODER_ARM64_ARGUMENT_SLOTS];
+    int stack_size;
+    int slots = internal_arm64_parameters(target, locations, &stack_size);
     if (count != target->parameters.count || slots < 0 || program->spills > 32 - slots) {
         return false;
     }
     int spills = program->spills;
+    if (stack_size != 0) {
+        internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)stack_size);
+        program->arm64_temporary += stack_size;
+    }
     for (int index = 0; index < count; index++) {
         const Expression *argument = LIST_AT(value->call.arguments, Expression, index);
         const Parameter *parameter = LIST_AT(target->parameters, Parameter, index);
@@ -38,9 +44,11 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         }
         if (!supported) {
             program->spills = spills;
+            program->arm64_temporary -= stack_size;
             return false;
         }
-        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        int source = is_floating(parameter->type) ? ENCODER_ARM64_FLOAT0 : ENCODER_RAX;
+        internal_instruction(program, ENCODER_PUSH, source, 0);
         program->spills++;
         if (parameter->symbol->length_label != NULL) {
             internal_instruction(program, ENCODER_PUSH, ENCODER_RDX, 0);
@@ -48,10 +56,17 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         }
     }
     for (int index = slots - 1; index >= 0; index--) {
-        internal_instruction(program, ENCODER_POP, ENCODER_ARM64_FIRST_ARGUMENT + index, 0);
+        int location = locations[index];
+        if (location >= 0) {
+            internal_instruction(program, ENCODER_POP, location, 0);
+        } else {
+            internal_instruction(program, ENCODER_POP, ENCODER_ARM64_ADDRESS, 0);
+            internal_arm64_stack(program, false, ENCODER_ARM64_ADDRESS, index * 16 - location - 1, 8, false);
+        }
     }
     program->spills = spills;
     if (result >= 0) {
+        result += stack_size;
         if (indirect) {
             internal_arm64_stack(program, true, ENCODER_ARM64_RESULT, result, 8, false);
         } else {
@@ -63,12 +78,13 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
             program->find_byte_label = internal_label(program);
         }
         internal_call(program, program->find_byte_label);
-        return true;
+    } else if (!internal_arm64_input(program, target)) {
+        internal_call(program, internal_function_label(program, target));
     }
-    if (internal_arm64_input(program, target)) {
-        return true;
+    if (stack_size != 0) {
+        internal_instruction(program, ENCODER_ADD_RSP, 0, (uint32_t)stack_size);
+        program->arm64_temporary -= stack_size;
     }
-    internal_call(program, internal_function_label(program, target));
     return true;
 }
 #endif

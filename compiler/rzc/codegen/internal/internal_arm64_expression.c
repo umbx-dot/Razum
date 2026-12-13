@@ -4,7 +4,7 @@
 #include "checking/checking.h"
 
 bool internal_arm64_expression(InternalProgram *program, const Expression *value) {
-    if (!internal_arm64_scalar(value->type)) {
+    if (!internal_arm64_scalar(value->type) || is_floating(value->type)) {
         return false;
     }
     const Expression *folded = fold_constant(value);
@@ -79,7 +79,8 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
         case EXPRESSION_CAST:
             return internal_arm64_value(program, value->cast.operand, value->type);
         case EXPRESSION_BINARY:
-            return internal_arm64_binary(program, value);
+            return is_floating(value->binary.operation) ? internal_arm64_float_binary(program, value) :
+                   internal_arm64_binary(program, value);
         case EXPRESSION_UNARY:
             if (!internal_arm64_expression(program, value->unary.operand)) {
                 return false;

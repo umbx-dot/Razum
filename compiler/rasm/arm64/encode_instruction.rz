@@ -1,6 +1,8 @@
 import arm64.branch;
 import arm64.condition;
 import arm64.data_address;
+import arm64.float_binary;
+import arm64.float_unary;
 import arm64.register;
 import arm64.register_word;
 import arm64.scaled_add;
@@ -101,6 +103,16 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         int fault = instruction.extra < (uint)labels.length ? labels[instruction.extra] : -1;
         return arm64_write_integer_operation(image, at, (Arm64IntegerOperation)instruction.first, imm, fault);
     }
+    if (op == EncoderOperation.ARM64_FLOAT_UNARY || op == EncoderOperation.ARM64_FLOAT_BINARY) {
+        int target = arm64_register((int)imm);
+        int source = arm64_register((int)instruction.extra);
+        if (target < 0 || source < 0) { return false; }
+        uint floating_word = op == EncoderOperation.ARM64_FLOAT_UNARY ? arm64_float_unary(instruction.first, (uint)target, (uint)source)
+                            : arm64_float_binary(instruction.first, (uint)target, (uint)source);
+        if (floating_word == 0) { return false; }
+        encoder_write_le(image, at, floating_word, 4);
+        return true;
+    }
     if (op == EncoderOperation.ARM64_NEGATE || op == EncoderOperation.ARM64_NOT) {
         encoder_write_le(image, at, (uint)(op == EncoderOperation.ARM64_NEGATE ? 0xcb0003e0 : 0xaa2003e0), 4);
         return true;
@@ -110,6 +122,7 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
     }
     if (first < 0) { return false; }
     uint rd = (uint)first;
+    bool floating = instruction.first >= 48 && instruction.first < 56;
     uint word = 0;
     switch (op) {
         case EncoderOperation.ZERO_REG32:
@@ -130,12 +143,12 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
             word = extend | ((imm * 8 - 1) << 10) | (rd << 5) | rd;
             break;
         case EncoderOperation.ARM64_LOAD_STACK, EncoderOperation.ARM64_STORE_STACK:
-            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_STACK, rd, 31, imm, instruction.extra);
+            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_STACK, floating, rd, 31, imm, instruction.extra);
             break;
         case EncoderOperation.ARM64_LOAD_MEMORY, EncoderOperation.ARM64_STORE_MEMORY:
             int memory = arm64_register((int)imm);
             if (memory < 0) { return false; }
-            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, rd, (uint)memory,
+            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, floating, rd, (uint)memory,
                                       instruction.extra >> 5, instruction.extra & 31);
             break;
         case EncoderOperation.ADDRESS_STACK:
@@ -149,8 +162,8 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
             if (imm >= (uint)(zero ? zero_length : globals_length)) { return false; }
             arm64_data_address(image, at, (zero ? zero_at : globals_at) + (int)imm, rd);
             return true;
-        case EncoderOperation.PUSH: word = 0xf81f0fe0 | rd; break;
-        case EncoderOperation.POP: word = 0xf84107e0 | rd; break;
+        case EncoderOperation.PUSH: word = (uint)(floating ? 0xfc1f0fe0 : 0xf81f0fe0) | rd; break;
+        case EncoderOperation.POP: word = (uint)(floating ? 0xfc4107e0 : 0xf84107e0) | rd; break;
         case EncoderOperation.STORE_STACK32, EncoderOperation.LOAD_STACK32:
             if (imm > 16380 || (imm & 3) != 0) { return false; }
             uint base = (uint)(op == EncoderOperation.LOAD_STACK32 ? 0xb94003e0 : 0xb90003e0);

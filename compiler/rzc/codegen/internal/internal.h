@@ -24,7 +24,7 @@ typedef enum {
     ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_BLOCKS, ENCODER_ARM64_BOUNDS_FAULT,
     ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS,
     ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE, ENCODER_ARM64_READ_INPUT_BYTE, ENCODER_ARM64_READ_INPUT_LINE,
-    ENCODER_ARM64_READ_INTEGER
+    ENCODER_ARM64_READ_INTEGER, ENCODER_ARM64_FLOAT_UNARY, ENCODER_ARM64_FLOAT_BINARY
 } EncoderOperation;
 
 enum {
@@ -32,6 +32,8 @@ enum {
     ENCODER_R8 = 8, ENCODER_R9 = 9, ENCODER_R12 = 12, ENCODER_R13 = 13,
     ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42,
+    ENCODER_ARM64_FLOAT0 = 48, ENCODER_ARM64_FLOAT1, ENCODER_ARM64_FLOAT2,
+    ENCODER_ARM64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FRAME_MAX = 0xfff000,
     ENCODER_BELOW = 2, ENCODER_ABOVE_EQUAL = 3, ENCODER_EQUAL = 4, ENCODER_NOT_EQUAL = 5, ENCODER_BELOW_EQUAL = 6,
     ENCODER_ABOVE = 7, ENCODER_LESS = 12, ENCODER_GREATER_EQUAL = 13,
@@ -51,6 +53,15 @@ enum {
     ARM64_SHIFT_LEFT, ARM64_SHIFT_RIGHT, ARM64_DIVIDE, ARM64_REMAINDER,
     ARM64_WIDE = 1, ARM64_SIGNED = 2,
 };
+
+typedef enum {
+    ARM64_FLOAT_MOVE, ARM64_FLOAT_FROM_BITS, ARM64_FLOAT_NARROW, ARM64_FLOAT_WIDEN,
+    ARM64_FLOAT_FROM_SIGNED, ARM64_FLOAT_FROM_UNSIGNED, ARM64_FLOAT_TO_SIGNED, ARM64_FLOAT_NEGATE
+} Arm64FloatUnary;
+
+typedef enum {
+    ARM64_FLOAT_ADD, ARM64_FLOAT_SUBTRACT, ARM64_FLOAT_MULTIPLY, ARM64_FLOAT_DIVIDE, ARM64_FLOAT_COMPARE
+} Arm64FloatBinary;
 
 typedef struct {
     const Function *function;
@@ -136,7 +147,16 @@ bool internal_arm64_record_call(InternalProgram *program, const Expression *valu
 bool internal_arm64_scalar(ValueType type);
 int internal_arm64_slot(const Function *function, const Symbol *symbol);
 int internal_arm64_storage(const Shape *shape, bool reference);
-int internal_arm64_parameters(const Function *function);
+int internal_arm64_parameters(const Function *function, int locations[], int *stack_size);
+void internal_arm64_parameter(InternalProgram *program, int location, int offset, unsigned size, bool length);
+bool internal_arm64_double(InternalProgram *program, const Expression *value);
+bool internal_arm64_float_binary(InternalProgram *program, const Expression *value);
+bool internal_arm64_float_arithmetic(InternalProgram *program, Operator op);
+bool internal_arm64_float_assign(InternalProgram *program, const Expression *target, const Expression *value, Operator op);
+bool internal_arm64_float_integer(InternalProgram *program, const Expression *value, ValueType type);
+void internal_arm64_float_literal(InternalProgram *program, int reg, double value);
+void internal_arm64_float_unary(InternalProgram *program, Arm64FloatUnary operation, int target, int source);
+void internal_arm64_float_operation(InternalProgram *program, Arm64FloatBinary operation, int left, int right);
 void internal_arm64_immediate(InternalProgram *program, int reg, uint64_t bits);
 void internal_arm64_stack(InternalProgram *program, bool load, int reg, int offset, unsigned size, bool sign);
 bool internal_arm64_place(InternalProgram *program, const Expression *value);

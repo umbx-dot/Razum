@@ -43,13 +43,13 @@ rzc hello.rz --target linux-arm64 -o hello-arm64
 rz build --platform linux-arm64
 ```
 
-The preview supports integer, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Direct calls use up to eight general-purpose argument registers. Executables accept arguments through `main(string args[])`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
+The preview supports integer, floating-point, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Scalar calls use the AArch64 integer and floating-point registers and pass excess arguments on the stack. Executables accept arguments through `main(string args[])`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
 
-Integer, Boolean, string, and pointer elements work in fixed arrays, including nested arrays. The preview also supports lists and typed maps of supported elements, owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in`. Array views use an address and length, which occupy two argument registers.
+Integer, Boolean, string, pointer, `float`, and `double` elements work in fixed arrays, including nested arrays. The preview also supports lists and typed maps of supported elements, owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in`. Array views pass an address and length as two integer arguments.
 
 ARM64 executables support writable globals for these scalar types and fixed aggregates made from them. The port includes owned line input, fixed-buffer input, integer input, integer and text output and interpolation, and `text_find_byte` on checked slices. Globals with implicit zero initialization reserve memory without adding zero bytes to the executable.
 
-Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention, including a signed 64-bit length for an unsized array parameter. Floating-point values, library data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
+Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention, including a signed 64-bit length for an unsized array parameter. Floating-point input and output, library data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split
 

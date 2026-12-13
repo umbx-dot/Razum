@@ -1,0 +1,19 @@
+enum Arm64FloatUnary {
+    MOVE, FROM_BITS, NARROW, WIDEN, FROM_SIGNED, FROM_UNSIGNED, TO_SIGNED, NEGATE
+}
+
+uint arm64_float_unary(int operation, uint target, uint source) {
+    uint word;
+    switch ((Arm64FloatUnary)operation) {
+        case Arm64FloatUnary.MOVE: word = 0x1e604000; break;
+        case Arm64FloatUnary.FROM_BITS: word = 0x9e670000; break;
+        case Arm64FloatUnary.NARROW: word = 0x1e624000; break;
+        case Arm64FloatUnary.WIDEN: word = 0x1e22c000; break;
+        case Arm64FloatUnary.FROM_SIGNED: word = 0x9e620000; break;
+        case Arm64FloatUnary.FROM_UNSIGNED: word = 0x9e630000; break;
+        case Arm64FloatUnary.TO_SIGNED: word = 0x9e780000; break;
+        case Arm64FloatUnary.NEGATE: word = 0x1e614000; break;
+        default: return 0;
+    }
+    return word | (source << 5) | target;
+}

@@ -2,6 +2,18 @@
 
 #ifdef RAZUM_ARM64_ENCODER
 bool internal_arm64_value(InternalProgram *program, const Expression *value, ValueType type) {
+    if (is_floating(type)) {
+        if (!internal_arm64_double(program, value)) {
+            return false;
+        }
+        if (type == TYPE_FLOAT) {
+            internal_arm64_float_unary(program, ARM64_FLOAT_NARROW, ENCODER_ARM64_FLOAT0, ENCODER_ARM64_FLOAT0);
+        }
+        return true;
+    }
+    if (is_floating(value->type)) {
+        return (is_integer(type) || type == TYPE_BOOL) && internal_arm64_float_integer(program, value, type);
+    }
     if ((type == TYPE_POINTER || type == TYPE_STRING) && value->type == TYPE_ARRAY) {
         return internal_arm64_place(program, value);
     }

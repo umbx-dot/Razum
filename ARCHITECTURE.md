@@ -16,7 +16,7 @@
 
 The checker resolves names, types, and lifetimes. After lowering and any requested optimization, Rasm encodes the instructions and writes the native file.
 
-The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF writers. Its lowering uses the language's storage widths, passes slices as address and length pairs, and returns owned records into caller-provided storage. Bounds checks and the checker's ownership cleanup lists lower to native instructions. Rasm encodes AArch64 instructions and the Linux I/O and heap routines in `compiler/rasm/arm64/`. It writes executable globals into a writable ELF segment separate from code. The project driver keys build output and receipts by OS and CPU.
+The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF writers. Its lowering uses the language's storage widths, passes slices as address and length pairs, and returns owned records into caller-provided storage. Scalar calls use separate integer and floating-point register banks and aligned stack slots. Bounds checks and the checker's ownership cleanup lists lower to native instructions. Rasm encodes AArch64 instructions and the Linux I/O and heap routines in `compiler/rasm/arm64/`. It writes executable globals into a writable ELF segment separate from code. The project driver keys build output and receipts by OS and CPU.
 
 ## Build a project
 

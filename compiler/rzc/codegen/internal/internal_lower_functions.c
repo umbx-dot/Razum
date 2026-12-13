@@ -8,13 +8,14 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         const Function *function = pending->function;
         bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
 #ifdef RAZUM_ARM64_ENCODER
+        int locations[ENCODER_ARM64_ARGUMENT_SLOTS];
         if (arm64 && (!console || index != 0)) {
             signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type) ||
                         managed_array(function->return_shape) || (owned_record(function->return_shape) &&
                         internal_arm64_storage(function->return_shape, false) >= 0);
-            signature = signature && function->body != NULL && internal_arm64_parameters(function) >= 0;
-        } else if (arm64) {
-            signature = signature && internal_arm64_parameters(function) >= 0;
+        }
+        if (arm64) {
+            signature = signature && internal_arm64_parameters(function, locations, NULL) >= 0;
         }
         if (arm64 && signature && function->has_managed_values) {
             signature = internal_arm64_managed(function);
@@ -50,16 +51,14 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             if (owned_record(function->return_shape)) {
                 internal_arm64_stack(program, false, ENCODER_ARM64_RESULT, program->frame - 8, 8, false);
             }
-            int reg = ENCODER_ARM64_FIRST_ARGUMENT;
+            int slot = 0;
             for (int index = 0; index < function->parameters.count; index++) {
                 const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
                 int offset = internal_arm64_slot(function, parameter->symbol);
                 unsigned size = parameter->symbol->is_reference ? 8U : (unsigned)type_info(parameter->type)->size;
-                internal_arm64_stack(program, false, reg++, offset, size, false);
+                internal_arm64_parameter(program, locations[slot++], offset, size, false);
                 if (parameter->symbol->length_label != NULL) {
-                    internal_arm64_immediate(program, ENCODER_ARM64_SCRATCH, INT32_MAX);
-                    internal_arm64_bounds(program, reg, ENCODER_ARM64_SCRATCH, ENCODER_ABOVE);
-                    internal_arm64_stack(program, false, reg++, offset + 8, 8, false);
+                    internal_arm64_parameter(program, locations[slot++], offset + 8, 8, true);
                 }
             }
         }

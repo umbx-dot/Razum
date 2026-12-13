@@ -30,7 +30,8 @@ bool internal_arm64_return_value(InternalProgram *program, const Statement *stat
     if (drops == NULL) {
         return true;
     }
-    internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+    int reg = is_floating(type) ? ENCODER_ARM64_FLOAT0 : ENCODER_RAX;
+    internal_instruction(program, ENCODER_PUSH, reg, 0);
     program->spills++;
     if (array) {
         internal_instruction(program, ENCODER_PUSH, ENCODER_RDX, 0);
@@ -41,7 +42,7 @@ bool internal_arm64_return_value(InternalProgram *program, const Statement *stat
         internal_instruction(program, ENCODER_POP, ENCODER_RDX, 0);
         program->spills--;
     }
-    internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_POP, reg, 0);
     program->spills--;
     return released;
 }

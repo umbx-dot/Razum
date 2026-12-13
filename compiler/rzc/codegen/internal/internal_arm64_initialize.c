@@ -11,12 +11,13 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
         return true;
     }
     if (internal_arm64_scalar(shape->kind)) {
+        int reg = value != NULL && is_floating(shape->kind) ? ENCODER_ARM64_FLOAT0 : ENCODER_RAX;
         if (value == NULL) {
             internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
         } else if (!internal_arm64_value(program, value, shape->kind)) {
             return false;
         }
-        internal_arm64_stack(program, false, ENCODER_RAX, offset, (unsigned)type_info(shape->kind)->size, false);
+        internal_arm64_stack(program, false, reg, offset, (unsigned)type_info(shape->kind)->size, false);
         return true;
     }
     int bytes = internal_arm64_storage(shape, false);

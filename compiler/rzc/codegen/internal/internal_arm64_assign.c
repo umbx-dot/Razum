@@ -2,6 +2,9 @@
 
 #ifdef RAZUM_ARM64_ENCODER
 bool internal_arm64_assign(InternalProgram *program, const Expression *target, const Expression *value, Operator op, bool replaces) {
+    if (is_floating(target->type)) {
+        return internal_arm64_float_assign(program, target, value, op);
+    }
     if (is_aggregate(target->type)) {
         int size = internal_arm64_storage(target->shape, false);
         bool moves = owned_record(target->shape);
