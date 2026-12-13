@@ -25,9 +25,9 @@ void http_serve_file(HttpRoute *route, HttpRequest *request, HttpResponse *respo
         http_text(response, "URI Too Long");
         return;
     }
-    long file = system_call(SYS_OPEN, (long)&path[0], O_RDONLY | O_CLOEXEC, 0, 0);
-    long status[18];
-    if (file < 0 || system_call(SYS_FSTAT, file, (long)&status[0], 0, 0) != 0 || (status[3] & S_IFMT) != S_IFREG) {
+    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)&path[0], O_RDONLY | O_CLOEXEC, 0);
+    LinuxFileStatus status;
+    if (file < 0 || system_call(SYS_FSTAT, file, (long)&status, 0, 0) != 0 || (status.mode & S_IFMT) != S_IFREG) {
         if (file >= 0) {
             system_call(SYS_CLOSE, file, 0, 0, 0);
         }
@@ -35,7 +35,7 @@ void http_serve_file(HttpRoute *route, HttpRequest *request, HttpResponse *respo
         http_text(response, "Not Found");
         return;
     }
-    long file_size = status[6];
+    long file_size = status.size;
     response.content_type = http_mime_type(path);
     if (request.head) {
         response.body_length = file_size;

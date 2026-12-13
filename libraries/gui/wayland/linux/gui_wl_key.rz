@@ -9,9 +9,9 @@ void gui_wl_key(int opcode, uint *words, int size) {
         long fd = gui_wl_take_fd();
         if (size >= 16 && words[2] == 1 && words[3] > 0 && words[3] <= 1048576) {
             long length = (long)words[3];
-            long info[18];
+            LinuxFileStatus info;
             long address = -1;
-            if (system_call(SYS_FSTAT, fd, (long)&info[0], 0, 0) == 0 && info[6] >= length) {
+            if (system_call(SYS_FSTAT, fd, (long)&info, 0, 0) == 0 && info.size >= length) {
                 address = system_call6(SYS_MMAP, 0, length, PROT_READ, MAP_PRIVATE, fd, 0);
             }
             if (address > 0) {

@@ -8,9 +8,30 @@ bool internal_arm64_linux_leaf(InternalProgram *program, const InternalFunction 
     if (!function->is_library) {
         return false;
     }
+    if (strcmp(function->source_path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_ARM64_COPY_BYTES, 0, 0);
+        return true;
+    }
     if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, console ? ENCODER_ARM64_GET_ENVIRONMENT : ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/linux/system_call.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/linux/system_call6.rz") == 0) {
+        int arguments = function->parameters.count - 1;
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_ARM64_RESULT, ENCODER_ARM64_FIRST_ARGUMENT);
+        for (int index = 0; index < arguments; index++) {
+            internal_instruction(program, ENCODER_MOV_REG64, ENCODER_ARM64_FIRST_ARGUMENT + index,
+                                 ENCODER_ARM64_FIRST_ARGUMENT + index + 1);
+        }
+        for (int index = arguments; index < 6; index++) {
+            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_ARM64_FIRST_ARGUMENT + index, 0);
+        }
+        internal_instruction(program, ENCODER_ARM64_SYSCALL, 0, 0);
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }

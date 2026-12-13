@@ -94,7 +94,7 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     size_t length = 0;
     const char *source = read_source(&options, &length);
     if (options.symbols) {
-        print_symbols(analyze_source(options.source_path, source, length, options.target).program);
+        print_symbols(analyze_source(options.source_path, source, length, options.target, options.cpu).program);
         return diagnostic_count > 0 ? 1 : 0;
     }
     bool windows = options.target == TARGET_WINDOWS;

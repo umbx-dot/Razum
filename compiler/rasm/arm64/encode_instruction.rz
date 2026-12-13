@@ -9,6 +9,7 @@ import arm64.register_word;
 import arm64.scaled_add;
 import arm64.stack_access;
 import arm64.write_decimal;
+import arm64.write_copy_bytes;
 import arm64.write_divide_fault;
 import arm64.write_find_byte;
 import arm64.write_allocate_array;
@@ -92,6 +93,10 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
         encoder_write_le(image, at + 4, 0xa8812809, 4);
         encoder_write_le(image, at + 8, 0xf1000442, 4);
         encoder_write_le(image, at + 12, 0x54ffffa1, 4);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_COPY_BYTES) {
+        arm64_write_copy_bytes(image, at);
         return true;
     }
     if (op == EncoderOperation.ARM64_TEXT_LENGTH) {

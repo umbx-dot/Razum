@@ -8,6 +8,6 @@ bool entry_is_directory(Directory directory) {
     if (kind != DT_UNKNOWN) {
         return kind == DT_DIR;
     }
-    long status[18];
+    LinuxFileStatus status;
     return entry_status(directory, status) == S_IFDIR;
 }

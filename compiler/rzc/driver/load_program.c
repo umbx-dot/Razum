@@ -133,7 +133,10 @@ static bool has_suffix(const char *text, const char *suffix) {
     return text_length >= suffix_length && strcmp(text + text_length - suffix_length, suffix) == 0;
 }
 
-static bool fits_target(const char *path, Target target) {
+static bool fits_target(const char *path, Target target, TargetCPU cpu) {
+    if (strstr(path, cpu == TARGET_CPU_ARM64 ? "/native-x64/" : "/native-arm64/") != NULL) {
+        return false;
+    }
     const char *other = target == TARGET_WINDOWS ? "linux" : "windows";
     size_t length = strlen(other);
     for (const char *segment = path; segment != NULL; segment = strchr(segment, '/')) {
@@ -170,7 +173,7 @@ static bool load_embedded(Loader *loader, const char *relative) {
         if ((strcmp(embedded->path, file) == 0 || in_folder) &&
             (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
             (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
-            fits_target(embedded->path, loader->program->target)) {
+            fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
             parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
             found = true;
         }
@@ -235,12 +238,12 @@ static bool load_disk(Loader *loader, const char *base, const char *relative) {
     return true;
 }
 
-static const char *library_names(Target target) {
+static const char *library_names(Target target, TargetCPU cpu) {
     TextBuffer names = {0};
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const char *path = EMBEDDED_FILES[index].path;
         size_t length = strcspn(path, "/.");
-        if (!has_suffix(path, ".rz") || !fits_target(path, target) || (target == TARGET_LINUX && is_windows_only_library(path, length))) {
+        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || (target == TARGET_LINUX && is_windows_only_library(path, length))) {
             continue;
         }
         char *name = arena_copy_text(path, length);
@@ -279,13 +282,13 @@ static void load_import(Loader *loader, const Import *import) {
         diagnostic_source_path = import->source_path;
         compile_error(import->line, import->column,
                       "unknown library or module '%s': no %s.rz file or %s folder next to this file, the main file or an -I folder, and no built-in library of that name (built in: %s)",
-                      import->name, relative, relative, library_names(loader->program->target));
+                      import->name, relative, relative, library_names(loader->program->target, loader->program->cpu));
     }
 }
 
-static void add_embedded_units(PointerList *units, Target target) {
+static void add_embedded_units(PointerList *units, Target target, TargetCPU cpu) {
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
-        if (has_suffix(EMBEDDED_FILES[index].path, ".asm") && fits_target(EMBEDDED_FILES[index].path, target)) {
+        if (has_suffix(EMBEDDED_FILES[index].path, ".asm") && fits_target(EMBEDDED_FILES[index].path, target, cpu)) {
             AsmUnit *unit = arena_alloc(sizeof *unit);
             unit->origin = joined(EMBEDDED_PREFIX, EMBEDDED_FILES[index].path, "");
             unit->text = EMBEDDED_FILES[index].text;
@@ -358,11 +361,13 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
     diagnostic_source_path = main_path;
 }
 
-LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, bool allow_module, TextBuffer *inputs) {
+LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, TargetCPU cpu,
+                           bool allow_module, TextBuffer *inputs) {
     LoadedProgram result = {0};
     result.program = arena_alloc(sizeof *result.program);
     result.program->main_path = main_path;
     result.program->target = target;
+    result.program->cpu = cpu;
     Loader loader = {result.program, {0}, &result.units, {0}, inputs};
     list_push(&loader.folders, directory_of(main_path));
     for (int index = 0; index < import_folders.count; index++) {
@@ -371,7 +376,7 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
         bool ends_in_slash = length > 0 && (folder[length - 1] == '/' || folder[length - 1] == '\\');
         list_push(&loader.folders, ends_in_slash ? (char *)folder : joined(folder, "/", ""));
     }
-    add_embedded_units(&result.units, result.program->target);
+    add_embedded_units(&result.units, target, cpu);
     diagnostic_source_path = main_path;
     record_input(&loader.inputs, 'F', main_path, main_text, main_length);
     parse_source(&loader, main_path, main_text, main_length, false);

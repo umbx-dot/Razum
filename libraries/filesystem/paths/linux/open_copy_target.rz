@@ -25,7 +25,7 @@ long open_copy_target(string to, char temporary[], long mode) {
         ulong_to_text(digits, nonce);
         temporary[stem] = "\0";
         concat(temporary, digits);
-        target = system_call(SYS_OPEN, (long)&temporary[0], O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode, 0);
+        target = system_call(SYS_OPENAT, AT_FDCWD, (long)&temporary[0], O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode);
     }
     return target;
 }

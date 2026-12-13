@@ -26,11 +26,11 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
                                bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs) {
     CompiledProgram result = {0};
-    LoadedProgram loaded = load_program(source_path, text, length, target, check_only || dll_name != NULL || object, trace_inputs ? &result.inputs : NULL);
+    LoadedProgram loaded = load_program(source_path, text, length, target, cpu, check_only || dll_name != NULL || object,
+                                        trace_inputs ? &result.inputs : NULL);
     if (diagnostic_count > 0) {
         exit(1);
     }
-    loaded.program->cpu = cpu;
     check_program(loaded.program, !loaded.is_module && dll_name == NULL && !object);
     if (diagnostic_count > 0) {
         exit(1);

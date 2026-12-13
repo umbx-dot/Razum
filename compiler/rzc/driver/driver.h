@@ -61,7 +61,8 @@ char *instantiate_template(const char *text, const TemplateType *type);
 
 extern PointerList import_folders;
 
-LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, bool allow_module, TextBuffer *inputs);
+LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, TargetCPU cpu,
+                           bool allow_module, TextBuffer *inputs);
 const Program *load_arm64_runtime(const Program *program);
 CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
@@ -70,7 +71,7 @@ void record_input(TextBuffer **inputs, char kind, const char *path, const char *
 void record_input_list(TextBuffer **inputs, char kind, const char *path, PathKind status, const PointerList *paths, int first);
 void print_symbols(const Program *program);
 bool print_embedded_source(const char *path);
-LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target);
+LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu);
 
 int compile_command(int argc, char **argv, const char *receipt_path);
 int compile_project_batch(const char *path);

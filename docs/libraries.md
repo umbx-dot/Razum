@@ -538,10 +538,10 @@ Completion-port APIs such as `CreateIoCompletionPort` and `GetQueuedCompletionSt
 
 | Function or constant | Does |
 |---|---|
-| `long system_call(long number, long first, long second, long third, long fourth)` | One Linux system call with up to four arguments (`syscall` in an `asm` block, keeping `rsi` and `rdi`); the result is the kernel's return value, `-errno` on failure |
+| `long system_call(long number, long first, long second, long third, long fourth)` | Calls the Linux kernel with up to four arguments and returns its result, including `-errno` on failure. |
 | `long system_call6(long number, long first, long second, long third, long fourth, long fifth, long sixth)` | The same with six arguments (`r10`, `r8` and `r9`) |
 | `long environment_value(string name, char target[])` | Copies an environment variable into a nonempty `target`, truncates it to fit and adds a terminating zero. Returns the number of bytes copied, or `-1` if the variable is missing. |
-| `SYS_*`, `O_*`, `SEEK_*`, `PROT_*`, `MAP_*`, ... | System call numbers and flags as `const long` |
+| `SYS_*`, `O_*`, `SEEK_*`, `PROT_*`, `MAP_*`, ... | Kernel numbers and flags for the selected target CPU. Some legacy syscall names have the value `-1` in the ARM64 preview. |
 
 Linux library code passes text as `(long)path` and buffers as `(long)&buffer[0]`. A negative result is `-errno`; `EINTR` (`-4`) means try again. The library is not available on Windows, where `windows` and `winsock` take its place.
 
