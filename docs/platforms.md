@@ -45,7 +45,7 @@ rz build --platform linux-arm64
 
 The preview supports integer, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Direct calls use up to eight general-purpose argument registers. Executables accept arguments through `main(string args[])`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
 
-Integer, Boolean, and pointer elements work in fixed arrays, including nested arrays. The preview also supports owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in` over supported arrays. Array views use an address and length, which occupy two argument registers.
+Integer, Boolean, string, and pointer elements work in fixed arrays, including nested arrays. The preview also supports lists and typed maps of supported elements, owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in`. Array views use an address and length, which occupy two argument registers.
 
 ARM64 executables support writable globals for these scalar types and fixed aggregates made from them. The port includes owned line input, fixed-buffer input, integer input, integer and text output and interpolation, and `text_find_byte` on checked slices. Globals with implicit zero initialization reserve memory without adding zero bytes to the executable.
 

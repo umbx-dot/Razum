@@ -162,6 +162,8 @@ void internal_arm64_runtime(InternalProgram *program);
 bool internal_arm64_value(InternalProgram *program, const Expression *value, ValueType type);
 void internal_arm64_narrow(InternalProgram *program, ValueType type);
 bool internal_arm64_expression(InternalProgram *program, const Expression *value);
+bool internal_arm64_map(InternalProgram *program, const Expression *value);
+void internal_arm64_map_byte(InternalProgram *program, uint32_t offset, unsigned byte, int mismatch);
 bool internal_arm64_binary(InternalProgram *program, const Expression *value);
 bool internal_arm64_arithmetic(InternalProgram *program, Operator op, ValueType type);
 bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);

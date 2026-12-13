@@ -72,6 +72,9 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
             return true;
         }
         case EXPRESSION_CALL:
+            if (value->call.map_keys != NULL) {
+                return internal_arm64_map(program, value);
+            }
             return internal_arm64_call(program, value);
         case EXPRESSION_CAST:
             return internal_arm64_value(program, value->cast.operand, value->type);
