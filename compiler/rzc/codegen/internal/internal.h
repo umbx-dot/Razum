@@ -23,7 +23,8 @@ typedef enum {
     ENCODER_ARM64_NOT, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_ARM64_DIVIDE_FAULT, ENCODER_ARM64_LOAD_MEMORY,
     ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_MEMORY, ENCODER_ARM64_BOUNDS_FAULT,
     ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS,
-    ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE
+    ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE, ENCODER_ARM64_READ_INPUT_BYTE, ENCODER_ARM64_READ_INPUT_LINE,
+    ENCODER_ARM64_READ_INTEGER
 } EncoderOperation;
 
 enum {
@@ -94,6 +95,9 @@ typedef struct {
     int allocate_array_label;
     int release_array_label;
     int find_byte_label;
+    int read_input_byte_label;
+    int read_input_line_label;
+    int read_integer_label;
     bool optimize;
     bool windows;
     TargetCPU cpu;
@@ -140,6 +144,7 @@ bool internal_arm64_global(InternalProgram *program, const Symbol *symbol);
 bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value);
 int internal_arm64_string(InternalProgram *program, const char *text, size_t length);
 bool internal_arm64_array(InternalProgram *program, const Expression *value);
+bool internal_arm64_shrink(InternalProgram *program, const Expression *value);
 bool internal_arm64_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_arm64_slice(InternalProgram *program, const Expression *value);
 bool internal_arm64_bind_array(InternalProgram *program, const Symbol *symbol, const Expression *value, bool replaces);
@@ -161,6 +166,7 @@ bool internal_arm64_binary(InternalProgram *program, const Expression *value);
 bool internal_arm64_arithmetic(InternalProgram *program, Operator op, ValueType type);
 bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arm64_print(InternalProgram *program, const Function *target, const Expression *value);
+bool internal_arm64_input(InternalProgram *program, const Function *target);
 void internal_arm64_write(InternalProgram *program);
 bool internal_print_literal(InternalProgram *program, const char *bytes, size_t length);
 void internal_return(InternalProgram *program, int tail_label);
@@ -174,6 +180,7 @@ InternalFlow internal_finish_statement(InternalProgram *program, const Statement
 InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
+InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name);

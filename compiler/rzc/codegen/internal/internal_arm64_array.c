@@ -12,6 +12,9 @@ bool internal_arm64_array(InternalProgram *program, const Expression *value) {
         return false;
     }
     if (value->kind == EXPRESSION_CALL) {
+        if (value->call.shrinks_array) {
+            return internal_arm64_shrink(program, value);
+        }
         return value->call.is_slice ? internal_arm64_slice(program, value) : internal_arm64_call(program, value);
     }
     if (value->kind == EXPRESSION_CONDITIONAL) {

@@ -47,7 +47,7 @@ The preview supports integer, Boolean, and string values, arithmetic, shifts, co
 
 Integer, Boolean, and pointer elements work in fixed arrays, including nested arrays. The preview also supports owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in` over supported arrays. Array views use an address and length, which occupy two argument registers.
 
-ARM64 executables support writable globals for these scalar types and fixed aggregates made from them. The port includes integer and text output, integer and text interpolation, and `text_find_byte` on checked slices. Globals with implicit zero initialization reserve memory without adding zero bytes to the executable.
+ARM64 executables support writable globals for these scalar types and fixed aggregates made from them. The port includes owned line input, fixed-buffer input, integer input, integer and text output and interpolation, and `text_find_byte` on checked slices. Globals with implicit zero initialization reserve memory without adding zero bytes to the executable.
 
 Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention, including a signed 64-bit length for an unsized array parameter. Floating-point values, library data, native external calls, the remaining standard library, and a native ARM64 toolchain are still being ported. [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf64/aaelf64.rst)
 

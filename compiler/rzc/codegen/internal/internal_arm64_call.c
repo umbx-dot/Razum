@@ -31,7 +31,8 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         if (parameter->type == TYPE_ARRAY) {
             supported = internal_arm64_array(program, argument);
         } else if (parameter->type == TYPE_STRUCT) {
-            supported = internal_arm64_place(program, argument);
+            supported = argument->type == TYPE_POINTER ? internal_arm64_value(program, argument, TYPE_POINTER) :
+                        internal_arm64_place(program, argument);
         } else {
             supported = internal_arm64_value(program, argument, parameter->type);
         }
@@ -62,6 +63,9 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
             program->find_byte_label = internal_label(program);
         }
         internal_call(program, program->find_byte_label);
+        return true;
+    }
+    if (internal_arm64_input(program, target)) {
         return true;
     }
     internal_call(program, internal_function_label(program, target));

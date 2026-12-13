@@ -10,6 +10,9 @@ import arm64.write_divide_fault;
 import arm64.write_find_byte;
 import arm64.write_allocate_array;
 import arm64.write_release_array;
+import arm64.write_read_input_byte;
+import arm64.write_read_input_line;
+import arm64.write_read_integer;
 import arm64.write_integer_operation;
 import arm64.write_literal;
 import arm64.write_stack_adjust;
@@ -81,6 +84,15 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
     if (op == EncoderOperation.ARM64_FIND_BYTE) {
         arm64_write_find_byte(image, at);
         return true;
+    }
+    if (op == EncoderOperation.ARM64_READ_INPUT_BYTE) {
+        arm64_write_read_input_byte(image, at);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_READ_INPUT_LINE || op == EncoderOperation.ARM64_READ_INTEGER) {
+        if (label < 0 || label >= labels.length || labels[label] < 0) { return false; }
+        return op == EncoderOperation.ARM64_READ_INPUT_LINE ? arm64_write_read_input_line(image, at, labels[label]) :
+               arm64_write_read_integer(image, at, labels[label]);
     }
     if (op == EncoderOperation.ARM64_SCALED_ADD) {
         return arm64_scaled_add(image, at, imm);

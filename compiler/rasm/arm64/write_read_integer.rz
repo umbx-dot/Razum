@@ -1,0 +1,20 @@
+import arm64.branch;
+import bytes.write_le;
+
+const int ARM64_READ_INTEGER_SIZE = 140;
+
+bool arm64_write_read_integer(byte image[], int at, int read_line) {
+    uint code[] = {0xd10443ff, 0xf90003fe, 0x910043e0, 0xd2802001,
+                   0x94000000, 0x910043e1, 0xd2800000, 0x52800002,
+                   0x39400029, 0x7100813f, 0x54000060, 0x7100253f,
+                   0x54000061, 0x91000421, 0x17fffffa, 0x7100b53f,
+                   0x54000081, 0x52800022, 0x91000421, 0x14000004,
+                   0x7100ad3f, 0x54000041, 0x91000421, 0xd280014a,
+                   0x38401429, 0x5100c129, 0x7100253f, 0x54000068,
+                   0x9b0a2400, 0x17fffffb, 0x7100005f, 0xda800400,
+                   0xf94003fe, 0x910443ff, 0xd65f03c0};
+    for (int index = 0; index < code.length; index++) {
+        encoder_write_le(image, at + index * 4, code[index], 4);
+    }
+    return arm64_branch(image, at + 16, read_line, true, -1);
+}

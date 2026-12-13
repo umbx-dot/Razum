@@ -65,6 +65,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         case STATEMENT_SWITCH:
             return program->cpu == TARGET_CPU_ARM64 ? internal_finish_statement(program, statement, internal_arm64_switch(program, statement)) :
                    INTERNAL_UNSUPPORTED;
+        case STATEMENT_ASM:
+            return program->cpu == TARGET_CPU_ARM64 ? internal_arm64_asm(program, statement->asm_text) : INTERNAL_UNSUPPORTED;
 #endif
         case STATEMENT_BREAK:
         case STATEMENT_CONTINUE: {
@@ -99,7 +101,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
             if (value != NULL && value->kind == EXPRESSION_CALL && value->call.callee == NULL && value->call.target != NULL &&
                 value->call.arguments.count == 0 && value->type == TYPE_INT &&
-                (program->cpu == TARGET_CPU_X64 || program->function->return_type == TYPE_INT)) {
+                (program->cpu == TARGET_CPU_X64 || (program->function->return_type == TYPE_INT && !value->call.target->is_library))) {
                 int label = internal_function_label(program, value->call.target);
                 if (program->optimize) {
                     tail_label = label;

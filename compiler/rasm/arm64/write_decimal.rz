@@ -6,7 +6,7 @@ const int ARM64_DECIMAL_SIZE = 108;
 bool arm64_write_decimal(byte image[], int at, int output) {
     uint code[] = {0xd10083ff, 0xf90003fe, 0xaa0003e3, 0x52800004,
                    0x34000081, 0xf100007f, 0x1a9f57e4, 0xda835463,
-                   0x910083e1, 0x34000062, 0x52800145, 0x381ffc25,
+                   0x910083e1, 0x52800145, 0x34000042, 0x381ffc25,
                    0x9ac50866, 0x9b058cc7, 0x1100c0e7, 0x381ffc27, 0xaa0603e3, 0xb5ffff63,
                    0x34000064, 0x528005a7, 0x381ffc27,
                    0x910083e2, 0xcb010042, 0x94000000, 0xf94003fe, 0x910083ff, 0xd65f03c0};
