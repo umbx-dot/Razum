@@ -162,6 +162,7 @@ typedef enum { INTERNAL_UNSUPPORTED, INTERNAL_CONTINUES, INTERNAL_RETURNS } Inte
 InternalFlow internal_finish_statement(InternalProgram *program, const Statement *statement, InternalFlow flow);
 InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
+InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name);
