@@ -13,7 +13,17 @@ bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t 
             return false;
         }
         uint64_t fixup = ((uint64_t)(uint32_t)literal << 32) | site;
-        text_append_bytes(&program->arm64_string_fixups, (const char *)&fixup, sizeof fixup);
+        text_append_bytes(&program->arm64_pointer_fixups, (const char *)&fixup, sizeof fixup);
+        return true;
+    }
+    if (value != NULL && value->kind == EXPRESSION_FUNCTION) {
+        const Function *function = value->function_value;
+        if (function->body == NULL || function->extern_dll != NULL) {
+            return false;
+        }
+        uint32_t label = (uint32_t)internal_function_label(program, function) | UINT32_C(0x80000000);
+        uint64_t fixup = ((uint64_t)label << 32) | site;
+        text_append_bytes(&program->arm64_pointer_fixups, (const char *)&fixup, sizeof fixup);
         return true;
     }
     if (value == NULL) {

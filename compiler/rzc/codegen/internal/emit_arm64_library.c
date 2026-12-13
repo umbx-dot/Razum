@@ -62,7 +62,7 @@ cleanup:
     free(lowered.writable.data);
     free(lowered.globals.items);
     free(lowered.strings.items);
-    free(lowered.arm64_string_fixups.data);
+    free(lowered.arm64_pointer_fixups.data);
     free(names.data);
     free(symbols.data);
     return result;

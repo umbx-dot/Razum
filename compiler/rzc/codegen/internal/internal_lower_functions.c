@@ -15,7 +15,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
                         internal_arm64_storage(function->return_shape, false) >= 0);
         }
         if (arm64) {
-            signature = signature && internal_arm64_parameters(function, locations, NULL) >= 0;
+            signature = signature && internal_arm64_parameters(function->parameters, false, locations, NULL) >= 0;
         }
         if (arm64 && signature && function->has_managed_values) {
             signature = internal_arm64_managed(function);

@@ -1,18 +1,18 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_ARM64_ENCODER
-int internal_arm64_parameters(const Function *function, int locations[], int *stack_size) {
+int internal_arm64_parameters(PointerList parameters, bool shapes, int locations[], int *stack_size) {
     int slots = 0;
     int general = 0;
     int floating = 0;
     int stacked = 0;
-    for (int index = 0; index < function->parameters.count; index++) {
-        const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-        if (internal_arm64_storage(parameter->shape, parameter->symbol->is_reference) < 0) {
+    for (int index = 0; index < parameters.count; index++) {
+        const Shape *shape = shapes ? LIST_AT(parameters, Shape, index) : LIST_AT(parameters, Parameter, index)->shape;
+        if (internal_arm64_storage(shape, is_aggregate(shape->kind)) < 0) {
             return -1;
         }
-        bool real = is_floating(parameter->type);
-        int width = parameter->symbol->length_label == NULL ? 1 : 2;
+        bool real = is_floating(shape->kind);
+        int width = shape->kind == TYPE_ARRAY && shape->count < 0 ? 2 : 1;
         if (slots > ENCODER_ARM64_ARGUMENT_SLOTS - width) {
             return -1;
         }

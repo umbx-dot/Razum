@@ -4,6 +4,7 @@ int arm64_register(int reg) {
     if (reg == 40) { return 9; }
     if (reg == 41) { return 10; }
     if (reg == 42) { return 8; }
+    if (reg == 43) { return 11; }
     switch (reg) {
         case 0, 2, 30: return reg;
         case 1: return 3;

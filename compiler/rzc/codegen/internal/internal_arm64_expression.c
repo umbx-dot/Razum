@@ -49,6 +49,13 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
             return internal_arm64_allocate(program, value, false);
         case EXPRESSION_ADDRESS:
             return internal_arm64_place(program, value->unary.operand);
+        case EXPRESSION_FUNCTION:
+            if (value->function_value->body == NULL || value->function_value->extern_dll != NULL) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_ARM64_CODE_ADDRESS, ENCODER_RAX,
+                                 (uint32_t)internal_function_label(program, value->function_value));
+            return true;
         case EXPRESSION_FIELD:
         case EXPRESSION_DEREF:
         case EXPRESSION_INDEX: {

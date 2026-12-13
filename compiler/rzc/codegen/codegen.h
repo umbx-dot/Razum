@@ -116,7 +116,7 @@ char *emit_assembly_listing(const Program *program, ProgramContext *context, con
 char *emit_program(const Program *program, const PointerList *units, const char *dll_name, const char *shared_name,
                    bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs);
 char *emit_def_file(const Program *program, const char *dll_name);
-char *emit_c_header(const Program *program, bool dll);
+char *emit_c_header(const Program *program, bool dll, TargetCPU cpu);
 void emit_coff_header(TextBuffer *output, const Program *program);
 void emit_elf_object_wrappers(TextBuffer *output, const Program *program, bool directives);
 void emit_elf_object_header(TextBuffer *output, const Program *program);

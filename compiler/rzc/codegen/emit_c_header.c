@@ -149,8 +149,8 @@ static PointerList exported_structs(const Program *program) {
     return structures;
 }
 
-char *emit_c_header(const Program *program, bool dll) {
-    bool elf = program->target == TARGET_LINUX;
+char *emit_c_header(const Program *program, bool dll, TargetCPU cpu) {
+    bool elf = program->target == TARGET_LINUX && cpu == TARGET_CPU_X64;
     TextBuffer output = {0};
     text_line(&output, "#pragma once");
     text_line(&output, "");

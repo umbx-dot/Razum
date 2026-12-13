@@ -62,7 +62,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         result.binary = arm64.data;
         result.binary_length = arm64.length;
         if (object) {
-            result.header = emit_c_header(loaded.program, false);
+            result.header = emit_c_header(loaded.program, false, cpu);
         }
         return result;
 #else
@@ -98,7 +98,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
             result.definitions = emit_def_file(loaded.program, dll_name);
         }
         if (dll_name != NULL || object) {
-            result.header = emit_c_header(loaded.program, !object);
+            result.header = emit_c_header(loaded.program, !object, cpu);
         }
         return result;
     }
@@ -107,7 +107,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         result.definitions = emit_def_file(loaded.program, dll_name);
     }
     if (dll_name != NULL || object) {
-        result.header = emit_c_header(loaded.program, !object);
+        result.header = emit_c_header(loaded.program, !object, cpu);
     }
     return result;
 }

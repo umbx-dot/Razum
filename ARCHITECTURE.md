@@ -20,6 +20,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 The ARM64 stdio module under `libraries/stdio/internal/arm64/` implements decimal input, decimal output, and text formatting in Razum. The compiler checks it separately from user modules and lowers only the referenced routines.
 
+`compiler/rasm/arm64/code_address.rz` materializes local function addresses within the text section. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
+
 ## Build a project
 
 `rz` reads `razum.toml` and the lockfile. It resolves packages, selects targets and profiles, and invokes `rzc` for inputs that changed. It writes outputs and their build records together after a successful compile.

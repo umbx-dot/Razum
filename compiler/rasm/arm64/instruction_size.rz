@@ -1,4 +1,5 @@
 import bridge.instruction;
+import arm64.code_address;
 import arm64.integer_operation;
 import arm64.literal_size;
 import arm64.write_decimal;
@@ -16,6 +17,7 @@ int arm64_instruction_size(EncoderInstruction instruction) {
         case EncoderOperation.MOV_IMM: return instruction.second <= 65535 ? 4 : 8;
         case EncoderOperation.MOV_LITERAL: return arm64_literal_size(((ulong)instruction.extra << 32) | instruction.second);
         case EncoderOperation.DATA_ADDRESS, EncoderOperation.ARM64_GLOBAL_ADDRESS, EncoderOperation.JUMP_IF: return 8;
+        case EncoderOperation.ARM64_CODE_ADDRESS: return ARM64_CODE_ADDRESS_SIZE;
         case EncoderOperation.LINUX_EXIT, EncoderOperation.LINUX_WRITE_STDOUT: return 12;
         case EncoderOperation.ARM64_PRINT_DECIMAL: return ARM64_DECIMAL_SIZE;
         case EncoderOperation.ARM64_DIVIDE_FAULT: return ARM64_DIVIDE_FAULT_SIZE;

@@ -5,12 +5,17 @@
 
 bool internal_arm64_call_into(InternalProgram *program, const Expression *value, int result, bool indirect) {
     const Function *target = value->call.target;
-    if (value->call.callee != NULL || target == NULL || target->body == NULL ||
-        (result >= 0 ? !owned_record(target->return_shape) :
-         target->return_type != TYPE_VOID && !internal_arm64_scalar(target->return_type) && !managed_array(target->return_shape))) {
+    const Expression *callee = value->call.callee;
+    if (callee == NULL ? target == NULL || target->body == NULL : callee->shape == NULL) {
         return false;
     }
-    if (result < 0 && value->call.arguments.count == 1 && strcmp(target->source_path, "<rzc>/libraries/text/length.rz") == 0) {
+    const Shape *returned = callee == NULL ? target->return_shape : callee->shape->result;
+    if (result >= 0 ? !owned_record(returned) :
+        returned->kind != TYPE_VOID && !internal_arm64_scalar(returned->kind) && !managed_array(returned)) {
+        return false;
+    }
+    if (callee == NULL && result < 0 && value->call.arguments.count == 1 &&
+        strcmp(target->source_path, "<rzc>/libraries/text/length.rz") == 0) {
         if (!internal_arm64_value(program, LIST_AT(value->call.arguments, Expression, 0), TYPE_STRING)) {
             return false;
         }
@@ -18,11 +23,13 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RAX, ENCODER_RDX);
         return true;
     }
+    PointerList parameters = callee == NULL ? target->parameters : callee->shape->parameters;
+    bool saved_callee = callee != NULL && callee->kind != EXPRESSION_NAME;
     int count = value->call.arguments.count;
     int locations[ENCODER_ARM64_ARGUMENT_SLOTS];
     int stack_size;
-    int slots = internal_arm64_parameters(target, locations, &stack_size);
-    if (count != target->parameters.count || slots < 0 || program->spills > 32 - slots) {
+    int slots = internal_arm64_parameters(parameters, callee != NULL, locations, &stack_size);
+    if (count != parameters.count || slots < 0 || program->spills > 32 - slots - saved_callee) {
         return false;
     }
     int spills = program->spills;
@@ -30,30 +37,41 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)stack_size);
         program->arm64_temporary += stack_size;
     }
+    if (saved_callee) {
+        if (!internal_arm64_expression(program, callee)) {
+            goto unsupported;
+        }
+        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        program->spills++;
+    }
     for (int index = 0; index < count; index++) {
         const Expression *argument = LIST_AT(value->call.arguments, Expression, index);
-        const Parameter *parameter = LIST_AT(target->parameters, Parameter, index);
+        const Shape *parameter = callee == NULL ? LIST_AT(parameters, Parameter, index)->shape : LIST_AT(parameters, Shape, index);
         bool supported;
-        if (parameter->type == TYPE_ARRAY) {
+        if (parameter->kind == TYPE_ARRAY) {
             supported = internal_arm64_array(program, argument);
-        } else if (parameter->type == TYPE_STRUCT) {
+        } else if (parameter->kind == TYPE_STRUCT) {
             supported = argument->type == TYPE_POINTER ? internal_arm64_value(program, argument, TYPE_POINTER) :
                         internal_arm64_place(program, argument);
         } else {
-            supported = internal_arm64_value(program, argument, parameter->type);
+            supported = internal_arm64_value(program, argument, parameter->kind);
         }
         if (!supported) {
-            program->spills = spills;
-            program->arm64_temporary -= stack_size;
-            return false;
+            goto unsupported;
         }
-        int source = is_floating(parameter->type) ? ENCODER_ARM64_FLOAT0 : ENCODER_RAX;
+        int source = is_floating(parameter->kind) ? ENCODER_ARM64_FLOAT0 : ENCODER_RAX;
         internal_instruction(program, ENCODER_PUSH, source, 0);
         program->spills++;
-        if (parameter->symbol->length_label != NULL) {
+        if (parameter->kind == TYPE_ARRAY && parameter->count < 0) {
             internal_instruction(program, ENCODER_PUSH, ENCODER_RDX, 0);
             program->spills++;
         }
+    }
+    if (callee != NULL && !saved_callee) {
+        if (!internal_arm64_expression(program, callee)) {
+            goto unsupported;
+        }
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_ARM64_CALLEE, ENCODER_RAX);
     }
     for (int index = slots - 1; index >= 0; index--) {
         int location = locations[index];
@@ -61,8 +79,11 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
             internal_instruction(program, ENCODER_POP, location, 0);
         } else {
             internal_instruction(program, ENCODER_POP, ENCODER_ARM64_ADDRESS, 0);
-            internal_arm64_stack(program, false, ENCODER_ARM64_ADDRESS, index * 16 - location - 1, 8, false);
+            internal_arm64_stack(program, false, ENCODER_ARM64_ADDRESS, (index + saved_callee) * 16 - location - 1, 8, false);
         }
+    }
+    if (saved_callee) {
+        internal_instruction(program, ENCODER_POP, ENCODER_ARM64_CALLEE, 0);
     }
     program->spills = spills;
     if (result >= 0) {
@@ -73,7 +94,9 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
             internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_ARM64_RESULT, (uint32_t)result);
         }
     }
-    if (strcmp(target->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0) {
+    if (callee != NULL) {
+        internal_instruction(program, ENCODER_CALL_REG, ENCODER_ARM64_CALLEE, 0);
+    } else if (strcmp(target->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0) {
         if (program->find_byte_label == 0) {
             program->find_byte_label = internal_label(program);
         }
@@ -86,5 +109,10 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         program->arm64_temporary -= stack_size;
     }
     return true;
+
+unsupported:
+    program->spills = spills;
+    program->arm64_temporary -= stack_size;
+    return false;
 }
 #endif

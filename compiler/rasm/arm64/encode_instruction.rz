@@ -1,4 +1,5 @@
 import arm64.branch;
+import arm64.code_address;
 import arm64.condition;
 import arm64.data_address;
 import arm64.float_binary;
@@ -162,6 +163,13 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
             if (imm >= (uint)(zero ? zero_length : globals_length)) { return false; }
             arm64_data_address(image, at, (zero ? zero_at : globals_at) + (int)imm, rd);
             return true;
+        case EncoderOperation.ARM64_CODE_ADDRESS:
+            if (imm >= (uint)labels.length || labels[imm] < 0) { return false; }
+            arm64_code_address(image, at, labels[imm], rd);
+            return true;
+        case EncoderOperation.CALL_REG:
+            word = 0xd63f0000 | (rd << 5);
+            break;
         case EncoderOperation.PUSH: word = (uint)(floating ? 0xfc1f0fe0 : 0xf81f0fe0) | rd; break;
         case EncoderOperation.POP: word = (uint)(floating ? 0xfc4107e0 : 0xf84107e0) | rd; break;
         case EncoderOperation.STORE_STACK32, EncoderOperation.LOAD_STACK32:
