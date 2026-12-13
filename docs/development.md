@@ -29,7 +29,7 @@ On Windows, run this from PowerShell:
 .\build\rz.exe --version
 ```
 
-Add `--installer` on Linux or `-Installer` on Windows to build the installer and VS Code package. Set `RZ_BUILD` to choose another output directory. Set `RZ_SEED` to build with an existing `rzc`, and `RZ_SEED_SHA256` to verify its digest. [Bootstrap details](codegen.md#built-in-x86-64-backend)
+The Linux build supports x86-64 and ARM64. Add `--installer` on Linux or `-Installer` on Windows to build the installer and VS Code package. Set `RZ_BUILD` to choose another output directory. Set `RZ_SEED` to build with an existing `rzc`, and `RZ_SEED_SHA256` to verify its digest. [Bootstrap details](codegen.md#built-in-x86-64-backend)
 
 ## Source directories
 
@@ -37,7 +37,7 @@ Add `--installer` on Linux or `-Installer` on Windows to build the installer and
 |---|---|
 | `compiler/rzc` | Compiler, frontend, and bootstrap |
 | `compiler/rz` | Project builder and package commands |
-| `compiler/rasm` | x86-64 assembler and executable, object, and library writers |
+| `compiler/rasm` | x86-64 and AArch64 assembler and executable, object, and library writers |
 | `libraries` | Bundled standard library and its native helpers |
 | `installer`, `editors` | Installers and VS Code extension |
 | `docs`, `website` | Reference, interactive lessons, and Playground |

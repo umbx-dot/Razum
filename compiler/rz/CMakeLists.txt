@@ -24,7 +24,7 @@ add_custom_command(
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${RZ_IMAGE_DIRECTORY}"
     COMMAND "${RZ_COMPILER}" "${CMAKE_CURRENT_SOURCE_DIR}/driver.rz"
             -I "${CMAKE_CURRENT_SOURCE_DIR}" -I "${CMAKE_CURRENT_SOURCE_DIR}/system/${RAZUM_HOST}"
-            -I "${CMAKE_CURRENT_BINARY_DIR}" --target "${RAZUM_HOST}" -O -o "${RZ_IMAGE}"
+            -I "${CMAKE_CURRENT_BINARY_DIR}" --target "${RAZUM_TARGET}" -O -o "${RZ_IMAGE}"
     DEPENDS rzc "${RZ_COMPILER}" "${RZ_VERSION_SOURCE}" ${RZ_SOURCES}
     VERBATIM
 )

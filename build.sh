@@ -20,8 +20,8 @@ Builds rzc into ./build (or $RZ_BUILD) with CMake.
 
 Needs a C17 compiler (gcc or clang), CMake 3.20+, and Ninja or make.
 Set RZ_SEED to an existing rzc that can emit encoder objects itself.
-Set RZ_SEED_SHA256 to verify a pinned seed. A fresh x86-64 build uses the
-checked-in encoder snapshot. Tests comparing with the legacy path use NASM.
+Set RZ_SEED_SHA256 to verify a pinned seed. A fresh Linux build uses
+the checked-in encoder snapshot for its CPU. Tests comparing with the legacy path use NASM.
   Debian, Ubuntu, Raspberry Pi OS:  sudo apt install build-essential cmake ninja-build
   Fedora:                           sudo dnf install gcc cmake ninja-build
 TEXT
@@ -61,7 +61,7 @@ fi
 
 encoder=()
 case "$(uname -m)" in
-    x86_64 | amd64)
+    x86_64 | amd64 | aarch64 | arm64)
         seed="${RZ_SEED:-}"
         if [ -n "${RZ_SEED_SHA256:-}" ] && [ -z "$seed" ]; then
             echo "build.sh: RZ_SEED_SHA256 requires RZ_SEED" >&2
@@ -101,7 +101,7 @@ case "$(uname -m)" in
             encoder+=(-DRAZUM_ENCODER_BOOTSTRAP_SHA256="$RZ_SEED_SHA256")
         fi
         ;;
-    *) echo "build.sh: rzc itself builds here, but the built-in encoder requires x86-64" >&2 ;;
+    *) echo "build.sh: Razum supports x86-64 and ARM64 on Linux" >&2; exit 1 ;;
 esac
 cmake -S "$root" -B "$build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release "${encoder[@]}"
 cmake --build "$build"

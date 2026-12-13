@@ -9,7 +9,9 @@ case "$compiler" in
     *)
         suffix=
         target=linux-x64
-        if [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        if [ "${3:-}" = linux-arm64 ]; then
+            target=linux-arm64
+        elif [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
             target=alpine-x64
         fi
         ;;
