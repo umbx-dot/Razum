@@ -22,7 +22,7 @@ void rz_add_arg(RzList *arguments, string value) {
 }
 
 void rz_platform_args(RzProject *project, RzList *arguments) {
-    if (project->platform != RZ_HOST || project->architecture != RZ_X64) {
+    if (project->platform != RZ_HOST || project->architecture != RZ_HOST_ARCH) {
         rz_add_arg(arguments, "--target")
         rz_add_arg(arguments, rz_platform_name(project->platform, project->architecture))
     }

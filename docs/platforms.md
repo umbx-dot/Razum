@@ -43,7 +43,7 @@ rzc hello.rz --target linux-arm64 -o hello-arm64
 rz build --platform linux-arm64
 ```
 
-The preview supports integer, floating-point, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Scalar calls use the AArch64 integer and floating-point registers and pass excess arguments on the stack. The real math port includes rounding, powers, logarithms, and trigonometry. Executables accept arguments through `main(string args[])` and can read their environment through `environment_value`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it.
+The preview supports integer, floating-point, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Scalar calls use the AArch64 integer and floating-point registers and pass excess arguments on the stack. The real math port includes rounding, powers, logarithms, and trigonometry. Executables accept arguments through `main(string args[])` and can read their environment through `environment_value`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it. A native ARM64 project driver uses `linux-arm64` by default. Pass `--platform linux-x64` to cross-build from that host.
 
 Integer, Boolean, string, pointer, `float`, and `double` elements work in fixed arrays, including nested arrays. The preview also supports lists and typed maps of supported elements, owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in`. Array views pass an address and length as two integer arguments.
 

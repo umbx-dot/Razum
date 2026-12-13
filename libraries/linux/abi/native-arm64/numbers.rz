@@ -62,6 +62,7 @@ const long SYS_EPOLL_CTL = 21;
 const long SYS_ACCEPT4 = 242;
 const long SYS_EPOLL_CREATE1 = 20;
 const long SYS_MMAP = 222;
+const long SYS_GETPID = 172;
 const long SYS_GETUID = 174;
 const long SYS_GETRANDOM = 278;
 const long SYS_EXECVEAT = 281;
@@ -71,6 +72,9 @@ const long SYS_OPENAT = 56;
 const long SYS_MKDIRAT = 34;
 const long SYS_UNLINKAT = 35;
 const long SYS_RENAMEAT = 38;
+const long SYS_READLINKAT = 78;
+const long SYS_FCHMODAT = 53;
+const long SYS_FACCESSAT = 48;
 
 const long O_DIRECTORY = 16384;
 const long O_NOFOLLOW = 32768;

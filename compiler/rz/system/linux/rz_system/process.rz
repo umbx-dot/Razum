@@ -38,10 +38,10 @@ long *rz_child_environment(string receipt) {
 
 bool rz_capture_stdout(string output) {
     if ((long)output == 0) { return true; }
-    long file = system_call(SYS_OPEN, (long)output, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384, 0)
+    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)output, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384)
     if (file < 0) { return false; }
     if (file == 1) { return system_call(SYS_FCNTL, file, 2, 0, 0) == 0; }
-    long result = system_call(SYS_DUP2, file, 1, 0, 0)
+    long result = linux_dup_to(file, 1)
     system_call(SYS_CLOSE, file, 0, 0, 0)
     return result >= 0
 }
@@ -54,7 +54,7 @@ long rz_start_process(RzList *arguments, string directory, string output, string
     rz_push(arguments, 0)
     arguments->count--
     long *environment = rz_child_environment(receipt)
-    long child = system_call(SYS_FORK, 0, 0, 0, 0)
+    long child = linux_fork()
     if (child == 0) {
         system_call(SYS_CLOSE, report[0], 0, 0, 0)
         if (rz_capture_stdout(output) && ((long)directory == 0 || system_call(SYS_CHDIR, (long)directory, 0, 0, 0) == 0)) {
@@ -93,7 +93,7 @@ string rz_search_tool(string name) {
         if (paths[i] == ":" || paths[i] == 0) {
             string folder = i == start ? "." : rz_range(paths, start, i - start)
             string path = rz_join(folder, name)
-            if (system_call(21, (long)path, 1, 0, 0) == 0 && rz_path_kind(path, true) == PATH_FILE) {
+            if (system_call(SYS_FACCESSAT, AT_FDCWD, (long)path, 1, 0) == 0 && rz_path_kind(path, true) == PATH_FILE) {
                 return rz_absolute(path)
             }
             if (paths[i] == 0) { return (string)(char *)null; }
@@ -104,9 +104,9 @@ string rz_search_tool(string name) {
 }
 
 bool rz_same_file(string left, string right) {
-    long first[18]
-    long second[18]
-    return system_call(SYS_STAT, (long)left, (long)&first[0], 0, 0) == 0 &&
-           system_call(SYS_STAT, (long)right, (long)&second[0], 0, 0) == 0 &&
-           first[0] == second[0] && first[1] == second[1]
+    LinuxFileStatus first
+    LinuxFileStatus second
+    return system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)left, (long)&first, 0) == 0 &&
+           system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)right, (long)&second, 0) == 0 &&
+           first.device == second.device && first.inode == second.inode
 }

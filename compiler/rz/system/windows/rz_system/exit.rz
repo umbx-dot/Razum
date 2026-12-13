@@ -1,6 +1,8 @@
 import windows
+import model
 
 const int RZ_HOST = 1;
+const int RZ_HOST_ARCH = RZ_X64;
 
 void rz_exit(int code) {
     ExitProcess((uint)code)

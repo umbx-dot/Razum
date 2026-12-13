@@ -30,7 +30,7 @@ RzOptions *rz_options(string args[]) {
     RzOptions *result = new RzOptions
     if (result == null) { rz_fail("out of memory"); }
     result->platform = RZ_HOST
-    result->architecture = RZ_X64
+    result->architecture = RZ_HOST_ARCH
     result->profile = "dev"
     result->command = args[1]
     bool platform_selected = false
@@ -63,6 +63,7 @@ RzOptions *rz_options(string args[]) {
         } else if ((build || flags) && equals(arg, "--platform") && i + 1 < args.length) {
             if (platform_selected) { rz_fail("--platform may be specified once"); }
             i++
+            result->architecture = RZ_X64
             if (equals(args[i], "linux-arm64")) {
                 result->platform = RZ_LINUX
                 result->architecture = RZ_ARM64

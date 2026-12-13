@@ -1,7 +1,7 @@
 import linux
 
 long rz_lock_file(string path) {
-    long descriptor = system_call(SYS_OPEN, (long)path, 2 | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 384, 0)
+    long descriptor = system_call(SYS_OPENAT, AT_FDCWD, (long)path, 2 | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 384)
     if (descriptor < 0) { return 0; }
     long lock[4]
     lock[0] = 1
@@ -17,5 +17,5 @@ void rz_unlock_file(long lock) {
 }
 
 long rz_process_id() {
-    return system_call(39, 0, 0, 0, 0)
+    return system_call(SYS_GETPID, 0, 0, 0, 0)
 }

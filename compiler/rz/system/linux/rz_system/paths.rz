@@ -4,12 +4,12 @@ import base.path_names
 
 string rz_read_link(string link) {
     char target[4096]
-    int count = (int)system_call(89, (long)link, (long)&target[0], target.length, 0)
+    int count = (int)system_call(SYS_READLINKAT, AT_FDCWD, (long)link, (long)&target[0], target.length)
     return count < 0 || count == target.length ? (string)(char *)null : rz_range((string)&target[0], 0, count)
 }
 
 string rz_absolute(string path) {
-    long descriptor = system_call(SYS_OPEN, (long)path, 2097152 | O_CLOEXEC, 0, 0)
+    long descriptor = system_call(SYS_OPENAT, AT_FDCWD, (long)path, O_PATH | O_CLOEXEC, 0)
     if (descriptor < 0) {
         rz_fail(rz_pair("cannot resolve ", path))
     }
@@ -30,23 +30,22 @@ string rz_sibling(string name) {
 }
 
 int rz_path_kind(string path, bool follow) {
-    long status[18]
-    long call = follow ? SYS_STAT : SYS_LSTAT
-    if (system_call(call, (long)path, (long)&status[0], 0, 0) < 0) {
+    LinuxFileStatus status
+    if (system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)path, (long)&status, follow ? 0 : AT_SYMLINK_NOFOLLOW) < 0) {
         return PATH_MISSING
     }
-    long mode = status[3] & S_IFMT
+    long mode = status.mode & S_IFMT
     return mode == S_IFREG ? PATH_FILE : mode == S_IFDIR ? PATH_DIRECTORY : PATH_OTHER
 }
 
 bool rz_make_directory(string path) {
-    return system_call(SYS_MKDIR, (long)path, 511, 0, 0) == 0
+    return system_call(SYS_MKDIRAT, AT_FDCWD, (long)path, 511, 0) == 0
 }
 
 bool rz_replace(string from, string to) {
-    return system_call(SYS_RENAME, (long)from, (long)to, 0, 0) == 0
+    return system_call(SYS_RENAMEAT, AT_FDCWD, (long)from, AT_FDCWD, (long)to) == 0
 }
 
 bool rz_make_executable(string path) {
-    return system_call(90, (long)path, 493, 0, 0) == 0
+    return system_call(SYS_FCHMODAT, AT_FDCWD, (long)path, 493, 0) == 0
 }

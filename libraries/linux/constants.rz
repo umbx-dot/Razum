@@ -24,6 +24,7 @@ const long O_TRUNC = 512;
 const long O_APPEND = 1024;
 const long O_NONBLOCK = 2048;
 const long O_CLOEXEC = 524288;
+const long O_PATH = 2097152;
 
 const long SEEK_SET = 0;
 const long SEEK_CUR = 1;

@@ -89,7 +89,7 @@ void rz_build_cmake(RzProject *project, RzTarget *target, RzOptions *options, st
         rz_add_arg(&configure, "--preset")
         rz_add_arg(&configure, target->preset)
     }
-    if (project->platform != RZ_HOST) {
+    if (project->platform != RZ_HOST || project->architecture != RZ_HOST_ARCH) {
         string toolchain = rz_env("CMAKE_TOOLCHAIN_FILE")
         if ((long)target->preset == 0 && ((long)toolchain == 0 || toolchain[0] == 0)) {
             rz_fail(rz_three("target '", target->name, "': cross builds need a CMake preset or CMAKE_TOOLCHAIN_FILE"))
