@@ -8,7 +8,6 @@ bool aes_expand(AesKey key, byte *bytes, long length) {
     if (length != 16 && length != 24 && length != 32) {
         return false;
     }
-    aes_prepare();
     int words = (int)(length / 4);
     key.rounds = words + 6;
     key.features = aes_cpu_features();

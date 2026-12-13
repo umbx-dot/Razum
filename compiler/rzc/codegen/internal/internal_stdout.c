@@ -3,12 +3,12 @@
 #ifdef RAZUM_INTERNAL_ENCODER
 void internal_stdout(InternalProgram *program) {
     internal_instruction(program, ENCODER_LABEL, ENCODER_WRITE_LABEL, 0);
-    if (program->cpu == TARGET_CPU_X64) {
-        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDI, 1);
-    }
+    internal_instruction(program, ENCODER_MOV_IMM, program->cpu == TARGET_CPU_ARM64 ? ENCODER_RCX : ENCODER_RDI, 1);
     internal_instruction(program, ENCODER_LABEL, ENCODER_WRITE_AGAIN, 0);
     if (program->cpu == TARGET_CPU_ARM64) {
-        internal_instruction(program, ENCODER_LINUX_WRITE_STDOUT, 0, 0);
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RAX, ENCODER_RCX);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_ARM64_RESULT, 64);
+        internal_instruction(program, ENCODER_ARM64_SYSCALL, 0, 0);
     } else {
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 1);
         internal_instruction(program, ENCODER_SYSCALL, 0, 0);

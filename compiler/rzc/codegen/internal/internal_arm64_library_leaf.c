@@ -8,6 +8,15 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
     if (!function->is_library) {
         return false;
     }
+    if (strcmp(function->source_path, "<rzc>/libraries/stdio/errors/write_error.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_ARM64_TEXT_LENGTH, 0, 0);
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RSI, ENCODER_RAX);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 2);
+        internal_instruction(program, ENCODER_JUMP, ENCODER_WRITE_AGAIN, 0);
+        program->writes = true;
+        return true;
+    }
     if (strcmp(function->source_path, "<rzc>/libraries/json/strings/json_ascii_end.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_ARM64_JSON_ASCII_END, 0, 0);

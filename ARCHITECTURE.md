@@ -36,6 +36,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rasm/arm64/write_json_ascii_end.rz` scans 16 bytes at a time when the input contains a full block. It scans the tail or first candidate block byte by byte.
 
+`compiler/rzc/codegen/internal/internal_arm64_crypto_leaf.c` selects AES and GCM instructions for the Linux cryptography library. Rasm's `write_aes_cpu_features.rz` reads the startup capability vector. `write_aes_encrypt_hardware.rz` encodes the AES round loop, and `write_gcm_multiply_hardware.rz` encodes the GHASH field multiplication.
+
 ## Build a project
 
 `rz` reads `razum.toml` and the lockfile. It resolves packages, selects targets and profiles, and invokes `rzc` for inputs that changed. It writes outputs and their build records together after a successful compile.

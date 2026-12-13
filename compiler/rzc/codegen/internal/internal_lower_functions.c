@@ -8,7 +8,8 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         const Function *function = pending->function;
         bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
 #ifdef RAZUM_ARM64_ENCODER
-        if (arm64 && (internal_arm64_library_leaf(program, pending, console) || internal_arm64_thread_primitive(program, pending))) {
+        if (arm64 && (internal_arm64_library_leaf(program, pending, console) || internal_arm64_thread_primitive(program, pending) ||
+                      internal_arm64_crypto_leaf(program, pending, console))) {
             continue;
         }
         if (arm64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1) {

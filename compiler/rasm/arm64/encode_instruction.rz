@@ -12,6 +12,9 @@ import arm64.write_decimal;
 import arm64.write_copy_bytes;
 import arm64.thread_primitive_size;
 import arm64.write_json_ascii_end;
+import arm64.write_aes_cpu_features;
+import arm64.write_aes_encrypt_hardware;
+import arm64.write_gcm_multiply_hardware;
 import arm64.write_divide_fault;
 import arm64.write_find_byte;
 import arm64.write_allocate_array;
@@ -40,11 +43,10 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
                (op != EncoderOperation.JUMP_IF || condition >= 0) &&
                arm64_branch(image, at, labels[label], op == EncoderOperation.CALL, condition);
     }
-    if (op == EncoderOperation.LINUX_EXIT || op == EncoderOperation.LINUX_WRITE_STDOUT) {
-        bool exit = op == EncoderOperation.LINUX_EXIT;
-        encoder_write_le(image, at, (uint)(exit ? 0x52800bc8 : 0x52800020), 4);
-        encoder_write_le(image, at + 4, (uint)(exit ? 0xd4000001 : 0x52800808), 4);
-        encoder_write_le(image, at + 8, (uint)(exit ? 0xd4200000 : 0xd4000001), 4);
+    if (op == EncoderOperation.LINUX_EXIT) {
+        encoder_write_le(image, at, 0x52800bc8, 4);
+        encoder_write_le(image, at + 4, 0xd4000001, 4);
+        encoder_write_le(image, at + 8, 0xd4200000, 4);
         return true;
     }
     if (op == EncoderOperation.RET) {
@@ -109,6 +111,18 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
     }
     if (op == EncoderOperation.ARM64_JSON_ASCII_END) {
         arm64_write_json_ascii_end(image, at);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_AES_CPU_FEATURES) {
+        arm64_write_aes_cpu_features(image, at);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_AES_ENCRYPT_HARDWARE) {
+        arm64_write_aes_encrypt_hardware(image, at);
+        return true;
+    }
+    if (op == EncoderOperation.ARM64_GCM_MULTIPLY_HARDWARE) {
+        arm64_write_gcm_multiply_hardware(image, at);
         return true;
     }
     if (op == EncoderOperation.ARM64_TEXT_LENGTH) {
