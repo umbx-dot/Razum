@@ -42,7 +42,8 @@ TextBuffer internal_image(InternalProgram *program) {
         size = rzc_encode_linux_arm64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
                                       data, (int64_t)program->data.length, positions, labels,
                                       (uint8_t *)program->writable.data, (int64_t)program->writable.length,
-                                      (int32_t)program->arm64_zero_fill);
+                                      (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_string_fixups.data,
+                                      (int64_t)(program->arm64_string_fixups.length / sizeof(uint64_t)));
     } else
 #endif
     size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,

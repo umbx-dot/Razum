@@ -36,7 +36,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name) {
     if (symbols.length == 0 || !internal_lower_functions(&lowered, false) || lowered.writes || lowered.globals.count != 0) {
         goto cleanup;
     }
-    internal_arm64_traps(&lowered);
+    internal_arm64_runtime(&lowered);
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
     size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;
@@ -60,6 +60,8 @@ cleanup:
     free(lowered.data.data);
     free(lowered.writable.data);
     free(lowered.globals.items);
+    free(lowered.strings.items);
+    free(lowered.arm64_string_fixups.data);
     free(names.data);
     free(symbols.data);
     return result;

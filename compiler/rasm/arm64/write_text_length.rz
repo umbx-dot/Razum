@@ -1,0 +1,8 @@
+import bytes.write_le;
+
+void arm64_write_text_length(byte image[], int at) {
+    uint code[] = {0xd2800002, 0xb40000a0, 0x38626809, 0x34000069, 0x91000442, 0x17fffffd};
+    for (int index = 0; index < code.length; index++) {
+        encoder_write_le(image, at + index * 4, code[index], 4);
+    }
+}

@@ -3,7 +3,17 @@
 #ifdef RAZUM_ARM64_ENCODER
 #include <string.h>
 
-bool internal_arm64_global_value(char *data, const Shape *shape, const Expression *value) {
+bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value) {
+    if (shape->kind == TYPE_STRING && (value == NULL || value->kind == EXPRESSION_STRING)) {
+        int literal = internal_arm64_string(program, value == NULL ? "" : value->string.bytes,
+                                           value == NULL ? 0 : value->string.length);
+        if (literal < 0) {
+            return false;
+        }
+        uint64_t fixup = ((uint64_t)(uint32_t)literal << 32) | site;
+        text_append_bytes(&program->arm64_string_fixups, (const char *)&fixup, sizeof fixup);
+        return true;
+    }
     if (value == NULL) {
         return true;
     }
@@ -32,7 +42,8 @@ bool internal_arm64_global_value(char *data, const Shape *shape, const Expressio
             member = field->shape;
             offset = field->offset;
         }
-        if (!internal_arm64_global_value(data + offset, member, LIST_AT(value->list, Expression, index))) {
+        if (!internal_arm64_global_value(program, data + offset, site + (uint32_t)offset,
+                                         member, LIST_AT(value->list, Expression, index))) {
             return false;
         }
     }

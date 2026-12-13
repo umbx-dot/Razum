@@ -6,13 +6,15 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
     for (int index = 0; index < program->functions.count; index++) {
         const InternalFunction *pending = LIST_AT(program->functions, InternalFunction, index);
         const Function *function = pending->function;
-        bool signature = function->return_type == TYPE_INT && function->parameters.count == 0;
+        bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64 && (!console || index != 0)) {
             signature = function->return_type == TYPE_VOID || internal_arm64_scalar(function->return_type) ||
                         managed_array(function->return_shape) || (owned_record(function->return_shape) &&
                         internal_arm64_storage(function->return_shape, false) >= 0);
             signature = signature && function->body != NULL && internal_arm64_parameters(function) >= 0;
+        } else if (arm64) {
+            signature = signature && internal_arm64_parameters(function) >= 0;
         }
         if (arm64 && signature && function->has_managed_values) {
             signature = internal_arm64_managed(function);

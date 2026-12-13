@@ -43,7 +43,7 @@ bool internal_arm64_place(InternalProgram *program, const Expression *value) {
             internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
             program->spills++;
             bool supported = base->type == TYPE_ARRAY ? internal_arm64_array(program, base) :
-                             base->type == TYPE_POINTER && internal_arm64_expression(program, base);
+                             (base->type == TYPE_POINTER || base->type == TYPE_STRING) && internal_arm64_expression(program, base);
             program->spills--;
             if (!supported) {
                 return false;

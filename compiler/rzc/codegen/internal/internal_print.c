@@ -6,20 +6,29 @@
 bool internal_print(InternalProgram *program, const Expression *call) {
     const Function *target = call->call.target;
     const Expression *argument = call->call.arguments.count == 1 ? LIST_AT(call->call.arguments, Expression, 0) : NULL;
-    if (call->call.callee != NULL || target == NULL || argument == NULL) {
-        return false;
-    }
 #ifdef RAZUM_ARM64_ENCODER
-    if (program->cpu == TARGET_CPU_ARM64 && internal_arm64_scalar(argument->type)) {
-        return internal_arm64_print(program, target, argument);
+    if (program->cpu == TARGET_CPU_ARM64 && call->call.is_print_sequence) {
+        for (int index = 0; index < call->call.arguments.count; index++) {
+            if (!internal_print(program, LIST_AT(call->call.arguments, Expression, index))) {
+                return false;
+            }
+        }
+        return true;
     }
 #endif
-    if (strcmp(target->source_path, "<rzc>/libraries/stdio/output/print_string.rz") != 0 ||
-        argument->kind != EXPRESSION_STRING || argument->type != TYPE_STRING) {
+    if (call->call.callee != NULL || target == NULL) {
         return false;
     }
-    const char *end = memchr(argument->string.bytes, 0, argument->string.length);
-    size_t length = end == NULL ? argument->string.length : (size_t)(end - argument->string.bytes);
-    return internal_print_literal(program, argument->string.bytes, length);
+    if (argument != NULL && argument->kind == EXPRESSION_STRING && argument->type == TYPE_STRING &&
+        strcmp(target->source_path, "<rzc>/libraries/stdio/output/print_string.rz") == 0) {
+        const char *end = memchr(argument->string.bytes, 0, argument->string.length);
+        size_t length = end == NULL ? argument->string.length : (size_t)(end - argument->string.bytes);
+        return internal_print_literal(program, argument->string.bytes, length);
+    }
+#ifdef RAZUM_ARM64_ENCODER
+    return program->cpu == TARGET_CPU_ARM64 && internal_arm64_print(program, target, argument);
+#else
+    return false;
+#endif
 }
 #endif

@@ -3,7 +3,7 @@ import arm64.instruction_size;
 import arm64.writable_rva;
 
 int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int code_offset,
-                         byte globals[], int zero_length) {
+                         byte globals[], int zero_length, int *literal_at) {
     if (image.length > 2147483647 || image.length < code_offset || data.length > image.length - code_offset ||
         globals.length > image.length - code_offset - data.length || zero_length < 0) {
         return -1;
@@ -26,6 +26,7 @@ int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte d
         at += size;
     }
     int data_at = at;
+    *literal_at = data_at;
     int data_end = data_at + (int)data.length;
     bool writable = globals.length != 0 || zero_length != 0;
     long globals_at = writable ? ((long)data_end + 15) & -(long)16 : data_end;

@@ -15,7 +15,7 @@ bool internal_arm64_global(InternalProgram *program, const Symbol *symbol) {
     }
     const GlobalVariable *source = symbol->global;
     int bytes = internal_arm64_storage(source->shape, false);
-    bool zero_fill = source->initial == NULL;
+    bool zero_fill = source->initial == NULL && source->type != TYPE_STRING;
     size_t length = zero_fill ? program->arm64_zero_fill : program->writable.length;
     if (bytes < 0 || bytes > INT_MAX - 16 || length > (size_t)(INT_MAX - bytes - 16)) {
         return false;
@@ -27,7 +27,7 @@ bool internal_arm64_global(InternalProgram *program, const Symbol *symbol) {
         program->arm64_zero_fill += size + padding;
     } else {
         char *data = arena_alloc(size + padding);
-        if (!internal_arm64_global_value(data + padding, source->shape, source->initial)) {
+        if (!internal_arm64_global_value(program, data + padding, (uint32_t)(length + padding), source->shape, source->initial)) {
             return false;
         }
         text_append_bytes(&program->writable, data, size + padding);

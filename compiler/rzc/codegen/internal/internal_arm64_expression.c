@@ -16,6 +16,14 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
         case EXPRESSION_INT:
             internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)value->int_literal.value);
             return true;
+        case EXPRESSION_STRING: {
+            int offset = internal_arm64_string(program, value->string.bytes, value->string.length);
+            if (offset < 0) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)offset);
+            return true;
+        }
         case EXPRESSION_NAME: {
             const TypeInfo *info = type_info(value->type);
             if (value->name.symbol->kind == SYMBOL_GLOBAL) {

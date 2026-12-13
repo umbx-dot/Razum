@@ -1,14 +1,22 @@
 import bridge.encode_arm64_payload;
 import arm64.writable_rva;
 import elf.header;
+import bytes.write_le;
 
 export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[], byte data[], int labels[], byte globals[],
-                                 int zero_length) {
+                                 int zero_length, ulong string_fixups[]) {
     bool writable = globals.length > 0 || zero_length > 0;
     int code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0);
-    int end = arm64_encode_payload(image, instructions, data, labels, code_offset, globals, zero_length);
+    int literal_at;
+    int end = arm64_encode_payload(image, instructions, data, labels, code_offset, globals, zero_length, &literal_at);
     if (end < 0) { return -1; }
     int writable_at = writable ? end - (int)globals.length : 0;
+    for fixup in string_fixups {
+        uint site = (uint)fixup;
+        uint literal = (uint)(fixup >> 32);
+        if (globals.length < 8 || site > globals.length - 8 || literal >= data.length) { return -1; }
+        encoder_write_le(image, writable_at + (int)site, (ulong)ELF64_BASE + (uint)literal_at + literal, 8);
+    }
     int code_end = writable ? writable_at : end;
     int writable_rva = writable ? (int)arm64_writable_rva(writable_at) : 0;
     int writable_size = zero_length == 0 ? (int)globals.length : (int)((globals.length + 15) & -(long)16) + zero_length;

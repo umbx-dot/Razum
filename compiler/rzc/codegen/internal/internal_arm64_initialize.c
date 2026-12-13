@@ -23,6 +23,22 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
     if (bytes < 0) {
         return false;
     }
+    if (value != NULL && value->kind == EXPRESSION_STRING && shape->kind == TYPE_ARRAY && shape->element->kind == TYPE_CHAR) {
+        int length = (int)value->string.length + 1;
+        int literal = internal_arm64_string(program, value->string.bytes, value->string.length);
+        if (literal < 0) {
+            return false;
+        }
+        if (bytes > length) {
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)(offset + length));
+            internal_arm64_immediate(program, ENCODER_RDX, (uint64_t)(bytes - length));
+            internal_instruction(program, ENCODER_ARM64_CLEAR_MEMORY, 0, 0);
+        }
+        internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RCX, (uint32_t)literal);
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+        internal_arm64_copy(program, length);
+        return true;
+    }
     if (value != NULL && value->kind != EXPRESSION_LIST) {
         bool moves = owned_record(shape);
         if (moves && value->kind == EXPRESSION_CALL) {

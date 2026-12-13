@@ -12,7 +12,15 @@ bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const 
     }
     const TypeInfo *info = type_info(type);
     if (value == NULL) {
-        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        if (type == TYPE_STRING) {
+            int empty = internal_arm64_string(program, "", 0);
+            if (empty < 0) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)empty);
+        } else {
+            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        }
     } else if (!internal_arm64_value(program, value, type)) {
         return false;
     }

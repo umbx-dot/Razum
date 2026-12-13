@@ -22,7 +22,8 @@ typedef enum {
     ENCODER_ARM64_LOAD_STACK, ENCODER_ARM64_STORE_STACK, ENCODER_ARM64_INTEGER_BINARY, ENCODER_ARM64_NEGATE,
     ENCODER_ARM64_NOT, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_ARM64_DIVIDE_FAULT, ENCODER_ARM64_LOAD_MEMORY,
     ENCODER_ARM64_STORE_MEMORY, ENCODER_ARM64_SCALED_ADD, ENCODER_ARM64_CLEAR_MEMORY, ENCODER_ARM64_BOUNDS_FAULT,
-    ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS
+    ENCODER_ARM64_ALLOCATE_ARRAY, ENCODER_ARM64_RELEASE_ARRAY, ENCODER_ARM64_COPY_BLOCKS, ENCODER_ARM64_GLOBAL_ADDRESS,
+    ENCODER_ARM64_TEXT_LENGTH, ENCODER_ARM64_FIND_BYTE
 } EncoderOperation;
 
 enum {
@@ -62,8 +63,14 @@ typedef struct {
 } InternalGlobal;
 
 typedef struct {
+    size_t length;
+    uint32_t offset;
+} InternalString;
+
+typedef struct {
     PointerList functions;
     PointerList globals;
+    PointerList strings;
     int label_count;
     const Function *function;
     int frame;
@@ -75,6 +82,7 @@ typedef struct {
     size_t extra_code_padding;
     TextBuffer data;
     TextBuffer writable;
+    TextBuffer arm64_string_fixups;
     size_t arm64_zero_fill;
     TextBuffer imports;
     TextBuffer import_libraries;
@@ -85,6 +93,7 @@ typedef struct {
     int bounds_fault_label;
     int allocate_array_label;
     int release_array_label;
+    int find_byte_label;
     bool optimize;
     bool windows;
     TargetCPU cpu;
@@ -128,7 +137,8 @@ void internal_arm64_immediate(InternalProgram *program, int reg, uint64_t bits);
 void internal_arm64_stack(InternalProgram *program, bool load, int reg, int offset, unsigned size, bool sign);
 bool internal_arm64_place(InternalProgram *program, const Expression *value);
 bool internal_arm64_global(InternalProgram *program, const Symbol *symbol);
-bool internal_arm64_global_value(char *data, const Shape *shape, const Expression *value);
+bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value);
+int internal_arm64_string(InternalProgram *program, const char *text, size_t length);
 bool internal_arm64_array(InternalProgram *program, const Expression *value);
 bool internal_arm64_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_arm64_slice(InternalProgram *program, const Expression *value);
@@ -143,7 +153,7 @@ bool internal_arm64_return_value(InternalProgram *program, const Statement *stat
 bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int offset, const Expression *value);
 bool internal_arm64_assign(InternalProgram *program, const Expression *target, const Expression *value, Operator op, bool replaces);
 void internal_arm64_bounds(InternalProgram *program, int index, int limit, uint32_t condition);
-void internal_arm64_traps(InternalProgram *program);
+void internal_arm64_runtime(InternalProgram *program);
 bool internal_arm64_value(InternalProgram *program, const Expression *value, ValueType type);
 void internal_arm64_narrow(InternalProgram *program, ValueType type);
 bool internal_arm64_expression(InternalProgram *program, const Expression *value);
@@ -151,6 +161,7 @@ bool internal_arm64_binary(InternalProgram *program, const Expression *value);
 bool internal_arm64_arithmetic(InternalProgram *program, Operator op, ValueType type);
 bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arm64_print(InternalProgram *program, const Function *target, const Expression *value);
+void internal_arm64_write(InternalProgram *program);
 bool internal_print_literal(InternalProgram *program, const char *bytes, size_t length);
 void internal_return(InternalProgram *program, int tail_label);
 bool internal_lower_functions(InternalProgram *program, bool console);

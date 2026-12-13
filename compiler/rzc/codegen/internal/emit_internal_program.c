@@ -12,13 +12,17 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
                                .windows = program->target == TARGET_WINDOWS, .cpu = cpu};
-    int main_label = internal_function_label(&lowered, find_function(program, "main"));
+    const Function *main_function = find_function(program, "main");
+    lowered.arguments = cpu == TARGET_CPU_ARM64 && main_function->parameters.count != 0;
+    int main_label = internal_function_label(&lowered, main_function);
     internal_console_entry(&lowered, main_label, -1, -1);
     if (!internal_lower_functions(&lowered, true)) {
         free(lowered.instructions.data);
         free(lowered.data.data);
         free(lowered.writable.data);
         free(lowered.globals.items);
+        free(lowered.strings.items);
+        free(lowered.arm64_string_fixups.data);
         return (TextBuffer){0};
     }
     if (lowered.writes) {
@@ -33,13 +37,15 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu) {
         internal_instruction(&lowered, ENCODER_ARM64_PRINT_DECIMAL, ENCODER_WRITE_LABEL, 0);
     }
 #ifdef RAZUM_ARM64_ENCODER
-    internal_arm64_traps(&lowered);
+    internal_arm64_runtime(&lowered);
 #endif
     TextBuffer image = internal_image(&lowered);
     free(lowered.instructions.data);
     free(lowered.data.data);
     free(lowered.writable.data);
     free(lowered.globals.items);
+    free(lowered.strings.items);
+    free(lowered.arm64_string_fixups.data);
     if (image.data == NULL) {
         fatal_error("the internal encoder could not lay out the executable");
     }

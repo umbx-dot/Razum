@@ -3,6 +3,7 @@ import arm64.integer_operation;
 import arm64.literal_size;
 import arm64.write_decimal;
 import arm64.write_divide_fault;
+import arm64.write_find_byte;
 import arm64.write_allocate_array;
 import arm64.write_release_array;
 
@@ -19,6 +20,8 @@ int arm64_instruction_size(EncoderInstruction instruction) {
         case EncoderOperation.ARM64_RELEASE_ARRAY: return ARM64_RELEASE_ARRAY_SIZE;
         case EncoderOperation.ARM64_CLEAR_MEMORY: return 12;
         case EncoderOperation.ARM64_COPY_BLOCKS: return 16;
+        case EncoderOperation.ARM64_TEXT_LENGTH: return 24;
+        case EncoderOperation.ARM64_FIND_BYTE: return ARM64_FIND_BYTE_SIZE;
         case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP, EncoderOperation.ADDRESS_STACK:
             return instruction.second <= 4095 ? 4 : 8;
         case EncoderOperation.ARM64_SCALED_ADD:
