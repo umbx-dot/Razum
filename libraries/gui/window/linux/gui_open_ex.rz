@@ -57,6 +57,7 @@ bool gui_open_ex(string title, int width, int height, GuiWindowOptions options) 
         }
         return true;
     }
+    gui.bar_height = options.titlebar == GUI_TITLEBAR_NONE ? 0 : GUI_TITLE_HEIGHT;
     gui_desktop.backend = GUI_WAYLAND;
     if (!gui_wl_open(gui_desktop.title)) {
         gui_disconnect();
@@ -70,8 +71,6 @@ bool gui_open_ex(string title, int width, int height, GuiWindowOptions options) 
             gui_close();
             return false;
         }
-    } else {
-        gui.bar_height = options.titlebar == GUI_TITLEBAR_NONE ? 0 : GUI_TITLE_HEIGHT;
     }
     if (!gui_resize_buffer()) {
         gui_close();

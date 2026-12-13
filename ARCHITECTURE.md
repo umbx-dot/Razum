@@ -44,6 +44,8 @@ The `exp2` and `fmod` directories under `libraries/math/real/` contain implement
 
 `compiler/rasm/arm64/write_json_ascii_end.rz` scans 16 bytes at a time when the input contains a full block. It scans the tail or first candidate block byte by byte.
 
+`libraries/gui/window/linux/gui_open_ex.rz` chooses the Wayland title bar height before window negotiation so the content size excludes the title bar. `gui_wl_clipboard_event.rz` uses the Linux ABI tables when masking signals during clipboard transfers.
+
 `compiler/rasm/arm64/write_fill_pixels.rz` fills eight pixels per vector store. Wayland pixel copies pass a byte count to the overlap-aware copy routine.
 
 `compiler/rzc/codegen/internal/internal_arm64_crypto_leaf.c` selects AES and GCM instructions for the Linux cryptography library. Rasm's `write_aes_cpu_features.rz` reads the startup capability vector. `write_aes_encrypt_hardware.rz` encodes the AES round loop, and `write_gcm_multiply_hardware.rz` encodes the GHASH field multiplication.

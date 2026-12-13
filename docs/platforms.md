@@ -53,7 +53,7 @@ The `filesystem` library supports buffered reads and writes, checked file buffer
 
 Standalone programs use hardware AES and GHASH when Linux reports the necessary instructions. The software implementation supports CPUs without those capabilities.
 
-Offscreen GUI rendering and text editing are verified on the Pi. Interactive X11 and Wayland checks are pending for ARM64.
+GUI tests on the Pi exercised offscreen rendering, text editing, and live X11 and Wayland connections through Xvfb and Weston.
 
 The HTTP server supports plain HTTP and TLS 1.2 and 1.3 on ARM64. The bundled HTTPS client helper is still being ported. All 90 Linux program fixtures, including [ARM64 assembly](assembly.md#linux-arm64), pass on the Pi in plain and optimized builds.
 
