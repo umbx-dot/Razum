@@ -1,0 +1,24 @@
+double atan2(double y, double x) {
+    if (x != x || y != y) { return x + y }
+    ulong x_bits = 0
+    ulong y_bits = 0
+    unsafe {
+        x_bits = *(ulong *)&x
+        y_bits = *(ulong *)&y
+    }
+    double across = (x_bits >> 63) != 0 ? -x : x
+    double up = (y_bits >> 63) != 0 ? -y : y
+    double angle = 0.0
+    if (up != 0.0) {
+        const double max_finite = 1.7976931348623157e308
+        if (up > max_finite && across > max_finite) {
+            angle = 0.78539816339744830962
+        } else if (up > across) {
+            angle = 1.57079632679489661923 - arm64_atan_unit(across / up)
+        } else {
+            angle = arm64_atan_unit(up / across)
+        }
+    }
+    if ((x_bits >> 63) != 0) { angle = 3.14159265358979323846 - angle }
+    return (y_bits >> 63) != 0 ? -angle : angle
+}

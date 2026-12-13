@@ -1,0 +1,4 @@
+struct Arm64TrigAngle {
+    double value
+    int quadrant
+}

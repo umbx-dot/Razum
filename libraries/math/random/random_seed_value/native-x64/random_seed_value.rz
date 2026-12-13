@@ -1,0 +1,7 @@
+ulong random_seed_value() {
+    asm {
+        rdtsc
+        shl rdx, 32
+        or rax, rdx
+    }
+}

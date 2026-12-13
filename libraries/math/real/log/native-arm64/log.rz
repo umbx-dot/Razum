@@ -1,0 +1,5 @@
+import math.real.log2
+
+double log(double value) {
+    return log2(value) * 0.69314718055994530942
+}

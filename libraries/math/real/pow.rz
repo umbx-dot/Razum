@@ -1,5 +1,6 @@
 import math.real.exp2;
 import math.real.fmod;
+import math.real.log2;
 
 double pow(double base, double exponent) {
     if (exponent == 0.0) {

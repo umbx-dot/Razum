@@ -1,0 +1,42 @@
+double log2(double value) {
+    if (value == 0.0) { return -1.0 / 0.0 }
+    if (value < 0.0) { return 0.0 / 0.0 }
+    if (!(value <= 1.7976931348623157e308)) { return value + value }
+    ulong bits = 0
+    unsafe { bits = *(ulong *)&value }
+    int scale = (int)(bits >> 52) - 1023
+    ulong mantissa = bits & 0x000fffffffffffff
+    if (scale == -1023) {
+        scale = -1022
+        while (mantissa < 0x0010000000000000) {
+            mantissa <<= 1
+            scale--
+        }
+        mantissa &= 0x000fffffffffffff
+    }
+    double normalized
+    unsafe {
+        ulong *normalized_bits = (ulong *)&normalized;
+        *normalized_bits = 0x3ff0000000000000 | mantissa
+    }
+    if (normalized > 1.4142135623730951) {
+        normalized *= 0.5
+        scale++
+    }
+    double ratio = (normalized - 1.0) / (normalized + 1.0)
+    double square = ratio * ratio
+    double series = 0.04
+    series = 0.043478260869565216 + square * series
+    series = 0.047619047619047616 + square * series
+    series = 0.05263157894736842 + square * series
+    series = 0.058823529411764705 + square * series
+    series = 0.06666666666666667 + square * series
+    series = 0.07692307692307693 + square * series
+    series = 0.09090909090909091 + square * series
+    series = 0.1111111111111111 + square * series
+    series = 0.14285714285714285 + square * series
+    series = 0.2 + square * series
+    series = 0.3333333333333333 + square * series
+    double natural = 2.0 * (ratio + (ratio * square) * series)
+    return (double)scale + natural * 1.4426950408889634
+}

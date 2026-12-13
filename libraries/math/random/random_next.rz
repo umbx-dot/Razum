@@ -1,13 +1,8 @@
+import math.random.random_seed_value;
+
 ulong random_next() {
     if (random_state == 0) {
-        ulong clock = 0;
-        asm {
-            rdtsc
-            shl rdx, 32
-            or rax, rdx
-            mov qword [rsp + .clock], rax
-        }
-        seed_random(clock);
+        seed_random(random_seed_value());
     }
     ulong value = random_state;
     value ^= value >> 12;

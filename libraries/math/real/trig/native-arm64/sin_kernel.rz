@@ -1,0 +1,12 @@
+double arm64_sin_kernel(double value) {
+    double square = value * value
+    double series = 2.8114572543455206e-15
+    series = -7.647163731819816e-13 + square * series
+    series = 1.6059043836821613e-10 + square * series
+    series = -2.505210838544172e-8 + square * series
+    series = 2.7557319223985893e-6 + square * series
+    series = -0.0001984126984126984 + square * series
+    series = 0.008333333333333333 + square * series
+    series = -0.16666666666666666 + square * series
+    return value + (value * square) * series
+}

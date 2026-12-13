@@ -1,0 +1,12 @@
+import math.real.trig
+
+double sin(double value) {
+    if (value == 0.0) { return value }
+    double magnitude = value < 0.0 ? -value : value
+    if (!(magnitude <= 1.7976931348623157e308)) { return value - value }
+    Arm64TrigAngle angle
+    arm64_reduce_angle(magnitude, angle)
+    double result = (angle.quadrant & 1) == 0 ? arm64_sin_kernel(angle.value) : arm64_cos_kernel(angle.value)
+    if ((angle.quadrant & 2) != 0) { result = -result }
+    return value < 0.0 ? -result : result
+}

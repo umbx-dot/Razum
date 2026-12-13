@@ -1,3 +1,5 @@
+import math.real.atan2;
+
 double asin(double value) {
     return atan2(value, sqrt(1.0 - value * value));
 }
