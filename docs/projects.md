@@ -27,7 +27,7 @@ The first command puts the executable in `build/linux-x64/dev/` or `build/window
 
 ### Cross-compilation
 
-Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. Linux ARM64 supports executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to both Linux architectures. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64 preview](platforms.md#linux-arm64-preview)
+Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. Linux ARM64 supports executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to both Linux architectures. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64](platforms.md#linux-arm64)
 
 ### Incremental builds
 

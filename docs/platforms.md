@@ -1,6 +1,6 @@
 # Platforms
 
-Razum runs on Windows and Linux x86-64. Source builds also provide native tools for the Linux ARM64 preview. The compiler can target all three systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows x86-64 and Linux x86-64 and ARM64. The compiler can target all three systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -34,7 +34,7 @@ Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 un
 
 Unicode source, import directory, and output paths in Windows `rzc` require Windows 10 version 1903 or later.
 
-## Linux ARM64 preview
+## Linux ARM64
 
 Build a Linux ARM64 executable on any supported host.
 

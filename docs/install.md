@@ -1,6 +1,6 @@
 # Install Razum
 
-Razum runs on x86-64 Windows 10 and 11 and x86-64 Linux. The installers include the compiler (`rzc`) and project builder (`rz`). [Download the latest release](https://github.com/umbx-dot/Razum/releases/latest)
+Razum runs on x86-64 Windows 10 and 11 and on x86-64 and ARM64 Linux. The installers include the compiler (`rzc`) and project builder (`rz`). [Download the latest release](https://github.com/umbx-dot/Razum/releases/latest)
 
 ## Windows
 
@@ -23,8 +23,10 @@ The installer selects the package for your CPU and C library and checks its rele
 |---|---|
 | x86-64 Linux with glibc 2.35 or later | `razum-setup.sh` |
 | x86-64 Alpine Linux 3.25 with musl | `razum-setup-musl.sh` |
+| ARM64 Linux with glibc (built on Ubuntu 24.04) | `razum-setup-linux-arm64.sh` |
+| ARM64 Alpine Linux 3.25 with musl | `razum-setup-musl-arm64.sh` |
 
-For the Linux ARM64 preview, run `./build.sh --installer` from source and launch `build/razum-setup.sh`. The ARM64 packaging workflow names its glibc and musl assets `razum-setup-linux-arm64.sh` and `razum-setup-musl-arm64.sh`. [Build from source](development.md#build-from-source)
+ARM64 installers are available from v0.3.5. To build an installer from source, run `./build.sh --installer` and launch `build/razum-setup.sh`. [Build from source](development.md#build-from-source)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh
@@ -32,11 +34,12 @@ curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux
 
 Run it again to upgrade. To install a specific release, pass its tag as `RAZUM_INSTALL_VERSION` to `sh`. To uninstall, use `| sh -s -- --uninstall`. Tags through v0.3.3 contain only the glibc Linux package. See [building from source](development.md#build-from-source) for Alpine build commands.
 
-For an interactive install or to add the VS Code extension, download the installer for your system and `SHA256SUMS`. On Alpine, use `razum-setup-musl.sh` in the command below.
+For an interactive install or to add the VS Code extension, download the installer for your system and `SHA256SUMS`. Set `installer` to the filename in the table for your system.
 
 ```sh
-grep '  razum-setup.sh$' SHA256SUMS | sha256sum -c
-sh razum-setup.sh
+installer=razum-setup.sh
+grep -F "  $installer" SHA256SUMS | sha256sum -c
+sh "$installer"
 ```
 
 Use `--prefix DIRECTORY` to install elsewhere. Use the same prefix when uninstalling.
