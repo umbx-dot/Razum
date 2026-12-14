@@ -27,7 +27,7 @@ The first command puts the executable in `build/linux-x64/dev/` or `build/window
 
 ### Cross-compilation
 
-Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. The ARM64 preview handles scalar Razum executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to both Linux architectures. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64 preview](platforms.md#linux-arm64-preview)
+Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. Linux ARM64 supports executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to both Linux architectures. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64 preview](platforms.md#linux-arm64-preview)
 
 ### Incremental builds
 
@@ -140,7 +140,7 @@ Both commands should print `21`. For exported data and callback conventions, see
 
 ## Native ABI
 
-`rzc module.rz --object` emits `module.obj` or `module.o` with `module.h`. Objects support exported C ABI functions and globals, local calls and relocated data. Linux exports use the System V x86-64 ABI. The generated header marks function pointers `ms_abi` for callbacks. Give a C or C++ callback that attribute when the header asks for it.
+`rzc module.rz --object` emits `module.obj` or `module.o` with `module.h`. Objects support exported C ABI functions and globals, local calls and relocated data. Use the generated header for function and callback declarations. Linux x86-64 uses System V, Linux ARM64 uses AAPCS64, and Windows x86-64 uses the Microsoft x64 ABI.
 
 Access exported ELF data with `dlsym` or compile the caller with `-fPIC`. [NASM ELF symbol visibility](https://www.nasm.us/doc/nasm09.html#section-9.10.5)
 

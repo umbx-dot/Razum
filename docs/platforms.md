@@ -23,12 +23,12 @@ Razum runs on Windows and Linux x86-64. Source builds also provide native tools 
 | `extern` functions from DLLs | yes | no (an error names the function and its DLL) |
 | `--dll` | yes | no |
 | `--object` | x64 COFF `.obj` and C ABI header | x64 ELF `.o` and C ABI header |
-| `--shared` | DLL, C ABI header and `.def` | `.so` and C ABI header. Requires `cc` or `RZ_CC`. |
+| `--shared` | DLL, C ABI header and `.def` | `.so` and C ABI header |
 | `rz build` | Manifest targets, profiles and locked source packages | Same driver for Linux targets |
 | Installer | `razum-setup.exe` | `razum-setup.sh` for glibc or `razum-setup-musl.sh` for Alpine |
+| Razum website server | yes | yes: `./website/start.sh` builds and serves the site with the host `rzc` |
 
 Both Linux packages target the same x86-64 Linux kernel ABI. Standalone executables that use only the kernel can run with either userspace. If you use the embedded HTTPS or archive helpers, build with the compiler package for the deployment system's C library. [Installation](install.md#linux)
-| Razum website server | yes | yes: `./website/start.sh` builds and serves the site with the host `rzc` |
 
 Tested on Windows 11 build 26200 (GCC 16.2, MSYS2 UCRT64) and Fedora Linux 45 under WSL 2 (GCC 16.2, NASM 3.02, curl, OpenSSL, gawk).
 
@@ -45,9 +45,9 @@ rz build --platform linux-arm64
 
 On Linux ARM64, run `./build.sh --installer` to build native tools. The native compiler and project driver default to `linux-arm64`. Pass `--target linux-x64` to `rzc` or `--platform linux-x64` to `rz` for an x86-64 build. [Install from source](development.md#build-from-source)
 
-All 91 Linux program fixtures passed on the Raspberry Pi 5 in plain and optimized builds. The native suite also covered the project driver, HTTPS, archives, and X11 and Wayland. [ARM64 assembly](assembly.md#linux-arm64)
+The full applicable Linux suite passed on Debian ARM64 on the Raspberry Pi 5 and Alpine 3.25. All 91 Linux program fixtures passed on the Pi in plain and optimized builds. Integration tests covered the project driver, HTTPS, archives, C linking, X11, and Wayland. [ARM64 assembly](assembly.md#linux-arm64)
 
-Use `--object` and `--shared` for native ELF libraries. Rasm emits the artifact and `rzc` writes its C header. Unsized arrays pass their address and signed 64-bit length as separate arguments. The linker resolves foreign functions declared with `extern` in assembly objects. [External branches](assembly.md#linux-arm64) · [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
+Rasm writes ARM64 `.o` and `.so` files directly and `rzc` writes the C header. To use foreign functions declared with `extern` in assembly, emit a `.o` file and pass it to the native linker. Unsized arrays pass their address and signed 64-bit length as separate arguments. [External branches](assembly.md#linux-arm64) · [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split
 

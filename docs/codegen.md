@@ -33,10 +33,11 @@ rzc hello.rz -S
 
 ## Cross-compilation
 
-Pass `--target linux` or `--target windows` to select the x86-64 output system. A Razum project uses `rz build --platform linux` or `rz build --platform windows`.
+Use `--target` with `linux-x64`, `linux-arm64`, or `windows-x64`. A Razum project takes the same names with `rz build --platform`.
 
 ```sh
-rzc hello.rz --target windows -o hello.exe
+rzc hello.rz --target windows-x64 -o hello.exe
+rzc hello.rz --target linux-arm64 -o hello-arm64
 ```
 
 Programs that use the archive helper or Linux HTTPS client may need the target's helper embedded in the cross-compiler. Use `RAZUM_CROSS_LINUX_ARCHIVE_BACKEND` and `RAZUM_CROSS_LINUX_HTTPS_BACKEND` at CMake configure time to embed helper executables for the other Linux CPU. Windows builds use these options for Linux ARM64 helpers. For Windows and Linux x86-64 cross builds, use `RAZUM_FOREIGN_ARCHIVE_BACKEND` and `RAZUM_LINUX_HTTPS_BACKEND` as applicable. [Platform support](platforms.md)
@@ -49,7 +50,7 @@ Use `--object` to produce an object and its C header. Use `--shared` to build a 
 
 ## Functions and the stack frame
 
-Linux exports use the System V x86-64 ABI. Windows exports use the Microsoft x64 ABI. Use the generated header for callbacks because it specifies the convention the compiler expects. When calling native functions, follow the target's rules for registers, stack alignment, and return values. [Platform guide](platforms.md) · [CMake integration](cmake.md)
+The target ABI defines registers, stack alignment, and return values. Use the generated header for function and callback declarations. [Native ABI](projects.md#native-abi) · [CMake integration](cmake.md)
 
 Arrays are contiguous. Struct fields follow declaration order, with padding for alignment. The generated C header is the interface for a foreign caller. Rebuild the caller when an exported type or function changes.
 
