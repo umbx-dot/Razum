@@ -1,11 +1,13 @@
 #include "driver/driver.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include "analysis/analysis.h"
 #include "checking/checking.h"
 #include "codegen/codegen.h"
 #include "codegen/internal/internal.h"
+#include "common/arena.h"
 #include "common/diagnostics.h"
 
 static bool has_export(const Program *program) {
@@ -55,13 +57,24 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
         const Program *runtime = load_arm64_runtime(loaded.program);
-        TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units) :
-                           emit_internal_program(loaded.program, cpu, runtime, &loaded.units);
+        const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
+        TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
+                           emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
         if (arm64.data == NULL) {
             fatal_error("Rasm's Linux ARM64 backend cannot lower this program yet");
         }
-        result.binary = arm64.data;
-        result.binary_length = arm64.length;
+        if (use_encoder) {
+            result.binary = arm64.data;
+            result.binary_length = arm64.length;
+        }
+        for (int index = 0; index < loaded.units.count; index++) {
+            const AsmUnit *unit = LIST_AT(loaded.units, AsmUnit, index);
+            if (strncmp(unit->origin, "<rzc>/", 6) != 0) {
+                AssemblyInclude *input = arena_alloc(sizeof *input);
+                *input = (AssemblyInclude){unit->origin, unit->text, strlen(unit->text)};
+                list_push(&result.assembly_inputs, input);
+            }
+        }
         if (object) {
             result.header = emit_c_header(loaded.program, false, cpu);
         }
@@ -73,7 +86,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
     if (use_encoder && !object && dll_name == NULL) {
-        binary = emit_internal_program(loaded.program, cpu, NULL, NULL);
+        binary = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
         if (binary.data != NULL && !keep_assembly) {
             result.binary = binary.data;
             result.binary_length = binary.length;

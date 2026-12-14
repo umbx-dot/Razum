@@ -26,7 +26,7 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rasm/arm64/code_address.rz` materializes local function and relocatable literal addresses within the text section. `compiler/rasm/object/elf.rz` marks the ARM64 code and literal ranges for ELF tools. The ARM64 ELF relocation writers record code references to writable globals and initialized pointers. `internal_arm64_global_slot.c` allocates initialized and zero-fill globals for executables and libraries. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.
 
-`compiler/rzc/codegen/internal/internal_arm64_asm.c` parses ARM64 inline instructions. Its operand, instruction, and branch helpers lower to the shared encoder stream. `internal_arm64_link_asm.c` adds assembly units when their labels are referenced and records unresolved external calls for native linkers. `load_program.c` selects `native-x64` and `native-arm64` consistently for embedded and disk modules.
+`compiler/rzc/codegen/internal/internal_arm64_asm.c` parses ARM64 inline instructions. Its operand, instruction, and branch helpers lower to the shared encoder stream. `internal_arm64_link_asm.c` adds assembly units when their labels are referenced and records unresolved external calls for native linkers. `internal_arm64_listing.c` uses resolved positions and encoded bytes to render an optional listing. `load_program.c` selects `native-x64` and `native-arm64` consistently for embedded and disk modules.
 
 `compiler/rzc/codegen/internal/internal_arm64_math_unary.c` selects native scalar math instructions for the standard routines that have a direct AArch64 equivalent.
 

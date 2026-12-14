@@ -7,7 +7,7 @@
 
 #include "common/arena.h"
 
-TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units) {
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing) {
     if (program->is_window_program) {
         return (TextBuffer){0};
     }
@@ -45,11 +45,21 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         text_append_bytes(&symbols, (const char *)&symbol, sizeof symbol);
         text_append_bytes(&names, variable->name, strlen(variable->name) + 1);
     }
+    int first_label = 0;
+    int last_label = 0;
+    if (listing != NULL) {
+        first_label = internal_label(&lowered);
+        internal_instruction(&lowered, ENCODER_LABEL, first_label, 0);
+    }
     if (symbols.length == 0 || !internal_lower_functions(&lowered, false)) {
         goto cleanup;
     }
     internal_arm64_link_asm(&lowered, units, &symbols, &names);
     internal_arm64_runtime(&lowered);
+    if (listing != NULL) {
+        last_label = internal_label(&lowered);
+        internal_instruction(&lowered, ENCODER_LABEL, last_label, 0);
+    }
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
     size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;
@@ -83,6 +93,9 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
                                           (uint64_t *)lowered.arm64_pointer_fixups.data, (int64_t)pointers);
     if (length >= 0) {
         result = (TextBuffer){.data = (char *)image, .length = (size_t)length, .capacity = (size_t)capacity};
+        if (listing != NULL) {
+            *listing = internal_arm64_listing(&lowered, image, positions, first_label, last_label);
+        }
     }
 cleanup:
     free(lowered.instructions.data);

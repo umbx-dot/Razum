@@ -135,8 +135,10 @@ static inline uint64_t internal_import_reserve(const InternalProgram *program, s
 void internal_instruction(InternalProgram *program, EncoderOperation operation, int first, uint32_t second);
 void internal_instruction_extra(InternalProgram *program, EncoderOperation operation, int first, uint32_t second, uint32_t extra);
 void internal_console_entry(InternalProgram *program, int main_label, int argument_label, int flush_label);
-TextBuffer internal_image(InternalProgram *program);
+TextBuffer internal_image(InternalProgram *program, const char **listing, int first_label);
 int internal_label(InternalProgram *program);
+const char *internal_arm64_listing(const InternalProgram *program, const uint8_t *image, const int32_t *positions,
+                                   int first_label, int last_label);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right);
@@ -221,6 +223,6 @@ InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *st
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
-TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units);
-TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units);
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units, const char **listing);
+TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
 #endif

@@ -121,7 +121,7 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
         generated_bss(&assembly, &runtime_bss) && generated_readonly(&assembly, &runtime_readonly) &&
         all_labels_defined(&assembly)) {
         assembly.program.separate_data = assembly.program.data.length != 0 || runtime_bss.length != 0 || (windows && assembly.program.readonly);
-        image = internal_image(&assembly.program);
+        image = internal_image(&assembly.program, NULL, 0);
     }
     free(runtime_code.data);
     free(runtime_data.data);

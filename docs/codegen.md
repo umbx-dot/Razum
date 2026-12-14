@@ -29,7 +29,7 @@ rzc hello.rz --asm
 rzc hello.rz -S
 ```
 
-`--asm` keeps the assembly beside the binary. `-S` emits the listing alone. The listing uses NASM syntax. If Rasm encounters an unsupported form, the compiler reports the error and keeps the previous binary.
+`--asm` keeps the assembly beside the binary. `-S` emits the listing alone. On x86-64 the listing uses NASM syntax. On ARM64 it shows encoded `.inst` words with file offsets, labels, frame slots and data ranges. ELF relocation records stay in the object. If Rasm encounters an unsupported form, the compiler reports the error and keeps the previous binary.
 
 ## Cross-compilation
 

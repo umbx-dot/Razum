@@ -6,12 +6,17 @@
 #include "checking/checking.h"
 #include "common/diagnostics.h"
 
-TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units) {
+TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units, const char **listing) {
     if (program->is_window_program) {
         return (TextBuffer){0};
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
                                .windows = program->target == TARGET_WINDOWS, .cpu = cpu, .arm64_libraries = runtime};
+    int first_label = 0;
+    if (listing != NULL) {
+        first_label = internal_label(&lowered);
+        internal_instruction(&lowered, ENCODER_LABEL, first_label, 0);
+    }
     const Function *main_function = find_function(program, "main");
     lowered.arguments = cpu == TARGET_CPU_ARM64 && main_function->parameters.count != 0;
     int main_label = internal_function_label(&lowered, main_function);
@@ -42,7 +47,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
 #else
     (void)units;
 #endif
-    TextBuffer image = internal_image(&lowered);
+    TextBuffer image = internal_image(&lowered, listing, first_label);
     free(lowered.instructions.data);
     free(lowered.data.data);
     free(lowered.writable.data);

@@ -128,7 +128,7 @@ bool parse_options(int argc, char **argv, Options *options) {
         if (options->target != TARGET_LINUX) {
             return usage_error("ARM64 currently targets Linux", "");
         }
-        if (options->asm_only || options->keep_asm || options->dll || options->zen3 || options->window_program > 0) {
+        if (options->dll || options->zen3 || options->window_program > 0) {
             return usage_error("linux-arm64 requires native Linux output with default CPU tuning", "");
         }
     }

@@ -6,7 +6,17 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
-TextBuffer internal_image(InternalProgram *program) {
+TextBuffer internal_image(InternalProgram *program, const char **listing, int first_label) {
+#ifdef RAZUM_ARM64_ENCODER
+    int last_label = 0;
+    if (listing != NULL) {
+        last_label = internal_label(program);
+        internal_instruction(program, ENCODER_LABEL, last_label, 0);
+    }
+#else
+    (void)listing;
+    (void)first_label;
+#endif
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
     size_t max_instruction = program->cpu == TARGET_CPU_ARM64 ? 16 : 15;
@@ -62,6 +72,11 @@ TextBuffer internal_image(InternalProgram *program) {
         return (TextBuffer){0};
     }
     image.length = (size_t)size;
+#ifdef RAZUM_ARM64_ENCODER
+    if (listing != NULL) {
+        *listing = internal_arm64_listing(program, (const uint8_t *)image.data, positions, first_label, last_label);
+    }
+#endif
     return image;
 }
 #endif
