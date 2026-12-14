@@ -12,7 +12,7 @@ Arm64FloatUnary internal_arm64_math_unary(const Function *function) {
     if (strcmp(path, "sqrt.rz") == 0) {
         return ARM64_FLOAT_SQRT;
     }
-    if (strcmp(path, "floor.rz") == 0) {
+    if (strcmp(path, "floor/native-arm64/floor.rz") == 0) {
         return ARM64_FLOAT_FLOOR;
     }
     if (strcmp(path, "ceil.rz") == 0) {

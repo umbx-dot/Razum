@@ -1,0 +1,6 @@
+double floor(double value) {
+    asm {
+        ldr d0, [sp + .value]
+        .inst 0x1e654000
+    }
+}

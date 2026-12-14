@@ -1714,7 +1714,18 @@ local main() {
 }
 
 === lesson assembly | Advanced topics | A look at the machine
-razum lets you write processor instructions directly in an `asm { }` block. A variable `x` is at `[rsp + .x]`, and a function's result goes in `rax`:
+An `asm { }` block lets you write instructions for the processor running your program. Try this portable example first. `nop` is a no-op on both x86-64 and ARM64. Execution continues at the Razum `return`.
+
+```rz
+long add_one(long value) {
+    asm {
+        nop
+    }
+    return value + 1
+}
+```
+
+Instructions and registers depend on the target. For example, on x86-64 this function loads the argument from its stack slot into the return register `rax`:
 
 ```rz
 long add_one(long value) {
@@ -1725,44 +1736,53 @@ long add_one(long value) {
 }
 ```
 
-This is how the libraries reach instructions that no language has a word for, like counting bits.
+On ARM64 the stack pointer is `sp` and the return register is `x0`:
 
-Razum's built-in assembler, **Rasm**, turns these instructions into machine code. Use `rzc file.rz --asm` to build a program and save an assembly listing beside it. With `-S`, you can inspect the listing without building an executable.
+```rz
+long add_one(long value) {
+    asm {
+        ldr x0, [sp + .value]
+        add x0, x0, #1
+    }
+}
+```
+
+Rasm writes the machine code. Use `rzc file.rz --asm` to keep a listing beside the program, or `rzc file.rz -S` to write the listing alone.
 --- starter
 import stdio
 
 long add_one(long value) {
     asm {
-        mov rax, qword [rsp + .value]
-        add rax, 1
+        nop
     }
+    return value + 1
 }
 
 local main() {
     print(add_one(41))
 }
 --- task
-Write `long bits(long value)` that returns how many bits are 1, using the `popcnt` instruction (`popcnt rax, rcx` counts the bits of `rcx` into `rax`). Print `bits(255)` and `bits(1024)`.
---- requires popcnt :: Use the popcnt instruction.
+Change `add_one` into `double_value`. Keep the `asm` block with its `nop`, and return twice the argument. Print the results for 21 and −3.
+--- requires nop :: Keep the no-op inside the assembly block.
 --- test
 --- expect
-8
-1
+42
+-6
 --- hint
-Follow the example's `mov` using `[rsp + .value]`. Load the input into `rcx` before calling `popcnt rax, rcx`. The caller takes the result from `rax`.
+Keep the assembly block as it is. Change the function name and multiply the argument by 2 in the return statement.
 --- solution
 import stdio
 
-long bits(long value) {
+long double_value(long value) {
     asm {
-        mov rcx, qword [rsp + .value]
-        popcnt rax, rcx
+        nop
     }
+    return value * 2
 }
 
 local main() {
-    print(bits(255))
-    print(bits(1024))
+    print(double_value(21))
+    print(double_value(-3))
 }
 
 === lesson next | Advanced topics | Where to go next

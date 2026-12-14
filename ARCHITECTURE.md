@@ -34,7 +34,7 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 The `exp2` and `fmod` directories under `libraries/math/real/` contain implementations selected by target CPU. ARM64's `exp2` reduces to a short polynomial interval. Its `fmod` uses integer arithmetic on the binary64 significands.
 
-`libraries/math/real/trig/native-arm64/` contains the shared angle reduction and polynomial kernels for native ARM64 sine, cosine, and tangent.
+`libraries/math/real/trig/native-arm64/` contains the shared angle reduction and polynomial kernels for native ARM64 sine, cosine, and tangent. The floor module separates the architecture variants so source checks and imports select the same implementation.
 
 `compiler/rzc/codegen/internal/internal_arm64_library_leaf.c` selects native routines for clocks, process environment access, file copies, and JSON string scanning. `libraries/time/linux/time_linux_ticks.rz` converts kernel clock values and checks overflow for both Linux CPUs.
 
