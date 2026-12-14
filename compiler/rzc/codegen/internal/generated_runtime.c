@@ -10,7 +10,7 @@
 static bool embed_payload(GeneratedAssembly *assembly, TextBuffer *code, bool https) {
     const unsigned char *bytes = NULL;
     Target target = assembly->program.windows ? TARGET_WINDOWS : TARGET_LINUX;
-    size_t length = https ? https_payload(&bytes) : archive_payload(target, &bytes);
+    size_t length = https ? https_payload(TARGET_CPU_X64, &bytes) : archive_payload(target, TARGET_CPU_X64, &bytes);
     const char *entry = https ? "rz@http_https_image" : "rz@archive_image";
     const char *label = https ? "rz@http_https_payload" : "rz@archive_payload";
     if (!generated_blob(assembly, label, bytes, length)) {

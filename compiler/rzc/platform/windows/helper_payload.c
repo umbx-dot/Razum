@@ -13,10 +13,13 @@ static size_t payload_resource(unsigned id, const unsigned char **data) {
     return *data == NULL ? 0 : SizeofResource(module, resource);
 }
 
-size_t archive_payload(Target target, const unsigned char **data) {
-    return payload_resource(target == TARGET_WINDOWS ? 327 : 328, data);
+size_t archive_payload(Target target, TargetCPU cpu, const unsigned char **data) {
+    if (target == TARGET_WINDOWS) {
+        return payload_resource(327, data);
+    }
+    return payload_resource(cpu == TARGET_CPU_ARM64 ? 330 : 328, data);
 }
 
-size_t https_payload(const unsigned char **data) {
-    return payload_resource(329, data);
+size_t https_payload(TargetCPU cpu, const unsigned char **data) {
+    return payload_resource(cpu == TARGET_CPU_ARM64 ? 331 : 329, data);
 }

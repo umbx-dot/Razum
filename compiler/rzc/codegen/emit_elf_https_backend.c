@@ -7,7 +7,7 @@
 
 void emit_elf_https_backend(TextBuffer *output) {
     const unsigned char *data;
-    size_t size = https_payload(&data);
+    size_t size = https_payload(TARGET_CPU_X64, &data);
     text_line(output, "");
     text_line(output, "elf@https_backend_start:");
     for (size_t offset = 0; offset < size; offset += 32) {

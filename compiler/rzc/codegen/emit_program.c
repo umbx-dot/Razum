@@ -87,12 +87,12 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     if (object && link.imports.count > 0) {
         fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
     }
-    if (program->target != host_target()) {
+    if (program->target != host_target() || host_cpu() != TARGET_CPU_X64) {
         const unsigned char *payload;
-        if (assembly_links(&link.units, "rz@archive_image") && archive_payload(program->target, &payload) == 0) {
+        if (assembly_links(&link.units, "rz@archive_image") && archive_payload(program->target, TARGET_CPU_X64, &payload) == 0) {
             fatal_error("the archive library needs the archive payload for the target operating system");
         }
-        if (is_linux && assembly_links(&link.units, "rz@http_https_image") && https_payload(&payload) == 0) {
+        if (is_linux && assembly_links(&link.units, "rz@http_https_image") && https_payload(TARGET_CPU_X64, &payload) == 0) {
             fatal_error("Linux HTTPS needs the Linux HTTPS payload, which is not included in this compiler");
         }
     }

@@ -4,7 +4,7 @@
 
 void emit_archive_backend(TextBuffer *output, Target target) {
     const unsigned char *data = NULL;
-    size_t size = archive_payload(target, &data);
+    size_t size = archive_payload(target, TARGET_CPU_X64, &data);
     static const char hex[] = "0123456789abcdef";
     text_line(output, "archive@image_start:");
     for (size_t offset = 0; offset < size; offset += 32) {
