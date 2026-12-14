@@ -216,7 +216,7 @@ static void load_disk_units(Loader *loader, const char *folder) {
     list_input_files(loader, folder, INPUT_ASSEMBLY_TREE, &paths);
     for (int index = 0; index < paths.count; index++) {
         const char *path = LIST_AT(paths, const char, index);
-        if (!fits_cpu(path + strlen(folder), loader->program->cpu)) {
+        if (!fits_cpu(path + strlen(folder), loader->program->cpu) || is_loaded(loader, path)) {
             continue;
         }
         size_t length = 0;

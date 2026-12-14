@@ -22,7 +22,7 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
     int first_global = first_named_symbol + layout.named_count;
     int code_reloc = (end + 7) & -8;
     int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
-    int code_reloc_end = arm64 ? arm64_elf_text_relocations(image, code_reloc, instructions, layout) :
+    int code_reloc_end = arm64 ? arm64_elf_text_relocations(image, code_reloc, instructions, symbols, first_global, layout) :
                          elf64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_global,
                                                   false, 0, 0, text_end);
     if (code_reloc_end < 0) {

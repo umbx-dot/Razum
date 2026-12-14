@@ -44,6 +44,12 @@ bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instructi
                (op != EncoderOperation.JUMP_IF || condition >= 0) &&
                arm64_branch(image, at, labels[label], op == EncoderOperation.CALL, condition);
     }
+    if (op == EncoderOperation.ARM64_EXTERNAL_BRANCH) {
+        bool conditional = imm == (uint)EncoderOperation.JUMP_IF;
+        int condition = conditional ? arm64_condition(instruction.extra) : -1;
+        return (!conditional || condition >= 0) &&
+               arm64_branch(image, at, at + (conditional ? 4 : 0), imm == (uint)EncoderOperation.CALL, condition);
+    }
     if (op == EncoderOperation.LINUX_EXIT) {
         encoder_write_le(image, at, 0x52800bc8, 4);
         encoder_write_le(image, at + 4, 0xd4000001, 4);

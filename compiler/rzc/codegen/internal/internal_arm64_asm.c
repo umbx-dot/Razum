@@ -49,6 +49,7 @@ InternalFlow internal_arm64_asm(InternalProgram *program, const char *text, cons
         internal_instruction(program, ENCODER_ARM64_BOUNDS_FAULT, 0, 0);
         return INTERNAL_RETURNS;
     }
+    InternalFlow flow = INTERNAL_CONTINUES;
     for (const char *cursor = text; *cursor != '\0'; line++) {
         size_t length = strcspn(cursor, "\n");
         char *input = arena_copy_text(cursor, length);
@@ -69,12 +70,13 @@ InternalFlow internal_arm64_asm(InternalProgram *program, const char *text, cons
         char *colon = strchr(name, ':');
         if (colon != NULL && colon <= arguments) {
             *colon = '\0';
-            int label = arm64_asm_label(program, name, text, path, line, true);
+            int label = arm64_asm_label(program, name, text, path, line, ARM64_ASM_DEFINITION);
             if (label < 0) {
                 diagnostic_source_path = path;
                 compile_error(line, 1, "invalid AArch64 assembly label '%s'", name);
             }
             internal_instruction(program, ENCODER_LABEL, label, 0);
+            flow = INTERNAL_CONTINUES;
             name = generated_trim(colon + 1);
             if (*name == '\0') {
                 continue;
@@ -85,12 +87,38 @@ InternalFlow internal_arm64_asm(InternalProgram *program, const char *text, cons
             *arguments++ = '\0';
         }
         Arm64AsmInstruction instruction = {.name = name};
-        if (!operands(arguments, &instruction) ||
-            (!arm64_asm_branch(program, &instruction, text, path, line) && !arm64_asm_instruction(program, &instruction))) {
+        bool valid = operands(arguments, &instruction);
+        if (valid && (strcmp(name, "extern") == 0 || strcmp(name, ".extern") == 0) && instruction.count != 0) {
+            for (int index = 0; index < instruction.count; index++) {
+                if (arm64_asm_label(program, instruction.operands[index], NULL, path, line, ARM64_ASM_EXTERNAL) < 0) {
+                    diagnostic_source_path = path;
+                    compile_error(line, 1, "invalid AArch64 external symbol '%s'", instruction.operands[index]);
+                }
+            }
+            continue;
+        }
+        if (valid && strcmp(name, ".text") == 0 && instruction.count == 0) {
+            continue;
+        }
+        if (valid && strcmp(name, "ret") == 0 && instruction.count == 0 && program->function != NULL) {
+            if (program->function->has_managed_values) {
+                diagnostic_source_path = path;
+                compile_error(line, 1, "return from Razum when a function has managed values");
+            }
+            ValueType type = program->function->return_type;
+            if (is_integer(type) || type == TYPE_BOOL) {
+                internal_arm64_narrow(program, type);
+            }
+            internal_return(program, -1);
+            flow = INTERNAL_RETURNS;
+            continue;
+        }
+        flow = INTERNAL_CONTINUES;
+        if (!valid || (!arm64_asm_branch(program, &instruction, text, path, line) && !arm64_asm_instruction(program, &instruction))) {
             diagnostic_source_path = path;
             compile_error(line, 1, "unsupported or invalid AArch64 assembly instruction '%s'", name);
         }
     }
-    return INTERNAL_CONTINUES;
+    return flow;
 }
 #endif

@@ -28,7 +28,7 @@ typedef enum {
     ENCODER_ARM64_SYSCALL, ENCODER_ARM64_SAVE_ENTRY_STACK, ENCODER_ARM64_GET_ENVIRONMENT, ENCODER_ARM64_COPY_BYTES,
     ENCODER_ARM64_THREAD_PRIMITIVE, ENCODER_ARM64_JSON_ASCII_END, ENCODER_ARM64_AES_CPU_FEATURES,
     ENCODER_ARM64_AES_ENCRYPT_HARDWARE, ENCODER_ARM64_GCM_MULTIPLY_HARDWARE,
-    ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS
+    ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH
 } EncoderOperation;
 
 enum {
@@ -89,6 +89,7 @@ typedef struct {
     PointerList globals;
     PointerList strings;
     PointerList arm64_asm_labels;
+    PointerList arm64_asm_references;
     int label_count;
     const Function *function;
     int frame;
@@ -218,7 +219,7 @@ InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
-void internal_arm64_link_asm(InternalProgram *program, const PointerList *units);
+void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units);

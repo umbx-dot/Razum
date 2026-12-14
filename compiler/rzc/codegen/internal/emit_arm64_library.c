@@ -48,7 +48,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
     if (symbols.length == 0 || !internal_lower_functions(&lowered, false)) {
         goto cleanup;
     }
-    internal_arm64_link_asm(&lowered, units);
+    internal_arm64_link_asm(&lowered, units, &symbols, &names);
     internal_arm64_runtime(&lowered);
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
@@ -61,6 +61,8 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         for (size_t index = 0; index < instructions; index++) {
             if (stream[index].operation == ENCODER_ARM64_GLOBAL_ADDRESS) {
                 relocations += 2;
+            } else if (stream[index].operation == ENCODER_ARM64_EXTERNAL_BRANCH) {
+                relocations++;
             }
         }
     }
@@ -89,6 +91,7 @@ cleanup:
     free(lowered.globals.items);
     free(lowered.strings.items);
     free(lowered.arm64_asm_labels.items);
+    free(lowered.arm64_asm_references.items);
     free(lowered.arm64_pointer_fixups.data);
     free(names.data);
     free(symbols.data);

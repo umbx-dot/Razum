@@ -56,6 +56,10 @@ int arm64_encode_payload(byte image[], EncoderInstruction instructions[], byte d
     at = code_offset;
     for (int index = 0; index < instructions.length; index++) {
         EncoderInstruction instruction = instructions[index];
+        if (instruction.operation == (int)EncoderOperation.ARM64_EXTERNAL_BRANCH) {
+            if (!layout.relocatable) { return -1; }
+            instructions[index].fixup = at + (instruction.second == (uint)EncoderOperation.JUMP_IF ? 5 : 1);
+        }
         if (layout.relocatable && instruction.operation == (int)EncoderOperation.ARM64_GLOBAL_ADDRESS) {
             int reg = arm64_register(instruction.first);
             if (reg < 0 || instruction.second >= (uint)(instruction.extra == 0 ? globals_length : zero_length)) { return -1; }

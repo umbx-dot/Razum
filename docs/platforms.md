@@ -57,7 +57,7 @@ GUI tests on the Pi exercised offscreen rendering, text editing, and live X11 an
 
 The HTTP server supports plain HTTP and TLS 1.2 and 1.3 on ARM64. The bundled HTTPS client and archive helpers are verified on the Pi. All 90 Linux program fixtures, including [ARM64 assembly](assembly.md#linux-arm64), pass on the Pi in plain and optimized builds.
 
-Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library functions can use string literals and write to standard output and standard error. Libraries can define and export writable variables, including zero-initialized data and data containing pointers. Native external calls are still being ported. [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
+Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library functions can use string literals and write to standard output and standard error. Libraries can define and export writable variables, including zero-initialized data and data containing pointers. Use an `extern` assembly declaration in an ARM64 object when a native linker will resolve a C function. [External branches](assembly.md#linux-arm64) [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split
 

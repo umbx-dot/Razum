@@ -23,6 +23,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         free(lowered.globals.items);
         free(lowered.strings.items);
         free(lowered.arm64_asm_labels.items);
+        free(lowered.arm64_asm_references.items);
         free(lowered.arm64_pointer_fixups.data);
         return (TextBuffer){0};
     }
@@ -36,7 +37,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
 #ifdef RAZUM_ARM64_ENCODER
     if (cpu == TARGET_CPU_ARM64) {
         internal_arm64_runtime(&lowered);
-        internal_arm64_link_asm(&lowered, units);
+        internal_arm64_link_asm(&lowered, units, NULL, NULL);
     }
 #else
     (void)units;
@@ -48,6 +49,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
     free(lowered.globals.items);
     free(lowered.strings.items);
     free(lowered.arm64_asm_labels.items);
+    free(lowered.arm64_asm_references.items);
     free(lowered.arm64_pointer_fixups.data);
     if (image.data == NULL) {
         fatal_error("the internal encoder could not lay out the executable");

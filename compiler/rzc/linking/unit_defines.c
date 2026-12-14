@@ -27,6 +27,9 @@ bool unit_defines(const AsmUnit *unit, const char *label) {
     size_t length = strlen(label);
     const char *line = unit->text;
     while (line != NULL && *line != '\0') {
+        while (is_space(*line)) {
+            line++;
+        }
         if (defines_here(line, label, length)) {
             return true;
         }

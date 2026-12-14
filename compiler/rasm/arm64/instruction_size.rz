@@ -25,6 +25,7 @@ int arm64_instruction_size(EncoderInstruction instruction) {
         case EncoderOperation.MOV_LITERAL: return arm64_literal_size(((ulong)instruction.extra << 32) | instruction.second);
         case EncoderOperation.DATA_ADDRESS, EncoderOperation.ARM64_GLOBAL_ADDRESS, EncoderOperation.JUMP_IF: return 8;
         case EncoderOperation.ARM64_CODE_ADDRESS, EncoderOperation.ARM64_LITERAL_ADDRESS: return ARM64_CODE_ADDRESS_SIZE;
+        case EncoderOperation.ARM64_EXTERNAL_BRANCH: return instruction.second == (uint)EncoderOperation.JUMP_IF ? 8 : 4;
         case EncoderOperation.LINUX_EXIT, EncoderOperation.ARM64_GET_ENVIRONMENT: return 12;
         case EncoderOperation.ARM64_PRINT_DECIMAL: return ARM64_DECIMAL_SIZE;
         case EncoderOperation.ARM64_DIVIDE_FAULT: return ARM64_DIVIDE_FAULT_SIZE;

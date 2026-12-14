@@ -69,3 +69,5 @@ int answer() {
 Inline `ret` returns through the enclosing Razum function's epilogue. Imported assembly functions manage their own frames. A local operand such as `[sp + .count]` uses the enclosing function's stack slot. Preserve the callee-saved registers required by AAPCS64.
 
 Supported forms include scalar `mov`, `ldr`, `str`, `add`, `sub`, `cmp`, `fmov`, FPCR and FPSR access, `b`, `b.<condition>`, `bl`, `blr`, `ret`, and `nop`. Use `.word` or `.inst` to emit a 32-bit instruction word. A dot label is local to its assembly block or imported file.
+
+ARM64 objects may use `extern` or `.extern` for native functions. Rasm emits call and jump relocations. Link the object with the external symbols using the system linker. An inline `ret` restores the Razum stack frame. In a function with managed values, return through a Razum statement so cleanup can run.

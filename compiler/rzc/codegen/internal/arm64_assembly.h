@@ -15,6 +15,10 @@ typedef struct {
     int count;
 } Arm64AsmInstruction;
 
+typedef enum {
+    ARM64_ASM_REFERENCE, ARM64_ASM_DEFINITION, ARM64_ASM_EXTERNAL
+} Arm64AsmLabelUse;
+
 typedef struct {
     const char *name;
     const char *scope;
@@ -22,13 +26,15 @@ typedef struct {
     int line;
     int number;
     bool defined;
+    bool referenced;
+    bool external;
 } Arm64AsmLabel;
 
 bool arm64_asm_register(const char *text, Arm64AsmRegister *reg);
 bool arm64_asm_immediate(const char *text, uint64_t *value);
 bool arm64_asm_memory(const InternalProgram *program, char *text, Arm64AsmRegister reg, bool load, uint32_t *word);
 bool arm64_asm_instruction(InternalProgram *program, const Arm64AsmInstruction *instruction);
-int arm64_asm_label(InternalProgram *program, const char *name, const char *scope, const char *path, int line, bool define);
+int arm64_asm_label(InternalProgram *program, const char *name, const char *scope, const char *path, int line, Arm64AsmLabelUse use);
 bool arm64_asm_branch(InternalProgram *program, const Arm64AsmInstruction *instruction, const char *scope, const char *path, int line);
 
 static inline void arm64_asm_word(InternalProgram *program, uint32_t word) {

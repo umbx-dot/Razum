@@ -1,15 +1,17 @@
 #include "codegen/internal/arm64_assembly.h"
 
 #ifdef RAZUM_ARM64_ENCODER
+#include <limits.h>
 #include <string.h>
 
+#include "common/arena.h"
 #include "common/diagnostics.h"
 #include "linking/linking.h"
 
-void internal_arm64_link_asm(InternalProgram *program, const PointerList *units) {
+void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names) {
     program->function = NULL;
-    for (int index = 0; index < program->arm64_asm_labels.count; index++) {
-        const Arm64AsmLabel *label = LIST_AT(program->arm64_asm_labels, Arm64AsmLabel, index);
+    for (int index = 0; index < program->arm64_asm_references.count; index++) {
+        const Arm64AsmLabel *label = LIST_AT(program->arm64_asm_references, Arm64AsmLabel, index);
         if (label->defined) {
             continue;
         }
@@ -29,9 +31,49 @@ void internal_arm64_link_asm(InternalProgram *program, const PointerList *units)
         if (definition != NULL) {
             internal_arm64_asm(program, definition->text, definition->origin, 1);
         }
-        if (!label->defined) {
-            diagnostic_source_path = label->path;
+    }
+    int *externals = NULL;
+    for (int index = 0; index < program->arm64_asm_references.count; index++) {
+        const Arm64AsmLabel *label = LIST_AT(program->arm64_asm_references, Arm64AsmLabel, index);
+        if (label->defined) {
+            continue;
+        }
+        diagnostic_source_path = label->path;
+        if (!label->external) {
             compile_error(label->line, 1, "undefined AArch64 assembly label '%s'", label->name);
+        }
+        if (!program->arm64_relocatable || symbols == NULL || names == NULL) {
+            compile_error(label->line, 1, "AArch64 external symbol '%s' requires --object and a native linker", label->name);
+        }
+        size_t count = symbols->length / sizeof(EncoderObjectSymbol);
+        if (count >= INT_MAX || names->length >= INT_MAX) {
+            fatal_error("too many AArch64 external symbols");
+        }
+        if (externals == NULL) {
+            externals = arena_alloc((size_t)program->label_count * sizeof *externals);
+        }
+        externals[label->number] = (int)count + 1;
+        EncoderObjectSymbol symbol = {.label = -1, .name = (int)names->length};
+        text_append_bytes(symbols, (const char *)&symbol, sizeof symbol);
+        text_append_bytes(names, label->name, strlen(label->name) + 1);
+    }
+    if (externals == NULL) {
+        return;
+    }
+    EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
+    size_t count = program->instructions.length / sizeof *instructions;
+    for (size_t index = 0; index < count; index++) {
+        EncoderInstruction *instruction = &instructions[index];
+        int operation = instruction->operation;
+        if (operation != ENCODER_CALL && operation != ENCODER_JUMP && operation != ENCODER_JUMP_IF) {
+            continue;
+        }
+        int external = externals[instruction->first];
+        if (external != 0) {
+            instruction->first = external - 1;
+            instruction->extra = instruction->second;
+            instruction->second = (uint32_t)operation;
+            instruction->operation = ENCODER_ARM64_EXTERNAL_BRANCH;
         }
     }
 }

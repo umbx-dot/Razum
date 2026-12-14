@@ -34,7 +34,7 @@ bool arm64_asm_branch(InternalProgram *program, const Arm64AsmInstruction *instr
         }
         operation = ENCODER_JUMP_IF;
     }
-    int label = arm64_asm_label(program, instruction->operands[0], scope, path, line, false);
+    int label = arm64_asm_label(program, instruction->operands[0], scope, path, line, ARM64_ASM_REFERENCE);
     if (label < 0) {
         return false;
     }
