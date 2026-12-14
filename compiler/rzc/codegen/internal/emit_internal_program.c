@@ -11,7 +11,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         return (TextBuffer){0};
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
-                               .windows = program->target == TARGET_WINDOWS, .cpu = cpu, .arm64_libraries = runtime};
+                               .windows = program->target == TARGET_WINDOWS, .cpu = cpu, .arm64_sync_output = program->arm64_sync_output, .arm64_libraries = runtime};
     int first_label = 0;
     if (listing != NULL) {
         first_label = internal_label(&lowered);

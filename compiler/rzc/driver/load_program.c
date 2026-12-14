@@ -173,7 +173,7 @@ static bool is_windows_only_library(const char *name, size_t length) {
 }
 
 static bool load_embedded(Loader *loader, const char *relative) {
-    static const char PRIVATE_STDIO[] = "stdio/internal/arm64/";
+    static const char PRIVATE_STDIO[] = "stdio/internal/";
     static const char PRIVATE_TEXT[] = "text/internal/arm64/";
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");

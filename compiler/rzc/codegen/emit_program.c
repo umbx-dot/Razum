@@ -77,7 +77,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     static const AsmUnit NO_LOCK = {
         .origin = "<rzc>/one thread", .text = "rz@lock_output:\nrz@unlock_output:\n    ret\n"
     };
-    if (runs_on_one_thread(program, is_dll || object)) {
+    if (runs_on_one_thread(program, is_dll || object, true)) {
         list_push(&available, (void *)&NO_LOCK);
     }
     for (int index = 0; index < units->count; index++) {

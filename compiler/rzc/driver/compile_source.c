@@ -56,6 +56,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
+        loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
         const Program *runtime = load_arm64_runtime(loaded.program);
         const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
         TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :

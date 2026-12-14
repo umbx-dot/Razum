@@ -11,9 +11,20 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
     if (strcmp(function->source_path, "<rzc>/libraries/stdio/errors/write_error.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_ARM64_TEXT_LENGTH, 0, 0);
+        if (program->arm64_sync_output) {
+            internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
+            internal_arm64_output_lock(program, true, true);
+        }
         internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RSI, ENCODER_RAX);
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 2);
-        internal_instruction(program, ENCODER_JUMP, ENCODER_WRITE_AGAIN, 0);
+        if (program->arm64_sync_output) {
+            internal_call(program, ENCODER_WRITE_AGAIN);
+            internal_arm64_output_lock(program, false, false);
+            internal_instruction(program, ENCODER_POP, ENCODER_LINK_REGISTER, 0);
+            internal_instruction(program, ENCODER_RET, 0, 0);
+        } else {
+            internal_instruction(program, ENCODER_JUMP, ENCODER_WRITE_AGAIN, 0);
+        }
         program->writes = true;
         return true;
     }

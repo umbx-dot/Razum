@@ -475,6 +475,7 @@ typedef struct {
     bool optimize;
     bool zen3;
     bool arm64_stdio;
+    bool arm64_sync_output;
     bool arm64_text;
     Target target;
     TargetCPU cpu;

@@ -108,6 +108,8 @@ typedef struct {
     TextBuffer import_libraries;
     TextBuffer import_symbols;
     bool writes;
+    bool arm64_sync_output;
+    int arm64_output_labels[2];
     int decimal_label;
     int divide_fault_label;
     int bounds_fault_label;
@@ -209,6 +211,7 @@ bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const 
 bool internal_arm64_print(InternalProgram *program, const Function *target, const Expression *value);
 bool internal_arm64_input(InternalProgram *program, const Function *target);
 void internal_arm64_write(InternalProgram *program);
+void internal_arm64_output_lock(InternalProgram *program, bool acquire, bool preserve);
 bool internal_print_literal(InternalProgram *program, const char *bytes, size_t length);
 void internal_return(InternalProgram *program, int tail_label);
 bool internal_lower_functions(InternalProgram *program, bool console);

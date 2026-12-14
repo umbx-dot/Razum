@@ -23,6 +23,14 @@ bool internal_print(InternalProgram *program, const Expression *call) {
         strcmp(target->source_path, "<rzc>/libraries/stdio/output/print_string.rz") == 0) {
         const char *end = memchr(argument->string.bytes, 0, argument->string.length);
         size_t length = end == NULL ? argument->string.length : (size_t)(end - argument->string.bytes);
+#ifdef RAZUM_ARM64_ENCODER
+        if (program->cpu == TARGET_CPU_ARM64) {
+            internal_arm64_output_lock(program, true, false);
+            bool printed = internal_print_literal(program, argument->string.bytes, length);
+            internal_arm64_output_lock(program, false, false);
+            return printed;
+        }
+#endif
         return internal_print_literal(program, argument->string.bytes, length);
     }
 #ifdef RAZUM_ARM64_ENCODER
