@@ -97,6 +97,7 @@ typedef struct {
     int arm64_temporary;
     int loop_end;
     int loop_continue;
+    const struct IndexRange *index_range;
     TextBuffer instructions;
     size_t extra_code_padding;
     TextBuffer data;

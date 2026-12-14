@@ -22,6 +22,8 @@ The ARM64 preview shares the checked syntax tree, control-flow lowering, and ELF
 
 `compiler/rzc/codegen/internal/internal_arm64_helper_leaf.c` exposes the target's embedded archive and HTTPS executables as byte ranges. CMake validates foreign helper binaries before embedding them.
 
+`compiler/rzc/codegen/index_range_covers.c` applies the shared counted-loop proof to an array access. ARM64 lowering uses the result to form the address without reloading the length or spilling the index.
+
 `compiler/rzc/bootstrap/linux-arm64/` holds the verified stage-0 Rasm object and C header. CMake uses them to seed a compiler that then rebuilds Rasm and the Razum frontend for the native target.
 
 `compiler/rasm/arm64/code_address.rz` materializes local function and relocatable literal addresses within the text section. `compiler/rasm/object/elf.rz` marks the ARM64 code and literal ranges for ELF tools. The ARM64 ELF relocation writers record code references to writable globals and initialized pointers. `internal_arm64_global_slot.c` allocates initialized and zero-fill globals for executables and libraries. Direct calls and function values share the ARM64 parameter layout in `compiler/rzc/codegen/internal/internal_arm64_parameters.c`.

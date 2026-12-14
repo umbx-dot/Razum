@@ -2,6 +2,7 @@
 
 #ifdef RAZUM_INTERNAL_ENCODER
 #include "analysis/analysis.h"
+#include "codegen/codegen.h"
 
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement) {
     bool counted = statement->kind == STATEMENT_FOR;
@@ -24,7 +25,12 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
     int previous_next = program->loop_continue;
     program->loop_end = end;
     program->loop_continue = next;
+    IndexRange range = {.outer = program->index_range};
+    if (program->cpu == TARGET_CPU_ARM64 && program->optimize && counted && plan_index_range(&range, statement)) {
+        program->index_range = &range;
+    }
     InternalFlow flow = internal_statement(program, body);
+    program->index_range = range.outer;
     program->loop_end = previous_end;
     program->loop_continue = previous_next;
     if (flow == INTERNAL_UNSUPPORTED) {

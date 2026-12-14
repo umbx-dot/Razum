@@ -1,6 +1,8 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_ARM64_ENCODER
+#include "codegen/codegen.h"
+
 bool internal_arm64_place(InternalProgram *program, const Expression *value) {
     switch (value->kind) {
         case EXPRESSION_FUNCTION:
@@ -42,6 +44,16 @@ bool internal_arm64_place(InternalProgram *program, const Expression *value) {
             if (size <= 0 || program->spills == 32 || !internal_arm64_expression(program, value->index.index)) {
                 return false;
             }
+            bool check = value->index.needs_bounds_check && !index_range_covers(program->index_range, value);
+            if (program->optimize && !check && base->type == TYPE_ARRAY && base->kind == EXPRESSION_NAME &&
+                !base->name.moves_owner && internal_arm64_storage(base->shape, true) >= 0) {
+                internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
+                if (!internal_arm64_place(program, base)) {
+                    return false;
+                }
+                internal_instruction(program, ENCODER_ARM64_SCALED_ADD, 0, (uint32_t)size);
+                return true;
+            }
             internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
             program->spills++;
             bool supported = base->type == TYPE_ARRAY ? internal_arm64_array(program, base) :
@@ -51,7 +63,7 @@ bool internal_arm64_place(InternalProgram *program, const Expression *value) {
                 return false;
             }
             internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
-            if (value->index.needs_bounds_check) {
+            if (check) {
                 internal_arm64_bounds(program, ENCODER_RCX, ENCODER_RDX, ENCODER_ABOVE_EQUAL);
             }
             internal_instruction(program, ENCODER_ARM64_SCALED_ADD, 0, (uint32_t)size);

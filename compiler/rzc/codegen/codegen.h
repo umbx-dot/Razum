@@ -184,6 +184,7 @@ void emit_array_value(FunctionContext *context, Expression *value);
 void emit_array_binding(FunctionContext *context, const Symbol *symbol, Expression *value, bool replaces_owner);
 void emit_array_parameter_bounds(FunctionContext *context, TextBuffer *output);
 bool plan_index_range(IndexRange *range, const Statement *loop);
+bool index_range_covers(const IndexRange *range, const Expression *access);
 void emit_length(FunctionContext *context, const Expression *expression);
 const char *size_word(ValueType type);
 const char *sized_register(ValueType type, bool is_rcx);
