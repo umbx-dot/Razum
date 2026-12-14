@@ -11,7 +11,7 @@ void resolve_count(Checker *checker, Shape *shape) {
     }
     shape->count_expression = NULL;
     check_expression(checker, count);
-    const Expression *value = fold_constant(count);
+    const Expression *value = fold_constant(count, checker->program->cpu);
     if (value == NULL || value->kind != EXPRESSION_INT || !is_integer(value->type)) {
         compile_error(count->line, count->column, "an array size must be a whole number known when compiling, such as 10 or SIZE * 2");
     }

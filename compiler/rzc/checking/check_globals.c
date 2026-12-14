@@ -23,14 +23,14 @@ static void require_literals(const Expression *initial) {
     }
 }
 
-static void fold_values(Expression *initial) {
+static void fold_values(Expression *initial, TargetCPU cpu) {
     if (initial->kind == EXPRESSION_LIST) {
         for (int index = 0; index < initial->list.count; index++) {
-            fold_values(LIST_AT(initial->list, Expression, index));
+            fold_values(LIST_AT(initial->list, Expression, index), cpu);
         }
         return;
     }
-    Expression *folded = fold_constant(initial);
+    Expression *folded = fold_constant(initial, cpu);
     if (folded != NULL) {
         *initial = *folded;
     }
@@ -48,7 +48,7 @@ static void check_initial(Program *program, GlobalVariable *variable) {
     checker.program = program;
     checker.scopes.program = program;
     check_initial_value(&checker, variable->shape, initial, variable->name);
-    fold_values(initial);
+    fold_values(initial, program->cpu);
     require_literals(initial);
 }
 

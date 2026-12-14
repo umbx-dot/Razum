@@ -12,7 +12,7 @@ bool internal_arm64_double(InternalProgram *program, const Expression *value) {
         internal_arm64_float_unary(program, conversion, ENCODER_ARM64_FLOAT0, ENCODER_RAX);
         return true;
     }
-    const Expression *folded = fold_constant(value);
+    const Expression *folded = fold_constant(value, program->cpu);
     if (folded != NULL && folded->kind == EXPRESSION_DOUBLE) {
         internal_arm64_float_literal(program, ENCODER_ARM64_FLOAT0, folded->double_literal);
         return true;

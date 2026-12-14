@@ -1,6 +1,7 @@
 #include "checking/checking.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #include "common/arena.h"
 #include "common/diagnostics.h"
@@ -77,14 +78,16 @@ static Expression *convert(const Expression *origin, const Expression *value, Va
     return NULL;
 }
 
-static Expression *fold_floating(const Expression *expression, const Expression *left, const Expression *right) {
+static Expression *fold_floating(const Expression *expression, const Expression *left, const Expression *right,
+                                 TargetCPU cpu) {
     double a = as_double(left);
     double b = as_double(right);
+    double result;
     switch (expression->binary.operator) {
-        case OP_ADD: return make_double(expression, a + b, TYPE_DOUBLE);
-        case OP_SUBTRACT: return make_double(expression, a - b, TYPE_DOUBLE);
-        case OP_MULTIPLY: return make_double(expression, a * b, TYPE_DOUBLE);
-        case OP_DIVIDE: return make_double(expression, a / b, TYPE_DOUBLE);
+        case OP_ADD: result = a + b; break;
+        case OP_SUBTRACT: result = a - b; break;
+        case OP_MULTIPLY: result = a * b; break;
+        case OP_DIVIDE: result = a / b; break;
         case OP_EQUAL: return make_int(expression, a == b, TYPE_BOOL);
         case OP_NOT_EQUAL: return make_int(expression, a != b, TYPE_BOOL);
         case OP_LESS: return make_int(expression, a < b, TYPE_BOOL);
@@ -93,6 +96,17 @@ static Expression *fold_floating(const Expression *expression, const Expression 
         case OP_GREATER_EQUAL: return make_int(expression, a >= b, TYPE_BOOL);
         default: return NULL;
     }
+    if (result != result) {
+        if (a != a) {
+            result = a;
+        } else if (b != b) {
+            result = b;
+        } else {
+            uint64_t bits = cpu == TARGET_CPU_ARM64 ? UINT64_C(0x7ff8000000000000) : UINT64_C(0xfff8000000000000);
+            memcpy(&result, &bits, sizeof result);
+        }
+    }
+    return make_double(expression, result, TYPE_DOUBLE);
 }
 
 static Expression *fold_integer(const Expression *expression, const Expression *left, const Expression *right,
@@ -136,10 +150,10 @@ static bool is_number_literal(const Expression *value) {
     return value != NULL && value->kind != EXPRESSION_STRING;
 }
 
-static Expression *fold_value(const Expression *expression, bool required);
+static Expression *fold_value(const Expression *expression, bool required, TargetCPU cpu);
 
-static Expression *fold_logical(const Expression *expression, bool required) {
-    Expression *left = fold_value(expression->binary.left, required);
+static Expression *fold_logical(const Expression *expression, bool required, TargetCPU cpu) {
+    Expression *left = fold_value(expression->binary.left, required, cpu);
     if (!is_number_literal(left)) {
         return NULL;
     }
@@ -147,34 +161,34 @@ static Expression *fold_logical(const Expression *expression, bool required) {
     if (expression->binary.operator == OP_AND ? !a : a) {
         return make_int(expression, a, TYPE_BOOL);
     }
-    Expression *right = fold_value(expression->binary.right, required);
+    Expression *right = fold_value(expression->binary.right, required, cpu);
     return is_number_literal(right) ? make_int(expression, as_integer(right) != 0, TYPE_BOOL) : NULL;
 }
 
-static Expression *fold_binary(const Expression *expression, bool required) {
+static Expression *fold_binary(const Expression *expression, bool required, TargetCPU cpu) {
     Operator operator = expression->binary.operator;
     if (operator == OP_AND || operator == OP_OR) {
-        return fold_logical(expression, required);
+        return fold_logical(expression, required, cpu);
     }
     if (!required && is_floating(expression->binary.operation)) {
         return NULL;
     }
-    Expression *left = fold_value(expression->binary.left, required);
+    Expression *left = fold_value(expression->binary.left, required, cpu);
     if (!required && !is_number_literal(left)) {
         return NULL;
     }
-    Expression *right = fold_value(expression->binary.right, required);
+    Expression *right = fold_value(expression->binary.right, required, cpu);
     if (!is_number_literal(left) || !is_number_literal(right)) {
         return NULL;
     }
     if (is_floating(expression->binary.operation)) {
-        return fold_floating(expression, left, right);
+        return fold_floating(expression, left, right, cpu);
     }
     return fold_integer(expression, left, right, required);
 }
 
-static Expression *fold_unary(const Expression *expression, bool required) {
-    Expression *operand = fold_value(expression->unary.operand, required);
+static Expression *fold_unary(const Expression *expression, bool required, TargetCPU cpu) {
+    Expression *operand = fold_value(expression->unary.operand, required, cpu);
     if (!is_number_literal(operand)) {
         return NULL;
     }
@@ -189,20 +203,20 @@ static Expression *fold_unary(const Expression *expression, bool required) {
     }
 }
 
-static Expression *fold_conditional(const Expression *expression, bool required) {
-    Expression *condition = fold_value(expression->conditional.condition, required);
+static Expression *fold_conditional(const Expression *expression, bool required, TargetCPU cpu) {
+    Expression *condition = fold_value(expression->conditional.condition, required, cpu);
     if (!is_number_literal(condition)) {
         return NULL;
     }
     const Expression *chosen = as_integer(condition) != 0 ? expression->conditional.when_true : expression->conditional.when_false;
-    Expression *value = fold_value(chosen, required);
+    Expression *value = fold_value(chosen, required, cpu);
     if (!is_number_literal(value)) {
         return value;
     }
     return convert(expression, value, expression->type);
 }
 
-static Expression *fold_value(const Expression *expression, bool required) {
+static Expression *fold_value(const Expression *expression, bool required, TargetCPU cpu) {
     if (!required && expression->type != TYPE_BOOL && !is_integer(expression->type)) {
         return NULL;
     }
@@ -215,15 +229,15 @@ static Expression *fold_value(const Expression *expression, bool required) {
             return copy;
         }
         case EXPRESSION_UNARY:
-            return fold_unary(expression, required);
+            return fold_unary(expression, required, cpu);
         case EXPRESSION_BINARY:
-            return fold_binary(expression, required);
+            return fold_binary(expression, required, cpu);
         case EXPRESSION_CAST: {
-            Expression *operand = fold_value(expression->cast.operand, required);
+            Expression *operand = fold_value(expression->cast.operand, required, cpu);
             return is_number_literal(operand) ? convert(expression, operand, expression->cast.target) : NULL;
         }
         case EXPRESSION_CONDITIONAL:
-            return fold_conditional(expression, required);
+            return fold_conditional(expression, required, cpu);
         case EXPRESSION_FIELD:
             if (!required && expression->field.is_length && expression->field.base->shape->count >= 0) {
                 return make_int(expression, expression->field.base->shape->count, TYPE_INT);
@@ -234,10 +248,10 @@ static Expression *fold_value(const Expression *expression, bool required) {
     }
 }
 
-Expression *fold_constant(const Expression *expression) {
-    return fold_value(expression, true);
+Expression *fold_constant(const Expression *expression, TargetCPU cpu) {
+    return fold_value(expression, true, cpu);
 }
 
 const Expression *try_fold_integer(const Expression *expression) {
-    return fold_value(expression, false);
+    return fold_value(expression, false, TARGET_CPU_X64);
 }

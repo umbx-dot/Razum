@@ -16,7 +16,7 @@ const Expression *constant_value(Checker *checker, const Shape *shape, Expressio
         compile_error(initial->line, initial->column, "a const must be a number, bool, char, string or enum, not %s", describe_shape(shape));
     }
     check_expression(checker, initial);
-    Expression *value = fold_constant(initial);
+    Expression *value = fold_constant(initial, checker->program->cpu);
     if (value == NULL) {
         compile_error(initial->line, initial->column,
                       "const '%s' needs a value known when compiling: literals, other consts and enum members, combined with operators", name);

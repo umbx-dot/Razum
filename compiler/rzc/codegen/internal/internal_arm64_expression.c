@@ -7,7 +7,7 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
     if (!internal_arm64_scalar(value->type) || is_floating(value->type)) {
         return false;
     }
-    const Expression *folded = fold_constant(value);
+    const Expression *folded = fold_constant(value, program->cpu);
     if (folded != NULL && folded->kind == EXPRESSION_INT) {
         internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)folded->int_literal.value);
         return true;

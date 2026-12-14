@@ -49,7 +49,7 @@ void check_switch(Checker *checker, Statement *statement) {
             Expression *case_value = LIST_AT(switch_case->values, Expression, value_index);
             check_any_expression(checker, case_value);
             text_as_char(case_value);
-            Expression *folded = case_value->kind == EXPRESSION_INT ? NULL : fold_constant(case_value);
+            Expression *folded = case_value->kind == EXPRESSION_INT ? NULL : fold_constant(case_value, checker->program->cpu);
             if (folded != NULL && folded->kind == EXPRESSION_INT && is_integer(folded->type)) {
                 folded->int_literal.from_constant = true;
                 *case_value = *folded;

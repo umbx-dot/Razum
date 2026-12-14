@@ -10,7 +10,7 @@ bool internal_expression(InternalProgram *program, const Expression *value) {
     }
 #endif
     if (internal_constant(value)) {
-        const Expression *folded = fold_constant(value);
+        const Expression *folded = fold_constant(value, program->cpu);
         if (folded != NULL && folded->kind == EXPRESSION_INT) {
             uint32_t bits = (uint32_t)folded->int_literal.value;
             internal_instruction(program, bits == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RAX, bits);

@@ -91,7 +91,7 @@ void check_enums(Program *program);
 void declare_globals(Program *program);
 void separate_prototypes(Program *program);
 void check_prototypes(const Program *program);
-Expression *fold_constant(const Expression *expression);
+Expression *fold_constant(const Expression *expression, TargetCPU cpu);
 const Expression *try_fold_integer(const Expression *expression);
 const Expression *constant_value(Checker *checker, const Shape *shape, Expression *initial, const char *name);
 void resolve_global_constant(Program *program, GlobalVariable *variable);
