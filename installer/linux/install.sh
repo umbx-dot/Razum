@@ -9,12 +9,20 @@ install_release() {
         release="https://github.com/umbx-dot/Razum/releases/download/$version"
     fi
     case "$(uname -s):$(uname -m)" in
-        Linux:x86_64) ;;
-        *) printf '%s\n' 'This Razum installer requires x86-64 Linux.' >&2; return 1 ;;
+        Linux:x86_64)
+            asset=razum-setup.sh
+            musl_asset=razum-setup-musl.sh
+            musl_loader=/lib/ld-musl-x86_64.so.1
+            ;;
+        Linux:aarch64 | Linux:arm64)
+            asset=razum-setup-linux-arm64.sh
+            musl_asset=razum-setup-musl-arm64.sh
+            musl_loader=/lib/ld-musl-aarch64.so.1
+            ;;
+        *) printf '%s\n' 'This Razum installer requires x86-64 or ARM64 Linux.' >&2; return 1 ;;
     esac
-    asset=razum-setup.sh
-    if [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-        asset=razum-setup-musl.sh
+    if [ -e "$musl_loader" ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        asset=$musl_asset
     fi
     work=$(mktemp -d)
     trap 'rm -rf "$work"' 0

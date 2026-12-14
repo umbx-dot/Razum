@@ -11,6 +11,17 @@ mkdir "$HOME"
 cd "$work"
 
 asset="$(basename "$installer")"
+platform=linux-x64
+case "$(uname -m)" in
+    aarch64 | arm64)
+        platform=linux-arm64
+        if [ -e /lib/ld-musl-aarch64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+            asset=razum-setup-musl-arm64.sh
+        else
+            asset=razum-setup-linux-arm64.sh
+        fi
+        ;;
+esac
 mkdir "$work/assets" "$work/download"
 ln -s "$installer" "$work/assets/$asset"
 (cd "$work/assets" && sha256sum "$asset" > SHA256SUMS)
@@ -37,7 +48,7 @@ kind = "exe"
 source = "hello.rz"
 TOML
 PATH="$bin:$PATH" rz build --offline
-test "$(build/linux-x64/dev/hello)" = "Hello from Razum"
+test "$("build/$platform/dev/hello")" = "Hello from Razum"
 if [ "${2:-}" = --https ]; then
     python3 "$scripts/smoke-linux-https.py" "$bin/rzc"
 fi

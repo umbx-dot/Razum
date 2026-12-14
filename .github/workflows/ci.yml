@@ -16,6 +16,27 @@ jobs:
           ./build.sh --installer
           bash .github/smoke-linux.sh build/razum-setup.sh
 
+  linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libcurl4-openssl-dev zip unzip
+      - name: Build and verify ARM64 installer
+        run: |
+          ./build.sh --installer
+          unzip -p build/*.vsix extension.vsixmanifest | grep -q 'TargetPlatform="linux-arm64"'
+          cp build/razum-setup.sh build/razum-setup-linux-arm64.sh
+          bash .github/smoke-linux.sh build/razum-setup-linux-arm64.sh --https
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: razum-linux-arm64
+          path: |
+            build/razum-setup-linux-arm64.sh
+            build/*.vsix
+          if-no-files-found: error
+
   linux-package:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: linux
@@ -37,28 +58,44 @@ jobs:
           if-no-files-found: error
 
   linux-musl:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            cpu: x86_64
+            vsix: alpine-x64
+            asset: razum-setup-musl.sh
+          - runner: ubuntu-24.04-arm
+            cpu: arm64
+            vsix: alpine-arm64
+            asset: razum-setup-musl-arm64.sh
+    runs-on: ${{ matrix.runner }}
+    env:
+      VSIX_TARGET: ${{ matrix.vsix }}
+      INSTALLER_ASSET: ${{ matrix.asset }}
     steps:
       - uses: actions/checkout@v7
       - name: Build on Alpine
         run: |
           mkdir "$RUNNER_TEMP/razum-musl"
-          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build" -w /src -e RZ_BUILD=/build alpine:3.25 sh -ec '
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build" -w /src \
+                    -e RZ_BUILD=/build -e VSIX_TARGET -e INSTALLER_ASSET alpine:3.25 sh -ec '
                     apk add --no-cache bash build-base cmake ninja curl-dev zip python3
                     ./build.sh --installer
-                    unzip -p /build/*.vsix extension.vsixmanifest | grep -q "TargetPlatform=\"alpine-x64\""
-                    cp /build/razum-setup.sh /build/razum-setup-musl.sh'
+                    unzip -p /build/*.vsix extension.vsixmanifest | grep -q "TargetPlatform=\"$VSIX_TARGET\""
+                    cp /build/razum-setup.sh "/build/$INSTALLER_ASSET"'
       - name: Verify the Alpine package on a fresh system
         run: |
-          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build:ro" -w /src alpine:3.25 sh -ec '
+          docker run --rm -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-musl:/build:ro" -w /src \
+                    -e INSTALLER_ASSET alpine:3.25 sh -ec '
                     apk add --no-cache bash libcurl openssl python3
-                    bash .github/smoke-linux.sh /build/razum-setup-musl.sh --https'
+                    bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET" --https'
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
-          name: razum-linux-x86_64-musl
+          name: razum-linux-${{ matrix.cpu }}-musl
           path: |
-            ${{ runner.temp }}/razum-musl/razum-setup-musl.sh
+            ${{ runner.temp }}/razum-musl/${{ matrix.asset }}
             ${{ runner.temp }}/razum-musl/*.vsix
           if-no-files-found: error
 

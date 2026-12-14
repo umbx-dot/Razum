@@ -8,11 +8,15 @@ case "$compiler" in
     *.exe) suffix=.exe; target=win32-x64 ;;
     *)
         suffix=
-        target=linux-x64
+        cpu=x64
+        musl_loader=/lib/ld-musl-x86_64.so.1
         if [ "${3:-}" = linux-arm64 ]; then
-            target=linux-arm64
-        elif [ -e /lib/ld-musl-x86_64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-            target=alpine-x64
+            cpu=arm64
+            musl_loader=/lib/ld-musl-aarch64.so.1
+        fi
+        target="linux-$cpu"
+        if [ -e "$musl_loader" ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+            target="alpine-$cpu"
         fi
         ;;
 esac

@@ -17,12 +17,14 @@ Run setup again to upgrade. Use **Settings → Apps → Installed apps** to remo
 
 ## Linux
 
-The installer selects the package for your C library and checks its release checksum. It installs the tools under `~/.local/bin`.
+The installer selects the package for your CPU and C library and checks its release checksum. It installs the tools under `~/.local/bin`.
 
 | System | Installer |
 |---|---|
 | x86-64 Linux with glibc 2.35 or later | `razum-setup.sh` |
 | x86-64 Alpine Linux 3.25 with musl | `razum-setup-musl.sh` |
+
+For the Linux ARM64 preview, run `./build.sh --installer` from source and launch `build/razum-setup.sh`. The ARM64 packaging workflow names its glibc and musl assets `razum-setup-linux-arm64.sh` and `razum-setup-musl-arm64.sh`. [Build from source](development.md#build-from-source)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh

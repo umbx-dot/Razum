@@ -12,14 +12,14 @@ build/rzc --version
 build/rz --version
 ```
 
-On Alpine 3.25 x86-64, install the build dependencies first:
+On Alpine 3.25, install the build dependencies first:
 
 ```sh
 apk add bash build-base cmake ninja curl-dev zip python3
 ./build.sh --installer
 ```
 
-The resulting `build/razum-setup.sh` contains musl tools and the Alpine VS Code extension. The release asset is named `razum-setup-musl.sh`.
+The resulting `build/razum-setup.sh` contains musl tools and the Alpine VS Code extension. See the [installation guide](install.md#linux) for asset names.
 
 On Windows, run this from PowerShell:
 

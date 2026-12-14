@@ -1,6 +1,6 @@
 # Platforms
 
-Razum runs on Windows and Linux x86-64. Either compiler can produce executables for both x86-64 systems. Source builds also provide a Linux ARM64 preview. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows and Linux x86-64. Source builds also provide native tools for the Linux ARM64 preview. The compiler can target all three systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -36,28 +36,18 @@ Unicode source, import directory, and output paths in Windows `rzc` require Wind
 
 ## Linux ARM64 preview
 
-Build a static ARM64 executable from an x86-64 source build of Razum:
+Build a Linux ARM64 executable on any supported host.
 
 ```sh
 rzc hello.rz --target linux-arm64 -o hello-arm64
 rz build --platform linux-arm64
 ```
 
-The preview supports integer, floating-point, Boolean, and string values, arithmetic, shifts, comparisons, casts, `if`, `switch`, counted loops, `while`, and `do … while`. Scalar calls use the AArch64 integer and floating-point registers and pass excess arguments on the stack. The real math port includes rounding, powers, logarithms, and trigonometry. Executables accept arguments through `main(string args[])` and can read their environment through `environment_value`. Plain and `-O` builds use Rasm directly. Copy the executable to an ARM64 Linux host to run it. Run `./build.sh --installer` on Linux ARM64 to build native tools and a local installer. Native tools use `linux-arm64` by default. Pass `--platform linux-x64` to cross-build from that host.
+On Linux ARM64, run `./build.sh --installer` to build native tools. The native compiler and project driver default to `linux-arm64`. Pass `--target linux-x64` to `rzc` or `--platform linux-x64` to `rz` for an x86-64 build. [Install from source](development.md#build-from-source)
 
-Integer, Boolean, string, pointer, `float`, and `double` elements work in fixed arrays, including nested arrays. The preview also supports lists and typed maps of supported elements, owned arrays and pointers, records with owned fields, checked slices, borrowed slice returns, and `for … in`. Array views pass an address and length as two integer arguments.
+All 91 Linux program fixtures passed on the Raspberry Pi 5 in plain and optimized builds. The native suite also covered the project driver, HTTPS, archives, and X11 and Wayland. [ARM64 assembly](assembly.md#linux-arm64)
 
-ARM64 executables support writable globals for these scalar types and fixed aggregates made from them. Function values can refer to Razum functions and be stored in locals, globals, arrays, and records. The port includes owned line input, numeric input and output, interpolation, text conversion, and `text_find_byte` on checked slices. The `time` library supports monotonic and wall-clock readings. Globals with implicit zero initialization reserve memory without adding zero bytes to the executable.
-
-The `filesystem` library supports buffered reads and writes, checked file buffers, directory iteration, and cross-device moves. The `net` port supports TCP and UDP sockets, timed line streams, and DNS. The `threads` port supports joins, detach, mutexes, channels, and atomic operations. The `json` library uses a bounded NEON string scanner on ARM64. The `process` library supports launching programs, streaming their output, and enforcing the documented limits.
-
-Standalone programs use hardware AES and GHASH when Linux reports the necessary instructions. The software implementation supports CPUs without those capabilities.
-
-GUI tests on the Pi exercised offscreen rendering, text editing, and live X11 and Wayland connections through Xvfb and Weston.
-
-The HTTP server supports plain HTTP and TLS 1.2 and 1.3 on ARM64. The bundled HTTPS client and archive helpers are verified on the Pi. All 90 Linux program fixtures, including [ARM64 assembly](assembly.md#linux-arm64), pass on the Pi in plain and optimized builds.
-
-Use `--object` or `--shared` for scalar functions and array parameters exported to C. Rasm writes the ELF artifact and the compiler writes its C header. These exports use the AArch64 calling convention for callbacks and pass a signed 64-bit length for an unsized array parameter. Library functions can use string literals and write to standard output and standard error. Libraries can define and export writable variables, including zero-initialized data and data containing pointers. Use an `extern` assembly declaration in an ARM64 object when a native linker will resolve a C function. [External branches](assembly.md#linux-arm64) [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
+Use `--object` and `--shared` for native ELF libraries. Rasm emits the artifact and `rzc` writes its C header. Unsized arrays pass their address and signed 64-bit length as separate arguments. The linker resolves foreign functions declared with `extern` in assembly objects. [External branches](assembly.md#linux-arm64) · [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
 ## How the source is split
 
