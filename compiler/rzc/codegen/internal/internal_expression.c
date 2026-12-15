@@ -25,6 +25,11 @@ bool internal_expression(InternalProgram *program, const Expression *value) {
         internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
         return true;
     }
+#ifdef RAZUM_RISCV64_ENCODER
+    if (program->cpu == TARGET_CPU_RISCV64 && value->kind == EXPRESSION_CALL && value->type == TYPE_INT) {
+        return internal_riscv64_call(program, value);
+    }
+#endif
     if (value->kind == EXPRESSION_UNARY && value->type == TYPE_INT && value->unary.operator == OP_NEGATE) {
         if (!internal_expression(program, value->unary.operand)) {
             return false;

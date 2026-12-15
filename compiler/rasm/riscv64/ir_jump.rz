@@ -1,0 +1,14 @@
+import riscv64.instruction
+import riscv64.ir_register
+
+bool riscv64_ir_jump(Riscv64Instruction words[], int at, long offset, int destination, bool address) {
+    if (offset < -2147483648 || offset > 2147481599) {
+        return false
+    }
+    int upper = (int)((offset + 2048) >> 12)
+    int lower = (int)(offset - ((long)upper << 12))
+    int base = address ? destination : RISCV_ADDRESS
+    riscv64_set_instruction(&words[at], 0x17, base, 0, 0, upper)
+    riscv64_set_instruction(&words[at + 1], (uint)(address ? 0x13 : 0x67), destination, base, 0, lower)
+    return true
+}

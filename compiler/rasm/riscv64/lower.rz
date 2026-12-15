@@ -1,0 +1,43 @@
+import bridge.instruction
+import riscv64.instruction
+import riscv64.ir_size
+import riscv64.lower_word
+import riscv64.relax
+
+export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Riscv64Instruction words[], byte widths[], int data_size) {
+    if (words.length > 536870911 || widths.length < instructions.length || data_size < 0) {
+        return -1
+    }
+    int count = 0
+    for (long index = 0; index < instructions.length; index++) {
+        EncoderInstruction *instruction = &instructions[index]
+        int size = riscv64_ir_size(instruction)
+        if (size < 0 || size > words.length - count) {
+            return -1
+        }
+        if (instruction.operation == EncoderOperation.LABEL) {
+            int label = instruction.first
+            if (label < 0 || label >= labels.length || labels[label] != 0) {
+                return -1
+            }
+            labels[label] = count + 1
+        }
+        count += size
+    }
+    count = riscv64_relax(instructions, labels, widths)
+    if (count < 0) {
+        return -1
+    }
+    int at = 0
+    EncoderInstruction *previous = null
+    for (long index = 0; index < instructions.length; index++) {
+        EncoderInstruction *instruction = &instructions[index]
+        int size = (int)widths[index]
+        if (size != 0 && !riscv64_lower_word(words, at, instruction, previous, labels, count, data_size, size == 1)) {
+            return -1
+        }
+        at += size
+        previous = instruction
+    }
+    return count
+}

@@ -2,6 +2,7 @@ const int RZ_WINDOWS = 1;
 const int RZ_LINUX = 2;
 const int RZ_X64 = 0;
 const int RZ_ARM64 = 1;
+const int RZ_RISCV64 = 2;
 const int RZ_EXE = 0;
 const int RZ_DLL = 1;
 const int RZ_OBJECT = 2;

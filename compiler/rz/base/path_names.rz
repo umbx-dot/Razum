@@ -57,11 +57,12 @@ string rz_parent(string path) {
 
 string rz_platform(int platform, int architecture) {
     if (architecture == RZ_ARM64) { return "linux-arm64"; }
+    if (architecture == RZ_RISCV64) { return "linux-riscv64"; }
     return platform == RZ_WINDOWS ? "windows-x64" : "linux-x64"
 }
 
 string rz_platform_name(int platform, int architecture) {
-    if (architecture == RZ_ARM64) { return "linux-arm64"; }
+    if (architecture != RZ_X64) { return rz_platform(platform, architecture); }
     return platform == RZ_WINDOWS ? "windows" : "linux"
 }
 

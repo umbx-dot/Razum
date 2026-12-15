@@ -1,0 +1,26 @@
+const int RISCV_ZERO = 0
+const int RISCV_RA = 1
+const int RISCV_SP = 2
+const int RISCV_A0 = 10
+const int RISCV_A7 = 17
+const int RISCV_COMPARE = 30
+const int RISCV_ADDRESS = 31
+
+int riscv64_ir_register(int register) {
+    if (register >= 32 && register < 40) {
+        return RISCV_A0 + register - 32
+    }
+    switch (register) {
+    case 0: return RISCV_A0
+    case 1: return 5
+    case 2: return 12
+    case 4: return RISCV_SP
+    case 6: return 11
+    case 7: return 13
+    case 8: return 14
+    case 9: return 15
+    case 30: return RISCV_RA
+    case 44: return RISCV_A7
+    }
+    return -1
+}

@@ -1,0 +1,81 @@
+import bridge.instruction
+import riscv64.instruction
+import riscv64.ir_branch
+import riscv64.ir_jump
+import riscv64.ir_register
+
+bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *ir, EncoderInstruction *previous, int labels[], int end,
+                        int data_size, bool direct) {
+    int first = ir.first
+    int second = (int)ir.second
+    int rd = riscv64_ir_register(first)
+    int rs = riscv64_ir_register(second)
+    switch (ir.operation) {
+    case EncoderOperation.MOV_IMM:
+        if (second >= -2048 && second <= 2047) {
+            riscv64_set_instruction(&words[at], 0x13, rd, 0, 0, second)
+        } else {
+            int upper = (int)(((long)second + 2048) >> 12)
+            riscv64_set_instruction(&words[at], 0x37, rd, 0, 0, upper)
+            riscv64_set_instruction(&words[at + 1], 0x1b, rd, rd, 0, (int)((long)second - ((long)upper << 12)))
+        }
+    case EncoderOperation.ZERO_REG32:
+        riscv64_set_instruction(&words[at], 0x13, rd, 0, 0, 0)
+    case EncoderOperation.MOV_REG32:
+        riscv64_set_instruction(&words[at], 0x1b, rd, rs, 0, 0)
+    case EncoderOperation.MOV_REG64:
+        riscv64_set_instruction(&words[at], 0x13, rd, rs, 0, 0)
+    case EncoderOperation.ADD_REG32:
+        riscv64_set_instruction(&words[at], 0x3b, rd, rd, rs, 0)
+    case EncoderOperation.ADD_REG64:
+        riscv64_set_instruction(&words[at], 0x33, rd, rd, rs, 0)
+    case EncoderOperation.SUB_REG32:
+        riscv64_set_instruction(&words[at], 0x4000003b, rd, rd, rs, 0)
+    case EncoderOperation.SUB_REG64:
+        riscv64_set_instruction(&words[at], 0x40000033, rd, rd, rs, 0)
+    case EncoderOperation.MUL_REG32:
+        riscv64_set_instruction(&words[at], 0x0200003b, rd, rd, rs, 0)
+    case EncoderOperation.RET:
+        riscv64_set_instruction(&words[at], 0x67, 0, RISCV_RA, 0, 0)
+    case EncoderOperation.SYSCALL:
+        riscv64_set_instruction(&words[at], 0x73, 0, 0, 0, 0)
+    case EncoderOperation.LINUX_EXIT:
+        riscv64_set_instruction(&words[at], 0x13, RISCV_A7, 0, 0, 94)
+        riscv64_set_instruction(&words[at + 1], 0x73, 0, 0, 0, 0)
+    case EncoderOperation.SUB_RSP:
+        riscv64_set_instruction(&words[at], 0x13, RISCV_SP, RISCV_SP, 0, -second)
+    case EncoderOperation.ADD_RSP:
+        riscv64_set_instruction(&words[at], 0x13, RISCV_SP, RISCV_SP, 0, second)
+    case EncoderOperation.PUSH:
+        riscv64_set_instruction(&words[at], 0x13, RISCV_SP, RISCV_SP, 0, -16)
+        riscv64_set_instruction(&words[at + 1], 0x3023, 0, RISCV_SP, rd, 0)
+    case EncoderOperation.POP:
+        riscv64_set_instruction(&words[at], 0x3003, rd, RISCV_SP, 0, 0)
+        riscv64_set_instruction(&words[at + 1], 0x13, RISCV_SP, RISCV_SP, 0, 16)
+    case EncoderOperation.LOAD_STACK32:
+        riscv64_set_instruction(&words[at], 0x2003, rd, RISCV_SP, 0, second)
+    case EncoderOperation.STORE_STACK32:
+        riscv64_set_instruction(&words[at], 0x2023, 0, RISCV_SP, rd, second)
+    case EncoderOperation.CMP_IMM8:
+        riscv64_set_instruction(&words[at], 0x13, RISCV_COMPARE, 0, 0, second)
+    case EncoderOperation.DATA_ADDRESS:
+        return second >= 0 && second < data_size && riscv64_ir_jump(words, at, ((long)end - at) * 4 + second, rd, true)
+    case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.JUMP_IF:
+        if (first < 0 || first >= labels.length || labels[first] <= 0) {
+            return false
+        }
+        long offset = ((long)labels[first] - 1 - at) * 4
+        if (ir.operation == EncoderOperation.JUMP_IF) {
+            return riscv64_ir_branch(words, at, ir.second, previous, offset, direct)
+        }
+        int destination = ir.operation == EncoderOperation.CALL ? RISCV_RA : RISCV_ZERO
+        if (direct) {
+            riscv64_set_instruction(&words[at], 0x6f, destination, 0, 0, (int)offset)
+            return true
+        }
+        return riscv64_ir_jump(words, at, offset, destination, false)
+    default:
+        return false
+    }
+    return true
+}

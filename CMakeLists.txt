@@ -92,7 +92,7 @@ if(RAZUM_ENCODER_BOOTSTRAP)
         VERBATIM
     )
     include(cmake/build_razum_frontend.cmake)
-    target_compile_definitions(rzc PRIVATE RAZUM_ARM64_ENCODER=1)
+    target_compile_definitions(rzc PRIVATE RAZUM_ARM64_ENCODER=1 RAZUM_RISCV64_ENCODER=1)
 else()
     include(cmake/use_encoder_snapshot.cmake)
     set(SNAPSHOT "${CMAKE_CURRENT_SOURCE_DIR}/compiler/rzc/bootstrap")

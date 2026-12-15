@@ -84,6 +84,19 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         fatal_error("this compiler build does not include the Linux ARM64 encoder");
 #endif
     }
+    if (cpu == TARGET_CPU_RISCV64) {
+#ifdef RAZUM_RISCV64_ENCODER
+        TextBuffer riscv64 = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
+        if (riscv64.data == NULL) {
+            fatal_error("Rasm's Linux RISC-V backend cannot lower this program yet");
+        }
+        result.binary = riscv64.data;
+        result.binary_length = riscv64.length;
+        return result;
+#else
+        fatal_error("this compiler build does not include the Linux RISC-V encoder");
+#endif
+    }
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
     if (use_encoder && !object && dll_name == NULL) {

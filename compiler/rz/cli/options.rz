@@ -4,11 +4,11 @@ import rz_system
 
 void rz_usage() {
     print("rz -v | -version | --version")
-    print("rz build [--manifest FILE] [--target NAME] [--platform windows-x64|linux-x64|linux-arm64] [--profile NAME] [--jobs N] [--offline|--locked]")
+    print("rz build [--manifest FILE] [--target NAME] [--platform windows-x64|linux-x64|linux-arm64|linux-riscv64] [--profile NAME] [--jobs N] [--offline|--locked]")
     print("rz fetch [--manifest FILE] [--offline|--locked]")
     print("rz add OWNER/REPO[@TAG] [--manifest FILE]")
     print("rz update ALIAS[@TAG] [--manifest FILE]")
-    print("rz compiler-args [--target NAME] [--platform windows-x64|linux-x64|linux-arm64] [--profile NAME] [--manifest FILE] [--offline|--locked]")
+    print("rz compiler-args [--target NAME] [--platform windows-x64|linux-x64|linux-arm64|linux-riscv64] [--profile NAME] [--manifest FILE] [--offline|--locked]")
 }
 
 int rz_jobs(string value) {
@@ -67,6 +67,9 @@ RzOptions *rz_options(string args[]) {
             if (equals(args[i], "linux-arm64")) {
                 result->platform = RZ_LINUX
                 result->architecture = RZ_ARM64
+            } else if (equals(args[i], "linux-riscv64")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_RISCV64
             } else if (equals(args[i], "linux-x64")) {
                 result->platform = RZ_LINUX
             } else if (equals(args[i], "windows-x64")) {

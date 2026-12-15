@@ -29,7 +29,7 @@ void internal_console_entry(InternalProgram *program, int main_label, int argume
         bool foreign = program->import_symbols.length != 0;
         internal_instruction(program, foreign ? ENCODER_CALL_IMPORT : ENCODER_CALL_RIP,
                              foreign ? ENCODER_PE_EXIT_PROCESS : rzc_pe_import_slot(ENCODER_PE_EXIT_PROCESS), 0);
-    } else if (program->cpu == TARGET_CPU_ARM64) {
+    } else if (program->cpu != TARGET_CPU_X64) {
         internal_instruction(program, ENCODER_LINUX_EXIT, 0, 0);
     } else {
         internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RDI, ENCODER_RAX);

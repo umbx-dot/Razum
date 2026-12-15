@@ -4,16 +4,30 @@
 #include "analysis/analysis.h"
 #include "common/diagnostics.h"
 
-static bool lower_failure(bool arm64, const Function *function, const char *reason) {
-    if (arm64) {
+static bool lower_failure(TargetCPU cpu, const Function *function, const char *reason) {
+    if (cpu != TARGET_CPU_X64) {
         diagnostic_source_path = function->source_path;
-        compile_error(function->line, function->column, "cannot lower %s for Linux ARM64: %s", function->name, reason);
+        compile_error(function->line, function->column, "cannot lower %s for Linux %s: %s", function->name,
+                      cpu == TARGET_CPU_ARM64 ? "ARM64" : "RISC-V64", reason);
     }
     return false;
 }
 
+static bool riscv64_signature(const Function *function) {
+    if ((function->return_type != TYPE_INT && function->return_type != TYPE_VOID) || function->parameters.count > ENCODER_RISCV64_ARGUMENTS) {
+        return false;
+    }
+    for (int index = 0; index < function->parameters.count; index++) {
+        if (LIST_AT(function->parameters, Parameter, index)->type != TYPE_INT) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool internal_lower_functions(InternalProgram *program, bool console) {
     bool arm64 = program->cpu == TARGET_CPU_ARM64;
+    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
     for (int index = 0; index < program->functions.count; index++) {
         const InternalFunction *pending = LIST_AT(program->functions, InternalFunction, index);
         const Function *function = pending->function;
@@ -47,16 +61,20 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #else
         (void)console;
 #endif
+        if (riscv64 && index != 0) {
+            signature = riscv64_signature(function);
+        }
         if (!signature || function->body == NULL || function->locals.count > 128) {
-            return lower_failure(arm64, function, "unsupported signature or local layout");
+            return lower_failure(program->cpu, function, "unsupported signature or local layout");
         }
         program->function = function;
-        program->frame = (function->locals.count * 4 + 15) & ~15;
+        int parameters = riscv64 ? function->parameters.count : 0;
+        program->frame = ((function->locals.count + parameters) * 4 + 15) & ~15;
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
             program->frame = internal_arm64_slot(function, NULL);
             if (program->frame < 0) {
-                return lower_failure(arm64, function, "unsupported stack frame");
+                return lower_failure(program->cpu, function, "unsupported stack frame");
             }
             if (owned_record(function->return_shape)) {
                 program->frame += 16;
@@ -64,11 +82,14 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
 #endif
         internal_instruction(program, ENCODER_LABEL, pending->label, 0);
-        if (arm64) {
+        if (program->cpu != TARGET_CPU_X64) {
             internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
         }
         if (program->frame != 0) {
             internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)program->frame);
+        }
+        for (int index = 0; index < parameters; index++) {
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RISCV64_FIRST_ARGUMENT + index, (uint32_t)index * 4);
         }
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
@@ -100,7 +121,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             internal_return(program, -1);
             continue;
         }
-        return lower_failure(arm64, function, "unsupported function body");
+        return lower_failure(program->cpu, function, "unsupported function body");
     }
     return true;
 }

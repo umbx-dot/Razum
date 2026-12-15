@@ -36,6 +36,7 @@ enum {
     ENCODER_R8 = 8, ENCODER_R9 = 9, ENCODER_R12 = 12, ENCODER_R13 = 13,
     ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
+    ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_ARM64_FLOAT0 = 48, ENCODER_ARM64_FLOAT1, ENCODER_ARM64_FLOAT2,
     ENCODER_ARM64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FRAME_MAX = 0xfff000,
@@ -144,6 +145,7 @@ const char *internal_arm64_listing(const InternalProgram *program, const uint8_t
                                    int first_label, int last_label);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 bool internal_expression(InternalProgram *program, const Expression *value);
+bool internal_riscv64_call(InternalProgram *program, const Expression *call);
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right);
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arithmetic(InternalProgram *program, Operator op);

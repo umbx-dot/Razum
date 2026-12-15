@@ -49,6 +49,18 @@ The full applicable Linux suite passed on Debian ARM64 on the Raspberry Pi 5 and
 
 Rasm writes ARM64 `.o` and `.so` files directly and `rzc` writes the C header. To use foreign functions declared with `extern` in assembly, emit a `.o` file and pass it to the native linker. Unsized arrays pass their address and signed 64-bit length as separate arguments. [External branches](assembly.md#linux-arm64) · [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
+## Linux RISC-V 64-bit preview
+
+Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports `int` locals, integer addition, subtraction and multiplication, control flow, functions with up to eight `int` parameters, and printing string literals. Run the program on RISC-V Linux or under QEMU user-mode emulation.
+
+```sh
+rzc hello.rz --target linux-riscv64 -O -o hello-riscv64
+qemu-riscv64 ./hello-riscv64
+rz build --platform linux-riscv64
+```
+
+The preview targets the little-endian LP64D ABI. Floating-point lowering, checked arrays, native library output, and a native compiler build are pending. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
+
 ## How the source is split
 
 | Where | Windows | Linux |

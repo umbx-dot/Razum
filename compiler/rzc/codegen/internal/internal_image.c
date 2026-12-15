@@ -19,7 +19,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
 #endif
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
-    size_t max_instruction = program->cpu == TARGET_CPU_ARM64 ? 16 : 15;
+    size_t max_instruction = program->cpu == TARGET_CPU_X64 ? 15 : 16;
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +
                        program->writable.length;
     reserve += program->decimal_label != 0 ? DECIMAL_RESERVE : 0;
@@ -54,6 +54,17 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
                                       (uint8_t *)program->writable.data, (int64_t)program->writable.length,
                                       (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
                                       (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)));
+    } else
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+    if (program->cpu == TARGET_CPU_RISCV64) {
+        size_t word_capacity = 3 * count;
+        Riscv64Instruction *words = arena_alloc(word_capacity * sizeof *words);
+        uint8_t *widths = arena_alloc(count);
+        int lowered = rzc_lower_riscv64(instructions, (int64_t)count, positions, labels, words, (int64_t)word_capacity,
+                                         widths, (int64_t)count, (int32_t)program->data.length);
+        size = lowered < 0 ? -1 : encode_linux_riscv64(words, lowered, data, (int64_t)program->data.length,
+                                                      (uint8_t *)image.data, (int64_t)capacity, 0);
     } else
 #endif
     size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,

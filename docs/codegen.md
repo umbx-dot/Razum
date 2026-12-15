@@ -42,6 +42,8 @@ rzc hello.rz --target linux-arm64 -o hello-arm64
 
 Programs that use the archive helper or Linux HTTPS client may need the target's helper embedded in the cross-compiler. Use `RAZUM_CROSS_LINUX_ARCHIVE_BACKEND` and `RAZUM_CROSS_LINUX_HTTPS_BACKEND` at CMake configure time to embed helper executables for the other Linux CPU. Windows builds use these options for Linux ARM64 helpers. For Windows and Linux x86-64 cross builds, use `RAZUM_FOREIGN_ARCHIVE_BACKEND` and `RAZUM_LINUX_HTTPS_BACKEND` as applicable. [Platform support](platforms.md)
 
+Seeded builds also expose the `linux-riscv64` standalone executable preview. [Linux RISC-V preview](platforms.md#linux-risc-v-64-bit-preview)
+
 ## File layout
 
 Executables separate executable code, read-only data, and writable data. Objects keep the symbol and relocation records the system linker needs. Rasm uses the target system's executable and object formats.

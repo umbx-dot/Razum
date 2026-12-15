@@ -18,7 +18,7 @@ rz -v
 |---|---|
 | `-o PATH` | Choose the output path. For modes that write sidecar files, the compiler derives their names from this path. |
 | `-I DIRECTORY` | Add an import directory after the importing file's local search and the main file's directory. Repeat the option to add multiple directories. |
-| `--target PLATFORM` | Choose `linux-x64`, `windows-x64`, or `linux-arm64`. `linux` and `windows` are x86-64 aliases. |
+| `--target PLATFORM` | Choose `linux-x64`, `windows-x64`, `linux-arm64`, or the preview `linux-riscv64`. `linux` and `windows` are x86-64 aliases. |
 | `-O` | Optimize for portable x86-64. |
 | `-march=znver3` | Enable optimization and permit Zen 3 instructions. Use `-O` for portable binaries. [Optimizer details](optimizer.md) |
 | `--run` | Run the generated executable on the host. The target OS and CPU must both match. |

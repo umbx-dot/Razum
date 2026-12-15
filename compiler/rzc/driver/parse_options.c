@@ -7,7 +7,9 @@ static const char USAGE[] =
     "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
     "  -v, -version, --version  print the compiler version\n"
     "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
-#ifdef RAZUM_ARM64_ENCODER
+#ifdef RAZUM_RISCV64_ENCODER
+    "  --target <linux-x64|windows-x64|linux-arm64|linux-riscv64>  choose the output platform (default: the host)\n"
+#elif defined(RAZUM_ARM64_ENCODER)
     "  --target <linux-x64|windows-x64|linux-arm64>  choose the output platform (default: the host)\n"
 #else
     "  --target <linux-x64|windows-x64>  choose the output platform (default: the host)\n"
@@ -65,6 +67,9 @@ bool parse_options(int argc, char **argv, Options *options) {
             } else if (strcmp(target, "linux-arm64") == 0) {
                 options->target = TARGET_LINUX;
                 options->cpu = TARGET_CPU_ARM64;
+            } else if (strcmp(target, "linux-riscv64") == 0) {
+                options->target = TARGET_LINUX;
+                options->cpu = TARGET_CPU_RISCV64;
             } else {
                 return usage_error("--target needs windows or linux with an optional CPU suffix, got ", target);
             }
@@ -131,6 +136,10 @@ bool parse_options(int argc, char **argv, Options *options) {
         if (options->dll || options->zen3 || options->window_program > 0) {
             return usage_error("linux-arm64 requires native Linux output with default CPU tuning", "");
         }
+    }
+    if (options->cpu == TARGET_CPU_RISCV64 && (options->dll || options->object || options->shared || options->zen3 ||
+        options->window_program > 0 || options->asm_only || options->keep_asm)) {
+        return usage_error("linux-riscv64 currently emits standalone Linux executables", "");
     }
     if (options->dll && options->run) {
         return usage_error("--run cannot run a DLL", "");

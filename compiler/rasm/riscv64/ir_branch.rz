@@ -1,0 +1,46 @@
+import bridge.instruction
+import riscv64.instruction
+import riscv64.ir_jump
+import riscv64.ir_register
+
+bool riscv64_ir_branch(Riscv64Instruction words[], int at, uint condition, EncoderInstruction *previous, long offset, bool direct) {
+    if (previous == null) {
+        return false
+    }
+    int left = riscv64_ir_register(previous.first)
+    int right = RISCV_ZERO
+    switch (previous.operation) {
+    case EncoderOperation.CMP_REG32, EncoderOperation.CMP_REG64:
+        right = riscv64_ir_register((int)previous.second)
+    case EncoderOperation.CMP_IMM8:
+        right = RISCV_COMPARE
+    case EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64, EncoderOperation.SUB_REG64:
+        right = RISCV_ZERO
+    default:
+        return false
+    }
+    if (direct) {
+        condition ^= 1
+    }
+    uint funct
+    switch ((int)condition) {
+    case 2: funct = 7
+    case 3: funct = 6
+    case 4: funct = 1
+    case 5: funct = 0
+    case 6: funct = 6
+    case 7: funct = 7
+    case 12: funct = 5
+    case 13: funct = 4
+    case 14: funct = 4
+    case 15: funct = 5
+    default: return false
+    }
+    if (condition == 6 || condition == 7 || condition == 14 || condition == 15) {
+        int saved = left
+        left = right
+        right = saved
+    }
+    riscv64_set_instruction(&words[at], 0x63 | (funct << 12), 0, left, right, direct ? (int)offset : 12)
+    return direct || riscv64_ir_jump(words, at + 1, offset - 4, RISCV_ZERO, false)
+}

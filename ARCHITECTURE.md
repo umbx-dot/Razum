@@ -76,6 +76,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `compiler/rasm/riscv64/instruction.rz` packs fixed-width RV64 register and immediate fields. `riscv64/executable.rz` uses the common ELF writer with the RISC-V machine identifier and LP64D flag. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/#_file_header)
 
+`riscv64/lower.rz` translates the compiler's scalar instruction stream. It sizes the stream and records labels, then `relax.rz` selects direct branches and calls within their displacement limits. `lower_word.rz` emits the selected instruction sequence. `internal_riscv64_call.c` maps integer arguments to the first eight ABI registers and preserves stack alignment across nested calls.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes

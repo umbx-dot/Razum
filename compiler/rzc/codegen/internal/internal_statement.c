@@ -98,7 +98,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return INTERNAL_RETURNS;
             }
 #endif
-            if (value == NULL && program->cpu != TARGET_CPU_ARM64) {
+            if (value == NULL && program->cpu == TARGET_CPU_X64) {
                 return INTERNAL_UNSUPPORTED;
             }
             if (value != NULL && value->kind == EXPRESSION_CALL && value->call.callee == NULL && value->call.target != NULL &&
@@ -151,7 +151,15 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return INTERNAL_CONTINUES;
             }
 #endif
-            return internal_print(program, statement->call) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            if (internal_print(program, statement->call)) {
+                return INTERNAL_CONTINUES;
+            }
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_call(program, statement->call)) {
+                return INTERNAL_CONTINUES;
+            }
+#endif
+            return INTERNAL_UNSUPPORTED;
         default:
             return INTERNAL_UNSUPPORTED;
     }

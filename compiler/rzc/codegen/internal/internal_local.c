@@ -14,12 +14,18 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
     if (symbol->type != TYPE_INT) {
         return -1;
     }
+    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
+    int spill_offset = (riscv64 ? 16 : 8) * program->spills;
+    if (riscv64 && symbol->kind == SYMBOL_PARAMETER) {
+        return symbol->parameter_number * 4 + spill_offset;
+    }
     if (symbol->kind != SYMBOL_LOCAL) {
         return -1;
     }
     for (int index = 0; index < program->function->locals.count; index++) {
         if (program->function->locals.items[index] == symbol) {
-            return index * 4 + 8 * program->spills;
+            int parameters = riscv64 ? program->function->parameters.count : 0;
+            return (parameters + index) * 4 + spill_offset;
         }
     }
     return -1;

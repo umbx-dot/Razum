@@ -8,6 +8,7 @@ typedef enum {
 typedef enum {
     TARGET_CPU_X64,
     TARGET_CPU_ARM64,
+    TARGET_CPU_RISCV64,
 } TargetCPU;
 
 Target host_target(void);
