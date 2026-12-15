@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "common/arena.h"
-#include "lexing/token.h"
 
 Shape *new_shape(ValueType kind, int line, int column) {
     Shape *shape = arena_alloc(sizeof *shape);
@@ -31,50 +30,6 @@ int shape_alignment(const Shape *shape) {
         case TYPE_ARRAY: return shape_alignment(shape->element);
         case TYPE_STRUCT: return shape->structure->alignment;
         default: return type_info(shape->kind)->size;
-    }
-}
-
-static bool same_signature(const Shape *left, const Shape *right) {
-    if (left->parameters.count != right->parameters.count || !same_shape(left->result, right->result)) {
-        return false;
-    }
-    for (int index = 0; index < left->parameters.count; index++) {
-        if (!same_shape(LIST_AT(left->parameters, Shape, index), LIST_AT(right->parameters, Shape, index))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-static bool same_keys(const PointerList *left, const PointerList *right) {
-    if (left == right) {
-        return true;
-    }
-    if (left == NULL || right == NULL || left->count != right->count) {
-        return false;
-    }
-    for (int index = 0; index < left->count; index++) {
-        const Token *key = LIST_AT(*left, Token, index);
-        const Token *other = LIST_AT(*right, Token, index);
-        if (key->string_length != other->string_length || memcmp(key->string_value, other->string_value, key->string_length) != 0) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool same_shape(const Shape *left, const Shape *right) {
-    if (left->kind != right->kind) {
-        return false;
-    }
-    switch (left->kind) {
-        case TYPE_ARRAY: return left->pointer_mode == right->pointer_mode && left->count == right->count &&
-                                same_keys(left->map_keys, right->map_keys) &&
-                                same_shape(left->element, right->element);
-        case TYPE_STRUCT: return left->structure == right->structure;
-        case TYPE_POINTER: return left->pointer_mode == right->pointer_mode && same_shape(left->element, right->element);
-        case TYPE_FUNCTION: return same_signature(left, right);
-        default: return left->enumeration == right->enumeration;
     }
 }
 

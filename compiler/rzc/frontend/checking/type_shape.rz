@@ -1,0 +1,35 @@
+struct CheckTypeKey {
+    int kind
+    string text
+    int line
+    int column
+    ulong integer
+    double real
+    string value
+    ulong length
+}
+
+struct CheckTypeKeys {
+    CheckTypeKey **items
+    int count
+    int capacity
+}
+
+struct CheckTypeParameters {
+    CheckTypeShape **items
+    int count
+    int capacity
+}
+
+struct CheckTypeShape {
+    int kind
+    int mode
+    CheckTypeShape *element
+    int count
+    string name
+    byte *record
+    CheckTypeParameters parameters
+    CheckTypeShape *result
+    byte *enumeration
+    CheckTypeKeys *keys
+}

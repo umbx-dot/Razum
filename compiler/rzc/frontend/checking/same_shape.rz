@@ -1,0 +1,37 @@
+import checking.type_shape
+import checking.same_keys
+
+const int CHECK_SHAPE_POINTER = 15
+const int CHECK_SHAPE_FUNCTION = 16
+const int CHECK_SHAPE_ARRAY = 17
+const int CHECK_SHAPE_RECORD = 18
+
+export bool rzc_same_shape(CheckTypeShape *left, CheckTypeShape *right) {
+    if (left == right) {
+        return left != null
+    }
+    if (left == null || right == null || left.kind != right.kind) {
+        return false
+    }
+    switch (left.kind) {
+    case CHECK_SHAPE_ARRAY:
+        return left.mode == right.mode && left.count == right.count &&
+               checker_same_keys(left.keys, right.keys) && rzc_same_shape(left.element, right.element)
+    case CHECK_SHAPE_RECORD:
+        return left.record == right.record
+    case CHECK_SHAPE_POINTER:
+        return left.mode == right.mode && rzc_same_shape(left.element, right.element)
+    case CHECK_SHAPE_FUNCTION:
+        if (left.parameters.count != right.parameters.count || !rzc_same_shape(left.result, right.result)) {
+            return false
+        }
+        for (int index = 0; index < left.parameters.count; index++) {
+            if (!rzc_same_shape(left.parameters.items[index], right.parameters.items[index])) {
+                return false
+            }
+        }
+        return true
+    default:
+        return left.enumeration == right.enumeration
+    }
+}

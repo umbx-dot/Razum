@@ -1,6 +1,7 @@
 import lexing.tokenize
 import bridge.parse_into
 import checking.declaration_name
+import checking.same_shape
 
 struct LexReport {
     string message;

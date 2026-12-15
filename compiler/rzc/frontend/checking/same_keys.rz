@@ -1,0 +1,23 @@
+import checking.type_shape
+
+bool checker_same_keys(CheckTypeKeys *left, CheckTypeKeys *right) {
+    if (left == right) {
+        return true
+    }
+    if (left == null || right == null || left.count != right.count) {
+        return false
+    }
+    for (int index = 0; index < left.count; index++) {
+        CheckTypeKey *key = left.items[index]
+        CheckTypeKey *other = right.items[index]
+        if (key.length != other.length) {
+            return false
+        }
+        for (ulong offset = 0; offset < key.length; offset++) {
+            if (key.value[offset] != other.value[offset]) {
+                return false
+            }
+        }
+    }
+    return true
+}

@@ -68,6 +68,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `scopes_name.c` uses the same index to find a function's lexical names. `scopes_declare.c` records the visible binding and its predecessor. `scopes_push_pop.c` restores predecessors when declarations leave scope or error recovery rewinds a statement.
 
+`compiler/rzc/frontend/checking/same_shape.rz` compares structural types. `compiler/rzc/syntax/same_shape.c` checks the foreign record layouts at build time and retains the C recovery implementation. `same_keys.rz` compares map keys by length and bytes.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes
