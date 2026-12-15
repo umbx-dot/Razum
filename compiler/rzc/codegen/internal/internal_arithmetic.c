@@ -1,6 +1,30 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
+#ifdef RAZUM_RISCV64_ENCODER
+static bool riscv64_arithmetic(InternalProgram *program, Operator op) {
+    Riscv64IntBinary operation;
+    switch (op) {
+        case OP_DIVIDE: operation = RISCV64_INT_DIVIDE; break;
+        case OP_REMAINDER: operation = RISCV64_INT_REMAINDER; break;
+        case OP_BIT_AND: operation = RISCV64_INT_AND; break;
+        case OP_BIT_OR: operation = RISCV64_INT_OR; break;
+        case OP_BIT_XOR: operation = RISCV64_INT_XOR; break;
+        case OP_SHIFT_LEFT: operation = RISCV64_INT_SHIFT_LEFT; break;
+        case OP_SHIFT_RIGHT: operation = RISCV64_INT_SHIFT_RIGHT; break;
+        case OP_EQUAL: operation = RISCV64_INT_EQUAL; break;
+        case OP_NOT_EQUAL: operation = RISCV64_INT_NOT_EQUAL; break;
+        case OP_LESS: operation = RISCV64_INT_LESS; break;
+        case OP_GREATER: operation = RISCV64_INT_GREATER; break;
+        case OP_LESS_EQUAL: operation = RISCV64_INT_LESS_EQUAL; break;
+        case OP_GREATER_EQUAL: operation = RISCV64_INT_GREATER_EQUAL; break;
+        default: return false;
+    }
+    internal_instruction(program, ENCODER_RISCV64_INT_BINARY, operation, 0);
+    return true;
+}
+#endif
+
 bool internal_arithmetic(InternalProgram *program, Operator op) {
     switch (op) {
         case OP_ADD:
@@ -14,7 +38,11 @@ bool internal_arithmetic(InternalProgram *program, Operator op) {
             internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RAX, ENCODER_RCX);
             return true;
         default:
+#ifdef RAZUM_RISCV64_ENCODER
+            return program->cpu == TARGET_CPU_RISCV64 && riscv64_arithmetic(program, op);
+#else
             return false;
+#endif
     }
 }
 #endif

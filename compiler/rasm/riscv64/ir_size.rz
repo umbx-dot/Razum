@@ -1,4 +1,5 @@
 import bridge.instruction
+import riscv64.int_binary
 
 int riscv64_ir_size(EncoderInstruction *instruction) {
     switch (instruction.operation) {
@@ -13,6 +14,12 @@ int riscv64_ir_size(EncoderInstruction *instruction) {
         return 2
     case EncoderOperation.JUMP_IF:
         return 3
+    case EncoderOperation.RISCV64_INT_BINARY:
+        switch (instruction.first) {
+        case Riscv64IntBinary.DIVIDE, Riscv64IntBinary.REMAINDER: return 3
+        case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL, Riscv64IntBinary.LESS_EQUAL, Riscv64IntBinary.GREATER_EQUAL: return 2
+        }
+        return 1
     case EncoderOperation.MOV_REG32, EncoderOperation.MOV_REG64, EncoderOperation.ZERO_REG32, EncoderOperation.RET,
          EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
          EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP, EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32,

@@ -1,0 +1,55 @@
+import riscv64.instruction
+import riscv64.ir_register
+
+enum Riscv64IntBinary {
+    DIVIDE,
+    REMAINDER,
+    AND,
+    OR,
+    XOR,
+    SHIFT_LEFT,
+    SHIFT_RIGHT,
+    EQUAL,
+    NOT_EQUAL,
+    LESS,
+    GREATER,
+    LESS_EQUAL,
+    GREATER_EQUAL
+}
+
+bool riscv64_int_binary(Riscv64Instruction words[], int at, int operation) {
+    uint bits
+    int left = riscv64_ir_register(1)
+    int right = RISCV_A0
+    switch (operation) {
+    case Riscv64IntBinary.DIVIDE: bits = 0x0200403b
+    case Riscv64IntBinary.REMAINDER: bits = 0x0200603b
+    case Riscv64IntBinary.AND: bits = 0x7033
+    case Riscv64IntBinary.OR: bits = 0x6033
+    case Riscv64IntBinary.XOR: bits = 0x4033
+    case Riscv64IntBinary.SHIFT_LEFT: bits = 0x103b
+    case Riscv64IntBinary.SHIFT_RIGHT: bits = 0x4000503b
+    case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL: bits = 0x4033
+    case Riscv64IntBinary.LESS, Riscv64IntBinary.GREATER_EQUAL: bits = 0x2033
+    case Riscv64IntBinary.GREATER, Riscv64IntBinary.LESS_EQUAL:
+        bits = 0x2033
+        left = RISCV_A0
+        right = riscv64_ir_register(1)
+    default: return false
+    }
+    if (operation == Riscv64IntBinary.DIVIDE || operation == Riscv64IntBinary.REMAINDER) {
+        riscv64_set_instruction(&words[at], 0x1063, 0, RISCV_A0, 0, 8)
+        riscv64_set_instruction(&words[at + 1], 0x1073, 0, 0, 0, -1024)
+        at += 2
+    }
+    riscv64_set_instruction(&words[at], bits, RISCV_A0, left, right, 0)
+    switch (operation) {
+    case Riscv64IntBinary.EQUAL:
+        riscv64_set_instruction(&words[at + 1], 0x3013, RISCV_A0, RISCV_A0, 0, 1)
+    case Riscv64IntBinary.NOT_EQUAL:
+        riscv64_set_instruction(&words[at + 1], 0x3033, RISCV_A0, 0, RISCV_A0, 0)
+    case Riscv64IntBinary.LESS_EQUAL, Riscv64IntBinary.GREATER_EQUAL:
+        riscv64_set_instruction(&words[at + 1], 0x4013, RISCV_A0, RISCV_A0, 0, 1)
+    }
+    return true
+}

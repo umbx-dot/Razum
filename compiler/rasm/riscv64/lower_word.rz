@@ -1,5 +1,6 @@
 import bridge.instruction
 import riscv64.instruction
+import riscv64.int_binary
 import riscv64.ir_branch
 import riscv64.ir_jump
 import riscv64.ir_register
@@ -35,6 +36,8 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at], 0x40000033, rd, rd, rs, 0)
     case EncoderOperation.MUL_REG32:
         riscv64_set_instruction(&words[at], 0x0200003b, rd, rd, rs, 0)
+    case EncoderOperation.RISCV64_INT_BINARY:
+        return riscv64_int_binary(words, at, first)
     case EncoderOperation.RET:
         riscv64_set_instruction(&words[at], 0x67, 0, RISCV_RA, 0, 0)
     case EncoderOperation.SYSCALL:

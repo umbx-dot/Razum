@@ -78,6 +78,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `riscv64/lower.rz` translates the compiler's scalar instruction stream. It sizes the stream and records labels, then `relax.rz` selects direct branches and calls within their displacement limits. `lower_word.rz` emits the selected instruction sequence. `internal_riscv64_call.c` maps integer arguments to the first eight ABI registers and preserves stack alignment across nested calls.
 
+`riscv64/int_binary.rz` emits signed 32-bit division, remainder, bitwise operations, shifts, and comparisons. A zero divisor reaches an illegal instruction before the hardware divide so it raises `SIGILL` consistently with the other Linux targets.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes

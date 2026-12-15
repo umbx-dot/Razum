@@ -58,10 +58,10 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         case STATEMENT_WHILE:
         case STATEMENT_FOR:
             return internal_finish_statement(program, statement, internal_loop(program, statement));
-#ifdef RAZUM_ARM64_ENCODER
         case STATEMENT_DO:
-            return program->cpu == TARGET_CPU_ARM64 ? internal_finish_statement(program, statement, internal_loop(program, statement)) :
+            return program->cpu != TARGET_CPU_X64 ? internal_finish_statement(program, statement, internal_loop(program, statement)) :
                    INTERNAL_UNSUPPORTED;
+#ifdef RAZUM_ARM64_ENCODER
         case STATEMENT_SWITCH:
             return program->cpu == TARGET_CPU_ARM64 ? internal_finish_statement(program, statement, internal_arm64_switch(program, statement)) :
                    INTERNAL_UNSUPPORTED;

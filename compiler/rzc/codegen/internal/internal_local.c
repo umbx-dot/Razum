@@ -11,10 +11,10 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
         return offset < 0 ? -1 : offset + 16 * program->spills + program->arm64_temporary;
     }
 #endif
-    if (symbol->type != TYPE_INT) {
+    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
+    if (symbol->type != TYPE_INT && !(riscv64 && symbol->type == TYPE_BOOL)) {
         return -1;
     }
-    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
     int spill_offset = (riscv64 ? 16 : 8) * program->spills;
     if (riscv64 && symbol->kind == SYMBOL_PARAMETER) {
         return symbol->parameter_number * 4 + spill_offset;
