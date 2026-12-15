@@ -1,13 +1,8 @@
 #include "checking/checking.h"
 
-#include <string.h>
+#include "checking/declaration_names.h"
 
 Function *find_function(const Program *program, const char *name) {
-    for (int index = 0; index < program->functions.count; index++) {
-        Function *function = LIST_AT(program->functions, Function, index);
-        if (strcmp(function->name, name) == 0) {
-            return function;
-        }
-    }
-    return NULL;
+    const DeclarationNames *names = program->declaration_names;
+    return find_declaration(names == NULL ? NULL : &names->functions, &program->functions, offsetof(Function, name), name);
 }

@@ -1,0 +1,29 @@
+import checking.name_hash
+import checking.same_name
+
+struct CheckNameSlot {
+    string name
+    byte *declaration
+    uint hash
+}
+
+export byte *rzc_declaration_name(CheckNameSlot table[], string name, byte *declaration) {
+    uint hash = checker_name_hash(name)
+    long mask = table.length - 1
+    long index = (long)hash & mask
+    for (long probe = 0; probe < table.length; probe++) {
+        if ((long)table[index].name == 0) {
+            if (declaration != null) {
+                table[index].name = name
+                table[index].declaration = declaration
+                table[index].hash = hash
+            }
+            return declaration
+        }
+        if (table[index].hash == hash && checker_same_name(table[index].name, name)) {
+            return table[index].declaration
+        }
+        index = (index + 1) & mask
+    }
+    return null
+}

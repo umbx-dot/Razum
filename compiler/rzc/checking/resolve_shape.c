@@ -4,16 +4,6 @@
 
 #include "common/diagnostics.h"
 
-static StructType *find_struct(const Program *program, const char *name) {
-    for (int index = 0; index < program->structs.count; index++) {
-        StructType *structure = LIST_AT(program->structs, StructType, index);
-        if (strcmp(structure->name, name) == 0) {
-            return structure;
-        }
-    }
-    return NULL;
-}
-
 static bool resolve_enum(const Program *program, Shape *shape) {
     const EnumType *enumeration = find_enum(program, shape->struct_name);
     if (enumeration == NULL) {

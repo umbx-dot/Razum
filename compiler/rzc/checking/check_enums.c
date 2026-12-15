@@ -20,15 +20,6 @@ static void check_members(const EnumType *enumeration) {
     }
 }
 
-static bool is_struct_name(const Program *program, const char *name) {
-    for (int index = 0; index < program->structs.count; index++) {
-        if (strcmp(LIST_AT(program->structs, StructType, index)->name, name) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 void check_enums(Program *program) {
     for (int index = 0; index < program->enums.count; index++) {
         EnumType *enumeration = LIST_AT(program->enums, EnumType, index);
@@ -36,7 +27,7 @@ void check_enums(Program *program) {
         if (find_enum(program, enumeration->name) != enumeration) {
             compile_error(enumeration->line, enumeration->column, "enum '%s' is declared twice", enumeration->name);
         }
-        if (is_struct_name(program, enumeration->name)) {
+        if (find_struct(program, enumeration->name) != NULL) {
             compile_error(enumeration->line, enumeration->column, "'%s' is already the name of a struct", enumeration->name);
         }
         check_members(enumeration);

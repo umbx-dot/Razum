@@ -1,7 +1,5 @@
 #include "checking/checking.h"
 
-#include <string.h>
-
 #include "common/diagnostics.h"
 
 static void require_literals(const Expression *initial) {
@@ -73,10 +71,8 @@ static void check_global_declaration(void *data) {
         if (variable->type == TYPE_VOID) {
             compile_error(variable->line, variable->column, "a variable cannot be void");
         }
-        for (int earlier = 0; earlier < index; earlier++) {
-            if (strcmp(LIST_AT(program->globals, GlobalVariable, earlier)->name, variable->name) == 0) {
-                compile_error(variable->line, variable->column, "global '%s' is declared twice", variable->name);
-            }
+        if (find_global(program, variable->name) != variable) {
+            compile_error(variable->line, variable->column, "global '%s' is declared twice", variable->name);
         }
         variable->declaration_checked = true;
     }

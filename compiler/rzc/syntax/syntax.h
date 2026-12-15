@@ -461,6 +461,8 @@ typedef struct {
     const char *source_path;
 } Import;
 
+struct DeclarationNames;
+
 typedef struct {
     PointerList imports;
     PointerList structs;
@@ -469,6 +471,7 @@ typedef struct {
     PointerList constants;
     PointerList functions;
     PointerList prototypes;
+    const struct DeclarationNames *declaration_names;
     const char *main_path;
     bool is_window_program;
     bool signatures_ready;

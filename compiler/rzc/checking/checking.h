@@ -63,6 +63,8 @@ ValueType check_call(Checker *checker, Expression *call);
 ValueType check_slice(Checker *checker, Expression *call);
 ValueType check_shrink_array(Checker *checker, Expression *call);
 Function *find_function(const Program *program, const char *name);
+StructType *find_struct(const Program *program, const char *name);
+GlobalVariable *find_global(const Program *program, const char *name);
 bool check_dll_main(const Program *program);
 
 void scopes_push(Scopes *scopes);

@@ -11,13 +11,8 @@ Symbol *scopes_find(const Scopes *scopes, const char *name) {
             return entry->symbol;
         }
     }
-    for (int index = 0; index < scopes->program->globals.count; index++) {
-        GlobalVariable *variable = LIST_AT(scopes->program->globals, GlobalVariable, index);
-        if (strcmp(variable->name, name) == 0) {
-            return variable->symbol;
-        }
-    }
-    return NULL;
+    GlobalVariable *variable = find_global(scopes->program, name);
+    return variable == NULL ? NULL : variable->symbol;
 }
 
 Symbol *scopes_lookup(const Scopes *scopes, const char *name, int line, int column) {

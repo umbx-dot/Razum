@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "checking/declaration_names.h"
 #include "checking/ownership.h"
 
 #include "common/diagnostics.h"
@@ -17,6 +18,9 @@ void check_program(Program *program, bool requires_main) {
     Checker checker = {0};
     checker.program = program;
     separate_prototypes(program);
+#ifdef RAZUM_NATIVE_FRONTEND
+    index_declaration_names(program);
+#endif
     check_enums(program);
     declare_globals(program);
     check_structs(program);
@@ -44,6 +48,7 @@ void check_program(Program *program, bool requires_main) {
     if (diagnostic_count == 0) {
         check_ownership(program);
     }
+    program->declaration_names = NULL;
     int kept = 0;
     for (int index = 0; index < program->globals.count; index++) {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);

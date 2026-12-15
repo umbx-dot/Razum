@@ -52,6 +52,8 @@ bash ../razum-dev/check.sh .
 
 Use Git Bash for this command on Windows. The script runs the native build and suite in a temporary tree. NASM is used for reference comparisons. The public workflow checks that the installed toolchain can build and run a program.
 
+Seeded builds resolve top-level declarations with the Razum checker. The full suite compares accepted programs and diagnostics with the C recovery compiler.
+
 ## Run the website
 
 From this checkout, start the site with `./website/start.sh` on Linux or `.\website\start.ps1` on Windows. The launcher rebuilds `rzc` before using it. Open the address printed by the server.

@@ -64,6 +64,8 @@ The `exp2` and `fmod` directories under `libraries/math/real/` contain implement
 
 The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. That produces a recovery compiler, which builds the current Razum frontend and assembler. The finished compiler builds the project driver.
 
+`compiler/rzc/frontend/checking/` holds the Razum name index. `index_declaration_names.c` supplies the declarations after prototype separation. The checker uses one table per namespace and keeps the first declaration for duplicate diagnostics. `find_declaration.c` implements the recovery compiler's list search. The checker drops the indexes before lowering mutates its declaration lists.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes

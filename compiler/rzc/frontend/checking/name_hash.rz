@@ -1,0 +1,7 @@
+uint checker_name_hash(string name) {
+    uint hash = 2166136261
+    for (long index = 0; name[index] != "\0"; index++) {
+        hash = (hash ^ (uint)name[index]) * 16777619
+    }
+    return hash
+}

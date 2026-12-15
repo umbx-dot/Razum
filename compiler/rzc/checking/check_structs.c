@@ -1,7 +1,5 @@
 #include "checking/ownership.h"
 
-#include <string.h>
-
 #include "common/diagnostics.h"
 
 typedef struct {
@@ -16,12 +14,10 @@ static void check_struct(void *data) {
     {
         StructType *structure = LIST_AT(program->structs, StructType, index);
         diagnostic_source_path = structure->source_path;
-        for (int earlier = 0; earlier < index; earlier++) {
-            StructType *other = LIST_AT(program->structs, StructType, earlier);
-            if (strcmp(other->name, structure->name) == 0) {
-                compile_error(structure->line, structure->column, "struct '%s' is already declared at %s:%d",
-                              structure->name, other->source_path, other->line);
-            }
+        const StructType *first = find_struct(program, structure->name);
+        if (first != structure) {
+            compile_error(structure->line, structure->column, "struct '%s' is already declared at %s:%d",
+                          structure->name, first->source_path, first->line);
         }
         layout_struct(program, structure);
     }
