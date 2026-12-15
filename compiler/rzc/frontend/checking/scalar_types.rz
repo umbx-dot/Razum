@@ -1,0 +1,27 @@
+const int CHECK_SCALAR_UNKNOWN = 0
+const int CHECK_SCALAR_CHAR = 3
+const int CHECK_SCALAR_INT = 8
+const int CHECK_SCALAR_LONG = 10
+const int CHECK_SCALAR_ULONG = 11
+const int CHECK_SCALAR_FLOAT = 12
+const int CHECK_SCALAR_DOUBLE = 13
+const int CHECK_KIND_INTEGER = 2
+const int CHECK_KIND_FLOATING = 3
+
+struct CheckScalarType {
+    string name
+    string description
+    int size
+    int kind
+    bool is_signed
+}
+
+struct CheckScalarOperand {
+    long integer
+    int type
+    int literal_type
+    bool is_integer
+    bool is_real
+    bool from_constant
+    bool too_large
+}

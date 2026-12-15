@@ -2,6 +2,8 @@ import lexing.tokenize
 import bridge.parse_into
 import checking.declaration_name
 import checking.same_shape
+import checking.scalar_widens
+import checking.scalar_arithmetic
 
 struct LexReport {
     string message;

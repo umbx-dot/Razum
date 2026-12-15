@@ -1,0 +1,33 @@
+import checking.scalar_types
+import checking.scalar_literal
+import checking.scalar_promotion
+
+export int rzc_scalar_arithmetic(CheckScalarType types[], CheckScalarOperand *left, CheckScalarOperand *right) {
+    int left_type = left.type
+    int right_type = right.type
+    if (types[left_type].kind == CHECK_KIND_FLOATING || types[right_type].kind == CHECK_KIND_FLOATING) {
+        return left_type == CHECK_SCALAR_DOUBLE || right_type == CHECK_SCALAR_DOUBLE ? CHECK_SCALAR_DOUBLE : CHECK_SCALAR_FLOAT
+    }
+    left_type = rzc_scalar_promotion(types, left_type)
+    right_type = rzc_scalar_promotion(types, right_type)
+    if (rzc_scalar_literal_fits(types, left, right_type)) {
+        left_type = right_type
+    } else if (rzc_scalar_literal_fits(types, right, left_type)) {
+        right_type = left_type
+    }
+    if (left_type == right_type) {
+        return left_type
+    }
+    bool left_signed = types[left_type].is_signed
+    int left_size = types[left_type].size
+    int right_size = types[right_type].size
+    if (left_signed == types[right_type].is_signed) {
+        return left_size >= right_size ? left_type : right_type
+    }
+    int signed_size = left_signed ? left_size : right_size
+    int unsigned_size = left_signed ? right_size : left_size
+    if (signed_size > unsigned_size) {
+        return left_signed ? left_type : right_type
+    }
+    return unsigned_size == 8 ? -1 : CHECK_SCALAR_LONG
+}

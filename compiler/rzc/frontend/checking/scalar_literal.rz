@@ -1,0 +1,29 @@
+import checking.scalar_types
+
+export bool rzc_scalar_literal_fits(CheckScalarType types[], CheckScalarOperand *literal, int target) {
+    if (literal.is_real) {
+        return target == CHECK_SCALAR_FLOAT
+    }
+    if (!literal.is_integer || types[target].kind != CHECK_KIND_INTEGER || target == CHECK_SCALAR_CHAR) {
+        return false
+    }
+    int source = literal.literal_type
+    if (source != CHECK_SCALAR_UNKNOWN &&
+        !(literal.from_constant && types[source].kind == CHECK_KIND_INTEGER && source != CHECK_SCALAR_CHAR)) {
+        return false
+    }
+    if (literal.too_large) {
+        return target == CHECK_SCALAR_ULONG
+    }
+    long number = literal.integer
+    int bits = 8 * types[target].size
+    bool signed_number = types[target].is_signed
+    if (bits == 64) {
+        return signed_number || number >= 0
+    }
+    if (!signed_number) {
+        return number >= 0 && number < ((long)1 << bits)
+    }
+    long limit = (long)1 << (bits - 1)
+    return number >= -limit && number < limit
+}

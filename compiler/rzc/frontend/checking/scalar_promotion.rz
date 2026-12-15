@@ -1,0 +1,5 @@
+import checking.scalar_types
+
+export int rzc_scalar_promotion(CheckScalarType types[], int type) {
+    return types[type].kind == CHECK_KIND_INTEGER && types[type].size < 4 ? CHECK_SCALAR_INT : type
+}

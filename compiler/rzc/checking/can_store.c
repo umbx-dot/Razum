@@ -1,6 +1,11 @@
 #include "checking/checking.h"
+#include "syntax/native_scalar.h"
 
 bool literal_fits(const Expression *value, ValueType target) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    CheckScalarOperand operand = scalar_operand(value);
+    return rzc_scalar_literal_fits(CHECK_SCALAR_TYPES, &operand, target);
+#else
     if (value->kind == EXPRESSION_DOUBLE) {
         return target == TYPE_FLOAT;
     }
@@ -25,6 +30,7 @@ bool literal_fits(const Expression *value, ValueType target) {
         return number >= 0 && number < ((int64_t)1 << bits);
     }
     return number >= -((int64_t)1 << (bits - 1)) && number < ((int64_t)1 << (bits - 1));
+#endif
 }
 
 static bool is_char_array(const Expression *value) {

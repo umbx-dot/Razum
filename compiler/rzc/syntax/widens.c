@@ -1,5 +1,7 @@
 #include "syntax/syntax.h"
 
+#include "syntax/native_scalar.h"
+
 bool is_integer(ValueType type) {
     return type_info(type)->kind == KIND_INTEGER;
 }
@@ -13,6 +15,9 @@ bool is_numeric(ValueType type) {
 }
 
 bool widens(ValueType source, ValueType target) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return rzc_scalar_widens(CHECK_SCALAR_TYPES, source, target);
+#else
     if (source == target) {
         return true;
     }
@@ -28,4 +33,5 @@ bool widens(ValueType source, ValueType target) {
         return to->is_signed && to->size >= from->size;
     }
     return to->is_signed ? to->size > from->size : to->size >= from->size;
+#endif
 }
