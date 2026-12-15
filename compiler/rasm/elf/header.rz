@@ -5,6 +5,7 @@ const long ELF64_BASE = 0x400000;
 const int ELF64_PAGE_ALIGNMENT = 4096;
 const int ELF64_MACHINE_X64 = 62;
 const int ELF64_MACHINE_ARM64 = 183;
+const int ELF64_MACHINE_RISCV = 243;
 const int ELF64_ARM64_PAGE_ALIGNMENT = 65536;
 
 void elf64_load_segment(byte image[], int at, uint flags, int offset, int rva, int file_size, int memory_size, int alignment) {

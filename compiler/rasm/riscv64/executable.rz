@@ -1,0 +1,31 @@
+import bytes.write_le
+import elf.header
+import riscv64.instruction
+
+const int ELF_RISCV_FLOAT_ABI_DOUBLE = 4
+
+export int encode_linux_riscv64(Riscv64Instruction instructions[], byte literals[], byte image[], int entry) {
+    if (entry < 0 || (entry & 3) != 0 || entry / 4 >= instructions.length || literals.length < 0 ||
+        literals.length > 2147483647 - ELF64_CODE_OFFSET ||
+        instructions.length > (2147483647 - ELF64_CODE_OFFSET - literals.length) / 4) {
+        return -1
+    }
+    int code_size = (int)instructions.length * 4
+    int size = code_size + (int)literals.length
+    int length = elf64_header(image, ELF64_MACHINE_RISCV, ELF64_CODE_OFFSET, size, entry, 0, 0, 0, 0, 0, 0, 0)
+    if (length < 0) {
+        return -1
+    }
+    encoder_write_le(image, 48, ELF_RISCV_FLOAT_ABI_DOUBLE, 4)
+    for (int index = 0; index < instructions.length; index++) {
+        long word = riscv64_instruction_word(&instructions[index])
+        if (word < 0) {
+            return -1
+        }
+        encoder_write_le(image, ELF64_CODE_OFFSET + index * 4, (ulong)word, 4)
+    }
+    for (int index = 0; index < literals.length; index++) {
+        image[ELF64_CODE_OFFSET + code_size + index] = literals[index]
+    }
+    return length
+}

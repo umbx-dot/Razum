@@ -74,6 +74,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `store_shape.rz` checks assignments and argument or return compatibility, including ownership and borrowing modes. `store_value.rz` handles the scalar and character-array cases. `cast_value.rz` and `compatible_addresses.rz` decide casts and pointer comparisons. The C checker supplies the expression facts and continues to run the ownership and lifetime passes.
 
+`compiler/rasm/riscv64/instruction.rz` packs fixed-width RV64 register and immediate fields. `riscv64/executable.rz` uses the common ELF writer with the RISC-V machine identifier and LP64D flag. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/#_file_header)
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes

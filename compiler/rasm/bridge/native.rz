@@ -9,3 +9,4 @@ import bridge.encode_shared;
 import bridge.encode_dll;
 import bridge.encode_imported_windows;
 import bridge.encode_imported_dll;
+import riscv64.executable;
