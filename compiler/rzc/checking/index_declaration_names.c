@@ -4,6 +4,10 @@
 #include "common/arena.h"
 #include "native_frontend.h"
 
+static void insert_declaration(DeclarationIndex index, void *declaration, size_t offset) {
+    rzc_declaration_name(index.items, index.capacity, declaration_name(declaration, offset), declaration);
+}
+
 static DeclarationIndex index_declarations(const PointerList *list, size_t offset) {
     if (list->count == 0) {
         return (DeclarationIndex){0};
@@ -12,12 +16,11 @@ static DeclarationIndex index_declarations(const PointerList *list, size_t offse
     while (capacity < 2 * (size_t)list->count) {
         capacity *= 2;
     }
-    CheckNameSlot *items = arena_alloc(capacity * sizeof *items);
-    for (int index = 0; index < list->count; index++) {
-        void *item = list->items[index];
-        rzc_declaration_name(items, (int64_t)capacity, declaration_name(item, offset), item);
+    DeclarationIndex index = {arena_alloc(capacity * sizeof(CheckNameSlot)), (int64_t)capacity};
+    for (int position = 0; position < list->count; position++) {
+        insert_declaration(index, list->items[position], offset);
     }
-    return (DeclarationIndex){items, (int64_t)capacity};
+    return index;
 }
 
 void index_declaration_names(Program *program) {
@@ -27,5 +30,13 @@ void index_declaration_names(Program *program) {
     names->enums = index_declarations(&program->enums, offsetof(EnumType, name));
     names->globals = index_declarations(&program->globals, offsetof(GlobalVariable, name));
     program->declaration_names = names;
+}
+
+void index_appended_declaration(DeclarationIndex *index, const PointerList *list, size_t offset) {
+    if (index->capacity < 2 * (int64_t)list->count) {
+        *index = index_declarations(list, offset);
+    } else {
+        insert_declaration(*index, list->items[list->count - 1], offset);
+    }
 }
 #endif

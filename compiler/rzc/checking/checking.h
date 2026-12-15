@@ -1,21 +1,26 @@
 #pragma once
 
-#include "syntax/syntax.h"
+#include "checking/declaration_names.h"
+
+typedef struct ScopeEntry ScopeEntry;
 
 typedef struct {
     const char *name;
-    Symbol *symbol;
-    int depth;
-} ScopeEntry;
-
-typedef struct {
-    const char *name;
+    ScopeEntry *current;
     int uses;
-} LabelUse;
+} ScopeName;
+
+struct ScopeEntry {
+    Symbol *symbol;
+    ScopeName *name;
+    ScopeEntry *previous;
+    int depth;
+};
 
 typedef struct {
     PointerList entries;
-    PointerList label_uses;
+    PointerList names;
+    DeclarationIndex name_index;
     int depth;
     Function *function;
     const Program *program;
@@ -69,6 +74,8 @@ bool check_dll_main(const Program *program);
 
 void scopes_push(Scopes *scopes);
 void scopes_pop(Scopes *scopes);
+void scopes_rewind(Scopes *scopes, int entries);
+ScopeName *scopes_name(const Scopes *scopes, const char *name);
 Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, SymbolKind kind, int line, int column, int index);
 Symbol *scopes_lookup(const Scopes *scopes, const char *name, int line, int column);
 Symbol *scopes_find(const Scopes *scopes, const char *name);

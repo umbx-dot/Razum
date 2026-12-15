@@ -19,7 +19,7 @@ void check_statement_safely(Checker *checker, Statement *statement) {
     int switches = checker->switch_depth;
     StatementWork work = {checker, statement};
     if (!diagnostic_try(check_one, &work)) {
-        checker->scopes.entries.count = entries;
+        scopes_rewind(&checker->scopes, entries);
         checker->scopes.depth = depth;
         checker->loop_depth = loops;
         checker->switch_depth = switches;

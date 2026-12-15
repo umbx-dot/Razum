@@ -1,15 +1,11 @@
 #include "checking/checking.h"
 
-#include <string.h>
-
 #include "common/diagnostics.h"
 
 Symbol *scopes_find(const Scopes *scopes, const char *name) {
-    for (int index = scopes->entries.count - 1; index >= 0; index--) {
-        ScopeEntry *entry = LIST_AT(scopes->entries, ScopeEntry, index);
-        if (strcmp(entry->name, name) == 0) {
-            return entry->symbol;
-        }
+    const ScopeName *local = scopes_name(scopes, name);
+    if (local != NULL && local->current != NULL) {
+        return local->current->symbol;
     }
     GlobalVariable *variable = find_global(scopes->program, name);
     return variable == NULL ? NULL : variable->symbol;
