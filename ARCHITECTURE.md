@@ -72,6 +72,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `compiler/rzc/frontend/checking/scalar_*.rz` implements numeric widening, literal fit, promotion, and mixed arithmetic. `compiler/rzc/checking/scalar_operand.c` passes the relevant expression fields and checks the layout of the shared type metadata table. The checker formats diagnostics after the Razum pass returns its decision.
 
+`store_shape.rz` checks assignments and argument or return compatibility, including ownership and borrowing modes. `store_value.rz` handles the scalar and character-array cases. `cast_value.rz` and `compatible_addresses.rz` decide casts and pointer comparisons. The C checker supplies the expression facts and continues to run the ownership and lifetime passes.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes

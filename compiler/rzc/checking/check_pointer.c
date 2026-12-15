@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "syntax/native_scalar.h"
 #include "checking/reference_lifetime.h"
 
 #include "common/diagnostics.h"
@@ -89,6 +90,9 @@ bool is_address_value(ValueType type) {
 }
 
 bool pointers_compatible(const Expression *left, const Expression *right) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return rzc_compatible_addresses(left->type, (CheckTypeShape *)left->shape, right->type, (CheckTypeShape *)right->shape);
+#else
     if (!is_address_value(left->type) || !is_address_value(right->type)) {
         return false;
     }
@@ -99,6 +103,7 @@ bool pointers_compatible(const Expression *left, const Expression *right) {
         return false;
     }
     return left->type == TYPE_FUNCTION ? same_shape(left->shape, right->shape) : same_shape(left->shape->element, right->shape->element);
+#endif
 }
 
 Shape *function_shape(const Function *function, int line, int column) {

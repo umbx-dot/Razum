@@ -4,6 +4,9 @@ import checking.declaration_name
 import checking.same_shape
 import checking.scalar_widens
 import checking.scalar_arithmetic
+import checking.store_shape
+import checking.cast_value
+import checking.compatible_addresses
 
 struct LexReport {
     string message;

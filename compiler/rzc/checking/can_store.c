@@ -33,6 +33,34 @@ bool literal_fits(const Expression *value, ValueType target) {
 #endif
 }
 
+#ifdef RAZUM_NATIVE_FRONTEND
+_Static_assert(TYPE_STRING == 14 && POINTER_RAW == 0 && POINTER_OWNED == 1 && POINTER_SHARED == 2 && POINTER_EXCLUSIVE == 3,
+               "checker storage compatibility tags");
+
+static CheckStoreValue store_value(const Expression *value) {
+    return (CheckStoreValue){
+        .scalar = scalar_operand(value),
+        .shape = (CheckTypeShape *)value->shape,
+        .named = value->kind == EXPRESSION_NAME,
+        .field = value->kind == EXPRESSION_FIELD,
+        .address = value->kind == EXPRESSION_ADDRESS,
+        .allocated = value->kind == EXPRESSION_NEW,
+        .allocation_array = value->kind == EXPRESSION_NEW && value->allocation.count != NULL,
+        .returned_view = value->kind == EXPRESSION_CALL &&
+                         (value->call.is_slice || (value->call.target != NULL && value->call.target->borrow_source != 0)),
+    };
+}
+
+bool can_store_shape(const Shape *target, const Expression *value) {
+    CheckStoreValue operands = store_value(value);
+    return rzc_store_shape(CHECK_SCALAR_TYPES, (CheckTypeShape *)target, &operands);
+}
+
+bool can_store(ValueType target, const Expression *value) {
+    CheckStoreValue operands = store_value(value);
+    return rzc_store_value(CHECK_SCALAR_TYPES, target, &operands);
+}
+#else
 static bool is_char_array(const Expression *value) {
     return value->type == TYPE_ARRAY && value->shape->element->kind == TYPE_CHAR;
 }
@@ -105,3 +133,4 @@ bool can_store(ValueType target, const Expression *value) {
     }
     return widens(value->type, target) || literal_fits(value, target);
 }
+#endif

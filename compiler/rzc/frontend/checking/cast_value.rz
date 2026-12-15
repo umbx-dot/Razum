@@ -1,0 +1,14 @@
+import checking.scalar_types
+import checking.type_shape
+
+export bool rzc_cast_value(CheckScalarType types[], int source, int target) {
+    bool source_integer = types[source].kind == CHECK_KIND_INTEGER
+    bool target_integer = types[target].kind == CHECK_KIND_INTEGER
+    bool source_numeric = source_integer || types[source].kind == CHECK_KIND_FLOATING
+    bool target_numeric = target_integer || types[target].kind == CHECK_KIND_FLOATING
+    bool address = source == CHECK_SHAPE_POINTER || source == CHECK_SHAPE_FUNCTION || source == CHECK_SCALAR_STRING
+    return (source == target && target != CHECK_SHAPE_FUNCTION) || (source_numeric && target_numeric) ||
+           ((target == CHECK_SHAPE_FUNCTION || target == CHECK_SHAPE_POINTER) && (address || source_integer)) ||
+           (source == CHECK_SCALAR_BOOL && target_integer) || (source_integer && target == CHECK_SCALAR_BOOL) ||
+           (address && target_integer) || (target == CHECK_SCALAR_STRING && source == CHECK_SHAPE_POINTER)
+}

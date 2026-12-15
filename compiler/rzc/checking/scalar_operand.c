@@ -5,7 +5,7 @@ _Static_assert(sizeof(CheckScalarType) == sizeof(TypeInfo), "checker scalar type
 _Static_assert(offsetof(CheckScalarType, size) == offsetof(TypeInfo, size) &&
                offsetof(CheckScalarType, kind) == offsetof(TypeInfo, kind) &&
                offsetof(CheckScalarType, is_signed) == offsetof(TypeInfo, is_signed), "checker scalar type fields");
-_Static_assert(TYPE_UNKNOWN == 0 && TYPE_CHAR == 3 && TYPE_INT == 8 && TYPE_LONG == 10 && TYPE_ULONG == 11 &&
+_Static_assert(TYPE_UNKNOWN == 0 && TYPE_BOOL == 2 && TYPE_CHAR == 3 && TYPE_INT == 8 && TYPE_LONG == 10 && TYPE_ULONG == 11 &&
                TYPE_FLOAT == 12 && TYPE_DOUBLE == 13 && KIND_INTEGER == 2 && KIND_FLOATING == 3, "checker scalar type tags");
 
 CheckScalarOperand scalar_operand(const Expression *value) {

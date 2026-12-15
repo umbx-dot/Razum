@@ -1,0 +1,16 @@
+import checking.same_shape
+import checking.type_shape
+
+export bool rzc_compatible_addresses(int left_type, CheckTypeShape *left, int right_type, CheckTypeShape *right) {
+    if ((left_type != CHECK_SHAPE_POINTER && left_type != CHECK_SHAPE_FUNCTION) ||
+        (right_type != CHECK_SHAPE_POINTER && right_type != CHECK_SHAPE_FUNCTION)) {
+        return false
+    }
+    if (left == null || right == null) {
+        return true
+    }
+    if (left_type != right_type) {
+        return false
+    }
+    return left_type == CHECK_SHAPE_FUNCTION ? rzc_same_shape(left, right) : rzc_same_shape(left.element, right.element)
+}

@@ -1,0 +1,26 @@
+import checking.type_shape
+import checking.scalar_types
+import checking.scalar_literal
+import checking.scalar_widens
+
+struct CheckStoreValue {
+    CheckScalarOperand scalar
+    CheckTypeShape *shape
+    bool named
+    bool field
+    bool address
+    bool allocated
+    bool allocation_array
+    bool returned_view
+}
+
+export bool rzc_store_value(CheckScalarType types[], int target, CheckStoreValue *value) {
+    int source = value.scalar.type
+    if (source == CHECK_SHAPE_ARRAY) {
+        return target == CHECK_SCALAR_STRING && value.shape.element.kind == CHECK_SCALAR_CHAR
+    }
+    if (source == CHECK_SHAPE_RECORD) {
+        return false
+    }
+    return rzc_scalar_widens(types, source, target) || rzc_scalar_literal_fits(types, &value.scalar, target)
+}

@@ -1,4 +1,5 @@
 #include "checking/checking.h"
+#include "syntax/native_scalar.h"
 
 #include <stdio.h>
 
@@ -105,12 +106,16 @@ static ValueType check_cast(Checker *checker, Expression *expression) {
     if (target == TYPE_FUNCTION) {
         expression->shape = expression->cast.shape;
     }
+#ifdef RAZUM_NATIVE_FRONTEND
+    bool allowed = rzc_cast_value(CHECK_SCALAR_TYPES, source, target);
+#else
     bool is_address = is_address_value(source) || source == TYPE_STRING;
     bool allowed = (source == target && target != TYPE_FUNCTION) || (is_numeric(source) && is_numeric(target)) ||
                    (target == TYPE_FUNCTION && (is_address || is_integer(source))) ||
                    (source == TYPE_BOOL && is_integer(target)) || (is_integer(source) && target == TYPE_BOOL) ||
                    (target == TYPE_POINTER && (is_address || is_integer(source))) || (is_address && is_integer(target)) ||
                    (target == TYPE_STRING && source == TYPE_POINTER);
+#endif
     if (!allowed) {
         compile_error(expression->line, expression->column, "%s cannot be converted to %s", type_with_article(source), type_name(target));
     }

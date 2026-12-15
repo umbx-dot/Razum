@@ -1,11 +1,6 @@
 import checking.type_shape
 import checking.same_keys
 
-const int CHECK_SHAPE_POINTER = 15
-const int CHECK_SHAPE_FUNCTION = 16
-const int CHECK_SHAPE_ARRAY = 17
-const int CHECK_SHAPE_RECORD = 18
-
 export bool rzc_same_shape(CheckTypeShape *left, CheckTypeShape *right) {
     if (left == right) {
         return left != null
