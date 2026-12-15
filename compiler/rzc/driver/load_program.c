@@ -136,10 +136,11 @@ static bool has_suffix(const char *text, const char *suffix) {
 static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
-        if ((cpu != TARGET_CPU_X64 && length == sizeof "native-x64" - 1 && memcmp(segment, "native-x64", length) == 0) ||
-            (cpu != TARGET_CPU_ARM64 && length == sizeof "native-arm64" - 1 && memcmp(segment, "native-arm64", length) == 0) ||
-            (cpu != TARGET_CPU_RISCV64 && length == sizeof "native-riscv64" - 1 && memcmp(segment, "native-riscv64", length) == 0)) {
-            return false;
+        if (length > 7 && memcmp(segment, "native-", 7) == 0) {
+            TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
+            if (selected != TARGET_CPU_COUNT && selected != cpu) {
+                return false;
+            }
         }
         segment += length + (segment[length] != '\0');
     }

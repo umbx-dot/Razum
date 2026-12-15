@@ -61,15 +61,12 @@ bool parse_options(int argc, char **argv, Options *options) {
             if (strcmp(target, "windows") == 0 || strcmp(target, "windows-x64") == 0) {
                 options->target = TARGET_WINDOWS;
                 options->cpu = TARGET_CPU_X64;
-            } else if (strcmp(target, "linux") == 0 || strcmp(target, "linux-x64") == 0) {
+            } else if (strcmp(target, "linux") == 0) {
                 options->target = TARGET_LINUX;
                 options->cpu = TARGET_CPU_X64;
-            } else if (strcmp(target, "linux-arm64") == 0) {
+            } else if (strncmp(target, "linux-", 6) == 0 &&
+                       (options->cpu = target_cpu_from_name(target + 6, strlen(target + 6))) != TARGET_CPU_COUNT) {
                 options->target = TARGET_LINUX;
-                options->cpu = TARGET_CPU_ARM64;
-            } else if (strcmp(target, "linux-riscv64") == 0) {
-                options->target = TARGET_LINUX;
-                options->cpu = TARGET_CPU_RISCV64;
             } else {
                 return usage_error("--target needs windows or linux with an optional CPU suffix, got ", target);
             }

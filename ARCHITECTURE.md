@@ -80,6 +80,16 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `riscv64/int_binary.rz` emits signed 32-bit division, remainder, bitwise operations, shifts, and comparisons. A zero divisor reaches an illegal instruction before the hardware divide so it raises `SIGILL` consistently with the other Linux targets.
 
+## Linux kernel ABI
+
+`target_cpu_from_name.c` supplies the CPU names used by `rzc --target` and `native-*` source selection. A port needs a CPU baseline and an ABI. Record byte order, pointer size, stack and alignment rules, floating-point calling convention, and the minimum tested kernel separately from tuning choices.
+
+Reuse instruction lowering and ELF construction across each CPU family. Keep kernel entry, syscall numbers, argument packing, error translation, flags, and kernel record layouts under `libraries/linux/abi/` or the architecture's Rasm leaves. `filesystem`, `net`, and `process` use the shared Linux operations. Fixed-width public offsets and timestamps stay stable when a 32-bit kernel ABI needs two words or a different record layout. [Linux syscall conventions](https://www.kernel.org/pub/linux/docs/man-pages/book/man-pages-6.17.pdf#page=1065) · [Linux compatibility syscalls](https://www.kernel.org/doc/html/v6.18/process/adding-syscalls.html)
+
+Select direct socket calls or `socketcall`, metadata and time variants, and wait operations at the kernel ABI boundary. Resolve known choices at compile time. When supported kernel versions differ, select the fallback in the shared Linux operation. Keep glibc, musl, and uClibc-ng choices with the native compiler and optional helpers. Standalone Linux program output can use the kernel directly. [Bootlin toolchains](https://toolchains.bootlin.com/toolchains.html)
+
+Verify each profile with a restricted CPU model and a bootable kernel image. Compare emitted code and C record layouts with an independent toolchain. Test large files, sparse offsets, aligned and unaligned buffers, TCP and UDP loopback, and socket readiness. Measure executable size and memory and throughput on representative hardware before tuning the baseline.
+
 Alpine builds the same sources against musl. Its package includes the compiler, the native helpers for the same C library, and an `alpine-x64` VS Code extension. The Linux download script selects the package before verifying its checksum. [Linux installation](docs/install.md#linux)
 
 ## Verify changes
