@@ -33,9 +33,8 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         return (TextBuffer){0};
     }
 #ifdef RAZUM_RISCV64_ENCODER
-    if (cpu == TARGET_CPU_RISCV64 && lowered.bounds_fault_label != 0) {
-        internal_instruction(&lowered, ENCODER_LABEL, lowered.bounds_fault_label, 0);
-        internal_instruction(&lowered, ENCODER_TRAP, 0, 0);
+    if (cpu == TARGET_CPU_RISCV64) {
+        internal_riscv64_runtime(&lowered);
     }
 #endif
     if (cpu != TARGET_CPU_ARM64 && lowered.writes) {

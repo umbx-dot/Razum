@@ -6,7 +6,6 @@ bool internal_riscv64_fixed_array(const Symbol *symbol) {
         managed_array(symbol->shape) || symbol->shape->count < 0) {
         return false;
     }
-    ValueType element = symbol->shape->element->kind;
-    return internal_riscv64_wide(element) || element == TYPE_INT || element == TYPE_UINT;
+    return internal_riscv64_array_width(symbol->shape) != 0;
 }
 #endif

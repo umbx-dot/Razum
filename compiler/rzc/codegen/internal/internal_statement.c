@@ -22,7 +22,10 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             } else
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
-            if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_fixed_array(symbol)) {
+            if (program->cpu == TARGET_CPU_RISCV64 && symbol != NULL &&
+                (statement->declaration.array_view || managed_array(symbol->shape))) {
+                stored = internal_riscv64_bind_array(program, symbol, value, false);
+            } else if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_fixed_array(symbol)) {
                 stored = internal_riscv64_initialize_array(program, symbol, value);
             } else
 #endif
@@ -43,6 +46,10 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_NAME && managed_array(target->shape)) {
+                return internal_riscv64_bind_array(program, target->name.symbol, statement->assignment.value, statement->replaces_owner) ?
+                       INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
             if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_INDEX) {
                 return internal_riscv64_assign_index(program, target, statement->assignment.value, statement->assignment.operator) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
@@ -97,6 +104,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return INTERNAL_UNSUPPORTED;
             }
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && !internal_riscv64_drops(program, statement->owner_drops)) {
+                return INTERNAL_UNSUPPORTED;
+            }
+#endif
             internal_instruction(program, ENCODER_JUMP, target, 0);
             return INTERNAL_RETURNS;
         }
@@ -108,6 +120,16 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY ||
                  owned_record(program->function->return_shape))) {
                 if (!internal_arm64_return_value(program, statement)) {
+                    return INTERNAL_UNSUPPORTED;
+                }
+                internal_return(program, -1);
+                return INTERNAL_RETURNS;
+            }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 &&
+                (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY)) {
+                if (!internal_riscv64_return_value(program, statement)) {
                     return INTERNAL_UNSUPPORTED;
                 }
                 internal_return(program, -1);
@@ -179,6 +201,9 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #ifdef RAZUM_RISCV64_ENCODER
             if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_call(program, statement->call)) {
+                if (managed_array(statement->call->shape) && pointer_mode(statement->call->shape) == POINTER_OWNED) {
+                    internal_riscv64_release(program, -1);
+                }
                 return INTERNAL_CONTINUES;
             }
 #endif

@@ -64,14 +64,8 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             internal_instruction_extra(program, ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RAX, ENCODER_RAX, wide);
             return true;
         }
-        case EXPRESSION_FIELD: {
-            const Expression *base = value->field.base;
-            if (!value->field.is_length || base->kind != EXPRESSION_NAME || !internal_riscv64_fixed_array(base->name.symbol)) {
-                return false;
-            }
-            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)base->shape->count);
-            return true;
-        }
+        case EXPRESSION_FIELD:
+            return value->field.is_length && internal_riscv64_array_length(program, value->field.base, ENCODER_RAX);
         case EXPRESSION_CAST:
             return internal_riscv64_value(program, value->cast.operand, value->type);
         case EXPRESSION_BINARY: {

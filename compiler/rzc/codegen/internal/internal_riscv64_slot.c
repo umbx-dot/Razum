@@ -2,26 +2,28 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 int internal_riscv64_slot(const Function *function, const Symbol *symbol) {
-    if (symbol != NULL && symbol->is_reference) {
-        return -1;
+    int offset = 0;
+    for (int index = 0; index < function->parameters.count; index++) {
+        const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+        if (parameter->symbol == symbol) {
+            return offset;
+        }
+        offset += parameter->type == TYPE_ARRAY && parameter->shape->count < 0 ? 16 : 8;
     }
-    if (symbol != NULL && symbol->kind == SYMBOL_PARAMETER) {
-        return internal_riscv64_scalar(symbol->type) ? symbol->parameter_number * 8 : -1;
-    }
-    int offset = function->parameters.count * 8;
     for (int index = 0; index < function->locals.count; index++) {
         const Symbol *local = LIST_AT(function->locals, Symbol, index);
         bool fixed_array = internal_riscv64_fixed_array(local);
-        int size = 8;
+        bool view = local->is_reference && local->length_label != NULL && internal_riscv64_array_width(local->shape) != 0;
+        int size = view ? 16 : 8;
         if (fixed_array) {
-            int width = shape_size(local->shape->element);
+            int width = internal_riscv64_array_width(local->shape);
             if (local->shape->count > (ENCODER_RISCV64_FRAME_MAX - offset) / width) {
                 return -1;
             }
             size = (local->shape->count * width + 7) & -8;
         }
         if (local == symbol) {
-            return fixed_array || internal_riscv64_scalar(local->type) ? offset : -1;
+            return fixed_array || view || (!local->is_reference && internal_riscv64_scalar(local->type)) ? offset : -1;
         }
         if (size > ENCODER_RISCV64_FRAME_MAX - offset) {
             return -1;

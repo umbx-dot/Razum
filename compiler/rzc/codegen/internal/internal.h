@@ -40,6 +40,8 @@ enum {
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_FRAME_MAX = 0x100000,
+    ENCODER_RISCV64_LENGTH = ENCODER_RSI,
+    ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FLOAT0 = 48, ENCODER_ARM64_FLOAT1, ENCODER_ARM64_FLOAT2,
     ENCODER_ARM64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FRAME_MAX = 0xfff000,
@@ -105,6 +107,7 @@ typedef struct {
     int frame;
     int spills;
     int arm64_temporary;
+    int riscv64_temporary;
     int loop_end;
     int loop_continue;
     const struct IndexRange *index_range;
@@ -165,6 +168,19 @@ bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
 bool internal_riscv64_call(InternalProgram *program, const Expression *call);
+int internal_riscv64_array_width(const Shape *shape);
+int internal_riscv64_parameter_slots(PointerList parameters);
+void internal_riscv64_save_parameters(InternalProgram *program);
+bool internal_riscv64_array(InternalProgram *program, const Expression *value);
+bool internal_riscv64_array_length(InternalProgram *program, const Expression *value, int reg);
+bool internal_riscv64_bind_array(InternalProgram *program, const Symbol *symbol, const Expression *value, bool replaces);
+bool internal_riscv64_allocate(InternalProgram *program, const Expression *value);
+bool internal_riscv64_slice(InternalProgram *program, const Expression *value);
+void internal_riscv64_bounds(InternalProgram *program, int index, int limit, uint32_t condition);
+void internal_riscv64_release(InternalProgram *program, int offset);
+bool internal_riscv64_drops(InternalProgram *program, const OwnerDrop *drop);
+bool internal_riscv64_return_value(InternalProgram *program, const Statement *statement);
+void internal_riscv64_runtime(InternalProgram *program);
 int internal_riscv64_slot(const Function *function, const Symbol *symbol);
 bool internal_riscv64_fixed_array(const Symbol *symbol);
 bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *symbol, const Expression *value);

@@ -13,20 +13,6 @@ static bool lower_failure(TargetCPU cpu, const Function *function, const char *r
     return false;
 }
 
-static bool riscv64_signature(const Function *function) {
-    if ((!internal_riscv64_scalar(function->return_type) && function->return_type != TYPE_VOID) ||
-        function->parameters.count > ENCODER_RISCV64_ARGUMENTS) {
-        return false;
-    }
-    for (int index = 0; index < function->parameters.count; index++) {
-        const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-        if (!internal_riscv64_scalar(parameter->type) || parameter->symbol->is_reference) {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool internal_lower_functions(InternalProgram *program, bool console) {
     bool arm64 = program->cpu == TARGET_CPU_ARM64;
     bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
@@ -63,14 +49,19 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #else
         (void)console;
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
         if (riscv64 && index != 0) {
-            signature = riscv64_signature(function);
+            signature = (internal_riscv64_scalar(function->return_type) || function->return_type == TYPE_VOID ||
+                         (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)) &&
+                        internal_riscv64_parameter_slots(function->parameters) >= 0;
         }
+#else
+        (void)riscv64;
+#endif
         if (!signature || function->body == NULL || function->locals.count > 128) {
             return lower_failure(program->cpu, function, "unsupported signature or local layout");
         }
         program->function = function;
-        int parameters = riscv64 ? function->parameters.count : 0;
         program->frame = (function->locals.count * 4 + 15) & ~15;
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64) {
@@ -98,11 +89,11 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (program->frame != 0) {
             internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)program->frame);
         }
-        for (int index = 0; index < parameters; index++) {
-            const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-            internal_instruction(program, internal_riscv64_wide(parameter->type) ? ENCODER_STORE_STACK64 : ENCODER_STORE_STACK32,
-                                 ENCODER_RISCV64_FIRST_ARGUMENT + index, (uint32_t)index * 8);
+#ifdef RAZUM_RISCV64_ENCODER
+        if (riscv64) {
+            internal_riscv64_save_parameters(program);
         }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
             if (owned_record(function->return_shape)) {

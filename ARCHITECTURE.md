@@ -84,6 +84,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `internal_riscv64_slot.c` lays out aligned scalar slots and fixed-length local arrays. `riscv64/stack_offset.rz` uses an immediate for nearby accesses and builds a temporary address for larger offsets. `internal_riscv64_initialize_array.c` stores list elements and clears the remaining elements. `internal_riscv64_index_slot.c` maps constant indices to stack offsets. `internal_riscv64_index.c` uses an unsigned comparison for dynamic indices and the shared loop range proof in optimized builds. The unsigned check rejects negative indices as well as indices at or above the length.
 
+`internal_riscv64_array.c` lowers an array to its pointer and element count in `a0` and `a1`. Calls use consecutive integer argument slots and spill to aligned stack slots after `a7`. `internal_riscv64_slice.c` checks the start before subtracting it from the length, then compares the requested count with the remainder. `internal_riscv64_bind_array.c` preserves the new pair while releasing a replaced owner. `internal_riscv64_drops.c` follows the checker's cleanup lists through returns, blocks, and loop exits. The leaf allocator in `internal_riscv64_runtime.c` stores the mapping size in a header for `munmap`, so shortening a view preserves the original allocation size.
+
 ## Linux kernel ABI
 
 `target_cpu_from_name.c` supplies the CPU names used by `rzc --target` and `native-*` source selection. A port needs a CPU baseline and an ABI. Record byte order, pointer size, stack and alignment rules, floating-point calling convention, and the minimum tested kernel separately from tuning choices.

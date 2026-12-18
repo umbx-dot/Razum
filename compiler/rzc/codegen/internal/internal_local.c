@@ -14,7 +14,7 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
         int offset = internal_riscv64_slot(program->function, symbol);
-        return offset < 0 ? -1 : offset + 16 * program->spills;
+        return offset < 0 ? -1 : offset + 16 * program->spills + program->riscv64_temporary;
     }
 #endif
     if (symbol->type != TYPE_INT || symbol->kind != SYMBOL_LOCAL) {

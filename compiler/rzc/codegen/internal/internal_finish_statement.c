@@ -7,7 +7,14 @@ InternalFlow internal_finish_statement(InternalProgram *program, const Statement
         !internal_arm64_drops(program, statement->owner_drops)) {
         return INTERNAL_UNSUPPORTED;
     }
-#else
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+    if (program->cpu == TARGET_CPU_RISCV64 && flow == INTERNAL_CONTINUES &&
+        !internal_riscv64_drops(program, statement->owner_drops)) {
+        return INTERNAL_UNSUPPORTED;
+    }
+#endif
+#if !defined(RAZUM_ARM64_ENCODER) && !defined(RAZUM_RISCV64_ENCODER)
     (void)program;
     (void)statement;
 #endif
