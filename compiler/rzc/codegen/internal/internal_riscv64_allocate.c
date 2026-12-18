@@ -12,7 +12,7 @@ bool internal_riscv64_allocate(InternalProgram *program, const Expression *value
     internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, INT32_MAX);
     internal_riscv64_bounds(program, ENCODER_RAX, ENCODER_RCX, ENCODER_ABOVE);
     internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
-    internal_instruction(program, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RAX, width == 8 ? 3 : 2);
+    internal_riscv64_scale(program, ENCODER_RAX, width);
     if (program->allocate_array_label == 0) {
         program->allocate_array_label = internal_label(program);
     }

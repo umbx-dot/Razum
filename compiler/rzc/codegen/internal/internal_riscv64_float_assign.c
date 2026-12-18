@@ -4,7 +4,8 @@
 bool internal_riscv64_float_assign(InternalProgram *program, const Symbol *symbol, const Expression *target,
                                    const Expression *value, Operator op) {
     ValueType type = symbol == NULL ? target->type : symbol->type;
-    int offset = symbol == NULL ? internal_riscv64_index_slot(program, target) : internal_local(program, symbol);
+    int offset = symbol != NULL ? internal_local(program, symbol) :
+                 target->kind == EXPRESSION_INDEX ? internal_riscv64_index_slot(program, target) : -1;
     bool single = type == TYPE_FLOAT;
     int reg = value == NULL ? ENCODER_RISCV64_ZERO : ENCODER_RISCV64_FLOAT0;
     if (value != NULL && !internal_riscv64_value(program, value, op == OP_ASSIGN ? type : TYPE_DOUBLE)) {
@@ -16,7 +17,7 @@ bool internal_riscv64_float_assign(InternalProgram *program, const Symbol *symbo
         }
         internal_instruction(program, ENCODER_PUSH, reg, 0);
         program->spills++;
-        bool addressed = internal_riscv64_index(program, target);
+        bool addressed = internal_riscv64_place(program, target);
         program->spills--;
         if (!addressed) {
             return false;

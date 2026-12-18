@@ -19,7 +19,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
     for (int index = 0; index < program->functions.count; index++) {
         const InternalFunction *pending = LIST_AT(program->functions, InternalFunction, index);
         const Function *function = pending->function;
-        bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || (arm64 && program->arguments));
+        bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || program->arguments);
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64 && (internal_arm64_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
                       internal_arm64_thread_primitive(program, pending) || internal_arm64_crypto_leaf(program, pending, console))) {
@@ -50,11 +50,15 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)console;
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
+        if (riscv64 && internal_riscv64_library_leaf(program, pending)) {
+            continue;
+        }
         if (riscv64 && index != 0) {
             signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
                          function->return_type == TYPE_VOID ||
                          (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)) &&
-                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0;
+                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0 &&
+                        (function->return_type != TYPE_POINTER || pointer_mode(function->return_shape) == POINTER_RAW);
         }
 #else
         (void)riscv64;

@@ -20,7 +20,8 @@ static bool riscv64_arithmetic(InternalProgram *program, Operator op, ValueType 
         case OP_GREATER_EQUAL: operation = RISCV64_INT_GREATER_EQUAL; break;
         default: return false;
     }
-    uint32_t flags = (internal_riscv64_wide(type) ? 1U : 0U) | ((type == TYPE_UINT || type == TYPE_ULONG) ? 2U : 0U);
+    bool unsigned_integer = (is_integer(type) && !type_info(type)->is_signed) || type == TYPE_POINTER;
+    uint32_t flags = (internal_riscv64_register64(type) ? 1U : 0U) | (unsigned_integer ? 2U : 0U);
     internal_instruction(program, ENCODER_RISCV64_INT_BINARY, operation, flags);
     return true;
 }

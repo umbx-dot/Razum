@@ -51,7 +51,7 @@ Rasm writes ARM64 `.o` and `.so` files directly and `rzc` writes the C header. T
 
 ## Linux RISC-V 64-bit preview
 
-Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports `int`, `uint`, `long`, `ulong`, `bool`, `float`, and `double`, with arithmetic, casts, short-circuit logic, loops, and scalar calls. It can print string literals and use fixed-length local arrays, owned arrays, and checked slices of the four integer types and both floating-point types. Run the program on RISC-V Linux or under QEMU user-mode emulation.
+Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports scalar integer and floating-point arithmetic, casts, short-circuit logic, loops, and scalar calls. Fixed-length arrays, owned arrays, and checked slices support scalar numeric and boolean elements. Run the program on RISC-V Linux or under QEMU user-mode emulation.
 
 ```sh
 rzc hello.rz --target linux-riscv64 -O -o hello-riscv64
@@ -59,7 +59,9 @@ qemu-riscv64 ./hello-riscv64
 rz build --platform linux-riscv64
 ```
 
-Local arrays support list initialization, `.length`, and checked indexed reads and writes. Unspecified elements are zero. Owned arrays support moves, automatic cleanup, and borrowed or mutable slices. A returned borrow can name its source parameter with `from`. The stack frame limit is 1 MiB per function. The preview targets the little-endian LP64D ABI. General Linux library support, native library output, and a native compiler build are pending. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
+Local arrays support list initialization, `.length`, and checked indexed reads and writes. Unspecified elements are zero. Owned arrays support moves, automatic cleanup, and borrowed or mutable slices. A returned borrow can name its source parameter with `from`. The stack frame limit is 1 MiB per function.
+
+The Linux runtime supports `main(string args[])`, environment lookup, `read_input`, `read_int`, `read_long`, and console output for text, characters, booleans, and integers. The `linux` syscall functions support kernel operations such as file reads and monotonic clock queries. The preview targets the little-endian LP64D ABI. General Linux library support, native library output, and a native compiler build are pending. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
 
 ## How the source is split
 

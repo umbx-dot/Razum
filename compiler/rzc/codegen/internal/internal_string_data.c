@@ -1,12 +1,12 @@
 #include "codegen/internal/internal.h"
 
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
 #include <limits.h>
 #include <string.h>
 
 #include "common/arena.h"
 
-int internal_arm64_string(InternalProgram *program, const char *text, size_t length) {
+int internal_string_data(InternalProgram *program, const char *text, size_t length) {
     for (int index = 0; index < program->strings.count; index++) {
         const InternalString *entry = LIST_AT(program->strings, InternalString, index);
         if (entry->length == length && (length == 0 || memcmp(program->data.data + entry->offset, text, length) == 0)) {

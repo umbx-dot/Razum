@@ -6,6 +6,24 @@
 bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
     const Expression *base = value->index.base;
     int width = internal_riscv64_array_width(base->shape);
+    const Expression *index = value->index.index;
+    if (base->type == TYPE_STRING || base->type == TYPE_POINTER) {
+        if (!(internal_riscv64_scalar(value->type) || is_floating(value->type)) || program->spills == 32 ||
+            !internal_riscv64_value(program, index, TYPE_LONG)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        program->spills++;
+        bool supported = internal_riscv64_expression(program, base);
+        program->spills--;
+        if (!supported) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
+        internal_riscv64_scale(program, ENCODER_RCX, type_info(value->type)->size);
+        internal_instruction(program, ENCODER_ADD_REG64, ENCODER_RAX, ENCODER_RCX);
+        return true;
+    }
     if (base->kind != EXPRESSION_NAME || width == 0) {
         return false;
     }
@@ -13,7 +31,6 @@ bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
     if (offset < 0) {
         return false;
     }
-    const Expression *index = value->index.index;
     if (!internal_riscv64_value(program, index, TYPE_LONG)) {
         return false;
     }
@@ -23,7 +40,7 @@ bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
         }
         internal_riscv64_bounds(program, ENCODER_RAX, ENCODER_RCX, ENCODER_ABOVE_EQUAL);
     }
-    internal_instruction(program, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RAX, width == 8 ? 3 : 2);
+    internal_riscv64_scale(program, ENCODER_RAX, width);
     internal_instruction(program, base->name.symbol->is_reference ? ENCODER_RISCV64_LOAD_STACK64 : ENCODER_ADDRESS_STACK,
                          ENCODER_RCX, (uint32_t)offset);
     internal_instruction(program, ENCODER_ADD_REG64, ENCODER_RAX, ENCODER_RCX);

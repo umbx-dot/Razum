@@ -2,7 +2,7 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_float_integer(InternalProgram *program, const Expression *value, ValueType type) {
-    if (!internal_riscv64_scalar(type) || !internal_riscv64_float(program, value, false)) {
+    if ((!is_integer(type) && type != TYPE_BOOL) || !internal_riscv64_float(program, value, false)) {
         return false;
     }
     int signed_value = internal_label(program);
@@ -39,9 +39,7 @@ bool internal_riscv64_float_integer(InternalProgram *program, const Expression *
         internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
         return internal_arithmetic(program, OP_NOT_EQUAL, TYPE_LONG);
     }
-    if (!internal_riscv64_wide(type)) {
-        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RAX, ENCODER_RAX);
-    }
+    internal_riscv64_narrow(program, type);
     return true;
 }
 #endif

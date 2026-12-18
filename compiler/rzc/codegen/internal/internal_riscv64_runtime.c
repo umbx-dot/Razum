@@ -44,6 +44,12 @@ static void release_array(InternalProgram *program) {
 }
 
 void internal_riscv64_runtime(InternalProgram *program) {
+    if (program->decimal_label != 0) {
+        internal_riscv64_decimal(program);
+    }
+    if (program->riscv64_text_length_label != 0) {
+        internal_riscv64_text_length(program);
+    }
     if (program->bounds_fault_label != 0) {
         internal_instruction(program, ENCODER_LABEL, program->bounds_fault_label, 0);
         internal_instruction(program, ENCODER_TRAP, 0, 0);

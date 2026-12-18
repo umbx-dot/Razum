@@ -37,7 +37,7 @@ bool internal_riscv64_slice(InternalProgram *program, const Expression *value) {
     }
     internal_riscv64_bounds(program, ENCODER_RDX, ENCODER_RISCV64_LENGTH, ENCODER_ABOVE);
     if (!shrink) {
-        internal_instruction(program, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RCX, width == 8 ? 3 : 2);
+        internal_riscv64_scale(program, ENCODER_RCX, width);
         internal_instruction(program, ENCODER_ADD_REG64, ENCODER_RAX, ENCODER_RCX);
     }
     internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RISCV64_LENGTH, ENCODER_RDX);

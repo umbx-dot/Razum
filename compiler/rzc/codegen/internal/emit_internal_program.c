@@ -12,13 +12,14 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
                                .windows = program->target == TARGET_WINDOWS, .cpu = cpu, .arm64_sync_output = program->arm64_sync_output, .arm64_libraries = runtime};
+    lowered.source_program = program;
     int first_label = 0;
     if (listing != NULL) {
         first_label = internal_label(&lowered);
         internal_instruction(&lowered, ENCODER_LABEL, first_label, 0);
     }
     const Function *main_function = find_function(program, "main");
-    lowered.arguments = cpu == TARGET_CPU_ARM64 && main_function->parameters.count != 0;
+    lowered.arguments = (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64) && main_function->parameters.count != 0;
     int main_label = internal_function_label(&lowered, main_function);
     internal_console_entry(&lowered, main_label, -1, -1);
     if (!internal_lower_functions(&lowered, true)) {

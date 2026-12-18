@@ -1,0 +1,18 @@
+long riscv64_read_long() {
+    char line[256]
+    riscv64_read_input(line)
+    int index = 0
+    while (line[index] == " " || line[index] == (char)9) {
+        index++
+    }
+    bool negative = line[index] == "-"
+    if (negative || line[index] == "+") {
+        index++
+    }
+    long value = 0
+    while (line[index] >= "0" && line[index] <= "9") {
+        value = value * 10 + (int)line[index] - 48
+        index++
+    }
+    return negative ? -value : value
+}

@@ -26,7 +26,7 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
     }
     if (value != NULL && value->kind == EXPRESSION_STRING && shape->kind == TYPE_ARRAY && shape->element->kind == TYPE_CHAR) {
         int length = (int)value->string.length + 1;
-        int literal = internal_arm64_string(program, value->string.bytes, value->string.length);
+        int literal = internal_string_data(program, value->string.bytes, value->string.length);
         if (literal < 0) {
             return false;
         }

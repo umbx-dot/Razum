@@ -16,7 +16,7 @@ void internal_riscv64_save_parameters(InternalProgram *program) {
     int slot = 0;
     for (int index = 0; index < program->function->parameters.count; index++) {
         const Parameter *parameter = LIST_AT(program->function->parameters, Parameter, index);
-        bool wide = parameter->type == TYPE_ARRAY || parameter->type == TYPE_DOUBLE || internal_riscv64_wide(parameter->type);
+        bool wide = parameter->type == TYPE_ARRAY || internal_riscv64_register64(parameter->type);
         save_parameter_slot(program, slot, locations[slot], wide);
         slot++;
         if (parameter->type == TYPE_ARRAY && parameter->shape->count < 0) {

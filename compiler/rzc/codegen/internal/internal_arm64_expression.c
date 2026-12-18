@@ -17,7 +17,7 @@ bool internal_arm64_expression(InternalProgram *program, const Expression *value
             internal_arm64_immediate(program, ENCODER_RAX, (uint64_t)value->int_literal.value);
             return true;
         case EXPRESSION_STRING: {
-            int offset = internal_arm64_string(program, value->string.bytes, value->string.length);
+            int offset = internal_string_data(program, value->string.bytes, value->string.length);
             if (offset < 0) {
                 return false;
             }

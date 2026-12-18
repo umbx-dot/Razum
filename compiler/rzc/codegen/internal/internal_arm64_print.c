@@ -97,8 +97,8 @@ bool internal_arm64_print(InternalProgram *program, const Function *target, cons
     if (type == TYPE_BOOL) {
         uint32_t yes_length = newline ? 5 : 4;
         uint32_t no_length = newline ? 6 : 5;
-        int yes = internal_arm64_string(program, newline ? "true\n" : "true", yes_length);
-        int no = internal_arm64_string(program, newline ? "false\n" : "false", no_length);
+        int yes = internal_string_data(program, newline ? "true\n" : "true", yes_length);
+        int no = internal_string_data(program, newline ? "false\n" : "false", no_length);
         if (yes < 0 || no < 0) {
             return false;
         }

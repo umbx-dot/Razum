@@ -13,7 +13,7 @@ bool internal_arm64_store(InternalProgram *program, const Symbol *symbol, const 
     const TypeInfo *info = type_info(type);
     if (value == NULL) {
         if (type == TYPE_STRING) {
-            int empty = internal_arm64_string(program, "", 0);
+            int empty = internal_string_data(program, "", 0);
             if (empty < 0) {
                 return false;
             }

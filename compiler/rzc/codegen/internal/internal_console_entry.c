@@ -16,6 +16,14 @@ void internal_console_entry(InternalProgram *program, int main_label, int argume
             internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_ARM64_FIRST_ARGUMENT, 8);
         }
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+    } else if (program->cpu == TARGET_CPU_RISCV64) {
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RISCV64_ENTRY, ENCODER_RSP);
+        if (program->arguments) {
+            internal_instruction(program, ENCODER_RISCV64_LOAD_STACK64, ENCODER_RISCV64_LENGTH, 0);
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, 8);
+        }
+#endif
     }
     internal_instruction(program, ENCODER_CALL, main_label, 0);
     if (flush_label >= 0) {

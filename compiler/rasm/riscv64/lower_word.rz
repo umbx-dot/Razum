@@ -59,13 +59,38 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at], riscv64_ir_float(first) ? (uint)0x3007 : (uint)0x3003, rd, RISCV_SP, 0, 0)
         riscv64_set_instruction(&words[at + 1], 0x13, RISCV_SP, RISCV_SP, 0, 16)
     case EncoderOperation.RISCV64_LOAD_MEMORY:
-        uint load = ir.extra == 0 ? (uint)0x2003 : (uint)0x3003
+        uint load = 0
+        switch ((int)ir.extra) {
+            case 0: load = 0x2003
+            case 1: load = 0x3003
+            case 2: load = 0x4003
+            case 3: load = 0x5003
+            case 4: load = 0x03
+            case 5: load = 0x1003
+            default: return false
+        }
         riscv64_set_instruction(&words[at], load | (riscv64_ir_float(first) ? (uint)4 : (uint)0), rd, rs, 0, 0)
     case EncoderOperation.RISCV64_STORE_MEMORY:
-        uint store = ir.extra == 0 ? (uint)0x2023 : (uint)0x3023
+        uint store = 0
+        switch ((int)ir.extra) {
+            case 0: store = 0x2023
+            case 1: store = 0x3023
+            case 2, 4: store = 0x23
+            case 3, 5: store = 0x1023
+            default: return false
+        }
         riscv64_set_instruction(&words[at], store | (riscv64_ir_float(first) ? (uint)4 : (uint)0), 0, rs, rd, 0)
     case EncoderOperation.RISCV64_FP:
         return riscv64_float_operation(&words[at], first, second)
+    case EncoderOperation.RISCV64_ADD_IMM:
+        riscv64_set_instruction(&words[at], 0x13, rd, rd, 0, second)
+    case EncoderOperation.RISCV64_UNSIGNED_DIVMOD:
+        riscv64_set_instruction(&words[at], 0x02007033, riscv64_ir_register((int)ir.extra), rd, rs, 0)
+        riscv64_set_instruction(&words[at + 1], 0x02005033, rd, rd, rs, 0)
+    case EncoderOperation.RISCV64_NARROW:
+        int shift = 64 - second
+        riscv64_set_instruction(&words[at], 0x1013, rd, rd, 0, shift)
+        riscv64_set_instruction(&words[at + 1], 0x5013, rd, rd, 0, shift | (ir.extra == 0 ? 0 : 1024))
     case EncoderOperation.RISCV64_SCALE_INDEX:
         riscv64_set_instruction(&words[at], 0x1013, rd, rd, 0, second)
     case EncoderOperation.TRAP:

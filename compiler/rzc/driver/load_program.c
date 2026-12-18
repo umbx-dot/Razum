@@ -136,7 +136,12 @@ static bool has_suffix(const char *text, const char *suffix) {
 static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
-        if (length > 7 && memcmp(segment, "native-", 7) == 0) {
+        static const char generic64[] = "native-asm-generic64";
+        if (length == sizeof generic64 - 1 && memcmp(segment, generic64, length) == 0) {
+            if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64) {
+                return false;
+            }
+        } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
             TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
             if (selected != TARGET_CPU_COUNT && selected != cpu) {
                 return false;
@@ -176,11 +181,13 @@ static bool is_windows_only_library(const char *name, size_t length) {
 static bool load_embedded(Loader *loader, const char *relative) {
     static const char PRIVATE_STDIO[] = "stdio/internal/";
     static const char PRIVATE_TEXT[] = "text/internal/arm64/";
+    static const char STDIO_INPUT[] = "stdio/input/";
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");
     bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool includes_private_text = strncmp(folder, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) == 0;
     bool found = false;
+    bool riscv64_input = false;
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const EmbeddedFile *embedded = &EMBEDDED_FILES[index];
         bool in_folder = strncmp(embedded->path, folder, strlen(folder)) == 0 && has_suffix(embedded->path, ".rz");
@@ -190,7 +197,11 @@ static bool load_embedded(Loader *loader, const char *relative) {
             fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
             parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
             found = true;
+            riscv64_input |= loader->program->cpu == TARGET_CPU_RISCV64 && strncmp(embedded->path, STDIO_INPUT, sizeof STDIO_INPUT - 1) == 0;
         }
+    }
+    if (riscv64_input) {
+        load_embedded(loader, "stdio/internal/native-riscv64");
     }
     return found;
 }

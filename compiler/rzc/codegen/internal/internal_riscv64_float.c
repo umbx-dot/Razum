@@ -24,13 +24,15 @@ bool internal_riscv64_float(InternalProgram *program, const Expression *value, b
     bool stored_single = value->type == TYPE_FLOAT;
     switch (value->kind) {
         case EXPRESSION_NAME:
+        case EXPRESSION_DEREF:
         case EXPRESSION_INDEX: {
-            int offset = value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) : internal_riscv64_index_slot(program, value);
+            int offset = value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) :
+                         value->kind == EXPRESSION_INDEX ? internal_riscv64_index_slot(program, value) : -1;
             if (offset >= 0) {
                 internal_instruction(program, stored_single ? ENCODER_LOAD_STACK32 : ENCODER_RISCV64_LOAD_STACK64,
                                      ENCODER_RISCV64_FLOAT0, (uint32_t)offset);
             } else {
-                if (value->kind != EXPRESSION_INDEX || !internal_riscv64_index(program, value)) {
+                if (!internal_riscv64_place(program, value)) {
                     return false;
                 }
                 internal_instruction_extra(program, ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_FLOAT0, ENCODER_RAX, !stored_single);

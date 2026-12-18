@@ -7,7 +7,7 @@
 
 bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value) {
     if (shape->kind == TYPE_STRING && (value == NULL || value->kind == EXPRESSION_STRING)) {
-        int literal = internal_arm64_string(program, value == NULL ? "" : value->string.bytes,
+        int literal = internal_string_data(program, value == NULL ? "" : value->string.bytes,
                                            value == NULL ? 0 : value->string.length);
         if (literal < 0) {
             return false;

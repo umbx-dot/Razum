@@ -30,7 +30,8 @@ typedef enum {
     ENCODER_ARM64_AES_ENCRYPT_HARDWARE, ENCODER_ARM64_GCM_MULTIPLY_HARDWARE,
     ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH,
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
-    ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP
+    ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
+    ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW
 } EncoderOperation;
 
 enum {
@@ -39,7 +40,7 @@ enum {
     ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
-    ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_FRAME_MAX = 0x100000,
+    ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_ADDRESS = 46, ENCODER_RISCV64_ENTRY = 47, ENCODER_RISCV64_FRAME_MAX = 0x100000,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
     ENCODER_RISCV64_FLOAT0 = 48, ENCODER_RISCV64_FLOAT1 = 49, ENCODER_RISCV64_FLOAT2 = 50,
@@ -133,6 +134,7 @@ typedef struct {
     bool arm64_sync_output;
     int arm64_output_labels[2];
     int decimal_label;
+    int riscv64_text_length_label;
     int divide_fault_label;
     int bounds_fault_label;
     int allocate_array_label;
@@ -142,6 +144,7 @@ typedef struct {
     int read_input_line_label;
     int read_integer_label;
     const Program *arm64_libraries;
+    const Program *source_program;
     bool optimize;
     bool windows;
     TargetCPU cpu;
@@ -161,8 +164,12 @@ static inline bool internal_riscv64_wide(ValueType type) {
     return type == TYPE_LONG || type == TYPE_ULONG;
 }
 
+static inline bool internal_riscv64_register64(ValueType type) {
+    return internal_riscv64_wide(type) || type == TYPE_DOUBLE || type == TYPE_STRING || type == TYPE_POINTER;
+}
+
 static inline bool internal_riscv64_scalar(ValueType type) {
-    return internal_riscv64_wide(type) || type == TYPE_INT || type == TYPE_UINT || type == TYPE_BOOL;
+    return is_integer(type) || type == TYPE_BOOL || type == TYPE_STRING || type == TYPE_POINTER;
 }
 
 void internal_instruction(InternalProgram *program, EncoderOperation operation, int first, uint32_t second);
@@ -190,6 +197,17 @@ void internal_riscv64_release(InternalProgram *program, int offset);
 bool internal_riscv64_drops(InternalProgram *program, const OwnerDrop *drop);
 bool internal_riscv64_return_value(InternalProgram *program, const Statement *statement);
 void internal_riscv64_runtime(InternalProgram *program);
+void internal_riscv64_decimal(InternalProgram *program);
+bool internal_riscv64_print(InternalProgram *program, const Function *target, const Expression *value);
+void internal_riscv64_text_length(InternalProgram *program);
+bool internal_riscv64_place(InternalProgram *program, const Expression *value);
+void internal_riscv64_memory(InternalProgram *program, bool load, int reg, int address, ValueType type);
+void internal_riscv64_stack_value(InternalProgram *program, bool load, int reg, int offset, ValueType type);
+void internal_riscv64_narrow(InternalProgram *program, ValueType type);
+void internal_riscv64_scale(InternalProgram *program, int reg, int width);
+bool internal_linux_syscall_leaf(InternalProgram *program, const InternalFunction *entry);
+bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunction *entry);
+void internal_riscv64_find_byte(InternalProgram *program, int label);
 void internal_riscv64_float_op(InternalProgram *program, Riscv64FloatOp op, int reg, int left, int right);
 void internal_riscv64_float_literal(InternalProgram *program, int reg, double value, bool single);
 bool internal_riscv64_float(InternalProgram *program, const Expression *value, bool single);
@@ -203,7 +221,7 @@ bool internal_riscv64_fixed_array(const Symbol *symbol);
 bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *symbol, const Expression *value);
 int internal_riscv64_index_slot(const InternalProgram *program, const Expression *value);
 bool internal_riscv64_index(InternalProgram *program, const Expression *value);
-bool internal_riscv64_assign_index(InternalProgram *program, const Expression *target, const Expression *value, Operator op);
+bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op);
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right, ValueType type);
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type);
@@ -242,7 +260,7 @@ bool internal_arm64_place(InternalProgram *program, const Expression *value);
 bool internal_arm64_global(InternalProgram *program, const Symbol *symbol);
 const InternalGlobal *internal_arm64_global_slot(InternalProgram *program, const Symbol *symbol);
 bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t site, const Shape *shape, const Expression *value);
-int internal_arm64_string(InternalProgram *program, const char *text, size_t length);
+int internal_string_data(InternalProgram *program, const char *text, size_t length);
 bool internal_arm64_array(InternalProgram *program, const Expression *value);
 bool internal_arm64_shrink(InternalProgram *program, const Expression *value);
 bool internal_arm64_allocate(InternalProgram *program, const Expression *value, bool array);

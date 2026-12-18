@@ -50,8 +50,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return internal_riscv64_bind_array(program, target->name.symbol, statement->assignment.value, statement->replaces_owner) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
-            if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_INDEX) {
-                return internal_riscv64_assign_index(program, target, statement->assignment.value, statement->assignment.operator) ?
+            if (program->cpu == TARGET_CPU_RISCV64 && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
+                return internal_riscv64_assign_place(program, target, statement->assignment.value, statement->assignment.operator) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
@@ -69,8 +69,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
-            if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_INDEX) {
-                return internal_riscv64_assign_index(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            if (program->cpu == TARGET_CPU_RISCV64 && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
+                return internal_riscv64_assign_place(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
             return target->kind == EXPRESSION_NAME && internal_store(program, target->name.symbol, &one, op)

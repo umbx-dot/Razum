@@ -6,6 +6,9 @@ int internal_riscv64_array_width(const Shape *shape) {
         return 0;
     }
     ValueType type = shape->element->kind;
-    return internal_riscv64_wide(type) || type == TYPE_DOUBLE ? 8 : type == TYPE_INT || type == TYPE_UINT || type == TYPE_FLOAT ? 4 : 0;
+    if (is_integer(type) || is_floating(type) || type == TYPE_BOOL || (type == TYPE_STRING && !managed_array(shape))) {
+        return type_info(type)->size;
+    }
+    return 0;
 }
 #endif
