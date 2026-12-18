@@ -11,21 +11,18 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
         return offset < 0 ? -1 : offset + 16 * program->spills + program->arm64_temporary;
     }
 #endif
-    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
-    if (riscv64 ? (!internal_riscv64_scalar(symbol->type) || symbol->is_reference) : symbol->type != TYPE_INT) {
-        return -1;
+#ifdef RAZUM_RISCV64_ENCODER
+    if (program->cpu == TARGET_CPU_RISCV64) {
+        int offset = internal_riscv64_slot(program->function, symbol);
+        return offset < 0 ? -1 : offset + 16 * program->spills;
     }
-    int spill_offset = (riscv64 ? 16 : 8) * program->spills;
-    if (riscv64 && symbol->kind == SYMBOL_PARAMETER) {
-        return symbol->parameter_number * 8 + spill_offset;
-    }
-    if (symbol->kind != SYMBOL_LOCAL) {
+#endif
+    if (symbol->type != TYPE_INT || symbol->kind != SYMBOL_LOCAL) {
         return -1;
     }
     for (int index = 0; index < program->function->locals.count; index++) {
         if (program->function->locals.items[index] == symbol) {
-            int parameters = riscv64 ? program->function->parameters.count : 0;
-            return (parameters + index) * (riscv64 ? 8 : 4) + spill_offset;
+            return index * 4 + 8 * program->spills;
         }
     }
     return -1;

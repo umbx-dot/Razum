@@ -67,7 +67,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
-        size_t word_capacity = 3 * count + 5 * wide_literals;
+        size_t word_capacity = 4 * count + 4 * wide_literals;
         Riscv64Instruction *words = arena_alloc(word_capacity * sizeof *words);
         uint8_t *widths = arena_alloc(count);
         int lowered = rzc_lower_riscv64(instructions, (int64_t)count, positions, labels, words, (int64_t)word_capacity,

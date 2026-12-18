@@ -21,6 +21,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 stored = internal_arm64_bind_array(program, symbol, value, false);
             } else
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_fixed_array(symbol)) {
+                stored = internal_riscv64_initialize_array(program, symbol, value);
+            } else
+#endif
             stored = internal_store(program, symbol, value, OP_ASSIGN);
             return internal_finish_statement(program, statement, stored ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED);
         }
@@ -37,6 +42,12 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_INDEX) {
+                return internal_riscv64_assign_index(program, target, statement->assignment.value, statement->assignment.operator) ?
+                       INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
             return target->kind == EXPRESSION_NAME &&
                    internal_store(program, target->name.symbol, statement->assignment.value, statement->assignment.operator)
                 ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
@@ -48,6 +59,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64) {
                 return internal_arm64_assign(program, target, &one, op, false) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64 && target->kind == EXPRESSION_INDEX) {
+                return internal_riscv64_assign_index(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
             return target->kind == EXPRESSION_NAME && internal_store(program, target->name.symbol, &one, op)

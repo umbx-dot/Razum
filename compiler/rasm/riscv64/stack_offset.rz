@@ -1,0 +1,49 @@
+import bridge.instruction
+import riscv64.immediate
+import riscv64.instruction
+import riscv64.ir_register
+
+int riscv64_stack_offset(Riscv64Instruction words[], int at, int operation, int register, int offset) {
+    uint bits
+    bool store = false
+    bool address = false
+    switch (operation) {
+    case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+        register = RISCV_SP
+        if (operation == EncoderOperation.SUB_RSP) {
+            offset = -offset
+        }
+        bits = 0x13
+        address = true
+    case EncoderOperation.ADDRESS_STACK:
+        bits = 0x13
+        address = true
+    case EncoderOperation.LOAD_STACK32: bits = 0x2003
+    case EncoderOperation.RISCV64_LOAD_STACK64: bits = 0x3003
+    case EncoderOperation.STORE_STACK32, EncoderOperation.STORE_STACK64:
+        bits = operation == EncoderOperation.STORE_STACK64 ? (uint)0x3023 : (uint)0x2023
+        store = true
+    default: return -1
+    }
+    int prefix = 0
+    int base = RISCV_SP
+    if (offset < -2048 || offset > 2047) {
+        prefix = riscv64_immediate(words, at, RISCV_ADDRESS, (long)offset)
+        if (at >= 0) {
+            int destination = address ? register : RISCV_ADDRESS
+            riscv64_set_instruction(&words[at + prefix], 0x33, destination, RISCV_SP, RISCV_ADDRESS, 0)
+        }
+        if (address) {
+            return prefix + 1
+        }
+        prefix++
+        base = RISCV_ADDRESS
+        offset = 0
+    }
+    if (at >= 0) {
+        int destination = store ? RISCV_ZERO : register
+        int value = store ? register : RISCV_ZERO
+        riscv64_set_instruction(&words[at + prefix], bits, destination, base, value, offset)
+    }
+    return prefix + 1
+}

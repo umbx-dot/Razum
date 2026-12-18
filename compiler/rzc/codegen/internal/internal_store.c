@@ -7,6 +7,9 @@ bool internal_store(InternalProgram *program, const Symbol *symbol, const Expres
         return internal_arm64_store(program, symbol, value, op);
     }
 #endif
+    if (program->cpu == TARGET_CPU_RISCV64 && (symbol == NULL || !internal_riscv64_scalar(symbol->type))) {
+        return false;
+    }
     int offset = internal_local(program, symbol);
     if (offset < 0) {
         return false;

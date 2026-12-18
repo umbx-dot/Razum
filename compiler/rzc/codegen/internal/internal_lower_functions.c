@@ -71,7 +71,15 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
         program->function = function;
         int parameters = riscv64 ? function->parameters.count : 0;
-        program->frame = ((function->locals.count + parameters) * (riscv64 ? 8 : 4) + 15) & ~15;
+        program->frame = (function->locals.count * 4 + 15) & ~15;
+#ifdef RAZUM_RISCV64_ENCODER
+        if (riscv64) {
+            program->frame = internal_riscv64_slot(function, NULL);
+            if (program->frame < 0) {
+                return lower_failure(program->cpu, function, "unsupported stack frame");
+            }
+        }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
             program->frame = internal_arm64_slot(function, NULL);

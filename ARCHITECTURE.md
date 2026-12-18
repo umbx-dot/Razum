@@ -82,6 +82,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `riscv64/int_binary.rz` selects arithmetic by width and signedness. A zero divisor raises `SIGILL` before the hardware divide. `riscv64/immediate.rz` builds signed chunks with `LUI`, shifts and additions, sharing instruction sizing with emission. The initial sizing pass fills the widths used by branch relaxation.
 
+`internal_riscv64_slot.c` lays out aligned scalar slots and fixed-length local arrays. `riscv64/stack_offset.rz` uses an immediate for nearby accesses and builds a temporary address for larger offsets. `internal_riscv64_initialize_array.c` stores list elements and clears the remaining elements. `internal_riscv64_index_slot.c` maps constant indices to stack offsets. `internal_riscv64_index.c` uses an unsigned comparison for dynamic indices and the shared loop range proof in optimized builds. The unsigned check rejects negative indices as well as indices at or above the length.
+
 ## Linux kernel ABI
 
 `target_cpu_from_name.c` supplies the CPU names used by `rzc --target` and `native-*` source selection. A port needs a CPU baseline and an ABI. Record byte order, pointer size, stack and alignment rules, floating-point calling convention, and the minimum tested kernel separately from tuning choices.

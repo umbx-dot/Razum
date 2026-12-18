@@ -51,7 +51,7 @@ Rasm writes ARM64 `.o` and `.so` files directly and `rzc` writes the C header. T
 
 ## Linux RISC-V 64-bit preview
 
-Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports `int`, `uint`, `long`, `ulong`, and `bool`, with integer arithmetic, casts, short-circuit logic, loops, and functions with up to eight of those scalar parameters. It can print string literals. Run the program on RISC-V Linux or under QEMU user-mode emulation.
+Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports `int`, `uint`, `long`, `ulong`, and `bool`, with integer arithmetic, casts, short-circuit logic, loops, and functions with up to eight of those scalar parameters. It can print string literals and use fixed-length local arrays of the four integer types. Run the program on RISC-V Linux or under QEMU user-mode emulation.
 
 ```sh
 rzc hello.rz --target linux-riscv64 -O -o hello-riscv64
@@ -59,7 +59,7 @@ qemu-riscv64 ./hello-riscv64
 rz build --platform linux-riscv64
 ```
 
-The preview targets the little-endian LP64D ABI. Floating-point lowering, checked arrays, native library output, and a native compiler build are pending. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
+Local arrays support list initialization, `.length`, and checked indexed reads and writes. Unspecified elements are zero. The stack frame limit is 1 MiB per function. The preview targets the little-endian LP64D ABI. Floating point, owned arrays, slices, native library output, and a native compiler build are pending. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
 
 ## How the source is split
 

@@ -51,6 +51,27 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
         }
         case EXPRESSION_CALL:
             return internal_riscv64_call(program, value);
+        case EXPRESSION_INDEX: {
+            bool wide = internal_riscv64_wide(value->type);
+            int offset = internal_riscv64_index_slot(program, value);
+            if (offset >= 0) {
+                internal_instruction(program, wide ? ENCODER_RISCV64_LOAD_STACK64 : ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
+                return true;
+            }
+            if (!internal_riscv64_index(program, value)) {
+                return false;
+            }
+            internal_instruction_extra(program, ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RAX, ENCODER_RAX, wide);
+            return true;
+        }
+        case EXPRESSION_FIELD: {
+            const Expression *base = value->field.base;
+            if (!value->field.is_length || base->kind != EXPRESSION_NAME || !internal_riscv64_fixed_array(base->name.symbol)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)base->shape->count);
+            return true;
+        }
         case EXPRESSION_CAST:
             return internal_riscv64_value(program, value->cast.operand, value->type);
         case EXPRESSION_BINARY: {

@@ -2,6 +2,7 @@ import bridge.instruction
 import riscv64.int_binary
 import riscv64.immediate
 import riscv64.instruction
+import riscv64.stack_offset
 
 int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[]) {
     switch (instruction.operation) {
@@ -12,6 +13,9 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         return riscv64_immediate(words, -1, 0, (long)(int)instruction.second)
     case EncoderOperation.MOV_LITERAL:
         return riscv64_immediate(words, -1, 0, (long)(((ulong)instruction.extra << 32) | instruction.second))
+    case EncoderOperation.ADDRESS_STACK, EncoderOperation.ADD_RSP, EncoderOperation.SUB_RSP,
+         EncoderOperation.LOAD_STACK32, EncoderOperation.RISCV64_LOAD_STACK64, EncoderOperation.STORE_STACK32, EncoderOperation.STORE_STACK64:
+        return riscv64_stack_offset(words, -1, instruction.operation, 0, (int)instruction.second)
     case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.DATA_ADDRESS, EncoderOperation.PUSH,
          EncoderOperation.POP, EncoderOperation.LINUX_EXIT, EncoderOperation.RISCV64_EXTEND_UNSIGNED:
         return 2
@@ -25,9 +29,9 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         return 1
     case EncoderOperation.MOV_REG32, EncoderOperation.MOV_REG64, EncoderOperation.ZERO_REG32, EncoderOperation.RET,
          EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
-         EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP, EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32,
          EncoderOperation.ADD_REG32, EncoderOperation.SUB_REG32, EncoderOperation.MUL_REG32, EncoderOperation.MUL_REG64,
-         EncoderOperation.RISCV64_LOAD_STACK64, EncoderOperation.STORE_STACK64:
+         EncoderOperation.RISCV64_LOAD_MEMORY, EncoderOperation.RISCV64_STORE_MEMORY, EncoderOperation.RISCV64_SCALE_INDEX,
+         EncoderOperation.TRAP:
         return 1
     }
     return -1

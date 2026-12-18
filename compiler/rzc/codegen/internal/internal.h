@@ -29,7 +29,8 @@ typedef enum {
     ENCODER_ARM64_THREAD_PRIMITIVE, ENCODER_ARM64_JSON_ASCII_END, ENCODER_ARM64_AES_CPU_FEATURES,
     ENCODER_ARM64_AES_ENCRYPT_HARDWARE, ENCODER_ARM64_GCM_MULTIPLY_HARDWARE,
     ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH,
-    ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64
+    ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
+    ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX
 } EncoderOperation;
 
 enum {
@@ -38,6 +39,7 @@ enum {
     ENCODER_LINK_REGISTER = 30, ENCODER_ARM64_FIRST_ARGUMENT = 32, ENCODER_ARM64_ARGUMENTS = 8,
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
+    ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_FRAME_MAX = 0x100000,
     ENCODER_ARM64_FLOAT0 = 48, ENCODER_ARM64_FLOAT1, ENCODER_ARM64_FLOAT2,
     ENCODER_ARM64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FRAME_MAX = 0xfff000,
@@ -163,6 +165,12 @@ bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
 bool internal_riscv64_call(InternalProgram *program, const Expression *call);
+int internal_riscv64_slot(const Function *function, const Symbol *symbol);
+bool internal_riscv64_fixed_array(const Symbol *symbol);
+bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *symbol, const Expression *value);
+int internal_riscv64_index_slot(const InternalProgram *program, const Expression *value);
+bool internal_riscv64_index(InternalProgram *program, const Expression *value);
+bool internal_riscv64_assign_index(InternalProgram *program, const Expression *target, const Expression *value, Operator op);
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right, ValueType type);
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type);
