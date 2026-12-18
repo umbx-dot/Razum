@@ -1,0 +1,37 @@
+import riscv64.instruction
+
+int riscv64_immediate(Riscv64Instruction words[], int at, int destination, long value) {
+    int low = (int)(value & 4095)
+    if (low >= 2048) {
+        low -= 4096
+    }
+    if (value == (long)low) {
+        if (at >= 0) {
+            riscv64_set_instruction(&words[at], 0x13, destination, 0, 0, low)
+        }
+        return 1
+    }
+    long upper = (value >> 12) + (low < 0 ? 1 : 0)
+    if ((long)(int)value == value) {
+        if (at >= 0) {
+            riscv64_set_instruction(&words[at], 0x37, destination, 0, 0, (int)upper)
+            if (low != 0) {
+                riscv64_set_instruction(&words[at + 1], 0x1b, destination, destination, 0, low)
+            }
+        }
+        return low == 0 ? 1 : 2
+    }
+    int shift = 12
+    while ((upper & 4095) == 0 && shift <= 48) {
+        upper >>= 12
+        shift += 12
+    }
+    int prefix = riscv64_immediate(words, at, destination, upper)
+    if (at >= 0) {
+        riscv64_set_instruction(&words[at + prefix], 0x1013, destination, destination, 0, shift)
+        if (low != 0) {
+            riscv64_set_instruction(&words[at + prefix + 1], 0x13, destination, destination, 0, low)
+        }
+    }
+    return prefix + (low == 0 ? 1 : 2)
+}

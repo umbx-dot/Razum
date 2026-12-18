@@ -29,7 +29,7 @@ typedef enum {
     ENCODER_ARM64_THREAD_PRIMITIVE, ENCODER_ARM64_JSON_ASCII_END, ENCODER_ARM64_AES_CPU_FEATURES,
     ENCODER_ARM64_AES_ENCRYPT_HARDWARE, ENCODER_ARM64_GCM_MULTIPLY_HARDWARE,
     ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH,
-    ENCODER_RISCV64_INT_BINARY
+    ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64
 } EncoderOperation;
 
 enum {
@@ -143,6 +143,14 @@ static inline uint64_t internal_import_reserve(const InternalProgram *program, s
 }
 
 
+static inline bool internal_riscv64_wide(ValueType type) {
+    return type == TYPE_LONG || type == TYPE_ULONG;
+}
+
+static inline bool internal_riscv64_scalar(ValueType type) {
+    return internal_riscv64_wide(type) || type == TYPE_INT || type == TYPE_UINT || type == TYPE_BOOL;
+}
+
 void internal_instruction(InternalProgram *program, EncoderOperation operation, int first, uint32_t second);
 void internal_instruction_extra(InternalProgram *program, EncoderOperation operation, int first, uint32_t second, uint32_t extra);
 void internal_console_entry(InternalProgram *program, int main_label, int argument_label, int flush_label);
@@ -152,10 +160,12 @@ const char *internal_arm64_listing(const InternalProgram *program, const uint8_t
                                    int first_label, int last_label);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 bool internal_expression(InternalProgram *program, const Expression *value);
+bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
+bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
 bool internal_riscv64_call(InternalProgram *program, const Expression *call);
-bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right);
+bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right, ValueType type);
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
-bool internal_arithmetic(InternalProgram *program, Operator op);
+bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type);
 bool internal_branch_false(InternalProgram *program, const Expression *value, int label);
 int internal_condition(Operator op);
 int internal_function_label(InternalProgram *program, const Function *function);

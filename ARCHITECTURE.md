@@ -78,7 +78,9 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `riscv64/lower.rz` translates the compiler's scalar instruction stream. It sizes the stream and records labels, then `relax.rz` selects direct branches and calls within their displacement limits. `lower_word.rz` emits the selected instruction sequence. `internal_riscv64_call.c` maps integer arguments to the first eight ABI registers and preserves stack alignment across nested calls.
 
-`riscv64/int_binary.rz` emits signed 32-bit division, remainder, bitwise operations, shifts, and comparisons. A zero divisor reaches an illegal instruction before the hardware divide so it raises `SIGILL` consistently with the other Linux targets.
+`internal_riscv64_expression.c` lowers scalar expressions. `internal_riscv64_value.c` applies conversions at calls, returns, and stores. Aligned stack slots hold either width. Both 32-bit integer types are sign-extended in registers, including `uint`. Converting `uint` to a 64-bit integer zero-extends the low word. [RISC-V integer calling convention](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/#_integer_calling_convention)
+
+`riscv64/int_binary.rz` selects arithmetic by width and signedness. A zero divisor raises `SIGILL` before the hardware divide. `riscv64/immediate.rz` builds signed chunks with `LUI`, shifts and additions, sharing instruction sizing with emission. The initial sizing pass fills the widths used by branch relaxation.
 
 ## Linux kernel ABI
 

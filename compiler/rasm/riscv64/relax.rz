@@ -1,12 +1,11 @@
 import bridge.instruction
-import riscv64.ir_size
 
 int riscv64_relax(EncoderInstruction instructions[], int labels[], byte widths[]) {
     int upper = 0
     int saved = 0
     for (long index = 0; index < instructions.length; index++) {
         EncoderInstruction *instruction = &instructions[index]
-        int size = riscv64_ir_size(instruction)
+        int size = (int)widths[index]
         int width = size
         if (instruction.operation == EncoderOperation.LABEL) {
             labels[instruction.first] = upper - saved + 1

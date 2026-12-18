@@ -118,6 +118,13 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                     }
                 } else
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+                if (program->cpu == TARGET_CPU_RISCV64) {
+                    if (!internal_riscv64_value(program, value, program->function->return_type)) {
+                        return INTERNAL_UNSUPPORTED;
+                    }
+                } else
+#endif
                 if (!internal_expression(program, value)) {
                     return INTERNAL_UNSUPPORTED;
                 }

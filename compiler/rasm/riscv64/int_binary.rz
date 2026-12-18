@@ -17,22 +17,25 @@ enum Riscv64IntBinary {
     GREATER_EQUAL
 }
 
-bool riscv64_int_binary(Riscv64Instruction words[], int at, int operation) {
-    uint bits
+bool riscv64_int_binary(Riscv64Instruction words[], int at, int operation, int flags) {
+    int bits
+    int opcode = (flags & 1) != 0 ? 0x33 : 0x3b
+    bool is_unsigned = (flags & 2) != 0
+    int less = is_unsigned ? 0x3033 : 0x2033
     int left = riscv64_ir_register(1)
     int right = RISCV_A0
     switch (operation) {
-    case Riscv64IntBinary.DIVIDE: bits = 0x0200403b
-    case Riscv64IntBinary.REMAINDER: bits = 0x0200603b
+    case Riscv64IntBinary.DIVIDE: bits = (is_unsigned ? 0x02005000 : 0x02004000) | opcode
+    case Riscv64IntBinary.REMAINDER: bits = (is_unsigned ? 0x02007000 : 0x02006000) | opcode
     case Riscv64IntBinary.AND: bits = 0x7033
     case Riscv64IntBinary.OR: bits = 0x6033
     case Riscv64IntBinary.XOR: bits = 0x4033
-    case Riscv64IntBinary.SHIFT_LEFT: bits = 0x103b
-    case Riscv64IntBinary.SHIFT_RIGHT: bits = 0x4000503b
+    case Riscv64IntBinary.SHIFT_LEFT: bits = 0x1000 | opcode
+    case Riscv64IntBinary.SHIFT_RIGHT: bits = (is_unsigned ? 0x5000 : 0x40005000) | opcode
     case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL: bits = 0x4033
-    case Riscv64IntBinary.LESS, Riscv64IntBinary.GREATER_EQUAL: bits = 0x2033
+    case Riscv64IntBinary.LESS, Riscv64IntBinary.GREATER_EQUAL: bits = less
     case Riscv64IntBinary.GREATER, Riscv64IntBinary.LESS_EQUAL:
-        bits = 0x2033
+        bits = less
         left = RISCV_A0
         right = riscv64_ir_register(1)
     default: return false
@@ -42,7 +45,7 @@ bool riscv64_int_binary(Riscv64Instruction words[], int at, int operation) {
         riscv64_set_instruction(&words[at + 1], 0x1073, 0, 0, 0, -1024)
         at += 2
     }
-    riscv64_set_instruction(&words[at], bits, RISCV_A0, left, right, 0)
+    riscv64_set_instruction(&words[at], (uint)bits, RISCV_A0, left, right, 0)
     switch (operation) {
     case Riscv64IntBinary.EQUAL:
         riscv64_set_instruction(&words[at + 1], 0x3013, RISCV_A0, RISCV_A0, 0, 1)

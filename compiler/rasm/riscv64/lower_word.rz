@@ -1,4 +1,5 @@
 import bridge.instruction
+import riscv64.immediate
 import riscv64.instruction
 import riscv64.int_binary
 import riscv64.ir_branch
@@ -13,15 +14,11 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
     int rs = riscv64_ir_register(second)
     switch (ir.operation) {
     case EncoderOperation.MOV_IMM:
-        if (second >= -2048 && second <= 2047) {
-            riscv64_set_instruction(&words[at], 0x13, rd, 0, 0, second)
-        } else {
-            int upper = (int)(((long)second + 2048) >> 12)
-            riscv64_set_instruction(&words[at], 0x37, rd, 0, 0, upper)
-            riscv64_set_instruction(&words[at + 1], 0x1b, rd, rd, 0, (int)((long)second - ((long)upper << 12)))
-        }
+        riscv64_immediate(words, at, rd, (long)second)
     case EncoderOperation.ZERO_REG32:
         riscv64_set_instruction(&words[at], 0x13, rd, 0, 0, 0)
+    case EncoderOperation.MOV_LITERAL:
+        riscv64_immediate(words, at, rd, (long)(((ulong)ir.extra << 32) | ir.second))
     case EncoderOperation.MOV_REG32:
         riscv64_set_instruction(&words[at], 0x1b, rd, rs, 0, 0)
     case EncoderOperation.MOV_REG64:
@@ -36,8 +33,13 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at], 0x40000033, rd, rd, rs, 0)
     case EncoderOperation.MUL_REG32:
         riscv64_set_instruction(&words[at], 0x0200003b, rd, rd, rs, 0)
+    case EncoderOperation.MUL_REG64:
+        riscv64_set_instruction(&words[at], 0x02000033, rd, rd, rs, 0)
+    case EncoderOperation.RISCV64_EXTEND_UNSIGNED:
+        riscv64_set_instruction(&words[at], 0x1013, rd, rd, 0, 32)
+        riscv64_set_instruction(&words[at + 1], 0x5013, rd, rd, 0, 32)
     case EncoderOperation.RISCV64_INT_BINARY:
-        return riscv64_int_binary(words, at, first)
+        return riscv64_int_binary(words, at, first, second)
     case EncoderOperation.RET:
         riscv64_set_instruction(&words[at], 0x67, 0, RISCV_RA, 0, 0)
     case EncoderOperation.SYSCALL:
@@ -57,8 +59,12 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at + 1], 0x13, RISCV_SP, RISCV_SP, 0, 16)
     case EncoderOperation.LOAD_STACK32:
         riscv64_set_instruction(&words[at], 0x2003, rd, RISCV_SP, 0, second)
+    case EncoderOperation.RISCV64_LOAD_STACK64:
+        riscv64_set_instruction(&words[at], 0x3003, rd, RISCV_SP, 0, second)
     case EncoderOperation.STORE_STACK32:
         riscv64_set_instruction(&words[at], 0x2023, 0, RISCV_SP, rd, second)
+    case EncoderOperation.STORE_STACK64:
+        riscv64_set_instruction(&words[at], 0x3023, 0, RISCV_SP, rd, second)
     case EncoderOperation.CMP_IMM8:
         riscv64_set_instruction(&words[at], 0x13, RISCV_COMPARE, 0, 0, second)
     case EncoderOperation.DATA_ADDRESS:

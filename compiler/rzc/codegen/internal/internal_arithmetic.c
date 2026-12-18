@@ -2,7 +2,7 @@
 
 #ifdef RAZUM_INTERNAL_ENCODER
 #ifdef RAZUM_RISCV64_ENCODER
-static bool riscv64_arithmetic(InternalProgram *program, Operator op) {
+static bool riscv64_arithmetic(InternalProgram *program, Operator op, ValueType type) {
     Riscv64IntBinary operation;
     switch (op) {
         case OP_DIVIDE: operation = RISCV64_INT_DIVIDE; break;
@@ -20,26 +20,28 @@ static bool riscv64_arithmetic(InternalProgram *program, Operator op) {
         case OP_GREATER_EQUAL: operation = RISCV64_INT_GREATER_EQUAL; break;
         default: return false;
     }
-    internal_instruction(program, ENCODER_RISCV64_INT_BINARY, operation, 0);
+    uint32_t flags = (internal_riscv64_wide(type) ? 1U : 0U) | ((type == TYPE_UINT || type == TYPE_ULONG) ? 2U : 0U);
+    internal_instruction(program, ENCODER_RISCV64_INT_BINARY, operation, flags);
     return true;
 }
 #endif
 
-bool internal_arithmetic(InternalProgram *program, Operator op) {
+bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type) {
+    bool wide = program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_wide(type);
     switch (op) {
         case OP_ADD:
-            internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+            internal_instruction(program, wide ? ENCODER_ADD_REG64 : ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
             return true;
         case OP_MULTIPLY:
-            internal_instruction(program, ENCODER_MUL_REG32, ENCODER_RAX, ENCODER_RCX);
+            internal_instruction(program, wide ? ENCODER_MUL_REG64 : ENCODER_MUL_REG32, ENCODER_RAX, ENCODER_RCX);
             return true;
         case OP_SUBTRACT:
-            internal_instruction(program, ENCODER_SUB_REG32, ENCODER_RCX, ENCODER_RAX);
-            internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RAX, ENCODER_RCX);
+            internal_instruction(program, wide ? ENCODER_SUB_REG64 : ENCODER_SUB_REG32, ENCODER_RCX, ENCODER_RAX);
+            internal_instruction(program, wide ? ENCODER_MOV_REG64 : ENCODER_MOV_REG32, ENCODER_RAX, ENCODER_RCX);
             return true;
         default:
 #ifdef RAZUM_RISCV64_ENCODER
-            return program->cpu == TARGET_CPU_RISCV64 && riscv64_arithmetic(program, op);
+            return program->cpu == TARGET_CPU_RISCV64 && riscv64_arithmetic(program, op, type);
 #else
             return false;
 #endif

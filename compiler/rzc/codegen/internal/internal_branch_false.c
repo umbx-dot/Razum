@@ -12,21 +12,34 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
         return true;
     }
 #endif
-    if (value->kind == EXPRESSION_BINARY && value->binary.operation == TYPE_INT) {
+    bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
+    ValueType type = value->kind == EXPRESSION_BINARY ? value->binary.operation : TYPE_VOID;
+    bool wide = riscv64 && internal_riscv64_wide(type);
+    bool unsigned_integer = riscv64 && (type == TYPE_UINT || type == TYPE_ULONG);
+    if (type == TYPE_INT || wide || unsigned_integer) {
         int condition = internal_condition(value->binary.operator);
         if (condition >= 0) {
-            if (!internal_pair(program, value->binary.left, value->binary.right)) {
+            if (!internal_pair(program, value->binary.left, value->binary.right, type)) {
                 return false;
             }
-            internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX);
+            if (unsigned_integer) {
+                switch (condition) {
+                    case ENCODER_LESS: condition = ENCODER_BELOW; break;
+                    case ENCODER_GREATER_EQUAL: condition = ENCODER_ABOVE_EQUAL; break;
+                    case ENCODER_LESS_EQUAL: condition = ENCODER_BELOW_EQUAL; break;
+                    case ENCODER_GREATER: condition = ENCODER_ABOVE; break;
+                }
+            }
+            internal_instruction(program, wide ? ENCODER_CMP_REG64 : ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX);
             internal_instruction(program, ENCODER_JUMP_IF, label, (uint32_t)condition ^ 1);
             return true;
         }
     }
-    if ((value->type != TYPE_INT && value->type != TYPE_BOOL) || !internal_expression(program, value)) {
+    if (!(riscv64 ? internal_riscv64_scalar(value->type) : value->type == TYPE_INT || value->type == TYPE_BOOL) ||
+        !internal_expression(program, value)) {
         return false;
     }
-    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, riscv64 ? ENCODER_TEST_REG64 : ENCODER_TEST_REG32, ENCODER_RAX, 0);
     internal_instruction(program, ENCODER_JUMP_IF, label, ENCODER_EQUAL);
     return true;
 }

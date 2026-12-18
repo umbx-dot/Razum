@@ -11,7 +11,7 @@ export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Ri
     int count = 0
     for (long index = 0; index < instructions.length; index++) {
         EncoderInstruction *instruction = &instructions[index]
-        int size = riscv64_ir_size(instruction)
+        int size = riscv64_ir_size(instruction, words)
         if (size < 0 || size > words.length - count) {
             return -1
         }
@@ -22,6 +22,7 @@ export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Ri
             }
             labels[label] = count + 1
         }
+        widths[index] = (byte)size
         count += size
     }
     count = riscv64_relax(instructions, labels, widths)

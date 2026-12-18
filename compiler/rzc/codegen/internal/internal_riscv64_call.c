@@ -5,13 +5,15 @@ bool internal_riscv64_call(InternalProgram *program, const Expression *call) {
     const Function *function = call->call.target;
     int arguments = call->call.arguments.count;
     if (function == NULL || call->call.callee != NULL || arguments > ENCODER_RISCV64_ARGUMENTS ||
-        program->spills > 32 - arguments || (function->return_type != TYPE_INT && function->return_type != TYPE_VOID)) {
+        program->spills > 32 - arguments ||
+        (!internal_riscv64_scalar(function->return_type) && function->return_type != TYPE_VOID)) {
         return false;
     }
     int spills = program->spills;
     for (int index = 0; index < arguments; index++) {
         const Expression *value = LIST_AT(call->call.arguments, Expression, index);
-        if (!internal_expression(program, value)) {
+        const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+        if (!internal_riscv64_value(program, value, parameter->type)) {
             program->spills = spills;
             return false;
         }

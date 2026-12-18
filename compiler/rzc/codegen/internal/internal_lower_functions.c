@@ -14,11 +14,13 @@ static bool lower_failure(TargetCPU cpu, const Function *function, const char *r
 }
 
 static bool riscv64_signature(const Function *function) {
-    if ((function->return_type != TYPE_INT && function->return_type != TYPE_VOID) || function->parameters.count > ENCODER_RISCV64_ARGUMENTS) {
+    if ((!internal_riscv64_scalar(function->return_type) && function->return_type != TYPE_VOID) ||
+        function->parameters.count > ENCODER_RISCV64_ARGUMENTS) {
         return false;
     }
     for (int index = 0; index < function->parameters.count; index++) {
-        if (LIST_AT(function->parameters, Parameter, index)->type != TYPE_INT) {
+        const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+        if (!internal_riscv64_scalar(parameter->type) || parameter->symbol->is_reference) {
             return false;
         }
     }
@@ -69,7 +71,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
         program->function = function;
         int parameters = riscv64 ? function->parameters.count : 0;
-        program->frame = ((function->locals.count + parameters) * 4 + 15) & ~15;
+        program->frame = ((function->locals.count + parameters) * (riscv64 ? 8 : 4) + 15) & ~15;
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {
             program->frame = internal_arm64_slot(function, NULL);
@@ -89,7 +91,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             internal_instruction(program, ENCODER_SUB_RSP, 0, (uint32_t)program->frame);
         }
         for (int index = 0; index < parameters; index++) {
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RISCV64_FIRST_ARGUMENT + index, (uint32_t)index * 4);
+            const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
+            internal_instruction(program, internal_riscv64_wide(parameter->type) ? ENCODER_STORE_STACK64 : ENCODER_STORE_STACK32,
+                                 ENCODER_RISCV64_FIRST_ARGUMENT + index, (uint32_t)index * 8);
         }
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64) {

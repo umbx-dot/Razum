@@ -18,10 +18,20 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     (void)first_label;
 #endif
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
+    EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
     size_t max_instruction = program->cpu == TARGET_CPU_X64 ? 15 : 16;
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +
                        program->writable.length;
+#ifdef RAZUM_RISCV64_ENCODER
+    size_t wide_literals = 0;
+    if (program->cpu == TARGET_CPU_RISCV64) {
+        for (size_t index = 0; index < count; index++) {
+            wide_literals += instructions[index].operation == ENCODER_MOV_LITERAL;
+        }
+        reserve += 16 * (uint64_t)wide_literals;
+    }
+#endif
     reserve += program->decimal_label != 0 ? DECIMAL_RESERVE : 0;
     if (reserve >= INT_MAX || program->data.length > INT_MAX - reserve ||
         count > (INT_MAX - reserve - program->data.length) / max_instruction) {
@@ -41,7 +51,6 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     int64_t labels = program->label_count;
     int32_t *positions = arena_alloc((size_t)labels * sizeof *positions);
     TextBuffer image = {.data = arena_alloc(capacity), .capacity = capacity};
-    EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
     uint8_t *data = (uint8_t *)program->data.data;
     int imports = program->imports.length != 0 ? ENCODER_PE_IMPORT_LINKED :
                   program->arguments ? ENCODER_PE_IMPORT_ARGUMENTS :
@@ -58,7 +67,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
-        size_t word_capacity = 3 * count;
+        size_t word_capacity = 3 * count + 5 * wide_literals;
         Riscv64Instruction *words = arena_alloc(word_capacity * sizeof *words);
         uint8_t *widths = arena_alloc(count);
         int lowered = rzc_lower_riscv64(instructions, (int64_t)count, positions, labels, words, (int64_t)word_capacity,
