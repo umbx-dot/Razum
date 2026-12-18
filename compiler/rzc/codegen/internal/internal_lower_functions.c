@@ -51,9 +51,10 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64 && index != 0) {
-            signature = (internal_riscv64_scalar(function->return_type) || function->return_type == TYPE_VOID ||
+            signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
+                         function->return_type == TYPE_VOID ||
                          (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)) &&
-                        internal_riscv64_parameter_slots(function->parameters) >= 0;
+                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0;
         }
 #else
         (void)riscv64;

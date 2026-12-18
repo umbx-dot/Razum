@@ -70,6 +70,9 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             return internal_riscv64_value(program, value->cast.operand, value->type);
         case EXPRESSION_BINARY: {
             Operator op = value->binary.operator;
+            if (is_floating(value->binary.operation)) {
+                return internal_riscv64_float_binary(program, value);
+            }
             if (op == OP_AND || op == OP_OR) {
                 return riscv64_logical(program, value);
             }

@@ -65,11 +65,14 @@ static int64_t as_unsigned_long(const Expression *value) {
     return number < 2.0 * TWO_TO_63 ? (int64_t)(uint64_t)number : 0;
 }
 
-static Expression *convert(const Expression *origin, const Expression *value, ValueType type) {
+static Expression *convert(const Expression *origin, const Expression *value, ValueType type, TargetCPU cpu) {
     if (is_floating(type)) {
         return make_double(origin, as_double(value), type);
     }
     if (type == TYPE_ULONG) {
+        if (cpu == TARGET_CPU_RISCV64 && value->kind == EXPRESSION_DOUBLE && value->double_literal != value->double_literal) {
+            return make_int(origin, INT64_MIN, type);
+        }
         return make_int(origin, as_unsigned_long(value), type);
     }
     if (type == TYPE_BOOL || is_integer(type)) {
@@ -97,7 +100,10 @@ static Expression *fold_floating(const Expression *expression, const Expression 
         default: return NULL;
     }
     if (result != result) {
-        if (a != a) {
+        if (cpu == TARGET_CPU_RISCV64) {
+            uint64_t bits = UINT64_C(0x7ff8000000000000);
+            memcpy(&result, &bits, sizeof result);
+        } else if (a != a) {
             result = a;
         } else if (b != b) {
             result = b;
@@ -213,7 +219,7 @@ static Expression *fold_conditional(const Expression *expression, bool required,
     if (!is_number_literal(value)) {
         return value;
     }
-    return convert(expression, value, expression->type);
+    return convert(expression, value, expression->type, cpu);
 }
 
 static Expression *fold_value(const Expression *expression, bool required, TargetCPU cpu) {
@@ -234,7 +240,7 @@ static Expression *fold_value(const Expression *expression, bool required, Targe
             return fold_binary(expression, required, cpu);
         case EXPRESSION_CAST: {
             Expression *operand = fold_value(expression->cast.operand, required, cpu);
-            return is_number_literal(operand) ? convert(expression, operand, expression->cast.target) : NULL;
+            return is_number_literal(operand) ? convert(expression, operand, expression->cast.target, cpu) : NULL;
         }
         case EXPRESSION_CONDITIONAL:
             return fold_conditional(expression, required, cpu);

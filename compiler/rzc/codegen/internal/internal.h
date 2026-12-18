@@ -30,7 +30,7 @@ typedef enum {
     ENCODER_ARM64_AES_ENCRYPT_HARDWARE, ENCODER_ARM64_GCM_MULTIPLY_HARDWARE,
     ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH,
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
-    ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX
+    ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP
 } EncoderOperation;
 
 enum {
@@ -42,6 +42,7 @@ enum {
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_FRAME_MAX = 0x100000,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
+    ENCODER_RISCV64_FLOAT0 = 48, ENCODER_RISCV64_FLOAT1 = 49, ENCODER_RISCV64_FLOAT2 = 50,
     ENCODER_ARM64_FLOAT0 = 48, ENCODER_ARM64_FLOAT1, ENCODER_ARM64_FLOAT2,
     ENCODER_ARM64_ARGUMENT_SLOTS = 32,
     ENCODER_ARM64_FRAME_MAX = 0xfff000,
@@ -79,6 +80,14 @@ typedef enum {
     RISCV64_INT_SHIFT_LEFT, RISCV64_INT_SHIFT_RIGHT, RISCV64_INT_EQUAL, RISCV64_INT_NOT_EQUAL,
     RISCV64_INT_LESS, RISCV64_INT_GREATER, RISCV64_INT_LESS_EQUAL, RISCV64_INT_GREATER_EQUAL
 } Riscv64IntBinary;
+
+typedef enum {
+    RISCV64_FP_ADD, RISCV64_FP_SUBTRACT, RISCV64_FP_MULTIPLY, RISCV64_FP_DIVIDE,
+    RISCV64_FP_EQUAL, RISCV64_FP_LESS, RISCV64_FP_LESS_EQUAL, RISCV64_FP_MOVE, RISCV64_FP_NEGATE,
+    RISCV64_FP_BITS_TO_SINGLE, RISCV64_FP_BITS_TO_DOUBLE,
+    RISCV64_FP_WIDEN, RISCV64_FP_NARROW, RISCV64_FP_FROM_SIGNED, RISCV64_FP_FROM_ULONG, RISCV64_FP_FROM_UINT,
+    RISCV64_FP_TO_SIGNED, RISCV64_FP_TO_UNSIGNED
+} Riscv64FloatOp;
 
 typedef struct {
     const Function *function;
@@ -169,7 +178,7 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
 bool internal_riscv64_call(InternalProgram *program, const Expression *call);
 int internal_riscv64_array_width(const Shape *shape);
-int internal_riscv64_parameter_slots(PointerList parameters);
+int internal_riscv64_parameter_slots(PointerList parameters, int locations[], int *stack_size);
 void internal_riscv64_save_parameters(InternalProgram *program);
 bool internal_riscv64_array(InternalProgram *program, const Expression *value);
 bool internal_riscv64_array_length(InternalProgram *program, const Expression *value, int reg);
@@ -181,6 +190,14 @@ void internal_riscv64_release(InternalProgram *program, int offset);
 bool internal_riscv64_drops(InternalProgram *program, const OwnerDrop *drop);
 bool internal_riscv64_return_value(InternalProgram *program, const Statement *statement);
 void internal_riscv64_runtime(InternalProgram *program);
+void internal_riscv64_float_op(InternalProgram *program, Riscv64FloatOp op, int reg, int left, int right);
+void internal_riscv64_float_literal(InternalProgram *program, int reg, double value, bool single);
+bool internal_riscv64_float(InternalProgram *program, const Expression *value, bool single);
+bool internal_riscv64_float_binary(InternalProgram *program, const Expression *value);
+bool internal_riscv64_float_arithmetic(InternalProgram *program, Operator op);
+bool internal_riscv64_float_integer(InternalProgram *program, const Expression *value, ValueType type);
+bool internal_riscv64_float_assign(InternalProgram *program, const Symbol *symbol, const Expression *target,
+                                   const Expression *value, Operator op);
 int internal_riscv64_slot(const Function *function, const Symbol *symbol);
 bool internal_riscv64_fixed_array(const Symbol *symbol);
 bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *symbol, const Expression *value);

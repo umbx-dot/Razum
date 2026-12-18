@@ -23,7 +23,8 @@ int internal_riscv64_slot(const Function *function, const Symbol *symbol) {
             size = (local->shape->count * width + 7) & -8;
         }
         if (local == symbol) {
-            return fixed_array || view || (!local->is_reference && internal_riscv64_scalar(local->type)) ? offset : -1;
+            bool scalar = internal_riscv64_scalar(local->type) || is_floating(local->type);
+            return fixed_array || view || (!local->is_reference && scalar) ? offset : -1;
         }
         if (size > ENCODER_RISCV64_FRAME_MAX - offset) {
             return -1;

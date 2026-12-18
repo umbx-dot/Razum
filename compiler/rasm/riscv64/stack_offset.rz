@@ -9,7 +9,6 @@ int riscv64_stack_offset(Riscv64Instruction words[], int at, int operation, int 
     bool address = false
     switch (operation) {
     case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
-        register = RISCV_SP
         if (operation == EncoderOperation.SUB_RSP) {
             offset = -offset
         }
@@ -25,6 +24,10 @@ int riscv64_stack_offset(Riscv64Instruction words[], int at, int operation, int 
         store = true
     default: return -1
     }
+    if (!address && riscv64_ir_float(register)) {
+        bits |= 4
+    }
+    register = operation == EncoderOperation.SUB_RSP || operation == EncoderOperation.ADD_RSP ? RISCV_SP : riscv64_ir_register(register)
     int prefix = 0
     int base = RISCV_SP
     if (offset < -2048 || offset > 2047) {

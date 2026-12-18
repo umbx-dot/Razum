@@ -7,8 +7,9 @@ bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *s
         return false;
     }
     ValueType type = symbol->shape->element->kind;
-    bool wide = internal_riscv64_wide(type);
-    int width = wide ? 8 : 4;
+    int width = internal_riscv64_array_width(symbol->shape);
+    bool wide = width == 8;
+    int reg = is_floating(type) ? ENCODER_RISCV64_FLOAT0 : ENCODER_RAX;
     int count = value == NULL ? 0 : value->list.count;
     int zero_count = symbol->shape->count - count;
     if (zero_count < 0) {
@@ -19,7 +20,7 @@ bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *s
         if (!internal_riscv64_value(program, LIST_AT(value->list, Expression, index), type)) {
             return false;
         }
-        internal_instruction(program, store, ENCODER_RAX, (uint32_t)(offset + index * width));
+        internal_instruction(program, store, reg, (uint32_t)(offset + index * width));
     }
     int tail = offset + count * width;
     if (zero_count <= 4) {

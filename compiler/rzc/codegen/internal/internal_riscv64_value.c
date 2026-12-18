@@ -2,6 +2,12 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type) {
+    if (is_floating(type)) {
+        return internal_riscv64_float(program, value, type == TYPE_FLOAT);
+    }
+    if (is_floating(value->type)) {
+        return internal_riscv64_float_integer(program, value, type);
+    }
     if (!internal_riscv64_scalar(type) || !internal_riscv64_expression(program, value)) {
         return false;
     }

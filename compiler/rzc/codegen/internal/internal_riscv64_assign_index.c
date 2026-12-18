@@ -2,6 +2,9 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_assign_index(InternalProgram *program, const Expression *target, const Expression *value, Operator op) {
+    if (is_floating(target->type)) {
+        return internal_riscv64_float_assign(program, NULL, target, value, op);
+    }
     if (!internal_riscv64_value(program, value, target->type)) {
         return false;
     }

@@ -86,6 +86,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `internal_riscv64_array.c` lowers an array to its pointer and element count in `a0` and `a1`. Calls use consecutive integer argument slots and spill to aligned stack slots after `a7`. `internal_riscv64_slice.c` checks the start before subtracting it from the length, then compares the requested count with the remainder. `internal_riscv64_bind_array.c` preserves the new pair while releasing a replaced owner. `internal_riscv64_drops.c` follows the checker's cleanup lists through returns, blocks, and loop exits. The leaf allocator in `internal_riscv64_runtime.c` stores the mapping size in a header for `munmap`, so shortening a view preserves the original allocation size.
 
+`internal_riscv64_float.c` lowers floating-point expressions. Operations use binary64. A `float` load, stored value, argument or result uses binary32. `riscv64/float_operation.rz` packs the arithmetic, comparison, and conversion instructions. `internal_riscv64_parameter_slots.c` assigns floating-point arguments to `fa0` through `fa7`, then falls back to the remaining integer argument registers or stack slots. [RISC-V floating-point calling convention](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/#_hardware_floating_point_calling_convention)
+
 ## Linux kernel ABI
 
 `target_cpu_from_name.c` supplies the CPU names used by `rzc --target` and `native-*` source selection. A port needs a CPU baseline and an ABI. Record byte order, pointer size, stack and alignment rules, floating-point calling convention, and the minimum tested kernel separately from tuning choices.

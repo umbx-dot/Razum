@@ -5,10 +5,18 @@ const int RISCV_A0 = 10
 const int RISCV_A7 = 17
 const int RISCV_COMPARE = 30
 const int RISCV_ADDRESS = 31
+const int RISCV_IR_FLOAT = 48
+
+bool riscv64_ir_float(int register) {
+    return register >= RISCV_IR_FLOAT && register < RISCV_IR_FLOAT + 8
+}
 
 int riscv64_ir_register(int register) {
     if (register >= 32 && register < 40) {
         return RISCV_A0 + register - 32
+    }
+    if (riscv64_ir_float(register)) {
+        return RISCV_A0 + register - RISCV_IR_FLOAT
     }
     switch (register) {
     case 0: return RISCV_A0
