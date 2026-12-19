@@ -1,0 +1,77 @@
+import bridge.instruction
+import bytes.write_le
+import elf.header
+import riscv64.executable
+import riscv64.instruction
+import riscv64.lower
+
+export int rzc_encode_linux_riscv64(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                                    Riscv64Instruction words[], byte widths[], byte globals[], int zero_length,
+                                    ulong pointer_fixups[]) {
+    if (zero_length < 0 || data.length < 0 || globals.length < 0 || globals.length > 2147483647 - 16) {
+        return -1
+    }
+    bool writable = globals.length > 0 || zero_length > 0
+    int code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0)
+    int lowered = riscv64_lower(instructions, labels, words, widths, (int)data.length, code_offset, (int)globals.length, zero_length)
+    if (lowered <= 0 || data.length > 2147483647 - code_offset - 15 ||
+        lowered > (2147483647 - code_offset - 15 - (int)data.length) / 4) {
+        return -1
+    }
+    int code_size = lowered * 4
+    int text_end = code_offset + code_size
+    int code_end = text_end + (int)data.length
+    int data_offset = writable ? (code_end + 15) & -16 : 0
+    int data_rva = writable ? (int)((((long)data_offset + ELF64_PAGE_ALIGNMENT - 1) & -ELF64_PAGE_ALIGNMENT) +
+                                    (data_offset & (ELF64_PAGE_ALIGNMENT - 1))) : 0
+    int zero_offset = (int)(((long)globals.length + 15) & -16)
+    if (writable && zero_length > 2147483647 - zero_offset) {
+        return -1
+    }
+    int writable_size = zero_length == 0 ? (int)globals.length : zero_offset + zero_length
+    if (writable && (data_offset > image.length || (int)globals.length > image.length - data_offset)) {
+        return -1
+    }
+    int length = elf64_header(image, ELF64_MACHINE_RISCV, code_offset, code_size + (int)data.length, 0,
+                              data_offset, data_rva, (int)globals.length, writable_size, 0, 0, 0)
+    if (length < 0) {
+        return -1
+    }
+    encoder_write_le(image, 48, ELF_RISCV_FLOAT_ABI_DOUBLE, 4)
+    for (int index = 0; index < lowered; index++) {
+        long word = riscv64_instruction_word(&words[index])
+        if (word < 0) {
+            return -1
+        }
+        encoder_write_le(image, code_offset + index * 4, (ulong)word, 4)
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[text_end + index] = data[index]
+    }
+    if (writable) {
+        for (int index = code_end; index < data_offset; index++) {
+            image[index] = 0
+        }
+        for (int index = 0; index < globals.length; index++) {
+            image[data_offset + index] = globals[index]
+        }
+        for fixup in pointer_fixups {
+            uint site = (uint)fixup
+            uint target = (uint)(fixup >> 32)
+            int rva = -1
+            if ((target & 0x80000000) != 0) {
+                uint label = target & 0x7fffffff
+                if (label < labels.length && labels[label] > 0) {
+                    rva = code_offset + (labels[label] - 1) * 4
+                }
+            } else if (target < (uint)data.length) {
+                rva = text_end + (int)target
+            }
+            if (globals.length < 8 || site > globals.length - 8 || rva < 0) {
+                return -1
+            }
+            encoder_write_le(image, data_offset + (int)site, (ulong)ELF64_BASE + (uint)rva, 8)
+        }
+    }
+    return length
+}

@@ -27,7 +27,7 @@ bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
     if (width == 0) {
         return false;
     }
-    bool named = base->kind == EXPRESSION_NAME;
+    bool named = base->kind == EXPRESSION_NAME && base->name.symbol->kind != SYMBOL_GLOBAL;
     int offset = named ? internal_local(program, base->name.symbol) : -1;
     if (named ? offset < 0 : base->shape->count < 0 || program->spills == 32) {
         return false;

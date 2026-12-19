@@ -14,6 +14,10 @@ bool internal_riscv64_array(InternalProgram *program, const Expression *value) {
     switch (value->kind) {
         case EXPRESSION_NAME: {
             const Symbol *symbol = value->name.symbol;
+            if (symbol->kind == SYMBOL_GLOBAL) {
+                return value->shape->count >= 0 && internal_riscv64_global(program, symbol) &&
+                       internal_riscv64_array_length(program, value, ENCODER_RISCV64_LENGTH);
+            }
             int offset = internal_local(program, symbol);
             if (offset < 0 || !internal_riscv64_array_length(program, value, ENCODER_RISCV64_LENGTH)) {
                 return false;

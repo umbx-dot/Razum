@@ -13,6 +13,13 @@ bool internal_riscv64_array_length(InternalProgram *program, const Expression *v
         return true;
     }
     const Symbol *symbol = value->name.symbol;
+    if (symbol->kind == SYMBOL_GLOBAL) {
+        if (value->shape->count < 0) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_MOV_IMM, reg, (uint32_t)value->shape->count);
+        return true;
+    }
     int offset = internal_local(program, symbol);
     if (offset < 0) {
         return false;

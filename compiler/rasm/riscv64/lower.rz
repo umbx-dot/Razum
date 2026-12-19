@@ -1,11 +1,13 @@
 import bridge.instruction
+import elf.header
 import riscv64.instruction
 import riscv64.ir_size
 import riscv64.lower_word
 import riscv64.relax
 
-export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Riscv64Instruction words[], byte widths[], int data_size) {
-    if (words.length > 536870911 || widths.length < instructions.length || data_size < 0) {
+int riscv64_lower(EncoderInstruction instructions[], int labels[], Riscv64Instruction words[], byte widths[], int data_size,
+                  int code_offset, int globals_size, int zero_length) {
+    if (words.length > 536870911 || widths.length < instructions.length || data_size < 0 || globals_size < 0 || zero_length < 0) {
         return -1
     }
     int count = 0
@@ -29,16 +31,26 @@ export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Ri
     if (count < 0) {
         return -1
     }
+    long code_end = (long)code_offset + (long)count * 4 + data_size
+    long data_offset = (code_end + 15) & -16
+    long data_rva = (((data_offset + ELF64_PAGE_ALIGNMENT - 1) & -ELF64_PAGE_ALIGNMENT) +
+                     (data_offset & (ELF64_PAGE_ALIGNMENT - 1)))
+    long zero_rva = data_rva + (((long)globals_size + 15) & -16)
     int at = 0
     EncoderInstruction *previous = null
     for (long index = 0; index < instructions.length; index++) {
         EncoderInstruction *instruction = &instructions[index]
         int size = (int)widths[index]
-        if (size != 0 && !riscv64_lower_word(words, at, instruction, previous, labels, count, data_size, size == 1)) {
+        if (size != 0 && !riscv64_lower_word(words, at, instruction, previous, labels, count, data_size,
+                                             code_offset, data_rva, zero_rva, globals_size, zero_length, size == 1)) {
             return -1
         }
         at += size
         previous = instruction
     }
     return count
+}
+
+export int rzc_lower_riscv64(EncoderInstruction instructions[], int labels[], Riscv64Instruction words[], byte widths[], int data_size) {
+    return riscv64_lower(instructions, labels, words, widths, data_size, ELF64_CODE_OFFSET, 0, 0)
 }

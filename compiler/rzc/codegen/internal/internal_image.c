@@ -70,10 +70,12 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
         size_t word_capacity = 4 * count + 4 * wide_literals;
         Riscv64Instruction *words = arena_alloc(word_capacity * sizeof *words);
         uint8_t *widths = arena_alloc(count);
-        int lowered = rzc_lower_riscv64(instructions, (int64_t)count, positions, labels, words, (int64_t)word_capacity,
-                                         widths, (int64_t)count, (int32_t)program->data.length);
-        size = lowered < 0 ? -1 : encode_linux_riscv64(words, lowered, data, (int64_t)program->data.length,
-                                                      (uint8_t *)image.data, (int64_t)capacity, 0);
+        size = rzc_encode_linux_riscv64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                        data, (int64_t)program->data.length, positions, labels,
+                                        words, (int64_t)word_capacity, widths, (int64_t)count,
+                                        (uint8_t *)program->writable.data, (int64_t)program->writable.length,
+                                        (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
+                                        (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)));
     } else
 #endif
     size = foreign ? rzc_encode_imported_windows((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,

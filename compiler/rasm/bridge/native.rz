@@ -9,5 +9,6 @@ import bridge.encode_shared;
 import bridge.encode_dll;
 import bridge.encode_imported_windows;
 import bridge.encode_imported_dll;
+import bridge.encode_linux_riscv64;
 import riscv64.executable;
 import riscv64.lower;

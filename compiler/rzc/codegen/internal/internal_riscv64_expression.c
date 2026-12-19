@@ -49,7 +49,15 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             return true;
         }
         case EXPRESSION_NAME: {
-            int offset = internal_local(program, value->name.symbol);
+            const Symbol *symbol = value->name.symbol;
+            if (symbol->kind == SYMBOL_GLOBAL) {
+                if (!internal_riscv64_global(program, symbol)) {
+                    return false;
+                }
+                internal_riscv64_memory(program, true, ENCODER_RAX, ENCODER_RAX, value->type);
+                return true;
+            }
+            int offset = internal_local(program, symbol);
             if (offset < 0) {
                 return false;
             }

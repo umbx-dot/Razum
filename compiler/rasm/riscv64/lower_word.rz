@@ -9,7 +9,7 @@ import riscv64.ir_register
 import riscv64.stack_offset
 
 bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *ir, EncoderInstruction *previous, int labels[], int end,
-                        int data_size, bool direct) {
+                        int data_size, int code_offset, long data_rva, long zero_rva, int globals_size, int zero_length, bool direct) {
     int first = ir.first
     int second = (int)ir.second
     int rd = riscv64_ir_register(first)
@@ -99,6 +99,12 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at], 0x13, RISCV_COMPARE, 0, 0, second)
     case EncoderOperation.DATA_ADDRESS:
         return second >= 0 && second < data_size && riscv64_ir_jump(words, at, ((long)end - at) * 4 + second, rd, true)
+    case EncoderOperation.RISCV64_GLOBAL_ADDRESS:
+        bool zero = ir.extra != 0
+        int limit = zero ? zero_length : globals_size
+        long target = (zero ? zero_rva : data_rva) + second
+        long pc = (long)code_offset + (long)at * 4
+        return second >= 0 && second < limit && riscv64_ir_jump(words, at, target - pc, rd, true)
     case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.JUMP_IF:
         if (first < 0 || first >= labels.length || labels[first] <= 0) {
             return false

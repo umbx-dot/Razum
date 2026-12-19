@@ -1,6 +1,6 @@
 #include "codegen/internal/internal.h"
 
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
 #include <string.h>
 
 #include "codegen/codegen.h"
@@ -30,7 +30,9 @@ bool internal_arm64_global_value(InternalProgram *program, char *data, uint32_t 
         return true;
     }
     bool real = is_floating(shape->kind);
-    if (internal_arm64_scalar(shape->kind) && (value->kind == EXPRESSION_INT || (real && value->kind == EXPRESSION_DOUBLE))) {
+    bool scalar = is_integer(shape->kind) || real || shape->kind == TYPE_BOOL || shape->kind == TYPE_POINTER ||
+                  shape->kind == TYPE_FUNCTION || shape->kind == TYPE_STRING;
+    if (scalar && (value->kind == EXPRESSION_INT || (real && value->kind == EXPRESSION_DOUBLE))) {
         uint64_t bits;
         if (real) {
             double number = value->kind == EXPRESSION_DOUBLE ? value->double_literal : (double)value->int_literal.value;

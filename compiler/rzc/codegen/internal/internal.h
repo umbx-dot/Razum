@@ -31,7 +31,8 @@ typedef enum {
     ENCODER_ARM64_FILL_PIXELS, ENCODER_ARM64_COPY_PIXELS, ENCODER_ARM64_ASM_WORD, ENCODER_ARM64_LITERAL_ADDRESS, ENCODER_ARM64_EXTERNAL_BRANCH,
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
     ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
-    ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW
+    ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
+    ENCODER_RISCV64_GLOBAL_ADDRESS
 } EncoderOperation;
 
 enum {
@@ -201,6 +202,7 @@ void internal_riscv64_decimal(InternalProgram *program);
 bool internal_riscv64_print(InternalProgram *program, const Function *target, const Expression *value);
 void internal_riscv64_text_length(InternalProgram *program);
 bool internal_riscv64_place(InternalProgram *program, const Expression *value);
+bool internal_riscv64_global(InternalProgram *program, const Symbol *symbol);
 int internal_riscv64_storage(const Shape *shape);
 void internal_riscv64_clear_stack(InternalProgram *program, int offset, int size);
 void internal_riscv64_copy(InternalProgram *program, int size, bool aligned);

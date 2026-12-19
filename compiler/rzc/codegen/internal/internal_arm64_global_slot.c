@@ -1,6 +1,6 @@
 #include "codegen/internal/internal.h"
 
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
 #include <limits.h>
 
 #include "common/arena.h"
@@ -13,7 +13,15 @@ const InternalGlobal *internal_arm64_global_slot(InternalProgram *program, const
         }
     }
     const GlobalVariable *source = symbol->global;
-    int bytes = internal_arm64_storage(source->shape, false);
+    int bytes = -1;
+#ifdef RAZUM_RISCV64_ENCODER
+    if (program->cpu == TARGET_CPU_RISCV64) {
+        bytes = internal_riscv64_storage(source->shape);
+    } else
+#endif
+#ifdef RAZUM_ARM64_ENCODER
+    bytes = internal_arm64_storage(source->shape, false);
+#endif
     bool zero_fill = source->initial == NULL && source->type != TYPE_STRING;
     size_t length = zero_fill ? program->arm64_zero_fill : program->writable.length;
     if (bytes < 0 || bytes > INT_MAX - 16 || length > (size_t)(INT_MAX - bytes - 16)) {
