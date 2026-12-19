@@ -203,6 +203,7 @@ void internal_riscv64_text_length(InternalProgram *program);
 bool internal_riscv64_place(InternalProgram *program, const Expression *value);
 int internal_riscv64_storage(const Shape *shape);
 void internal_riscv64_clear_stack(InternalProgram *program, int offset, int size);
+void internal_riscv64_copy(InternalProgram *program, int size, bool aligned);
 bool internal_riscv64_initialize_stack(InternalProgram *program, const Shape *shape, int offset, const Expression *value);
 void internal_riscv64_memory(InternalProgram *program, bool load, int reg, int address, ValueType type);
 void internal_riscv64_stack_value(InternalProgram *program, bool load, int reg, int offset, ValueType type);
@@ -304,6 +305,7 @@ InternalFlow internal_finish_statement(InternalProgram *program, const Statement
 InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
+InternalFlow internal_riscv64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);

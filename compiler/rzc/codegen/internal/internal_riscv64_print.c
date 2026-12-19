@@ -69,6 +69,7 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
             return false;
         }
         internal_call(program, internal_function_label(program, writer));
+        program->writes = true;
         return true;
     } else {
         return false;

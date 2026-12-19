@@ -5,6 +5,23 @@ bool internal_riscv64_assign_place(InternalProgram *program, const Expression *t
     if (is_floating(target->type)) {
         return internal_riscv64_float_assign(program, NULL, target, value, op);
     }
+    if (is_aggregate(target->type)) {
+        int size = internal_riscv64_storage(target->shape);
+        if (size < 0 || op != OP_ASSIGN || managed_array(target->shape) || program->spills == 32 ||
+            !internal_riscv64_place(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        program->spills++;
+        bool addressed = internal_riscv64_place(program, target);
+        program->spills--;
+        if (!addressed) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
+        internal_riscv64_copy(program, size, shape_alignment(target->shape) >= 8);
+        return true;
+    }
     if (!internal_riscv64_value(program, value, target->type)) {
         return false;
     }

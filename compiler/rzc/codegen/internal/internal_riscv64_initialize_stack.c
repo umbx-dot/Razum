@@ -18,8 +18,28 @@ bool internal_riscv64_initialize_stack(InternalProgram *program, const Shape *sh
         internal_riscv64_stack_value(program, false, reg, offset, shape->kind);
         return true;
     }
+    if (value->kind == EXPRESSION_STRING && shape->kind == TYPE_ARRAY && shape->element->kind == TYPE_CHAR) {
+        int length = (int)value->string.length + 1;
+        int literal = internal_string_data(program, value->string.bytes, value->string.length);
+        if (literal < 0 || length > size) {
+            return false;
+        }
+        if (size > length) {
+            internal_riscv64_clear_stack(program, offset + length, size - length);
+        }
+        internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RCX, (uint32_t)literal);
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+        internal_riscv64_copy(program, length, false);
+        return true;
+    }
     if (value->kind != EXPRESSION_LIST) {
-        return false;
+        if (!internal_riscv64_place(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+        internal_riscv64_copy(program, size, (offset & 7) == 0 && shape_alignment(shape) >= 8);
+        return true;
     }
     int count = value->list.count;
     if (shape->kind == TYPE_ARRAY) {

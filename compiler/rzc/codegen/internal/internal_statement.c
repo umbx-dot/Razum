@@ -51,7 +51,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
             if (program->cpu == TARGET_CPU_RISCV64 &&
-                (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
+                (is_aggregate(target->type) || target->kind == EXPRESSION_INDEX ||
+                 target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
                 return internal_riscv64_assign_place(program, target, statement->assignment.value, statement->assignment.operator) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
@@ -86,10 +87,19 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         case STATEMENT_DO:
             return program->cpu != TARGET_CPU_X64 ? internal_finish_statement(program, statement, internal_loop(program, statement)) :
                    INTERNAL_UNSUPPORTED;
-#ifdef RAZUM_ARM64_ENCODER
         case STATEMENT_SWITCH:
-            return program->cpu == TARGET_CPU_ARM64 ? internal_finish_statement(program, statement, internal_arm64_switch(program, statement)) :
-                   INTERNAL_UNSUPPORTED;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64) {
+                return internal_finish_statement(program, statement, internal_arm64_switch(program, statement));
+            }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64) {
+                return internal_finish_statement(program, statement, internal_riscv64_switch(program, statement));
+            }
+#endif
+            return INTERNAL_UNSUPPORTED;
+#ifdef RAZUM_ARM64_ENCODER
         case STATEMENT_ASM:
             return program->cpu == TARGET_CPU_ARM64 ?
                    internal_arm64_asm(program, statement->asm_text, program->function->source_path, statement->line) :
