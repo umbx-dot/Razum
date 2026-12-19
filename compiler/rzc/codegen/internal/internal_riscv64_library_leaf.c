@@ -43,8 +43,38 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
     if (internal_linux_syscall_leaf(program, entry) || stdio_input(program, entry)) {
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/http/memory/http_find.rz") == 0) {
         internal_riscv64_find_byte(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/http/memory/http_copy.rz") == 0) {
+        internal_riscv64_copy_bytes(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/json/strings/json_ascii_end.rz") == 0) {
+        internal_riscv64_json_ascii_end(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/stdio/errors/write_error.rz") == 0) {
+        internal_riscv64_write_error(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/stdio/input/linux/read_input_byte.rz") == 0) {
+        internal_riscv64_read_input_byte(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/aes_cpu_features.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/aes_encrypt_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_multiply_hardware.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_TRAP, 0, 0);
         return true;
     }
     if (strcmp(function->source_path, "<rzc>/libraries/text/length.rz") == 0) {

@@ -1,7 +1,9 @@
 import linux;
 
 bool rename(string from, string to) {
-    long result = system_call(SYS_RENAMEAT, AT_FDCWD, (long)from, AT_FDCWD, (long)to);
+    long result = SYS_RENAMEAT >= 0 ?
+                  system_call(SYS_RENAMEAT, AT_FDCWD, (long)from, AT_FDCWD, (long)to) :
+                  system_call6(SYS_RENAMEAT2, AT_FDCWD, (long)from, AT_FDCWD, (long)to, 0, 0);
     if (result == EXDEV) {
         if (!copy_regular_file(from, to, true)) {
             return false;

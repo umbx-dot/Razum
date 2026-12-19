@@ -226,6 +226,10 @@ bool internal_linux_syscall_leaf(InternalProgram *program, const InternalFunctio
 bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_riscv64_math_unary(InternalProgram *program, const InternalFunction *entry);
 void internal_riscv64_find_byte(InternalProgram *program, int label);
+void internal_riscv64_copy_bytes(InternalProgram *program, int label);
+void internal_riscv64_json_ascii_end(InternalProgram *program, int label);
+void internal_riscv64_write_error(InternalProgram *program, int label);
+void internal_riscv64_read_input_byte(InternalProgram *program, int label);
 void internal_riscv64_float_op(InternalProgram *program, Riscv64FloatOp op, int reg, int left, int right);
 void internal_riscv64_float_literal(InternalProgram *program, int reg, double value, bool single);
 bool internal_riscv64_float(InternalProgram *program, const Expression *value, bool single);
@@ -321,6 +325,7 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_riscv64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
+InternalFlow internal_riscv64_asm(InternalProgram *program, const char *assembly);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units, const char **listing);

@@ -112,11 +112,19 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #endif
             return INTERNAL_UNSUPPORTED;
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
         case STATEMENT_ASM:
-            return program->cpu == TARGET_CPU_ARM64 ?
-                   internal_arm64_asm(program, statement->asm_text, program->function->source_path, statement->line) :
-                   INTERNAL_UNSUPPORTED;
+#ifdef RAZUM_ARM64_ENCODER
+            if (program->cpu == TARGET_CPU_ARM64) {
+                return internal_arm64_asm(program, statement->asm_text, program->function->source_path, statement->line);
+            }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (program->cpu == TARGET_CPU_RISCV64) {
+                return internal_riscv64_asm(program, statement->asm_text);
+            }
+#endif
+            return INTERNAL_UNSUPPORTED;
 #endif
         case STATEMENT_BREAK:
         case STATEMENT_CONTINUE: {
