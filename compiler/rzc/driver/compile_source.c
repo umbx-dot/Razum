@@ -86,6 +86,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_RISCV64) {
 #ifdef RAZUM_RISCV64_ENCODER
+        loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, false, false);
         const Program *runtime = load_linux_runtime(loaded.program);
         TextBuffer riscv64 = emit_internal_program(loaded.program, cpu, runtime, NULL, NULL);
         if (riscv64.data == NULL) {

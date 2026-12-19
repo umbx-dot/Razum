@@ -3,6 +3,7 @@ import riscv64.int_binary
 import riscv64.immediate
 import riscv64.instruction
 import riscv64.stack_offset
+import riscv64.thread_primitive
 
 int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[]) {
     switch (instruction.operation) {
@@ -23,6 +24,8 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         return 2
     case EncoderOperation.JUMP_IF:
         return 3
+    case EncoderOperation.RISCV64_THREAD_PRIMITIVE:
+        return riscv64_thread_primitive_size(instruction.first)
     case EncoderOperation.RISCV64_INT_BINARY:
         switch (instruction.first) {
         case Riscv64IntBinary.DIVIDE, Riscv64IntBinary.REMAINDER: return 3

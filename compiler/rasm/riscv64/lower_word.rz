@@ -7,6 +7,7 @@ import riscv64.ir_branch
 import riscv64.ir_jump
 import riscv64.ir_register
 import riscv64.stack_offset
+import riscv64.thread_primitive
 
 bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *ir, EncoderInstruction *previous, int labels[], int end,
                         int data_size, int code_offset, long data_rva, long zero_rva, int globals_size, int zero_length, bool direct) {
@@ -82,6 +83,8 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
             default: return false
         }
         riscv64_set_instruction(&words[at], store | (riscv64_ir_float(first) ? (uint)4 : (uint)0), 0, rs, rd, 0)
+    case EncoderOperation.RISCV64_THREAD_PRIMITIVE:
+        return riscv64_thread_primitive(words, at, first)
     case EncoderOperation.RISCV64_FP:
         return riscv64_float_operation(&words[at], first, second)
     case EncoderOperation.RISCV64_ADD_IMM:

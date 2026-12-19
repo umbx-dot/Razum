@@ -1,0 +1,147 @@
+import riscv64.instruction
+import riscv64.ir_register
+
+enum Riscv64ThreadPrimitive {
+    ATOMIC_LOAD,
+    ATOMIC_STORE,
+    ATOMIC_ADD,
+    ATOMIC_EXCHANGE,
+    ATOMIC_COMPARE_EXCHANGE,
+    FUTEX_LOAD,
+    FUTEX_EXCHANGE,
+    FUTEX_COMPARE_EXCHANGE,
+    FUTEX_BEGIN_WAIT,
+    FUTEX_END_WAIT,
+    FUTEX_ADVANCE_IF_WAITING,
+    THREAD_CLONE
+}
+
+int riscv64_thread_primitive_size(int op) {
+    switch (op) {
+    case Riscv64ThreadPrimitive.ATOMIC_LOAD, Riscv64ThreadPrimitive.FUTEX_LOAD, Riscv64ThreadPrimitive.FUTEX_END_WAIT:
+        return 4
+    case Riscv64ThreadPrimitive.ATOMIC_STORE, Riscv64ThreadPrimitive.ATOMIC_EXCHANGE, Riscv64ThreadPrimitive.FUTEX_EXCHANGE:
+        return 2
+    case Riscv64ThreadPrimitive.ATOMIC_ADD:
+        return 3
+    case Riscv64ThreadPrimitive.ATOMIC_COMPARE_EXCHANGE:
+        return 9
+    case Riscv64ThreadPrimitive.FUTEX_COMPARE_EXCHANGE:
+        return 10
+    case Riscv64ThreadPrimitive.FUTEX_BEGIN_WAIT:
+        return 5
+    case Riscv64ThreadPrimitive.FUTEX_ADVANCE_IF_WAITING:
+        return 15
+    case Riscv64ThreadPrimitive.THREAD_CLONE:
+        return 21
+    }
+    return -1
+}
+
+bool riscv64_thread_primitive(Riscv64Instruction words[], int at, int op) {
+    int t0 = 5
+    int t1 = 6
+    int t2 = 7
+    int a1 = 11
+    int a2 = 12
+    int a3 = 13
+    int a4 = 14
+    switch (op) {
+    case Riscv64ThreadPrimitive.ATOMIC_LOAD:
+        riscv64_set_instruction(&words[at], 0x0f, 0, 0, 0, 0x033)
+        riscv64_set_instruction(&words[at + 1], 0x3003, RISCV_A0, RISCV_A0, 0, 0)
+        riscv64_set_instruction(&words[at + 2], 0x0f, 0, 0, 0, 0x023)
+        riscv64_set_instruction(&words[at + 3], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.ATOMIC_STORE:
+        riscv64_set_instruction(&words[at], 0x0e00302f, 0, RISCV_A0, a1, 0)
+        riscv64_set_instruction(&words[at + 1], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.ATOMIC_ADD:
+        riscv64_set_instruction(&words[at], 0x0600302f, t0, RISCV_A0, a1, 0)
+        riscv64_set_instruction(&words[at + 1], 0x33, RISCV_A0, t0, a1, 0)
+        riscv64_set_instruction(&words[at + 2], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.ATOMIC_EXCHANGE:
+        riscv64_set_instruction(&words[at], 0x0e00302f, RISCV_A0, RISCV_A0, a1, 0)
+        riscv64_set_instruction(&words[at + 1], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.ATOMIC_COMPARE_EXCHANGE:
+        riscv64_set_instruction(&words[at], 0x1600302f, t0, RISCV_A0, 0, 0)
+        riscv64_set_instruction(&words[at + 1], 0x1063, 0, t0, a1, 20)
+        riscv64_set_instruction(&words[at + 2], 0x1e00302f, t1, RISCV_A0, a2, 0)
+        riscv64_set_instruction(&words[at + 3], 0x1063, 0, t1, 0, -12)
+        riscv64_set_instruction(&words[at + 4], 0x13, RISCV_A0, 0, 0, 1)
+        riscv64_set_instruction(&words[at + 5], 0x67, 0, RISCV_RA, 0, 0)
+        riscv64_set_instruction(&words[at + 6], 0x0f, 0, 0, 0, 0x033)
+        riscv64_set_instruction(&words[at + 7], 0x13, RISCV_A0, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 8], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_LOAD:
+        riscv64_set_instruction(&words[at], 0x0f, 0, 0, 0, 0x033)
+        riscv64_set_instruction(&words[at + 1], 0x2003, RISCV_A0, RISCV_A0, 0, 0)
+        riscv64_set_instruction(&words[at + 2], 0x0f, 0, 0, 0, 0x023)
+        riscv64_set_instruction(&words[at + 3], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_EXCHANGE:
+        riscv64_set_instruction(&words[at], 0x0e00202f, RISCV_A0, RISCV_A0, a1, 0)
+        riscv64_set_instruction(&words[at + 1], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_COMPARE_EXCHANGE:
+        riscv64_set_instruction(&words[at], 0x1b, a1, a1, 0, 0)
+        riscv64_set_instruction(&words[at + 1], 0x1600202f, t0, RISCV_A0, 0, 0)
+        riscv64_set_instruction(&words[at + 2], 0x1063, 0, t0, a1, 20)
+        riscv64_set_instruction(&words[at + 3], 0x1e00202f, t1, RISCV_A0, a2, 0)
+        riscv64_set_instruction(&words[at + 4], 0x1063, 0, t1, 0, -12)
+        riscv64_set_instruction(&words[at + 5], 0x13, RISCV_A0, t0, 0, 0)
+        riscv64_set_instruction(&words[at + 6], 0x67, 0, RISCV_RA, 0, 0)
+        riscv64_set_instruction(&words[at + 7], 0x0f, 0, 0, 0, 0x033)
+        riscv64_set_instruction(&words[at + 8], 0x13, RISCV_A0, t0, 0, 0)
+        riscv64_set_instruction(&words[at + 9], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_BEGIN_WAIT:
+        riscv64_set_instruction(&words[at], 0x13, t0, 0, 0, 1)
+        riscv64_set_instruction(&words[at + 1], 0x1013, t0, t0, 0, 32)
+        riscv64_set_instruction(&words[at + 2], 0x0600302f, t1, RISCV_A0, t0, 0)
+        riscv64_set_instruction(&words[at + 3], 0x1b, RISCV_A0, t1, 0, 0)
+        riscv64_set_instruction(&words[at + 4], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_END_WAIT:
+        riscv64_set_instruction(&words[at], 0x13, t0, 0, 0, -1)
+        riscv64_set_instruction(&words[at + 1], 0x13, t1, RISCV_A0, 0, 4)
+        riscv64_set_instruction(&words[at + 2], 0x0600202f, 0, t1, t0, 0)
+        riscv64_set_instruction(&words[at + 3], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.FUTEX_ADVANCE_IF_WAITING:
+        riscv64_set_instruction(&words[at], 0x1600302f, t0, RISCV_A0, 0, 0)
+        riscv64_set_instruction(&words[at + 1], 0x5013, t1, t0, 0, 32)
+        riscv64_set_instruction(&words[at + 2], 0x63, 0, t1, 0, 40)
+        riscv64_set_instruction(&words[at + 3], 0x1b, t2, t0, 0, 1)
+        riscv64_set_instruction(&words[at + 4], 0x1013, t2, t2, 0, 32)
+        riscv64_set_instruction(&words[at + 5], 0x5013, t2, t2, 0, 32)
+        riscv64_set_instruction(&words[at + 6], 0x1013, t1, t1, 0, 32)
+        riscv64_set_instruction(&words[at + 7], 0x6033, t2, t2, t1, 0)
+        riscv64_set_instruction(&words[at + 8], 0x1e00302f, t1, RISCV_A0, t2, 0)
+        riscv64_set_instruction(&words[at + 9], 0x1063, 0, t1, 0, -36)
+        riscv64_set_instruction(&words[at + 10], 0x13, RISCV_A0, 0, 0, 1)
+        riscv64_set_instruction(&words[at + 11], 0x67, 0, RISCV_RA, 0, 0)
+        riscv64_set_instruction(&words[at + 12], 0x0f, 0, 0, 0, 0x033)
+        riscv64_set_instruction(&words[at + 13], 0x13, RISCV_A0, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 14], 0x67, 0, RISCV_RA, 0, 0)
+    case Riscv64ThreadPrimitive.THREAD_CLONE:
+        riscv64_set_instruction(&words[at], 0x13, t0, RISCV_A0, 0, -16)
+        riscv64_set_instruction(&words[at + 1], 0x3023, 0, t0, a2, 0)
+        riscv64_set_instruction(&words[at + 2], 0x3023, 0, t0, a1, 8)
+        riscv64_set_instruction(&words[at + 3], 0x13, a4, a1, 0, 0)
+        riscv64_set_instruction(&words[at + 4], 0x13, a2, a1, 0, 0)
+        riscv64_set_instruction(&words[at + 5], 0x13, a1, t0, 0, 0)
+        riscv64_set_instruction(&words[at + 6], 0x13, a3, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 7], 0x37, RISCV_A0, 0, 0, 0x351)
+        riscv64_set_instruction(&words[at + 8], 0x13, RISCV_A0, RISCV_A0, 0, -256)
+        riscv64_set_instruction(&words[at + 9], 0x13, RISCV_A7, 0, 0, 220)
+        riscv64_set_instruction(&words[at + 10], 0x73, 0, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 11], 0x63, 0, RISCV_A0, 0, 8)
+        riscv64_set_instruction(&words[at + 12], 0x67, 0, RISCV_RA, 0, 0)
+        riscv64_set_instruction(&words[at + 13], 0x3003, t0, RISCV_SP, 0, 0)
+        riscv64_set_instruction(&words[at + 14], 0x3003, RISCV_A0, RISCV_SP, 0, 8)
+        riscv64_set_instruction(&words[at + 15], 0x13, RISCV_SP, RISCV_SP, 0, 16)
+        riscv64_set_instruction(&words[at + 16], 0x67, RISCV_RA, t0, 0, 0)
+        riscv64_set_instruction(&words[at + 17], 0x13, RISCV_A0, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 18], 0x13, RISCV_A7, 0, 0, 93)
+        riscv64_set_instruction(&words[at + 19], 0x73, 0, 0, 0, 0)
+        riscv64_set_instruction(&words[at + 20], 0x73, 0, 0, 0, 1)
+    default:
+        return false
+    }
+    return true
+}

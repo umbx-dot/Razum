@@ -50,7 +50,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)console;
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
-        if (riscv64 && internal_riscv64_library_leaf(program, pending)) {
+        if (riscv64 && (internal_riscv64_library_leaf(program, pending) || internal_riscv64_thread_primitive(program, pending))) {
             continue;
         }
         if (riscv64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1 &&

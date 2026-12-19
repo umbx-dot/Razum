@@ -29,6 +29,14 @@ bool internal_print(InternalProgram *program, const Expression *call) {
             return printed;
         }
 #endif
+#ifdef RAZUM_RISCV64_ENCODER
+        if (program->cpu == TARGET_CPU_RISCV64) {
+            internal_riscv64_output_lock(program, true, false);
+            bool printed = internal_print_literal(program, argument->string.bytes, length);
+            internal_riscv64_output_lock(program, false, false);
+            return printed;
+        }
+#endif
         return internal_print_literal(program, argument->string.bytes, length);
     }
 #ifdef RAZUM_RISCV64_ENCODER

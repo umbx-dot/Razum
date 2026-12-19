@@ -32,7 +32,7 @@ typedef enum {
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
     ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
-    ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS
+    ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE
 } EncoderOperation;
 
 enum {
@@ -225,6 +225,8 @@ void internal_riscv64_scale(InternalProgram *program, int reg, int width);
 bool internal_linux_syscall_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_riscv64_math_unary(InternalProgram *program, const InternalFunction *entry);
+bool internal_riscv64_thread_primitive(InternalProgram *program, const InternalFunction *entry);
+void internal_riscv64_output_lock(InternalProgram *program, bool acquire, bool preserve);
 void internal_riscv64_find_byte(InternalProgram *program, int label);
 void internal_riscv64_copy_bytes(InternalProgram *program, int label);
 void internal_riscv64_json_ascii_end(InternalProgram *program, int label);

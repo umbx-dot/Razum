@@ -38,7 +38,10 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
     const char *name = target->source_path + sizeof root - 1;
     if (value == NULL) {
         if (strcmp(name, "linux/print_line.rz") == 0) {
-            return internal_print_literal(program, "", 0);
+            internal_riscv64_output_lock(program, true, false);
+            bool printed = internal_print_literal(program, "", 0);
+            internal_riscv64_output_lock(program, false, false);
+            return printed;
         }
         return strcmp(name, "flush_output.rz") == 0;
     }
@@ -68,7 +71,9 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
         if (writer == NULL || !internal_riscv64_value(program, value, TYPE_STRING)) {
             return false;
         }
+        internal_riscv64_output_lock(program, true, true);
         internal_call(program, internal_function_label(program, writer));
+        internal_riscv64_output_lock(program, false, false);
         program->writes = true;
         return true;
     } else {
@@ -91,10 +96,14 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDX, newline);
         internal_call(program, internal_function_label(program, writer));
     } else if (type == TYPE_BOOL) {
-        if (!write_boolean(program, newline)) {
+        internal_riscv64_output_lock(program, true, true);
+        bool printed = write_boolean(program, newline);
+        internal_riscv64_output_lock(program, false, false);
+        if (!printed) {
             return false;
         }
     } else if (type == TYPE_CHAR) {
+        internal_riscv64_output_lock(program, true, true);
         if (newline) {
             internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 10 << 8);
             internal_arithmetic(program, OP_BIT_OR, TYPE_INT);
@@ -104,6 +113,7 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDX, newline ? 2 : 1);
         internal_call(program, ENCODER_WRITE_LABEL);
         internal_instruction(program, ENCODER_ADD_RSP, 0, 16);
+        internal_riscv64_output_lock(program, false, false);
     } else if (type == TYPE_STRING || type == TYPE_ARRAY) {
         if (type == TYPE_STRING) {
             if (program->riscv64_text_length_label == 0) {
@@ -115,17 +125,27 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
             internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RDX, ENCODER_RISCV64_LENGTH);
             internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RSI, ENCODER_RAX);
         }
-        internal_call(program, ENCODER_WRITE_LABEL);
-        if (newline) {
-            return internal_print_literal(program, "", 0);
+        bool sync = type != TYPE_ARRAY ||
+                    strcmp(program->function->source_path, "<rzc>/libraries/stdio/internal/arm64/write_formatted_text.rz") != 0;
+        if (sync) {
+            internal_riscv64_output_lock(program, true, true);
         }
+        internal_call(program, ENCODER_WRITE_LABEL);
+        bool printed = !newline || internal_print_literal(program, "", 0);
+        if (sync) {
+            internal_riscv64_output_lock(program, false, false);
+        }
+        program->writes = true;
+        return printed;
     } else {
+        internal_riscv64_output_lock(program, true, true);
         if (program->decimal_label == 0) {
             program->decimal_label = internal_label(program);
         }
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RSI, type == TYPE_LONG);
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDX, newline);
         internal_call(program, program->decimal_label);
+        internal_riscv64_output_lock(program, false, false);
     }
     program->writes = true;
     return true;

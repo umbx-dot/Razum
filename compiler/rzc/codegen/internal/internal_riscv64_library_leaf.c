@@ -43,6 +43,16 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
     if (internal_linux_syscall_leaf(program, entry) || stdio_input(program, entry)) {
         return true;
     }
+    if (strcmp(function->source_path, "<rzc>/libraries/http/server/linux/http_signal_action.rz") == 0) {
+        const uint32_t restart = UINT32_C(0x10000000);
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction_extra(program, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RSI, ENCODER_RAX, 1);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, restart);
+        internal_instruction(program, ENCODER_RISCV64_ADD_IMM, ENCODER_RAX, 8);
+        internal_instruction_extra(program, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RCX, ENCODER_RAX, 1);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
     if (strcmp(function->source_path, "<rzc>/libraries/text/checked/text_find_byte.rz") == 0 ||
         strcmp(function->source_path, "<rzc>/libraries/http/memory/http_find.rz") == 0) {
         internal_riscv64_find_byte(program, entry->label);

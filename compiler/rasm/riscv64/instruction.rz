@@ -25,7 +25,7 @@ long riscv64_instruction_word(Riscv64Instruction *instruction) {
     int immediate = instruction.immediate
     uint imm = (uint)immediate
     switch ((int)(word & 127)) {
-    case 0x33, 0x3b, 0x53:
+    case 0x2f, 0x33, 0x3b, 0x53:
         if ((word & 0x01ff8f80) != 0 || immediate != 0) {
             return -1
         }
