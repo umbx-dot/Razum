@@ -89,7 +89,8 @@ typedef enum {
     RISCV64_FP_EQUAL, RISCV64_FP_LESS, RISCV64_FP_LESS_EQUAL, RISCV64_FP_MOVE, RISCV64_FP_NEGATE,
     RISCV64_FP_BITS_TO_SINGLE, RISCV64_FP_BITS_TO_DOUBLE,
     RISCV64_FP_WIDEN, RISCV64_FP_NARROW, RISCV64_FP_FROM_SIGNED, RISCV64_FP_FROM_ULONG, RISCV64_FP_FROM_UINT,
-    RISCV64_FP_TO_SIGNED, RISCV64_FP_TO_UNSIGNED, RISCV64_FP_DOUBLE_TO_BITS
+    RISCV64_FP_TO_SIGNED, RISCV64_FP_TO_UNSIGNED, RISCV64_FP_DOUBLE_TO_BITS,
+    RISCV64_FP_SQRT, RISCV64_FP_TO_FLOOR, RISCV64_FP_TO_CEIL, RISCV64_FP_COPY_SIGN
 } Riscv64FloatOp;
 
 typedef struct {
@@ -223,6 +224,7 @@ void internal_riscv64_narrow(InternalProgram *program, ValueType type);
 void internal_riscv64_scale(InternalProgram *program, int reg, int width);
 bool internal_linux_syscall_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunction *entry);
+bool internal_riscv64_math_unary(InternalProgram *program, const InternalFunction *entry);
 void internal_riscv64_find_byte(InternalProgram *program, int label);
 void internal_riscv64_float_op(InternalProgram *program, Riscv64FloatOp op, int reg, int left, int right);
 void internal_riscv64_float_literal(InternalProgram *program, int reg, double value, bool single);

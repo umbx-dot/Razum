@@ -133,6 +133,11 @@ static bool has_suffix(const char *text, const char *suffix) {
     return text_length >= suffix_length && strcmp(text + text_length - suffix_length, suffix) == 0;
 }
 
+static bool is_shared_math_path(const char *path) {
+    return strncmp(path, "math/", 5) == 0 || strncmp(path, "math\\", 5) == 0 ||
+           strstr(path, "libraries/math/") != NULL || strstr(path, "libraries\\math\\") != NULL;
+}
+
 static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
@@ -143,7 +148,8 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
             TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
-            if (selected != TARGET_CPU_COUNT && selected != cpu) {
+            if (selected != TARGET_CPU_COUNT && selected != cpu &&
+                !(cpu == TARGET_CPU_RISCV64 && selected == TARGET_CPU_ARM64 && is_shared_math_path(path))) {
                 return false;
             }
         }

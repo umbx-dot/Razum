@@ -53,6 +53,10 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (riscv64 && internal_riscv64_library_leaf(program, pending)) {
             continue;
         }
+        if (riscv64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1 &&
+            internal_riscv64_math_unary(program, pending)) {
+            continue;
+        }
         if (riscv64 && index != 0) {
             signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
                          function->return_type == TYPE_VOID ||
