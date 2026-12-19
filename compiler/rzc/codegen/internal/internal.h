@@ -32,7 +32,7 @@ typedef enum {
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
     ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
-    ENCODER_RISCV64_GLOBAL_ADDRESS
+    ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS
 } EncoderOperation;
 
 enum {
@@ -42,7 +42,7 @@ enum {
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_ADDRESS = 46, ENCODER_RISCV64_ENTRY = 47, ENCODER_RISCV64_FRAME_MAX = 0x100000,
-    ENCODER_RISCV64_RESULT = 42,
+    ENCODER_RISCV64_RESULT = 42, ENCODER_RISCV64_CALLEE = 43,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
     ENCODER_RISCV64_FLOAT0 = 48, ENCODER_RISCV64_FLOAT1 = 49, ENCODER_RISCV64_FLOAT2 = 50,
@@ -167,11 +167,12 @@ static inline bool internal_riscv64_wide(ValueType type) {
 }
 
 static inline bool internal_riscv64_register64(ValueType type) {
-    return internal_riscv64_wide(type) || type == TYPE_DOUBLE || type == TYPE_STRING || type == TYPE_POINTER;
+    return internal_riscv64_wide(type) || type == TYPE_DOUBLE || type == TYPE_STRING || type == TYPE_POINTER ||
+           type == TYPE_FUNCTION;
 }
 
 static inline bool internal_riscv64_scalar(ValueType type) {
-    return is_integer(type) || type == TYPE_BOOL || type == TYPE_STRING || type == TYPE_POINTER;
+    return is_integer(type) || type == TYPE_BOOL || type == TYPE_STRING || type == TYPE_POINTER || type == TYPE_FUNCTION;
 }
 
 void internal_instruction(InternalProgram *program, EncoderOperation operation, int first, uint32_t second);
@@ -192,7 +193,9 @@ static inline bool internal_riscv64_call(InternalProgram *program, const Express
 bool internal_riscv64_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
 void internal_riscv64_record_owners(InternalProgram *program, const StructType *structure, int offset, bool clear);
 int internal_riscv64_array_width(const Shape *shape);
-int internal_riscv64_parameter_slots(PointerList parameters, int locations[], int *stack_size);
+bool internal_riscv64_map(InternalProgram *program, const Expression *call);
+void internal_riscv64_map_byte(InternalProgram *program, uint32_t offset, unsigned byte, int mismatch);
+int internal_riscv64_parameter_slots(PointerList parameters, bool shapes, int locations[], int *stack_size);
 void internal_riscv64_save_parameters(InternalProgram *program);
 bool internal_riscv64_array(InternalProgram *program, const Expression *value);
 bool internal_riscv64_array_length(InternalProgram *program, const Expression *value, int reg);

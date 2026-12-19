@@ -58,7 +58,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
                          function->return_type == TYPE_VOID ||
                          (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0) ||
                          (owned_record(function->return_shape) && internal_riscv64_storage(function->return_shape) >= 0)) &&
-                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0;
+                        internal_riscv64_parameter_slots(function->parameters, false, NULL, NULL) >= 0;
         }
 #else
         (void)riscv64;

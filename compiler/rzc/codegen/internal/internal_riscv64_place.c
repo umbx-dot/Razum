@@ -3,6 +3,8 @@
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_place(InternalProgram *program, const Expression *value) {
     switch (value->kind) {
+        case EXPRESSION_FUNCTION:
+            return internal_riscv64_expression(program, value);
         case EXPRESSION_NAME: {
             const Symbol *symbol = value->name.symbol;
             if (symbol->kind == SYMBOL_GLOBAL) {

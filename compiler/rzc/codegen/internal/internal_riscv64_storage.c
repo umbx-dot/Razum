@@ -13,7 +13,7 @@ int internal_riscv64_storage(const Shape *shape) {
     }
     if (shape->kind == TYPE_ARRAY) {
         int width = internal_riscv64_storage(shape->element);
-        return width > 0 && shape->map_keys == NULL && pointer_mode(shape->element) == POINTER_RAW &&
+        return width > 0 && pointer_mode(shape->element) == POINTER_RAW &&
                !owned_record(shape->element) && shape->count >= 0 && shape->count <= ENCODER_RISCV64_FRAME_MAX / width ?
                width * shape->count : -1;
     }

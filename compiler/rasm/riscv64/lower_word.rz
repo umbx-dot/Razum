@@ -44,6 +44,8 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         return riscv64_int_binary(words, at, first, second)
     case EncoderOperation.RET:
         riscv64_set_instruction(&words[at], 0x67, 0, RISCV_RA, 0, 0)
+    case EncoderOperation.CALL_REG:
+        riscv64_set_instruction(&words[at], 0x67, RISCV_RA, rd, 0, 0)
     case EncoderOperation.SYSCALL:
         riscv64_set_instruction(&words[at], 0x73, 0, 0, 0, 0)
     case EncoderOperation.LINUX_EXIT:
@@ -105,6 +107,9 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         long target = (zero ? zero_rva : data_rva) + second
         long pc = (long)code_offset + (long)at * 4
         return second >= 0 && second < limit && riscv64_ir_jump(words, at, target - pc, rd, true)
+    case EncoderOperation.RISCV64_CODE_ADDRESS:
+        return second >= 0 && second < labels.length && labels[second] > 0 &&
+               riscv64_ir_jump(words, at, ((long)labels[second] - 1 - at) * 4, rd, true)
     case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.JUMP_IF:
         if (first < 0 || first >= labels.length || labels[first] <= 0) {
             return false

@@ -2,7 +2,7 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 int internal_riscv64_array_width(const Shape *shape) {
-    if (shape == NULL || shape->kind != TYPE_ARRAY || shape->element == NULL || shape->map_keys != NULL) {
+    if (shape == NULL || shape->kind != TYPE_ARRAY || shape->element == NULL) {
         return 0;
     }
     ValueType type = shape->element->kind;

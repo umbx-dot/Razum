@@ -68,9 +68,19 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             }
             return true;
         }
+        case EXPRESSION_FUNCTION:
+            if (value->function_value->body == NULL || value->function_value->extern_dll != NULL) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RAX,
+                                 (uint32_t)internal_function_label(program, value->function_value));
+            return true;
         case EXPRESSION_NEW:
             return internal_riscv64_allocate(program, value, false);
         case EXPRESSION_CALL:
+            if (value->call.map_keys != NULL) {
+                return internal_riscv64_map(program, value);
+            }
             return internal_riscv64_call(program, value);
         case EXPRESSION_ADDRESS:
             return internal_riscv64_place(program, value->unary.operand);

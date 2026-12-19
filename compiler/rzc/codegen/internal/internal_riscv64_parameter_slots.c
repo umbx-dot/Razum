@@ -1,20 +1,22 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_RISCV64_ENCODER
-int internal_riscv64_parameter_slots(PointerList parameters, int locations[], int *stack_size) {
+int internal_riscv64_parameter_slots(PointerList parameters, bool shapes, int locations[], int *stack_size) {
     int slots = 0;
     int general = 0;
     int floating = 0;
     int stacked = 0;
     for (int index = 0; index < parameters.count; index++) {
-        const Parameter *parameter = LIST_AT(parameters, Parameter, index);
-        bool real = is_floating(parameter->type);
+        const Parameter *parameter = shapes ? NULL : LIST_AT(parameters, Parameter, index);
+        const Shape *shape = shapes ? LIST_AT(parameters, Shape, index) : parameter->shape;
+        ValueType type = shape->kind;
+        bool real = is_floating(type);
         int width = 1;
-        if (internal_riscv64_array_width(parameter->shape) != 0) {
-            width = parameter->shape->count < 0 ? 2 : 1;
-        } else if (parameter->type == TYPE_STRUCT && internal_riscv64_storage(parameter->shape) >= 0) {
+        if (internal_riscv64_array_width(shape) != 0) {
+            width = shape->count < 0 ? 2 : 1;
+        } else if (type == TYPE_STRUCT && internal_riscv64_storage(shape) >= 0) {
             width = 1;
-        } else if (!(internal_riscv64_scalar(parameter->type) || real) || parameter->symbol->is_reference) {
+        } else if (!(internal_riscv64_scalar(type) || real) || (parameter != NULL && parameter->symbol->is_reference)) {
             return -1;
         }
         if (slots > ENCODER_RISCV64_ARGUMENT_SLOTS - width) {

@@ -52,7 +52,7 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
         internal_instruction(program, ENCODER_JUMP, start, 0);
     }
     internal_instruction(program, ENCODER_LABEL, end, 0);
-    if (program->cpu == TARGET_CPU_ARM64 && always_returns(statement)) {
+    if (program->cpu != TARGET_CPU_X64 && always_returns(statement)) {
         return INTERNAL_RETURNS;
     }
     return INTERNAL_CONTINUES;

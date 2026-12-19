@@ -12,7 +12,7 @@ static void save_parameter_slot(InternalProgram *program, int slot, int source, 
 
 void internal_riscv64_save_parameters(InternalProgram *program) {
     int locations[ENCODER_RISCV64_ARGUMENT_SLOTS];
-    internal_riscv64_parameter_slots(program->function->parameters, locations, NULL);
+    internal_riscv64_parameter_slots(program->function->parameters, false, locations, NULL);
     int slot = 0;
     for (int index = 0; index < program->function->parameters.count; index++) {
         const Parameter *parameter = LIST_AT(program->function->parameters, Parameter, index);

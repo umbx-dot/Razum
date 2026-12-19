@@ -18,7 +18,8 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         return riscv64_stack_offset(words, -1, instruction.operation, 0, (int)instruction.second)
     case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.DATA_ADDRESS, EncoderOperation.PUSH,
          EncoderOperation.POP, EncoderOperation.LINUX_EXIT, EncoderOperation.RISCV64_EXTEND_UNSIGNED,
-         EncoderOperation.RISCV64_UNSIGNED_DIVMOD, EncoderOperation.RISCV64_NARROW, EncoderOperation.RISCV64_GLOBAL_ADDRESS:
+         EncoderOperation.RISCV64_UNSIGNED_DIVMOD, EncoderOperation.RISCV64_NARROW, EncoderOperation.RISCV64_GLOBAL_ADDRESS,
+         EncoderOperation.RISCV64_CODE_ADDRESS:
         return 2
     case EncoderOperation.JUMP_IF:
         return 3
@@ -29,7 +30,7 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         }
         return 1
     case EncoderOperation.MOV_REG32, EncoderOperation.MOV_REG64, EncoderOperation.ZERO_REG32, EncoderOperation.RET,
-         EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
+         EncoderOperation.CALL_REG, EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
          EncoderOperation.ADD_REG32, EncoderOperation.SUB_REG32, EncoderOperation.MUL_REG32, EncoderOperation.MUL_REG64,
          EncoderOperation.RISCV64_LOAD_MEMORY, EncoderOperation.RISCV64_STORE_MEMORY, EncoderOperation.RISCV64_SCALE_INDEX,
          EncoderOperation.TRAP, EncoderOperation.RISCV64_FP, EncoderOperation.RISCV64_ADD_IMM:
