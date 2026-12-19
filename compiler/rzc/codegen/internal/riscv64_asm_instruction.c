@@ -76,6 +76,10 @@ static bool emit_imm_op(InternalProgram *program, const Riscv64AsmInstruction *i
 bool riscv64_asm_instruction(InternalProgram *program, const Riscv64AsmInstruction *instruction) {
     const char *name = instruction->name;
     int count = instruction->count;
+    if (strcmp(name, "nop") == 0 && count == 0) {
+        riscv64_asm_word(program, UINT32_C(0x00000013));
+        return true;
+    }
     if (strcmp(name, "ret") == 0 && count == 0) {
         riscv64_asm_word(program, UINT32_C(0x00008067));
         return true;

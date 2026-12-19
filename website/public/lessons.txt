@@ -1714,7 +1714,7 @@ local main() {
 }
 
 === lesson assembly | Advanced topics | A look at the machine
-An `asm { }` block lets you write instructions for the processor running your program. Try this portable example first. `nop` is a no-op on both x86-64 and ARM64. Execution continues at the Razum `return`.
+An `asm { }` block lets you write instructions for the processor running your program. Try this example first. On x86-64, ARM64 and RISC-V64, `nop` does nothing and execution continues at the Razum `return`.
 
 ```rz
 long add_one(long value) {
@@ -1743,6 +1743,17 @@ long add_one(long value) {
     asm {
         ldr x0, [sp + .value]
         add x0, x0, #1
+    }
+}
+```
+
+On RISC-V64, `sp` is the stack pointer and `a0` is the return register:
+
+```rz
+long add_one(long value) {
+    asm {
+        ld a0, .value(sp)
+        addi a0, a0, 1
     }
 }
 ```

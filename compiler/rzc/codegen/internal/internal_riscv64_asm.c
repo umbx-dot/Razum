@@ -116,9 +116,6 @@ InternalFlow internal_riscv64_asm(InternalProgram *program, const char *text, co
             flow = INTERNAL_RETURNS;
             continue;
         }
-        if (strcmp(name, "nop") == 0) {
-            return INTERNAL_UNSUPPORTED;
-        }
         flow = INTERNAL_CONTINUES;
         if (!valid || (!riscv64_asm_branch(program, &instruction, text, path, line) && !riscv64_asm_instruction(program, &instruction))) {
             if (program->function != NULL) {
