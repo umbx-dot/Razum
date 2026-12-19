@@ -19,7 +19,12 @@ install_release() {
             musl_asset=razum-setup-musl-arm64.sh
             musl_loader=/lib/ld-musl-aarch64.so.1
             ;;
-        *) printf '%s\n' 'This Razum installer requires x86-64 or ARM64 Linux.' >&2; return 1 ;;
+        Linux:riscv64)
+            asset=razum-setup-linux-riscv64.sh
+            musl_asset=razum-setup-musl-riscv64.sh
+            musl_loader=/lib/ld-musl-riscv64.so.1
+            ;;
+        *) printf '%s\n' 'This Razum installer requires x86-64, ARM64 or RISC-V64 Linux.' >&2; return 1 ;;
     esac
     if [ -e "$musl_loader" ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
         asset=$musl_asset

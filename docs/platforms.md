@@ -1,6 +1,6 @@
 # Platforms
 
-Razum runs on Windows x86-64 and Linux x86-64 and ARM64. The compiler can target all three systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64. The compiler can target all four systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -49,19 +49,18 @@ The full applicable Linux suite passed on Debian ARM64 on the Raspberry Pi 5 and
 
 Rasm writes ARM64 `.o` and `.so` files directly and `rzc` writes the C header. To use foreign functions declared with `extern` in assembly, emit a `.o` file and pass it to the native linker. Unsized arrays pass their address and signed 64-bit length as separate arguments. [External branches](assembly.md#linux-arm64) · [Arm procedure call standard](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst)
 
-## Linux RISC-V 64-bit preview
+## Linux RISC-V64
 
-Source builds can cross-compile standalone `linux-riscv64` ELF executables. The preview supports scalar integer and floating-point arithmetic, casts, short-circuit logic, loops, and scalar calls. Fixed-length arrays, owned arrays, and checked slices support scalar numeric and boolean elements. Run the program on RISC-V Linux or under QEMU user-mode emulation.
+The RISC-V64 installer and source build provide native tools that default to `linux-riscv64`. To cross-compile from another host, select the target explicitly.
 
 ```sh
 rzc hello.rz --target linux-riscv64 -O -o hello-riscv64
-qemu-riscv64 ./hello-riscv64
 rz build --platform linux-riscv64
 ```
 
-Local arrays support list initialization, `.length`, and checked indexed reads and writes. Unspecified elements are zero. Owned arrays and owned pointers support `new`, `free`, moves, replacement, automatic cleanup, and borrowed or mutable slices. A returned borrow can name its source parameter with `from`. The stack frame limit is 1 MiB per function.
+Rasm emits little-endian LP64D executables, relocatable `.o` objects and shared `.so` libraries with C ABI headers. Use `-S` to emit a listing or `--asm` to keep it alongside the binary. The stack frame limit is 1 MiB per function. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/)
 
-The Linux runtime supports `main(string args[])`, environment lookup, line and numeric input, and console output for text, characters, booleans, integers, and floating-point values. It includes `switch`, writable initialized and zero-fill globals, string-initialized character arrays, local and owned records with caller-storage returns, aggregate copies, maps, function values and indirect calls, shared `math` modules with RV64D scalar rounding and dynamic `fcsr` rounding modes, inline and imported RV64 assembly, filesystem/JSON/crypto leaf helpers (software AES/GCM), GUI pixel rendering, RV64A atomics/futexes/`clone` with synchronized console output, networking, and the monotonic clock. The general Linux fixture audit passes **92 of 92 (100%)** fixtures in both plain and `-O` modes under `qemu-riscv64`. The preview targets the little-endian LP64D ABI and supports `-S`/`--asm` listings plus relocatable `.o` objects and `.so` shared libraries with C ABI headers. A native RISC-V bootstrap snapshot and real-hardware verification remain before release. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/) · [QEMU user-mode documentation](https://www.qemu.org/docs/master/user/main.html)
+The 92 Linux program fixtures pass in plain and optimized builds under QEMU. Debian 13 provides the glibc package baseline. Alpine 3.25 provides the musl baseline. [Install Razum](install.md#linux) · [Cross-build helpers](codegen.md)
 
 ## How the source is split
 

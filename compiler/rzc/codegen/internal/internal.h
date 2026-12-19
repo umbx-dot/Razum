@@ -265,7 +265,7 @@ static inline bool internal_arm64_call(InternalProgram *program, const Expressio
 }
 bool internal_arm64_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
 bool internal_arm64_scalar(ValueType type);
-bool internal_arm64_helper_leaf(InternalProgram *program, const InternalFunction *entry);
+bool internal_linux_helper_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunction *entry, bool console);
 bool internal_arm64_crypto_leaf(InternalProgram *program, const InternalFunction *entry, bool console);
 bool internal_arm64_thread_primitive(InternalProgram *program, const InternalFunction *entry);

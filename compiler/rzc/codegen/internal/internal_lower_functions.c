@@ -21,7 +21,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         const Function *function = pending->function;
         bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || program->arguments);
 #ifdef RAZUM_ARM64_ENCODER
-        if (arm64 && (internal_arm64_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
+        if (arm64 && (internal_linux_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
                       internal_arm64_thread_primitive(program, pending) || internal_arm64_crypto_leaf(program, pending, console))) {
             continue;
         }
@@ -50,19 +50,22 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)console;
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
-        if (riscv64 && (internal_riscv64_library_leaf(program, pending) || internal_riscv64_thread_primitive(program, pending))) {
+        if (riscv64 && (internal_linux_helper_leaf(program, pending) || internal_riscv64_library_leaf(program, pending) ||
+                        internal_riscv64_thread_primitive(program, pending))) {
             continue;
         }
         if (riscv64 && function->return_type == TYPE_DOUBLE && function->parameters.count == 1 &&
             internal_riscv64_math_unary(program, pending)) {
             continue;
         }
-        if (riscv64 && index != 0) {
+        if (riscv64 && (!console || index != 0)) {
             signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
                          function->return_type == TYPE_VOID ||
                          (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0) ||
-                         (owned_record(function->return_shape) && internal_riscv64_storage(function->return_shape) >= 0)) &&
-                        internal_riscv64_parameter_slots(function->parameters, false, NULL, NULL) >= 0;
+                         (owned_record(function->return_shape) && internal_riscv64_storage(function->return_shape) >= 0));
+        }
+        if (riscv64) {
+            signature = signature && internal_riscv64_parameter_slots(function->parameters, false, NULL, NULL) >= 0;
         }
 #else
         (void)riscv64;

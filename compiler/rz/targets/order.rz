@@ -12,9 +12,6 @@ void rz_visit_target(RzProject *project, RzTarget *target, RzList *order) {
     if (order != null && project->architecture == RZ_ARM64 && target->kind == RZ_CMAKE) {
         rz_fail(rz_three("target '", target->name, "': CMake targets are unavailable for linux-arm64"))
     }
-    if (order != null && project->architecture == RZ_RISCV64 && target->kind == RZ_CMAKE) {
-        rz_fail(rz_three("target '", target->name, "': CMake targets are unavailable for linux-riscv64"))
-    }
     target->visiting = 1
     for (int i = 0; i < target->needs.count; i++) {
         string name = (string)(char *)target->needs.items[i]

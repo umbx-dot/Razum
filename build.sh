@@ -61,7 +61,7 @@ fi
 
 encoder=()
 case "$(uname -m)" in
-    x86_64 | amd64 | aarch64 | arm64)
+    x86_64 | amd64 | aarch64 | arm64 | riscv64)
         seed="${RZ_SEED:-}"
         if [ -n "${RZ_SEED_SHA256:-}" ] && [ -z "$seed" ]; then
             echo "build.sh: RZ_SEED_SHA256 requires RZ_SEED" >&2
@@ -101,7 +101,7 @@ case "$(uname -m)" in
             encoder+=(-DRAZUM_ENCODER_BOOTSTRAP_SHA256="$RZ_SEED_SHA256")
         fi
         ;;
-    *) echo "build.sh: Razum supports x86-64 and ARM64 on Linux" >&2; exit 1 ;;
+    *) echo "build.sh: Razum supports x86-64, ARM64 and RISC-V64 on Linux" >&2; exit 1 ;;
 esac
 cmake -S "$root" -B "$build" "${generator[@]}" -DCMAKE_BUILD_TYPE=Release "${encoder[@]}"
 cmake --build "$build"

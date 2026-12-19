@@ -19,7 +19,7 @@ apk add bash build-base cmake ninja curl-dev zip python3
 ./build.sh --installer
 ```
 
-The resulting `build/razum-setup.sh` contains musl tools and the Alpine VS Code extension. See the [installation guide](install.md#linux) for asset names.
+The resulting `build/razum-setup.sh` contains musl tools. It also includes the Alpine VS Code extension on x86-64 and ARM64. See the [installation guide](install.md#linux) for asset names.
 
 On Windows, run this from PowerShell:
 
@@ -29,7 +29,7 @@ On Windows, run this from PowerShell:
 .\build\rz.exe --version
 ```
 
-The Linux build supports x86-64 and ARM64. Add `--installer` on Linux or `-Installer` on Windows to build the installer and VS Code package. Set `RZ_BUILD` to choose another output directory. Set `RZ_SEED` to build with an existing `rzc`, and `RZ_SEED_SHA256` to verify its digest. [Bootstrap details](codegen.md#built-in-x86-64-backend)
+The Linux build supports x86-64, ARM64 and RISC-V64. Add `--installer` on Linux or `-Installer` on Windows to build the installer. Set `RZ_BUILD` to choose another output directory. Set `RZ_SEED` to build with an existing `rzc`, and `RZ_SEED_SHA256` to verify its digest. [Bootstrap details](codegen.md#built-in-x86-64-backend)
 
 ## Source directories
 
@@ -37,7 +37,7 @@ The Linux build supports x86-64 and ARM64. Add `--installer` on Linux or `-Insta
 |---|---|
 | `compiler/rzc` | Compiler, frontend, and bootstrap |
 | `compiler/rz` | Project builder and package commands |
-| `compiler/rasm` | x86-64 and AArch64 assembler and executable, object, and library writers |
+| `compiler/rasm` | x86-64, AArch64 and RISC-V64 assembler and binary writers |
 | `libraries` | Bundled standard library and its native helpers |
 | `installer`, `editors` | Installers and VS Code extension |
 | `docs`, `website` | Reference, interactive lessons, and Playground |

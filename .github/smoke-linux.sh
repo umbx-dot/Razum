@@ -21,6 +21,14 @@ case "$(uname -m)" in
             asset=razum-setup-linux-arm64.sh
         fi
         ;;
+    riscv64)
+        platform=linux-riscv64
+        if [ -e /lib/ld-musl-riscv64.so.1 ] && ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+            asset=razum-setup-musl-riscv64.sh
+        else
+            asset=razum-setup-linux-riscv64.sh
+        fi
+        ;;
 esac
 mkdir "$work/assets" "$work/download"
 ln -s "$installer" "$work/assets/$asset"

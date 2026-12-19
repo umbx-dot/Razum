@@ -17,9 +17,9 @@ size_t archive_payload(Target target, TargetCPU cpu, const unsigned char **data)
     if (target == TARGET_WINDOWS) {
         return payload_resource(327, data);
     }
-    return payload_resource(cpu == TARGET_CPU_ARM64 ? 330 : 328, data);
+    return payload_resource(cpu == TARGET_CPU_RISCV64 ? 332 : cpu == TARGET_CPU_ARM64 ? 330 : 328, data);
 }
 
 size_t https_payload(TargetCPU cpu, const unsigned char **data) {
-    return payload_resource(cpu == TARGET_CPU_ARM64 ? 331 : 329, data);
+    return payload_resource(cpu == TARGET_CPU_RISCV64 ? 333 : cpu == TARGET_CPU_ARM64 ? 331 : 329, data);
 }

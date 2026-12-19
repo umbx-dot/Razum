@@ -29,7 +29,7 @@ jobs:
           cp build/razum-setup.sh build/razum-setup-linux-arm64.sh
           bash .github/smoke-linux.sh build/razum-setup-linux-arm64.sh --https
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
         with:
           name: razum-linux-arm64
           path: |
@@ -38,7 +38,7 @@ jobs:
           if-no-files-found: error
 
   linux-package:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
     needs: linux
     runs-on: ubuntu-22.04
     steps:
@@ -91,12 +91,50 @@ jobs:
                     apk add --no-cache bash libcurl openssl python3
                     bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET" --https'
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
         with:
           name: razum-linux-${{ matrix.cpu }}-musl
           path: |
             ${{ runner.temp }}/razum-musl/${{ matrix.asset }}
             ${{ runner.temp }}/razum-musl/*.vsix
+          if-no-files-found: error
+
+  linux-riscv64:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: debian:13
+            asset: razum-setup-linux-riscv64.sh
+            packages: apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build libcurl4-openssl-dev openssl python3
+          - image: alpine:3.25
+            asset: razum-setup-musl-riscv64.sh
+            packages: apk add --no-cache bash build-base cmake ninja curl-dev openssl python3
+    env:
+      INSTALLER_ASSET: ${{ matrix.asset }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: riscv64
+      - name: Build and verify installer
+        env:
+          IMAGE: ${{ matrix.image }}
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          mkdir "$RUNNER_TEMP/razum-riscv64"
+          docker run --rm --platform linux/riscv64 -v "$PWD:/src:ro" -v "$RUNNER_TEMP/razum-riscv64:/build" -w /src \
+            -e RZ_BUILD=/build -e CMAKE_BUILD_PARALLEL_LEVEL=4 -e INSTALLER_ASSET -e PACKAGES "$IMAGE" sh -ec '
+            sh -ec "$PACKAGES"
+            ./build.sh --installer
+            cmp compiler/rzc/bootstrap/linux-riscv64/internal_encoder.o /build/internal_encoder.o
+            cp /build/razum-setup.sh "/build/$INSTALLER_ASSET"
+            bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET" --https'
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ runner.temp }}/razum-riscv64/${{ matrix.asset }}
           if-no-files-found: error
 
   windows:
@@ -161,7 +199,7 @@ jobs:
               }
           }
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
         with:
           name: razum-windows-x86_64
           path: |

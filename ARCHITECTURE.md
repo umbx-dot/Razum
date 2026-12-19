@@ -100,6 +100,8 @@ The build starts with a checksummed Rasm object in `compiler/rzc/bootstrap/`. Th
 
 `internal_riscv64_listing.c` writes `-S`/`--asm` listings with `.word` instruction words and local slot offsets. `emit_riscv64_library.c`, `compiler/rasm/bridge/encode_riscv64_library.rz`, `encode_riscv64_payload.rz`, `compiler/rasm/riscv64/elf_text_relocations.rz`, and `elf_pointer_relocations.rz` emit LP64D (`e_flags = 4`) relocatable `.o` objects and `.so` shared libraries with C ABI headers. Object files emit one local `STT_NOTYPE` `.text` symbol per `R_RISCV_PCREL_LO12_I` site (with zero addend) so `ld.lld` resolves `HI20`/`LO12_I` pairs cleanly.
 
+`compiler/rzc/bootstrap/linux-riscv64/` contains the pinned encoder object and ABI header for the first native build. The bootstrap compiles the encoder and frontend as RISC-V ELF objects. RISC-V object literals stay in the same section as their PC-relative loads. `internal_linux_helper_leaf.c` lowers embedded native executables for the archive and HTTPS libraries on ARM64 and RISC-V64.
+
 ## Linux kernel ABI
 
 `target_cpu_from_name.c` supplies the CPU names used by `rzc --target` and `native-*` source selection. A port needs a CPU baseline and an ABI. Record byte order, pointer size, stack and alignment rules, floating-point calling convention, and the minimum tested kernel separately from tuning choices.

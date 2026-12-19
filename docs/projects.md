@@ -29,7 +29,7 @@ The first command puts the executable in `build/linux-x64/dev/` or `build/window
 
 Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. Linux ARM64 supports executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to Linux targets. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64](platforms.md#linux-arm64)
 
-Use `rz build --platform linux-riscv64` for preview executable targets. Their default output and build cache live in `build/linux-riscv64/`. [Linux RISC-V preview](platforms.md#linux-risc-v-64-bit-preview)
+Use `rz build --platform linux-riscv64` to target RISC-V Linux. The output and build cache live in `build/linux-riscv64/`. [Linux RISC-V64](platforms.md#linux-risc-v64)
 
 ### Incremental builds
 
