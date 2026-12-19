@@ -42,9 +42,7 @@ bool copy_regular_file(string from, string to, bool moving) {
     }
     system_call(SYS_CLOSE, source, 0, 0, 0);
     complete = system_call(SYS_CLOSE, target, 0, 0, 0) == 0 && complete;
-    if (complete && (SYS_RENAMEAT >= 0 ?
-                     system_call(SYS_RENAMEAT, AT_FDCWD, (long)&temporary[0], AT_FDCWD, (long)to) :
-                     system_call6(SYS_RENAMEAT2, AT_FDCWD, (long)&temporary[0], AT_FDCWD, (long)to, 0, 0)) == 0) {
+    if (complete && system_call(SYS_RENAMEAT, AT_FDCWD, (long)&temporary[0], AT_FDCWD, (long)to) == 0) {
         return true;
     }
     system_call(SYS_UNLINKAT, AT_FDCWD, (long)&temporary[0], 0, 0);

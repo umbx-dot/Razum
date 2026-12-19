@@ -72,7 +72,6 @@ const long SYS_OPENAT = 257;
 const long SYS_MKDIRAT = 258;
 const long SYS_UNLINKAT = 263;
 const long SYS_RENAMEAT = 264;
-const long SYS_RENAMEAT2 = 316;
 const long SYS_READLINKAT = 267;
 const long SYS_FCHMODAT = 268;
 const long SYS_FACCESSAT = 269;
