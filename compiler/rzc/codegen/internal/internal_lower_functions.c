@@ -130,10 +130,15 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (flow == INTERNAL_RETURNS) {
             continue;
         }
-        if (flow == INTERNAL_CONTINUES && (function->return_type == TYPE_VOID || (arm64 && ends_with_asm(function->body)))) {
+        if (flow == INTERNAL_CONTINUES && (function->return_type == TYPE_VOID || ((arm64 || riscv64) && ends_with_asm(function->body)))) {
 #ifdef RAZUM_ARM64_ENCODER
             if (arm64 && (is_integer(function->return_type) || function->return_type == TYPE_BOOL)) {
                 internal_arm64_narrow(program, function->return_type);
+            }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+            if (riscv64 && (is_integer(function->return_type) || function->return_type == TYPE_BOOL)) {
+                internal_riscv64_narrow(program, function->return_type);
             }
 #endif
             internal_return(program, -1);

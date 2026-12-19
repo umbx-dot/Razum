@@ -121,7 +121,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
             if (program->cpu == TARGET_CPU_RISCV64) {
-                return internal_riscv64_asm(program, statement->asm_text);
+                return internal_riscv64_asm(program, statement->asm_text, program->function->source_path, statement->line);
             }
 #endif
             return INTERNAL_UNSUPPORTED;

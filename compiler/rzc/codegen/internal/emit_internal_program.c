@@ -36,6 +36,7 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
 #ifdef RAZUM_RISCV64_ENCODER
     if (cpu == TARGET_CPU_RISCV64) {
         internal_riscv64_runtime(&lowered);
+        internal_riscv64_link_asm(&lowered, units, NULL, NULL);
     }
 #endif
     if (cpu != TARGET_CPU_ARM64 && lowered.writes) {
@@ -50,7 +51,8 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         internal_arm64_runtime(&lowered);
         internal_arm64_link_asm(&lowered, units, NULL, NULL);
     }
-#else
+#endif
+#if !defined(RAZUM_ARM64_ENCODER) && !defined(RAZUM_RISCV64_ENCODER)
     (void)units;
 #endif
     TextBuffer image = internal_image(&lowered, listing, first_label);

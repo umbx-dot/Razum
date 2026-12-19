@@ -32,7 +32,7 @@ typedef enum {
     ENCODER_RISCV64_INT_BINARY, ENCODER_RISCV64_EXTEND_UNSIGNED, ENCODER_RISCV64_LOAD_STACK64,
     ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
-    ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE
+    ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE, ENCODER_RISCV64_ASM_WORD
 } EncoderOperation;
 
 enum {
@@ -329,8 +329,9 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_riscv64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
-InternalFlow internal_riscv64_asm(InternalProgram *program, const char *assembly);
+InternalFlow internal_riscv64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
+void internal_riscv64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
 InternalFlow internal_statement(InternalProgram *program, const Statement *statement);
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units, const char **listing);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);

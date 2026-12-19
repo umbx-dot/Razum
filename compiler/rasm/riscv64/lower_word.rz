@@ -100,6 +100,8 @@ bool riscv64_lower_word(Riscv64Instruction words[], int at, EncoderInstruction *
         riscv64_set_instruction(&words[at], 0x1013, rd, rd, 0, second)
     case EncoderOperation.TRAP:
         riscv64_set_instruction(&words[at], 0x1073, 0, 0, 0, -1024)
+    case EncoderOperation.RISCV64_ASM_WORD:
+        riscv64_set_raw(&words[at], ir.second)
     case EncoderOperation.CMP_IMM8:
         riscv64_set_instruction(&words[at], 0x13, RISCV_COMPARE, 0, 0, second)
     case EncoderOperation.DATA_ADDRESS:

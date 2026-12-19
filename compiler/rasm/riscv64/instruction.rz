@@ -4,6 +4,7 @@ struct Riscv64Instruction {
     int source
     int other
     int immediate
+    bool raw
 }
 
 void riscv64_set_instruction(Riscv64Instruction *instruction, uint bits, int destination, int source, int other, int immediate) {
@@ -12,9 +13,22 @@ void riscv64_set_instruction(Riscv64Instruction *instruction, uint bits, int des
     instruction.source = source
     instruction.other = other
     instruction.immediate = immediate
+    instruction.raw = false
+}
+
+void riscv64_set_raw(Riscv64Instruction *instruction, uint word) {
+    instruction.bits = word
+    instruction.destination = 0
+    instruction.source = 0
+    instruction.other = 0
+    instruction.immediate = 0
+    instruction.raw = true
 }
 
 long riscv64_instruction_word(Riscv64Instruction *instruction) {
+    if (instruction.raw) {
+        return (long)instruction.bits
+    }
     if ((instruction.destination & ~31) != 0 || (instruction.source & ~31) != 0 || (instruction.other & ~31) != 0) {
         return -1
     }

@@ -36,7 +36,8 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
          EncoderOperation.CALL_REG, EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
          EncoderOperation.ADD_REG32, EncoderOperation.SUB_REG32, EncoderOperation.MUL_REG32, EncoderOperation.MUL_REG64,
          EncoderOperation.RISCV64_LOAD_MEMORY, EncoderOperation.RISCV64_STORE_MEMORY, EncoderOperation.RISCV64_SCALE_INDEX,
-         EncoderOperation.TRAP, EncoderOperation.RISCV64_FP, EncoderOperation.RISCV64_ADD_IMM:
+         EncoderOperation.TRAP, EncoderOperation.RISCV64_FP, EncoderOperation.RISCV64_ADD_IMM,
+         EncoderOperation.RISCV64_ASM_WORD:
         return 1
     }
     return -1

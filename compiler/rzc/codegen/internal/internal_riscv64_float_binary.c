@@ -34,8 +34,25 @@ bool internal_riscv64_float_binary(InternalProgram *program, const Expression *v
         default: return internal_riscv64_float_arithmetic(program, op);
     }
     bool swap = op == OP_GREATER || op == OP_GREATER_EQUAL;
-    internal_riscv64_float_op(program, comparison, ENCODER_RAX, swap ? ENCODER_RISCV64_FLOAT1 : ENCODER_RISCV64_FLOAT0,
-                             swap ? ENCODER_RISCV64_FLOAT0 : ENCODER_RISCV64_FLOAT1);
+    int left = swap ? ENCODER_RISCV64_FLOAT1 : ENCODER_RISCV64_FLOAT0;
+    int right_reg = swap ? ENCODER_RISCV64_FLOAT0 : ENCODER_RISCV64_FLOAT1;
+    if (comparison == RISCV64_FP_LESS || comparison == RISCV64_FP_LESS_EQUAL) {
+        int unordered = internal_label(program);
+        int done = internal_label(program);
+        internal_riscv64_float_op(program, RISCV64_FP_EQUAL, ENCODER_RAX, left, left);
+        internal_instruction(program, ENCODER_TEST_REG64, ENCODER_RAX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_JUMP_IF, unordered, ENCODER_EQUAL);
+        internal_riscv64_float_op(program, RISCV64_FP_EQUAL, ENCODER_RAX, right_reg, right_reg);
+        internal_instruction(program, ENCODER_TEST_REG64, ENCODER_RAX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_JUMP_IF, unordered, ENCODER_EQUAL);
+        internal_riscv64_float_op(program, comparison, ENCODER_RAX, left, right_reg);
+        internal_instruction(program, ENCODER_JUMP, done, 0);
+        internal_instruction(program, ENCODER_LABEL, unordered, 0);
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_LABEL, done, 0);
+        return true;
+    }
+    internal_riscv64_float_op(program, comparison, ENCODER_RAX, left, right_reg);
     if (op == OP_NOT_EQUAL) {
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
         return internal_arithmetic(program, OP_BIT_XOR, TYPE_INT);

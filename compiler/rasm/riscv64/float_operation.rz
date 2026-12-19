@@ -14,10 +14,10 @@ bool riscv64_float_operation(Riscv64Instruction *word, int operation, int regist
     int other = riscv64_ir_register((registers >> 16) & 255)
     uint bits
     switch (operation) {
-    case Riscv64FloatOp.ADD: bits = 0x02000053
-    case Riscv64FloatOp.SUBTRACT: bits = 0x0a000053
-    case Riscv64FloatOp.MULTIPLY: bits = 0x12000053
-    case Riscv64FloatOp.DIVIDE: bits = 0x1a000053
+    case Riscv64FloatOp.ADD: bits = 0x02007053
+    case Riscv64FloatOp.SUBTRACT: bits = 0x0a007053
+    case Riscv64FloatOp.MULTIPLY: bits = 0x12007053
+    case Riscv64FloatOp.DIVIDE: bits = 0x1a007053
     case Riscv64FloatOp.EQUAL: bits = 0xa2002053
     case Riscv64FloatOp.LESS: bits = 0xa2001053
     case Riscv64FloatOp.LESS_EQUAL: bits = 0xa2000053
@@ -29,16 +29,16 @@ bool riscv64_float_operation(Riscv64Instruction *word, int operation, int regist
     case Riscv64FloatOp.DOUBLE_TO_BITS: bits = 0xe2000053
     case Riscv64FloatOp.WIDEN: bits = 0x42000053
     case Riscv64FloatOp.NARROW:
-        bits = 0x40000053
+        bits = 0x40007053
         other = 1
     case Riscv64FloatOp.FROM_SIGNED, Riscv64FloatOp.FROM_ULONG, Riscv64FloatOp.FROM_UINT:
-        bits = 0xd2000053
+        bits = 0xd2007053
         other = operation == Riscv64FloatOp.FROM_SIGNED ? 2 : operation == Riscv64FloatOp.FROM_ULONG ? 3 : 1
     case Riscv64FloatOp.TO_SIGNED, Riscv64FloatOp.TO_UNSIGNED:
         bits = 0xc2001053
         other = operation == Riscv64FloatOp.TO_SIGNED ? 2 : 3
     case Riscv64FloatOp.SQRT:
-        bits = 0x5a000053
+        bits = 0x5a007053
         other = 0
     case Riscv64FloatOp.TO_FLOOR, Riscv64FloatOp.TO_CEIL:
         bits = operation == Riscv64FloatOp.TO_FLOOR ? (uint)0xc2002053 : (uint)0xc2003053
