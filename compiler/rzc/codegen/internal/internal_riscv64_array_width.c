@@ -9,7 +9,8 @@ int internal_riscv64_array_width(const Shape *shape) {
     if (is_integer(type) || is_floating(type) || type == TYPE_BOOL) {
         return type_info(type)->size;
     }
-    int width = !managed_array(shape) ? internal_riscv64_storage(shape->element) : -1;
+    int width = pointer_mode(shape->element) == POINTER_RAW && !owned_record(shape->element) ?
+                internal_riscv64_storage(shape->element) : -1;
     return width > 0 ? width : 0;
 }
 #endif

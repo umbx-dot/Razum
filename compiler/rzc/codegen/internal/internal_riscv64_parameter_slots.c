@@ -14,8 +14,7 @@ int internal_riscv64_parameter_slots(PointerList parameters, int locations[], in
             width = parameter->shape->count < 0 ? 2 : 1;
         } else if (parameter->type == TYPE_STRUCT && internal_riscv64_storage(parameter->shape) >= 0) {
             width = 1;
-        } else if (!(internal_riscv64_scalar(parameter->type) || real) || parameter->symbol->is_reference ||
-                   (parameter->type == TYPE_POINTER && pointer_mode(parameter->shape) != POINTER_RAW)) {
+        } else if (!(internal_riscv64_scalar(parameter->type) || real) || parameter->symbol->is_reference) {
             return -1;
         }
         if (slots > ENCODER_RISCV64_ARGUMENT_SLOTS - width) {

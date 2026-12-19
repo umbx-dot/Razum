@@ -12,8 +12,7 @@ bool internal_store(InternalProgram *program, const Symbol *symbol, const Expres
         return internal_riscv64_float_assign(program, symbol, NULL, value, op);
     }
 #endif
-    if (program->cpu == TARGET_CPU_RISCV64 && (symbol == NULL || !internal_riscv64_scalar(symbol->type) ||
-        (symbol->type == TYPE_POINTER && pointer_mode(symbol->shape) != POINTER_RAW))) {
+    if (program->cpu == TARGET_CPU_RISCV64 && (symbol == NULL || !internal_riscv64_scalar(symbol->type))) {
         return false;
     }
     int offset = internal_local(program, symbol);

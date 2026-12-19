@@ -8,7 +8,8 @@ bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
     int width = internal_riscv64_array_width(base->shape);
     const Expression *index = value->index.index;
     if (base->type == TYPE_STRING || base->type == TYPE_POINTER) {
-        if (!(internal_riscv64_scalar(value->type) || is_floating(value->type)) || program->spills == 32 ||
+        int element = base->type == TYPE_STRING ? 1 : internal_riscv64_storage(value->shape);
+        if (element <= 0 || program->spills == 32 ||
             !internal_riscv64_value(program, index, TYPE_LONG)) {
             return false;
         }
@@ -20,7 +21,7 @@ bool internal_riscv64_index(InternalProgram *program, const Expression *value) {
             return false;
         }
         internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
-        internal_riscv64_scale(program, ENCODER_RCX, type_info(value->type)->size);
+        internal_riscv64_scale(program, ENCODER_RCX, element);
         internal_instruction(program, ENCODER_ADD_REG64, ENCODER_RAX, ENCODER_RCX);
         return true;
     }

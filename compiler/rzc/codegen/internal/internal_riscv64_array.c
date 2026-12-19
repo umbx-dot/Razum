@@ -6,7 +6,7 @@ bool internal_riscv64_array(InternalProgram *program, const Expression *value) {
         return false;
     }
     if (value->kind == EXPRESSION_NEW) {
-        return internal_riscv64_allocate(program, value);
+        return internal_riscv64_allocate(program, value, true);
     }
     if (internal_riscv64_array_width(value->shape) == 0) {
         return false;

@@ -57,8 +57,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
                          function->return_type == TYPE_VOID ||
                          (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)) &&
-                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0 &&
-                        (function->return_type != TYPE_POINTER || pointer_mode(function->return_shape) == POINTER_RAW);
+                        internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0;
         }
 #else
         (void)riscv64;

@@ -2,7 +2,7 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 int internal_riscv64_storage(const Shape *shape) {
-    if (shape == NULL || pointer_mode(shape) != POINTER_RAW) {
+    if (shape == NULL || (shape->kind != TYPE_POINTER && pointer_mode(shape) != POINTER_RAW)) {
         return -1;
     }
     if (shape->kind == TYPE_ARRAY) {

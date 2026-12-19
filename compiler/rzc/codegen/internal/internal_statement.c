@@ -50,6 +50,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return internal_riscv64_bind_array(program, target->name.symbol, statement->assignment.value, statement->replaces_owner) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
+            if (program->cpu == TARGET_CPU_RISCV64 && statement->replaces_owner) {
+                return target->kind == EXPRESSION_NAME && target->type == TYPE_POINTER &&
+                       internal_riscv64_replace_pointer(program, target->name.symbol, statement->assignment.value) ?
+                       INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
             if (program->cpu == TARGET_CPU_RISCV64 &&
                 (is_aggregate(target->type) || target->kind == EXPRESSION_INDEX ||
                  target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD ||
@@ -214,11 +219,22 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return INTERNAL_CONTINUES;
             }
 #ifdef RAZUM_RISCV64_ENCODER
-            if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_call(program, statement->call)) {
-                if (managed_array(statement->call->shape) && pointer_mode(statement->call->shape) == POINTER_OWNED) {
+            if (program->cpu == TARGET_CPU_RISCV64) {
+                if (statement->call->call.is_free) {
+                    const Expression *argument = LIST_AT(statement->call->call.arguments, Expression, 0);
+                    if (!internal_riscv64_value(program, argument, TYPE_POINTER)) {
+                        return INTERNAL_UNSUPPORTED;
+                    }
                     internal_riscv64_release(program, -1);
+                    return INTERNAL_CONTINUES;
                 }
-                return INTERNAL_CONTINUES;
+                if (internal_riscv64_call(program, statement->call)) {
+                    if (pointer_mode(statement->call->shape) == POINTER_OWNED) {
+                        internal_riscv64_release(program, -1);
+                    }
+                    return INTERNAL_CONTINUES;
+                }
+                return INTERNAL_UNSUPPORTED;
             }
 #endif
             return INTERNAL_UNSUPPORTED;

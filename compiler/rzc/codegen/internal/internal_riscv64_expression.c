@@ -23,7 +23,7 @@ static bool riscv64_logical(InternalProgram *program, const Expression *value) {
 }
 
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value) {
-    if (!internal_riscv64_scalar(value->type) || (value->type == TYPE_POINTER && pointer_mode(value->shape) != POINTER_RAW)) {
+    if (!internal_riscv64_scalar(value->type)) {
         return false;
     }
     if (internal_constant(value)) {
@@ -63,8 +63,13 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             }
             internal_instruction(program, internal_riscv64_register64(value->type) ? ENCODER_RISCV64_LOAD_STACK64 : ENCODER_LOAD_STACK32,
                                  ENCODER_RAX, (uint32_t)offset);
+            if (value->name.moves_owner) {
+                internal_instruction(program, ENCODER_STORE_STACK64, ENCODER_RISCV64_ZERO, (uint32_t)offset);
+            }
             return true;
         }
+        case EXPRESSION_NEW:
+            return internal_riscv64_allocate(program, value, false);
         case EXPRESSION_CALL:
             return internal_riscv64_call(program, value);
         case EXPRESSION_ADDRESS:
