@@ -1,0 +1,138 @@
+import bridge.instruction
+import bridge.layout
+import bytes.write_le
+import elf.header
+import riscv64.instruction
+import riscv64.ir_branch
+import riscv64.ir_jump
+import riscv64.ir_register
+import riscv64.ir_size
+import riscv64.lower_word
+import riscv64.relax
+
+int riscv64_encode_payload(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                           Riscv64Instruction words[], byte widths[], byte globals[], int zero_length,
+                           EncoderLayout *layout) {
+    int code_offset = layout.code_offset
+    long globals_length = globals.length
+    if (image.length > 2147483647 || image.length < code_offset || data.length > image.length - code_offset ||
+        globals_length > image.length - code_offset - data.length || zero_length < 0 ||
+        words.length > 536870911 || widths.length < instructions.length) {
+        return -1
+    }
+    for (int label = 0; label < labels.length; label++) {
+        labels[label] = 0
+    }
+    int count = 0
+    for (long index = 0; index < instructions.length; index++) {
+        EncoderInstruction *instruction = &instructions[index]
+        int size = riscv64_ir_size(instruction, words)
+        if (size < 0 || size > words.length - count) {
+            return -1
+        }
+        if (instruction.operation == EncoderOperation.LABEL) {
+            int label = instruction.first
+            if (label < 0 || label >= labels.length || labels[label] != 0) {
+                return -1
+            }
+            labels[label] = count + 1
+        }
+        widths[index] = (byte)size
+        count += size
+    }
+    count = riscv64_relax(instructions, labels, widths)
+    if (count < 0) {
+        return -1
+    }
+    long code_bytes = (long)count * 4
+    if (code_bytes > image.length - code_offset - data.length) {
+        return -1
+    }
+    int data_at = code_offset + (int)code_bytes
+    layout.text_end = data_at
+    int data_end = data_at + (int)data.length
+    bool writable = globals_length != 0 || zero_length != 0
+    int data_alignment = writable ? 16 : 8
+    long globals_at = ((long)data_end + data_alignment - 1) & -(long)data_alignment
+    if (globals_at > image.length - globals_length) {
+        return -1
+    }
+    long page = ELF64_PAGE_ALIGNMENT
+    long globals_rva = layout.relocatable ? globals_at :
+                       (((globals_at + page - 1) & -page) + (globals_at & (page - 1)))
+    long zero_rva = (globals_rva + globals_length + 15) & -(long)16
+    if (layout.page_aligned_bss && zero_length != 0) {
+        zero_rva = (globals_at + page - 1) & -page
+        globals_rva = ((zero_rva + zero_length + page - 1) & -page) + (globals_at & (page - 1))
+    }
+    if (globals_rva > 2147483647 - globals_length || zero_rva > 2147483647 - zero_length) {
+        return -1
+    }
+    layout.data_offset = (int)globals_at
+    layout.data_alignment = data_alignment
+    layout.data_rva = (int)globals_rva
+    layout.bss_rva = (int)zero_rva
+    layout.bss_size = zero_length
+    layout.bss_alignment = 16
+    layout.code_end = data_end
+    int at = 0
+    EncoderInstruction *previous = null
+    for (long index = 0; index < instructions.length; index++) {
+        EncoderInstruction *instruction = &instructions[index]
+        int size = (int)widths[index]
+        int byte_site = code_offset + at * 4
+        if (instruction.operation == (int)EncoderOperation.RISCV64_EXTERNAL_BRANCH) {
+            if (!layout.relocatable) {
+                return -1
+            }
+            bool conditional = instruction.second == (uint)EncoderOperation.JUMP_IF
+            instructions[index].fixup = byte_site + (conditional ? 5 : 1)
+            if (conditional) {
+                if (!riscv64_ir_branch(words, at, instruction.extra, previous, 4, false)) {
+                    return -1
+                }
+            } else {
+                int destination = instruction.second == (uint)EncoderOperation.CALL ? RISCV_RA : RISCV_ZERO
+                if (!riscv64_ir_jump(words, at, 0, destination, false)) {
+                    return -1
+                }
+            }
+        } else if (layout.relocatable && instruction.operation == (int)EncoderOperation.RISCV64_GLOBAL_ADDRESS) {
+            int rd = riscv64_ir_register(instruction.first)
+            if (rd < 0 || instruction.second >= (uint)(instruction.extra == 0 ? globals_length : zero_length)) {
+                return -1
+            }
+            if (!riscv64_ir_jump(words, at, 0, rd, true)) {
+                return -1
+            }
+            instructions[index].fixup = byte_site + 1
+        } else if (size != 0 && !riscv64_lower_word(words, at, instruction, previous, labels, count, (int)data.length,
+                                                     code_offset, globals_rva, zero_rva, (int)globals_length, zero_length, size == 1)) {
+            return -1
+        }
+        at += size
+        previous = instruction
+    }
+    for (int index = 0; index < count; index++) {
+        long word = riscv64_instruction_word(&words[index])
+        if (word < 0) {
+            return -1
+        }
+        encoder_write_le(image, code_offset + index * 4, (ulong)word, 4)
+    }
+    for (int label = 0; label < labels.length; label++) {
+        if (labels[label] > 0) {
+            labels[label] = code_offset + (labels[label] - 1) * 4 + 1
+        }
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[data_at + index] = data[index]
+    }
+    for (int offset = data_end; offset < globals_at; offset++) {
+        image[offset] = 0
+    }
+    for (int index = 0; index < globals_length; index++) {
+        image[globals_at + index] = globals[index]
+    }
+    return (int)(globals_at + globals_length)
+}

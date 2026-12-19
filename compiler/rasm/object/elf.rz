@@ -8,6 +8,8 @@ import object.elf_named_sections;
 import object.elf_symbol;
 import object.elf_relocations;
 import object.symbol;
+import riscv64.elf_pointer_relocations;
+import riscv64.elf_text_relocations;
 
 int elf64_object(byte image[], int machine, int end, EncoderInstruction instructions[], int labels[],
                   EncoderObjectSymbol symbols[], byte names[], byte section_names_input[], EncoderLayout *layout) {
@@ -16,13 +18,24 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
     int bss_count = has_bss ? 1 : 0;
     int mapping_symbol = 3 + bss_count + (has_readonly ? 1 : 0);
     bool arm64 = machine == ELF64_MACHINE_ARM64;
+    bool riscv64 = machine == ELF64_MACHINE_RISCV;
     bool arm64_literals = arm64 && layout.text_end < layout.code_end;
     int mapping_names = (arm64 ? 3 : 0) + (arm64_literals ? 3 : 0);
     int first_named_symbol = mapping_symbol + mapping_names / 3;
-    int first_global = first_named_symbol + layout.named_count;
+    int first_pcrel = first_named_symbol + layout.named_count;
+    int riscv64_pcrel = 0;
+    if (riscv64) {
+        for instruction in instructions {
+            if (instruction.operation == (int)EncoderOperation.RISCV64_GLOBAL_ADDRESS) {
+                riscv64_pcrel++;
+            }
+        }
+    }
+    int first_global = first_pcrel + riscv64_pcrel;
     int code_reloc = (end + 7) & -8;
     int text_end = layout.named_count == 0 ? (int)instructions.length : layout.named_sections[0].first_instruction;
-    int code_reloc_end = arm64 ? arm64_elf_text_relocations(image, code_reloc, instructions, symbols, first_global, layout) :
+    int code_reloc_end = riscv64 ? riscv64_elf_text_relocations(image, code_reloc, instructions, symbols, first_pcrel, first_global, layout) :
+                         arm64 ? arm64_elf_text_relocations(image, code_reloc, instructions, symbols, first_global, layout) :
                          elf64_object_relocations(image, code_reloc, instructions, labels, symbols, layout, first_global,
                                                   false, 0, 0, text_end);
     if (code_reloc_end < 0) {
@@ -41,7 +54,8 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
         layout.named_sections[index].reloc_size = stop - data_reloc;
         data_reloc = stop;
     }
-    int symbol_table = arm64 ? arm64_elf_pointer_relocations(image, data_reloc, end, labels, layout, false) :
+    int symbol_table = riscv64 ? riscv64_elf_pointer_relocations(image, data_reloc, end, labels, layout, false) :
+                        arm64 ? arm64_elf_pointer_relocations(image, data_reloc, end, labels, layout, false) :
                         elf64_object_relocations(image, data_reloc, instructions, labels, symbols, layout, first_global,
                                                  true, 0, 0, (int)instructions.length);
     if (symbol_table < 0) {
@@ -106,10 +120,23 @@ int elf64_object(byte image[], int machine, int end, EncoderInstruction instruct
                                 layout.text_end - layout.code_offset, 0);
         }
     }
+    if (riscv64) {
+        int pcrel = first_pcrel;
+        for instruction in instructions {
+            if (instruction.operation == (int)EncoderOperation.RISCV64_GLOBAL_ADDRESS) {
+                int site = instruction.fixup - 1;
+                if (site < layout.code_offset || site > layout.text_end - 8 || pcrel >= first_global) {
+                    return -1;
+                }
+                elf64_object_symbol(image, symbol_table + pcrel * 24, 0, 0, 0, 1, site - layout.code_offset, 0);
+                pcrel++;
+            }
+        }
+    }
     for (int index = 0; index < symbols.length; index++) {
         EncoderObjectSymbol symbol = symbols[index];
         bool undefined = symbol.section == 0;
-        int value = undefined ? 0 : arm64 ? arm64_elf_symbol_value(symbol, labels, layout, end) :
+        int value = undefined ? 0 : (arm64 || riscv64) ? arm64_elf_symbol_value(symbol, labels, layout, end) :
                     object_symbol_value(symbol, labels, layout, end);
         if (value < 0 || symbol.name < 0 || symbol.name >= names.length ||
             (undefined && (symbol.label != -1 || symbol.size != 0))) {

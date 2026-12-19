@@ -7,9 +7,9 @@
 #include "common/diagnostics.h"
 
 TextBuffer internal_image(InternalProgram *program, const char **listing, int first_label) {
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
     int last_label = 0;
-    if (listing != NULL) {
+    if (listing != NULL && program->cpu != TARGET_CPU_X64) {
         last_label = internal_label(program);
         internal_instruction(program, ENCODER_LABEL, last_label, 0);
     }
@@ -25,11 +25,13 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
                        program->writable.length;
 #ifdef RAZUM_RISCV64_ENCODER
     size_t wide_literals = 0;
+    size_t thread_primitives = 0;
     if (program->cpu == TARGET_CPU_RISCV64) {
         for (size_t index = 0; index < count; index++) {
             wide_literals += instructions[index].operation == ENCODER_MOV_LITERAL;
+            thread_primitives += instructions[index].operation == ENCODER_RISCV64_THREAD_PRIMITIVE;
         }
-        reserve += 16 * (uint64_t)wide_literals;
+        reserve += 16 * (uint64_t)wide_literals + 80 * (uint64_t)thread_primitives;
     }
 #endif
     reserve += program->decimal_label != 0 ? DECIMAL_RESERVE : 0;
@@ -67,7 +69,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
-        size_t word_capacity = 4 * count + 4 * wide_literals;
+        size_t word_capacity = 4 * count + 4 * wide_literals + 20 * thread_primitives;
         Riscv64Instruction *words = arena_alloc(word_capacity * sizeof *words);
         uint8_t *widths = arena_alloc(count);
         size = rzc_encode_linux_riscv64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
@@ -95,8 +97,15 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     }
     image.length = (size_t)size;
 #ifdef RAZUM_ARM64_ENCODER
-    if (listing != NULL) {
+    if (listing != NULL && program->cpu == TARGET_CPU_ARM64) {
         *listing = internal_arm64_listing(program, (const uint8_t *)image.data, positions, first_label, last_label);
+    }
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+    if (listing != NULL && program->cpu == TARGET_CPU_RISCV64) {
+        bool writable = program->writable.length > 0 || program->arm64_zero_fill > 0;
+        *listing = internal_riscv64_listing(program, (const uint8_t *)image.data, positions, first_label, last_label,
+                                            true, 176 + (writable ? 56 : 0));
     }
 #endif
     return image;

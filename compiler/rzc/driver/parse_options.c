@@ -134,9 +134,13 @@ bool parse_options(int argc, char **argv, Options *options) {
             return usage_error("linux-arm64 requires native Linux output with default CPU tuning", "");
         }
     }
-    if (options->cpu == TARGET_CPU_RISCV64 && (options->dll || options->object || options->shared || options->zen3 ||
-        options->window_program > 0 || options->asm_only || options->keep_asm)) {
-        return usage_error("linux-riscv64 currently emits standalone Linux executables", "");
+    if (options->cpu == TARGET_CPU_RISCV64) {
+        if (options->target != TARGET_LINUX) {
+            return usage_error("RISC-V currently targets Linux", "");
+        }
+        if (options->dll || options->zen3 || options->window_program > 0) {
+            return usage_error("linux-riscv64 requires native Linux output with default CPU tuning", "");
+        }
     }
     if (options->dll && options->run) {
         return usage_error("--run cannot run a DLL", "");

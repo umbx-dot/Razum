@@ -24,6 +24,8 @@ int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[])
         return 2
     case EncoderOperation.JUMP_IF:
         return 3
+    case EncoderOperation.RISCV64_EXTERNAL_BRANCH:
+        return instruction.second == (uint)EncoderOperation.JUMP_IF ? 3 : 2
     case EncoderOperation.RISCV64_THREAD_PRIMITIVE:
         return riscv64_thread_primitive_size(instruction.first)
     case EncoderOperation.RISCV64_INT_BINARY:

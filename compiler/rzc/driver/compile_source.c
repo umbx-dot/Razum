@@ -86,14 +86,21 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_RISCV64) {
 #ifdef RAZUM_RISCV64_ENCODER
-        loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, false, false);
+        loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
         const Program *runtime = load_linux_runtime(loaded.program);
-        TextBuffer riscv64 = emit_internal_program(loaded.program, cpu, runtime, &loaded.units, NULL);
+        const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
+        TextBuffer riscv64 = object ? emit_riscv64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
+                             emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
         if (riscv64.data == NULL) {
             fatal_error("Rasm's Linux RISC-V backend cannot lower this program yet");
         }
-        result.binary = riscv64.data;
-        result.binary_length = riscv64.length;
+        if (use_encoder) {
+            result.binary = riscv64.data;
+            result.binary_length = riscv64.length;
+        }
+        if (object) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
         return result;
 #else
         fatal_error("this compiler build does not include the Linux RISC-V encoder");

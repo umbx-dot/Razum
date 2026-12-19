@@ -5,6 +5,7 @@ import bytes.write_le;
 import object.elf_section;
 import object.elf_symbol;
 import object.symbol;
+import riscv64.elf_pointer_relocations;
 import shared.dynamic;
 import shared.hash;
 import shared.relocations;
@@ -19,7 +20,9 @@ int elf64_shared(byte image[], int machine, int end, EncoderInstruction instruct
     }
     int relocations = (end + 7) & -8;
     bool arm64 = machine == ELF64_MACHINE_ARM64;
-    int symbol_table = arm64 ? arm64_elf_pointer_relocations(image, relocations, end, labels, layout, true) :
+    bool riscv64 = machine == ELF64_MACHINE_RISCV;
+    int symbol_table = riscv64 ? riscv64_elf_pointer_relocations(image, relocations, end, labels, layout, true) :
+                        arm64 ? arm64_elf_pointer_relocations(image, relocations, end, labels, layout, true) :
                         elf64_shared_relocations(image, relocations, instructions, labels, layout.data_rva);
     if (symbol_table < 0) {
         return -1;
@@ -78,7 +81,7 @@ int elf64_shared(byte image[], int machine, int end, EncoderInstruction instruct
         segment += 56;
     }
     if (has_bss) {
-        elf64_shared_segment(image, segment, 1, 6, arm64 ? 0 : layout.data_offset,
+        elf64_shared_segment(image, segment, 1, 6, (arm64 || riscv64) ? 0 : layout.data_offset,
                              layout.bss_rva, 0, layout.bss_size, layout.page_alignment);
         segment += 56;
     }
@@ -89,13 +92,13 @@ int elf64_shared(byte image[], int machine, int end, EncoderInstruction instruct
 
     for (int index = 0; index < symbols.length; index++) {
         EncoderObjectSymbol symbol = symbols[index];
-        int value = arm64 ? arm64_elf_symbol_value(symbol, labels, layout, end) :
+        int value = (arm64 || riscv64) ? arm64_elf_symbol_value(symbol, labels, layout, end) :
                     object_symbol_value(symbol, labels, layout, end);
         if (value < 0 || symbol.name >= names.length) {
             return -1;
         }
         bool function = symbol.section == 1;
-        int address = arm64 && !function ? (symbol.section == 2 ? layout.data_rva : layout.bss_rva) + value :
+        int address = (arm64 || riscv64) && !function ? (symbol.section == 2 ? layout.data_rva : layout.bss_rva) + value :
                       labels[symbol.label] - 1;
         elf64_object_symbol(image, symbol_table + (index + 1) * 24, symbol.name + 1,
                             function ? 0x12 : 0x11, function ? 0 : 3, symbol.section, address, symbol.size);
