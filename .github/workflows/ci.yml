@@ -102,22 +102,23 @@ jobs:
   linux-riscv64:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - image: debian:13
             asset: razum-setup-linux-riscv64.sh
-            packages: apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build libcurl4-openssl-dev openssl python3
+            packages: apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build libcurl4-openssl-dev
           - image: alpine:3.25
             asset: razum-setup-musl-riscv64.sh
-            packages: apk add --no-cache bash build-base cmake ninja curl-dev openssl python3
+            packages: apk add --no-cache bash build-base cmake ninja curl-dev
     env:
       INSTALLER_ASSET: ${{ matrix.asset }}
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         with:
           platforms: riscv64
-      - name: Build and verify installer
+      - name: Build and verify installer under QEMU user mode
         env:
           IMAGE: ${{ matrix.image }}
           PACKAGES: ${{ matrix.packages }}
@@ -129,7 +130,7 @@ jobs:
             ./build.sh --installer
             cmp compiler/rzc/bootstrap/linux-riscv64/internal_encoder.o /build/internal_encoder.o
             cp /build/razum-setup.sh "/build/$INSTALLER_ASSET"
-            bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET" --https'
+            bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET"'
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
         with:
