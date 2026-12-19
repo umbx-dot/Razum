@@ -56,7 +56,8 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (riscv64 && index != 0) {
             signature = (internal_riscv64_scalar(function->return_type) || is_floating(function->return_type) ||
                          function->return_type == TYPE_VOID ||
-                         (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)) &&
+                         (managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0) ||
+                         (owned_record(function->return_shape) && internal_riscv64_storage(function->return_shape) >= 0)) &&
                         internal_riscv64_parameter_slots(function->parameters, NULL, NULL) >= 0;
         }
 #else
@@ -70,8 +71,11 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64) {
             program->frame = internal_riscv64_slot(function, NULL);
-            if (program->frame < 0) {
+            if (program->frame < 0 || (owned_record(function->return_shape) && program->frame > ENCODER_RISCV64_FRAME_MAX - 16)) {
                 return lower_failure(program->cpu, function, "unsupported stack frame");
+            }
+            if (owned_record(function->return_shape)) {
+                program->frame += 16;
             }
         }
 #endif
@@ -95,6 +99,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64) {
+            if (owned_record(function->return_shape)) {
+                internal_instruction(program, ENCODER_STORE_STACK64, ENCODER_RISCV64_RESULT, (uint32_t)(program->frame - 8));
+            }
             internal_riscv64_save_parameters(program);
         }
 #endif

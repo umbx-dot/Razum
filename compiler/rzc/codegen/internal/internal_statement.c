@@ -51,6 +51,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
             if (program->cpu == TARGET_CPU_RISCV64 && statement->replaces_owner) {
+                if (target->kind == EXPRESSION_NAME && owned_record(target->shape)) {
+                    return internal_riscv64_assign_place(program, target, statement->assignment.value,
+                                                         statement->assignment.operator, true) ?
+                           INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                }
                 return target->kind == EXPRESSION_NAME && target->type == TYPE_POINTER &&
                        internal_riscv64_replace_pointer(program, target->name.symbol, statement->assignment.value) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
@@ -59,7 +64,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 (is_aggregate(target->type) || target->kind == EXPRESSION_INDEX ||
                  target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD ||
                  (target->kind == EXPRESSION_NAME && target->name.symbol->kind == SYMBOL_GLOBAL))) {
-                return internal_riscv64_assign_place(program, target, statement->assignment.value, statement->assignment.operator) ?
+                return internal_riscv64_assign_place(program, target, statement->assignment.value,
+                                                     statement->assignment.operator, false) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
@@ -80,7 +86,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             if (program->cpu == TARGET_CPU_RISCV64 &&
                 (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD ||
                  (target->kind == EXPRESSION_NAME && target->name.symbol->kind == SYMBOL_GLOBAL))) {
-                return internal_riscv64_assign_place(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                return internal_riscv64_assign_place(program, target, &one, op, false) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
             return target->kind == EXPRESSION_NAME && internal_store(program, target->name.symbol, &one, op)
@@ -147,7 +153,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
             if (program->cpu == TARGET_CPU_RISCV64 &&
-                (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY)) {
+                (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY ||
+                 owned_record(program->function->return_shape))) {
                 if (!internal_riscv64_return_value(program, statement)) {
                     return INTERNAL_UNSUPPORTED;
                 }
@@ -227,6 +234,10 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                     }
                     internal_riscv64_release(program, -1);
                     return INTERNAL_CONTINUES;
+                }
+                if (owned_record(statement->call->shape)) {
+                    return internal_riscv64_record_call(program, statement->call, NULL, 0) ?
+                           INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
                 }
                 if (internal_riscv64_call(program, statement->call)) {
                     if (pointer_mode(statement->call->shape) == POINTER_OWNED) {

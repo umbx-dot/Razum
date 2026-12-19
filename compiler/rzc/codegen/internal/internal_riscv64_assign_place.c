@@ -1,14 +1,34 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_RISCV64_ENCODER
-bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op) {
+bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op, bool replaces) {
     if (is_floating(target->type)) {
         return internal_riscv64_float_assign(program, NULL, target, value, op);
     }
     if (is_aggregate(target->type)) {
         int size = internal_riscv64_storage(target->shape);
+        bool moves = owned_record(target->shape);
         if (size < 0 || op != OP_ASSIGN || managed_array(target->shape) || program->spills == 32 ||
-            !internal_riscv64_place(program, value)) {
+            (moves && target->kind != EXPRESSION_NAME)) {
+            return false;
+        }
+        if (moves) {
+            if (value->kind == EXPRESSION_NAME && value->name.symbol == target->name.symbol) {
+                return true;
+            }
+            int offset = internal_local(program, target->name.symbol);
+            if (offset < 0) {
+                return false;
+            }
+            if (replaces) {
+                if (value->kind == EXPRESSION_CALL) {
+                    return internal_riscv64_record_call(program, value, target->name.symbol, offset);
+                }
+                internal_riscv64_record_owners(program, target->shape->structure, offset, false);
+            }
+            return internal_riscv64_initialize_stack(program, target->shape, offset, value);
+        }
+        if (!internal_riscv64_place(program, value)) {
             return false;
         }
         internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);

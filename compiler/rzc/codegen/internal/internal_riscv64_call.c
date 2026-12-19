@@ -1,12 +1,13 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_RISCV64_ENCODER
-bool internal_riscv64_call(InternalProgram *program, const Expression *call) {
+bool internal_riscv64_call_into(InternalProgram *program, const Expression *call, int result, bool indirect) {
     const Function *function = call->call.target;
     int arguments = call->call.arguments.count;
     if (function == NULL || function->body == NULL || call->call.callee != NULL || arguments != function->parameters.count ||
-        (!internal_riscv64_scalar(function->return_type) && !is_floating(function->return_type) && function->return_type != TYPE_VOID &&
-         !(managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0))) {
+        (result >= 0 ? !owned_record(function->return_shape) :
+         (!internal_riscv64_scalar(function->return_type) && !is_floating(function->return_type) && function->return_type != TYPE_VOID &&
+          !(managed_array(function->return_shape) && internal_riscv64_array_width(function->return_shape) != 0)))) {
         return false;
     }
     int locations[ENCODER_RISCV64_ARGUMENT_SLOTS];
@@ -54,6 +55,14 @@ bool internal_riscv64_call(InternalProgram *program, const Expression *call) {
         }
     }
     program->spills = spills;
+    if (result >= 0) {
+        result += stack_size;
+        if (indirect) {
+            internal_instruction(program, ENCODER_RISCV64_LOAD_STACK64, ENCODER_RISCV64_RESULT, (uint32_t)result);
+        } else {
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RISCV64_RESULT, (uint32_t)result);
+        }
+    }
     internal_call(program, internal_function_label(program, function));
     if (stack_size != 0) {
         internal_instruction(program, ENCODER_ADD_RSP, 0, (uint32_t)stack_size);

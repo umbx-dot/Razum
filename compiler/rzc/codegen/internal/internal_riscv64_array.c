@@ -34,6 +34,18 @@ bool internal_riscv64_array(InternalProgram *program, const Expression *value) {
             return value->call.is_slice || value->call.shrinks_array ? internal_riscv64_slice(program, value) :
                    internal_riscv64_call(program, value);
         case EXPRESSION_FIELD:
+            if (managed_array(value->shape)) {
+                if (!internal_riscv64_place(program, value)) {
+                    return false;
+                }
+                internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
+                internal_riscv64_memory(program, true, ENCODER_RAX, ENCODER_RCX, TYPE_POINTER);
+                internal_instruction(program, ENCODER_RISCV64_ADD_IMM, ENCODER_RCX, 8);
+                internal_riscv64_memory(program, true, ENCODER_RISCV64_LENGTH, ENCODER_RCX, TYPE_LONG);
+                return true;
+            }
+            return value->shape->count >= 0 && internal_riscv64_place(program, value) &&
+                   internal_riscv64_array_length(program, value, ENCODER_RISCV64_LENGTH);
         case EXPRESSION_INDEX:
             return value->shape->count >= 0 && internal_riscv64_place(program, value) &&
                    internal_riscv64_array_length(program, value, ENCODER_RISCV64_LENGTH);

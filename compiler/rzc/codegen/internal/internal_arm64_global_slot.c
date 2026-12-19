@@ -16,7 +16,7 @@ const InternalGlobal *internal_arm64_global_slot(InternalProgram *program, const
     int bytes = -1;
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
-        bytes = internal_riscv64_storage(source->shape);
+        bytes = owned_record(source->shape) ? -1 : internal_riscv64_storage(source->shape);
     } else
 #endif
 #ifdef RAZUM_ARM64_ENCODER

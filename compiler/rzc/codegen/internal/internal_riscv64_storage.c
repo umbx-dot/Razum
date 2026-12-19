@@ -2,16 +2,23 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 int internal_riscv64_storage(const Shape *shape) {
-    if (shape == NULL || (shape->kind != TYPE_POINTER && pointer_mode(shape) != POINTER_RAW)) {
+    if (shape == NULL) {
+        return -1;
+    }
+    if (managed_array(shape)) {
+        return internal_riscv64_array_width(shape) != 0 ? 16 : -1;
+    }
+    if (shape->kind != TYPE_POINTER && pointer_mode(shape) != POINTER_RAW) {
         return -1;
     }
     if (shape->kind == TYPE_ARRAY) {
         int width = internal_riscv64_storage(shape->element);
-        return width > 0 && shape->map_keys == NULL && shape->count >= 0 && shape->count <= ENCODER_RISCV64_FRAME_MAX / width ?
+        return width > 0 && shape->map_keys == NULL && pointer_mode(shape->element) == POINTER_RAW &&
+               !owned_record(shape->element) && shape->count >= 0 && shape->count <= ENCODER_RISCV64_FRAME_MAX / width ?
                width * shape->count : -1;
     }
     if (shape->kind == TYPE_STRUCT) {
-        if (owned_record(shape) || shape->structure == NULL) {
+        if (shape->structure == NULL) {
             return -1;
         }
         for (int index = 0; index < shape->structure->fields.count; index++) {

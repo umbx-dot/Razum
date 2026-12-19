@@ -5,6 +5,14 @@ bool internal_riscv64_array_length(InternalProgram *program, const Expression *v
     if (internal_riscv64_array_width(value->shape) == 0) {
         return false;
     }
+    if (value->kind == EXPRESSION_FIELD && managed_array(value->shape)) {
+        if (!internal_riscv64_place(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_RISCV64_ADD_IMM, ENCODER_RAX, 8);
+        internal_riscv64_memory(program, true, reg, ENCODER_RAX, TYPE_LONG);
+        return true;
+    }
     if (value->kind != EXPRESSION_NAME) {
         if (value->shape->count < 0) {
             return false;

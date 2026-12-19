@@ -6,6 +6,7 @@ bool internal_riscv64_allocate(InternalProgram *program, const Expression *value
     const Expression *count = value->allocation.count;
     bool checked = value->allocation.checked;
     if (size <= 0 || pointer_mode(value->allocation.element) != POINTER_RAW ||
+        owned_record(value->allocation.element) ||
         (array && (!checked || count == NULL || program->spills == 32)) ||
         (count != NULL && !internal_riscv64_value(program, count, TYPE_LONG))) {
         return false;

@@ -6,6 +6,22 @@ bool internal_riscv64_return_value(InternalProgram *program, const Statement *st
     if (value == NULL) {
         return internal_riscv64_drops(program, statement->owner_drops);
     }
+    if (owned_record(program->function->return_shape)) {
+        int destination = program->frame - 8;
+        if (value->kind == EXPRESSION_CALL) {
+            return internal_riscv64_call_into(program, value, destination, true) &&
+                   internal_riscv64_drops(program, statement->owner_drops);
+        }
+        int source = value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) : -1;
+        if (source < 0) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RCX, (uint32_t)source);
+        internal_instruction(program, ENCODER_RISCV64_LOAD_STACK64, ENCODER_RAX, (uint32_t)destination);
+        internal_riscv64_copy(program, shape_size(value->shape), shape_alignment(value->shape) >= 8);
+        internal_riscv64_record_owners(program, value->shape->structure, source, true);
+        return internal_riscv64_drops(program, statement->owner_drops);
+    }
     ValueType type = program->function->return_type;
     bool array = type == TYPE_ARRAY;
     if (!(array ? internal_riscv64_array(program, value) : internal_riscv64_value(program, value, type))) {

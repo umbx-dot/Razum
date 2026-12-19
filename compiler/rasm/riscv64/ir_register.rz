@@ -28,6 +28,7 @@ int riscv64_ir_register(int register) {
     case 8: return 14
     case 9: return 15
     case 30: return RISCV_RA
+    case 42: return 6
     case 44: return RISCV_A7
     case 45: return RISCV_ZERO
     case 46: return RISCV_COMPARE

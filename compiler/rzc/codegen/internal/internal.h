@@ -42,6 +42,7 @@ enum {
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_ADDRESS = 46, ENCODER_RISCV64_ENTRY = 47, ENCODER_RISCV64_FRAME_MAX = 0x100000,
+    ENCODER_RISCV64_RESULT = 42,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
     ENCODER_RISCV64_FLOAT0 = 48, ENCODER_RISCV64_FLOAT1 = 49, ENCODER_RISCV64_FLOAT2 = 50,
@@ -184,7 +185,12 @@ int internal_local(const InternalProgram *program, const Symbol *symbol);
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
-bool internal_riscv64_call(InternalProgram *program, const Expression *call);
+bool internal_riscv64_call_into(InternalProgram *program, const Expression *call, int result, bool indirect);
+static inline bool internal_riscv64_call(InternalProgram *program, const Expression *call) {
+    return internal_riscv64_call_into(program, call, -1, false);
+}
+bool internal_riscv64_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
+void internal_riscv64_record_owners(InternalProgram *program, const StructType *structure, int offset, bool clear);
 int internal_riscv64_array_width(const Shape *shape);
 int internal_riscv64_parameter_slots(PointerList parameters, int locations[], int *stack_size);
 void internal_riscv64_save_parameters(InternalProgram *program);
@@ -227,7 +233,7 @@ int internal_riscv64_slot(const Function *function, const Symbol *symbol);
 bool internal_riscv64_fixed_array(const Symbol *symbol);
 int internal_riscv64_index_slot(const InternalProgram *program, const Expression *value);
 bool internal_riscv64_index(InternalProgram *program, const Expression *value);
-bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op);
+bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op, bool replaces);
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right, ValueType type);
 bool internal_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type);

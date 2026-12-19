@@ -2,6 +2,14 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_initialize_stack(InternalProgram *program, const Shape *shape, int offset, const Expression *value) {
+    if (managed_array(shape) && value != NULL) {
+        if (!internal_riscv64_array(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_STORE_STACK64, ENCODER_RAX, (uint32_t)offset);
+        internal_instruction(program, ENCODER_STORE_STACK64, ENCODER_RISCV64_LENGTH, (uint32_t)offset + 8);
+        return true;
+    }
     int size = internal_riscv64_storage(shape);
     if (offset < 0 || size < 0) {
         return false;
@@ -33,12 +41,20 @@ bool internal_riscv64_initialize_stack(InternalProgram *program, const Shape *sh
         return true;
     }
     if (value->kind != EXPRESSION_LIST) {
-        if (!internal_riscv64_place(program, value)) {
+        bool moves = owned_record(shape);
+        if (moves && value->kind == EXPRESSION_CALL) {
+            return internal_riscv64_call_into(program, value, offset, false);
+        }
+        int source = moves && value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) : -1;
+        if ((moves && source < 0) || !internal_riscv64_place(program, value)) {
             return false;
         }
         internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
         internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
         internal_riscv64_copy(program, size, (offset & 7) == 0 && shape_alignment(shape) >= 8);
+        if (moves) {
+            internal_riscv64_record_owners(program, shape->structure, source, true);
+        }
         return true;
     }
     int count = value->list.count;
