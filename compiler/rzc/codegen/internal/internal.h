@@ -229,6 +229,8 @@ bool internal_riscv64_thread_primitive(InternalProgram *program, const InternalF
 void internal_riscv64_output_lock(InternalProgram *program, bool acquire, bool preserve);
 void internal_riscv64_find_byte(InternalProgram *program, int label);
 void internal_riscv64_copy_bytes(InternalProgram *program, int label);
+void internal_riscv64_fill_pixels(InternalProgram *program, int label);
+void internal_riscv64_copy_pixels(InternalProgram *program, int label);
 void internal_riscv64_json_ascii_end(InternalProgram *program, int label);
 void internal_riscv64_write_error(InternalProgram *program, int label);
 void internal_riscv64_read_input_byte(InternalProgram *program, int label);

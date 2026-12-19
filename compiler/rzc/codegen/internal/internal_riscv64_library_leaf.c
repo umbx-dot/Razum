@@ -63,6 +63,14 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
         internal_riscv64_copy_bytes(program, entry->label);
         return true;
     }
+    if (strcmp(function->source_path, "<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz") == 0) {
+        internal_riscv64_fill_pixels(program, entry->label);
+        return true;
+    }
+    if (strcmp(function->source_path, "<rzc>/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz") == 0) {
+        internal_riscv64_copy_pixels(program, entry->label);
+        return true;
+    }
     if (strcmp(function->source_path, "<rzc>/libraries/json/strings/json_ascii_end.rz") == 0) {
         internal_riscv64_json_ascii_end(program, entry->label);
         return true;
