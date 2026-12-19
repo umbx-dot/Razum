@@ -3,9 +3,11 @@
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_allocate(InternalProgram *program, const Expression *value) {
     const Expression *count = value->allocation.count;
+    ValueType type = value->allocation.element->kind;
     Shape array = {.kind = TYPE_ARRAY, .element = value->allocation.element};
     int width = internal_riscv64_array_width(&array);
-    if (width == 0 || count == NULL || !value->allocation.checked || program->spills == 32 ||
+    if ((!is_integer(type) && !is_floating(type) && type != TYPE_BOOL) || width == 0 || count == NULL ||
+        !value->allocation.checked || program->spills == 32 ||
         !internal_riscv64_value(program, count, TYPE_LONG)) {
         return false;
     }

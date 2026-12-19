@@ -25,8 +25,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             if (program->cpu == TARGET_CPU_RISCV64 && symbol != NULL &&
                 (statement->declaration.array_view || managed_array(symbol->shape))) {
                 stored = internal_riscv64_bind_array(program, symbol, value, false);
-            } else if (program->cpu == TARGET_CPU_RISCV64 && internal_riscv64_fixed_array(symbol)) {
-                stored = internal_riscv64_initialize_array(program, symbol, value);
+            } else if (program->cpu == TARGET_CPU_RISCV64 && symbol != NULL && is_aggregate(symbol->type)) {
+                stored = internal_riscv64_initialize_stack(program, symbol->shape, internal_local(program, symbol), value);
             } else
 #endif
             stored = internal_store(program, symbol, value, OP_ASSIGN);
@@ -50,7 +50,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return internal_riscv64_bind_array(program, target->name.symbol, statement->assignment.value, statement->replaces_owner) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
-            if (program->cpu == TARGET_CPU_RISCV64 && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
+            if (program->cpu == TARGET_CPU_RISCV64 &&
+                (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
                 return internal_riscv64_assign_place(program, target, statement->assignment.value, statement->assignment.operator) ?
                        INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
@@ -69,7 +70,8 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
-            if (program->cpu == TARGET_CPU_RISCV64 && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
+            if (program->cpu == TARGET_CPU_RISCV64 &&
+                (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
                 return internal_riscv64_assign_place(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif

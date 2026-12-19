@@ -4,7 +4,7 @@ import riscv64.ir_register
 enum Riscv64FloatOp {
     ADD, SUBTRACT, MULTIPLY, DIVIDE, EQUAL, LESS, LESS_EQUAL, MOVE, NEGATE,
     BITS_TO_SINGLE, BITS_TO_DOUBLE, WIDEN, NARROW,
-    FROM_SIGNED, FROM_ULONG, FROM_UINT, TO_SIGNED, TO_UNSIGNED
+    FROM_SIGNED, FROM_ULONG, FROM_UINT, TO_SIGNED, TO_UNSIGNED, DOUBLE_TO_BITS
 }
 
 bool riscv64_float_operation(Riscv64Instruction *word, int operation, int registers) {
@@ -25,6 +25,7 @@ bool riscv64_float_operation(Riscv64Instruction *word, int operation, int regist
         other = source
     case Riscv64FloatOp.BITS_TO_SINGLE: bits = 0xf0000053
     case Riscv64FloatOp.BITS_TO_DOUBLE: bits = 0xf2000053
+    case Riscv64FloatOp.DOUBLE_TO_BITS: bits = 0xe2000053
     case Riscv64FloatOp.WIDEN: bits = 0x42000053
     case Riscv64FloatOp.NARROW:
         bits = 0x40000053

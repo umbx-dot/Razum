@@ -10,7 +10,7 @@ void internal_arm64_output_lock(InternalProgram *program, bool acquire, bool pre
     }
     int *label = &program->arm64_output_labels[acquire];
     if (*label == 0) {
-        const Function *function = find_function(program->arm64_libraries, acquire ? "arm64_lock_output" : "arm64_unlock_output");
+        const Function *function = find_function(program->runtime_libraries, acquire ? "arm64_lock_output" : "arm64_unlock_output");
         if (function == NULL) {
             fatal_error("cannot load the ARM64 output mutex");
         }

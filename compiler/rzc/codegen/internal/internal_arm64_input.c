@@ -12,7 +12,7 @@ bool internal_arm64_input(InternalProgram *program, const Function *target) {
     }
     const char *name = target->source_path + sizeof ROOT - 1;
     if (strcmp(name, "read_double.rz") == 0) {
-        const Function *reader = program->arm64_libraries == NULL ? NULL : find_function(program->arm64_libraries, "arm64_read_real");
+        const Function *reader = program->runtime_libraries == NULL ? NULL : find_function(program->runtime_libraries, "arm64_read_real");
         if (reader == NULL) {
             return false;
         }

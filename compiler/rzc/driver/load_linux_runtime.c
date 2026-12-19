@@ -1,23 +1,23 @@
 #include "driver/driver.h"
 
-#ifdef RAZUM_ARM64_ENCODER
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
 #include "checking/checking.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
 #include <string.h>
 
-const Program *load_arm64_runtime(const Program *program) {
-    if (!program->arm64_stdio && !program->arm64_text && !program->arm64_sync_output) {
+const Program *load_linux_runtime(const Program *program) {
+    if (!program->native_stdio && !program->native_text && !program->arm64_sync_output) {
         return NULL;
     }
     static const char stdio[] = "import stdio.internal.arm64\n";
     static const char text[] = "import text.internal.arm64\n";
     static const char sync[] = "import stdio.internal.arm64_sync\n";
     char source[sizeof stdio + sizeof text + sizeof sync] = "";
-    if (program->arm64_stdio || program->arm64_text) {
+    if (program->native_stdio || program->native_text) {
         strcat(source, stdio);
     }
-    if (program->arm64_text) {
+    if (program->native_text) {
         strcat(source, text);
     }
     if (program->arm64_sync_output) {
@@ -25,14 +25,14 @@ const Program *load_arm64_runtime(const Program *program) {
     }
     size_t length = strlen(source);
     const char *previous = diagnostic_source_path;
-    LoadedProgram runtime = load_program("<rzc>/arm64-runtime.rz", arena_copy_text(source, length), length,
-                                         TARGET_LINUX, TARGET_CPU_ARM64, true, NULL);
+    LoadedProgram runtime = load_program("<rzc>/linux-runtime.rz", arena_copy_text(source, length), length,
+                                         TARGET_LINUX, program->cpu, true, NULL);
     if (diagnostic_count == 0) {
         check_program(runtime.program, false);
     }
     diagnostic_source_path = previous;
     if (diagnostic_count != 0) {
-        fatal_error("cannot load the ARM64 library runtime");
+        fatal_error("cannot load the Linux library runtime");
     }
     return runtime.program;
 }

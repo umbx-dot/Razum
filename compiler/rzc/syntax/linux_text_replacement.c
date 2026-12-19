@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-const char *arm64_text_replacement(const Function *function) {
+const char *linux_text_replacement(const Function *function) {
     static const char TEXT[] = "<rzc>/libraries/text/";
     if (!function->is_library || strncmp(function->source_path, TEXT, sizeof TEXT - 1) != 0) {
         return NULL;

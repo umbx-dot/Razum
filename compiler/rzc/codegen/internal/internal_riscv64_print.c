@@ -4,6 +4,8 @@
 #include <limits.h>
 #include <string.h>
 
+#include "checking/checking.h"
+
 static bool write_boolean(InternalProgram *program, bool newline) {
     size_t true_length = newline ? 5 : 4;
     size_t false_length = newline ? 6 : 5;
@@ -58,13 +60,36 @@ bool internal_riscv64_print(InternalProgram *program, const Function *target, co
         type = TYPE_STRING;
     } else if (strcmp(name, "chars.rz") == 0) {
         type = TYPE_ARRAY;
+    } else if (strcmp(name, "float.rz") == 0 || strcmp(name, "double.rz") == 0) {
+        type = name[0] == 'f' ? TYPE_FLOAT : TYPE_DOUBLE;
+    } else if (strcmp(name, "formatted_text.rz") == 0 && !newline) {
+        const Function *writer = program->runtime_libraries == NULL ? NULL :
+                                 find_function(program->runtime_libraries, "arm64_write_formatted_text");
+        if (writer == NULL || !internal_riscv64_value(program, value, TYPE_STRING)) {
+            return false;
+        }
+        internal_call(program, internal_function_label(program, writer));
+        return true;
     } else {
         return false;
     }
     if (!(type == TYPE_ARRAY ? internal_riscv64_array(program, value) : internal_riscv64_value(program, value, type))) {
         return false;
     }
-    if (type == TYPE_BOOL) {
+    if (is_floating(type)) {
+        const Function *writer = program->runtime_libraries == NULL ? NULL : find_function(program->runtime_libraries, "arm64_write_real");
+        if (writer == NULL) {
+            return false;
+        }
+        int fp = ENCODER_RISCV64_FLOAT0;
+        if (type == TYPE_FLOAT) {
+            internal_riscv64_float_op(program, RISCV64_FP_WIDEN, fp, fp, ENCODER_RISCV64_ZERO);
+        }
+        internal_riscv64_float_op(program, RISCV64_FP_DOUBLE_TO_BITS, ENCODER_RAX, fp, ENCODER_RISCV64_ZERO);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RSI, type == TYPE_FLOAT ? 7 : 15);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RDX, newline);
+        internal_call(program, internal_function_label(program, writer));
+    } else if (type == TYPE_BOOL) {
         if (!write_boolean(program, newline)) {
             return false;
         }

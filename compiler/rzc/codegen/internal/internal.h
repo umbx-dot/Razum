@@ -87,7 +87,7 @@ typedef enum {
     RISCV64_FP_EQUAL, RISCV64_FP_LESS, RISCV64_FP_LESS_EQUAL, RISCV64_FP_MOVE, RISCV64_FP_NEGATE,
     RISCV64_FP_BITS_TO_SINGLE, RISCV64_FP_BITS_TO_DOUBLE,
     RISCV64_FP_WIDEN, RISCV64_FP_NARROW, RISCV64_FP_FROM_SIGNED, RISCV64_FP_FROM_ULONG, RISCV64_FP_FROM_UINT,
-    RISCV64_FP_TO_SIGNED, RISCV64_FP_TO_UNSIGNED
+    RISCV64_FP_TO_SIGNED, RISCV64_FP_TO_UNSIGNED, RISCV64_FP_DOUBLE_TO_BITS
 } Riscv64FloatOp;
 
 typedef struct {
@@ -143,7 +143,7 @@ typedef struct {
     int read_input_byte_label;
     int read_input_line_label;
     int read_integer_label;
-    const Program *arm64_libraries;
+    const Program *runtime_libraries;
     const Program *source_program;
     bool optimize;
     bool windows;
@@ -201,6 +201,9 @@ void internal_riscv64_decimal(InternalProgram *program);
 bool internal_riscv64_print(InternalProgram *program, const Function *target, const Expression *value);
 void internal_riscv64_text_length(InternalProgram *program);
 bool internal_riscv64_place(InternalProgram *program, const Expression *value);
+int internal_riscv64_storage(const Shape *shape);
+void internal_riscv64_clear_stack(InternalProgram *program, int offset, int size);
+bool internal_riscv64_initialize_stack(InternalProgram *program, const Shape *shape, int offset, const Expression *value);
 void internal_riscv64_memory(InternalProgram *program, bool load, int reg, int address, ValueType type);
 void internal_riscv64_stack_value(InternalProgram *program, bool load, int reg, int offset, ValueType type);
 void internal_riscv64_narrow(InternalProgram *program, ValueType type);
@@ -218,7 +221,6 @@ bool internal_riscv64_float_assign(InternalProgram *program, const Symbol *symbo
                                    const Expression *value, Operator op);
 int internal_riscv64_slot(const Function *function, const Symbol *symbol);
 bool internal_riscv64_fixed_array(const Symbol *symbol);
-bool internal_riscv64_initialize_array(InternalProgram *program, const Symbol *symbol, const Expression *value);
 int internal_riscv64_index_slot(const InternalProgram *program, const Expression *value);
 bool internal_riscv64_index(InternalProgram *program, const Expression *value);
 bool internal_riscv64_assign_place(InternalProgram *program, const Expression *target, const Expression *value, Operator op);

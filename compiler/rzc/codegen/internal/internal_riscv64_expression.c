@@ -61,6 +61,15 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             return internal_riscv64_call(program, value);
         case EXPRESSION_ADDRESS:
             return internal_riscv64_place(program, value->unary.operand);
+        case EXPRESSION_FIELD:
+            if (value->field.is_length) {
+                return internal_riscv64_array_length(program, value->field.base, ENCODER_RAX);
+            }
+            if (!internal_riscv64_place(program, value)) {
+                return false;
+            }
+            internal_riscv64_memory(program, true, ENCODER_RAX, ENCODER_RAX, value->type);
+            return true;
         case EXPRESSION_DEREF:
         case EXPRESSION_INDEX: {
             int offset = value->kind == EXPRESSION_INDEX ? internal_riscv64_index_slot(program, value) : -1;
@@ -74,8 +83,6 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             internal_riscv64_memory(program, true, ENCODER_RAX, ENCODER_RAX, value->type);
             return true;
         }
-        case EXPRESSION_FIELD:
-            return value->field.is_length && internal_riscv64_array_length(program, value->field.base, ENCODER_RAX);
         case EXPRESSION_CAST:
             return internal_riscv64_value(program, value->cast.operand, value->type);
         case EXPRESSION_CONDITIONAL: {

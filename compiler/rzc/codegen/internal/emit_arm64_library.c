@@ -12,7 +12,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         return (TextBuffer){0};
     }
     InternalProgram lowered = {.label_count = ENCODER_FUNCTION_LABEL, .optimize = program->optimize,
-                               .cpu = TARGET_CPU_ARM64, .arm64_sync_output = program->arm64_sync_output, .arm64_libraries = runtime,
+                               .cpu = TARGET_CPU_ARM64, .arm64_sync_output = program->arm64_sync_output, .runtime_libraries = runtime,
                                .arm64_relocatable = shared_name == NULL};
     TextBuffer names = {0};
     TextBuffer symbols = {0};

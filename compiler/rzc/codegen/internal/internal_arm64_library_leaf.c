@@ -61,17 +61,6 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }
-    if (internal_linux_syscall_leaf(program, entry)) {
-        return true;
-    }
-    if (strcmp(function->source_path, "<rzc>/libraries/linux/read_clock.rz") != 0) {
-        return false;
-    }
-    const int clock_gettime = 113;
-    internal_instruction(program, ENCODER_LABEL, entry->label, 0);
-    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_ARM64_RESULT, clock_gettime);
-    internal_instruction(program, ENCODER_ARM64_SYSCALL, 0, 0);
-    internal_instruction(program, ENCODER_RET, 0, 0);
-    return true;
+    return internal_linux_syscall_leaf(program, entry);
 }
 #endif

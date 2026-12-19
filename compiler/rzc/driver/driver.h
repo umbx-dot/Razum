@@ -63,7 +63,7 @@ extern PointerList import_folders;
 
 LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, TargetCPU cpu,
                            bool allow_module, TextBuffer *inputs);
-const Program *load_arm64_runtime(const Program *program);
+const Program *load_linux_runtime(const Program *program);
 CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
                                bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs);

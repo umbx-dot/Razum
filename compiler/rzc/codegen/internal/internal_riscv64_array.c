@@ -29,6 +29,10 @@ bool internal_riscv64_array(InternalProgram *program, const Expression *value) {
         case EXPRESSION_CALL:
             return value->call.is_slice || value->call.shrinks_array ? internal_riscv64_slice(program, value) :
                    internal_riscv64_call(program, value);
+        case EXPRESSION_FIELD:
+        case EXPRESSION_INDEX:
+            return value->shape->count >= 0 && internal_riscv64_place(program, value) &&
+                   internal_riscv64_array_length(program, value, ENCODER_RISCV64_LENGTH);
         case EXPRESSION_CONDITIONAL: {
             int otherwise = internal_label(program);
             int done = internal_label(program);

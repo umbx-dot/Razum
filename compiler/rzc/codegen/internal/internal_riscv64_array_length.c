@@ -2,8 +2,15 @@
 
 #ifdef RAZUM_RISCV64_ENCODER
 bool internal_riscv64_array_length(InternalProgram *program, const Expression *value, int reg) {
-    if (value->kind != EXPRESSION_NAME || internal_riscv64_array_width(value->shape) == 0) {
+    if (internal_riscv64_array_width(value->shape) == 0) {
         return false;
+    }
+    if (value->kind != EXPRESSION_NAME) {
+        if (value->shape->count < 0) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_MOV_IMM, reg, (uint32_t)value->shape->count);
+        return true;
     }
     const Symbol *symbol = value->name.symbol;
     int offset = internal_local(program, symbol);

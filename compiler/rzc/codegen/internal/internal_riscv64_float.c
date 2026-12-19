@@ -25,6 +25,7 @@ bool internal_riscv64_float(InternalProgram *program, const Expression *value, b
     switch (value->kind) {
         case EXPRESSION_NAME:
         case EXPRESSION_DEREF:
+        case EXPRESSION_FIELD:
         case EXPRESSION_INDEX: {
             int offset = value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) :
                          value->kind == EXPRESSION_INDEX ? internal_riscv64_index_slot(program, value) : -1;

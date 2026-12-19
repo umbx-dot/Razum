@@ -24,7 +24,15 @@ bool internal_riscv64_call(InternalProgram *program, const Expression *call) {
         const Expression *value = LIST_AT(call->call.arguments, Expression, index);
         const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
         bool array = parameter->type == TYPE_ARRAY;
-        if (!(array ? internal_riscv64_array(program, value) : internal_riscv64_value(program, value, parameter->type))) {
+        bool supported;
+        if (array) {
+            supported = internal_riscv64_array(program, value);
+        } else if (parameter->type == TYPE_STRUCT && value->type != TYPE_POINTER) {
+            supported = internal_riscv64_place(program, value);
+        } else {
+            supported = internal_riscv64_value(program, value, parameter->type == TYPE_STRUCT ? TYPE_POINTER : parameter->type);
+        }
+        if (!supported) {
             program->spills = spills;
             program->riscv64_temporary -= stack_size;
             return false;

@@ -57,7 +57,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
-        const Program *runtime = load_arm64_runtime(loaded.program);
+        const Program *runtime = load_linux_runtime(loaded.program);
         const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
         TextBuffer arm64 = object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
                            emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
@@ -86,7 +86,8 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (cpu == TARGET_CPU_RISCV64) {
 #ifdef RAZUM_RISCV64_ENCODER
-        TextBuffer riscv64 = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
+        const Program *runtime = load_linux_runtime(loaded.program);
+        TextBuffer riscv64 = emit_internal_program(loaded.program, cpu, runtime, NULL, NULL);
         if (riscv64.data == NULL) {
             fatal_error("Rasm's Linux RISC-V backend cannot lower this program yet");
         }
