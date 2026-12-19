@@ -349,7 +349,14 @@ function sourcePage(docs, source) {
 
 function apiPage(docs) {
     const entries = docs.index.filter((entry) => entry.api).sort((a, b) => a.title.localeCompare(b.title, "en"));
-    const groups = Map.groupBy(entries, (entry) => entry.title[0].toUpperCase());
+    const groups = new Map();
+    for (const entry of entries) {
+        const letter = entry.title[0].toUpperCase();
+        if (!groups.has(letter)) {
+            groups.set(letter, []);
+        }
+        groups.get(letter).push(entry);
+    }
     const sections = Array.from(groups, ([letter, items]) => `
         <section class="api-section">
             <h2 id="index-${letter.toLowerCase()}">${letter}</h2>
