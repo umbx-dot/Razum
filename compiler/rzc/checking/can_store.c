@@ -37,7 +37,7 @@ bool literal_fits(const Expression *value, ValueType target) {
 _Static_assert(TYPE_STRING == 14 && POINTER_RAW == 0 && POINTER_OWNED == 1 && POINTER_SHARED == 2 && POINTER_EXCLUSIVE == 3,
                "checker storage compatibility tags");
 
-static CheckStoreValue store_value(const Expression *value) {
+CheckStoreValue store_value(const Expression *value) {
     return (CheckStoreValue){
         .scalar = scalar_operand(value),
         .shape = (CheckTypeShape *)value->shape,

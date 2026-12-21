@@ -19,7 +19,7 @@ void check_condition(Checker *checker, Expression *condition, const char *contex
     }
 }
 
-static void char_beside_integer(const Expression *other, Expression *text) {
+void char_beside_integer(const Expression *other, Expression *text) {
     bool is_text = text->kind == EXPRESSION_STRING || (text->kind == EXPRESSION_CONDITIONAL && text->type == TYPE_STRING);
     if (is_text && (other->type == TYPE_CHAR || (is_integer(other->type) && is_one_character_text(text)))) {
         text_as_char(text);
@@ -120,40 +120,6 @@ static ValueType check_cast(Checker *checker, Expression *expression) {
         compile_error(expression->line, expression->column, "%s cannot be converted to %s", type_with_article(source), type_name(target));
     }
     return target;
-}
-
-static ValueType check_conditional(Checker *checker, Expression *expression) {
-    check_condition(checker, expression->conditional.condition, "a ? : condition");
-    Expression *when_true = expression->conditional.when_true;
-    Expression *when_false = expression->conditional.when_false;
-    ValueType left = check_expression(checker, when_true);
-    ValueType right = check_expression(checker, when_false);
-    char_beside_integer(when_true, when_false);
-    char_beside_integer(when_false, when_true);
-    left = when_true->type;
-    right = when_false->type;
-    if (is_address_value(left) && is_address_value(right) && pointers_compatible(when_true, when_false)) {
-        expression->shape = when_true->shape != NULL ? when_true->shape : when_false->shape;
-        return left == TYPE_FUNCTION || right == TYPE_FUNCTION ? TYPE_FUNCTION : TYPE_POINTER;
-    }
-    if (left == TYPE_ARRAY && right == TYPE_ARRAY && pointer_mode(when_true->shape) == POINTER_OWNED &&
-        same_shape(when_true->shape, when_false->shape)) {
-        expression->shape = when_true->shape;
-        return TYPE_ARRAY;
-    }
-    if (left == right && !is_aggregate(left)) {
-        bool same_enum = when_true->shape != NULL && when_false->shape != NULL && when_true->shape->enumeration != NULL &&
-                         when_true->shape->enumeration == when_false->shape->enumeration;
-        if (same_enum) {
-            expression->shape = when_true->shape;
-        }
-        return left;
-    }
-    if (is_numeric(left) && is_numeric(right)) {
-        return operation_type(when_true, when_false, expression->line, expression->column, "? :");
-    }
-    compile_error(expression->line, expression->column, "both sides of ? : must have one type, not %s and %s",
-                  type_with_article(left), type_with_article(right));
 }
 
 static ValueType literal_type(const Expression *expression) {

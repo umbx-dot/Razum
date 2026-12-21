@@ -52,7 +52,7 @@ bash ../razum-dev/check.sh .
 
 Use Git Bash for this command on Windows. The script runs the native build and suite in a temporary tree. NASM is used for reference comparisons. The public workflow checks that the installed toolchain can build and run a program.
 
-Seeded builds use Razum for declaration lookup and type compatibility, including numeric conversions, casts, assignments, and pointer comparisons. The full suite compares accepted programs and diagnostics with the C recovery compiler.
+Seeded builds use Razum for name lookup, type resolution, struct layout, and compatibility checks. The C recovery compiler keeps independent implementations of these rules. The suite compares both compilers on valid and invalid programs, including nested records, arrays, function types, and checked borrows.
 
 ## Run the website
 

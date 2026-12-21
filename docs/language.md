@@ -357,6 +357,16 @@ From lowest to highest precedence. Operators on one level group left to right: `
 | 11 | `*` `/` `%` | two numbers; `%` integers only | the operation type |
 | 12 | `-x` `!x` `~x` `(type)x` `&x` `*p` | number; bool or integer; integer; see casts; a place; a pointer | `-x`, `~x`: x's type, at least `int`; `!x`: `bool`; see [pointers](#pointers) |
 
+When a conditional chooses between pointers, both branches must point to the same type. Function values must have matching signatures. A raw pointer or function value can be paired with `null`.
+
+```razum
+int first = 7
+int second = 9
+int *selected = use_first ? &first : &second
+```
+
+An owned pointer can be paired with another owner or a fresh allocation of the same type, in either order. If either branch can move an owner, you cannot read that owner after the choice without first assigning it a new value.
+
 `? :` groups to the right: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. As in C, `&`, `|` and `^` bind looser than `==`: write `(flags & 4) != 0`.
 
 ### The operation type

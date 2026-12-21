@@ -3,11 +3,6 @@ import checking.scalar_types
 import checking.same_shape
 import checking.store_value
 
-const int CHECK_POINTER_RAW = 0
-const int CHECK_POINTER_OWNED = 1
-const int CHECK_POINTER_SHARED = 2
-const int CHECK_POINTER_EXCLUSIVE = 3
-
 export bool rzc_store_shape(CheckScalarType types[], CheckTypeShape *target, CheckStoreValue *value) {
     int wanted_mode = target.mode
     CheckTypeShape *given = value.shape

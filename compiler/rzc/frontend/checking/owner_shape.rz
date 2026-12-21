@@ -1,0 +1,30 @@
+import checking.type_shape
+import checking.scalar_types
+
+export bool rzc_plain_shape(CheckScalarType *types, CheckTypeShape *shape) {
+    while (shape.kind == CHECK_SHAPE_ARRAY) {
+        if (shape.count < 0) { return false }
+        shape = shape.element
+    }
+    if (shape.kind == CHECK_SHAPE_RECORD) { return shape.record.plain }
+    int kind = types[shape.kind].kind
+    return shape.kind == CHECK_SCALAR_BOOL || kind == CHECK_KIND_INTEGER || kind == CHECK_KIND_FLOATING
+}
+
+bool checker_owned_record(CheckTypeShape *shape) {
+    return shape.kind == CHECK_SHAPE_RECORD && shape.record.has_owned_fields
+}
+
+export bool rzc_borrowable_shape(CheckScalarType *types, CheckTypeShape *shape) {
+    return rzc_plain_shape(types, shape.element) ||
+           (shape.kind == CHECK_SHAPE_POINTER && shape.mode != CHECK_POINTER_OWNED && checker_owned_record(shape.element))
+}
+
+export bool rzc_interface_shape(CheckScalarType *types, CheckTypeShape *shape, bool result) {
+    if (shape.mode != CHECK_POINTER_RAW) { return rzc_borrowable_shape(types, shape) }
+    if (shape.kind != CHECK_SHAPE_RECORD && shape.kind != CHECK_SHAPE_ARRAY && rzc_plain_shape(types, shape)) {
+        return true
+    }
+    if (result) { return shape.kind == CHECK_SCALAR_VOID || checker_owned_record(shape) }
+    return shape.kind == CHECK_SCALAR_STRING
+}

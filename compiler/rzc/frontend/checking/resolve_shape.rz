@@ -1,0 +1,74 @@
+import checking.declaration_name
+import checking.owner_shape
+import checking.shape_size
+import checking.type_shape
+import checking.scalar_types
+
+const int CHECK_LAYOUT_DONE = 2
+const int CHECK_RESOLVED = 0
+const int CHECK_NEEDS_COUNT = 1
+const int CHECK_NEEDS_LAYOUT = 2
+const int CHECK_UNKNOWN_NAME = 3
+const int CHECK_SIZED_PARAMETER = 4
+const int CHECK_OWNED_ELEMENT = 5
+const int CHECK_ARRAY_OVERFLOW = 6
+
+struct CheckResolution {
+    CheckScalarType *types
+    CheckNameSlot *records
+    long record_capacity
+    CheckNameSlot *enums
+    long enum_capacity
+    CheckTypeShape *pending
+    int field_index
+    int size
+    int alignment
+}
+
+export int rzc_resolve_shape(CheckResolution *state, CheckTypeShape *shape, bool indirect) {
+    if (shape.kind == CHECK_SHAPE_FUNCTION) {
+        for (int i = 0; i < shape.parameters.count; i++) {
+            CheckTypeShape *parameter = shape.parameters.items[i]
+            if (parameter.kind == CHECK_SHAPE_ARRAY && parameter.count >= 0) {
+                state.pending = parameter
+                return CHECK_SIZED_PARAMETER
+            }
+            int status = rzc_resolve_shape(state, parameter, true)
+            if (status != CHECK_RESOLVED) { return status }
+        }
+        return rzc_resolve_shape(state, shape.result, true)
+    }
+    if (shape.kind == CHECK_SHAPE_POINTER) {
+        return rzc_resolve_shape(state, shape.element, true)
+    }
+    if (shape.kind == CHECK_SHAPE_ARRAY) {
+        if (shape.count_expression != null) {
+            state.pending = shape
+            return CHECK_NEEDS_COUNT
+        }
+        CheckTypeShape *element = shape.element
+        int status = rzc_resolve_shape(state, element, indirect)
+        if (status != CHECK_RESOLVED || indirect) { return status }
+        if (checker_owned_record(element)) {
+            state.pending = shape
+            return CHECK_OWNED_ELEMENT
+        }
+        if (shape.count > 0 && (long)shape.count * rzc_shape_size(state.types, element) > 2147483647) {
+            state.pending = shape
+            return CHECK_ARRAY_OVERFLOW
+        }
+        return CHECK_RESOLVED
+    }
+    if (shape.kind != CHECK_SHAPE_RECORD || shape.record != null) { return CHECK_RESOLVED }
+    byte *enumeration = checker_name_slot(state.enums, state.enum_capacity, shape.name, null)
+    if (enumeration != null) {
+        shape.kind = CHECK_SCALAR_INT
+        shape.enumeration = enumeration
+        return CHECK_RESOLVED
+    }
+    shape.record = (CheckRecord *)checker_name_slot(state.records, state.record_capacity, shape.name, null)
+    state.pending = shape
+    if (shape.record == null) { return CHECK_UNKNOWN_NAME }
+    if (!indirect && shape.record.layout != CHECK_LAYOUT_DONE) { return CHECK_NEEDS_LAYOUT }
+    return CHECK_RESOLVED
+}

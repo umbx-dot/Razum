@@ -117,9 +117,15 @@ typedef struct {
     int column;
 } EnumMember;
 
+typedef struct {
+    struct CheckNameSlot *items;
+    int64_t capacity;
+} DeclarationIndex;
+
 struct EnumType {
     const char *name;
     PointerList members;
+    DeclarationIndex member_names;
     Shape *shape;
     int line;
     int column;
@@ -150,6 +156,8 @@ struct StructType {
     const char *source_path;
     LayoutState layout;
     bool has_owned_fields;
+    bool plain;
+    DeclarationIndex field_names;
 };
 
 static inline bool owned_record(const Shape *shape) {

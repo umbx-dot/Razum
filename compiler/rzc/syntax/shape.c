@@ -17,6 +17,17 @@ bool is_aggregate(ValueType type) {
     return type == TYPE_ARRAY || type == TYPE_STRUCT;
 }
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+
+int shape_size(const Shape *shape) {
+    return rzc_shape_size((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape);
+}
+
+int shape_alignment(const Shape *shape) {
+    return rzc_shape_alignment((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape);
+}
+#else
 int shape_size(const Shape *shape) {
     switch (shape->kind) {
         case TYPE_ARRAY: return managed_array(shape) ? 16 : shape->count * shape_size(shape->element);
@@ -32,6 +43,7 @@ int shape_alignment(const Shape *shape) {
         default: return type_info(shape->kind)->size;
     }
 }
+#endif
 
 static void describe_into(const Shape *shape, char *text, size_t size) {
     if (shape->map_keys != NULL) {

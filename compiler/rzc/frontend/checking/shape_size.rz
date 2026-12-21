@@ -1,0 +1,17 @@
+import checking.type_shape
+import checking.scalar_types
+
+export int rzc_shape_size(CheckScalarType *types, CheckTypeShape *shape) {
+    int count = 1
+    while (shape.kind == CHECK_SHAPE_ARRAY) {
+        if (shape.mode != CHECK_POINTER_RAW) {
+            return count * 2 * types[CHECK_SHAPE_POINTER].size
+        }
+        count *= shape.count
+        shape = shape.element
+    }
+    if (shape.kind == CHECK_SHAPE_RECORD) {
+        return count * shape.record.size
+    }
+    return count * types[shape.kind].size
+}

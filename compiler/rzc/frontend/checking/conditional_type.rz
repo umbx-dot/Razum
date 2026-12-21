@@ -1,0 +1,35 @@
+import checking.type_shape
+import checking.scalar_types
+import checking.store_value
+import checking.same_shape
+import checking.compatible_addresses
+
+export int rzc_conditional_type(CheckStoreValue *yes, CheckStoreValue *no, CheckTypeShape **result) {
+    int left = yes.scalar.type
+    int right = no.scalar.type
+    CheckTypeShape *a = yes.shape
+    CheckTypeShape *b = no.shape
+    if (left == CHECK_SHAPE_POINTER || left == CHECK_SHAPE_FUNCTION) {
+        if (!rzc_compatible_addresses(left, a, right, b)) { return CHECK_SCALAR_UNKNOWN }
+        int first = a == null ? CHECK_POINTER_RAW : a.mode
+        int second = b == null ? CHECK_POINTER_RAW : b.mode
+        if (first == second) {
+            *result = a == null ? b : a
+        } else if (first == CHECK_POINTER_OWNED && no.allocated && !no.allocation_array) {
+            *result = a
+        } else if (second == CHECK_POINTER_OWNED && yes.allocated && !yes.allocation_array) {
+            *result = b
+        } else {
+            return CHECK_SCALAR_UNKNOWN
+        }
+        return left == CHECK_SHAPE_FUNCTION || right == CHECK_SHAPE_FUNCTION ? CHECK_SHAPE_FUNCTION : CHECK_SHAPE_POINTER
+    }
+    if (left != right || left == CHECK_SHAPE_RECORD) { return CHECK_SCALAR_UNKNOWN }
+    if (left == CHECK_SHAPE_ARRAY) {
+        if (a.mode != CHECK_POINTER_OWNED || !rzc_same_shape(a, b)) { return CHECK_SCALAR_UNKNOWN }
+        *result = a
+    } else if (a != null && b != null && a.enumeration != null && a.enumeration == b.enumeration) {
+        *result = a
+    }
+    return left
+}

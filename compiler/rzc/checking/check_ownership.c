@@ -5,17 +5,29 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+
+bool owner_borrowable_shape(const Shape *shape) {
+    return rzc_borrowable_shape((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape);
+}
+#else
 bool owner_borrowable_shape(const Shape *shape) {
     PointerMode mode = pointer_mode(shape);
     return owner_plain_shape(shape->element) ||
            (shape->kind == TYPE_POINTER && mode != POINTER_OWNED && owned_record(shape->element));
 }
+#endif
 
 static void check_interface_shape(const Shape *shape, bool result) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    bool valid = rzc_interface_shape((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape, result);
+#else
     PointerMode mode = pointer_mode(shape);
     bool valid = mode != POINTER_RAW ? owner_borrowable_shape(shape) :
                  (owner_plain_shape(shape) && !is_aggregate(shape->kind)) ||
                  (result ? shape->kind == TYPE_VOID || owned_record(shape) : shape->kind == TYPE_STRING);
+#endif
     if (!valid) {
         compile_error(shape->line, shape->column, "checked function interfaces require plain scalars or managed pointers");
     }

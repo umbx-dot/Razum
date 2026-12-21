@@ -29,6 +29,18 @@ void index_declaration_names(Program *program) {
     names->structs = index_declarations(&program->structs, offsetof(StructType, name));
     names->enums = index_declarations(&program->enums, offsetof(EnumType, name));
     names->globals = index_declarations(&program->globals, offsetof(GlobalVariable, name));
+    for (int i = 0; i < program->structs.count; i++) {
+        StructType *record = LIST_AT(program->structs, StructType, i);
+        if (record->fields.count >= 16) {
+            record->field_names = index_declarations(&record->fields, offsetof(Field, name));
+        }
+    }
+    for (int i = 0; i < program->enums.count; i++) {
+        EnumType *type = LIST_AT(program->enums, EnumType, i);
+        if (type->members.count >= 16) {
+            type->member_names = index_declarations(&type->members, offsetof(EnumMember, name));
+        }
+    }
     program->declaration_names = names;
 }
 

@@ -4,15 +4,6 @@
 
 #include "common/diagnostics.h"
 
-static bool is_global_name(const Program *program, const char *name) {
-    for (int index = 0; index < program->globals.count; index++) {
-        if (strcmp(LIST_AT(program->globals, GlobalVariable, index)->name, name) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 typedef struct {
     const Program *program;
     int index;
@@ -49,7 +40,7 @@ static void check_signature(void *data) {
         if (first != function) {
             compile_error(function->line, function->column, "'%s' is already declared at %s:%d", function->name, first->source_path, first->line);
         }
-        if (is_global_name(program, function->name)) {
+        if (find_global(program, function->name) != NULL) {
             compile_error(function->line, function->column, "'%s' is already the name of a global variable", function->name);
         }
         for (int parameter_index = 0; parameter_index < function->parameters.count; parameter_index++) {
