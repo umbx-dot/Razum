@@ -360,9 +360,12 @@ From lowest to highest precedence. Operators on one level group left to right: `
 When a conditional chooses between pointers, both branches must point to the same type. Function values must have matching signatures. A raw pointer or function value can be paired with `null`.
 
 ```razum
-int first = 7
-int second = 9
-int *selected = use_first ? &first : &second
+int choose(bool use_first) {
+    int first = 7
+    int second = 9
+    int *selected = use_first ? &first : &second
+    return *selected
+}
 ```
 
 An owned pointer can be paired with another owner or a fresh allocation of the same type, in either order. If either branch can move an owner, you cannot read that owner after the choice without first assigning it a new value.

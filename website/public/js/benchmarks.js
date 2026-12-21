@@ -9,9 +9,10 @@ const header = `<header class="benchmarks-intro">
 
 const commands = `<section aria-labelledby="reproduce-the-results">
     <h2 id="reproduce-the-results">Reproduce the results</h2>
-    <p>From the repository root:</p>
+    <p>The <a href="https://github.com/umbx-dot/Razum-dev">private development checkout</a> contains the benchmark scripts. Use a saved compiler executable as the baseline.</p>
     <pre class="code-block"><code>python benchmarks/run_libraries.py
 python benchmarks/run_projects.py build/rz --native
+python benchmarks/run_checker.py build/baseline/rzc build/rzc
 python benchmarks/run_compiler.py
 python benchmarks/run.py --compare c --compare cpp --compare rust --cpu znver3 -- -march=znver3</code></pre>
     <p>Use <code>--baseline PATH</code> for the library before/after comparison and <code>python3</code> if needed. See <a href="/docs/optimizer.md">target flags and comparison options</a>.</p>
@@ -28,18 +29,19 @@ function chart(bars, maximum = Math.max(...bars.map(([, value]) => Number(value)
     }).join("")}</dl>`;
 }
 
-function compilerCharts(workloads) {
+function compilerCharts(workloads, id, heading) {
     if (!workloads.length) {
         return "";
     }
-    return `<section class="benchmark-section" aria-labelledby="compiler-performance">
+    const frontend = workloads[0].frontend;
+    return `<section class="benchmark-section" aria-labelledby="${id}">
         <div class="benchmark-section-heading">
-            <h2 id="compiler-performance">Razum vs. C, C++ and Rust</h2>
-            <p>Each workload has its own scale.</p>
+            <h2 id="${id}">${heading}</h2>
+            <p>${frontend ? "Arch Linux · " : ""}Each workload has its own scale.</p>
         </div>
         <div class="benchmark-compiler-grid">
             ${workloads.map(({ name, bars, target }) => `<article class="benchmark-card">
-                <div class="benchmark-card-heading"><h3>${escapeHtml(name)}</h3><code>${target}</code></div>
+                <div class="benchmark-card-heading"><h3>${escapeHtml(name)}</h3>${frontend ? "" : `<code>${target}</code>`}</div>
                 ${chart(bars)}
             </article>`).join("")}
         </div>
@@ -101,15 +103,18 @@ export async function renderBenchmarks(root, anchor) {
             link: (url) => url.startsWith("docs/optimizer.md") ? "/docs/optimizer.md" : null,
         });
         const workloads = libraryBenchmarks(markdown);
-        const compilers = compilerCharts(compilerBenchmarks(markdown));
+        const rows = compilerBenchmarks(markdown);
+        const runtime = compilerCharts(rows.filter((row) => !row.frontend), "compiler-performance", "Program runtime");
+        const frontend = compilerCharts(rows.filter((row) => row.frontend), "frontend-performance", "Compiler speed");
         const libraries = librarySection(workloads);
         const projects = projectSection(projectBenchmarks(markdown));
         root.innerHTML = `${header}<nav class="benchmark-jumps" aria-label="Benchmark sections">
-            ${compilers ? '<a href="#/benchmarks#compiler-performance">Compiler</a>' : ""}
+            ${runtime ? '<a href="#/benchmarks#compiler-performance">Program runtime</a>' : ""}
+            ${frontend ? '<a href="#/benchmarks#frontend-performance">Compiler speed</a>' : ""}
             ${libraries ? '<a href="#/benchmarks#library-performance">Libraries</a>' : ""}
             ${projects ? '<a href="#/benchmarks#project-charts">Project builds</a>' : ""}
             <a href="#/benchmarks#benchmark-report">Full results</a>
-        </nav>${compilers}${libraries}${projects}<details class="benchmark-details" id="benchmark-report">
+        </nav>${runtime}${frontend}${libraries}${projects}<details class="benchmark-details" id="benchmark-report">
             <summary>Full results, methodology and commands</summary>
             <div class="lesson-body">${html}${commands}</div>
         </details>`;

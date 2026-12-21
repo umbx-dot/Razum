@@ -45,7 +45,7 @@ function addFrontendRun(workloads, rows, columns) {
     for (const row of rows) {
         const bars = timings(columns.map((column) => [column, row[column]]));
         if (row.Workload && complete(bars)) {
-            workloads.set(row.Workload, { bars, target: "Arch Linux" });
+            workloads.set(row.Workload, { bars, target: "Arch Linux", frontend: true });
         }
     }
 }
@@ -66,6 +66,7 @@ export function compilerBenchmarks(report) {
 
     addFrontendRun(workloads, table(report, "Compiler frontend performance"), ["C lexer", "Razum lexer"]);
     addFrontendRun(workloads, table(report, "Compiler parser performance"), ["C parser", "Razum parser"]);
+    addFrontendRun(workloads, table(report, "Type checking"), ["Before", "After"]);
 
     const order = ["Mandelbrot", "Integer loop", "Quicksort"];
     const names = new Set([...order, ...workloads.keys()]);
@@ -109,7 +110,7 @@ export function projectBenchmarks(report) {
         }
     }
     for (const row of table(report, "64-target compiler regression")) {
-        const bars = timings([["v0.3.1", row["v0.3.1"]], ["Development", row.Development]]);
+        const bars = timings([["v0.3.6", row["v0.3.6"]], ["Development", row.Development]]);
         if (row.Workload && complete(bars)) {
             platforms.push({ name: `64-target ${row.Workload.toLowerCase()} regression on Arch Linux`, bars });
         }

@@ -70,13 +70,15 @@ Median times for the example manifest on Ryzen 7 5700X. Cold runs start with an 
 
 ## 64-target compiler regression
 
-Arch Linux. The fixture checks the cold, no-op, and one-file rebuild counts.
+The same project driver built 64 targets with 1,024 module files on Arch Linux. Each target imports 16 shared modules. These are medians of 40 runs per compiler, alternating batches of four after a warm-up. The timing ranges overlap across builds.
 
-| Workload | v0.3.1 | Development |
+| Workload | v0.3.6 | Development |
 |---|---:|---:|
-| Cold build | 17.79 ms | 17.19 ms |
-| No-op rebuild | 3.84 ms | 3.87 ms |
-| One-file rebuild | 11.07 ms | 10.82 ms |
+| Cold build | 18.38 ms | 17.90 ms |
+| No-op rebuild | 3.99 ms | 4.09 ms |
+| One-file rebuild | 11.16 ms | 11.35 ms |
+
+Every cold build compiled 64 targets. Unchanged builds compiled none. Editing one source rebuilt only its target and the resulting executable returned the new value.
 
 ## Razum project driver performance
 
@@ -208,6 +210,18 @@ Native Arch Linux. Both compilers use the Razum lexer. Each row is the median of
 | Parse and check Hello World | 2.376 ms | 2.436 ms |
 | Parse and check Learn server | 36.622 ms | 37.324 ms |
 | Parse and check Rasm | 10.914 ms | 11.598 ms |
+
+## Type checking
+
+These generated programs isolate name lookup and struct layout. Each number is the median of 11 runs of `rzc --check` on a Ryzen 7 5700X running Arch Linux. The runs alternate between the v0.3.6 compiler and the new checker after one warm-up per compiler. Times include process startup, lexing and parsing.
+
+| Workload | Before | After |
+|---|---:|---:|
+| Check 6,000 fields | 50.64 ms | 5.12 ms |
+| Check 3,000 globals and readers | 33.88 ms | 8.97 ms |
+| Check 3,000 enum lookups | 35.01 ms | 9.68 ms |
+
+The first program declares a single large struct. The other two declare 3,000 functions that each read a different global or enum member. The [project benchmark](#64-target-compiler-regression) measures full builds separately.
 
 ## Compiler build baseline on Arch Linux
 

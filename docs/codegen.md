@@ -1,6 +1,6 @@
 # Rasm and compiler output
 
-`rzc` lowers Razum source to x86-64 or AArch64 code. Rasm assembles it and writes the executable, object, or shared library directly.
+`rzc` lowers Razum source to x86-64, AArch64, or RISC-V64 code. Rasm assembles it and writes the executable, object, or shared library directly.
 
 ## Built-in x86-64 backend
 
@@ -29,15 +29,16 @@ rzc hello.rz --asm
 rzc hello.rz -S
 ```
 
-`--asm` keeps the assembly beside the binary. `-S` emits the listing alone. On x86-64 the listing uses NASM syntax. On ARM64 it shows encoded `.inst` words with file offsets, labels, frame slots and data ranges. ELF relocation records stay in the object. If Rasm encounters an unsupported form, the compiler reports the error and keeps the previous binary.
+`--asm` keeps the assembly beside the binary. `-S` emits the listing alone. On x86-64 the listing uses NASM syntax. On ARM64 it shows encoded `.inst` words with file offsets, labels, frame slots and data ranges. On RISC-V64 it shows `.word` instructions and frame offsets. ELF relocation records stay in the object. If Rasm encounters an unsupported form, the compiler reports the error and keeps the previous binary.
 
 ## Cross-compilation
 
-Use `--target` with `linux-x64`, `linux-arm64`, or `windows-x64`. A Razum project takes the same names with `rz build --platform`.
+Use `--target` with `linux-x64`, `linux-arm64`, `linux-riscv64`, or `windows-x64`. A Razum project takes the same names with `rz build --platform`.
 
 ```sh
 rzc hello.rz --target windows-x64 -o hello.exe
 rzc hello.rz --target linux-arm64 -o hello-arm64
+rzc hello.rz --target linux-riscv64 -o hello-riscv64
 ```
 
 Programs that use the archive helper or Linux HTTPS client may need the target's helper embedded in the cross-compiler. Use `RAZUM_CROSS_LINUX_ARCHIVE_BACKEND` and `RAZUM_CROSS_LINUX_HTTPS_BACKEND` at CMake configure time to embed helper executables for the other Linux CPU. Windows builds use these options for Linux ARM64 helpers. For Windows and Linux x86-64 cross builds, use `RAZUM_FOREIGN_ARCHIVE_BACKEND` and `RAZUM_LINUX_HTTPS_BACKEND` as applicable. [Platform support](platforms.md)
