@@ -187,6 +187,10 @@ const char *internal_arm64_listing(const InternalProgram *program, const uint8_t
 const char *internal_riscv64_listing(const InternalProgram *program, const uint8_t *image, const int32_t *positions,
                                      int first_label, int last_label, bool word_positions, int code_offset);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
+#ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_signature(const Function *function);
+bool internal_linux32_call(InternalProgram *program, const Expression *value);
+#endif
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);

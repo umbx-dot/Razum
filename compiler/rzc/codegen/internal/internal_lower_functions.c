@@ -75,6 +75,11 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #else
         (void)riscv64;
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(program->cpu) && index != 0) {
+            signature = internal_linux32_signature(function);
+        }
+#endif
         if (!signature || function->body == NULL || function->locals.count > 128) {
             return lower_failure(program->cpu, function, "unsupported signature or local layout");
         }

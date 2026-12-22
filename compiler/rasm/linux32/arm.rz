@@ -13,9 +13,9 @@ int arm32_instruction(byte image[], int at, EncoderInstruction instruction) {
             word = 0xe49d0008 | ((first == 30 ? (uint)14 : first) << 12);
             break;
         case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
-            if (second > 4080 || (second & 15) != 0) { return -1; }
+            if (second > 1020 || (second & 3) != 0) { return -1; }
             word = (uint)(instruction.operation == (int)EncoderOperation.SUB_RSP ? 0xe24dd000 : 0xe28dd000);
-            word |= 0xe00 | (second >> 4);
+            word |= 0xf00 | (second >> 2);
             break;
         case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
             if (second > 4095) { return -1; }

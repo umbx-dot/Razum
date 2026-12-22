@@ -2,6 +2,23 @@
 
 #ifdef RAZUM_INTERNAL_ENCODER
 bool internal_pair(InternalProgram *program, const Expression *left, const Expression *right, ValueType type) {
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu) && program->optimize && type == TYPE_INT) {
+        const Symbol *symbol = left->kind == EXPRESSION_NAME ? left->name.symbol : NULL;
+        int slot = symbol != NULL && !symbol->address_taken && !symbol->reference_exposed ? internal_local(program, symbol) : -1;
+        if (slot >= 0 || left->kind == EXPRESSION_INT) {
+            if (!internal_expression(program, right)) {
+                return false;
+            }
+            if (slot >= 0) {
+                internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, (uint32_t)slot);
+            } else {
+                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)left->int_literal.value);
+            }
+            return true;
+        }
+    }
+#endif
     if (program->spills == 32) {
         return false;
     }

@@ -41,7 +41,7 @@ function compilerCharts(workloads, id, heading) {
         </div>
         <div class="benchmark-compiler-grid">
             ${workloads.map(({ name, bars, target }) => `<article class="benchmark-card">
-                <div class="benchmark-card-heading"><h3>${escapeHtml(name)}</h3>${frontend ? "" : `<code>${target}</code>`}</div>
+                <div class="benchmark-card-heading"><h3>${escapeHtml(name)}</h3>${frontend ? "" : `<code>${escapeHtml(target)}</code>`}</div>
                 ${chart(bars)}
             </article>`).join("")}
         </div>

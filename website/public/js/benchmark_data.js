@@ -64,6 +64,13 @@ export function compilerBenchmarks(report) {
 
     addCompilerRun(workloads, table(report, "Arch Linux compiler benchmarks"), "Razum", "Zen 3 · Arch Linux");
 
+    for (const row of table(report, "Experimental 32-bit integer loops")) {
+        const bars = timings([["Before", row.Before], ["After", row.After]]);
+        if (row.Workload && row.Host && complete(bars)) {
+            workloads.set(row.Workload, { bars, target: row.Host });
+        }
+    }
+
     addFrontendRun(workloads, table(report, "Compiler frontend performance"), ["C lexer", "Razum lexer"]);
     addFrontendRun(workloads, table(report, "Compiler parser performance"), ["C parser", "Razum parser"]);
     addFrontendRun(workloads, table(report, "Type checking"), ["Before", "After"]);

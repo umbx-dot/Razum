@@ -2,6 +2,19 @@
 
 Compiler and library timings. Each section gives the platform and the work measured.
 
+## Experimental 32-bit integer loops
+
+Both programs ran directly on a 64-bit Linux kernel with 32-bit support. The compiler now loads an unaliased local into a register instead of saving it on the stack while evaluating the other operand.
+
+| Workload | Host | Before | After | File size before → after |
+|---|---|---:|---:|---:|
+| x86-32 integer loop | Ryzen 7 5700X | 220.08 ms | 67.32 ms | 250 → 226 bytes |
+| ARM32 integer loop | Raspberry Pi 5 | 459.71 ms | 288.67 ms | 280 → 256 bytes |
+
+Each program computes `total += i * (i + 11)` for `i` from 0 through 100,000,002. Both builds used `-O` and returned status 38. Times include process startup and report the median of 11 alternating runs after two warm-ups. The CPU names `i486` and `armv4l` describe the instructions used. The measurements are for the modern hosts in the table.
+
+To repeat the test, compile `benchmarks/linux32_integer.rz` with the [development compiler](codegen.md#32-bit-linux-development) before and after the change. Run `python3 benchmarks/run_linux32.py before after` on a compatible Linux host.
+
 ## ARM64 integer loop
 
 Raspberry Pi 5, Linux ARM64 preview. Both builds used `-O` and printed the same checksum after 50 million iterations. Times are medians of nine alternating runs and include process startup.

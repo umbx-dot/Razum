@@ -103,6 +103,6 @@ This build accepts `linux-` followed by one of these CPU names. Variants in a ro
 | `m68k`, `sh4`, `sparc` | QEMU 68040, SH7750R and MicroSPARC-II |
 | `arc700` | Compared with GNU assembler only. Execution is unverified |
 
-The current subset handles `int` locals, addition, subtraction, multiplication, signed branches, loops, calls without arguments and printing string literals. Programs are static console executables. Arrays, wide integers, floating point, general library calls, C interoperation and native installers still need work. QEMU user-mode tests do not establish a minimum kernel version. The [supported target list](platforms.md) is unchanged.
+The current subset handles `int` locals, addition, subtraction, multiplication, signed branches, loops, recursive calls with by-value integer arguments and printing string literals. Programs are static console executables. Calls use a private stack layout with up to 32 live argument or temporary slots. Arrays, wide integers, floating point, general library calls, C interoperation and native installers still need work. QEMU user-mode tests do not establish a minimum kernel version. The [supported target list](platforms.md) is unchanged.
 
 References include the [ELF program header](https://gabi.xinuos.com/elf/07-pheader.html), the [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf32/aaelf32.rst) and [Linux system call conventions](https://man7.org/linux/man-pages/man2/syscall.2.html).
