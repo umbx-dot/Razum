@@ -40,6 +40,17 @@ static const BinaryOperator *match_operator(const TokenStream *stream, int level
     return NULL;
 }
 
+bool starts_binary_operator(const TokenStream *stream, int offset) {
+    TokenStream probe = *stream;
+    probe.index += offset;
+    for (int level = 0; level < LEVEL_COUNT; level++) {
+        if (match_operator(&probe, level) != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static Expression *parse_binary(TokenStream *stream, int level) {
     if (level == LEVEL_COUNT) {
         return parse_unary(stream);

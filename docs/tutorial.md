@@ -70,20 +70,20 @@ Type a name and press Enter. `input()` reads the whole line. Use `read_int()` to
 
 ```c
 local score = read_int()
-if (score >= 50) {
+if score >= 50 {
     print("pass")
 } else {
     print("fail")
 }
 ```
 
-The first block runs if the score is at least 50. Try 49 and 50.
+Try 49 and then 50. The `>=` comparison includes 50, so the second run prints `pass`. The braces mark which lines belong to each branch.
 
 ## Repeat a step
 
 ```c
 local count = 3
-while (count > 0) {
+while count > 0 {
     print(count)
     count = count - 1
 }

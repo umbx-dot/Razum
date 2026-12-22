@@ -31,7 +31,7 @@
     "If": {
         "prefix": "if",
         "body": [
-            "if (${1:condition}) {",
+            "if ${1:condition} {",
             "\t$0",
             "}"
         ],
@@ -40,7 +40,7 @@
     "If else": {
         "prefix": "ife",
         "body": [
-            "if (${1:condition}) {",
+            "if ${1:condition} {",
             "\t$2",
             "} else {",
             "\t$0",
@@ -51,7 +51,7 @@
     "Else if": {
         "prefix": "elif",
         "body": [
-            "else if (${1:condition}) {",
+            "else if ${1:condition} {",
             "\t$0",
             "}"
         ],
@@ -60,7 +60,7 @@
     "While": {
         "prefix": "while",
         "body": [
-            "while (${1:condition}) {",
+            "while ${1:condition} {",
             "\t$0",
             "}"
         ],
@@ -119,7 +119,7 @@
     "Switch": {
         "prefix": "switch",
         "body": [
-            "switch (${1:value}) {",
+            "switch ${1:value} {",
             "\tcase ${2:0}:",
             "\t\t$0",
             "\tdefault:",
@@ -133,7 +133,7 @@
         "body": [
             "do {",
             "\t$0",
-            "} while (${1:condition});"
+            "} while ${1:condition}"
         ],
         "description": "do / while loop"
     },

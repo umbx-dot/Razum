@@ -420,28 +420,28 @@ Use `if` to choose between paths, `for` to repeat with an update such as a count
 
 ### if / else if / else
 
-```c
-if (score >= 90) {
-    print("A");
-} else if (score >= 75) {
-    print("B");
+```rz
+if score >= 90 {
+    print("A")
+} else if score >= 75 {
+    print("B")
 } else {
-    print("C");
+    print("C")
 }
 ```
 
-`else` belongs to the nearest `if`. Braces are optional around a single statement: `if (x < 0) x = -x;`.
+With a braced block, you can drop the outer parentheses around the condition. Both `if ready { start() }` and `if (ready) { start() }` compile to the same code. Keep the parentheses for a single statement without braces, as in `if (x < 0) x = -x`. An `else` belongs to the nearest unmatched `if`.
 
 ### while
 
-Repeats while the condition is true; it is tested before every round.
+`while` checks the condition before each iteration. The same rules for parentheses apply. This loop stops at 1024.
 
-```c
-int n = 1;
-while (n < 1000) {
-    n *= 2;
+```rz
+local n = 1
+while n < 1000 {
+    n *= 2
 }
-print(n);       // 1024
+print(n)
 ```
 
 ### for
@@ -494,22 +494,22 @@ Razum evaluates the collection once. Each iteration binds a local copy of the el
 
 ### do / while
 
-Runs the body first and tests afterwards, so the body runs at least once.
+The first iteration always runs. Write the test after the body, with or without parentheses. This loop stops at 8.
 
-```c
-int n = 0;
+```rz
+local n = 0
 do {
-    n += 2;
-} while (n < 7);
-print(n);       // 8
+    n += 2
+} while n < 7
+print(n)
 ```
 
 ### switch
 
-Compares an integer or `char` value with constant cases. Each case runs only its own statements; there is no falling through into the next case, so `break` at the end of a case is optional.
+Compare an integer or `char` value with constant cases. Only the matching case runs. Parentheses around the value and a final `break` are optional.
 
 ```c
-switch (day) {
+switch day {
     case 0, 6:
         print("weekend");
     case 3:

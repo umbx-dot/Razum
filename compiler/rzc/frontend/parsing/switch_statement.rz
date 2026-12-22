@@ -30,7 +30,7 @@ int parse_case_node(Parser *parser) {
 int parse_switch_node(Parser *parser, ParserToken *start) {
     int index = parse_node(parser, P_SWITCH, start)
     ParseNode *statement = &parser->nodes[index]
-    statement->first = parse_condition_node(parser)
+    statement->first = parse_condition_node(parser, true)
     parse_expect_op(parser, "{")
     int tail = 0
     while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {

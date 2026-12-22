@@ -44,6 +44,15 @@ static Expression *parse_deref_target(TokenStream *stream) {
     return deref;
 }
 
+int assignment_operator_at(const TokenStream *stream, int offset) {
+    for (size_t index = 0; index < sizeof ASSIGNMENTS / sizeof ASSIGNMENTS[0]; index++) {
+        if (stream_is_operator(stream, ASSIGNMENTS[index].text, offset)) {
+            return ASSIGNMENTS[index].operator;
+        }
+    }
+    return -1;
+}
+
 static Statement *finish_target(TokenStream *stream, const Token *at, Expression *target) {
     if (target->kind == EXPRESSION_CALL) {
         Statement *statement = new_statement(STATEMENT_CALL, at->line, at->column);
@@ -53,14 +62,14 @@ static Statement *finish_target(TokenStream *stream, const Token *at, Expression
     if (stream_is_operator(stream, "++", 0) || stream_is_operator(stream, "--", 0)) {
         return increment(at, target, stream_advance(stream)->text[0] == '+');
     }
-    for (size_t index = 0; index < sizeof ASSIGNMENTS / sizeof ASSIGNMENTS[0]; index++) {
-        if (stream_accept_operator(stream, ASSIGNMENTS[index].text)) {
-            Statement *statement = new_statement(STATEMENT_ASSIGNMENT, at->line, at->column);
-            statement->assignment.target = target;
-            statement->assignment.operator = ASSIGNMENTS[index].operator;
-            statement->assignment.value = parse_expression(stream);
-            return statement;
-        }
+    int operation = assignment_operator_at(stream, 0);
+    if (operation >= 0) {
+        stream_advance(stream);
+        Statement *statement = new_statement(STATEMENT_ASSIGNMENT, at->line, at->column);
+        statement->assignment.target = target;
+        statement->assignment.operator = (Operator)operation;
+        statement->assignment.value = parse_expression(stream);
+        return statement;
     }
     const Token *found = stream_current(stream);
     compile_error(found->line, found->column, "expected '=', '++' or '--' after the target, found %s", describe_token(found));

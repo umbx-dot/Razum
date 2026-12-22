@@ -234,9 +234,9 @@ local main() {
 `if` asks a question with a true or false answer. When the answer is true, the code in its braces runs. `else if` asks a second question only when the first answer was false. `else` handles what is left.
 
 ```rz
-if (score >= 90) {
+if score >= 90 {
     print("excellent")
-} else if (score >= 50) {
+} else if score >= 50 {
     print("passed")
 } else {
     print("not yet")
@@ -249,15 +249,17 @@ if (score >= 90) {
 | `a < b`, `a <= b`, `a > b`, `a >= b` | less, less or equal, ... |
 | `x && y`, `x || y`, `!x` | and, or, not |
 
+The condition goes between `if` and the opening brace. You may also see `if (score >= 90) {` in older code. Both forms work.
+
 Try a score of 90 and then 89. At 90 the first block prints `excellent`. At 89 the first test is false, and the second block prints `passed`. Use `==` to compare two values and `=` to assign a value.
 --- starter
 import stdio
 
 local main() {
     local score = read_int()
-    if (score >= 90) {
+    if score >= 90 {
         print("excellent")
-    } else if (score >= 50) {
+    } else if score >= 50 {
         print("passed")
     } else {
         print("not yet")
@@ -282,15 +284,15 @@ positive
 --- hint
 Try the negative case first. Read the number and ask whether it is less than zero. Run with `-3` in the input box before writing the other cases.
 --- hint
-After your first block, use `else if (n == 0)` for the zero case. At the final `else`, the number must be positive.
+After your first block, use `else if n == 0` for the zero case. At the final `else`, the number must be positive.
 --- solution
 import stdio
 
 local main() {
     local n = read_int()
-    if (n < 0) {
+    if n < 0 {
         print("negative")
-    } else if (n == 0) {
+    } else if n == 0 {
         print("zero")
     } else {
         print("positive")
@@ -302,7 +304,7 @@ A `while` loop asks a question before each round. When the answer is false, exec
 
 ```rz
 local count = 3
-while (count > 0) {
+while count > 0 {
     print(count)
     count = count - 1
 }
@@ -316,7 +318,7 @@ import stdio
 
 local main() {
     local count = 3
-    while (count > 0) {
+    while count > 0 {
         print(count)
         count = count - 1
     }
@@ -342,7 +344,7 @@ import stdio
 
 local main() {
     local count = 1
-    while (count <= 5) {
+    while count <= 5 {
         print(count)
         count = count + 1
     }
@@ -546,14 +548,14 @@ ssh
 --- expect
 Unknown protocol
 --- hint
-Read the name with `local name = input()`. Use `if (has_key(ports, name))` to check the map first.
+Read the name with `local name = input()`. Use `if has_key(ports, name)` to check the map first.
 --- solution
 import stdio
 
 local main() {
     local ports = {"http": 80, "https": 443}
     local name = input()
-    if (has_key(ports, name)) {
+    if has_key(ports, name) {
         print(ports[name])
     } else {
         print("Unknown protocol")
@@ -561,10 +563,10 @@ local main() {
 }
 
 === lesson switch | Decisions and data | Choosing with switch
-When one value is compared with many fixed values, `switch` is clearer than a chain of `if`s. Only the matching case runs; razum never "falls through" into the next case. `default` runs when nothing matches, and one case may list several values.
+Use `switch` to choose between fixed values. Only the matching case runs. One case can list several values, like the three months of winter. If no case matches, `default` runs.
 
 ```rz
-switch (month) {
+switch month {
     case 12, 1, 2:
         print("winter")
     case 6, 7, 8:
@@ -578,7 +580,7 @@ import stdio
 
 local main() {
     int month = read_int()
-    switch (month) {
+    switch month {
         case 12, 1, 2:
             print("winter")
         case 6, 7, 8:
@@ -616,7 +618,7 @@ Put `print("invalid")` under `default:`. Check with a number like `0` that has n
 import stdio
 
 local main() {
-    switch (read_int()) {
+    switch read_int() {
         case 1:
             print("Monday")
         case 2:
@@ -811,7 +813,7 @@ An `enum` is a type with a fixed set of named values, written with the enum's na
 enum Direction { NORTH, EAST, SOUTH, WEST }
 
 Direction facing = Direction.NORTH
-if (facing == Direction.NORTH) {
+if facing == Direction.NORTH {
     print("up")
 }
 ```
@@ -824,7 +826,7 @@ enum Direction { NORTH, EAST, SOUTH, WEST }
 
 local main() {
     Direction facing = Direction.EAST
-    switch (facing) {
+    switch facing {
         case Direction.NORTH:
             print("up")
         case Direction.EAST:
@@ -854,7 +856,7 @@ import stdio
 enum Light { RED, GREEN, YELLOW }
 
 Light next_light(Light light) {
-    switch (light) {
+    switch light {
         case Light.RED:
             return Light.GREEN
         case Light.GREEN:
@@ -865,7 +867,7 @@ Light next_light(Light light) {
 }
 
 string light_name(Light light) {
-    switch (light) {
+    switch light {
         case Light.RED:
             return "red"
         case Light.GREEN:
@@ -878,7 +880,7 @@ string light_name(Light light) {
 local main() {
     Light light = Light.RED
     local step = 0
-    while (step < 5) {
+    while step < 5 {
         print(light_name(light))
         light = next_light(light)
         step++
@@ -921,7 +923,7 @@ Grace Hopper: 50 pass
 --- hint
 Use `input()` for the name and `read_int()` for the score.
 --- hint
-Start with `local status = "fail"`. Inside `if (score >= 50)`, set `status = "pass"`.
+Start with `local status = "fail"`. Inside `if score >= 50`, set `status = "pass"`.
 --- hint
 Put `name`, `score`, and `status` in three pairs of braces in one formatted message.
 --- solution
@@ -931,7 +933,7 @@ local main() {
     local name = input()
     local score = read_int()
     local status = "fail"
-    if (score >= 50) {
+    if score >= 50 {
         status = "pass"
     }
     print(f"{name}: {score} {status}")
@@ -1099,12 +1101,12 @@ import stdio
 import filesystem
 
 local main() {
-    if (!write_text("practice.txt", "hello")) {
+    if !write_text("practice.txt", "hello") {
         return 1
     }
     char saved[128]
     local bytes = read_text("practice.txt", saved)
-    if (bytes < 0) {
+    if bytes < 0 {
         return 1
     }
     print(saved)
@@ -1139,12 +1141,12 @@ import filesystem
 local main() {
     char message[128]
     read_input(message)
-    if (!write_text("practice.txt", message)) {
+    if !write_text("practice.txt", message) {
         return 1
     }
     char saved[128]
     local bytes = read_text("practice.txt", saved)
-    if (bytes < 0) {
+    if bytes < 0 {
         return 1
     }
     print(saved)
@@ -1173,7 +1175,7 @@ import text
 bool read_count(string source, long *count) {
     JsonToken tokens[32]
     int used = json_parse(source, length(source), tokens, tokens.length)
-    if (used < 0) {
+    if used < 0 {
         return false
     }
     int field = json_member(source, tokens, used, 0, "count")
@@ -1183,7 +1185,7 @@ bool read_count(string source, long *count) {
 local main() {
     char source[256]
     long count
-    if (!read_input(source) || !read_count(source, &count)) {
+    if !read_input(source) || !read_count(source, &count) {
         print("Invalid count")
         return 0
     }
@@ -1221,7 +1223,7 @@ import text
 bool read_count(string source, long *count) {
     JsonToken tokens[32]
     int used = json_parse(source, length(source), tokens, tokens.length)
-    if (used < 0) {
+    if used < 0 {
         return false
     }
     int field = json_member(source, tokens, used, 0, "count")
@@ -1231,7 +1233,7 @@ bool read_count(string source, long *count) {
 local main() {
     char source[256]
     long count
-    if (!read_input(source) || !read_count(source, &count)) {
+    if !read_input(source) || !read_count(source, &count) {
         print("Invalid count")
         return 0
     }
@@ -1264,7 +1266,7 @@ import time
 
 local main() {
     char stamp[28]
-    if (time_format_utc(0, stamp)) {
+    if time_format_utc(0, stamp) {
         print(stamp)
     }
 }
@@ -1295,7 +1297,7 @@ import time
 local main() {
     long seconds = read_long()
     char stamp[28]
-    if (time_format_utc(seconds * 1000000, stamp)) {
+    if time_format_utc(seconds * 1000000, stamp) {
         print(stamp)
     }
 }
@@ -1310,7 +1312,7 @@ import crypt.hash
 
 local main() {
     char digest[65]
-    if (hash_text_hex(Hash.SHA256, digest, "abc") < 0) {
+    if hash_text_hex(Hash.SHA256, digest, "abc") < 0 {
         return 1
     }
     print(digest)
@@ -1340,7 +1342,7 @@ local main() {
     char message[128]
     read_input(message)
     char digest[65]
-    if (hash_text_hex(Hash.SHA256, digest, message) < 0) {
+    if hash_text_hex(Hash.SHA256, digest, message) < 0 {
         return 1
     }
     print(digest)
@@ -1351,7 +1353,7 @@ A function may call itself. This works when every call gets closer to a case tha
 
 ```rz
 long factorial(int n) {
-    if (n <= 1) {
+    if n <= 1 {
         return 1
     }
     return n * factorial(n - 1)
@@ -1363,7 +1365,7 @@ long factorial(int n) {
 import stdio
 
 long factorial(int n) {
-    if (n <= 1) {
+    if n <= 1 {
         return 1
     }
     return n * factorial(n - 1)
@@ -1386,7 +1388,7 @@ Try `fib(2)` by adding the two smaller calls. Once it works, use a loop to print
 import stdio
 
 long fib(int n) {
-    if (n < 2) {
+    if n < 2 {
         return n
     }
     return fib(n - 1) + fib(n - 2)
@@ -1460,7 +1462,7 @@ double_it(&x)// x is now 42
 
 ```rz
 long *squares = new long[count]
-if (squares != null) {
+if squares != null {
     squares[0] = 0
     free(squares)
 }
@@ -1517,16 +1519,16 @@ local main() {
     write_char(" ")
     print(y)
     int n = read_int()
-    if (n < 1 || n > 1000) {
+    if n < 1 || n > 1000 {
         return 1
     }
     long *squares = new long[n]
-    if (squares == null) {
+    if squares == null {
         return 1
     }
     long sum = 0
     local i = 0
-    while (i < n) {
+    while i < n {
         squares[i] = (long)(i + 1) * (i + 1)
         sum += squares[i]
         i++
@@ -1540,7 +1542,7 @@ A pointer keeps an address. Copying that pointer gives you a second name for the
 
 ```rz
 int *value = new int
-if (value != null) {
+if value != null {
     int *alias = value
     *alias = 12
     print(*value)
@@ -1562,7 +1564,7 @@ void release(int *value) {
 
 local main() {
     int *value = new int
-    if (value == null) {
+    if value == null {
         return 1
     }
     *value = 12
@@ -1590,7 +1592,7 @@ void release(int *value) {
 
 local main() {
     int *value = new int
-    if (value == null) {
+    if value == null {
         return 1
     }
     *value = 21
@@ -1651,7 +1653,7 @@ long square(long x) {
 
 void apply(long values[], fn(long) -> long change) {
     local i = 0
-    while (i < values.length) {
+    while i < values.length {
         values[i] = change(values[i])
         i++
     }
@@ -1729,7 +1731,7 @@ void sum_quarter(long part) {
     long total = 0
     local n = part * 250000 + 1
     local last = (part + 1) * 250000
-    while (n <= last) {
+    while n <= last {
         total += n
         n++
     }
@@ -1746,7 +1748,7 @@ local main() {
     long total = 0
     long value = 0
     local remaining = parts.length
-    while (remaining > 0) {
+    while remaining > 0 {
         channel_receive(results, &value)
         total += value
         remaining--
