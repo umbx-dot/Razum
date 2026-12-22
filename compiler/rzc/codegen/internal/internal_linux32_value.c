@@ -1,0 +1,49 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_LINUX32_ENCODER
+void internal_linux32_narrow(InternalProgram *program, ValueType type) {
+    if (is_integer(type) && type_info(type)->size < 4) {
+        const TypeInfo *info = type_info(type);
+        internal_instruction(program, ENCODER_LINUX_NARROW, info->is_signed ? 1 : 0, (uint32_t)info->size);
+    }
+}
+
+bool internal_linux32_value(InternalProgram *program, const Expression *value, ValueType type) {
+    if (type == TYPE_POINTER && value->type == TYPE_ARRAY) {
+        return internal_linux32_array(program, value);
+    }
+    if (!internal_linux32_scalar(type)) {
+        return false;
+    }
+    if (value->kind == EXPRESSION_INT) {
+        uint32_t bits = (uint32_t)value->int_literal.value;
+        if (type == TYPE_BOOL) {
+            bits = value->int_literal.value != 0 ? 1U : 0U;
+        } else if (is_integer(type) && type_info(type)->size < 4) {
+            const TypeInfo *info = type_info(type);
+            if (info->size == 1) {
+                bits = info->is_signed ? (uint32_t)(int32_t)(int8_t)bits : (bits & 0xffU);
+            } else {
+                bits = info->is_signed ? (uint32_t)(int32_t)(int16_t)bits : (bits & 0xffffU);
+            }
+        }
+        internal_instruction(program, bits == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RAX, bits);
+        return true;
+    }
+    if (!internal_linux32_expression(program, value)) {
+        return false;
+    }
+    if (type == TYPE_BOOL && value->type != TYPE_BOOL) {
+        int done = internal_label(program);
+        internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_JUMP_IF, done, ENCODER_EQUAL);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 1);
+        internal_instruction(program, ENCODER_LABEL, done, 0);
+        return true;
+    }
+    if (is_integer(type) && type_info(type)->size < 4 && type != value->type) {
+        internal_linux32_narrow(program, type);
+    }
+    return true;
+}
+#endif

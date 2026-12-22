@@ -51,7 +51,9 @@ int sparc32_branch(byte image[], int at, int target, bool link, int condition) {
             case 4: cc = 1; break;
             case 5: cc = 9; break;
             case 2: cc = 5; break;
+            case 3: cc = 13; break;
             case 6: cc = 4; break;
+            case 7: cc = 12; break;
             case 12: cc = 3; break;
             case 13: cc = 11; break;
             case 14: cc = 2; break;

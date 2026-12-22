@@ -1,12 +1,38 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_scalar(ValueType type) {
+    return (is_integer(type) && type_info(type)->size <= 4) || type == TYPE_BOOL || type == TYPE_POINTER;
+}
+
+bool internal_linux32_element(const Shape *shape) {
+    return shape != NULL &&
+           ((is_integer(shape->kind) && type_info(shape->kind)->size <= 4) || shape->kind == TYPE_BOOL);
+}
+
+int internal_linux32_width(ValueType type) {
+    if (type == TYPE_BOOL) {
+        return 1;
+    }
+    if (type == TYPE_POINTER) {
+        return 4;
+    }
+    return is_integer(type) && type_info(type)->size <= 4 ? type_info(type)->size : 0;
+}
+
+int internal_linux32_bias(TargetCPU cpu, ValueType type) {
+    int width = internal_linux32_width(type);
+    bool big = cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_POWERPC ||
+               cpu == TARGET_CPU_M68K || cpu == TARGET_CPU_SPARC;
+    return big && width > 0 && width < 4 ? 4 - width : 0;
+}
+
 bool internal_linux32_type(const Shape *shape) {
     if (shape == NULL) {
         return false;
     }
-    return shape->kind == TYPE_INT || shape->kind == TYPE_BOOL ||
-           ((shape->kind == TYPE_ARRAY || shape->kind == TYPE_POINTER) && shape->element->kind == TYPE_INT);
+    return internal_linux32_element(shape) ||
+           ((shape->kind == TYPE_ARRAY || shape->kind == TYPE_POINTER) && internal_linux32_element(shape->element));
 }
 
 int internal_linux32_slot(const Function *function, const Symbol *symbol) {
@@ -18,7 +44,15 @@ int internal_linux32_slot(const Function *function, const Symbol *symbol) {
         }
         int words = 1;
         if (item->type == TYPE_ARRAY) {
-            words = item->length_label != NULL ? 2 : item->shape->count;
+            if (item->length_label != NULL) {
+                words = 2;
+            } else {
+                int width = internal_linux32_width(item->shape->element->kind);
+                if (width <= 0 || item->shape->count <= 0 || item->shape->count > (1008 - bytes) / width) {
+                    return -1;
+                }
+                words = (item->shape->count * width + 3) / 4;
+            }
         }
         if (words <= 0 || words > (1008 - bytes) / 4) {
             return -1;

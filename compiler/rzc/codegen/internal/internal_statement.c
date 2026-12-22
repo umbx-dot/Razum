@@ -234,6 +234,13 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                     }
                 } else
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+                if (linux32_cpu(program->cpu)) {
+                    if (!internal_linux32_value(program, value, program->function->return_type)) {
+                        return INTERNAL_UNSUPPORTED;
+                    }
+                } else
+#endif
                 if (!internal_expression(program, value)) {
                     return INTERNAL_UNSUPPORTED;
                 }

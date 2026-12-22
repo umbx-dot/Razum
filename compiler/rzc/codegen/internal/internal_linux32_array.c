@@ -5,7 +5,7 @@ bool internal_linux32_array(InternalProgram *program, const Expression *value) {
     if (value->kind == EXPRESSION_NEW) {
         return internal_linux32_allocate(program, value, true);
     }
-    if (value->type != TYPE_ARRAY || value->shape->element->kind != TYPE_INT) {
+    if (value->type != TYPE_ARRAY || !internal_linux32_element(value->shape->element)) {
         return false;
     }
     if (value->kind == EXPRESSION_CALL) {

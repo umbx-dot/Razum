@@ -46,10 +46,10 @@ int mips32_branch(byte image[], int at, bool big, int target, bool link, int con
     } else {
         if (condition == 4 || condition == 5) {
             word = (uint)(condition == 4 ? 0x10620000 : 0x14620000);
-        } else if (condition == 2 || condition == 6) {
-            encoder_write_ordered(image, at, (uint)(condition == 2 ? 0x0062402b : 0x0043402b), 4, big);
+        } else if (condition == 2 || condition == 3 || condition == 6 || condition == 7) {
+            encoder_write_ordered(image, at, (uint)(condition < 4 ? 0x0062402b : 0x0043402b), 4, big);
             at += 4;
-            word = (uint)(condition == 2 ? 0x15000000 : 0x11000000);
+            word = (uint)(condition == 2 || condition == 7 ? 0x15000000 : 0x11000000);
         } else if (condition >= 12 && condition <= 15) {
             uint compare = (uint)(condition < 14 ? 0x0062402a : 0x0043402a);
             encoder_write_ordered(image, at, compare, 4, big);

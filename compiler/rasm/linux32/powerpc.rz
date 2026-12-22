@@ -56,9 +56,9 @@ int ppc32_branch(byte image[], int at, int target, bool link, int condition) {
             case 4: word = 0x41820000; break;
             case 5: word = 0x40820000; break;
             case 2, 12: word = 0x41800000; break;
-            case 13: word = 0x40800000; break;
+            case 3, 13: word = 0x40800000; break;
             case 6, 14: word = 0x40810000; break;
-            case 15: word = 0x41810000; break;
+            case 7, 15: word = 0x41810000; break;
             default: return -1;
         }
         word |= (uint)delta & 65535;

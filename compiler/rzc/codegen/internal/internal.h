@@ -34,7 +34,7 @@ typedef enum {
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
     ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE,
     ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH, ENCODER_LINUX_WRITE_LITERAL,
-    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE
+    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE, ENCODER_LINUX_NARROW
 } EncoderOperation;
 
 enum {
@@ -189,6 +189,14 @@ const char *internal_riscv64_listing(const InternalProgram *program, const uint8
                                      int first_label, int last_label, bool word_positions, int code_offset);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 #ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_scalar(ValueType type);
+bool internal_linux32_element(const Shape *shape);
+int internal_linux32_width(ValueType type);
+int internal_linux32_bias(TargetCPU cpu, ValueType type);
+void internal_linux32_narrow(InternalProgram *program, ValueType type);
+bool internal_linux32_value(InternalProgram *program, const Expression *value, ValueType type);
+bool internal_linux32_expression(InternalProgram *program, const Expression *value);
+bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_linux32_array(InternalProgram *program, const Expression *value);
 void internal_linux32_save(InternalProgram *program, bool pair);

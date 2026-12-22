@@ -12,6 +12,69 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
         return true;
     }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        if (value->kind == EXPRESSION_UNARY && value->unary.operator == OP_NOT) {
+            int ok = internal_label(program);
+            if (!internal_branch_false(program, value->unary.operand, ok)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_JUMP, label, 0);
+            internal_instruction(program, ENCODER_LABEL, ok, 0);
+            return true;
+        }
+        if (value->kind == EXPRESSION_BINARY && value->binary.operator == OP_AND) {
+            return internal_branch_false(program, value->binary.left, label) &&
+                   internal_branch_false(program, value->binary.right, label);
+        }
+        if (value->kind == EXPRESSION_BINARY && value->binary.operator == OP_OR) {
+            int try_right = internal_label(program);
+            int ok = internal_label(program);
+            if (!internal_branch_false(program, value->binary.left, try_right)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_JUMP, ok, 0);
+            internal_instruction(program, ENCODER_LABEL, try_right, 0);
+            if (!internal_branch_false(program, value->binary.right, label)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_LABEL, ok, 0);
+            return true;
+        }
+        if (value->kind == EXPRESSION_BINARY && internal_linux32_scalar(value->binary.operation)) {
+            int condition = internal_condition(value->binary.operator);
+            if (condition >= 0) {
+                ValueType type = value->binary.operation;
+                if ((value->binary.operator == OP_EQUAL || value->binary.operator == OP_NOT_EQUAL) &&
+                    value->binary.left->type == TYPE_BOOL && value->binary.right->type == TYPE_BOOL) {
+                    type = TYPE_BOOL;
+                }
+                if (!internal_pair(program, value->binary.left, value->binary.right, type)) {
+                    return false;
+                }
+                bool unsigned_integer = type == TYPE_POINTER || type == TYPE_BOOL ||
+                                        (is_integer(type) && !type_info(type)->is_signed);
+                if (unsigned_integer) {
+                    switch (condition) {
+                        case ENCODER_LESS: condition = ENCODER_BELOW; break;
+                        case ENCODER_GREATER_EQUAL: condition = ENCODER_ABOVE_EQUAL; break;
+                        case ENCODER_LESS_EQUAL: condition = ENCODER_BELOW_EQUAL; break;
+                        case ENCODER_GREATER: condition = ENCODER_ABOVE; break;
+                    }
+                }
+                internal_instruction_extra(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX, unsigned_integer ? 1U : 0U);
+                internal_instruction(program, ENCODER_JUMP_IF, label, (uint32_t)condition ^ 1);
+                return true;
+            }
+        }
+        if (!internal_linux32_scalar(value->type) || !internal_linux32_expression(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_JUMP_IF, label, ENCODER_EQUAL);
+        return true;
+    }
+#endif
     bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
     ValueType type = value->kind == EXPRESSION_BINARY ? value->binary.operation : TYPE_VOID;
     bool wide = riscv64 && internal_riscv64_wide(type);

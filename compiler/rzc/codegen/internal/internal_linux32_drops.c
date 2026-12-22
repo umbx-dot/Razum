@@ -28,7 +28,7 @@ bool internal_linux32_return_value(InternalProgram *program, const Statement *st
     if (value == NULL) {
         return internal_linux32_drops(program, statement->owner_drops);
     }
-    if (!(array ? internal_linux32_array(program, value) : internal_expression(program, value))) {
+    if (!(array ? internal_linux32_array(program, value) : internal_linux32_value(program, value, program->function->return_type))) {
         return false;
     }
     if (statement->owner_drops != NULL) {

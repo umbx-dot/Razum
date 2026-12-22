@@ -26,8 +26,9 @@ bool internal_linux32_call(InternalProgram *program, const Expression *value) {
     }
     for (int index = 0; index < count; index++) {
         const Expression *argument = LIST_AT(value->call.arguments, Expression, index);
-        bool array = LIST_AT(target->parameters, Parameter, index)->type == TYPE_ARRAY;
-        if (!(array ? internal_linux32_array(program, argument) : internal_expression(program, argument))) {
+        ValueType param_type = LIST_AT(target->parameters, Parameter, index)->type;
+        bool array = param_type == TYPE_ARRAY;
+        if (!(array ? internal_linux32_array(program, argument) : internal_linux32_value(program, argument, param_type))) {
             return false;
         }
         internal_linux32_save(program, array);
