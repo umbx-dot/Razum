@@ -15,6 +15,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Symbol *symbol = statement->declaration.symbol;
             const Expression *value = statement->declaration.initial;
             bool stored;
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && symbol != NULL && symbol->type == TYPE_ARRAY) {
+                return internal_linux32_initialize(program, symbol, value) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64 && symbol != NULL &&
                 (statement->declaration.array_view || managed_array(symbol->shape))) {
@@ -34,6 +39,12 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         }
         case STATEMENT_ASSIGNMENT: {
             const Expression *target = statement->assignment.target;
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_INDEX) {
+                return internal_linux32_index(program, target, statement->assignment.value, statement->assignment.operator)
+                    ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64) {
                 if (target->kind == EXPRESSION_NAME && managed_array(target->shape)) {
@@ -77,6 +88,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Expression *target = statement->increment.target;
             Expression one = {.kind = EXPRESSION_INT, .type = TYPE_INT, .int_literal = {.value = 1, .literal_type = TYPE_INT}};
             Operator op = statement->increment.is_increment ? OP_ADD : OP_SUBTRACT;
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_INDEX) {
+                return internal_linux32_index(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64) {
                 return internal_arm64_assign(program, target, &one, op, false) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;

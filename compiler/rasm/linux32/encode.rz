@@ -4,6 +4,7 @@ import linux32.arm;
 import linux32.i386;
 import linux32.branch;
 import linux32.write;
+import linux32.index;
 
 export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int target) {
     Elf32Abi abi = (Elf32Abi)target;
@@ -35,6 +36,9 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
             if (at > limit - 48 || first < 0 || first > data.length || item.second > data.length - first) { return -1; }
             instructions[index].fixup = at;
             at = linux32_write_literal(image, at, abi, ELF32_BASE, item.second);
+        } else if (op == EncoderOperation.LINUX_INDEX_LOAD || op == EncoderOperation.LINUX_INDEX_STORE) {
+            if (at > limit - 20) { return -1; }
+            at = linux32_index(image, at, abi, item.second, op == EncoderOperation.LINUX_INDEX_STORE);
         } else if (op == EncoderOperation.LINUX_EXIT) {
             if (abi == Elf32Abi.I386) {
                 encoder_write_le(image, at, 0xc389, 2);

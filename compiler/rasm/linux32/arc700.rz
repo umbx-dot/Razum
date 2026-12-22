@@ -65,6 +65,7 @@ int arc700_branch(byte image[], int at, int target, bool link, int condition) {
         switch (condition) {
             case 4: high |= 1; break;
             case 5: high |= 2; break;
+            case 6: high |= 14; break;
             case 12: high |= 11; break;
             case 13: high |= 10; break;
             case 14: high |= 12; break;

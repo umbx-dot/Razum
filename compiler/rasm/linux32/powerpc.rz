@@ -33,7 +33,9 @@ int ppc32_instruction(byte image[], int at, EncoderInstruction instruction) {
         case EncoderOperation.ADD_REG32: word = 0x7c000214 | (dest << 21) | (dest << 16) | (src << 11); break;
         case EncoderOperation.SUB_REG32: word = 0x7c000050 | (dest << 21) | (src << 16) | (dest << 11); break;
         case EncoderOperation.MUL_REG32: word = 0x7c0001d6 | (dest << 21) | (dest << 16) | (src << 11); break;
-        case EncoderOperation.CMP_REG32: word = 0x7c000000 | (dest << 16) | (src << 11); break;
+        case EncoderOperation.CMP_REG32:
+            word = 0x7c000000 | (dest << 16) | (src << 11) | ((instruction.extra & 1) << 6);
+            break;
         case EncoderOperation.TEST_REG32: word = 0x2c000000 | (dest << 16); break;
         case EncoderOperation.RET: word = 0x4e800020; break;
         default: return -1;
@@ -55,7 +57,7 @@ int ppc32_branch(byte image[], int at, int target, bool link, int condition) {
             case 5: word = 0x40820000; break;
             case 12: word = 0x41800000; break;
             case 13: word = 0x40800000; break;
-            case 14: word = 0x40810000; break;
+            case 6, 14: word = 0x40810000; break;
             case 15: word = 0x41810000; break;
             default: return -1;
         }

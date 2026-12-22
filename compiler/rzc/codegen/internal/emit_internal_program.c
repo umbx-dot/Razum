@@ -33,6 +33,13 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         free(lowered.arm64_pointer_fixups.data);
         return (TextBuffer){0};
     }
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu) && lowered.bounds_fault_label != 0) {
+        internal_instruction(&lowered, ENCODER_LABEL, lowered.bounds_fault_label, 0);
+        internal_instruction(&lowered, ENCODER_MOV_IMM, ENCODER_RAX, 101);
+        internal_instruction(&lowered, ENCODER_LINUX_EXIT, 0, 0);
+    }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (cpu == TARGET_CPU_RISCV64) {
         internal_riscv64_runtime(&lowered);

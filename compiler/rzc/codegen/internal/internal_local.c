@@ -28,6 +28,10 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
         }
         return -1;
     }
+    if (linux32_cpu(program->cpu) && symbol->kind == SYMBOL_LOCAL) {
+        int offset = internal_linux32_slot(program->function, symbol);
+        return offset < 0 ? -1 : offset + 8 * program->spills;
+    }
 #endif
     if (symbol->type != TYPE_INT || symbol->kind != SYMBOL_LOCAL) {
         return -1;

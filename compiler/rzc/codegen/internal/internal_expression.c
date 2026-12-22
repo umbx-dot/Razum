@@ -15,6 +15,15 @@ bool internal_expression(InternalProgram *program, const Expression *value) {
     }
 #endif
 #ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu) && value->kind == EXPRESSION_INDEX) {
+        return internal_linux32_index(program, value, NULL, OP_ASSIGN);
+    }
+    if (linux32_cpu(program->cpu) && value->kind == EXPRESSION_FIELD && value->field.is_length &&
+        value->field.base->kind == EXPRESSION_NAME && value->field.base->type == TYPE_ARRAY &&
+        value->field.base->shape->count > 0) {
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)value->field.base->shape->count);
+        return true;
+    }
     if (linux32_cpu(program->cpu) && value->kind == EXPRESSION_CALL) {
         return internal_linux32_call(program, value);
     }

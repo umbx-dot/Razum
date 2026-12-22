@@ -85,6 +85,14 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         }
         program->function = function;
         program->frame = (function->locals.count * 4 + 15) & ~15;
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(program->cpu)) {
+            program->frame = internal_linux32_slot(function, NULL);
+            if (program->frame < 0) {
+                return lower_failure(program->cpu, function, "unsupported local type or stack frame over 1008 bytes");
+            }
+        }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64) {
             program->frame = internal_riscv64_slot(function, NULL);

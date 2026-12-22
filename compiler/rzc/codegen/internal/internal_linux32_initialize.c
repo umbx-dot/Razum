@@ -1,0 +1,46 @@
+#include "codegen/internal/internal.h"
+
+#ifdef RAZUM_LINUX32_ENCODER
+static void clear_tail(InternalProgram *program, int offset, int count) {
+    if (count <= 16) {
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        for (int index = 0; index < count; index++) {
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
+        }
+        return;
+    }
+    int repeat = internal_label(program);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)count);
+    internal_instruction(program, ENCODER_LABEL, repeat, 0);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_SUB_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+    internal_instruction(program, ENCODER_LINUX_INDEX_STORE, 0, (uint32_t)offset + 8);
+    internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, repeat, ENCODER_NOT_EQUAL);
+}
+
+bool internal_linux32_initialize(InternalProgram *program, const Symbol *symbol, const Expression *value) {
+    int offset = internal_local(program, symbol);
+    if (offset < 0 || (value != NULL && value->kind != EXPRESSION_LIST)) {
+        return false;
+    }
+    int elements = symbol->shape->count;
+    int provided = value == NULL ? 0 : value->list.count;
+    if (provided > elements) {
+        return false;
+    }
+    if (provided < elements) {
+        clear_tail(program, offset + provided * 4, elements - provided);
+    }
+    for (int index = 0; index < provided; index++) {
+        if (!internal_expression(program, LIST_AT(value->list, Expression, index))) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
+    }
+    return true;
+}
+#endif
