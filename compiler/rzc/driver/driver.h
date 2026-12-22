@@ -57,7 +57,7 @@ typedef struct {
 
 extern const TemplateType TEMPLATE_TYPES[];
 extern const int TEMPLATE_TYPE_COUNT;
-char *instantiate_template(const char *text, const TemplateType *type);
+char *instantiate_template(const char *text, const TemplateType *type, TextBuffer *output);
 
 extern PointerList import_folders;
 

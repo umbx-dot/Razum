@@ -56,7 +56,7 @@ static Shape *parse_function_shape(TokenStream *stream, const Token *start) {
             if (stream_current(stream)->kind == TOKEN_NAME) {
                 stream_advance(stream);
             }
-            list_push(&shape->parameters, parse_array_suffix(stream, parameter));
+            arena_list_push(&shape->parameters, parse_array_suffix(stream, parameter));
         } while (stream_accept_operator(stream, ","));
     }
     stream_expect_operator(stream, ")");

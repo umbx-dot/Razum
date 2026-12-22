@@ -78,12 +78,13 @@ char *emit_program(const Program *program, const PointerList *units, const char 
         .origin = "<rzc>/one thread", .text = "rz@lock_output:\nrz@unlock_output:\n    ret\n"
     };
     if (runs_on_one_thread(program, is_dll || object, true)) {
-        list_push(&available, (void *)&NO_LOCK);
+        arena_list_push(&available, (void *)&NO_LOCK);
     }
     for (int index = 0; index < units->count; index++) {
-        list_push(&available, units->items[index]);
+        arena_list_push(&available, units->items[index]);
     }
     LinkResult link = link_units(scanned.data, &available, !is_linux && !object, resolve_assembly_unit, &resolution);
+    free(scanned.data);
     if (object && link.imports.count > 0) {
         fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
     }
@@ -118,10 +119,6 @@ char *emit_program(const Program *program, const PointerList *units, const char 
         }
         *binary = encode_generated_functions(native_functions, &data, !is_linux, program->is_window_program, takes_arguments,
                                              assembly_links(&link.units, "rz@flush"), keeps_environment, &link, assembly_inputs);
-        if (binary->data != NULL && !keep_assembly) {
-            free(expanded.data);
-            return NULL;
-        }
     }
     if (binary != NULL && is_dll && !context.requires_legacy_inline_assembly &&
         generated_runtime_supported(&link, false, true)) {
@@ -131,10 +128,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
             emit_data_section(&data, &context, program);
         }
         *binary = encode_generated_dll(program, &entry, native_functions, &data, &link, dll_name, assembly_inputs);
-        if (binary->data != NULL && !keep_assembly) {
-            free(expanded.data);
-            return NULL;
-        }
+        free(entry.data);
     }
 #else
     (void)binary;
@@ -153,13 +147,16 @@ char *emit_program(const Program *program, const PointerList *units, const char 
                 emit_data_section(&data, &context, program);
             }
             *binary = encode_generated_object(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
-            if (binary->data != NULL && !keep_assembly) {
-                free(expanded.data);
-                return NULL;
-            }
+            free(wrappers.data);
         }
     }
 #endif
     free(expanded.data);
-    return emit_assembly_listing(program, &context, &functions, &link, takes_arguments, &data, dll_name, has_dll_main, object, true);
+    char *listing = NULL;
+    if (binary == NULL || binary->data == NULL || keep_assembly) {
+        listing = emit_assembly_listing(program, &context, &functions, &link, takes_arguments, &data, dll_name, has_dll_main, object, true);
+    }
+    free(functions.data);
+    free(data.data);
+    return listing;
 }

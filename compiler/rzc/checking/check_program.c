@@ -53,7 +53,7 @@ void check_program(Program *program, bool requires_main) {
     for (int index = 0; index < program->globals.count; index++) {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
         if (variable->is_const) {
-            list_push(&program->constants, variable);
+            arena_list_push(&program->constants, variable);
         } else {
             program->globals.items[kept++] = variable;
         }

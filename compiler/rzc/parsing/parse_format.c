@@ -19,7 +19,7 @@ Expression *parse_format(const Token *token) {
             value->string.bytes = part->bytes;
             value->string.length = part->length;
         }
-        list_push(&format->list, value);
+        arena_list_push(&format->list, value);
     }
     return format;
 }

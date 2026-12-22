@@ -33,7 +33,7 @@ void check_map_index(Checker *checker, Expression *expression) {
     }
     Expression *lookup = new_expression(EXPRESSION_CALL, key->line, key->column);
     lookup->call.map_keys = keys;
-    list_push(&lookup->call.arguments, key);
+    arena_list_push(&lookup->call.arguments, key);
     expression->index.index = lookup;
 }
 

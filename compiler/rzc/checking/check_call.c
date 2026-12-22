@@ -33,9 +33,9 @@ static ValueType check_print(Checker *checker, Expression *call, bool line_end, 
             Expression *value = LIST_AT(argument->list, Expression, index);
             Expression *part = new_expression(EXPRESSION_CALL, value->line, value->column);
             part->call.name = name;
-            list_push(&part->call.arguments, value);
+            arena_list_push(&part->call.arguments, value);
             part->type = check_print(checker, part, line_end && index + 1 == argument->list.count, true);
-            list_push(&call->call.arguments, part);
+            arena_list_push(&call->call.arguments, part);
         }
         return TYPE_VOID;
     }
@@ -192,7 +192,7 @@ ValueType check_call(Checker *checker, Expression *call) {
         function->parameters.count == 1) {
         Expression *prompt = new_expression(EXPRESSION_STRING, call->line, call->column);
         prompt->string.bytes = "";
-        list_push(&call->call.arguments, prompt);
+        arena_list_push(&call->call.arguments, prompt);
     }
     if (call->call.arguments.count != function->parameters.count) {
         compile_error(call->line, call->column, "'%s' takes %d argument(s), not %d",

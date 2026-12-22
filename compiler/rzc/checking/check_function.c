@@ -25,7 +25,7 @@ void check_function(Checker *checker, Function *function) {
     function->return_position = position;
     if (function->result == RESULT_MAIN && !always_returns(function->body)) {
         Statement *fallback = new_statement(STATEMENT_RETURN, function->end_line, 1);
-        list_push(&function->body->block, fallback);
+        arena_list_push(&function->body->block, fallback);
     }
     for (int index = 0; index < function->body->block.count; index++) {
         check_statement_safely(checker, LIST_AT(function->body->block, Statement, index));

@@ -21,7 +21,7 @@ int internal_function_label(InternalProgram *program, const Function *function) 
     InternalFunction *pending = arena_alloc(sizeof *pending);
     pending->function = function;
     pending->label = internal_label(program);
-    list_push(&program->functions, pending);
+    arena_list_push(&program->functions, pending);
     return pending->label;
 }
 #endif

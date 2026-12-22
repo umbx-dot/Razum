@@ -42,9 +42,9 @@ bool rewrite_array_method(Checker *checker, Expression *call) {
         compile_error(callee->line, callee->column, "values.%s() needs 'import array;' at the top of the file", callee->field.name);
     }
     PointerList arguments = {0};
-    list_push(&arguments, base);
+    arena_list_push(&arguments, base);
     for (int index = 0; index < call->call.arguments.count; index++) {
-        list_push(&arguments, call->call.arguments.items[index]);
+        arena_list_push(&arguments, call->call.arguments.items[index]);
     }
     call->call.arguments = arguments;
     call->call.name = name;

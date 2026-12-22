@@ -1,5 +1,7 @@
 #include "codegen/codegen.h"
 
+#include <stdlib.h>
+
 #include "analysis/analysis.h"
 
 enum { SHADOW_SPACE = 32, SLOT_SIZE = 8, PAGE_SIZE = 4096 };
@@ -223,6 +225,7 @@ void emit_function(ProgramContext *program, Function *function, TextBuffer *outp
     emit_register_setup(output, function, &context);
     emit_array_parameter_bounds(&context, output);
     text_append_bytes(output, context.body.data, context.body.length);
+    free(context.body.data);
     if (context.has_bounds_trap) {
         text_line(output, ".@bounds_failure:");
         text_line(output, "    ud2");

@@ -115,7 +115,7 @@ Shape *function_shape(const Function *function, int line, int column) {
             compile_error(line, column, "'%s' is an extern function that takes an array, so it cannot be used as a function value; declare it with a pointer (%s *)",
                           function->name, describe_shape(parameter->shape->element));
         }
-        list_push(&shape->parameters, parameter->shape);
+        arena_list_push(&shape->parameters, parameter->shape);
     }
     return shape;
 }

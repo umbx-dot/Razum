@@ -56,7 +56,7 @@ static Function *parse_function(TokenStream *stream, const Token *start, const S
     stream_expect_operator(stream, "(");
     if (!stream_is_operator(stream, ")", 0)) {
         do {
-            list_push(&function->parameters, parse_parameter(stream, extern_dll != NULL));
+            arena_list_push(&function->parameters, parse_parameter(stream, extern_dll != NULL));
         } while (stream_accept_operator(stream, ","));
     }
     stream_expect_operator(stream, ")");
@@ -186,15 +186,15 @@ static void parse_item(void *data) {
         stream_advance(stream);
         stream_end_statement(stream);
     } else if (stream_is_keyword(stream, "import")) {
-        list_push(&program->imports, parse_import(stream, source_path));
+        arena_list_push(&program->imports, parse_import(stream, source_path));
     } else if (stream_is_keyword(stream, "struct")) {
         StructType *structure = parse_struct(stream);
         structure->source_path = source_path;
-        list_push(&program->structs, structure);
+        arena_list_push(&program->structs, structure);
     } else if (stream_is_keyword(stream, "enum")) {
         EnumType *enumeration = parse_enum(stream);
         enumeration->source_path = source_path;
-        list_push(&program->enums, enumeration);
+        arena_list_push(&program->enums, enumeration);
     } else if (stream_accept_keyword(stream, "const")) {
         Shape *base = parse_shape(stream);
         const Token *name = stream_expect_name(stream, "a constant name");
@@ -205,7 +205,7 @@ static void parse_item(void *data) {
         variable->is_const = true;
         variable->source_path = source_path;
         variable->is_library = is_library;
-        list_push(&program->globals, variable);
+        arena_list_push(&program->globals, variable);
     } else if (stream_accept_keyword(stream, "extern")) {
         const char *dll = parse_dll_name(stream);
         Shape *base = parse_shape(stream);
@@ -217,7 +217,7 @@ static void parse_item(void *data) {
         function->source_path = source_path;
         function->source_text = source_text;
         function->is_library = is_library;
-        list_push(&program->functions, function);
+        arena_list_push(&program->functions, function);
     } else if (stream_is_keyword(stream, "export") || checked_prefix(stream) || starts_declaration(stream)) {
         bool is_exported = stream_accept_keyword(stream, "export");
         bool checked_memory = checked_prefix(stream);
@@ -249,7 +249,7 @@ static void parse_item(void *data) {
             function->source_path = source_path;
             function->source_text = source_text;
             function->is_library = is_library;
-            list_push(&program->functions, function);
+            arena_list_push(&program->functions, function);
         } else {
             if (checked_memory) {
                 compile_error(start->line, start->column, "checked belongs before a function declaration");
@@ -258,7 +258,7 @@ static void parse_item(void *data) {
             variable->is_exported = is_exported;
             variable->source_path = source_path;
             variable->is_library = is_library;
-            list_push(&program->globals, variable);
+            arena_list_push(&program->globals, variable);
         }
     } else if (start->kind == TOKEN_ASM) {
         compile_error(start->line, start->column, "asm blocks belong inside a function");

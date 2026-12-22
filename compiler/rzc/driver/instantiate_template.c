@@ -3,7 +3,7 @@
 #include <ctype.h>
 #include <string.h>
 
-#include "common/text_buffer.h"
+#include "common/arena.h"
 
 const TemplateType TEMPLATE_TYPES[] = {
     {"char", "8", "0", "long", true},
@@ -43,8 +43,8 @@ static const char *skip_string(const char *cursor) {
     return *cursor == '"' ? cursor + 1 : cursor;
 }
 
-char *instantiate_template(const char *text, const TemplateType *type) {
-    TextBuffer output = {0};
+char *instantiate_template(const char *text, const TemplateType *type, TextBuffer *output) {
+    output->length = 0;
     const char *cursor = text;
     while (*cursor != '\0') {
         const char *start = cursor;
@@ -61,14 +61,13 @@ char *instantiate_template(const char *text, const TemplateType *type) {
         bool is_name = isalpha((unsigned char)*start) || *start == '_';
         const char *value = is_name ? replacement(start, length, type) : NULL;
         if (value != NULL) {
-            text_append(&output, value);
+            text_append(output, value);
         } else if (is_name && length > 2 && start[length - 2] == '_' && start[length - 1] == 'T') {
-            text_append_bytes(&output, start, length - 1);
-            text_append(&output, type->name);
+            text_append_bytes(output, start, length - 1);
+            text_append(output, type->name);
         } else {
-            text_append_bytes(&output, start, length);
+            text_append_bytes(output, start, length);
         }
     }
-    text_append(&output, "");
-    return output.data;
+    return arena_copy_text(output->length == 0 ? "" : output->data, output->length);
 }

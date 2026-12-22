@@ -97,7 +97,7 @@ static void collect_structs(PointerList *structures, const Shape *shape) {
                 return;
             }
         }
-        list_push(structures, (void *)structure);
+        arena_list_push(structures, (void *)structure);
         for (int index = 0; index < structure->fields.count; index++) {
             collect_structs(structures, LIST_AT(structure->fields, Field, index)->shape);
         }
@@ -110,7 +110,7 @@ static void define_struct(TextBuffer *output, const StructType *structure, Point
             return;
         }
     }
-    list_push(defined, (void *)structure);
+    arena_list_push(defined, (void *)structure);
     for (int index = 0; index < structure->fields.count; index++) {
         const StructType *inner = struct_in(LIST_AT(structure->fields, Field, index)->shape);
         if (inner != NULL) {

@@ -13,11 +13,11 @@ static LineIndex *index_text(ProgramContext *program, const char *text) {
     }
     LineIndex *line_index = arena_alloc(sizeof *line_index);
     line_index->text = text;
-    list_push(&line_index->starts, (void *)text);
+    arena_list_push(&line_index->starts, (void *)text);
     for (const char *newline = strchr(text, '\n'); newline != NULL; newline = strchr(newline + 1, '\n')) {
-        list_push(&line_index->starts, (void *)(newline + 1));
+        arena_list_push(&line_index->starts, (void *)(newline + 1));
     }
-    list_push(&program->line_indexes, line_index);
+    arena_list_push(&program->line_indexes, line_index);
     return line_index;
 }
 

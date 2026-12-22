@@ -84,17 +84,19 @@ static bool is_loaded(Loader *loader, const char *key) {
     if (was_loaded(loader, key)) {
         return true;
     }
-    list_push(&loader->loaded, (void *)key);
+    arena_list_push(&loader->loaded, (void *)key);
     return false;
 }
 
 static void parse_template(Loader *loader, const char *path, const char *text, bool integers_only) {
+    TextBuffer output = {0};
     for (int index = 0; index < TEMPLATE_TYPE_COUNT; index++) {
         if (!integers_only || TEMPLATE_TYPES[index].is_integer) {
-            char *instance = instantiate_template(text, &TEMPLATE_TYPES[index]);
-            parse_file(tokenize_module(instance, strlen(instance)), loader->program, path, instance, true);
+            char *instance = instantiate_template(text, &TEMPLATE_TYPES[index], &output);
+            parse_file(tokenize_module(instance, output.length), loader->program, path, instance, true);
         }
     }
+    free(output.data);
 }
 
 typedef enum {
@@ -245,7 +247,7 @@ static void load_disk_units(Loader *loader, const char *folder) {
             fatal_error("cannot read %s", path);
         }
         record_input(&loader->inputs, 'F', path, unit->text, length);
-        list_push(loader->units, unit);
+        arena_list_push(loader->units, unit);
     }
     free(paths.items);
 }
@@ -329,7 +331,7 @@ static void add_embedded_units(PointerList *units, Target target, TargetCPU cpu)
             AsmUnit *unit = arena_alloc(sizeof *unit);
             unit->origin = joined(EMBEDDED_PREFIX, EMBEDDED_FILES[index].path, "");
             unit->text = EMBEDDED_FILES[index].text;
-            list_push(units, unit);
+            arena_list_push(units, unit);
         }
     }
 }
@@ -345,7 +347,7 @@ static bool defines_main(const Program *program) {
 
 static void append_all(PointerList *target, const PointerList *source) {
     for (int index = 0; index < source->count; index++) {
-        list_push(target, source->items[index]);
+        arena_list_push(target, source->items[index]);
     }
 }
 
@@ -406,12 +408,12 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     result.program->target = target;
     result.program->cpu = cpu;
     Loader loader = {result.program, {0}, &result.units, {0}, inputs};
-    list_push(&loader.folders, directory_of(main_path));
+    arena_list_push(&loader.folders, directory_of(main_path));
     for (int index = 0; index < import_folders.count; index++) {
         const char *folder = LIST_AT(import_folders, const char, index);
         size_t length = strlen(folder);
         bool ends_in_slash = length > 0 && (folder[length - 1] == '/' || folder[length - 1] == '\\');
-        list_push(&loader.folders, ends_in_slash ? (char *)folder : joined(folder, "/", ""));
+        arena_list_push(&loader.folders, ends_in_slash ? (char *)folder : joined(folder, "/", ""));
     }
     add_embedded_units(&result.units, target, cpu);
     diagnostic_source_path = main_path;

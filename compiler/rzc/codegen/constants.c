@@ -14,7 +14,7 @@ int string_constant_index(ProgramContext *program, const char *bytes, size_t len
     StringConstant *constant = arena_alloc(sizeof *constant);
     constant->bytes = bytes;
     constant->length = length;
-    list_push(&program->strings, constant);
+    arena_list_push(&program->strings, constant);
     return program->strings.count;
 }
 
@@ -27,6 +27,6 @@ int number_constant_index(ProgramContext *program, double value) {
     }
     uint64_t *stored = arena_alloc(sizeof *stored);
     *stored = bits;
-    list_push(&program->numbers, stored);
+    arena_list_push(&program->numbers, stored);
     return program->numbers.count;
 }

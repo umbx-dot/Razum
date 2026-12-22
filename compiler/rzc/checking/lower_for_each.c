@@ -48,13 +48,13 @@ void lower_for_each(Checker *checker, Statement *statement) {
     loop->for_statement.body = body;
 
     if (statement->for_statement.index_name != NULL) {
-        list_push(&body->block, binding(statement, statement->for_statement.index_name, integer, name(statement, counter)));
+        arena_list_push(&body->block, binding(statement, statement->for_statement.index_name, integer, name(statement, counter)));
     }
     Expression *element = new_expression(EXPRESSION_INDEX, statement->line, statement->column);
     element->index.base = name(statement, view_name);
     element->index.index = name(statement, counter);
-    list_push(&body->block, binding(statement, statement->for_statement.element_name, (Shape *)view->element, element));
-    list_push(&body->block, statement->for_statement.body);
+    arena_list_push(&body->block, binding(statement, statement->for_statement.element_name, (Shape *)view->element, element));
+    arena_list_push(&body->block, statement->for_statement.body);
 
     statement->kind = STATEMENT_BLOCK;
     statement->block = (PointerList){0};
@@ -62,15 +62,15 @@ void lower_for_each(Checker *checker, Statement *statement) {
     if (pointer_mode(iterable->shape) == POINTER_OWNED && iterable->kind != EXPRESSION_NAME && iterable->kind != EXPRESSION_FIELD) {
         Statement *owner = binding(statement, "@foreach_owner", (Shape *)iterable->shape, iterable);
         check_statement(checker, owner);
-        list_push(&statement->block, owner);
+        arena_list_push(&statement->block, owner);
         iterable = name(statement, "@foreach_owner");
         check_expression(checker, iterable);
     }
     Statement *source = binding(statement, view_name, view, iterable);
     source->declaration.array_view = true;
     check_statement(checker, source);
-    list_push(&statement->block, source);
+    arena_list_push(&statement->block, source);
     check_statement(checker, loop);
-    list_push(&statement->block, loop);
+    arena_list_push(&statement->block, loop);
     scopes_pop(&checker->scopes);
 }

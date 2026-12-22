@@ -60,7 +60,7 @@ static StructType *materialize_record(ItemContext *context, const ParseNode *nod
         field->shape = materialize_shape(nodes, child->first);
         field->line = child->line;
         field->column = child->column;
-        list_push(&record->fields, field);
+        arena_list_push(&record->fields, field);
     }
     return record;
 }
@@ -79,7 +79,7 @@ static EnumType *materialize_enum(ItemContext *context, const ParseNode *node) {
         member->value = (int64_t)child->value;
         member->line = child->line;
         member->column = child->column;
-        list_push(&enumeration->members, member);
+        arena_list_push(&enumeration->members, member);
     }
     return enumeration;
 }
@@ -117,7 +117,7 @@ static Function *materialize_function(ItemContext *context, const ParseNode *nod
         parameter->type = parameter->shape->kind;
         parameter->line = child->line;
         parameter->column = child->column;
-        list_push(&function->parameters, parameter);
+        arena_list_push(&function->parameters, parameter);
     }
     function->body = materialize_statement(nodes, node->third);
     function->borrow_source = node->fourth;
@@ -142,11 +142,11 @@ void materialize_item(ItemContext *context, int index) {
     Program *program = context->program;
     switch (node->kind) {
         case PARSED_PROGRAM: program->is_window_program = node->flags != 0; break;
-        case PARSED_IMPORT: list_push(&program->imports, materialize_import(context, node)); break;
-        case PARSED_RECORD: list_push(&program->structs, materialize_record(context, node)); break;
-        case PARSED_ENUM: list_push(&program->enums, materialize_enum(context, node)); break;
-        case PARSED_GLOBAL: list_push(&program->globals, materialize_global(context, node)); break;
-        case PARSED_FUNCTION: list_push(&program->functions, materialize_function(context, node)); break;
+        case PARSED_IMPORT: arena_list_push(&program->imports, materialize_import(context, node)); break;
+        case PARSED_RECORD: arena_list_push(&program->structs, materialize_record(context, node)); break;
+        case PARSED_ENUM: arena_list_push(&program->enums, materialize_enum(context, node)); break;
+        case PARSED_GLOBAL: arena_list_push(&program->globals, materialize_global(context, node)); break;
+        case PARSED_FUNCTION: arena_list_push(&program->functions, materialize_function(context, node)); break;
         default: fatal_error("invalid frontend item node");
     }
 }

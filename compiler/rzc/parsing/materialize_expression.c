@@ -5,7 +5,7 @@
 
 static void materialize_list(PointerList *list, const ParseNode *nodes, int first) {
     for (int index = first; index != 0; index = nodes[index].next) {
-        list_push(list, materialize_expression(nodes, index));
+        arena_list_push(list, materialize_expression(nodes, index));
     }
 }
 
@@ -16,7 +16,7 @@ static void materialize_collection(Expression *expression, const ParseNode *node
     if (node->detail == MAP) {
         PointerList *keys = arena_alloc(sizeof *keys);
         for (int index = node->second; index != 0; index = nodes[index].next) {
-            list_push(keys, nodes[index].token);
+            arena_list_push(keys, nodes[index].token);
         }
         expression->literal_keys = keys;
     }

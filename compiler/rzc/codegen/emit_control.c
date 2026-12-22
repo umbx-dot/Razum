@@ -8,7 +8,7 @@ static void emit_loop_body(FunctionContext *context, Statement *body, const char
     LoopLabels *labels = arena_alloc(sizeof *labels);
     labels->continue_label = continue_label;
     labels->break_label = break_label;
-    list_push(&context->loops, labels);
+    arena_list_push(&context->loops, labels);
     emit_statement(context, body);
     context->loops.count--;
 }
@@ -26,7 +26,7 @@ static void emit_cached_loop_body(FunctionContext *context, Statement *body, con
         }
     }
     LoopLabels labels = {step, end};
-    list_push(&context->loops, &labels);
+    arena_list_push(&context->loops, &labels);
     for (int i = hoisted ? 1 : 0; i < body->block.count; i++) {
         products->statement = i;
         context->loop_products = i <= last ? products : NULL;
