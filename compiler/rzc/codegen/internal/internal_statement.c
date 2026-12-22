@@ -16,9 +16,13 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Expression *value = statement->declaration.initial;
             bool stored;
 #ifdef RAZUM_LINUX32_ENCODER
-            if (linux32_cpu(program->cpu) && symbol != NULL && symbol->type == TYPE_ARRAY) {
-                stored = symbol->length_label ? internal_linux32_bind(program, symbol, value, false) :
-                                               internal_linux32_initialize(program, symbol, value);
+            if (linux32_cpu(program->cpu) && symbol != NULL &&
+                (statement->declaration.array_view || managed_array(symbol->shape))) {
+                stored = internal_linux32_bind(program, symbol, value, false);
+                return internal_finish_statement(program, statement, stored ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED);
+            }
+            if (linux32_cpu(program->cpu) && symbol != NULL && is_aggregate(symbol->type)) {
+                stored = internal_linux32_initialize(program, symbol->shape, internal_local(program, symbol), value);
                 return internal_finish_statement(program, statement, stored ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED);
             }
 #endif
@@ -43,12 +47,15 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Expression *target = statement->assignment.target;
 #ifdef RAZUM_LINUX32_ENCODER
             if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_NAME &&
-                (managed_array(target->shape) || statement->replaces_owner)) {
+                (managed_array(target->shape) || (statement->replaces_owner && !owned_record(target->shape)))) {
                 return internal_linux32_bind(program, target->name.symbol, statement->assignment.value, statement->replaces_owner)
                     ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
-            if (linux32_cpu(program->cpu) && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
-                return internal_linux32_index(program, target, statement->assignment.value, statement->assignment.operator)
+            if (linux32_cpu(program->cpu) &&
+                (is_aggregate(target->type) || target->kind == EXPRESSION_INDEX ||
+                 target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
+                return internal_linux32_assign(program, target, statement->assignment.value, statement->assignment.operator,
+                                               statement->replaces_owner)
                     ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
@@ -96,8 +103,9 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             Expression one = {.kind = EXPRESSION_INT, .type = TYPE_INT, .int_literal = {.value = 1, .literal_type = TYPE_INT}};
             Operator op = statement->increment.is_increment ? OP_ADD : OP_SUBTRACT;
 #ifdef RAZUM_LINUX32_ENCODER
-            if (linux32_cpu(program->cpu) && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
-                return internal_linux32_index(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            if (linux32_cpu(program->cpu) &&
+                (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF || target->kind == EXPRESSION_FIELD)) {
+                return internal_linux32_assign(program, target, &one, op, false) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
 #ifdef RAZUM_ARM64_ENCODER
@@ -182,7 +190,9 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             const Expression *value = statement->return_value;
             int tail_label = -1;
 #ifdef RAZUM_LINUX32_ENCODER
-            if (linux32_cpu(program->cpu) && (statement->owner_drops || program->function->return_type == TYPE_ARRAY)) {
+            if (linux32_cpu(program->cpu) &&
+                (statement->owner_drops || program->function->return_type == TYPE_ARRAY ||
+                 owned_record(program->function->return_shape))) {
                 if (!internal_linux32_return_value(program, statement)) {
                     return INTERNAL_UNSUPPORTED;
                 }
@@ -284,6 +294,18 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             }
 #ifdef RAZUM_LINUX32_ENCODER
             if (linux32_cpu(program->cpu)) {
+                if (statement->call->call.is_free) {
+                    const Expression *argument = LIST_AT(statement->call->call.arguments, Expression, 0);
+                    if (!internal_linux32_value(program, argument, TYPE_POINTER)) {
+                        return INTERNAL_UNSUPPORTED;
+                    }
+                    internal_linux32_release(program, -1);
+                    return INTERNAL_CONTINUES;
+                }
+                if (owned_record(statement->call->shape)) {
+                    return internal_linux32_record_call(program, statement->call, NULL, 0) ?
+                           INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                }
                 if (!internal_linux32_call(program, statement->call)) {
                     return INTERNAL_UNSUPPORTED;
                 }

@@ -18,18 +18,40 @@ int m68k_instruction(byte image[], int at, EncoderInstruction instruction) {
             width = 4;
             break;
         case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
-            if (instruction.operation == (int)EncoderOperation.SUB_RSP) { src = (0x10000 - src) & 65535; }
-            word = 0x4fef0000 | src;
-            width = 4;
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (src <= 32767) {
+                if (sub) { src = (0x10000 - src) & 65535; }
+                word = 0x4fef0000 | src;
+                width = 4;
+            } else {
+                encoder_write_ordered(image, at, (uint)(sub ? 0x9ffc : 0xdffc), 2, true);
+                encoder_write_ordered(image, at + 2, src, 4, true);
+                return at + 6;
+            }
             break;
-        case EncoderOperation.LOAD_STACK32: word = 0x202f0000 | (dest << 25) | src; width = 4; break;
-        case EncoderOperation.STORE_STACK32: word = 0x2f400000 | (dest << 16) | src; width = 4; break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (src <= 32767) {
+                word = (load ? 0x202f0000 | (dest << 25) : 0x2f400000 | (dest << 16)) | src;
+                width = 4;
+            } else {
+                encoder_write_ordered(image, at, 0x204fd1fc, 4, true);
+                encoder_write_ordered(image, at + 4, src, 4, true);
+                at += 8;
+                word = load ? 0x2010 | (dest << 9) : 0x2080 | dest;
+            }
+            break;
         case EncoderOperation.MOV_REG32: word = 0x2000 | (dest << 9) | src; break;
         case EncoderOperation.ADD_REG32: word = 0xd080 | (dest << 9) | src; break;
         case EncoderOperation.SUB_REG32: word = 0x9080 | (dest << 9) | src; break;
         case EncoderOperation.MUL_REG32: word = 0x4c000800 | (src << 16) | (dest << 12); width = 4; break;
         case EncoderOperation.CMP_REG32: word = 0xb080 | (dest << 9) | src; break;
         case EncoderOperation.TEST_REG32: word = 0x4a80 | dest; break;
+        case EncoderOperation.CALL_REG:
+            if (dest != 0) { return -1; }
+            word = 0x20404e90;
+            width = 4;
+            break;
         case EncoderOperation.RET: word = 0x4e75; break;
         default: return -1;
     }

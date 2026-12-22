@@ -1,5 +1,5 @@
 import bridge.instruction;
-import bytes.write_le;
+import linux32.load;
 
 int arm32_instruction(byte image[], int at, EncoderInstruction instruction) {
     uint word = 0;
@@ -13,14 +13,24 @@ int arm32_instruction(byte image[], int at, EncoderInstruction instruction) {
             word = 0xe49d0008 | ((first == 30 ? (uint)14 : first) << 12);
             break;
         case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
-            if (second > 1020 || (second & 3) != 0) { return -1; }
-            word = (uint)(instruction.operation == (int)EncoderOperation.SUB_RSP ? 0xe24dd000 : 0xe28dd000);
-            word |= 0xf00 | (second >> 2);
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (second <= 1020 && (second & 3) == 0) {
+                word = (uint)(sub ? 0xe24dd000 : 0xe28dd000) | 0xf00 | (second >> 2);
+            } else {
+                at = linux32_load(image, at, Elf32Abi.ARM_EABI, 2, second);
+                if (at < 0) { return -1; }
+                word = (uint)(sub ? 0xe04dd002 : 0xe08dd002);
+            }
             break;
         case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
-            if (second > 4095) { return -1; }
-            word = (uint)(instruction.operation == (int)EncoderOperation.LOAD_STACK32 ? 0xe59d0000 : 0xe58d0000);
-            word |= (first << 12) | second;
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (second <= 4095) {
+                word = (uint)(load ? 0xe59d0000 : 0xe58d0000) | (first << 12) | second;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.ARM_EABI, 2, second);
+                if (at < 0) { return -1; }
+                word = (uint)(load ? 0xe79d0002 : 0xe78d0002) | (first << 12);
+            }
             break;
         case EncoderOperation.MOV_REG32: word = 0xe1a00000 | (first << 12) | second; break;
         case EncoderOperation.ADD_REG32: word = 0xe0800000 | (first << 16) | (first << 12) | second; break;
@@ -28,6 +38,12 @@ int arm32_instruction(byte image[], int at, EncoderInstruction instruction) {
         case EncoderOperation.MUL_REG32: word = 0xe0000090 | (first << 16) | (first << 8) | second; break;
         case EncoderOperation.CMP_REG32: word = 0xe1500000 | (first << 16) | second; break;
         case EncoderOperation.TEST_REG32: word = 0xe3500000 | (first << 16); break;
+        case EncoderOperation.CALL_REG:
+            if (first != 0) { return -1; }
+            encoder_write_le(image, at, 0xe1a0e00f, 4);
+            at += 4;
+            word = 0xe1a0f000;
+            break;
         case EncoderOperation.RET: word = 0xe1a0f00e; break;
         default: return -1;
     }

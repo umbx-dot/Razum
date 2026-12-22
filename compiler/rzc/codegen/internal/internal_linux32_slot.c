@@ -23,19 +23,19 @@ int internal_linux32_call_saved(TargetCPU cpu) {
 }
 
 bool internal_linux32_scalar(ValueType type) {
-    return is_integer(type) || type == TYPE_BOOL || type == TYPE_POINTER || type == TYPE_STRING;
+    return is_integer(type) || type == TYPE_BOOL || type == TYPE_POINTER || type == TYPE_STRING ||
+           type == TYPE_FUNCTION;
 }
 
 bool internal_linux32_element(const Shape *shape) {
-    return shape != NULL &&
-           (is_integer(shape->kind) || shape->kind == TYPE_BOOL || shape->kind == TYPE_STRING);
+    return shape != NULL && internal_linux32_scalar(shape->kind);
 }
 
 int internal_linux32_width(ValueType type) {
     if (type == TYPE_BOOL) {
         return 1;
     }
-    if (type == TYPE_POINTER || type == TYPE_STRING) {
+    if (type == TYPE_POINTER || type == TYPE_STRING || type == TYPE_FUNCTION) {
         return 4;
     }
     return is_integer(type) ? type_info(type)->size : 0;
@@ -50,36 +50,29 @@ bool internal_linux32_type(const Shape *shape) {
     if (shape == NULL) {
         return false;
     }
-    return internal_linux32_element(shape) ||
-           ((shape->kind == TYPE_ARRAY || shape->kind == TYPE_POINTER) && internal_linux32_element(shape->element));
+    if (shape->kind == TYPE_ARRAY) {
+        return internal_linux32_array_width(shape) > 0;
+    }
+    return internal_linux32_storage(shape) >= 0;
 }
 
 int internal_linux32_slot(const Function *function, const Symbol *symbol) {
     int bytes = 0;
     for (int index = 0; index < function->locals.count; index++) {
         const Symbol *item = LIST_AT(function->locals, Symbol, index);
-        if (!internal_linux32_type(item->shape) || (item->is_reference && item->type != TYPE_ARRAY)) {
+        bool view = item->is_reference && item->length_label != NULL && internal_linux32_array_width(item->shape) > 0;
+        int size = view ? 8 : (!item->is_reference ? internal_linux32_storage(item->shape) : -1);
+        if (size < 0 || size > ENCODER_LINUX32_FRAME_MAX - bytes) {
             return -1;
         }
-        int words = internal_linux32_wide(item->type) ? 2 : 1;
-        if (item->type == TYPE_ARRAY) {
-            if (item->length_label != NULL) {
-                words = 2;
-            } else {
-                int width = internal_linux32_width(item->shape->element->kind);
-                if (width <= 0 || item->shape->count <= 0 || item->shape->count > (1008 - bytes) / width) {
-                    return -1;
-                }
-                words = (item->shape->count * width + 3) / 4;
-            }
-        }
-        if (words <= 0 || words > (1008 - bytes) / 4) {
+        int aligned = size == 0 ? 4 : (size + 3) & ~3;
+        if (aligned > ENCODER_LINUX32_FRAME_MAX - bytes) {
             return -1;
         }
         if (item == symbol) {
             return bytes;
         }
-        bytes += 4 * words;
+        bytes += aligned;
     }
     return symbol == NULL ? (bytes + 15) & ~15 : -1;
 }

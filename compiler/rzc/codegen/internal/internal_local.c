@@ -23,14 +23,14 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
         int saved = program->cpu == TARGET_CPU_I386 || program->cpu == TARGET_CPU_M68K ? 4 : 8;
         for (int index = 0; index < count; index++) {
             if (LIST_AT(program->function->parameters, Parameter, index)->symbol == symbol) {
-                return program->frame + saved + 8 * (program->spills + count - index - 1);
+                return program->frame + program->linux32_temporary + saved + 8 * (program->spills + count - index - 1);
             }
         }
         return -1;
     }
     if (linux32_cpu(program->cpu) && symbol->kind == SYMBOL_LOCAL) {
         int offset = internal_linux32_slot(program->function, symbol);
-        return offset < 0 ? -1 : offset + 8 * program->spills;
+        return offset < 0 ? -1 : offset + 8 * program->spills + program->linux32_temporary;
     }
 #endif
     if (symbol->type != TYPE_INT || symbol->kind != SYMBOL_LOCAL) {

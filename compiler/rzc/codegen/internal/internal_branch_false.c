@@ -41,11 +41,13 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
             internal_instruction(program, ENCODER_LABEL, ok, 0);
             return true;
         }
-        if (value->kind == EXPRESSION_BINARY && value->binary.operation != TYPE_STRING &&
-            internal_linux32_scalar(value->binary.operation)) {
+        if (value->kind == EXPRESSION_BINARY) {
             int condition = internal_condition(value->binary.operator);
             if (condition >= 0) {
                 ValueType type = value->binary.operation;
+                if (type == TYPE_STRING || !internal_linux32_scalar(type)) {
+                    return false;
+                }
                 if (internal_linux32_wide(type)) {
                     return internal_linux32_wide_compare(program, value, label);
                 }
@@ -56,7 +58,7 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
                 if (!internal_pair(program, value->binary.left, value->binary.right, type)) {
                     return false;
                 }
-                bool unsigned_integer = type == TYPE_POINTER || type == TYPE_BOOL ||
+                bool unsigned_integer = type == TYPE_POINTER || type == TYPE_FUNCTION || type == TYPE_BOOL ||
                                         (is_integer(type) && !type_info(type)->is_signed);
                 if (unsigned_integer) {
                     switch (condition) {

@@ -89,7 +89,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (linux32_cpu(program->cpu)) {
             program->frame = internal_linux32_slot(function, NULL);
             if (program->frame < 0) {
-                return lower_failure(program->cpu, function, "unsupported local type or stack frame over 1008 bytes");
+                return lower_failure(program->cpu, function, "unsupported local type or stack frame");
             }
         }
 #endif

@@ -46,6 +46,14 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)offset);
             return true;
         }
+        case EXPRESSION_FUNCTION:
+            if (value->function_value == NULL || value->function_value->body == NULL ||
+                value->function_value->extern_dll != NULL) {
+                return false;
+            }
+            internal_instruction_extra(program, ENCODER_DATA_ADDRESS, ENCODER_RAX,
+                                       (uint32_t)internal_function_label(program, value->function_value), 3U);
+            return true;
         case EXPRESSION_NEW:
             return internal_linux32_allocate(program, value, false);
         case EXPRESSION_ADDRESS:
@@ -54,7 +62,10 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
         case EXPRESSION_DEREF:
             return internal_linux32_index(program, value, NULL, OP_ASSIGN);
         case EXPRESSION_FIELD: {
-            if (!value->field.is_length || value->field.base->type != TYPE_ARRAY) {
+            if (!value->field.is_length) {
+                return internal_linux32_indirect(program, value, NULL, OP_ASSIGN);
+            }
+            if (value->field.base->type != TYPE_ARRAY) {
                 return false;
             }
             const Expression *base = value->field.base;

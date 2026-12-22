@@ -45,6 +45,7 @@ enum {
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_ADDRESS = 46, ENCODER_RISCV64_ENTRY = 47, ENCODER_RISCV64_FRAME_MAX = 0x100000,
+    ENCODER_LINUX32_FRAME_MAX = 0x100000,
     ENCODER_RISCV64_RESULT = 42, ENCODER_RISCV64_CALLEE = 43,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
@@ -148,6 +149,7 @@ typedef struct {
     int divide_fault_label;
     int bounds_fault_label;
 #ifdef RAZUM_LINUX32_ENCODER
+    int linux32_temporary;
     int linux32_udiv_label;
     int linux32_sdiv_label;
     int linux32_strlen_label;
@@ -246,10 +248,21 @@ void internal_linux32_bounds(InternalProgram *program, int condition);
 void internal_linux32_runtime(InternalProgram *program);
 bool internal_linux32_slice(InternalProgram *program, const Expression *value);
 bool internal_linux32_type(const Shape *shape);
+int internal_linux32_alignment(const Shape *shape);
+int internal_linux32_array_width(const Shape *shape);
+int internal_linux32_storage(const Shape *shape);
+int internal_linux32_field_offset(const StructType *structure, const Field *target);
+void internal_linux32_clear(InternalProgram *program, int offset, int size);
+void internal_linux32_copy(InternalProgram *program, int size, bool word_aligned);
+void internal_linux32_record_owners(InternalProgram *program, const StructType *structure, int offset, bool clear);
+bool internal_linux32_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
+bool internal_linux32_assign(InternalProgram *program, const Expression *target, const Expression *value,
+                             Operator op, bool replaces);
 int internal_linux32_slot(const Function *function, const Symbol *symbol);
-bool internal_linux32_initialize(InternalProgram *program, const Symbol *symbol, const Expression *value);
+bool internal_linux32_initialize(InternalProgram *program, const Shape *shape, int offset, const Expression *value);
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op);
 bool internal_linux32_signature(const Function *function);
+bool internal_linux32_call_into(InternalProgram *program, const Expression *value, int result, bool indirect);
 bool internal_linux32_call(InternalProgram *program, const Expression *value);
 #endif
 bool internal_expression(InternalProgram *program, const Expression *value);

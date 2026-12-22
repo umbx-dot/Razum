@@ -1,5 +1,5 @@
 import bridge.instruction;
-import bytes.write_ordered;
+import linux32.load;
 
 int sparc32_instruction(byte image[], int at, EncoderInstruction instruction) {
     uint dest = instruction.first == 30 ? (uint)15 : (uint)instruction.first + 8;
@@ -17,16 +17,38 @@ int sparc32_instruction(byte image[], int at, EncoderInstruction instruction) {
             at += 4;
             word = 0x9c03a008;
             break;
-        case EncoderOperation.SUB_RSP: word = 0x9c23a000 | second; break;
-        case EncoderOperation.ADD_RSP: word = 0x9c03a000 | second; break;
-        case EncoderOperation.LOAD_STACK32: word = 0xc003a000 | (dest << 25) | second; break;
-        case EncoderOperation.STORE_STACK32: word = 0xc023a000 | (dest << 25) | second; break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (second <= 4095) {
+                word = (uint)(sub ? 0x9c23a000 : 0x9c03a000) | second;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.SPARC, 10, second);
+                if (at < 0) { return -1; }
+                word = (uint)(sub ? 0x9c23800a : 0x9c03800a);
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (second <= 4095) {
+                word = (uint)(load ? 0xc003a000 : 0xc023a000) | (dest << 25) | second;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.SPARC, 10, second);
+                if (at < 0) { return -1; }
+                word = (uint)(load ? 0xc003800a : 0xc023800a) | (dest << 25);
+            }
+            break;
         case EncoderOperation.MOV_REG32: word = 0x80100000 | (dest << 25) | src; break;
         case EncoderOperation.ADD_REG32: word = 0x80000000 | (dest << 25) | (dest << 14) | src; break;
         case EncoderOperation.SUB_REG32: word = 0x80200000 | (dest << 25) | (dest << 14) | src; break;
         case EncoderOperation.MUL_REG32: word = 0x80580000 | (dest << 25) | (dest << 14) | src; break;
         case EncoderOperation.CMP_REG32: word = 0x80a00000 | (dest << 14) | src; break;
         case EncoderOperation.TEST_REG32: word = 0x80900000 | (dest << 14); break;
+        case EncoderOperation.CALL_REG:
+            if (instruction.first != 0) { return -1; }
+            encoder_write_ordered(image, at, 0x9fc22000, 4, true);
+            at += 4;
+            word = 0x01000000;
+            break;
         case EncoderOperation.RET:
             encoder_write_ordered(image, at, 0x81c3e008, 4, true);
             at += 4;

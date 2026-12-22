@@ -1,113 +1,173 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_LINUX32_ENCODER
-static void clear_tail(InternalProgram *program, int offset, int count) {
-    if (count <= 16) {
-        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
-        for (int index = 0; index < count; index++) {
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
-        }
-        return;
+static bool has_string(const Shape *shape) {
+    if (shape == NULL) {
+        return false;
     }
-    int repeat = internal_label(program);
-    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)count);
-    internal_instruction(program, ENCODER_LABEL, repeat, 0);
-    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
-    internal_instruction(program, ENCODER_SUB_REG32, ENCODER_RAX, ENCODER_RCX);
-    internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
-    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
-    internal_instruction(program, ENCODER_LINUX_INDEX_STORE, 0, (uint32_t)offset + 8);
-    internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
-    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
-    internal_instruction(program, ENCODER_JUMP_IF, repeat, ENCODER_NOT_EQUAL);
+    if (shape->kind == TYPE_STRING) {
+        return true;
+    }
+    if (shape->kind == TYPE_ARRAY) {
+        return !managed_array(shape) && has_string(shape->element);
+    }
+    if (shape->kind == TYPE_STRUCT && shape->structure != NULL) {
+        for (int index = 0; index < shape->structure->fields.count; index++) {
+            if (has_string(LIST_AT(shape->structure->fields, Field, index)->shape)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
-bool internal_linux32_initialize(InternalProgram *program, const Symbol *symbol, const Expression *value) {
-    int offset = internal_local(program, symbol);
-    if (offset < 0 || !internal_linux32_element(symbol->shape->element)) {
-        return false;
+static bool fill_strings(InternalProgram *program, const Shape *shape, int offset) {
+    if (!has_string(shape)) {
+        return true;
     }
-    ValueType elem = symbol->shape->element->kind;
-    int width = internal_linux32_width(elem);
-    int elements = symbol->shape->count;
-    if (value != NULL && value->kind == EXPRESSION_STRING && elem == TYPE_CHAR) {
-        size_t length = value->string.length;
-        if (length > (size_t)elements) {
+    if (shape->kind == TYPE_STRING) {
+        int empty = internal_string_data(program, "", 0);
+        if (empty < 0) {
             return false;
         }
-        if (length < (size_t)elements) {
-            clear_tail(program, offset, (elements + 3) / 4);
-        }
-        for (size_t index = 0; index < length; index++) {
-            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint8_t)value->string.bytes[index]);
-            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)(offset + (int)index));
-            internal_instruction(program, ENCODER_LINUX_STORE, 0, 1);
-        }
+        internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)empty);
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)offset);
         return true;
     }
-    if (value != NULL && value->kind != EXPRESSION_LIST) {
-        return false;
-    }
-    int provided = value == NULL ? 0 : value->list.count;
-    if (provided > elements) {
-        return false;
-    }
-    if (width == 8) {
-        int lo_off = internal_linux32_lo(program->cpu);
-        int hi_off = internal_linux32_hi(program->cpu);
-        if (provided < elements) {
-            clear_tail(program, offset + provided * 8, (elements - provided) * 2);
-        }
-        for (int index = 0; index < provided; index++) {
-            if (!internal_linux32_value(program, LIST_AT(value->list, Expression, index), elem)) {
+    if (shape->kind == TYPE_ARRAY) {
+        int width = internal_linux32_storage(shape->element);
+        for (int index = 0; index < shape->count; index++) {
+            if (!fill_strings(program, shape->element, offset + index * width)) {
                 return false;
             }
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + index * 8 + lo_off));
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, (uint32_t)(offset + index * 8 + hi_off));
         }
         return true;
     }
-    if (width == 4) {
-        if (elem == TYPE_STRING) {
-            for (int index = 0; index < provided; index++) {
-                if (!internal_linux32_value(program, LIST_AT(value->list, Expression, index), elem)) {
-                    return false;
-                }
-                internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
-            }
-            if (provided < elements) {
-                int empty = internal_string_data(program, "", 0);
-                if (empty < 0) {
-                    return false;
-                }
-                internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)empty);
-                for (int index = provided; index < elements; index++) {
-                    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
-                }
-            }
+    for (int index = 0; index < shape->structure->fields.count; index++) {
+        const Field *field = LIST_AT(shape->structure->fields, Field, index);
+        int field_offset = internal_linux32_field_offset(shape->structure, field);
+        if (!fill_strings(program, field->shape, offset + field_offset)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool internal_linux32_initialize(InternalProgram *program, const Shape *shape, int offset, const Expression *value) {
+    if (managed_array(shape) && value != NULL) {
+        if (!internal_linux32_array(program, value)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)offset);
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, (uint32_t)offset + 4);
+        return true;
+    }
+    int size = internal_linux32_storage(shape);
+    if (offset < 0 || size < 0) {
+        return false;
+    }
+    if (value == NULL) {
+        internal_linux32_clear(program, offset, size);
+        return fill_strings(program, shape, offset);
+    }
+    if (!is_aggregate(shape->kind)) {
+        if (!internal_linux32_value(program, value, shape->kind)) {
+            return false;
+        }
+        if (internal_linux32_wide(shape->kind)) {
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX,
+                                 (uint32_t)(offset + internal_linux32_lo(program->cpu)));
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX,
+                                 (uint32_t)(offset + internal_linux32_hi(program->cpu)));
             return true;
         }
-        if (provided < elements) {
-            clear_tail(program, offset + provided * 4, elements - provided);
+        int width = internal_linux32_width(shape->kind);
+        if (width == 4) {
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)offset);
+            return true;
         }
-        for (int index = 0; index < provided; index++) {
-            if (!internal_linux32_value(program, LIST_AT(value->list, Expression, index), elem)) {
-                return false;
-            }
-            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + 4 * index));
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+        internal_instruction(program, ENCODER_LINUX_STORE, 0, (uint32_t)width);
+        return true;
+    }
+    if (value->kind == EXPRESSION_STRING && shape->kind == TYPE_ARRAY && shape->element->kind == TYPE_CHAR) {
+        int length = (int)value->string.length;
+        int literal = internal_string_data(program, value->string.bytes, value->string.length);
+        if (literal < 0 || length > size) {
+            return false;
+        }
+        if (size > length) {
+            internal_linux32_clear(program, offset + length, size - length);
+        }
+        if (length > 0) {
+            internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RCX, (uint32_t)literal);
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+            internal_linux32_copy(program, length, false);
         }
         return true;
     }
-    if (provided < elements) {
-        clear_tail(program, offset, (elements * width + 3) / 4);
-    }
-    for (int index = 0; index < provided; index++) {
-        if (!internal_linux32_value(program, LIST_AT(value->list, Expression, index), elem)) {
+    if (value->kind != EXPRESSION_LIST) {
+        bool moves = owned_record(shape);
+        if (moves && value->kind == EXPRESSION_CALL) {
+            return internal_linux32_call_into(program, value, offset, false);
+        }
+        int source = moves && value->kind == EXPRESSION_NAME ? internal_local(program, value->name.symbol) : -1;
+        if ((moves && source < 0) || !internal_linux32_place(program, value)) {
             return false;
         }
         internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
-        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)(offset + index * width));
-        internal_instruction(program, ENCODER_LINUX_STORE, 0, (uint32_t)width);
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)offset);
+        internal_linux32_copy(program, size, (offset & 3) == 0 && internal_linux32_alignment(shape) >= 4);
+        if (moves) {
+            internal_linux32_record_owners(program, shape->structure, source, true);
+        }
+        return true;
+    }
+    int count = value->list.count;
+    if (shape->kind == TYPE_ARRAY) {
+        int width = internal_linux32_storage(shape->element);
+        if (count > shape->count) {
+            return false;
+        }
+        for (int index = 0; index < count; index++) {
+            if (!internal_linux32_initialize(program, shape->element, offset + index * width,
+                                             LIST_AT(value->list, Expression, index))) {
+                return false;
+            }
+        }
+        if (count < shape->count) {
+            internal_linux32_clear(program, offset + count * width, size - count * width);
+            if (has_string(shape->element)) {
+                for (int index = count; index < shape->count; index++) {
+                    if (!fill_strings(program, shape->element, offset + index * width)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+    if (count > shape->structure->fields.count) {
+        return false;
+    }
+    if (count < shape->structure->fields.count) {
+        internal_linux32_clear(program, offset, size);
+    }
+    for (int index = 0; index < count; index++) {
+        const Field *field = LIST_AT(shape->structure->fields, Field, index);
+        int field_offset = internal_linux32_field_offset(shape->structure, field);
+        if (!internal_linux32_initialize(program, field->shape, offset + field_offset,
+                                         LIST_AT(value->list, Expression, index))) {
+            return false;
+        }
+    }
+    for (int index = count; index < shape->structure->fields.count; index++) {
+        const Field *field = LIST_AT(shape->structure->fields, Field, index);
+        int field_offset = internal_linux32_field_offset(shape->structure, field);
+        if (!fill_strings(program, field->shape, offset + field_offset)) {
+            return false;
+        }
     }
     return true;
 }

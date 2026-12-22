@@ -50,6 +50,10 @@ int sh4_instruction(byte image[], int at, EncoderInstruction instruction) {
             break;
         case EncoderOperation.CMP_REG32: return at;
         case EncoderOperation.TEST_REG32: word = 0xe100; break;
+        case EncoderOperation.CALL_REG:
+            if (dest != 0) { return -1; }
+            encoder_write_le(image, at, 0x0009400b, 4);
+            return at + 4;
         case EncoderOperation.RET:
             encoder_write_le(image, at, 0x0009000b, 4);
             return at + 4;

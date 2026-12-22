@@ -5,11 +5,10 @@ bool internal_linux32_slice(InternalProgram *program, const Expression *value) {
     bool shrink = value->call.shrinks_array;
     const Expression *base = LIST_AT(value->call.arguments, Expression, 0);
     const Expression *count = LIST_AT(value->call.arguments, Expression, shrink ? 1 : 2);
-    if (program->spills > 30 || !is_integer(count->type) || type_info(count->type)->size > 4 ||
-        !internal_linux32_element(base->shape->element)) {
+    int width = internal_linux32_array_width(base->shape);
+    if (program->spills > 30 || !is_integer(count->type) || type_info(count->type)->size > 4 || width <= 0) {
         return false;
     }
-    int width = internal_linux32_width(base->shape->element->kind);
     if (!shrink) {
         const Expression *start = LIST_AT(value->call.arguments, Expression, 1);
         if (!is_integer(start->type) || type_info(start->type)->size > 4 || !internal_linux32_expression(program, start)) {

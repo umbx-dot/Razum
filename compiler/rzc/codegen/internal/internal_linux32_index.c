@@ -4,10 +4,10 @@
 #include "codegen/codegen.h"
 
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op) {
-    if (access->kind == EXPRESSION_DEREF || access->index.base->type == TYPE_STRING ||
+    if (access->kind != EXPRESSION_INDEX || access->index.base->type == TYPE_STRING ||
         access->index.base->kind != EXPRESSION_NAME || access->index.base->name.symbol->kind == SYMBOL_GLOBAL ||
-        access->index.base->name.symbol->is_reference || internal_linux32_width(access->type) != 4 ||
-        internal_linux32_wide(access->index.index->type)) {
+        access->index.base->name.symbol->is_reference || !internal_linux32_element(access->shape) ||
+        internal_linux32_width(access->type) != 4 || internal_linux32_wide(access->index.index->type)) {
         return internal_linux32_indirect(program, access, value, op);
     }
     const Expression *base = access->index.base;
@@ -20,6 +20,9 @@ bool internal_linux32_index(InternalProgram *program, const Expression *access, 
     int offset = internal_local(program, base->name.symbol);
     if (offset < 0 || program->spills >= 31) {
         return false;
+    }
+    if (offset > 2028) {
+        return internal_linux32_indirect(program, access, value, op);
     }
     if (index->kind == EXPRESSION_INT && index->int_literal.value >= 0 && index->int_literal.value < base->shape->count) {
         uint32_t slot = (uint32_t)offset + 4 * (uint32_t)index->int_literal.value;

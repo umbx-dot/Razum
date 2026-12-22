@@ -30,6 +30,10 @@ int i386_instruction(byte image[], int at, EncoderInstruction instruction) {
             encoder_write_le(image, at + 3, second, width);
             return at + 3 + width;
         case EncoderOperation.RET: image[at] = 0xc3; return at + 1;
+        case EncoderOperation.CALL_REG:
+            if (first != 0) { return -1; }
+            encoder_write_le(image, at, 0xd0ff, 2);
+            return at + 2;
         case EncoderOperation.ZERO_REG32: opcode = 0x31; second = (uint)first; break;
         case EncoderOperation.TEST_REG32: opcode = 0x85; second = (uint)first; break;
         case EncoderOperation.MOV_REG32: opcode = 0x89; break;

@@ -4,15 +4,25 @@
 #include "codegen/codegen.h"
 
 static void scale_index(InternalProgram *program, int width) {
-    if (width >= 2) {
-        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+    if (width == 1) {
+        return;
     }
-    if (width >= 4) {
-        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+    if (width == 2 || width == 4 || width == 8) {
+        if (width >= 2) {
+            internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+        }
+        if (width >= 4) {
+            internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+        }
+        if (width == 8) {
+            internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+        }
+        return;
     }
-    if (width == 8) {
-        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
-    }
+    internal_instruction(program, ENCODER_PUSH, ENCODER_RCX, 0);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)width);
+    internal_instruction(program, ENCODER_MUL_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
 }
 
 static bool eval_index(InternalProgram *program, const Expression *index, bool check_wide) {
@@ -36,19 +46,47 @@ static bool eval_index(InternalProgram *program, const Expression *index, bool c
 }
 
 bool internal_linux32_place(InternalProgram *program, const Expression *place) {
-    if (!internal_linux32_element(place->shape)) {
+    if (place == NULL || internal_linux32_storage(place->shape) < 0) {
         return false;
+    }
+    if (place->kind == EXPRESSION_FUNCTION) {
+        return internal_linux32_expression(program, place);
     }
     if (place->kind == EXPRESSION_DEREF) {
         return internal_linux32_expression(program, place->unary.operand);
     }
-    if (place->kind == EXPRESSION_NAME) {
-        if (place->name.symbol->kind == SYMBOL_GLOBAL) {
-            return internal_linux32_global(program, place->name.symbol);
+    if (place->kind == EXPRESSION_FIELD) {
+        const Expression *base = place->field.base;
+        const Field *field = place->field.field;
+        if (field == NULL || base == NULL || base->shape == NULL) {
+            return false;
         }
-        int offset = internal_local(program, place->name.symbol);
+        const StructType *structure = base->type == TYPE_POINTER ?
+                                      (base->shape->element != NULL ? base->shape->element->structure : NULL) :
+                                      base->shape->structure;
+        int field_offset = internal_linux32_field_offset(structure, field);
+        if (field_offset < 0 ||
+            !(base->type == TYPE_POINTER ? internal_linux32_expression(program, base) : internal_linux32_place(program, base))) {
+            return false;
+        }
+        if (field_offset != 0) {
+            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)field_offset);
+            internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        }
+        return true;
+    }
+    if (place->kind == EXPRESSION_NAME) {
+        const Symbol *symbol = place->name.symbol;
+        if (symbol->kind == SYMBOL_GLOBAL) {
+            return internal_linux32_global(program, symbol);
+        }
+        int offset = internal_local(program, symbol);
         if (offset < 0) {
             return false;
+        }
+        if (symbol->is_reference) {
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
+            return true;
         }
         int bias = internal_linux32_bias(program->cpu, place->type);
         internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, (uint32_t)(offset + bias));
@@ -57,7 +95,10 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
     if (place->kind != EXPRESSION_INDEX || !is_integer(place->index.index->type) || program->spills >= 32) {
         return false;
     }
-    int width = internal_linux32_width(place->type);
+    int width = internal_linux32_storage(place->shape);
+    if (width <= 0) {
+        return false;
+    }
     const Expression *base = place->index.base;
     if (base->type == TYPE_STRING) {
         if (!internal_linux32_expression(program, base)) {
@@ -103,6 +144,25 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
         internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
         return true;
     }
+    if (base->shape->count > 0) {
+        if (!internal_linux32_place(program, base)) {
+            return false;
+        }
+        internal_linux32_save(program, false);
+        if (!eval_index(program, place->index.index, !index_range_covers(program->index_range, place))) {
+            program->spills--;
+            return false;
+        }
+        if (!index_range_covers(program->index_range, place)) {
+            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)base->shape->count);
+            internal_linux32_bounds(program, ENCODER_BELOW_EQUAL);
+        }
+        internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
+        program->spills--;
+        scale_index(program, width);
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        return true;
+    }
     if (base->kind == EXPRESSION_NAME && base->name.symbol->length_label != NULL) {
         if (!eval_index(program, place->index.index, !index_range_covers(program->index_range, place))) {
             return false;
@@ -122,6 +182,7 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
         }
         internal_linux32_save(program, true);
         if (!eval_index(program, place->index.index, true)) {
+            program->spills--;
             return false;
         }
         internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 4);

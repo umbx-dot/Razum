@@ -14,7 +14,7 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
                               byte writable[], int zero_fill, ulong fixups[], int target) {
     Elf32Abi abi = (Elf32Abi)target;
     if (image.length > 2147483647 || target < 0 || target > (int)Elf32Abi.ARC700 || zero_fill < 0 ||
-        writable.length > 2147483647 - zero_fill) {
+        writable.length > 2147483631 || (((int)writable.length + 15) & ~15) > 2147483647 - zero_fill) {
         return -1;
     }
     for (int label = 0; label < labels.length; label++) {
@@ -22,7 +22,8 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
     }
     bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
     bool big = elf32_big_endian(abi);
-    int data_memory = (int)writable.length + zero_fill;
+    int bss_start = ((int)writable.length + 15) & ~15;
+    int data_memory = zero_fill > 0 ? bss_start + zero_fill : (int)writable.length;
     bool has_writable = data_memory > 0;
     int base = linux32_register_value(abi);
     int start = elf32_code_offset(data_memory);
@@ -122,7 +123,10 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
                 address = (uint)(ELF32_BASE + ELF32_PAGE + rw_offset) + item.second;
             } else if (item.extra == 2) {
                 if (!has_writable || item.second > (uint)zero_fill) { return -1; }
-                address = (uint)(ELF32_BASE + ELF32_PAGE + rw_offset + (int)writable.length) + item.second;
+                address = (uint)(ELF32_BASE + ELF32_PAGE + rw_offset + bss_start) + item.second;
+            } else if (item.extra == 3) {
+                if ((int)item.second < 0 || (int)item.second >= labels.length || labels[(int)item.second] < start) { return -1; }
+                address = (uint)(ELF32_BASE + labels[(int)item.second]);
             } else {
                 return -1;
             }
