@@ -64,3 +64,11 @@ Export functions or data with `export`. A Windows DLL may define `DllMain` to re
 ## Linking library code
 
 The compiler includes the bundled libraries it needs for a program. User assemblies can provide code or data in named sections. Foreign linkers can consume relocatable objects; use CMake when your project mixes several languages or needs a native linker. [Project manifests](projects.md) · [CMake integration](cmake.md)
+
+## 32-bit Linux development
+
+Rasm has an experimental [ELF32 writer](../compiler/rasm/elf/header32.rz). It keeps code executable, data writable and the stack non-executable. Uninitialized data takes space in memory only. The [ABI definitions](../compiler/rasm/elf/abi32.rz) select byte order, machine ID, flags and instruction alignment.
+
+The first tests generate standalone programs that read, write and exit. They exercise the encoder directly. The [supported compiler targets](platforms.md) still require full language and library tests.
+
+References include the [ELF program header](https://gabi.xinuos.com/elf/07-pheader.html), the [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf32/aaelf32.rst) and [Linux system call conventions](https://man7.org/linux/man-pages/man2/syscall.2.html).

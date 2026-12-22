@@ -1,0 +1,43 @@
+enum Elf32Abi {
+    I386, ARM_EABI, MIPS_O32, MIPSEL_O32, POWERPC, M68K, SH4, SPARC, ARC700
+}
+
+int elf32_machine(Elf32Abi abi) {
+    switch (abi) {
+        case Elf32Abi.I386: return 3;
+        case Elf32Abi.ARM_EABI: return 40;
+        case Elf32Abi.MIPS_O32: return 8;
+        case Elf32Abi.MIPSEL_O32: return 8;
+        case Elf32Abi.POWERPC: return 20;
+        case Elf32Abi.M68K: return 4;
+        case Elf32Abi.SH4: return 42;
+        case Elf32Abi.SPARC: return 2;
+        case Elf32Abi.ARC700: return 93;
+    }
+    return 0;
+}
+
+uint elf32_flags(Elf32Abi abi) {
+    switch (abi) {
+        case Elf32Abi.ARM_EABI: return 0x05000200;
+        case Elf32Abi.MIPS_O32: return 0x50001001;
+        case Elf32Abi.MIPSEL_O32: return 0x50001001;
+        case Elf32Abi.SH4: return 9;
+        case Elf32Abi.ARC700: return 0x403;
+    }
+    return 0;
+}
+
+bool elf32_big_endian(Elf32Abi abi) {
+    return abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.POWERPC || abi == Elf32Abi.M68K || abi == Elf32Abi.SPARC;
+}
+
+int elf32_instruction_alignment(Elf32Abi abi) {
+    if (abi == Elf32Abi.I386) {
+        return 1;
+    }
+    if (abi == Elf32Abi.M68K || abi == Elf32Abi.SH4 || abi == Elf32Abi.ARC700) {
+        return 2;
+    }
+    return 4;
+}
