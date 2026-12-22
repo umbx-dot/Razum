@@ -17,7 +17,9 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             bool stored;
 #ifdef RAZUM_LINUX32_ENCODER
             if (linux32_cpu(program->cpu) && symbol != NULL && symbol->type == TYPE_ARRAY) {
-                return internal_linux32_initialize(program, symbol, value) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+                stored = symbol->length_label ? internal_linux32_bind(program, symbol, value, false) :
+                                               internal_linux32_initialize(program, symbol, value);
+                return internal_finish_statement(program, statement, stored ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED);
             }
 #endif
 #ifdef RAZUM_ARM64_ENCODER
@@ -40,7 +42,12 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
         case STATEMENT_ASSIGNMENT: {
             const Expression *target = statement->assignment.target;
 #ifdef RAZUM_LINUX32_ENCODER
-            if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_INDEX) {
+            if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_NAME &&
+                (managed_array(target->shape) || statement->replaces_owner)) {
+                return internal_linux32_bind(program, target->name.symbol, statement->assignment.value, statement->replaces_owner)
+                    ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
+            }
+            if (linux32_cpu(program->cpu) && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
                 return internal_linux32_index(program, target, statement->assignment.value, statement->assignment.operator)
                     ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
@@ -89,7 +96,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             Expression one = {.kind = EXPRESSION_INT, .type = TYPE_INT, .int_literal = {.value = 1, .literal_type = TYPE_INT}};
             Operator op = statement->increment.is_increment ? OP_ADD : OP_SUBTRACT;
 #ifdef RAZUM_LINUX32_ENCODER
-            if (linux32_cpu(program->cpu) && target->kind == EXPRESSION_INDEX) {
+            if (linux32_cpu(program->cpu) && (target->kind == EXPRESSION_INDEX || target->kind == EXPRESSION_DEREF)) {
                 return internal_linux32_index(program, target, &one, op) ? INTERNAL_CONTINUES : INTERNAL_UNSUPPORTED;
             }
 #endif
@@ -158,12 +165,26 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return INTERNAL_UNSUPPORTED;
             }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && !internal_linux32_drops(program, statement->owner_drops)) {
+                return INTERNAL_UNSUPPORTED;
+            }
+#endif
             internal_instruction(program, ENCODER_JUMP, target, 0);
             return INTERNAL_RETURNS;
         }
         case STATEMENT_RETURN: {
             const Expression *value = statement->return_value;
             int tail_label = -1;
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && (statement->owner_drops || program->function->return_type == TYPE_ARRAY)) {
+                if (!internal_linux32_return_value(program, statement)) {
+                    return INTERNAL_UNSUPPORTED;
+                }
+                internal_return(program, -1);
+                return INTERNAL_RETURNS;
+            }
+#endif
 #ifdef RAZUM_ARM64_ENCODER
             if (program->cpu == TARGET_CPU_ARM64 &&
                 (statement->owner_drops != NULL || program->function->return_type == TYPE_ARRAY ||
@@ -249,6 +270,17 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
             if (internal_print(program, statement->call)) {
                 return INTERNAL_CONTINUES;
             }
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu)) {
+                if (!internal_linux32_call(program, statement->call)) {
+                    return INTERNAL_UNSUPPORTED;
+                }
+                if (pointer_mode(statement->call->shape) == POINTER_OWNED) {
+                    internal_linux32_release(program, -1);
+                }
+                return INTERNAL_CONTINUES;
+            }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
             if (program->cpu == TARGET_CPU_RISCV64) {
                 if (statement->call->call.is_free) {

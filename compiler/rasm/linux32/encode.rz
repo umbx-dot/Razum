@@ -5,6 +5,8 @@ import linux32.i386;
 import linux32.branch;
 import linux32.write;
 import linux32.index;
+import linux32.mapping;
+import linux32.memory;
 
 export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int target) {
     Elf32Abi abi = (Elf32Abi)target;
@@ -13,7 +15,7 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
         labels[label] = -1;
     }
     bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
-    int base = mips ? 2 : (abi == Elf32Abi.POWERPC ? 3 : (abi == Elf32Abi.SPARC ? 8 : 0));
+    int base = linux32_register_value(abi);
     int start = elf32_code_offset(0);
     if (data.length > image.length - start) { return -1; }
     int limit = (int)(image.length - data.length);
@@ -39,6 +41,11 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
         } else if (op == EncoderOperation.LINUX_INDEX_LOAD || op == EncoderOperation.LINUX_INDEX_STORE) {
             if (at > limit - 20) { return -1; }
             at = linux32_index(image, at, abi, item.second, op == EncoderOperation.LINUX_INDEX_STORE);
+        } else if (op == EncoderOperation.ADDRESS_STACK || op == EncoderOperation.LINUX_LOAD || op == EncoderOperation.LINUX_STORE) {
+            at = linux32_memory(image, at, abi, op, item.second);
+        } else if (op == EncoderOperation.SYSCALL) {
+            if (at > limit - 80 || (first != (int)Linux32Call.MAP && first != (int)Linux32Call.UNMAP)) { return -1; }
+            at = linux32_mapping(image, at, abi, first == (int)Linux32Call.MAP);
         } else if (op == EncoderOperation.LINUX_EXIT) {
             if (abi == Elf32Abi.I386) {
                 encoder_write_le(image, at, 0xc389, 2);

@@ -18,6 +18,12 @@ InternalFlow internal_finish_statement(InternalProgram *program, const Statement
     (void)program;
     (void)statement;
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu) && flow == INTERNAL_CONTINUES &&
+        !internal_linux32_drops(program, statement->owner_drops)) {
+        return INTERNAL_UNSUPPORTED;
+    }
+#endif
     return flow;
 }
 #endif

@@ -43,6 +43,7 @@ int m68k_branch(byte image[], int at, int target, bool link, int condition) {
         case -1: op = (uint)(link ? 1 : 0); break;
         case 4: op = 7; break;
         case 5: op = 6; break;
+        case 2: op = 5; break;
         case 6: op = 3; break;
         case 12: op = 13; break;
         case 13: op = 12; break;

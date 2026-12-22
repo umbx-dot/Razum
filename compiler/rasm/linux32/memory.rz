@@ -1,0 +1,45 @@
+import linux32.load;
+import bridge.instruction;
+
+int linux32_memory(byte code[], int at, Elf32Abi abi, EncoderOperation op, uint offset) {
+    bool address = op == EncoderOperation.ADDRESS_STACK;
+    bool store = op == EncoderOperation.LINUX_STORE;
+    if (address) {
+        at = linux32_load(code, at, abi, linux32_register_value(abi), offset);
+    }
+    if (at < 0 || at > code.length - 4) { return -1; }
+    uint word = 0;
+    int width = 4;
+    switch (abi) {
+        case Elf32Abi.I386:
+            word = (uint)(address ? 0xe001 : (store ? 0x0889 : 0x008b));
+            width = 2;
+            break;
+        case Elf32Abi.ARM_EABI:
+            word = (uint)(address ? 0xe080000d : (store ? 0xe5801000 : 0xe5900000));
+            break;
+        case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
+            word = (uint)(address ? 0x005d1021 : (store ? 0xac430000 : 0x8c420000));
+            break;
+        case Elf32Abi.POWERPC:
+            word = (uint)(address ? 0x7c630a14 : (store ? 0x90830000 : 0x80630000));
+            break;
+        case Elf32Abi.M68K:
+            word = (uint)(address ? 0xd08f : (store ? 0x20402081 : 0x20402010));
+            width = address ? 2 : 4;
+            break;
+        case Elf32Abi.SH4:
+            word = (uint)(address ? 0x30fc : (store ? 0x2012 : 0x6002));
+            width = 2;
+            break;
+        case Elf32Abi.SPARC:
+            word = (uint)(address ? 0x9002000e : (store ? 0xd2222000 : 0xd0022000));
+            break;
+        case Elf32Abi.ARC700:
+            word = (uint)(address ? 0x07002000 : (store ? 0x00401800 : 0x1000));
+            break;
+        default: return -1;
+    }
+    encoder_write_ordered(code, at, word, width, elf32_big_endian(abi));
+    return at + width;
+}

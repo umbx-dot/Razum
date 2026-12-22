@@ -64,6 +64,7 @@ int sh4_branch(byte image[], int at, int target, bool link, int condition) {
         uint compare = 0;
         switch (condition) {
             case 4, 5: compare = 0x3100; break;
+            case 2: compare = 0x3102; break;
             case 6: compare = 0x3106; break;
             case 12, 13: compare = 0x3103; break;
             case 14, 15: compare = 0x3107; break;

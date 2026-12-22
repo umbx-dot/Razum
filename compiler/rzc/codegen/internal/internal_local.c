@@ -18,7 +18,7 @@ int internal_local(const InternalProgram *program, const Symbol *symbol) {
     }
 #endif
 #ifdef RAZUM_LINUX32_ENCODER
-    if (linux32_cpu(program->cpu) && symbol->kind == SYMBOL_PARAMETER && symbol->type == TYPE_INT && !symbol->is_reference) {
+    if (linux32_cpu(program->cpu) && symbol->kind == SYMBOL_PARAMETER) {
         int count = program->function->parameters.count;
         int saved = program->cpu == TARGET_CPU_I386 || program->cpu == TARGET_CPU_M68K ? 4 : 8;
         for (int index = 0; index < count; index++) {

@@ -34,7 +34,7 @@ typedef enum {
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
     ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE,
     ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH, ENCODER_LINUX_WRITE_LITERAL,
-    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE
+    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE
 } EncoderOperation;
 
 enum {
@@ -189,6 +189,20 @@ const char *internal_riscv64_listing(const InternalProgram *program, const uint8
                                      int first_label, int last_label, bool word_positions, int code_offset);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 #ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
+bool internal_linux32_array(InternalProgram *program, const Expression *value);
+void internal_linux32_save(InternalProgram *program, bool pair);
+void internal_linux32_restore(InternalProgram *program, bool pair);
+bool internal_linux32_bind(InternalProgram *program, const Symbol *symbol, const Expression *value, bool replaces);
+void internal_linux32_release(InternalProgram *program, int offset);
+bool internal_linux32_drops(InternalProgram *program, const OwnerDrop *drop);
+bool internal_linux32_return_value(InternalProgram *program, const Statement *statement);
+bool internal_linux32_place(InternalProgram *program, const Expression *place);
+bool internal_linux32_indirect(InternalProgram *program, const Expression *place, const Expression *value, Operator op);
+void internal_linux32_bounds(InternalProgram *program, int condition);
+void internal_linux32_runtime(InternalProgram *program);
+bool internal_linux32_slice(InternalProgram *program, const Expression *value);
+bool internal_linux32_type(const Shape *shape);
 int internal_linux32_slot(const Function *function, const Symbol *symbol);
 bool internal_linux32_initialize(InternalProgram *program, const Symbol *symbol, const Expression *value);
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op);

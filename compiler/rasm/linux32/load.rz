@@ -112,3 +112,10 @@ int linux32_load(byte code[], int at, Elf32Abi abi, int reg, uint value) {
     encoder_write_ordered(code, at, lower, 4, big);
     return at + 4;
 }
+
+int linux32_register_value(Elf32Abi abi) {
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) { return 2; }
+    if (abi == Elf32Abi.POWERPC) { return 3; }
+    if (abi == Elf32Abi.SPARC) { return 8; }
+    return 0;
+}

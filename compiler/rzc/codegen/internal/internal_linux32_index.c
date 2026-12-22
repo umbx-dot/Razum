@@ -3,16 +3,11 @@
 #ifdef RAZUM_LINUX32_ENCODER
 #include "codegen/codegen.h"
 
-static void check_index(InternalProgram *program, int count) {
-    if (program->bounds_fault_label == 0) {
-        program->bounds_fault_label = internal_label(program);
-    }
-    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)count);
-    internal_instruction_extra(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX, 1);
-    internal_instruction(program, ENCODER_JUMP_IF, program->bounds_fault_label, ENCODER_BELOW_EQUAL);
-}
-
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op) {
+    if (access->kind == EXPRESSION_DEREF || access->index.base->kind != EXPRESSION_NAME ||
+        access->index.base->name.symbol->is_reference) {
+        return internal_linux32_indirect(program, access, value, op);
+    }
     const Expression *base = access->index.base;
     const Expression *index = access->index.index;
     if (base->kind != EXPRESSION_NAME || base->type != TYPE_ARRAY || base->shape->count <= 0 ||
@@ -52,7 +47,8 @@ bool internal_linux32_index(InternalProgram *program, const Expression *access, 
         return false;
     }
     if (!index_range_covers(program->index_range, access)) {
-        check_index(program, base->shape->count);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)base->shape->count);
+        internal_linux32_bounds(program, ENCODER_BELOW_EQUAL);
     }
     if (value == NULL) {
         internal_instruction(program, ENCODER_LINUX_INDEX_LOAD, 0, (uint32_t)offset);

@@ -1,0 +1,57 @@
+import linux32.syscall;
+
+int linux32_mapping(byte code[], int at, Elf32Abi abi, bool allocate) {
+    if (at < 0 || at > code.length - 80) { return -1; }
+    bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
+    bool big = elf32_big_endian(abi);
+    if (mips) {
+        if (allocate) {
+            encoder_write_ordered(code, at, 0x00402821, 4, big);
+            encoder_write_ordered(code, at + 4, 0x27bdffe8, 4, big);
+            encoder_write_ordered(code, at + 8, 0x2408ffff, 4, big);
+            encoder_write_ordered(code, at + 12, 0xafa80010, 4, big);
+            encoder_write_ordered(code, at + 16, 0xafa00014, 4, big);
+            at += 20;
+        } else {
+            encoder_write_ordered(code, at, 0x00402021, 4, big);
+            encoder_write_ordered(code, at + 4, 0x00602821, 4, big);
+            at += 8;
+        }
+    } else if (abi == Elf32Abi.M68K) {
+        encoder_write_ordered(code, at, (uint)(allocate ? 0x240091c8 : 0x24012200), 4, true);
+        at += 4;
+    } else if (abi == Elf32Abi.SH4) {
+        encoder_write_le(code, at, (uint)(allocate ? 0x6503 : 0x65136403), allocate ? 2 : 4);
+        at += allocate ? 2 : 4;
+    } else if (abi == Elf32Abi.I386) {
+        encoder_write_le(code, at, (uint)(allocate ? 0xc189 : 0xc389), 2);
+        at += 2;
+    } else if (allocate) {
+        uint copy = 0;
+        switch (abi) {
+            case Elf32Abi.ARM_EABI: copy = 0xe1a01000; break;
+            case Elf32Abi.POWERPC: copy = 0x7c641b78; break;
+            case Elf32Abi.SPARC: copy = 0x92100008; break;
+            case Elf32Abi.ARC700: copy = 0x210a; break;
+            default: return -1;
+        }
+        encoder_write_ordered(code, at, copy, 4, big);
+        at += 4;
+    }
+    if (!allocate) { return linux32_syscall(code, at, abi, Linux32Call.UNMAP); }
+    at = linux32_load(code, at, abi, linux32_register(abi, 1), 0);
+    at = linux32_load(code, at, abi, linux32_register(abi, 3), 3);
+    at = linux32_load(code, at, abi, linux32_register(abi, 4), (uint)(mips ? 0x802 : 34));
+    if (!mips) {
+        at = linux32_load(code, at, abi, linux32_register(abi, 5), 0xffffffff);
+        if (abi != Elf32Abi.M68K) {
+            at = linux32_load(code, at, abi, linux32_register(abi, 6), 0);
+        }
+    }
+    at = linux32_syscall(code, at, abi, Linux32Call.MAP);
+    if (at >= 0 && mips) {
+        encoder_write_ordered(code, at, 0x27bd0018, 4, big);
+        at += 4;
+    }
+    return at;
+}
