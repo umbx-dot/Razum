@@ -65,9 +65,9 @@ if(RAZUM_EXPERIMENTAL_LINUX32 AND NOT RAZUM_ENCODER_BOOTSTRAP)
     message(FATAL_ERROR "The Linux32 encoders require RAZUM_ENCODER_BOOTSTRAP")
 endif()
 if(RAZUM_ENCODER_BOOTSTRAP)
-    set(ENCODER_ENTRY native)
+    set(ENCODER_ENTRY bridge/native)
     if(RAZUM_EXPERIMENTAL_LINUX32)
-        set(ENCODER_ENTRY linux32)
+        set(ENCODER_ENTRY linux32/encode)
         target_compile_definitions(rzc PRIVATE RAZUM_LINUX32_ENCODER=1)
     endif()
     set(ENCODER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/compiler/rasm")
@@ -98,7 +98,7 @@ if(RAZUM_ENCODER_BOOTSTRAP)
         OUTPUT "${ENCODER_OBJECT}" "${ENCODER_HEADER}"
         ${ENCODER_SEED_CHECK}
         COMMAND "${CMAKE_COMMAND}" -E env "RZ_NASM=${CMAKE_COMMAND}/no-assembler" "${ENCODER_SEED}"
-                "${ENCODER_DIR}/bridge/${ENCODER_ENTRY}.rz" "-I" "${ENCODER_DIR}" ${ENCODER_TARGET_FLAGS} -O --object -o "${ENCODER_OBJECT}"
+                "${ENCODER_DIR}/${ENCODER_ENTRY}.rz" "-I" "${ENCODER_DIR}" ${ENCODER_TARGET_FLAGS} -O --object -o "${ENCODER_OBJECT}"
         DEPENDS "${RAZUM_ENCODER_BOOTSTRAP}" "${ENCODER_SEED_RECORD}" ${ENCODER_SEED_VERIFIER} ${ENCODER_SOURCES}
         VERBATIM
     )
