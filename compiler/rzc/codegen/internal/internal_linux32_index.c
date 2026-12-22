@@ -7,7 +7,8 @@ bool internal_linux32_index(InternalProgram *program, const Expression *access, 
     if (access->kind != EXPRESSION_INDEX || access->index.base->type == TYPE_STRING ||
         access->index.base->kind != EXPRESSION_NAME || access->index.base->name.symbol->kind == SYMBOL_GLOBAL ||
         access->index.base->name.symbol->is_reference || !internal_linux32_element(access->shape) ||
-        internal_linux32_width(access->type) != 4 || internal_linux32_wide(access->index.index->type)) {
+        internal_linux32_width(access->type) != 4 || internal_linux32_wide(access->index.index->type) ||
+        (is_floating(access->type) && value != NULL && op != OP_ASSIGN)) {
         return internal_linux32_indirect(program, access, value, op);
     }
     const Expression *base = access->index.base;

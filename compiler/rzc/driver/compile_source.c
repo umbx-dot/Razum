@@ -60,7 +60,8 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
             shared_name != NULL || loaded.program->is_window_program || loaded.units.count != 0) {
             fatal_error("experimental Linux32 targets require a standalone console executable without assembly");
         }
-        TextBuffer binary = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
+        const Program *runtime = load_linux_runtime(loaded.program);
+        TextBuffer binary = emit_internal_program(loaded.program, cpu, runtime, NULL, NULL);
         if (binary.data == NULL) {
             fatal_error("the experimental Linux32 backend cannot lower this program");
         }

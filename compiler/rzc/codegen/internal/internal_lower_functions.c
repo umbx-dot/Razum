@@ -76,6 +76,10 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)riscv64;
 #endif
 #ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(program->cpu) && function->return_type == TYPE_DOUBLE && function->parameters.count == 1 &&
+            internal_linux32_math_unary(program, pending)) {
+            continue;
+        }
         if (linux32_cpu(program->cpu) && index != 0) {
             signature = internal_linux32_signature(function);
         }

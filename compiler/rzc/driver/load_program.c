@@ -150,8 +150,13 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
             TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
-            if (selected != TARGET_CPU_COUNT && selected != cpu &&
-                !(cpu == TARGET_CPU_RISCV64 && selected == TARGET_CPU_ARM64 && is_shared_math_path(path))) {
+            bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
+                               (cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+                                || linux32_cpu(cpu)
+#endif
+                               );
+            if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
                 return false;
             }
         }
@@ -189,11 +194,13 @@ static bool is_windows_only_library(const char *name, size_t length) {
 static bool load_embedded(Loader *loader, const char *relative) {
     static const char PRIVATE_STDIO[] = "stdio/internal/";
     static const char PRIVATE_TEXT[] = "text/internal/arm64/";
+    static const char PRIVATE_MATH[] = "math/internal/";
     static const char STDIO_INPUT[] = "stdio/input/";
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");
     bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool includes_private_text = strncmp(folder, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) == 0;
+    bool includes_private_math = strncmp(folder, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) == 0;
     bool found = false;
     bool riscv64_input = false;
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
@@ -202,6 +209,7 @@ static bool load_embedded(Loader *loader, const char *relative) {
         if ((strcmp(embedded->path, file) == 0 || in_folder) &&
             (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
             (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
+            (includes_private_math || strncmp(embedded->path, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) != 0) &&
             fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
             parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
             found = true;

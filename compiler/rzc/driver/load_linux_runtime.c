@@ -7,20 +7,28 @@
 #include <string.h>
 
 const Program *load_linux_runtime(const Program *program) {
-    if (!program->native_stdio && !program->native_text && !program->arm64_sync_output) {
+    bool is_linux32 = false;
+#ifdef RAZUM_LINUX32_ENCODER
+    is_linux32 = linux32_cpu(program->cpu);
+#endif
+    if (!is_linux32 && !program->native_stdio && !program->native_text && !program->arm64_sync_output) {
         return NULL;
     }
     static const char stdio[] = "import stdio.internal.arm64\n";
     static const char text[] = "import text.internal.arm64\n";
     static const char sync[] = "import stdio.internal.arm64_sync\n";
-    char source[sizeof stdio + sizeof text + sizeof sync] = "";
+    static const char softfloat[] = "import math.internal.softfloat\n";
+    char source[sizeof stdio + sizeof text + sizeof sync + sizeof softfloat] = "";
+    if (is_linux32) {
+        strcat(source, softfloat);
+    }
     if (program->native_stdio || program->native_text) {
         strcat(source, stdio);
     }
-    if (program->native_text) {
+    if (!is_linux32 && program->native_text) {
         strcat(source, text);
     }
-    if (program->arm64_sync_output) {
+    if (!is_linux32 && program->arm64_sync_output) {
         strcat(source, sync);
     }
     size_t length = strlen(source);

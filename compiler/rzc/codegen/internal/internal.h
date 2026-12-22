@@ -264,6 +264,12 @@ bool internal_linux32_index(InternalProgram *program, const Expression *access, 
 bool internal_linux32_signature(const Function *function);
 bool internal_linux32_call_into(InternalProgram *program, const Expression *value, int result, bool indirect);
 bool internal_linux32_call(InternalProgram *program, const Expression *value);
+void internal_linux32_float_literal(InternalProgram *program, double value, bool single);
+void internal_linux32_push_wide(InternalProgram *program);
+bool internal_linux32_float_call1(InternalProgram *program, const char *name, bool wide_arg);
+bool internal_linux32_float_apply(InternalProgram *program, Operator op, ValueType result_type);
+bool internal_linux32_float_compare(InternalProgram *program, const Expression *value, int label);
+bool internal_linux32_math_unary(InternalProgram *program, const InternalFunction *entry);
 #endif
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);

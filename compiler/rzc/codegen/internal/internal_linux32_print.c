@@ -4,6 +4,8 @@
 #include <limits.h>
 #include <string.h>
 
+#include "checking/checking.h"
+
 static bool write_boolean(InternalProgram *program, bool newline) {
     size_t true_length = newline ? 5 : 4;
     size_t false_length = newline ? 6 : 5;
@@ -117,6 +119,22 @@ bool internal_linux32_print(InternalProgram *program, const Function *target, co
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)out_len);
         internal_instruction(program, ENCODER_SYSCALL, 4, 0);
         program->extra_code_padding += 32;
+        return true;
+    }
+    if (strcmp(name, "float.rz") == 0 || strcmp(name, "double.rz") == 0) {
+        const Function *writer = program->runtime_libraries == NULL ? NULL :
+                                 find_function(program->runtime_libraries, "arm64_write_real");
+        if (writer == NULL || program->spills >= 30 || !internal_linux32_value(program, value, TYPE_DOUBLE)) {
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, name[0] == 'f' ? 7 : 15);
+        internal_linux32_save(program, false);
+        internal_instruction(program, newline ? ENCODER_MOV_IMM : ENCODER_ZERO_REG32, ENCODER_RAX, newline ? 1 : 0);
+        internal_linux32_save(program, false);
+        internal_call(program, internal_function_label(program, writer));
+        program->spills -= 3;
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 24);
         return true;
     }
     if (strcmp(name, "long.rz") == 0 || strcmp(name, "ulong.rz") == 0) {

@@ -6,7 +6,7 @@ bool internal_linux32_signature(const Function *function) {
                         internal_linux32_scalar(function->return_type) ||
                         (managed_array(function->return_shape) && internal_linux32_array_width(function->return_shape) > 0) ||
                         (owned_record(function->return_shape) && internal_linux32_storage(function->return_shape) >= 0);
-    if (!valid_return || function->parameters.count > 32 || function->is_library) {
+    if (!valid_return || function->parameters.count > 32) {
         return false;
     }
     for (int index = 0; index < function->parameters.count; index++) {

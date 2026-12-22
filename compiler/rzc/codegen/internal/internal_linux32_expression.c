@@ -23,7 +23,11 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
     }
     if (internal_constant(value)) {
         const Expression *folded = fold_constant(value, program->cpu);
-        if (folded != NULL && folded->kind == EXPRESSION_INT) {
+        if (folded != NULL && folded->kind == EXPRESSION_DOUBLE && is_floating(value->type)) {
+            internal_linux32_float_literal(program, folded->double_literal, value->type == TYPE_FLOAT);
+            return true;
+        }
+        if (folded != NULL && folded->kind == EXPRESSION_INT && !is_floating(value->type)) {
             if (internal_linux32_wide(value->type)) {
                 uint64_t raw = (uint64_t)folded->int_literal.value;
                 uint32_t lo = (uint32_t)raw;
@@ -38,6 +42,9 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
         }
     }
     switch (value->kind) {
+        case EXPRESSION_DOUBLE:
+            internal_linux32_float_literal(program, value->double_literal, value->type == TYPE_FLOAT);
+            return true;
         case EXPRESSION_STRING: {
             int offset = internal_string_data(program, value->string.bytes, value->string.length);
             if (offset < 0) {
@@ -146,6 +153,24 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             if (value->unary.operator == OP_NOT) {
                 return linux32_boolean(program, value);
             }
+            if (is_floating(value->type)) {
+                if (value->unary.operator != OP_NEGATE ||
+                    !internal_linux32_value(program, value->unary.operand, value->type)) {
+                    return false;
+                }
+                if (value->type == TYPE_DOUBLE) {
+                    internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+                    internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RAX, ENCODER_RCX);
+                    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_C(0x80000000));
+                    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+                    internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+                    internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
+                    return true;
+                }
+                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_C(0x80000000));
+                internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+                return true;
+            }
             if (internal_linux32_wide(value->type)) {
                 if (value->unary.operator == OP_BIT_NOT) {
                     if (!internal_linux32_value(program, value->unary.operand, value->type)) {
@@ -200,6 +225,17 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
                 return linux32_boolean(program, value);
             }
             ValueType type = value->binary.operation;
+            if (is_floating(type)) {
+                if (program->spills >= 31 || !internal_linux32_value(program, value->binary.left, TYPE_DOUBLE)) {
+                    return false;
+                }
+                internal_linux32_push_wide(program);
+                if (!internal_linux32_value(program, value->binary.right, TYPE_DOUBLE)) {
+                    program->spills--;
+                    return false;
+                }
+                return internal_linux32_float_apply(program, op, value->type);
+            }
             if (internal_linux32_wide(type)) {
                 if (program->spills >= 32 || !internal_linux32_value(program, value->binary.left, type)) {
                     return false;

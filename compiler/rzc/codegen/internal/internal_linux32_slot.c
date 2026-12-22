@@ -2,7 +2,7 @@
 
 #ifdef RAZUM_LINUX32_ENCODER
 bool internal_linux32_wide(ValueType type) {
-    return type == TYPE_LONG || type == TYPE_ULONG;
+    return type == TYPE_LONG || type == TYPE_ULONG || type == TYPE_DOUBLE;
 }
 
 bool internal_linux32_big_endian(TargetCPU cpu) {
@@ -23,8 +23,8 @@ int internal_linux32_call_saved(TargetCPU cpu) {
 }
 
 bool internal_linux32_scalar(ValueType type) {
-    return is_integer(type) || type == TYPE_BOOL || type == TYPE_POINTER || type == TYPE_STRING ||
-           type == TYPE_FUNCTION;
+    return is_integer(type) || is_floating(type) || type == TYPE_BOOL || type == TYPE_POINTER ||
+           type == TYPE_STRING || type == TYPE_FUNCTION;
 }
 
 bool internal_linux32_element(const Shape *shape) {
@@ -35,8 +35,11 @@ int internal_linux32_width(ValueType type) {
     if (type == TYPE_BOOL) {
         return 1;
     }
-    if (type == TYPE_POINTER || type == TYPE_STRING || type == TYPE_FUNCTION) {
+    if (type == TYPE_FLOAT || type == TYPE_POINTER || type == TYPE_STRING || type == TYPE_FUNCTION) {
         return 4;
+    }
+    if (type == TYPE_DOUBLE) {
+        return 8;
     }
     return is_integer(type) ? type_info(type)->size : 0;
 }

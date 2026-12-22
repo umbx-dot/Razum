@@ -1,0 +1,55 @@
+int sf_clz64(ulong x) {
+    int count = 0
+    if ((x >> 32) == 0) { count += 32; x <<= 32 }
+    if ((x >> 48) == 0) { count += 16; x <<= 16 }
+    if ((x >> 56) == 0) { count += 8; x <<= 8 }
+    if ((x >> 60) == 0) { count += 4; x <<= 4 }
+    if ((x >> 62) == 0) { count += 2; x <<= 2 }
+    if ((x >> 63) == 0) { count += 1 }
+    return count
+}
+
+ulong sf_shift_right_sticky(ulong value, int shift) {
+    if (shift <= 0) {
+        return value
+    }
+    if (shift >= 64) {
+        return value != 0 ? (ulong)1 : (ulong)0
+    }
+    ulong mask = ((ulong)1 << shift) - 1
+    ulong sticky = (value & mask) != 0 ? (ulong)1 : (ulong)0
+    return (value >> shift) | sticky
+}
+
+ulong sf_pack64(ulong sign, int exp, ulong sig) {
+    ulong sign_bit = sign << 63
+    if (sig == 0) {
+        return sign_bit
+    }
+    if (exp <= 0) {
+        sig = sf_shift_right_sticky(sig, 1 - exp)
+        exp = 0
+    }
+    ulong guard = (sig >> 2) & 1
+    ulong low = sig & 3
+    ulong lsb = (sig >> 3) & 1
+    ulong mant = sig >> 3
+    if (guard != 0 && (low != 0 || lsb != 0)) {
+        mant++
+    }
+    if (exp == 0) {
+        if (mant >= ((ulong)1 << 52)) {
+            exp = 1
+            mant &= (((ulong)1 << 52) - 1)
+        }
+        return sign_bit | ((ulong)exp << 52) | mant
+    }
+    if (mant >= ((ulong)1 << 53)) {
+        mant >>= 1
+        exp++
+    }
+    if (exp >= 2047) {
+        return sign_bit | (ulong)0x7ff0000000000000
+    }
+    return sign_bit | ((ulong)exp << 52) | (mant & (((ulong)1 << 52) - 1))
+}

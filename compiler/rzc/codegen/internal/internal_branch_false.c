@@ -45,6 +45,9 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
             int condition = internal_condition(value->binary.operator);
             if (condition >= 0) {
                 ValueType type = value->binary.operation;
+                if (is_floating(type)) {
+                    return internal_linux32_float_compare(program, value, label);
+                }
                 if (type == TYPE_STRING || !internal_linux32_scalar(type)) {
                     return false;
                 }
@@ -72,6 +75,14 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
                 internal_instruction(program, ENCODER_JUMP_IF, label, (uint32_t)condition ^ 1);
                 return true;
             }
+        }
+        if (is_floating(value->type)) {
+            if (!internal_linux32_value(program, value, TYPE_BOOL)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+            internal_instruction(program, ENCODER_JUMP_IF, label, ENCODER_EQUAL);
+            return true;
         }
         if (!internal_linux32_scalar(value->type) || !internal_linux32_expression(program, value)) {
             return false;

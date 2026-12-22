@@ -22,10 +22,18 @@ static bool store_wide(InternalProgram *program, const Symbol *symbol, const Exp
             return false;
         }
         internal_linux32_wide_load(program);
-        internal_linux32_save(program, true);
-        if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
-            !internal_linux32_wide_binary(program, op, symbol->type)) {
-            return false;
+        if (symbol->type == TYPE_DOUBLE) {
+            internal_linux32_push_wide(program);
+            if (!internal_linux32_value(program, value, TYPE_DOUBLE) ||
+                !internal_linux32_float_apply(program, op, TYPE_DOUBLE)) {
+                return false;
+            }
+        } else {
+            internal_linux32_save(program, true);
+            if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
+                !internal_linux32_wide_binary(program, op, symbol->type)) {
+                return false;
+            }
         }
         internal_linux32_save(program, true);
         if (!internal_linux32_global(program, symbol)) {
@@ -48,15 +56,23 @@ static bool store_wide(InternalProgram *program, const Symbol *symbol, const Exp
             return false;
         }
     } else {
-        if (program->spills >= 32) {
+        if (program->spills >= 31) {
             return false;
         }
         internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)(offset + lo_off));
         internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, (uint32_t)(offset + hi_off));
-        internal_linux32_save(program, true);
-        if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
-            !internal_linux32_wide_binary(program, op, symbol->type)) {
-            return false;
+        if (symbol->type == TYPE_DOUBLE) {
+            internal_linux32_push_wide(program);
+            if (!internal_linux32_value(program, value, TYPE_DOUBLE) ||
+                !internal_linux32_float_apply(program, op, TYPE_DOUBLE)) {
+                return false;
+            }
+        } else {
+            internal_linux32_save(program, true);
+            if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
+                !internal_linux32_wide_binary(program, op, symbol->type)) {
+                return false;
+            }
         }
     }
     internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + lo_off));
@@ -70,6 +86,41 @@ bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, cons
     }
     if (internal_linux32_wide(symbol->type)) {
         return store_wide(program, symbol, value, op);
+    }
+    if (symbol->type == TYPE_FLOAT && op != OP_ASSIGN) {
+        if (program->spills >= 30) {
+            return false;
+        }
+        if (symbol->kind == SYMBOL_GLOBAL) {
+            if (!internal_linux32_global(program, symbol)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_LINUX_LOAD, 0, 4);
+        } else {
+            int offset = internal_local(program, symbol);
+            if (offset < 0) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)offset);
+        }
+        if (!internal_linux32_float_call1(program, "sf_f32_to_f64", false)) {
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        if (!internal_linux32_value(program, value, TYPE_DOUBLE) ||
+            !internal_linux32_float_apply(program, op, TYPE_FLOAT)) {
+            return false;
+        }
+        if (symbol->kind == SYMBOL_GLOBAL) {
+            internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+            if (!internal_linux32_global(program, symbol)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_LINUX_STORE, 0, 4);
+            return true;
+        }
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)internal_local(program, symbol));
+        return true;
     }
     int width = internal_linux32_width(symbol->type);
     if (value == NULL) {

@@ -100,16 +100,18 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
         return false;
     }
     const Expression *base = place->index.base;
-    if (base->type == TYPE_STRING) {
+    if (base->type == TYPE_STRING || base->type == TYPE_POINTER) {
         if (!internal_linux32_expression(program, base)) {
             return false;
         }
         internal_linux32_save(program, false);
         if (!eval_index(program, place->index.index, false)) {
+            program->spills--;
             return false;
         }
         internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
         program->spills--;
+        scale_index(program, width);
         internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
         return true;
     }
@@ -221,17 +223,53 @@ bool internal_linux32_indirect(InternalProgram *program, const Expression *place
         }
         internal_linux32_save(program, false);
         internal_linux32_wide_load(program);
-        internal_linux32_save(program, true);
-        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
-        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 20);
-        if (!internal_linux32_wide_binary(program, op, place->type)) {
-            return false;
+        if (place->type == TYPE_DOUBLE) {
+            internal_linux32_push_wide(program);
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 20);
+            if (!internal_linux32_float_apply(program, op, TYPE_DOUBLE)) {
+                return false;
+            }
+        } else {
+            internal_linux32_save(program, true);
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 20);
+            if (!internal_linux32_wide_binary(program, op, place->type)) {
+                return false;
+            }
         }
         internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 8);
         internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, 12);
         internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
         program->spills--;
         internal_linux32_wide_store(program);
+        return true;
+    }
+    if (place->type == TYPE_FLOAT && value != NULL && op != OP_ASSIGN) {
+        if (!internal_linux32_value(program, value, TYPE_DOUBLE)) {
+            return false;
+        }
+        internal_linux32_save(program, true);
+        if (!internal_linux32_place(program, place)) {
+            program->spills--;
+            return false;
+        }
+        internal_linux32_save(program, false);
+        internal_instruction(program, ENCODER_LINUX_LOAD, 0, 4);
+        if (!internal_linux32_float_call1(program, "sf_f32_to_f64", false)) {
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 20);
+        if (!internal_linux32_float_apply(program, op, TYPE_FLOAT)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+        program->spills -= 2;
+        internal_instruction(program, ENCODER_LINUX_STORE, 0, 4);
         return true;
     }
     int sign = is_integer(place->type) && type_info(place->type)->is_signed ? 1 : 0;

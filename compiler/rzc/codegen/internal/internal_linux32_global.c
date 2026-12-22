@@ -70,6 +70,27 @@ static bool write_global_value(InternalProgram *program, char *data, uint32_t si
     if (value == NULL) {
         return true;
     }
+    if (is_floating(shape->kind) && (value->kind == EXPRESSION_DOUBLE || value->kind == EXPRESSION_INT)) {
+        double number = value->kind == EXPRESSION_DOUBLE ? value->double_literal :
+                        (value->type == TYPE_ULONG ? (double)(uint64_t)value->int_literal.value :
+                                                     (double)value->int_literal.value);
+        int width = shape->kind == TYPE_FLOAT ? 4 : 8;
+        uint64_t bits = 0;
+        if (width == 4) {
+            float narrow = (float)number;
+            uint32_t raw = 0;
+            memcpy(&raw, &narrow, sizeof raw);
+            bits = raw;
+        } else {
+            memcpy(&bits, &number, sizeof bits);
+        }
+        bool big = internal_linux32_big_endian(program->cpu);
+        for (int index = 0; index < width; index++) {
+            int dest = big ? width - 1 - index : index;
+            data[dest] = (char)(bits >> (index * 8));
+        }
+        return true;
+    }
     if (internal_linux32_scalar(shape->kind) && value->kind == EXPRESSION_INT) {
         int width = internal_linux32_width(shape->kind);
         uint64_t bits = (uint64_t)value->int_literal.value;
