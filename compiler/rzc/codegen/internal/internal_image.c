@@ -58,6 +58,12 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
                   program->arguments ? ENCODER_PE_IMPORT_ARGUMENTS :
                   program->writes ? ENCODER_PE_IMPORT_STDIO : ENCODER_PE_IMPORT_EXIT;
     int size;
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        size = rzc_encode_linux32((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                  data, (int64_t)program->data.length, positions, labels, program->cpu - TARGET_CPU_I386);
+    } else
+#endif
 #ifdef RAZUM_ARM64_ENCODER
     if (program->cpu == TARGET_CPU_ARM64) {
         size = rzc_encode_linux_arm64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,

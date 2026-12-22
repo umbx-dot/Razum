@@ -1,0 +1,84 @@
+import bridge.native;
+import elf.header32;
+import linux32.arm;
+import linux32.i386;
+import linux32.branch;
+import linux32.write;
+
+export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int target) {
+    Elf32Abi abi = (Elf32Abi)target;
+    if (image.length > 2147483647 || target < 0 || target > (int)Elf32Abi.ARC700) { return -1; }
+    for (int label = 0; label < labels.length; label++) {
+        labels[label] = -1;
+    }
+    bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
+    int base = mips ? 2 : (abi == Elf32Abi.POWERPC ? 3 : (abi == Elf32Abi.SPARC ? 8 : 0));
+    int start = elf32_code_offset(0);
+    if (data.length > image.length - start) { return -1; }
+    int limit = (int)(image.length - data.length);
+    int at = start;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction item = instructions[index];
+        int first = item.first;
+        EncoderOperation op = (EncoderOperation)item.operation;
+        if (at < 0 || at > limit - 16) { return -1; }
+        if (op == EncoderOperation.LABEL) {
+            if (first < 0 || first >= labels.length || labels[first] >= 0) { return -1; }
+            labels[first] = at;
+        } else if (op == EncoderOperation.CALL || op == EncoderOperation.JUMP || op == EncoderOperation.JUMP_IF) {
+            if (first < 0 || first >= labels.length) { return -1; }
+            instructions[index].fixup = at;
+            at = linux32_branch(image, at, abi, item, at);
+        } else if (op == EncoderOperation.MOV_IMM || (op == EncoderOperation.ZERO_REG32 && abi != Elf32Abi.I386)) {
+            at = linux32_load(image, at, abi, base + first, item.second);
+        } else if (op == EncoderOperation.LINUX_WRITE_LITERAL) {
+            if (at > limit - 48 || first < 0 || first > data.length || item.second > data.length - first) { return -1; }
+            instructions[index].fixup = at;
+            at = linux32_write_literal(image, at, abi, ELF32_BASE, item.second);
+        } else if (op == EncoderOperation.LINUX_EXIT) {
+            if (abi == Elf32Abi.I386) {
+                encoder_write_le(image, at, 0xc389, 2);
+                at += 2;
+            } else if (abi == Elf32Abi.SH4 || abi == Elf32Abi.M68K) {
+                encoder_write_le(image, at, (uint)(abi == Elf32Abi.SH4 ? 0x6403 : 0x0022), 2);
+                at += 2;
+            } else if (mips) {
+                encoder_write_ordered(image, at, 0x00402021, 4, elf32_big_endian(abi));
+                at += 4;
+            }
+            at = linux32_syscall(image, at, abi, Linux32Call.EXIT);
+        } else if (abi == Elf32Abi.I386) {
+            at = i386_instruction(image, at, item);
+        } else if (mips) {
+            at = mips32_instruction(image, at, item, elf32_big_endian(abi));
+        } else if (abi == Elf32Abi.POWERPC) {
+            at = ppc32_instruction(image, at, item);
+        } else if (abi == Elf32Abi.M68K) {
+            at = m68k_instruction(image, at, item);
+        } else if (abi == Elf32Abi.SH4) {
+            at = sh4_instruction(image, at, item);
+        } else if (abi == Elf32Abi.SPARC) {
+            at = sparc32_instruction(image, at, item);
+        } else if (abi == Elf32Abi.ARC700) {
+            at = arc700_instruction(image, at, item);
+        } else {
+            at = arm32_instruction(image, at, item);
+        }
+    }
+    if (at < 0 || (long)at + ELF32_BASE + data.length > 2147483647) { return -1; }
+    for item in instructions {
+        EncoderOperation op = (EncoderOperation)item.operation;
+        if (op == EncoderOperation.LINUX_WRITE_LITERAL) {
+            uint address = (uint)(ELF32_BASE + at + item.first);
+            if (linux32_write_literal(image, item.fixup, abi, address, item.second) < 0) { return -1; }
+        } else if (op == EncoderOperation.CALL || op == EncoderOperation.JUMP || op == EncoderOperation.JUMP_IF) {
+            int destination = labels[item.first];
+            if (destination < start || destination >= at ||
+                linux32_branch(image, item.fixup, abi, item, destination) < 0) { return -1; }
+        }
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[at + index] = data[index];
+    }
+    return elf32_header(image, abi, at - start + (int)data.length, 0, 0, 0, 0);
+}

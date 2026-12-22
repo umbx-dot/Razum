@@ -1,0 +1,8 @@
+import linux32.syscall;
+
+int linux32_write_literal(byte image[], int at, Elf32Abi abi, uint address, uint length) {
+    at = linux32_load(image, at, abi, linux32_register(abi, 1), 1);
+    at = linux32_load(image, at, abi, linux32_register(abi, 2), address);
+    at = linux32_load(image, at, abi, linux32_register(abi, 3), length);
+    return linux32_syscall(image, at, abi, Linux32Call.WRITE);
+}

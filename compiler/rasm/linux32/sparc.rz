@@ -1,0 +1,64 @@
+import bridge.instruction;
+import bytes.write_ordered;
+
+int sparc32_instruction(byte image[], int at, EncoderInstruction instruction) {
+    uint dest = instruction.first == 30 ? (uint)15 : (uint)instruction.first + 8;
+    uint second = instruction.second;
+    uint src = second + 8;
+    uint word = 0;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            encoder_write_ordered(image, at, 0x9c23a008, 4, true);
+            at += 4;
+            word = 0xc0238000 | (dest << 25);
+            break;
+        case EncoderOperation.POP:
+            encoder_write_ordered(image, at, 0xc0038000 | (dest << 25), 4, true);
+            at += 4;
+            word = 0x9c03a008;
+            break;
+        case EncoderOperation.SUB_RSP: word = 0x9c23a000 | second; break;
+        case EncoderOperation.ADD_RSP: word = 0x9c03a000 | second; break;
+        case EncoderOperation.LOAD_STACK32: word = 0xc003a000 | (dest << 25) | second; break;
+        case EncoderOperation.STORE_STACK32: word = 0xc023a000 | (dest << 25) | second; break;
+        case EncoderOperation.MOV_REG32: word = 0x80100000 | (dest << 25) | src; break;
+        case EncoderOperation.ADD_REG32: word = 0x80000000 | (dest << 25) | (dest << 14) | src; break;
+        case EncoderOperation.SUB_REG32: word = 0x80200000 | (dest << 25) | (dest << 14) | src; break;
+        case EncoderOperation.MUL_REG32: word = 0x80580000 | (dest << 25) | (dest << 14) | src; break;
+        case EncoderOperation.CMP_REG32: word = 0x80a00000 | (dest << 14) | src; break;
+        case EncoderOperation.TEST_REG32: word = 0x80900000 | (dest << 14); break;
+        case EncoderOperation.RET:
+            encoder_write_ordered(image, at, 0x81c3e008, 4, true);
+            at += 4;
+            word = 0x01000000;
+            break;
+        default: return -1;
+    }
+    encoder_write_ordered(image, at, word, 4, true);
+    return at + 4;
+}
+
+int sparc32_branch(byte image[], int at, int target, bool link, int condition) {
+    int delta = target - at;
+    uint word = 0;
+    if (link) {
+        word = 0x40000000 | ((uint)delta >> 2);
+    } else {
+        if (delta < -8388608 || delta > 8388604) { return -1; }
+        uint cc = 0;
+        switch (condition) {
+            case -1: cc = 8; break;
+            case 4: cc = 1; break;
+            case 5: cc = 9; break;
+            case 12: cc = 3; break;
+            case 13: cc = 11; break;
+            case 14: cc = 2; break;
+            case 15: cc = 10; break;
+            default: return -1;
+        }
+        word = 0x00800000 | (cc << 25) | (((uint)delta >> 2) & 0x003fffff);
+    }
+    encoder_write_ordered(image, at, word, 4, true);
+    encoder_write_ordered(image, at + 4, 0x01000000, 4, true);
+    return at + 8;
+}

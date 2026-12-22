@@ -14,6 +14,13 @@ bool internal_print_literal(InternalProgram *program, const char *bytes, size_t 
     uint32_t offset = (uint32_t)program->data.length;
     text_append_bytes(&program->data, bytes, length);
     text_append_bytes(&program->data, program->windows ? "\r\n" : "\n", newline);
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        internal_instruction(program, ENCODER_LINUX_WRITE_LITERAL, (int)offset, (uint32_t)(length + newline));
+        program->extra_code_padding += 32;
+        return true;
+    }
+#endif
     if (program->windows) {
         if (program->data.length >= INT_MAX - 2 * ENCODER_WINDOWS_LITERAL_LIMIT - 1) {
             return false;

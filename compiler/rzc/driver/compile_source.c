@@ -54,6 +54,21 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        if (target != TARGET_LINUX || !use_encoder || keep_assembly || zen3 || object || dll_name != NULL ||
+            shared_name != NULL || loaded.program->is_window_program || loaded.units.count != 0) {
+            fatal_error("experimental Linux32 targets require a standalone console executable without assembly");
+        }
+        TextBuffer binary = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
+        if (binary.data == NULL) {
+            fatal_error("the experimental Linux32 backend cannot lower this program");
+        }
+        result.binary = binary.data;
+        result.binary_length = binary.length;
+        return result;
+    }
+#endif
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);

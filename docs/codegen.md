@@ -69,6 +69,40 @@ The compiler includes the bundled libraries it needs for a program. User assembl
 
 Rasm has an experimental [ELF32 writer](../compiler/rasm/elf/header32.rz). It keeps code executable, data writable and the stack non-executable. Uninitialized data takes space in memory only. The [ABI definitions](../compiler/rasm/elf/abi32.rz) select byte order, machine ID, flags and instruction alignment.
 
-The first tests generate standalone programs that read, write and exit. They exercise the encoder directly. The [supported compiler targets](platforms.md) still require full language and library tests.
+To test compiler output, build a separate development compiler with a current `rzc` seed.
+
+```sh
+./build.sh
+cmake -S . -B build/linux32 -DCMAKE_BUILD_TYPE=Release \
+  -DRAZUM_ENCODER_BOOTSTRAP="$PWD/build/rzc" -DRAZUM_EXPERIMENTAL_LINUX32=ON
+cmake --build build/linux32 --target rzc
+build/linux32/rzc hello.rz --target linux-armv7l -o hello-arm
+```
+
+The example accepts a program like this.
+
+```razum
+import stdio
+
+local main() {
+    int total = 0
+    for i in range(10) { total += i }
+    if (total == 45) { print("Ready") }
+    return 0
+}
+```
+
+This build accepts `linux-` followed by one of these CPU names. Variants in a row share a baseline integer instruction set.
+
+| CPU names | Test coverage |
+|---|---|
+| `armv4l`, `armv5l`, `armv6l`, `armv7l` | ARM state, soft-float EABI. QEMU SA1100, ARM926, ARM1176, Cortex-A9 |
+| `i486`, `i586`, `i686` | QEMU 486, Pentium, Pentium II |
+| `mips`, `mipsel` | MIPS32 O32, both byte orders on QEMU 4Kc |
+| `powerpc`, `powerpc-440fp` | QEMU 750 and 440EP |
+| `m68k`, `sh4`, `sparc` | QEMU 68040, SH7750R and MicroSPARC-II |
+| `arc700` | Compared with GNU assembler only. Execution is unverified |
+
+The current subset handles `int` locals, addition, subtraction, multiplication, signed branches, loops, calls without arguments and printing string literals. Programs are static console executables. Arrays, wide integers, floating point, general library calls, C interoperation and native installers still need work. QEMU user-mode tests do not establish a minimum kernel version. The [supported target list](platforms.md) is unchanged.
 
 References include the [ELF program header](https://gabi.xinuos.com/elf/07-pheader.html), the [Arm ELF ABI](https://github.com/ARM-software/abi-aa/blob/main/aaelf32/aaelf32.rst) and [Linux system call conventions](https://man7.org/linux/man-pages/man2/syscall.2.html).

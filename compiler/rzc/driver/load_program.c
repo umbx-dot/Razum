@@ -326,6 +326,11 @@ static void load_import(Loader *loader, const Import *import) {
 }
 
 static void add_embedded_units(PointerList *units, Target target, TargetCPU cpu) {
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        return;
+    }
+#endif
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         if (has_suffix(EMBEDDED_FILES[index].path, ".asm") && fits_target(EMBEDDED_FILES[index].path, target, cpu)) {
             AsmUnit *unit = arena_alloc(sizeof *unit);

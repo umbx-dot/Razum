@@ -7,6 +7,11 @@
 static bool lower_failure(TargetCPU cpu, const Function *function, const char *reason) {
     if (cpu != TARGET_CPU_X64) {
         diagnostic_source_path = function->source_path;
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(cpu)) {
+            compile_error(function->line, function->column, "cannot lower %s for experimental Linux32: %s", function->name, reason);
+        }
+#endif
         compile_error(function->line, function->column, "cannot lower %s for Linux %s: %s", function->name,
                       cpu == TARGET_CPU_ARM64 ? "ARM64" : "RISC-V64", reason);
     }
