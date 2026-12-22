@@ -88,6 +88,7 @@ static void check_declaration(Checker *checker, Statement *statement) {
         compile_error(statement->line, statement->column, "array '%s' needs a size, as in int %s[10], or a { } list", name, name);
     }
     statement->declaration.symbol = scopes_declare(&checker->scopes, name, shape, SYMBOL_LOCAL, statement->line, statement->column, 0);
+    statement->declaration.symbol->is_readonly = statement->declaration.is_readonly;
 }
 
 static const char *describe_target(const Expression *target) {
@@ -226,6 +227,9 @@ static void check_for(Checker *checker, Statement *statement) {
     }
     if (statement->for_statement.step != NULL) {
         check_statement(checker, statement->for_statement.step);
+    }
+    if (statement->for_statement.element_name != NULL) {
+        statement->for_statement.initial->declaration.symbol->is_readonly = true;
     }
     check_loop_body(checker, statement->for_statement.body);
     scopes_pop(&checker->scopes);

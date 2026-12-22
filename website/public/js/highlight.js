@@ -6,7 +6,7 @@ const TYPES = new Set([
     "void", "bool", "char", "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong", "float", "double", "string",
 ]);
 const LITERALS = new Set(["true", "false", "null"]);
-const BUILT_IN = new Set(["print", "printf", "free", "input", "try_input", "has_key", "shrink_array"]);
+const BUILT_IN = new Set(["print", "printf", "free", "input", "try_input", "has_key", "shrink_array", "range", "slice"]);
 const TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+|[A-Za-z_]\w*|\s+|[\s\S]/gy;
 
 export function escapeHtml(text) {
@@ -18,7 +18,7 @@ const SETTINGS = /(?<comment>#[^\n]*)|(?<string>"(?:\\.|[^"\\\n])*"|'[^'\n]*')|(
 const ASSEMBLY = /(?<comment>;[^\n]*)|(?<string>"[^"\n]*"|'[^'\n]*')|(?<keyword>^[ \t]*[.%]?[a-zA-Z][\w.$]*)(?=[ \t]|:|$)|(?<type>\b(?:r(?:[a-z]{2}|\d+[dwb]?)|e[a-z]{2}|[abcd][hlx]|xmm\d+|ymm\d+)\b)|(?<number>\b(?:0x[0-9a-fA-F]+|\d+)\b)/gm;
 
 export function highlightFence(text, language) {
-    if (language === "rz" || language === "c" || language === "cpp") {
+    if (language === "rz" || language === "razum" || language === "c" || language === "cpp") {
         return highlight(text);
     }
     const pattern = ["sh", "bash", "shell", "powershell", "ps1", "console"].includes(language) ? SHELL

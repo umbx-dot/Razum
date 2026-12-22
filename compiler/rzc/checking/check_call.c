@@ -174,6 +174,9 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     Function *function = find_function(checker->program, call->call.name);
     if (function == NULL) {
+        if (strcmp(call->call.name, "range") == 0) {
+            compile_error(call->line, call->column, "use range in a loop, as in for i in range(10) { ... }");
+        }
         if (strcmp(call->call.name, "shrink_array") == 0) {
             return check_shrink_array(checker, call);
         }

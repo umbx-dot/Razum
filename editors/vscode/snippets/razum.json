@@ -173,6 +173,15 @@
         ],
         "description": "a constant"
     },
+    "Range loop": {
+        "prefix": "forrange",
+        "body": [
+            "for ${1:i} in range(${2:10}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Count from zero up to the stop value, excluding the stop"
+    },
     "Value loop": {
         "prefix": "foreach",
         "body": [

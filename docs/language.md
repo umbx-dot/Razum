@@ -446,6 +446,24 @@ print(n);       // 1024
 
 ### for
 
+Use `range` to count without creating a list.
+
+```rz
+for i in range(3) { print(i) }
+for n in range(2, 5) { print(n) }
+for position, n in range(8, 1, -2) { print(f"{position}: {n}") }
+```
+
+| Expression | Values |
+|---|---|
+| `range(3)` | 0, 1, 2 |
+| `range(2, 5)` | 2, 3, 4 |
+| `range(8, 1, -2)` | 8, 6, 4, 2 |
+
+The start defaults to 0 and the step to 1. The stop is excluded. A loop with no values in its direction runs zero times. Razum evaluates the bounds once, from left to right. Each must fit in an `int`. The step must be a nonzero integer constant that fits in an `int`.
+
+The loop value is a read-only `int`. The optional zero-based position is a read-only `long`. The compiler uses a wider counter for larger steps so the last update cannot wrap back into the range. A function or variable named `range` takes precedence over this loop syntax.
+
 `for (start; condition; step) body` runs `start` once, then `body` and `step` while `condition` is true. `start` may declare a variable that exists only inside the loop. Each of the three parts may be left out; a missing condition means "forever".
 
 ```c

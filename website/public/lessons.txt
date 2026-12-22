@@ -348,6 +348,50 @@ local main() {
     }
 }
 
+=== lesson range | Decisions and data | Count with range
+Use `range` when you know how many times to repeat something.
+
+```rz
+for turn in range(3) {
+    print(turn)
+}
+```
+
+This prints `0`, `1`, then `2`. The loop stops **before** 3.
+
+Start somewhere else with a second number. For example, `range(2, 5)` gives you 2, 3 and 4. A third number tells the loop how far to move each time. Try `range(5, 0, -1)` to count down.
+
+--- starter
+import stdio
+
+local main() {
+    for number in range(3) {
+        print(number)
+    }
+}
+--- task
+Print the even numbers from 2 through 8, one per line. Change only the numbers inside `range(...)`.
+--- requires for\s+\w+\s+in\s+range\s*\( :: Use a range loop.
+--- test
+
+--- expect
+2
+4
+6
+8
+--- hint
+The first number to print is 2. Add 2 each time.
+--- hint
+Use `range(start, stop, step)`. Pick a stop just past 8 because the loop leaves out the stop.
+--- solution
+import stdio
+
+local main() {
+    for number in range(2, 9, 2) {
+        print(number)
+    }
+}
+
 === lesson arrays | Decisions and data | Lists and value loops
 Put values inside brackets to make a list. A list made this way has a fixed length, and its values share one type.
 

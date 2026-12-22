@@ -91,6 +91,16 @@ while (count > 0) {
 
 The loop prints 3, 2, and 1. It ends when the count reaches 0.
 
+If you already know the start and stop, write a range. This loop prints the same countdown. It starts at 3, moves down by 1 each time and stops before 0.
+
+```rz
+for count in range(3, 0, -1) {
+    print(count)
+}
+```
+
+To repeat a step five times, use `range(5)`. The numbers will be 0 through 4.
+
 ## Work with a list
 
 ```c

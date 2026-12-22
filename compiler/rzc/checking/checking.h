@@ -53,6 +53,7 @@ void infer_function_result(Program *program, Function *function, int line, int c
 void infer_return_value(Checker *checker, Statement *statement);
 void check_reference_lifetimes(const Program *program);
 void check_statement(Checker *checker, Statement *statement);
+void lower_range(Checker *checker, Statement *statement);
 void lower_for_each(Checker *checker, Statement *statement);
 void infer_local_declaration(Checker *checker, Statement *statement);
 Shape *infer_collection_shape(Checker *checker, Expression *literal);
