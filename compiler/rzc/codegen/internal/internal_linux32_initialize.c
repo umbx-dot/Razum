@@ -52,6 +52,21 @@ bool internal_linux32_initialize(InternalProgram *program, const Symbol *symbol,
     if (provided > elements) {
         return false;
     }
+    if (width == 8) {
+        int lo_off = internal_linux32_lo(program->cpu);
+        int hi_off = internal_linux32_hi(program->cpu);
+        if (provided < elements) {
+            clear_tail(program, offset + provided * 8, (elements - provided) * 2);
+        }
+        for (int index = 0; index < provided; index++) {
+            if (!internal_linux32_value(program, LIST_AT(value->list, Expression, index), elem)) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + index * 8 + lo_off));
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, (uint32_t)(offset + index * 8 + hi_off));
+        }
+        return true;
+    }
     if (width == 4) {
         if (elem == TYPE_STRING) {
             for (int index = 0; index < provided; index++) {

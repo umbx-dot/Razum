@@ -50,5 +50,6 @@ void internal_linux32_runtime(InternalProgram *program) {
     }
     internal_linux32_divmod(program);
     internal_linux32_io(program);
+    internal_linux32_wide_runtime(program);
 }
 #endif

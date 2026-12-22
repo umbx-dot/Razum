@@ -24,6 +24,14 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
     if (internal_constant(value)) {
         const Expression *folded = fold_constant(value, program->cpu);
         if (folded != NULL && folded->kind == EXPRESSION_INT) {
+            if (internal_linux32_wide(value->type)) {
+                uint64_t raw = (uint64_t)folded->int_literal.value;
+                uint32_t lo = (uint32_t)raw;
+                uint32_t hi = (uint32_t)(raw >> 32);
+                internal_instruction(program, lo == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RAX, lo);
+                internal_instruction(program, hi == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RCX, hi);
+                return true;
+            }
             uint32_t bits = (uint32_t)folded->int_literal.value;
             internal_instruction(program, bits == 0 ? ENCODER_ZERO_REG32 : ENCODER_MOV_IMM, ENCODER_RAX, bits);
             return true;
@@ -71,16 +79,25 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             const Symbol *symbol = value->name.symbol;
             if (symbol->kind == SYMBOL_GLOBAL) {
                 int width = internal_linux32_width(symbol->type);
-                int sign = is_integer(symbol->type) && type_info(symbol->type)->is_signed ? 1 : 0;
                 if (width <= 0 || !internal_linux32_global(program, symbol)) {
                     return false;
                 }
+                if (width == 8) {
+                    internal_linux32_wide_load(program);
+                    return true;
+                }
+                int sign = is_integer(symbol->type) && type_info(symbol->type)->is_signed ? 1 : 0;
                 internal_instruction(program, ENCODER_LINUX_LOAD, sign, (uint32_t)width);
                 return true;
             }
             int offset = internal_local(program, symbol);
             if (offset < 0) {
                 return false;
+            }
+            if (internal_linux32_wide(symbol->type)) {
+                internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)(offset + internal_linux32_lo(program->cpu)));
+                internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, (uint32_t)(offset + internal_linux32_hi(program->cpu)));
+                return true;
             }
             int width = internal_linux32_width(symbol->type);
             if (width < 4 && (symbol->address_taken || symbol->reference_exposed)) {
@@ -118,8 +135,35 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             if (value->unary.operator == OP_NOT) {
                 return linux32_boolean(program, value);
             }
+            if (internal_linux32_wide(value->type)) {
+                if (value->unary.operator == OP_BIT_NOT) {
+                    if (!internal_linux32_value(program, value->unary.operand, value->type)) {
+                        return false;
+                    }
+                    internal_instruction(program, ENCODER_PUSH, ENCODER_RCX, 0);
+                    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_MAX);
+                    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+                    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 0);
+                    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+                    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, UINT32_MAX);
+                    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+                    internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+                    internal_instruction(program, ENCODER_POP, ENCODER_RAX, 0);
+                    return true;
+                }
+                if (value->unary.operator == OP_NEGATE && program->spills < 32) {
+                    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+                    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+                    internal_linux32_save(program, true);
+                    if (!internal_linux32_value(program, value->unary.operand, value->type)) {
+                        return false;
+                    }
+                    return internal_linux32_wide_binary(program, OP_SUBTRACT, value->type);
+                }
+                return false;
+            }
             if (value->unary.operator == OP_BIT_NOT) {
-                if (!is_integer(value->type) || type_info(value->type)->size > 4 ||
+                if (!is_integer(value->type) ||
                     !internal_linux32_value(program, value->unary.operand, value->type)) {
                     return false;
                 }
@@ -128,7 +172,7 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
                 internal_linux32_narrow(program, value->type);
                 return true;
             }
-            if (value->unary.operator != OP_NEGATE || !is_integer(value->type) || type_info(value->type)->size > 4 ||
+            if (value->unary.operator != OP_NEGATE || !is_integer(value->type) ||
                 !internal_linux32_value(program, value->unary.operand, value->type)) {
                 return false;
             }
@@ -145,6 +189,17 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
                 return linux32_boolean(program, value);
             }
             ValueType type = value->binary.operation;
+            if (internal_linux32_wide(type)) {
+                if (program->spills >= 32 || !internal_linux32_value(program, value->binary.left, type)) {
+                    return false;
+                }
+                internal_linux32_save(program, true);
+                ValueType rhs_type = op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT ? TYPE_INT : type;
+                if (!internal_linux32_value(program, value->binary.right, rhs_type)) {
+                    return false;
+                }
+                return internal_linux32_wide_binary(program, op, type);
+            }
             bool bool_bit = type == TYPE_BOOL && (op == OP_BIT_AND || op == OP_BIT_OR || op == OP_BIT_XOR);
             if ((!bool_bit && (!is_integer(type) || type_info(type)->size > 4)) ||
                 !internal_pair(program, value->binary.left, value->binary.right, type) ||

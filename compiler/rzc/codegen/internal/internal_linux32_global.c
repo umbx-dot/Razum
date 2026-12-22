@@ -64,9 +64,8 @@ static bool write_global_value(InternalProgram *program, char *data, uint32_t si
     }
     if (internal_linux32_scalar(shape->kind) && value->kind == EXPRESSION_INT) {
         int width = internal_linux32_width(shape->kind);
-        uint32_t bits = (uint32_t)value->int_literal.value;
-        bool big = program->cpu == TARGET_CPU_MIPS || program->cpu == TARGET_CPU_POWERPC ||
-                   program->cpu == TARGET_CPU_M68K || program->cpu == TARGET_CPU_SPARC;
+        uint64_t bits = (uint64_t)value->int_literal.value;
+        bool big = internal_linux32_big_endian(program->cpu);
         for (int index = 0; index < width; index++) {
             int dest = big ? width - 1 - index : index;
             data[dest] = (char)(bits >> (index * 8));

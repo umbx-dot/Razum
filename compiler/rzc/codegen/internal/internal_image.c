@@ -23,7 +23,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     size_t max_instruction = program->cpu == TARGET_CPU_X64 ? 15 : 16;
 #ifdef RAZUM_LINUX32_ENCODER
     if (linux32_cpu(program->cpu)) {
-        max_instruction = 20;
+        max_instruction = 24;
     }
 #endif
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +

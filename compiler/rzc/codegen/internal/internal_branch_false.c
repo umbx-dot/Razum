@@ -46,6 +46,9 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
             int condition = internal_condition(value->binary.operator);
             if (condition >= 0) {
                 ValueType type = value->binary.operation;
+                if (internal_linux32_wide(type)) {
+                    return internal_linux32_wide_compare(program, value, label);
+                }
                 if ((value->binary.operator == OP_EQUAL || value->binary.operator == OP_NOT_EQUAL) &&
                     value->binary.left->type == TYPE_BOOL && value->binary.right->type == TYPE_BOOL) {
                     type = TYPE_BOOL;
@@ -70,6 +73,9 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
         }
         if (!internal_linux32_scalar(value->type) || !internal_linux32_expression(program, value)) {
             return false;
+        }
+        if (internal_linux32_wide(value->type)) {
+            internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_OR, 0);
         }
         internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
         internal_instruction(program, ENCODER_JUMP_IF, label, ENCODER_EQUAL);

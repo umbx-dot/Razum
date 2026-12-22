@@ -1,15 +1,34 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_wide(ValueType type) {
+    return type == TYPE_LONG || type == TYPE_ULONG;
+}
+
+bool internal_linux32_big_endian(TargetCPU cpu) {
+    return cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_POWERPC ||
+           cpu == TARGET_CPU_M68K || cpu == TARGET_CPU_SPARC;
+}
+
+int internal_linux32_lo(TargetCPU cpu) {
+    return internal_linux32_big_endian(cpu) ? 4 : 0;
+}
+
+int internal_linux32_hi(TargetCPU cpu) {
+    return internal_linux32_big_endian(cpu) ? 0 : 4;
+}
+
+int internal_linux32_call_saved(TargetCPU cpu) {
+    return cpu == TARGET_CPU_I386 || cpu == TARGET_CPU_M68K ? 4 : 8;
+}
+
 bool internal_linux32_scalar(ValueType type) {
-    return (is_integer(type) && type_info(type)->size <= 4) || type == TYPE_BOOL ||
-           type == TYPE_POINTER || type == TYPE_STRING;
+    return is_integer(type) || type == TYPE_BOOL || type == TYPE_POINTER || type == TYPE_STRING;
 }
 
 bool internal_linux32_element(const Shape *shape) {
     return shape != NULL &&
-           ((is_integer(shape->kind) && type_info(shape->kind)->size <= 4) ||
-            shape->kind == TYPE_BOOL || shape->kind == TYPE_STRING);
+           (is_integer(shape->kind) || shape->kind == TYPE_BOOL || shape->kind == TYPE_STRING);
 }
 
 int internal_linux32_width(ValueType type) {
@@ -19,14 +38,12 @@ int internal_linux32_width(ValueType type) {
     if (type == TYPE_POINTER || type == TYPE_STRING) {
         return 4;
     }
-    return is_integer(type) && type_info(type)->size <= 4 ? type_info(type)->size : 0;
+    return is_integer(type) ? type_info(type)->size : 0;
 }
 
 int internal_linux32_bias(TargetCPU cpu, ValueType type) {
     int width = internal_linux32_width(type);
-    bool big = cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_POWERPC ||
-               cpu == TARGET_CPU_M68K || cpu == TARGET_CPU_SPARC;
-    return big && width > 0 && width < 4 ? 4 - width : 0;
+    return internal_linux32_big_endian(cpu) && width > 0 && width < 4 ? 4 - width : 0;
 }
 
 bool internal_linux32_type(const Shape *shape) {
@@ -44,7 +61,7 @@ int internal_linux32_slot(const Function *function, const Symbol *symbol) {
         if (!internal_linux32_type(item->shape) || (item->is_reference && item->type != TYPE_ARRAY)) {
             return -1;
         }
-        int words = 1;
+        int words = internal_linux32_wide(item->type) ? 2 : 1;
         if (item->type == TYPE_ARRAY) {
             if (item->length_label != NULL) {
                 words = 2;

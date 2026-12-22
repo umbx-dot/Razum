@@ -9,6 +9,13 @@ InternalFlow internal_linux32_switch(InternalProgram *program, const Statement *
     if (!internal_linux32_scalar(selector->type) || !internal_linux32_expression(program, selector)) {
         return INTERNAL_UNSUPPORTED;
     }
+    bool wide = internal_linux32_wide(selector->type);
+    if (wide) {
+        if (program->spills >= 32) {
+            return INTERNAL_UNSUPPORTED;
+        }
+        internal_linux32_save(program, true);
+    }
     PointerList cases = statement->switch_statement.cases;
     int *labels = arena_alloc((size_t)cases.count * sizeof *labels);
     int end = internal_label(program);
@@ -20,7 +27,23 @@ InternalFlow internal_linux32_switch(InternalProgram *program, const Statement *
             otherwise = labels[index];
         }
         for (int choice = 0; choice < entry->values.count; choice++) {
-            uint32_t bits = (uint32_t)LIST_AT(entry->values, Expression, choice)->int_literal.value;
+            uint64_t raw = (uint64_t)LIST_AT(entry->values, Expression, choice)->int_literal.value;
+            if (wide) {
+                int next = internal_label(program);
+                internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)raw);
+                internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX);
+                internal_instruction(program, ENCODER_JUMP_IF, next, ENCODER_NOT_EQUAL);
+                internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 4);
+                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)(raw >> 32));
+                internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX);
+                internal_instruction(program, ENCODER_JUMP_IF, next, ENCODER_NOT_EQUAL);
+                internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+                internal_instruction(program, ENCODER_JUMP, labels[index], 0);
+                internal_instruction(program, ENCODER_LABEL, next, 0);
+                continue;
+            }
+            uint32_t bits = (uint32_t)raw;
             if (is_integer(selector->type) && type_info(selector->type)->size < 4) {
                 const TypeInfo *info = type_info(selector->type);
                 if (info->size == 1) {
@@ -33,6 +56,10 @@ InternalFlow internal_linux32_switch(InternalProgram *program, const Statement *
             internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX);
             internal_instruction(program, ENCODER_JUMP_IF, labels[index], ENCODER_EQUAL);
         }
+    }
+    if (wide) {
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+        program->spills--;
     }
     internal_instruction(program, ENCODER_JUMP, otherwise, 0);
     int previous_end = program->loop_end;

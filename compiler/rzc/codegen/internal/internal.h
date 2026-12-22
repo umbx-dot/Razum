@@ -151,6 +151,15 @@ typedef struct {
     int linux32_udiv_label;
     int linux32_sdiv_label;
     int linux32_strlen_label;
+    int linux32_add64_label;
+    int linux32_sub64_label;
+    int linux32_mul64_label;
+    int linux32_udiv64_label;
+    int linux32_sdiv64_label;
+    int linux32_shl64_label;
+    int linux32_shr64_label;
+    int linux32_sar64_label;
+    int linux32_decimal64_label;
 #endif
     int allocate_array_label;
     int release_array_label;
@@ -199,6 +208,11 @@ const char *internal_riscv64_listing(const InternalProgram *program, const uint8
                                      int first_label, int last_label, bool word_positions, int code_offset);
 int internal_local(const InternalProgram *program, const Symbol *symbol);
 #ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_wide(ValueType type);
+bool internal_linux32_big_endian(TargetCPU cpu);
+int internal_linux32_lo(TargetCPU cpu);
+int internal_linux32_hi(TargetCPU cpu);
+int internal_linux32_call_saved(TargetCPU cpu);
 bool internal_linux32_scalar(ValueType type);
 bool internal_linux32_element(const Shape *shape);
 int internal_linux32_width(ValueType type);
@@ -212,6 +226,12 @@ void internal_linux32_divmod(InternalProgram *program);
 bool internal_linux32_global(InternalProgram *program, const Symbol *symbol);
 bool internal_linux32_print(InternalProgram *program, const Function *target, const Expression *value);
 void internal_linux32_io(InternalProgram *program);
+void internal_linux32_wide_load(InternalProgram *program);
+void internal_linux32_wide_store(InternalProgram *program);
+bool internal_linux32_wide_binary(InternalProgram *program, Operator op, ValueType type);
+bool internal_linux32_wide_compare(InternalProgram *program, const Expression *value, int label);
+void internal_linux32_wide_runtime(InternalProgram *program);
+void internal_linux32_wide_divmod(InternalProgram *program);
 bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_linux32_array(InternalProgram *program, const Expression *value);
 void internal_linux32_save(InternalProgram *program, bool pair);

@@ -34,7 +34,7 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
         EncoderInstruction item = instructions[index];
         int first = item.first;
         EncoderOperation op = (EncoderOperation)item.operation;
-        if (at < 0 || at > limit - 16) { return -1; }
+        if (at < 0 || at > limit - 24) { return -1; }
         if (op == EncoderOperation.LABEL) {
             if (first < 0 || first >= labels.length || labels[first] >= 0) { return -1; }
             labels[first] = at;

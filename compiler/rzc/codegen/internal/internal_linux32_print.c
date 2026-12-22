@@ -120,11 +120,34 @@ bool internal_linux32_print(InternalProgram *program, const Function *target, co
         return true;
     }
     if (strcmp(name, "long.rz") == 0 || strcmp(name, "ulong.rz") == 0) {
-        if (!is_integer(value->type) || type_info(value->type)->size > 4 ||
-            !internal_linux32_expression(program, value)) {
+        if (!is_integer(value->type)) {
             return false;
         }
         bool is_signed = strcmp(name, "long.rz") == 0 && type_info(value->type)->is_signed;
+        uint32_t flags = (is_signed ? 1U : 0U) | (newline ? 2U : 0U);
+        if (internal_linux32_wide(value->type)) {
+            if (program->spills >= 32 || !internal_linux32_value(program, value, is_signed ? TYPE_LONG : TYPE_ULONG)) {
+                return false;
+            }
+            if (!program->linux32_decimal64_label) {
+                program->linux32_decimal64_label = internal_label(program);
+            }
+            if (!program->linux32_udiv64_label) {
+                program->linux32_udiv64_label = internal_label(program);
+            }
+            if (!program->divide_fault_label) {
+                program->divide_fault_label = internal_label(program);
+            }
+            internal_linux32_save(program, true);
+            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, flags);
+            internal_call(program, program->linux32_decimal64_label);
+            internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+            program->spills--;
+            return true;
+        }
+        if (!internal_linux32_expression(program, value)) {
+            return false;
+        }
         if (!program->decimal_label) {
             program->decimal_label = internal_label(program);
         }
@@ -134,7 +157,6 @@ bool internal_linux32_print(InternalProgram *program, const Function *target, co
         if (!program->divide_fault_label) {
             program->divide_fault_label = internal_label(program);
         }
-        uint32_t flags = (is_signed ? 1U : 0U) | (newline ? 2U : 0U);
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, flags);
         internal_call(program, program->decimal_label);
         return true;

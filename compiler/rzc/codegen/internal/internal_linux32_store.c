@@ -1,9 +1,75 @@
 #include "codegen/internal/internal.h"
 
 #ifdef RAZUM_LINUX32_ENCODER
+static bool store_wide(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op) {
+    bool shift = op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT;
+    if (symbol->kind == SYMBOL_GLOBAL) {
+        if (op == OP_ASSIGN) {
+            if (value == NULL) {
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+            } else if (!internal_linux32_value(program, value, symbol->type)) {
+                return false;
+            }
+            internal_linux32_save(program, true);
+            if (!internal_linux32_global(program, symbol)) {
+                return false;
+            }
+            internal_linux32_wide_store(program);
+            return true;
+        }
+        if (program->spills >= 31 || !internal_linux32_global(program, symbol)) {
+            return false;
+        }
+        internal_linux32_wide_load(program);
+        internal_linux32_save(program, true);
+        if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
+            !internal_linux32_wide_binary(program, op, symbol->type)) {
+            return false;
+        }
+        internal_linux32_save(program, true);
+        if (!internal_linux32_global(program, symbol)) {
+            return false;
+        }
+        internal_linux32_wide_store(program);
+        return true;
+    }
+    int offset = internal_local(program, symbol);
+    if (offset < 0) {
+        return false;
+    }
+    int lo_off = internal_linux32_lo(program->cpu);
+    int hi_off = internal_linux32_hi(program->cpu);
+    if (op == OP_ASSIGN) {
+        if (value == NULL) {
+            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+        } else if (!internal_linux32_value(program, value, symbol->type)) {
+            return false;
+        }
+    } else {
+        if (program->spills >= 32) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)(offset + lo_off));
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, (uint32_t)(offset + hi_off));
+        internal_linux32_save(program, true);
+        if (!internal_linux32_value(program, value, shift ? TYPE_INT : symbol->type) ||
+            !internal_linux32_wide_binary(program, op, symbol->type)) {
+            return false;
+        }
+    }
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(offset + lo_off));
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, (uint32_t)(offset + hi_off));
+    return true;
+}
+
 bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op) {
     if (symbol == NULL || !internal_linux32_scalar(symbol->type)) {
         return false;
+    }
+    if (internal_linux32_wide(symbol->type)) {
+        return store_wide(program, symbol, value, op);
     }
     int width = internal_linux32_width(symbol->type);
     if (value == NULL) {

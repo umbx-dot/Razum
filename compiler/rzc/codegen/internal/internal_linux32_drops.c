@@ -25,6 +25,7 @@ bool internal_linux32_drops(InternalProgram *program, const OwnerDrop *drop) {
 bool internal_linux32_return_value(InternalProgram *program, const Statement *statement) {
     const Expression *value = statement->return_value;
     bool array = program->function->return_type == TYPE_ARRAY;
+    bool pair = array || internal_linux32_wide(program->function->return_type);
     if (value == NULL) {
         return internal_linux32_drops(program, statement->owner_drops);
     }
@@ -32,11 +33,11 @@ bool internal_linux32_return_value(InternalProgram *program, const Statement *st
         return false;
     }
     if (statement->owner_drops != NULL) {
-        internal_linux32_save(program, array);
+        internal_linux32_save(program, pair);
         if (!internal_linux32_drops(program, statement->owner_drops)) {
             return false;
         }
-        internal_linux32_restore(program, array);
+        internal_linux32_restore(program, pair);
     }
     return true;
 }

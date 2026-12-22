@@ -60,8 +60,10 @@ int sh4_instruction(byte image[], int at, EncoderInstruction instruction) {
 }
 
 int sh4_branch(byte image[], int at, int target, bool link, int condition) {
+    int start = at;
+    uint compare = 0;
+    bool jump_true = false;
     if (condition >= 0) {
-        uint compare = 0;
         switch (condition) {
             case 4, 5: compare = 0x3100; break;
             case 2, 3: compare = 0x3102; break;
@@ -70,15 +72,18 @@ int sh4_branch(byte image[], int at, int target, bool link, int condition) {
             case 14, 15: compare = 0x3107; break;
             default: return -1;
         }
-        encoder_write_le(image, at, compare, 2);
-        bool jump_true = condition == 3 || condition == 4 || condition == 7 || condition == 13 || condition == 15;
-        encoder_write_le(image, at + 2, (uint)(jump_true ? 0x8b01 : 0x8901), 2);
+        jump_true = condition == 3 || condition == 4 || condition == 7 || condition == 13 || condition == 15;
         at += 4;
     }
-    int delta = target - at - 4;
-    if (delta < -4096 || delta > 4094) { return -1; }
-    uint word = (uint)(link ? 0xb000 : 0xa000) | (((uint)delta >> 1) & 4095);
-    encoder_write_le(image, at, word, 2);
+    at = linux32_load(image, at, Elf32Abi.SH4, 2, (uint)(0x400000 + target));
+    if (at < 0 || at > image.length - 4) { return -1; }
+    encoder_write_le(image, at, (uint)(link ? 0x420b : 0x422b), 2);
     encoder_write_le(image, at + 2, 9, 2);
-    return at + 4;
+    at += 4;
+    if (condition >= 0) {
+        int skip = (at - start - 6) >> 1;
+        encoder_write_le(image, start, compare, 2);
+        encoder_write_le(image, start + 2, (uint)((jump_true ? 0x8b00 : 0x8900) | skip), 2);
+    }
+    return at;
 }

@@ -31,7 +31,14 @@ bool internal_linux32_call(InternalProgram *program, const Expression *value) {
         if (!(array ? internal_linux32_array(program, argument) : internal_linux32_value(program, argument, param_type))) {
             return false;
         }
-        internal_linux32_save(program, array);
+        if (internal_linux32_wide(param_type)) {
+            bool big = internal_linux32_big_endian(program->cpu);
+            internal_instruction(program, ENCODER_PUSH, big ? ENCODER_RCX : ENCODER_RAX, 0);
+            internal_instruction(program, ENCODER_STORE_STACK32, big ? ENCODER_RAX : ENCODER_RCX, 4);
+            program->spills++;
+        } else {
+            internal_linux32_save(program, array);
+        }
     }
     internal_call(program, internal_function_label(program, target));
     program->spills -= count;
