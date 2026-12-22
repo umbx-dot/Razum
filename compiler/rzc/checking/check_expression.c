@@ -176,8 +176,11 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 expression->kind = EXPRESSION_FUNCTION;
                 expression->function_value = function;
                 function->address_taken = true;
-                if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64) &&
-                    !checker->program->native_text) {
+                if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+                     || linux32_cpu(checker->program->cpu)
+#endif
+                    ) && !checker->program->native_text) {
                     checker->program->native_text = linux_text_replacement(function) != NULL;
                 }
                 expression->shape = function_shape(function, expression->line, expression->column);

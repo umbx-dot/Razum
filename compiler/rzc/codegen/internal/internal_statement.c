@@ -160,6 +160,27 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return internal_riscv64_asm(program, statement->asm_text, program->function->source_path, statement->line);
             }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu) && statement->asm_text != NULL) {
+                const char *text = statement->asm_text;
+                while (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n') {
+                    text++;
+                }
+                if (text[0] == 'u' && text[1] == 'd' && text[2] == '2') {
+                    text += 3;
+                    while (*text == ' ' || *text == '\t' || *text == '\r' || *text == '\n') {
+                        text++;
+                    }
+                    if (*text == '\0') {
+                        if (!program->bounds_fault_label) {
+                            program->bounds_fault_label = internal_label(program);
+                        }
+                        internal_instruction(program, ENCODER_JUMP, program->bounds_fault_label, 0);
+                        return INTERNAL_RETURNS;
+                    }
+                }
+            }
+#endif
             return INTERNAL_UNSUPPORTED;
 #endif
         case STATEMENT_BREAK:

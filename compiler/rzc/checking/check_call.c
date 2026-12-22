@@ -236,8 +236,11 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     call->call.target = function;
     call->shape = function->return_shape;
-    if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64) &&
-        !checker->program->native_text) {
+    if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+         || linux32_cpu(checker->program->cpu)
+#endif
+        ) && !checker->program->native_text) {
         checker->program->native_text = linux_text_replacement(function) != NULL && strcmp(function->name, "length") != 0;
     }
     if (function->is_library && function->return_type == TYPE_VOID && function->parameters.count == 1) {

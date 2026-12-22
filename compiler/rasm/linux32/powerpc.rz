@@ -73,7 +73,8 @@ int ppc32_branch(byte image[], int at, int target, bool link, int condition) {
         if (delta < -33554432 || delta > 33554428) { return -1; }
         word = 0x48000000 | ((uint)delta & 0x03fffffc) | (uint)link;
     } else {
-        if (delta < -32768 || delta > 32764) { return -1; }
+        int far = target - at - 4;
+        if (far < -33554432 || far > 33554428) { return -1; }
         switch (condition) {
             case 4: word = 0x41820000; break;
             case 5: word = 0x40820000; break;
@@ -83,7 +84,9 @@ int ppc32_branch(byte image[], int at, int target, bool link, int condition) {
             case 7, 15: word = 0x41810000; break;
             default: return -1;
         }
-        word |= (uint)delta & 65535;
+        encoder_write_ordered(image, at, (word ^ 0x01000000) | 8, 4, true);
+        at += 4;
+        word = 0x48000000 | ((uint)far & 0x03fffffc);
     }
     encoder_write_ordered(image, at, word, 4, true);
     return at + 4;

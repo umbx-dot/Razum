@@ -7,8 +7,8 @@ int linux32_write_literal(byte image[], int at, Elf32Abi abi, uint address, uint
     return linux32_syscall(image, at, abi, Linux32Call.WRITE);
 }
 
-int linux32_write_stdout(byte image[], int at, Elf32Abi abi) {
-    if (at < 0 || at > image.length - 48) { return -1; }
+int linux32_io_fd(byte image[], int at, Elf32Abi abi, uint fd, Linux32Call call) {
+    if (at < 0 || at > image.length - 64) { return -1; }
     bool big = elf32_big_endian(abi);
     switch (abi) {
         case Elf32Abi.I386:
@@ -50,6 +50,7 @@ int linux32_write_stdout(byte image[], int at, Elf32Abi abi) {
             break;
         default: return -1;
     }
-    at = linux32_load(image, at, abi, linux32_register(abi, 1), 1);
-    return linux32_syscall(image, at, abi, Linux32Call.WRITE);
+    at = linux32_load(image, at, abi, linux32_register(abi, 1), fd);
+    at = linux32_syscall(image, at, abi, call);
+    return call == Linux32Call.READ ? linux32_syscall_result(image, at, abi) : at;
 }

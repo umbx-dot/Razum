@@ -92,6 +92,9 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             return true;
         }
         case EXPRESSION_CALL:
+            if (value->call.map_keys != NULL) {
+                return internal_linux32_map(program, value);
+            }
             return internal_linux32_call(program, value);
         case EXPRESSION_NAME: {
             const Symbol *symbol = value->name.symbol;

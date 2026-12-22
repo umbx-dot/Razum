@@ -65,3 +65,29 @@ int linux32_syscall(byte code[], int at, Elf32Abi abi, Linux32Call call) {
     at = linux32_load(code, at, abi, linux32_register(abi, 0), number);
     return linux32_trap(code, at, abi, call);
 }
+
+int linux32_syscall_result(byte code[], int at, Elf32Abi abi) {
+    if (at < 0) { return -1; }
+    bool big = elf32_big_endian(abi);
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        if (at > code.length - 12) { return -1; }
+        encoder_write_ordered(code, at, 0x10e00002, 4, big);
+        encoder_write_ordered(code, at + 4, 0, 4, big);
+        encoder_write_ordered(code, at + 8, 0x00021023, 4, big);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.POWERPC) {
+        if (at > code.length - 8) { return -1; }
+        encoder_write_ordered(code, at, 0x40830008, 4, true);
+        encoder_write_ordered(code, at + 4, 0x7c6300d0, 4, true);
+        return at + 8;
+    }
+    if (abi == Elf32Abi.SPARC) {
+        if (at > code.length - 12) { return -1; }
+        encoder_write_ordered(code, at, 0x1a800003, 4, true);
+        encoder_write_ordered(code, at + 4, 0x01000000, 4, true);
+        encoder_write_ordered(code, at + 8, 0x90200008, 4, true);
+        return at + 12;
+    }
+    return at;
+}

@@ -149,6 +149,7 @@ typedef struct {
     int divide_fault_label;
     int bounds_fault_label;
 #ifdef RAZUM_LINUX32_ENCODER
+    bool linux32_entry_sp;
     int linux32_temporary;
     int linux32_udiv_label;
     int linux32_sdiv_label;
@@ -270,6 +271,8 @@ bool internal_linux32_float_call1(InternalProgram *program, const char *name, bo
 bool internal_linux32_float_apply(InternalProgram *program, Operator op, ValueType result_type);
 bool internal_linux32_float_compare(InternalProgram *program, const Expression *value, int label);
 bool internal_linux32_math_unary(InternalProgram *program, const InternalFunction *entry);
+bool internal_linux32_map(InternalProgram *program, const Expression *call);
+bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunction *entry);
 #endif
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);

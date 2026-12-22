@@ -18,14 +18,16 @@ const Program *load_linux_runtime(const Program *program) {
     static const char text[] = "import text.internal.arm64\n";
     static const char sync[] = "import stdio.internal.arm64_sync\n";
     static const char softfloat[] = "import math.internal.softfloat\n";
-    char source[sizeof stdio + sizeof text + sizeof sync + sizeof softfloat] = "";
+    static const char linux32[] = "import stdio.internal.linux32\n";
+    char source[sizeof stdio + sizeof text + sizeof sync + sizeof softfloat + sizeof linux32] = "";
     if (is_linux32) {
         strcat(source, softfloat);
+        strcat(source, linux32);
     }
     if (program->native_stdio || program->native_text) {
         strcat(source, stdio);
     }
-    if (!is_linux32 && program->native_text) {
+    if (program->native_text) {
         strcat(source, text);
     }
     if (!is_linux32 && program->arm64_sync_output) {

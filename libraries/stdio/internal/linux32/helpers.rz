@@ -1,0 +1,44 @@
+int linux32_text_find_byte(borrow char[] text, char needle) {
+    for (int i = 0; i < text.length; i++) {
+        if (text[i] == needle) {
+            return i
+        }
+    }
+    return -1
+}
+
+long linux32_http_find(char *data, long length, char wanted) {
+    for (long i = 0; i < length; i++) {
+        if (data[i] == wanted) {
+            return i
+        }
+    }
+    return -1
+}
+
+void linux32_copy_bytes(char *target, char *source, long count) {
+    if (count <= 0 || target == source) {
+        return
+    }
+    if ((ulong)target > (ulong)source && (ulong)target < (ulong)source + (ulong)count) {
+        for (long i = count - 1; i >= 0; i--) {
+            target[i] = source[i]
+        }
+        return
+    }
+    for (long i = 0; i < count; i++) {
+        target[i] = source[i]
+    }
+}
+
+int linux32_json_ascii_end(string source, int size, int position) {
+    int at = position
+    while (at < size) {
+        byte ch = (byte)source[at]
+        if (ch < 32 || ch >= 128 || ch == 34 || ch == 92) {
+            return at
+        }
+        at++
+    }
+    return at
+}

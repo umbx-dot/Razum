@@ -93,7 +93,16 @@ bool internal_linux32_print(InternalProgram *program, const Function *target, co
     }
     if (strcmp(name, "formatted_text.rz") == 0 && !newline) {
         if (value->kind != EXPRESSION_STRING) {
-            return false;
+            const Function *writer = program->runtime_libraries == NULL ? NULL :
+                                     find_function(program->runtime_libraries, "arm64_write_formatted_text");
+            if (writer == NULL || program->spills >= 32 || !internal_linux32_value(program, value, TYPE_STRING)) {
+                return false;
+            }
+            internal_linux32_save(program, false);
+            internal_call(program, internal_function_label(program, writer));
+            program->spills--;
+            internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+            return true;
         }
         size_t start = program->data.length;
         for (size_t index = 0; index < value->string.length; index++) {

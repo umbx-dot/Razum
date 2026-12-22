@@ -64,7 +64,10 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
         } else if (op == EncoderOperation.SYSCALL) {
             if (first == (int)Linux32Call.WRITE) {
                 if (at > limit - 48) { return -1; }
-                at = linux32_write_stdout(image, at, abi);
+                at = linux32_io_fd(image, at, abi, item.extra == 1 ? (uint)2 : (uint)1, Linux32Call.WRITE);
+            } else if (first == (int)Linux32Call.READ) {
+                if (at > limit - 64) { return -1; }
+                at = linux32_io_fd(image, at, abi, 0, Linux32Call.READ);
             } else if (first == (int)Linux32Call.MAP || first == (int)Linux32Call.UNMAP) {
                 if (at > limit - 80) { return -1; }
                 at = linux32_mapping(image, at, abi, first == (int)Linux32Call.MAP);

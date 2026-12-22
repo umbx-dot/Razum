@@ -1,0 +1,49 @@
+int linux32_stdin_byte() {
+    return -2
+}
+
+bool linux32_read_input(char line[]) {
+    if (line.length == 0) {
+        return false
+    }
+    int used = 0
+    while (true) {
+        int next = linux32_stdin_byte()
+        if (next < 0) {
+            break
+        }
+        if (next == 10) {
+            line[used] = (char)0
+            return true
+        }
+        if (next != 13 && used < line.length - 1) {
+            line[used] = (char)next
+            used++
+        }
+    }
+    line[used] = (char)0
+    return used != 0
+}
+
+long linux32_read_long() {
+    char line[256]
+    linux32_read_input(line)
+    int index = 0
+    while (line[index] == " " || line[index] == (char)9) {
+        index++
+    }
+    bool negative = line[index] == "-"
+    if (negative || line[index] == "+") {
+        index++
+    }
+    long value = 0
+    while (line[index] >= "0" && line[index] <= "9") {
+        value = value * 10 + (int)line[index] - 48
+        index++
+    }
+    return negative ? -value : value
+}
+
+int linux32_read_int() {
+    return (int)linux32_read_long()
+}
