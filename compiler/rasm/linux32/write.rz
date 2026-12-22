@@ -6,3 +6,50 @@ int linux32_write_literal(byte image[], int at, Elf32Abi abi, uint address, uint
     at = linux32_load(image, at, abi, linux32_register(abi, 3), length);
     return linux32_syscall(image, at, abi, Linux32Call.WRITE);
 }
+
+int linux32_write_stdout(byte image[], int at, Elf32Abi abi) {
+    if (at < 0 || at > image.length - 48) { return -1; }
+    bool big = elf32_big_endian(abi);
+    switch (abi) {
+        case Elf32Abi.I386:
+            encoder_write_le(image, at, 0xc189ca89, 4);
+            at += 4;
+            break;
+        case Elf32Abi.ARM_EABI:
+            encoder_write_le(image, at, 0xe1a02001, 4);
+            encoder_write_le(image, at + 4, 0xe1a01000, 4);
+            at += 8;
+            break;
+        case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
+            encoder_write_ordered(image, at, 0x00603021, 4, big);
+            encoder_write_ordered(image, at + 4, 0x00402821, 4, big);
+            at += 8;
+            break;
+        case Elf32Abi.POWERPC:
+            encoder_write_ordered(image, at, 0x7c852378, 4, true);
+            encoder_write_ordered(image, at + 4, 0x7c641b78, 4, true);
+            at += 8;
+            break;
+        case Elf32Abi.M68K:
+            encoder_write_ordered(image, at, 0x26012400, 4, true);
+            at += 4;
+            break;
+        case Elf32Abi.SH4:
+            encoder_write_le(image, at, 0x65036613, 4);
+            at += 4;
+            break;
+        case Elf32Abi.SPARC:
+            encoder_write_ordered(image, at, 0x94100009, 4, true);
+            encoder_write_ordered(image, at + 4, 0x92100008, 4, true);
+            at += 8;
+            break;
+        case Elf32Abi.ARC700:
+            encoder_write_le(image, at, 0x0040220a, 4);
+            encoder_write_le(image, at + 4, 0x0000210a, 4);
+            at += 8;
+            break;
+        default: return -1;
+    }
+    at = linux32_load(image, at, abi, linux32_register(abi, 1), 1);
+    return linux32_syscall(image, at, abi, Linux32Call.WRITE);
+}

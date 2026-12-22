@@ -20,6 +20,9 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
         return internal_linux32_expression(program, place->unary.operand);
     }
     if (place->kind == EXPRESSION_NAME) {
+        if (place->name.symbol->kind == SYMBOL_GLOBAL) {
+            return internal_linux32_global(program, place->name.symbol);
+        }
         int offset = internal_local(program, place->name.symbol);
         if (offset < 0) {
             return false;
@@ -34,6 +37,35 @@ bool internal_linux32_place(InternalProgram *program, const Expression *place) {
     }
     int width = internal_linux32_width(place->type);
     const Expression *base = place->index.base;
+    if (base->type == TYPE_STRING) {
+        if (!internal_linux32_expression(program, base)) {
+            return false;
+        }
+        internal_linux32_save(program, false);
+        if (!internal_linux32_expression(program, place->index.index)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
+        program->spills--;
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        return true;
+    }
+    if (base->kind == EXPRESSION_NAME && base->name.symbol->kind == SYMBOL_GLOBAL && base->shape->count > 0) {
+        if (!internal_linux32_expression(program, place->index.index)) {
+            return false;
+        }
+        if (!index_range_covers(program->index_range, place)) {
+            internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)base->shape->count);
+            internal_linux32_bounds(program, ENCODER_BELOW_EQUAL);
+        }
+        scale_index(program, width);
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+        if (!internal_linux32_global(program, base->name.symbol)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        return true;
+    }
     if (base->kind == EXPRESSION_NAME && !base->name.symbol->is_reference && base->shape->count > 0) {
         int offset = internal_local(program, base->name.symbol);
         if (offset < 0 || !internal_linux32_expression(program, place->index.index)) {

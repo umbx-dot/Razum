@@ -30,6 +30,14 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
         }
     }
     switch (value->kind) {
+        case EXPRESSION_STRING: {
+            int offset = internal_string_data(program, value->string.bytes, value->string.length);
+            if (offset < 0) {
+                return false;
+            }
+            internal_instruction(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, (uint32_t)offset);
+            return true;
+        }
         case EXPRESSION_NEW:
             return internal_linux32_allocate(program, value, false);
         case EXPRESSION_ADDRESS:
@@ -61,6 +69,15 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             return internal_linux32_call(program, value);
         case EXPRESSION_NAME: {
             const Symbol *symbol = value->name.symbol;
+            if (symbol->kind == SYMBOL_GLOBAL) {
+                int width = internal_linux32_width(symbol->type);
+                int sign = is_integer(symbol->type) && type_info(symbol->type)->is_signed ? 1 : 0;
+                if (width <= 0 || !internal_linux32_global(program, symbol)) {
+                    return false;
+                }
+                internal_instruction(program, ENCODER_LINUX_LOAD, sign, (uint32_t)width);
+                return true;
+            }
             int offset = internal_local(program, symbol);
             if (offset < 0) {
                 return false;

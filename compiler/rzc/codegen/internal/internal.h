@@ -150,6 +150,7 @@ typedef struct {
 #ifdef RAZUM_LINUX32_ENCODER
     int linux32_udiv_label;
     int linux32_sdiv_label;
+    int linux32_strlen_label;
 #endif
     int allocate_array_label;
     int release_array_label;
@@ -208,6 +209,9 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
 bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
 bool internal_linux32_arithmetic(InternalProgram *program, Operator op, ValueType type);
 void internal_linux32_divmod(InternalProgram *program);
+bool internal_linux32_global(InternalProgram *program, const Symbol *symbol);
+bool internal_linux32_print(InternalProgram *program, const Function *target, const Expression *value);
+void internal_linux32_io(InternalProgram *program);
 bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_linux32_array(InternalProgram *program, const Expression *value);
 void internal_linux32_save(InternalProgram *program, bool pair);

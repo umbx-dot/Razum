@@ -41,7 +41,8 @@ bool internal_branch_false(InternalProgram *program, const Expression *value, in
             internal_instruction(program, ENCODER_LABEL, ok, 0);
             return true;
         }
-        if (value->kind == EXPRESSION_BINARY && internal_linux32_scalar(value->binary.operation)) {
+        if (value->kind == EXPRESSION_BINARY && value->binary.operation != TYPE_STRING &&
+            internal_linux32_scalar(value->binary.operation)) {
             int condition = internal_condition(value->binary.operator);
             if (condition >= 0) {
                 ValueType type = value->binary.operation;

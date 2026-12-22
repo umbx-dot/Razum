@@ -4,7 +4,8 @@
 #include "codegen/codegen.h"
 
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op) {
-    if (access->kind == EXPRESSION_DEREF || access->index.base->kind != EXPRESSION_NAME ||
+    if (access->kind == EXPRESSION_DEREF || access->index.base->type == TYPE_STRING ||
+        access->index.base->kind != EXPRESSION_NAME || access->index.base->name.symbol->kind == SYMBOL_GLOBAL ||
         access->index.base->name.symbol->is_reference || internal_linux32_width(access->type) != 4) {
         return internal_linux32_indirect(program, access, value, op);
     }

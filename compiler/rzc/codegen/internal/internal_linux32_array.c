@@ -31,6 +31,13 @@ bool internal_linux32_array(InternalProgram *program, const Expression *value) {
         return false;
     }
     const Symbol *symbol = value->name.symbol;
+    if (symbol->kind == SYMBOL_GLOBAL) {
+        if (value->shape->count < 0 || !internal_linux32_global(program, symbol)) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, (uint32_t)value->shape->count);
+        return true;
+    }
     int offset = internal_local(program, symbol);
     if (offset < 0) {
         return false;

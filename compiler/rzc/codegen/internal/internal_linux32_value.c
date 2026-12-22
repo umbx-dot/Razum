@@ -9,7 +9,7 @@ void internal_linux32_narrow(InternalProgram *program, ValueType type) {
 }
 
 bool internal_linux32_value(InternalProgram *program, const Expression *value, ValueType type) {
-    if (type == TYPE_POINTER && value->type == TYPE_ARRAY) {
+    if ((type == TYPE_POINTER || type == TYPE_STRING) && value->type == TYPE_ARRAY) {
         return internal_linux32_array(program, value);
     }
     if (!internal_linux32_scalar(type)) {
