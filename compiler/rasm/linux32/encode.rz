@@ -8,6 +8,7 @@ import linux32.index;
 import linux32.mapping;
 import linux32.memory;
 import linux32.narrow;
+import linux32.binary;
 
 export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[], int target) {
     Elf32Abi abi = (Elf32Abi)target;
@@ -46,6 +47,8 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
             at = linux32_memory(image, at, abi, op, first, item.second);
         } else if (op == EncoderOperation.LINUX_NARROW) {
             at = linux32_narrow(image, at, abi, first, item.second);
+        } else if (op == EncoderOperation.LINUX_BINARY) {
+            at = linux32_binary(image, at, abi, first);
         } else if (op == EncoderOperation.SYSCALL) {
             if (at > limit - 80 || (first != (int)Linux32Call.MAP && first != (int)Linux32Call.UNMAP)) { return -1; }
             at = linux32_mapping(image, at, abi, first == (int)Linux32Call.MAP);

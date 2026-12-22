@@ -101,6 +101,16 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
             if (value->unary.operator == OP_NOT) {
                 return linux32_boolean(program, value);
             }
+            if (value->unary.operator == OP_BIT_NOT) {
+                if (!is_integer(value->type) || type_info(value->type)->size > 4 ||
+                    !internal_linux32_value(program, value->unary.operand, value->type)) {
+                    return false;
+                }
+                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_MAX);
+                internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+                internal_linux32_narrow(program, value->type);
+                return true;
+            }
             if (value->unary.operator != OP_NEGATE || !is_integer(value->type) || type_info(value->type)->size > 4 ||
                 !internal_linux32_value(program, value->unary.operand, value->type)) {
                 return false;
@@ -118,7 +128,8 @@ bool internal_linux32_expression(InternalProgram *program, const Expression *val
                 return linux32_boolean(program, value);
             }
             ValueType type = value->binary.operation;
-            if (!is_integer(type) || type_info(type)->size > 4 ||
+            bool bool_bit = type == TYPE_BOOL && (op == OP_BIT_AND || op == OP_BIT_OR || op == OP_BIT_XOR);
+            if ((!bool_bit && (!is_integer(type) || type_info(type)->size > 4)) ||
                 !internal_pair(program, value->binary.left, value->binary.right, type) ||
                 !internal_arithmetic(program, op, type)) {
                 return false;

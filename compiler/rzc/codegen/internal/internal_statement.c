@@ -134,6 +134,11 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
                 return internal_finish_statement(program, statement, internal_riscv64_switch(program, statement));
             }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu)) {
+                return internal_finish_statement(program, statement, internal_linux32_switch(program, statement));
+            }
+#endif
             return INTERNAL_UNSUPPORTED;
 #if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
         case STATEMENT_ASM:

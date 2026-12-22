@@ -48,5 +48,6 @@ void internal_linux32_runtime(InternalProgram *program) {
         internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 101);
         internal_instruction(program, ENCODER_LINUX_EXIT, 0, 0);
     }
+    internal_linux32_divmod(program);
 }
 #endif

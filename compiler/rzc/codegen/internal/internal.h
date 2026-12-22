@@ -34,7 +34,8 @@ typedef enum {
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
     ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE,
     ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH, ENCODER_LINUX_WRITE_LITERAL,
-    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE, ENCODER_LINUX_NARROW
+    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE, ENCODER_LINUX_NARROW,
+    ENCODER_LINUX_BINARY
 } EncoderOperation;
 
 enum {
@@ -95,6 +96,10 @@ typedef enum {
     RISCV64_FP_SQRT, RISCV64_FP_TO_FLOOR, RISCV64_FP_TO_CEIL, RISCV64_FP_COPY_SIGN
 } Riscv64FloatOp;
 
+typedef enum {
+    LINUX32_AND, LINUX32_OR, LINUX32_XOR, LINUX32_SHL, LINUX32_SHR, LINUX32_SAR
+} Linux32Binary;
+
 typedef struct {
     const Function *function;
     int label;
@@ -142,6 +147,10 @@ typedef struct {
     int riscv64_text_length_label;
     int divide_fault_label;
     int bounds_fault_label;
+#ifdef RAZUM_LINUX32_ENCODER
+    int linux32_udiv_label;
+    int linux32_sdiv_label;
+#endif
     int allocate_array_label;
     int release_array_label;
     int find_byte_label;
@@ -197,6 +206,8 @@ void internal_linux32_narrow(InternalProgram *program, ValueType type);
 bool internal_linux32_value(InternalProgram *program, const Expression *value, ValueType type);
 bool internal_linux32_expression(InternalProgram *program, const Expression *value);
 bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
+bool internal_linux32_arithmetic(InternalProgram *program, Operator op, ValueType type);
+void internal_linux32_divmod(InternalProgram *program);
 bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
 bool internal_linux32_array(InternalProgram *program, const Expression *value);
 void internal_linux32_save(InternalProgram *program, bool pair);
@@ -361,6 +372,9 @@ InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_riscv64_switch(InternalProgram *program, const Statement *statement);
+#ifdef RAZUM_LINUX32_ENCODER
+InternalFlow internal_linux32_switch(InternalProgram *program, const Statement *statement);
+#endif
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 InternalFlow internal_riscv64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
