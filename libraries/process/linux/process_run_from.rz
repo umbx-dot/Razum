@@ -11,9 +11,9 @@ bool process_run_from(ProcessResult result, string command, string input, string
     if (result.output == null) {
         return false;
     }
-    long ignore[4];
-    ignore[0] = SIG_IGN;
-    system_call(SYS_RT_SIGACTION, SIGPIPE, (long)&ignore[0], 0, 8);
+    char *ignore[4];
+    ignore[0] = (char *)SIG_IGN;
+    system_call(SYS_RT_SIGACTION, SIGPIPE, (long)&ignore[0], 0, LINUX_SIGSET_SIZE);
     int output_pipe[2];
     int input_pipe[2];
     if (system_call(SYS_PIPE2, (long)&output_pipe[0], O_CLOEXEC, 0, 0) != 0) {
@@ -48,7 +48,7 @@ bool process_run_from(ProcessResult result, string command, string input, string
         system_call(SYS_CLOSE, (long)input_pipe[1], 0, 0, 0);
         system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
         if (child > 0) {
-            long ended[1];
+            int ended[1];
             system_call(SYS_WAIT4, child, (long)&ended[0], 0, 0);
         }
         return false;
@@ -67,7 +67,7 @@ bool process_run_from(ProcessResult result, string command, string input, string
         sent += wrote;
     }
     system_call(SYS_CLOSE, (long)input_pipe[1], 0, 0, 0);
-    long status[1];
+    int status[1];
     status[0] = 0;
     bool reading = true;
     bool reaped = false;
@@ -85,10 +85,17 @@ bool process_run_from(ProcessResult result, string command, string input, string
             result.timed_out = true;
             break;
         } else if (!reading) {
-            long pause[2];
-            pause[0] = 0;
-            pause[1] = 5000000;
-            system_call(SYS_NANOSLEEP, (long)&pause[0], 0, 0, 0);
+            if (LINUX_32BIT) {
+                int pause32[2];
+                pause32[0] = 0;
+                pause32[1] = 5000000;
+                system_call(SYS_NANOSLEEP, (long)&pause32[0], 0, 0, 0);
+            } else {
+                long pause[2];
+                pause[0] = 0;
+                pause[1] = 5000000;
+                system_call(SYS_NANOSLEEP, (long)&pause[0], 0, 0, 0);
+            }
         }
     }
     if (!reaped) {
@@ -101,7 +108,7 @@ bool process_run_from(ProcessResult result, string command, string input, string
         process_collect(result, output_pipe[0], limits.max_output, 0);
     }
     system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
-    long code = status[0] & 65535;
+    long code = (long)status[0] & 65535;
     result.exit_code = (code & 127) == 0 ? (int)((code >> 8) & 255) : 128 + (int)(code & 127);
     if (!reaped) {
         result.exit_code = 1;

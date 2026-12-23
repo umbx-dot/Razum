@@ -11,18 +11,34 @@ void process_child(string command, string directory, ProcessLimits limits, int i
         error = (int)system_call(SYS_CHDIR, (long)directory, 0, 0, 0);
     }
     long limit[2];
+    uint limit32[2];
     if (error == 0 && limits.max_memory > 0) {
-        limit[0] = limits.max_memory;
-        limit[1] = limits.max_memory;
-        system_call(SYS_SETRLIMIT, RLIMIT_AS, (long)&limit[0], 0, 0);
+        if (LINUX_32BIT) {
+            uint capped = limits.max_memory > 2147483647 ? (uint)2147483647 : (uint)limits.max_memory;
+            limit32[0] = capped;
+            limit32[1] = capped;
+            system_call(SYS_SETRLIMIT, RLIMIT_AS, (long)&limit32[0], 0, 0);
+        } else {
+            limit[0] = limits.max_memory;
+            limit[1] = limits.max_memory;
+            system_call(SYS_SETRLIMIT, RLIMIT_AS, (long)&limit[0], 0, 0);
+        }
     }
     if (error == 0 && limits.max_processes > 0 && tasks >= 0) {
-        limit[0] = tasks + limits.max_processes;
-        limit[1] = tasks + limits.max_processes;
-        system_call(SYS_SETRLIMIT, RLIMIT_NPROC, (long)&limit[0], 0, 0);
+        long target = tasks + limits.max_processes;
+        if (LINUX_32BIT) {
+            uint capped = target > 2147483647 ? (uint)2147483647 : (uint)target;
+            limit32[0] = capped;
+            limit32[1] = capped;
+            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, (long)&limit32[0], 0, 0);
+        } else {
+            limit[0] = target;
+            limit[1] = target;
+            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, (long)&limit[0], 0, 0);
+        }
     }
     char storage[8192];
-    long arguments[256];
+    char *arguments[256];
     if (error == 0 && process_arguments(command, storage, arguments) == 0) {
         error = -2;
     }
@@ -31,7 +47,7 @@ void process_child(string command, string directory, ProcessLimits limits, int i
         if (executable_fd >= 0) {
             error = (int)system_call6(SYS_EXECVEAT, executable_fd, (long)"", (long)&arguments[0], process_environment(), AT_EMPTY_PATH, 0);
         } else if (find_char(program, "/") >= 0) {
-            error = (int)system_call(SYS_EXECVE, arguments[0], (long)&arguments[0], process_environment(), 0);
+            error = (int)system_call(SYS_EXECVE, (long)arguments[0], (long)&arguments[0], process_environment(), 0);
         } else {
             char search[4096];
             if (environment_value("PATH", search) < 0) {

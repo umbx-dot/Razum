@@ -2,9 +2,8 @@ import linux;
 
 int process_collect(ProcessResult result, int pipe, long limit, long wait) {
     while (true) {
-        long entry[1];
-        entry[0] = (long)pipe | (POLLIN << 32);
-        if (linux_poll((long)&entry[0], 1, wait) <= 0) {
+        LinuxPollDescriptor entry = {pipe, (short)POLLIN, 0};
+        if (linux_poll((long)&entry, 1, wait) <= 0) {
             return 0;
         }
         long room = limit - result.output_length;

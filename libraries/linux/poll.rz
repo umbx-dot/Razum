@@ -3,6 +3,12 @@ import clock_stamp
 import system_call
 import system_call6
 
+struct LinuxPollDescriptor {
+    int descriptor;
+    short events;
+    short returned;
+}
+
 long linux_poll(long descriptors, long count, long milliseconds) {
     if (SYS_POLL >= 0) {
         return system_call(SYS_POLL, descriptors, count, milliseconds, 0)
