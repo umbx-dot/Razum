@@ -62,9 +62,9 @@ int mips32_instruction(byte image[], int at, EncoderInstruction instruction, boo
 }
 
 int mips32_branch(byte image[], int at, bool big, int target, bool link, int condition) {
+    uint address = 0x400000 + (uint)target;
     uint word = 0;
     if (condition < 0) {
-        uint address = 0x400000 + (uint)target;
         if ((address >> 28) != ((0x400004 + (uint)at) >> 28)) { return -1; }
         word = (uint)(link ? 0x0c000000 : 0x08000000) | ((address >> 2) & 0x03ffffff);
     } else {
@@ -82,9 +82,11 @@ int mips32_branch(byte image[], int at, bool big, int target, bool link, int con
         } else {
             return -1;
         }
-        int delta = target - at - 4;
-        if (delta < -131072 || delta > 131068) { return -1; }
-        word |= ((uint)delta >> 2) & 65535;
+        if ((address >> 28) != ((0x40000c + (uint)at) >> 28)) { return -1; }
+        encoder_write_ordered(image, at, (word ^ 0x04000000) | 3, 4, big);
+        encoder_write_ordered(image, at + 4, 0, 4, big);
+        at += 8;
+        word = 0x08000000 | ((address >> 2) & 0x03ffffff);
     }
     encoder_write_ordered(image, at, word, 4, big);
     encoder_write_ordered(image, at + 4, 0, 4, big);

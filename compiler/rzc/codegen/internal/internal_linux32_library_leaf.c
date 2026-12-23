@@ -48,12 +48,100 @@ static void emit_stdin_byte(InternalProgram *program, int label) {
     internal_instruction(program, ENCODER_RET, 0, 0);
 }
 
+static void emit_syscall_return(InternalProgram *program) {
+    int is_err = internal_label(program);
+    int done = internal_label(program);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_C(0xfffff001));
+    internal_instruction_extra(program, ENCODER_CMP_REG32, ENCODER_RCX, ENCODER_RAX, 1);
+    internal_instruction(program, ENCODER_JUMP_IF, is_err, ENCODER_BELOW_EQUAL);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+    internal_instruction(program, ENCODER_JUMP, done, 0);
+    internal_instruction(program, ENCODER_LABEL, is_err, 0);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_MAX);
+    internal_instruction(program, ENCODER_LABEL, done, 0);
+    internal_instruction(program, ENCODER_POP, ENCODER_LINK_REGISTER, 0);
+    internal_instruction(program, ENCODER_RET, 0, 0);
+}
+
+static void emit_linux32_syscall(InternalProgram *program, int label, int count) {
+    int saved = internal_linux32_call_saved(program->cpu);
+    int lo = internal_linux32_lo(program->cpu);
+    internal_instruction(program, ENCODER_LABEL, label, 0);
+    internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
+    internal_instruction(program, ENCODER_SUB_RSP, 0, 32);
+    for (int index = 0; index < count; index++) {
+        int source = saved + 32 + 8 * (count - 1 - index) + lo;
+        internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)source);
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(index * 4));
+    }
+    if (count < 7) {
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+        for (int index = count; index < 7; index++) {
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(index * 4));
+        }
+    }
+    internal_instruction(program, ENCODER_SYSCALL, 0, 0);
+    program->extra_code_padding += 64;
+    internal_instruction(program, ENCODER_ADD_RSP, 0, 32);
+    emit_syscall_return(program);
+}
+
+static void emit_linux32_read_clock(InternalProgram *program, int label) {
+    int saved = internal_linux32_call_saved(program->cpu);
+    int lo = internal_linux32_lo(program->cpu);
+    bool mips = program->cpu == TARGET_CPU_MIPS || program->cpu == TARGET_CPU_MIPSEL;
+    uint32_t number = mips ? 4403U : 403U;
+    internal_instruction(program, ENCODER_LABEL, label, 0);
+    internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
+    internal_instruction(program, ENCODER_SUB_RSP, 0, 32);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, number);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)(saved + 32 + 8 + lo));
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 4);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, (uint32_t)(saved + 32));
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 8);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    for (int index = 3; index < 7; index++) {
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, (uint32_t)(index * 4));
+    }
+    internal_instruction(program, ENCODER_SYSCALL, 0, 0);
+    program->extra_code_padding += 64;
+    internal_instruction(program, ENCODER_ADD_RSP, 0, 32);
+    emit_syscall_return(program);
+}
+
 bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunction *entry) {
     const Function *function = entry->function;
     if (!function->is_library) {
         return false;
     }
     const char *path = function->source_path;
+    if (strcmp(path, "<rzc>/libraries/linux/system_call.rz") == 0 ||
+        strcmp(path, "<rzc>/libraries/linux/system_call6.rz") == 0) {
+        emit_linux32_syscall(program, entry->label, function->parameters.count);
+        return true;
+    }
+    if (strcmp(path, "<rzc>/libraries/linux/read_clock.rz") == 0) {
+        emit_linux32_read_clock(program, entry->label);
+        return true;
+    }
+    if (strcmp(path, "<rzc>/libraries/linux/environment_entries.rz") == 0 && program->linux32_entry_sp) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
+        internal_instruction_extra(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, 0, 2U);
+        internal_instruction(program, ENCODER_LINUX_LOAD, 0, 4);
+        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_LINUX_LOAD, 0, 4);
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 8);
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        internal_instruction(program, ENCODER_POP, ENCODER_RCX, 0);
+        internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+        internal_instruction(program, ENCODER_POP, ENCODER_LINK_REGISTER, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
     if (strcmp(path, "<rzc>/libraries/stdio/input/linux/read_input_byte.rz") == 0 ||
         (strcmp(path, "<rzc>/libraries/stdio/internal/linux32/input.rz") == 0 &&
          strcmp(function->name, "linux32_stdin_byte") == 0)) {

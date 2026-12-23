@@ -23,7 +23,8 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
 #ifdef RAZUM_LINUX32_ENCODER
     if (linux32_cpu(cpu)) {
         lowered.arguments = main_function->parameters.count != 0;
-        lowered.linux32_entry_sp = lowered.arguments || find_function(program, "environment_value") != NULL;
+        lowered.linux32_entry_sp = lowered.arguments || find_function(program, "environment_value") != NULL ||
+                                   find_function(program, "environment_entries") != NULL;
         if (lowered.linux32_entry_sp) {
             lowered.arm64_zero_fill = 4;
         }

@@ -11,7 +11,8 @@ bool next_entry(Directory directory, char name[]) {
             directory.position = 0;
         }
         long at = directory.position;
-        long size = (long)directory.buffer[at + 16] | ((long)directory.buffer[at + 17] << 8);
+        long size = LINUX_BIG_ENDIAN ? (((long)directory.buffer[at + 16] << 8) | (long)directory.buffer[at + 17]) :
+                    ((long)directory.buffer[at + 16] | ((long)directory.buffer[at + 17] << 8));
         directory.entry = at;
         directory.position = at + size;
         long start = at + 19;

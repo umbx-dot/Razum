@@ -17,7 +17,8 @@ long process_task_count() {
         }
         long at = 0;
         while (at < got) {
-            long size = (long)buffer[at + 16] | ((long)buffer[at + 17] << 8);
+            long size = LINUX_BIG_ENDIAN ? (((long)buffer[at + 16] << 8) | (long)buffer[at + 17]) :
+                        ((long)buffer[at + 16] | ((long)buffer[at + 17] << 8));
             long name = at + 19;
             bool numeric = buffer[name] >= "0" && buffer[name] <= "9";
             if (numeric && system_call(SYS_NEWFSTATAT, proc, (long)&buffer[name], (long)&status, 0) == 0 &&

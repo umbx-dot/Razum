@@ -1,0 +1,17 @@
+struct LinuxFileStatus {
+    uint device
+    uint pad0_a
+    uint pad0_b
+    uint pad0_c
+    ulong inode
+    uint mode
+    uint links
+    uint user
+    uint group
+    uint special_device
+    uint pad1_a
+    uint pad1_b
+    uint pad1_c
+    long size
+    byte remainder[40]
+}

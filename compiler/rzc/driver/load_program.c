@@ -140,6 +140,85 @@ static bool is_shared_math_path(const char *path) {
            strstr(path, "libraries/math/") != NULL || strstr(path, "libraries\\math\\") != NULL;
 }
 
+static bool segment_is(const char *segment, size_t length, const char *name) {
+    return strlen(name) == length && memcmp(segment, name, length) == 0;
+}
+
+static int fits_linux32_folder(const char *name, size_t length, TargetCPU cpu) {
+    (void)cpu;
+    if (segment_is(name, length, "i386")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_I386;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "arm32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_ARM32;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mips32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_MIPSEL;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mips")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPS;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mipsel")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPSEL;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "ppc32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_POWERPC;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "m68k")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_M68K;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "sh4")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_SH4;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "sparc32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_SPARC;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "arc700")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_ARC700;
+#else
+        return 0;
+#endif
+    }
+    return -1;
+}
+
 static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
@@ -149,15 +228,21 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
                 return false;
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
-            TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
-            bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
-                               (cpu == TARGET_CPU_RISCV64
-#ifdef RAZUM_LINUX32_ENCODER
-                                || linux32_cpu(cpu)
-#endif
-                               );
-            if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
+            int linux32_match = fits_linux32_folder(segment + 7, length - 7, cpu);
+            if (linux32_match == 0) {
                 return false;
+            }
+            if (linux32_match < 0) {
+                TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
+                bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
+                                   (cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+                                    || linux32_cpu(cpu)
+#endif
+                                   );
+                if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
+                    return false;
+                }
             }
         }
         segment += length + (segment[length] != '\0');

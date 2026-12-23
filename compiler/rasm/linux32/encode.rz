@@ -9,6 +9,7 @@ import linux32.mapping;
 import linux32.memory;
 import linux32.narrow;
 import linux32.binary;
+import linux32.syscall6;
 
 export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
                               byte writable[], int zero_fill, ulong fixups[], int target) {
@@ -62,7 +63,10 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
         } else if (op == EncoderOperation.LINUX_BINARY) {
             at = linux32_binary(image, at, abi, first);
         } else if (op == EncoderOperation.SYSCALL) {
-            if (first == (int)Linux32Call.WRITE) {
+            if (first == 0) {
+                if (at > limit - 64) { return -1; }
+                at = linux32_syscall6(image, at, abi);
+            } else if (first == (int)Linux32Call.WRITE) {
                 if (at > limit - 48) { return -1; }
                 at = linux32_io_fd(image, at, abi, item.extra == 1 ? (uint)2 : (uint)1, Linux32Call.WRITE);
             } else if (first == (int)Linux32Call.READ) {
