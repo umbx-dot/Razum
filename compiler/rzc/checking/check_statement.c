@@ -8,9 +8,32 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
+static void wrap_pending_statement(Statement *statement, const PointerList *pending) {
+    Statement *inner = new_statement(statement->kind, statement->line, statement->column);
+    *inner = *statement;
+    statement->kind = STATEMENT_BLOCK;
+    statement->block = (PointerList){0};
+    statement->is_unsafe = false;
+    for (int index = 0; index < pending->count; index++) {
+        arena_list_push(&statement->block, pending->items[index]);
+    }
+    arena_list_push(&statement->block, inner);
+}
+
 static void check_branch(Checker *checker, Statement *statement) {
     scopes_push(&checker->scopes);
-    check_statement(checker, statement);
+    if (statement->kind == STATEMENT_BLOCK) {
+        check_statement(checker, statement);
+    } else {
+        PointerList pending = {0};
+        PointerList *previous = checker->hoist_target;
+        checker->hoist_target = &pending;
+        check_statement(checker, statement);
+        checker->hoist_target = previous;
+        if (pending.count > 0) {
+            wrap_pending_statement(statement, &pending);
+        }
+    }
     scopes_pop(&checker->scopes);
 }
 
@@ -114,7 +137,8 @@ static ValueType check_target(Checker *checker, Expression *target) {
     if (target->kind == EXPRESSION_FIELD && target->field.is_length) {
         compile_error(target->line, target->column, "the length of an array is fixed and cannot be assigned");
     }
-    if (target->kind == EXPRESSION_INDEX && target->index.base->type == TYPE_STRING) {
+    if (target->kind == EXPRESSION_INDEX &&
+        (target->index.base->type == TYPE_STRING || owned_string(target->index.base->shape))) {
         compile_error(target->line, target->column, "the text of a string cannot be changed; copy it into a char array first");
     }
     return type;
@@ -219,6 +243,8 @@ static void check_return(Checker *checker, Statement *statement) {
 
 static void check_for(Checker *checker, Statement *statement) {
     scopes_push(&checker->scopes);
+    PointerList *previous = checker->hoist_target;
+    checker->hoist_target = NULL;
     if (statement->for_statement.initial != NULL) {
         check_statement(checker, statement->for_statement.initial);
     }
@@ -228,6 +254,7 @@ static void check_for(Checker *checker, Statement *statement) {
     if (statement->for_statement.step != NULL) {
         check_statement(checker, statement->for_statement.step);
     }
+    checker->hoist_target = previous;
     if (statement->for_statement.element_name != NULL) {
         statement->for_statement.initial->declaration.symbol->is_readonly = true;
     }
@@ -235,13 +262,47 @@ static void check_for(Checker *checker, Statement *statement) {
     scopes_pop(&checker->scopes);
 }
 
+void check_block_statements(Checker *checker, Statement *statement) {
+    PointerList *previous = checker->hoist_target;
+    PointerList rebuilt = {0};
+    bool changed = false;
+    for (int index = 0; index < statement->block.count; index++) {
+        Statement *child = LIST_AT(statement->block, Statement, index);
+        PointerList pending = {0};
+        checker->hoist_target = &pending;
+        check_statement_safely(checker, child);
+        checker->hoist_target = previous;
+        if (pending.count > 0) {
+            if (!changed) {
+                for (int copy = 0; copy < index; copy++) {
+                    arena_list_push(&rebuilt, statement->block.items[copy]);
+                }
+                changed = true;
+            }
+            if (child->kind == STATEMENT_DECLARATION) {
+                for (int item = 0; item < pending.count; item++) {
+                    arena_list_push(&rebuilt, pending.items[item]);
+                }
+                arena_list_push(&rebuilt, child);
+            } else {
+                wrap_pending_statement(child, &pending);
+                arena_list_push(&rebuilt, child);
+            }
+        } else if (changed) {
+            arena_list_push(&rebuilt, child);
+        }
+    }
+    if (changed) {
+        statement->block = rebuilt;
+    }
+    checker->hoist_target = previous;
+}
+
 void check_statement(Checker *checker, Statement *statement) {
     switch (statement->kind) {
         case STATEMENT_BLOCK:
             scopes_push(&checker->scopes);
-            for (int index = 0; index < statement->block.count; index++) {
-                check_statement_safely(checker, LIST_AT(statement->block, Statement, index));
-            }
+            check_block_statements(checker, statement);
             scopes_pop(&checker->scopes);
             break;
         case STATEMENT_DECLARATION:
@@ -260,14 +321,51 @@ void check_statement(Checker *checker, Statement *statement) {
                 check_branch(checker, statement->if_statement.else_branch);
             }
             break;
-        case STATEMENT_WHILE:
+        case STATEMENT_WHILE: {
+            PointerList pending = {0};
+            PointerList *previous = checker->hoist_target;
+            scopes_push(&checker->scopes);
+            checker->hoist_target = &pending;
             check_condition(checker, statement->while_statement.condition, "a condition");
-            check_loop_body(checker, statement->while_statement.body);
+            checker->hoist_target = previous;
+            if (pending.count > 0) {
+                Expression *negated = new_expression(EXPRESSION_UNARY, statement->line, statement->column);
+                negated->type = TYPE_BOOL;
+                negated->unary.operator = OP_NOT;
+                negated->unary.operand = statement->while_statement.condition;
+                Statement *exit_loop = new_statement(STATEMENT_BREAK, statement->line, statement->column);
+                Statement *guard = new_statement(STATEMENT_IF, statement->line, statement->column);
+                guard->if_statement.condition = negated;
+                guard->if_statement.then_branch = exit_loop;
+                Statement *body = new_statement(STATEMENT_BLOCK, statement->line, statement->column);
+                for (int item = 0; item < pending.count; item++) {
+                    arena_list_push(&body->block, pending.items[item]);
+                }
+                arena_list_push(&body->block, guard);
+                arena_list_push(&body->block, statement->while_statement.body);
+                Expression *always = new_expression(EXPRESSION_INT, statement->line, statement->column);
+                always->type = TYPE_BOOL;
+                always->int_literal.value = 1;
+                always->int_literal.literal_type = TYPE_BOOL;
+                statement->while_statement.condition = always;
+                statement->while_statement.body = body;
+                checker->loop_depth++;
+                check_branch(checker, LIST_AT(body->block, Statement, body->block.count - 1));
+                checker->loop_depth--;
+            } else {
+                check_loop_body(checker, statement->while_statement.body);
+            }
+            scopes_pop(&checker->scopes);
             break;
-        case STATEMENT_DO:
+        }
+        case STATEMENT_DO: {
             check_loop_body(checker, statement->while_statement.body);
+            PointerList *previous = checker->hoist_target;
+            checker->hoist_target = NULL;
             check_condition(checker, statement->while_statement.condition, "a condition");
+            checker->hoist_target = previous;
             break;
+        }
         case STATEMENT_SWITCH:
             check_switch(checker, statement);
             break;

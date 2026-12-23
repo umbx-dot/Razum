@@ -28,6 +28,13 @@ void owner_assignment(Ownership *check, OwnerState state, Statement *statement) 
     Expression *value = statement->assignment.value;
     PointerMode mode = pointer_mode(target->shape);
     if ((mode == POINTER_RAW && !owned_record(target->shape)) || target->kind != EXPRESSION_NAME) {
+        if (target->type == TYPE_STRING && owned_string(value->shape)) {
+            const OwnerLoan *base = check->loans;
+            owner_borrow(check, state, value, POINTER_SHARED, NULL);
+            check->loans = base;
+            owner_expression(check, state, target, true);
+            return;
+        }
         if (check->report && !check->unsafe_region && target->type == TYPE_STRING && value->type == TYPE_ARRAY) {
             compile_error(value->line, value->column, "converting an array to NUL-terminated text requires an unsafe block");
         }

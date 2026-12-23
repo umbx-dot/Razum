@@ -60,11 +60,20 @@ This prints `Tickets left: 12`. The words outside the braces appear as written.
 ## Read input
 
 ```c
-local name = input("Your name? ")
-print(f"Hello, {name}!")
+local greet(string name) {
+    print(f"Hello, {name}!")
+}
+
+local main() {
+    local name = input("Your name? ")
+    greet(name)
+    if name == "Ada" {
+        print("Welcome back!")
+    }
+}
 ```
 
-Type a name and press Enter. `input()` reads the whole line. Use `read_int()` to read a whole number.
+Type a name and press Enter. `input()` reads the whole line as an `owned string` that passes straight to `string` functions and compares with `==` and `!=`. Use `read_int("Age? ")` (or `read_int()`) to read a whole number.
 
 ## Make a decision
 

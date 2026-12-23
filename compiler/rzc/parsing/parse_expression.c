@@ -175,10 +175,11 @@ static Expression *parse_primary(TokenStream *stream) {
             expression->double_literal = token->double_value;
             break;
         case TOKEN_STRING:
+            stream_advance(stream);
             expression = new_expression(EXPRESSION_STRING, token->line, token->column);
             expression->string.bytes = token->string_value;
             expression->string.length = token->string_length;
-            break;
+            return parse_postfix(stream, expression);
         case TOKEN_FORMAT:
             stream_advance(stream);
             return parse_format(token);

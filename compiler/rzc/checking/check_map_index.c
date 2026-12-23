@@ -11,6 +11,7 @@ static void check_key(Checker *checker, Expression *key) {
         (type != TYPE_ARRAY || key->shape->element->kind != TYPE_CHAR)) {
         compile_error(key->line, key->column, "a map lookup needs a text key");
     }
+    hoist_owned_temporary(checker, key);
 }
 
 void check_map_index(Checker *checker, Expression *expression) {

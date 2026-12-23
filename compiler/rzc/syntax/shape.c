@@ -46,6 +46,10 @@ int shape_alignment(const Shape *shape) {
 #endif
 
 static void describe_into(const Shape *shape, char *text, size_t size) {
+    if (owned_string(shape)) {
+        snprintf(text, size, "owned string");
+        return;
+    }
     if (shape->map_keys != NULL) {
         char values[112];
         describe_into(shape->element, values, sizeof values);

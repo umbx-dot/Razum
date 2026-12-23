@@ -13,8 +13,11 @@ ValueType check_conditional(Checker *checker, Expression *expression) {
     check_condition(checker, expression->conditional.condition, "a ? : condition");
     Expression *when_true = expression->conditional.when_true;
     Expression *when_false = expression->conditional.when_false;
+    PointerList *previous = checker->hoist_target;
+    checker->hoist_target = NULL;
     check_expression(checker, when_true);
     check_expression(checker, when_false);
+    checker->hoist_target = previous;
     char_beside_integer(when_true, when_false);
     char_beside_integer(when_false, when_true);
     ValueType left = when_true->type;

@@ -29,6 +29,11 @@ static const char *describe_value(const Expression *value) {
 void check_store(Checker *checker, const Shape *target, Expression *value, const char *name) {
     check_expression(checker, value);
     store_text_as_char(target, value);
+    if (target->kind == TYPE_STRING && owned_string(value->shape)) {
+        hoist_owned_temporary(checker, value);
+    } else if (managed_array(target) && pointer_mode(target) == POINTER_SHARED) {
+        hoist_owned_temporary(checker, value);
+    }
     if (can_store_shape(target, value)) {
         if (target->kind == TYPE_POINTER && value->type == TYPE_ARRAY) {
             ReferencePlace place = reference_place(value);

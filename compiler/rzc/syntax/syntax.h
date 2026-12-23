@@ -102,12 +102,19 @@ struct Shape {
     int column;
 };
 
+enum { OWNED_STRING_COUNT = -2 };
+
 static inline PointerMode pointer_mode(const Shape *shape) {
     return shape != NULL ? shape->pointer_mode : POINTER_RAW;
 }
 
 static inline bool managed_array(const Shape *shape) {
     return shape != NULL && shape->kind == TYPE_ARRAY && shape->pointer_mode != POINTER_RAW;
+}
+
+static inline bool owned_string(const Shape *shape) {
+    return shape != NULL && shape->kind == TYPE_ARRAY && shape->pointer_mode == POINTER_OWNED &&
+           shape->count == OWNED_STRING_COUNT && shape->element != NULL && shape->element->kind == TYPE_CHAR;
 }
 
 typedef struct {
@@ -471,7 +478,9 @@ typedef struct {
 
 struct DeclarationNames;
 
-typedef struct {
+typedef struct Program Program;
+
+struct Program {
     PointerList imports;
     PointerList structs;
     PointerList enums;
@@ -480,6 +489,7 @@ typedef struct {
     PointerList functions;
     PointerList prototypes;
     const struct DeclarationNames *declaration_names;
+    Program *text_helpers;
     const char *main_path;
     bool is_window_program;
     bool signatures_ready;
@@ -490,7 +500,7 @@ typedef struct {
     bool native_text;
     Target target;
     TargetCPU cpu;
-} Program;
+};
 
 Expression *new_expression(ExpressionKind kind, int line, int column);
 const char *linux_text_replacement(const Function *function);

@@ -16,7 +16,10 @@ int parse_literal_node(Parser *parser, ParserToken *token) {
 
 int parse_primary_node(Parser *parser) {
     ParserToken *token = parse_peek(parser, 0)
-    if (token->kind == P_INT || token->kind == P_DOUBLE || token->kind == P_STRING || token->kind == P_CHAR) {
+    if (token->kind == P_STRING) {
+        return parse_postfix_node(parser, parse_literal_node(parser, token))
+    }
+    if (token->kind == P_INT || token->kind == P_DOUBLE || token->kind == P_CHAR) {
         return parse_literal_node(parser, token)
     }
     if (token->kind == P_FORMAT) {

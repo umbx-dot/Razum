@@ -94,6 +94,10 @@ static void declaration(Ownership *check, OwnerState state, Statement *statement
         if (check->report && !check->unsafe_region && shape->kind != TYPE_STRING && !owner_plain_shape(symbol->shape)) {
             compile_error(statement->line, statement->column, "declaring raw storage requires an unsafe block");
         }
+        if (symbol->type == TYPE_STRING && value != NULL && owned_string(value->shape)) {
+            owner_borrow(check, state, value, POINTER_SHARED, symbol);
+            return;
+        }
         if (check->report && !check->unsafe_region && symbol->type == TYPE_STRING &&
             value != NULL && value->type == TYPE_ARRAY) {
             compile_error(value->line, value->column, "converting an array to NUL-terminated text requires an unsafe block");

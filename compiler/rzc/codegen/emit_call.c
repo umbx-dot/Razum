@@ -72,6 +72,10 @@ static Operand scalar_operand(FunctionContext *context, Expression *argument, Va
     if (argument->kind == EXPRESSION_STRING) {
         return string_address(context, argument->string.bytes, argument->string.length);
     }
+    if (managed_array(argument->shape)) {
+        emit_array_value(context, argument);
+        return into_temp(context, "mov", "rax", temps);
+    }
     if (is_aggregate(argument->type)) {
         return address_operand(context, argument, temps);
     }

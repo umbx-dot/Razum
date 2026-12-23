@@ -162,6 +162,10 @@ void emit_place_load(FunctionContext *context, Expression *expression) {
 }
 
 void emit_int(FunctionContext *context, Expression *expression) {
+    if (managed_array(expression->shape)) {
+        emit_array_value(context, expression);
+        return;
+    }
     if (is_aggregate(expression->type)) {
         emit_address(context, expression);
         return;

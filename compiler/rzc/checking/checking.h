@@ -32,6 +32,8 @@ typedef struct {
     Scopes scopes;
     int loop_depth;
     int switch_depth;
+    PointerList *hoist_target;
+    int temp_counter;
 } Checker;
 
 void check_program(Program *program, bool requires_main);
@@ -53,6 +55,7 @@ void infer_function_result(Program *program, Function *function, int line, int c
 void infer_return_value(Checker *checker, Statement *statement);
 void check_reference_lifetimes(const Program *program);
 void check_statement(Checker *checker, Statement *statement);
+void check_block_statements(Checker *checker, Statement *statement);
 void lower_range(Checker *checker, Statement *statement);
 void lower_for_each(Checker *checker, Statement *statement);
 void infer_local_declaration(Checker *checker, Statement *statement);
@@ -71,6 +74,10 @@ ValueType check_any_expression(Checker *checker, Expression *expression);
 ValueType check_call(Checker *checker, Expression *call);
 ValueType check_slice(Checker *checker, Expression *call);
 ValueType check_shrink_array(Checker *checker, Expression *call);
+ValueType check_shrink_string(Checker *checker, Expression *call);
+Function *text_helper_function(Program *program, const char *name);
+bool hoist_owned_temporary(Checker *checker, Expression *value);
+ValueType lower_format_value(Checker *checker, Expression *expression);
 Function *find_function(const Program *program, const char *name);
 StructType *find_struct(const Program *program, const char *name);
 GlobalVariable *find_global(const Program *program, const char *name);

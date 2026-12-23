@@ -50,14 +50,11 @@ static void check_list(Checker *checker, Shape *shape, Expression *list, const c
 }
 
 void check_initial_value(Checker *checker, Shape *shape, Expression *initial, const char *name) {
-    if (initial->is_format) {
-        compile_error(initial->line, initial->column, "use formatted text directly in print or printf");
-    }
     if (initial->literal_keys != NULL && shape->map_keys == NULL) {
         compile_error(initial->line, initial->column, "declare a map with local or localconst");
     }
     if (!is_aggregate(shape->kind) || managed_array(shape)) {
-        if (initial->kind == EXPRESSION_LIST) {
+        if (initial->kind == EXPRESSION_LIST && !initial->is_format) {
             compile_error(initial->line, initial->column, "a { } list needs an array or struct, but '%s' is %s", name, type_with_article(shape->kind));
         }
         check_store(checker, shape, initial, name);

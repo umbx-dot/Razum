@@ -36,9 +36,11 @@ static void check_interface_shape(const Shape *shape, bool result) {
 static void check_managed_function(void *data) {
     Function *function = data;
     diagnostic_source_path = function->source_path;
-    Ownership check = {.function = function, .report = true};
+    Ownership check = {.function = function, .report = true, .unsafe_region = !function->checked_memory};
     record_last_loan_uses(function);
-    check_interface_shape(function->return_shape, true);
+    if (function->checked_memory || pointer_mode(function->return_shape) != POINTER_RAW) {
+        check_interface_shape(function->return_shape, true);
+    }
     for (int index = 0; index < function->declared.count; index++) {
         Symbol *symbol = LIST_AT(function->declared, Symbol, index);
         if (owns_storage(symbol->shape)) {
@@ -57,7 +59,7 @@ static void check_managed_function(void *data) {
                                function->parameters.count == 1 && parameter->type == TYPE_ARRAY &&
                                mode == POINTER_RAW && parameter->shape->count < 0 &&
                                parameter->shape->element->kind == TYPE_STRING;
-        if (!entry_arguments) {
+        if (!entry_arguments && (function->checked_memory || mode != POINTER_RAW)) {
             check_interface_shape(parameter->shape, false);
         }
         if (mode == POINTER_OWNED) {

@@ -93,14 +93,18 @@ Output is buffered in 64 KiB. It is sent when the buffer fills, when the program
 
 ### Input
 
-Use `local name = input("Name? ")` to read a line as text. Use `input()` if you want no prompt. Spaces and embedded bytes are preserved, and Razum grows and releases the storage automatically. The returned array’s `.length` excludes the line ending. An empty line or immediate end-of-input produces empty text.
+Use `local name = input("Name? ")` to read a line as an `owned string`. Use `input()` if you want no prompt. Spaces and embedded bytes are preserved, the result passes directly to any `string` or `borrow char[]` parameter, and Razum grows and releases the storage automatically. Its `.length` excludes the line ending. An empty line or immediate end-of-input produces empty text.
 
 ```c
 import stdio
 
+local greet(string name) {
+    print(f"Hello, {name}")
+}
+
 local main() {
     local name = input("Name? ")
-    print(f"Hello, {name}")
+    greet(name)
 }
 ```
 
@@ -109,8 +113,9 @@ local main() {
 | Function | Reads |
 |---|---|
 | `bool read_input(char line[])` | one line of text into `line` (cut to fit, without its line end); `false` at the end of input |
-| `int read_int()`, `long read_long()` | one line as an integer: leading spaces, an optional sign, digits; 0 if there is no number or input ended |
-| `double read_double()` | one line as a floating number (`1.5`, `-2e3`, `.5`); 0.0 likewise |
+| `int read_int()`, `int read_int(string prompt)` | one line as an `int` (with optional prompt): leading spaces, an optional sign, digits; 0 if there is no number or input ended |
+| `long read_long()`, `long read_long(string prompt)` | one line as a `long` (with optional prompt); 0 likewise |
+| `double read_double()`, `double read_double(string prompt)` | one line as a floating number (`1.5`, `-2e3`, `.5`, with optional prompt); 0.0 likewise |
 
 The numeric readers store up to 255 bytes from a line. `read_input` stores up to the array capacity minus one byte and writes a trailing NUL. Both discard the rest of a longer line. A zero-capacity buffer returns `false` without reading from the stream.
 

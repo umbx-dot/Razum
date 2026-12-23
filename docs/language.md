@@ -277,9 +277,9 @@ A named result keeps the input's storage borrowed while the result is in use. Yo
 
 ### Checked functions and unsafe blocks
 
-A function that uses managed values gets checked memory rules. Write `checked int compute(...)` to use these rules even in a function with only scalar arguments. Calls with unchecked interfaces, foreign or indirect calls, raw pointer operations, mutable globals and inline assembly require an `unsafe { ... }` block in checked functions.
+A function that uses managed values gets ownership, move, borrow, and automatic cleanup checks. Write `checked int compute(...)` or `checked;` at the start of a source file to also enforce explicit `unsafe { ... }` blocks around unchecked calls, foreign or indirect calls, raw pointer operations, mutable globals, unchecked string indexing, and inline assembly.
 
-Put `checked;` at the start of a source file to check all of its function definitions. Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
+Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
 
 ```c
 checked int interop_example() {
@@ -392,7 +392,7 @@ So `byte + byte` is `int`, `"a" + 1` is `int` (98), and `float * int` is `float`
 - `float` expressions are computed in double precision and rounded to `float` when stored, passed, returned or cast. This is like C on x86-64 with `FLT_EVAL_METHOD` 1.
 - Comparisons involving NaN are false, except `!=`, which is true.
 - Conditions (`if`, `while`, `for`, `&&`, `||`, `!`) take a `bool` or any integer; an integer is true when it is not 0. For a floating value, compare explicitly: `if (x != 0.0)`.
-- Strings support read-only byte indexing. Use the [text library](libraries.md#text) to join or compare strings.
+- Strings and checked text support read-only byte indexing, `.length`, and content comparison with `==` and `!=` (treating an unset `string` as empty). Use the [text library](libraries.md#text) for search, splitting, and case-insensitive comparison.
 
 ## Statements
 
@@ -477,7 +477,7 @@ for (;;) {
 ```
 
 
-To read every element of an array or checked slice, use a value loop. Use two names to include the zero-based index.
+To read every element of an array, checked slice, `string`, or `owned string`, use a value loop. Use two names to include the zero-based index.
 
 ```c
 int scores[] = {7, 9, 20}
@@ -605,7 +605,29 @@ print(copy);
 write_string("no newline");
 ```
 
-You can store strings in variables, pass them to and return them from functions, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it. The `text` library ([libraries.md](libraries.md#text)) has `length`, `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. To build new text, use a `char` array:
+You can store strings in variables, pass them to and return them from functions, compare them with `==` and `!=`, read their byte count with `s.length`, loop over their bytes with `for c in s`, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it.
+
+An `owned string` (returned by `input()` and formatted string values `f"..."`) holds heap-allocated, NUL-terminated text with an O(1) `.length` and bounds-checked indexing. It frees automatically when its scope ends, passes directly to any `string` or `borrow char[]` parameter without copying, and cannot escape its lifetime as a borrowed `string`. Unnamed `owned` temporaries passed to `string`, `borrow` parameters, `==`/`!=`, maps, or `print` are freed automatically after the statement or loop iteration finishes.
+
+```c
+import stdio
+
+local greet(string name) {
+    print(f"Hello, {name}!")
+}
+
+local main() {
+    local name = input("Name? ")
+    greet(name)
+    greet(input("Nickname? "))
+    if name == "Ada" {
+        local msg = f"{name} ({name.length} bytes)"
+        print(msg)
+    }
+}
+```
+
+The `text` library ([libraries.md](libraries.md#text)) adds `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. For fixed stack buffers, use a `char` array:
 
 ```c
 import text
@@ -620,16 +642,19 @@ print(line[0]);             // t
 
 A string field or element of an array or struct that was never set has no text: `print` and the `text` functions treat it as empty, but `s[i]` on it stops the program.
 
-### Formatted output
+### Formatted text
 
-In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
+In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order without allocating a temporary string. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
+
+Outside `print` and `printf`, `f"..."` builds and returns an `owned string` that can be stored in a `local`, returned from a function, compared with `==`/`!=`, or passed directly to any `string` parameter:
 
 ```c
 local score = 25
-print(f"Score: {score}, doubled: {score * 2}")
+local summary = f"Score: {score}, doubled: {score * 2}"
+print(summary)
 ```
 
-Formatted output accepts numbers, booleans, characters, strings and checked character arrays. The formatted literal goes directly in `print` or `printf`.
+Formatted text accepts numbers, booleans, characters, strings and checked character arrays.
 
 ## Arrays
 
