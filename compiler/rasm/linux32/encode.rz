@@ -10,6 +10,7 @@ import linux32.memory;
 import linux32.narrow;
 import linux32.binary;
 import linux32.syscall6;
+import linux32.atomic;
 
 export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
                               byte writable[], int zero_fill, ulong fixups[], int target) {
@@ -66,6 +67,15 @@ export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], b
             if (first == 0) {
                 if (at > limit - 64) { return -1; }
                 at = linux32_syscall6(image, at, abi);
+            } else if (first == 10) {
+                if (at > limit - 48) { return -1; }
+                at = linux32_atomic_lock(image, at, abi);
+            } else if (first == 11) {
+                if (at > limit - 48) { return -1; }
+                at = linux32_atomic_unlock(image, at, abi);
+            } else if (first == 12) {
+                if (at > limit - 80) { return -1; }
+                at = linux32_clone(image, at, abi);
             } else if (first == (int)Linux32Call.WRITE) {
                 if (at > limit - 48) { return -1; }
                 at = linux32_io_fd(image, at, abi, item.extra == 1 ? (uint)2 : (uint)1, Linux32Call.WRITE);

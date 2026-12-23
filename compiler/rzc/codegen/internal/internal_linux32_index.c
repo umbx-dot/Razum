@@ -5,6 +5,7 @@
 
 bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op) {
     if (access->kind != EXPRESSION_INDEX || access->index.base->type == TYPE_STRING ||
+        access->index.base->type == TYPE_POINTER ||
         access->index.base->kind != EXPRESSION_NAME || access->index.base->name.symbol->kind == SYMBOL_GLOBAL ||
         access->index.base->name.symbol->is_reference || !internal_linux32_element(access->shape) ||
         internal_linux32_width(access->type) != 4 || internal_linux32_wide(access->index.index->type) ||

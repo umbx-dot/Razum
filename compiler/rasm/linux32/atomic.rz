@@ -1,0 +1,162 @@
+import linux32.syscall6;
+
+int linux32_atomic_lock(byte code[], int at, Elf32Abi abi) {
+    if (at < 0 || at > code.length - 48) { return -1; }
+    bool big = elf32_big_endian(abi);
+    if (abi == Elf32Abi.I386) {
+        code[at] = 0xb9;
+        encoder_write_le(code, at + 1, 1, 4);
+        encoder_write_le(code, at + 5, 0x0887, 2);
+        encoder_write_le(code, at + 7, 0xc889, 2);
+        return at + 9;
+    }
+    if (abi == Elf32Abi.ARM_EABI) {
+        encoder_write_le(code, at, 0xe1a02000, 4);
+        encoder_write_le(code, at + 4, 0xe3a00000, 4);
+        encoder_write_le(code, at + 8, 0xe3a01001, 4);
+        encoder_write_le(code, at + 12, 0xe3e03a0f, 4);
+        encoder_write_le(code, at + 16, 0xe243303f, 4);
+        encoder_write_le(code, at + 20, 0xe1a0e00f, 4);
+        encoder_write_le(code, at + 24, 0xe1a0f003, 4);
+        return at + 28;
+    }
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        encoder_write_ordered(code, at, 0x00404021, 4, big);
+        encoder_write_ordered(code, at + 4, 0xc1020000, 4, big);
+        encoder_write_ordered(code, at + 8, 0x14400003, 4, big);
+        encoder_write_ordered(code, at + 12, 0x34090001, 4, big);
+        encoder_write_ordered(code, at + 16, 0xe1090000, 4, big);
+        encoder_write_ordered(code, at + 20, 0x39220001, 4, big);
+        encoder_write_ordered(code, at + 24, 0x0000000f, 4, big);
+        return at + 28;
+    }
+    if (abi == Elf32Abi.POWERPC) {
+        encoder_write_ordered(code, at, 0x7c651b78, 4, true);
+        encoder_write_ordered(code, at + 4, 0x38c00001, 4, true);
+        encoder_write_ordered(code, at + 8, 0x7c602828, 4, true);
+        encoder_write_ordered(code, at + 12, 0x2c030000, 4, true);
+        encoder_write_ordered(code, at + 16, 0x40820010, 4, true);
+        encoder_write_ordered(code, at + 20, 0x7cc0292d, 4, true);
+        encoder_write_ordered(code, at + 24, 0x41820008, 4, true);
+        encoder_write_ordered(code, at + 28, 0x38600001, 4, true);
+        encoder_write_ordered(code, at + 32, 0x4c00012c, 4, true);
+        return at + 36;
+    }
+    if (abi == Elf32Abi.M68K) {
+        encoder_write_ordered(code, at, 0x2040, 2, true);
+        encoder_write_ordered(code, at + 2, 0x7000, 2, true);
+        encoder_write_ordered(code, at + 4, 0x7201, 2, true);
+        encoder_write_ordered(code, at + 6, 0x0ed00040, 4, true);
+        return at + 10;
+    }
+    if (abi == Elf32Abi.SH4) {
+        encoder_write_le(code, at, 0x401b, 2);
+        encoder_write_le(code, at + 2, 0x0029, 2);
+        encoder_write_le(code, at + 4, 0xca01, 2);
+        return at + 6;
+    }
+    if (abi == Elf32Abi.SPARC) {
+        encoder_write_ordered(code, at, 0xd06a2000, 4, true);
+        encoder_write_ordered(code, at + 4, 0x8143c000, 4, true);
+        return at + 8;
+    }
+    if (abi == Elf32Abi.ARC700) {
+        encoder_write_le(code, at, 0x0040214a, 4);
+        encoder_write_le(code, at + 4, 0x000c212f, 4);
+        encoder_write_le(code, at + 8, 0x0040200a, 4);
+        encoder_write_le(code, at + 12, 0x003f236f, 4);
+        return at + 16;
+    }
+    return -1;
+}
+
+int linux32_atomic_unlock(byte code[], int at, Elf32Abi abi) {
+    if (at < 0 || at > code.length - 48) { return -1; }
+    bool big = elf32_big_endian(abi);
+    if (abi == Elf32Abi.I386) {
+        encoder_write_le(code, at, 0xc931, 2);
+        encoder_write_le(code, at + 2, 0x0887, 2);
+        return at + 4;
+    }
+    if (abi == Elf32Abi.ARM_EABI) {
+        encoder_write_le(code, at, 0xe1a02000, 4);
+        encoder_write_le(code, at + 4, 0xe3e03a0f, 4);
+        encoder_write_le(code, at + 8, 0xe243305f, 4);
+        encoder_write_le(code, at + 12, 0xe1a0e00f, 4);
+        encoder_write_le(code, at + 16, 0xe1a0f003, 4);
+        encoder_write_le(code, at + 20, 0xe3a01000, 4);
+        encoder_write_le(code, at + 24, 0xe5821000, 4);
+        return at + 28;
+    }
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        encoder_write_ordered(code, at, 0x0000000f, 4, big);
+        encoder_write_ordered(code, at + 4, 0xac400000, 4, big);
+        return at + 8;
+    }
+    if (abi == Elf32Abi.POWERPC) {
+        encoder_write_ordered(code, at, 0x7c0004ac, 4, true);
+        encoder_write_ordered(code, at + 4, 0x38800000, 4, true);
+        encoder_write_ordered(code, at + 8, 0x90830000, 4, true);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.M68K) {
+        encoder_write_ordered(code, at, 0x2040, 2, true);
+        encoder_write_ordered(code, at + 2, 0x4290, 2, true);
+        return at + 4;
+    }
+    if (abi == Elf32Abi.SH4) {
+        encoder_write_le(code, at, 0xe100, 2);
+        encoder_write_le(code, at + 2, 0x2012, 2);
+        return at + 4;
+    }
+    if (abi == Elf32Abi.SPARC) {
+        encoder_write_ordered(code, at, 0x8143c000, 4, true);
+        encoder_write_ordered(code, at + 4, 0xc0222000, 4, true);
+        encoder_write_ordered(code, at + 8, 0x8143c000, 4, true);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.ARC700) {
+        encoder_write_le(code, at, 0x003f236f, 4);
+        encoder_write_le(code, at + 4, 0x0000214a, 4);
+        encoder_write_le(code, at + 8, 0x00401800, 4);
+        return at + 12;
+    }
+    return -1;
+}
+
+int linux32_clone(byte code[], int at, Elf32Abi abi) {
+    if (at < 0 || at > code.length - 80) { return -1; }
+    bool big = elf32_big_endian(abi);
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        encoder_write_ordered(code, at, 0x8fa80014, 4, big);
+        encoder_write_ordered(code, at + 4, 0x8fa90018, 4, big);
+        encoder_write_ordered(code, at + 8, 0x27bdffe8, 4, big);
+        encoder_write_ordered(code, at + 12, 0xafa80010, 4, big);
+        encoder_write_ordered(code, at + 16, 0xafa90014, 4, big);
+        at += 20;
+        for (int slot = 0; slot < 5; slot++) {
+            uint reg = (uint)linux32_register(abi, slot);
+            encoder_write_ordered(code, at, 0x8fa00000 | (reg << 16) | (uint)(24 + slot * 4), 4, big);
+            at += 4;
+        }
+        encoder_write_ordered(code, at, 12, 4, big);
+        encoder_write_ordered(code, at + 4, 0x10400002, 4, big);
+        encoder_write_ordered(code, at + 8, 0, 4, big);
+        encoder_write_ordered(code, at + 12, 0x27bd0018, 4, big);
+        return linux32_syscall_result(code, at + 16, abi);
+    }
+    at = linux32_syscall6(code, at, abi);
+    if (at < 0) { return -1; }
+    if (abi == Elf32Abi.SPARC) {
+        if (at > code.length - 28) { return -1; }
+        encoder_write_ordered(code, at, 0x80a22000, 4, true);
+        encoder_write_ordered(code, at + 4, 0x06800006, 4, true);
+        encoder_write_ordered(code, at + 8, 0x01000000, 4, true);
+        encoder_write_ordered(code, at + 12, 0x80a26000, 4, true);
+        encoder_write_ordered(code, at + 16, 0x02800003, 4, true);
+        encoder_write_ordered(code, at + 20, 0x01000000, 4, true);
+        encoder_write_ordered(code, at + 24, 0x90102000, 4, true);
+        return at + 28;
+    }
+    return at;
+}

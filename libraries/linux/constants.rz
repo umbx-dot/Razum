@@ -14,7 +14,6 @@ const long F_ADD_SEALS = 1033;
 const long F_SEAL_ALL_WRITES = 15;
 const long AT_EMPTY_PATH = 0x1000;
 const long PROT_READ_WRITE = 3;
-const long MAP_PRIVATE_ANONYMOUS_STACK = 131106;
 
 const long O_RDONLY = 0;
 const long O_WRONLY = 1;

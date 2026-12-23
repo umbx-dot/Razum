@@ -1,0 +1,137 @@
+import linux;
+
+int linux32_atomic_locks[65];
+
+int linux32_raw_try_lock(int *slot) {
+    return *slot;
+}
+
+void linux32_raw_unlock(int *slot) {
+    *slot = 0;
+}
+
+int *linux32_atomic_slot(long *target) {
+    uint hash = ((uint)(long)target >> 3) & 63;
+    return &linux32_atomic_locks[(int)hash + 1];
+}
+
+void linux32_spin_lock(int *slot) {
+    int spins = 0;
+    while (linux32_raw_try_lock(slot) != 0) {
+        spins++;
+        if (spins >= 64) {
+            spins = 0;
+            system_call(SYS_SCHED_YIELD, 0, 0, 0, 0);
+        }
+    }
+}
+
+long linux32_atomic_load(long *target) {
+    int *slot = linux32_atomic_slot(target);
+    linux32_spin_lock(slot);
+    long value = *target;
+    linux32_raw_unlock(slot);
+    return value;
+}
+
+void linux32_atomic_store(long *target, long value) {
+    int *slot = linux32_atomic_slot(target);
+    linux32_spin_lock(slot);
+    *target = value;
+    linux32_raw_unlock(slot);
+}
+
+long linux32_atomic_add(long *target, long delta) {
+    int *slot = linux32_atomic_slot(target);
+    linux32_spin_lock(slot);
+    long result = *target + delta;
+    *target = result;
+    linux32_raw_unlock(slot);
+    return result;
+}
+
+long linux32_atomic_exchange(long *target, long value) {
+    int *slot = linux32_atomic_slot(target);
+    linux32_spin_lock(slot);
+    long old = *target;
+    *target = value;
+    linux32_raw_unlock(slot);
+    return old;
+}
+
+bool linux32_atomic_compare_exchange(long *target, long expected, long desired) {
+    int *slot = linux32_atomic_slot(target);
+    linux32_spin_lock(slot);
+    bool matched = *target == expected;
+    if (matched) {
+        *target = desired;
+    }
+    linux32_raw_unlock(slot);
+    return matched;
+}
+
+int linux32_futex_load(long *word) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cell = (int *)word;
+    int value = *cell;
+    linux32_raw_unlock(slot);
+    return value;
+}
+
+int linux32_futex_exchange(long *word, int value) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cell = (int *)word;
+    int old = *cell;
+    *cell = value;
+    linux32_raw_unlock(slot);
+    return old;
+}
+
+int linux32_futex_compare_exchange(long *word, int expected, int desired) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cell = (int *)word;
+    int old = *cell;
+    if (old == expected) {
+        *cell = desired;
+    }
+    linux32_raw_unlock(slot);
+    return old;
+}
+
+int linux32_futex_begin_wait(long *condition) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cells = (int *)condition;
+    int epoch_index = LINUX_BIG_ENDIAN ? 1 : 0;
+    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
+    int sequence = cells[epoch_index];
+    cells[wait_index] = cells[wait_index] + 1;
+    linux32_raw_unlock(slot);
+    return sequence;
+}
+
+void linux32_futex_end_wait(long *condition) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cells = (int *)condition;
+    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
+    cells[wait_index] = cells[wait_index] - 1;
+    linux32_raw_unlock(slot);
+}
+
+bool linux32_futex_advance_if_waiting(long *condition) {
+    int *slot = &linux32_atomic_locks[0];
+    linux32_spin_lock(slot);
+    int *cells = (int *)condition;
+    int epoch_index = LINUX_BIG_ENDIAN ? 1 : 0;
+    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
+    bool waiting = cells[wait_index] != 0;
+    if (waiting) {
+        cells[epoch_index] = cells[epoch_index] + 1;
+    }
+    linux32_raw_unlock(slot);
+    return waiting;
+}

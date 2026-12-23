@@ -28,3 +28,4 @@ const long SO_SNDTIMEO = 67;
 const long FIONBIO = 2147772030;
 const long EINPROGRESS = -115;
 const long EALREADY = -114;
+const long MAP_PRIVATE_ANONYMOUS_STACK = 131106;
