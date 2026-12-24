@@ -23,7 +23,7 @@ static const char *floating_instruction(Operator operator) {
 }
 
 static void address_into_r8(FunctionContext *context, Expression *target, char *place, size_t size) {
-    if (!place_text(target, place, size)) {
+    if (!place_text_in(context, target, place, size)) {
         emit_address(context, target);
         emit(context, "mov r8, rax");
         snprintf(place, size, "r8");
@@ -35,7 +35,7 @@ void emit_place_store(FunctionContext *context, Expression *target, Expression *
     char place[OPERAND_SIZE];
     Operand operand = {0};
     bool is_constant = !is_floating(type) && int_operand(value, &operand) && is_immediate(&operand);
-    if (place_text(target, place, sizeof place)) {
+    if (place_text_in(context, target, place, sizeof place)) {
         if (is_constant) {
             emit(context, "mov %s [%s], %s", size_word(type), place, operand.text);
         } else if (is_floating(type)) {
@@ -71,6 +71,19 @@ void emit_place_store(FunctionContext *context, Expression *target, Expression *
 
 static void emit_floating_compound(FunctionContext *context, Expression *target, Operator operator, Expression *value) {
     char place[OPERAND_SIZE];
+    if (context->program->optimize && place_text_in(context, target, place, sizeof place)) {
+        emit_double(context, value);
+        if (target->type == TYPE_DOUBLE && (operator == OP_ADD || operator == OP_MULTIPLY)) {
+            emit(context, "%s xmm0, qword [%s]", floating_instruction(operator), place);
+            emit(context, "movsd qword [%s], xmm0", place);
+            return;
+        }
+        emit(context, "movsd xmm1, xmm0");
+        emit_load_from(context, target->type, place);
+        emit(context, "%s xmm0, xmm1", floating_instruction(operator));
+        emit_store_to(context, target->type, place, false);
+        return;
+    }
     Operand temp = acquire_temp(context);
     emit_double(context, value);
     emit(context, "movsd %s, xmm0", temp.text);

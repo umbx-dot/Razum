@@ -3,5 +3,13 @@ Channel *channel_new(int capacity) {
     channel.unbuffered = capacity <= 0;
     channel.capacity = capacity <= 0 ? 1 : capacity;
     channel.items = new long[channel.capacity];
+    if (!channel.unbuffered && channel.capacity >= 2) {
+        channel.ring = true;
+        channel.mask = (channel.capacity & (channel.capacity - 1)) == 0 ? (long)(channel.capacity - 1) : -1;
+        channel.sequences = new long[channel.capacity];
+        for (int i = 0; i < channel.capacity; i++) {
+            channel.sequences[i] = i;
+        }
+    }
     return channel;
 }

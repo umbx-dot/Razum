@@ -47,14 +47,18 @@ const OwnerLoan *owner_call(Ownership *check, OwnerState state, Expression *call
             !managed_array(LIST_AT(target->parameters, Parameter, index)->shape)) {
             compile_error(argument->line, argument->column, "printing an array as NUL-terminated text requires an unsafe block");
         }
-        PointerMode mode = target == NULL ? POINTER_RAW :
-                           pointer_mode(LIST_AT(target->parameters, Parameter, index)->shape);
-        if (keep_borrow && index + 1 == target->borrow_source) {
+        const Shape *parameter = target != NULL ? LIST_AT(target->parameters, Parameter, index)->shape :
+                                 call->call.callee != NULL && call->call.callee->shape != NULL ?
+                                 LIST_AT(call->call.callee->shape->parameters, Shape, index) : NULL;
+        PointerMode mode = pointer_mode(parameter);
+        if (keep_borrow && target != NULL && index + 1 == target->borrow_source) {
             result = owner_borrow(check, state, argument, mode, binding);
         } else if (mode == POINTER_OWNED) {
             owner_transfer(check, state, argument);
         } else if (mode != POINTER_RAW) {
             owner_borrow(check, state, argument, mode, NULL);
+        } else if (parameter != NULL && parameter->kind == TYPE_STRING && owned_string(argument->shape)) {
+            owner_borrow(check, state, argument, POINTER_SHARED, NULL);
         } else {
             owner_expression(check, state, argument, false);
         }

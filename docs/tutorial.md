@@ -60,36 +60,55 @@ This prints `Tickets left: 12`. The words outside the braces appear as written.
 ## Read input
 
 ```c
-local name = input("Your name? ")
-print(f"Hello, {name}!")
+local greet(string name) {
+    print(f"Hello, {name}!")
+}
+
+local main() {
+    local name = input("Your name? ")
+    greet(name)
+    if name == "Ada" {
+        print("Welcome back!")
+    }
+}
 ```
 
-Type a name and press Enter. `input()` reads the whole line. Use `read_int()` to read a whole number.
+Type a name and press Enter. `input()` reads the whole line as an `owned string` that passes straight to `string` functions and compares with `==` and `!=`. Use `read_int("Age? ")` (or `read_int()`) to read a whole number.
 
 ## Make a decision
 
 ```c
 local score = read_int()
-if (score >= 50) {
+if score >= 50 {
     print("pass")
 } else {
     print("fail")
 }
 ```
 
-The first block runs if the score is at least 50. Try 49 and 50.
+Try 49 and then 50. The `>=` comparison includes 50, so the second run prints `pass`. The braces mark which lines belong to each branch.
 
 ## Repeat a step
 
 ```c
 local count = 3
-while (count > 0) {
+while count > 0 {
     print(count)
     count = count - 1
 }
 ```
 
 The loop prints 3, 2, and 1. It ends when the count reaches 0.
+
+If you already know the start and stop, write a range. This loop prints the same countdown. It starts at 3, moves down by 1 each time and stops before 0.
+
+```rz
+for count in range(3, 0, -1) {
+    print(count)
+}
+```
+
+To repeat a step five times, use `range(5)`. The numbers will be 0 through 4.
 
 ## Work with a list
 

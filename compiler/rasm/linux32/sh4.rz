@@ -1,0 +1,93 @@
+import bridge.instruction;
+import linux32.load;
+
+int sh4_instruction(byte image[], int at, EncoderInstruction instruction) {
+    uint dest = (uint)instruction.first;
+    uint src = instruction.second;
+    uint word = 0;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            encoder_write_le(image, at, 0x7ffc, 2);
+            at += 2;
+            word = dest == 30 ? (uint)0x4f22 : 0x2f06 | (dest << 4);
+            break;
+        case EncoderOperation.POP:
+            word = dest == 30 ? (uint)0x4f26 : 0x60f6 | (dest << 8);
+            encoder_write_le(image, at, word, 2);
+            at += 2;
+            word = 0x7f04;
+            break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (src < 128) {
+                word = 0x7f00 | (sub ? (256 - src) & 255 : src);
+            } else {
+                at = linux32_load(image, at, Elf32Abi.SH4, 2, src);
+                if (at < 0) { return -1; }
+                word = (uint)(sub ? 0x3f28 : 0x3f2c);
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (src <= 60) {
+                word = load ? 0x50f0 | (dest << 8) : 0x1f00 | (dest << 4);
+                word |= src >> 2;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.SH4, 2, src);
+                if (at < 0) { return -1; }
+                encoder_write_le(image, at, 0x32fc, 2);
+                at += 2;
+                word = load ? 0x6022 | (dest << 8) : 0x2202 | (dest << 4);
+            }
+            break;
+        case EncoderOperation.MOV_REG32: word = 0x6003 | (dest << 8) | (src << 4); break;
+        case EncoderOperation.ADD_REG32: word = 0x300c | (dest << 8) | (src << 4); break;
+        case EncoderOperation.SUB_REG32: word = 0x3008 | (dest << 8) | (src << 4); break;
+        case EncoderOperation.MUL_REG32:
+            encoder_write_le(image, at, 0x0007 | (dest << 8) | (src << 4), 2);
+            at += 2;
+            word = 0x001a | (dest << 8);
+            break;
+        case EncoderOperation.CMP_REG32: return at;
+        case EncoderOperation.TEST_REG32: word = 0xe100; break;
+        case EncoderOperation.CALL_REG:
+            if (dest != 0) { return -1; }
+            encoder_write_le(image, at, 0x0009400b, 4);
+            return at + 4;
+        case EncoderOperation.RET:
+            encoder_write_le(image, at, 0x0009000b, 4);
+            return at + 4;
+        default: return -1;
+    }
+    encoder_write_le(image, at, word, 2);
+    return at + 2;
+}
+
+int sh4_branch(byte image[], int at, int target, bool link, int condition) {
+    int start = at;
+    uint compare = 0;
+    bool jump_true = false;
+    if (condition >= 0) {
+        switch (condition) {
+            case 4, 5: compare = 0x3100; break;
+            case 2, 3: compare = 0x3102; break;
+            case 6, 7: compare = 0x3106; break;
+            case 12, 13: compare = 0x3103; break;
+            case 14, 15: compare = 0x3107; break;
+            default: return -1;
+        }
+        jump_true = condition == 3 || condition == 4 || condition == 7 || condition == 13 || condition == 15;
+        at += 4;
+    }
+    at = linux32_load(image, at, Elf32Abi.SH4, 2, (uint)(0x400000 + target));
+    if (at < 0 || at > image.length - 4) { return -1; }
+    encoder_write_le(image, at, (uint)(link ? 0x420b : 0x422b), 2);
+    encoder_write_le(image, at + 2, 9, 2);
+    at += 4;
+    if (condition >= 0) {
+        int skip = (at - start - 6) >> 1;
+        encoder_write_le(image, start, compare, 2);
+        encoder_write_le(image, start + 2, (uint)((jump_true ? 0x8b00 : 0x8900) | skip), 2);
+    }
+    return at;
+}

@@ -22,7 +22,7 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     if (binding == NULL) {
         binding = arena_alloc(sizeof *binding);
         binding->name = name;
-        list_push(&scopes->names, binding);
+        arena_list_push(&scopes->names, binding);
 #ifdef RAZUM_NATIVE_FRONTEND
         index_appended_declaration(&scopes->name_index, &scopes->names, offsetof(ScopeName, name));
 #endif
@@ -34,7 +34,7 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     symbol->line = line;
     symbol->column = column;
     if (scopes->function != NULL) {
-        list_push(&scopes->function->declared, symbol);
+        arena_list_push(&scopes->function->declared, symbol);
         scopes->function->has_managed_values |= pointer_mode(shape) != POINTER_RAW || owned_record(shape);
     }
     symbol->kind = kind;
@@ -55,9 +55,9 @@ Symbol *scopes_declare(Scopes *scopes, const char *name, const Shape *shape, Sym
     ScopeEntry *entry = arena_alloc(sizeof *entry);
     *entry = (ScopeEntry){symbol, binding, binding->current, scopes->depth};
     binding->current = entry;
-    list_push(&scopes->entries, entry);
+    arena_list_push(&scopes->entries, entry);
     if (kind == SYMBOL_LOCAL) {
-        list_push(&scopes->function->locals, symbol);
+        arena_list_push(&scopes->function->locals, symbol);
     }
     return symbol;
 }

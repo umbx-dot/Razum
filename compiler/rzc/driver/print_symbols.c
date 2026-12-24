@@ -57,6 +57,9 @@ static void print_function(const Function *function) {
     printf("\t%s\t%d\t%d\t0\t0\n", function->source_path, function->line, function->column);
     for (int index = 0; index < function->declared.count; index++) {
         const Symbol *symbol = LIST_AT(function->declared, Symbol, index);
+        if (symbol->name[0] == '@') {
+            continue;
+        }
         const char *kind = symbol->kind == SYMBOL_PARAMETER ? "parameter" : symbol->is_const ? "const" : "local";
         const char *qualifier = symbol->is_const ? "const " : symbol->is_readonly ? "localconst " : "";
         printf("%s\t%s\t%s%s %s", kind, symbol->name, qualifier, describe_shape(symbol->shape), symbol->name);
@@ -106,6 +109,9 @@ static void print_enum(const EnumType *enumeration) {
 
 void print_symbols(const Program *program) {
     puts("builtin\tprint\tvoid print(any value): writes the value and a line end; needs import stdio\t<built in>\t0\t0\t0\t0");
+    if (find_function(program, "range") == NULL) {
+        puts("builtin\trange\trange(stop) or range(start, stop, step): count up to the excluded stop in a for loop\t<built in>\t0\t0\t0\t0");
+    }
     if (find_function(program, "printf") == NULL) {
         puts("builtin\tprintf\tvoid printf(any value): writes without a line end; %n adds one in text; needs import stdio\t<built in>\t0\t0\t0\t0");
     }

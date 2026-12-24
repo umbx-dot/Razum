@@ -15,7 +15,7 @@ bool internal_arm64_value(InternalProgram *program, const Expression *value, Val
         return (is_integer(type) || type == TYPE_BOOL) && internal_arm64_float_integer(program, value, type);
     }
     if ((type == TYPE_POINTER || type == TYPE_STRING) && value->type == TYPE_ARRAY) {
-        return internal_arm64_place(program, value);
+        return managed_array(value->shape) ? internal_arm64_array(program, value) : internal_arm64_place(program, value);
     }
     if (!internal_arm64_scalar(type) || !internal_arm64_expression(program, value)) {
         return false;

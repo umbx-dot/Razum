@@ -5,17 +5,29 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+
+bool owner_borrowable_shape(const Shape *shape) {
+    return rzc_borrowable_shape((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape);
+}
+#else
 bool owner_borrowable_shape(const Shape *shape) {
     PointerMode mode = pointer_mode(shape);
     return owner_plain_shape(shape->element) ||
            (shape->kind == TYPE_POINTER && mode != POINTER_OWNED && owned_record(shape->element));
 }
+#endif
 
 static void check_interface_shape(const Shape *shape, bool result) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    bool valid = rzc_interface_shape((CheckScalarType *)type_info(TYPE_UNKNOWN), (CheckTypeShape *)shape, result);
+#else
     PointerMode mode = pointer_mode(shape);
     bool valid = mode != POINTER_RAW ? owner_borrowable_shape(shape) :
                  (owner_plain_shape(shape) && !is_aggregate(shape->kind)) ||
                  (result ? shape->kind == TYPE_VOID || owned_record(shape) : shape->kind == TYPE_STRING);
+#endif
     if (!valid) {
         compile_error(shape->line, shape->column, "checked function interfaces require plain scalars or managed pointers");
     }
@@ -24,9 +36,11 @@ static void check_interface_shape(const Shape *shape, bool result) {
 static void check_managed_function(void *data) {
     Function *function = data;
     diagnostic_source_path = function->source_path;
-    Ownership check = {.function = function, .report = true};
+    Ownership check = {.function = function, .report = true, .unsafe_region = !function->checked_memory};
     record_last_loan_uses(function);
-    check_interface_shape(function->return_shape, true);
+    if (function->checked_memory || pointer_mode(function->return_shape) != POINTER_RAW) {
+        check_interface_shape(function->return_shape, true);
+    }
     for (int index = 0; index < function->declared.count; index++) {
         Symbol *symbol = LIST_AT(function->declared, Symbol, index);
         if (owns_storage(symbol->shape)) {
@@ -45,7 +59,7 @@ static void check_managed_function(void *data) {
                                function->parameters.count == 1 && parameter->type == TYPE_ARRAY &&
                                mode == POINTER_RAW && parameter->shape->count < 0 &&
                                parameter->shape->element->kind == TYPE_STRING;
-        if (!entry_arguments) {
+        if (!entry_arguments && (function->checked_memory || mode != POINTER_RAW)) {
             check_interface_shape(parameter->shape, false);
         }
         if (mode == POINTER_OWNED) {

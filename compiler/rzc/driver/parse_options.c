@@ -7,7 +7,13 @@ static const char USAGE[] =
     "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
     "  -v, -version, --version  print the compiler version\n"
     "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
-#ifdef RAZUM_RISCV64_ENCODER
+#ifdef RAZUM_LINUX32_ENCODER
+    "  --target <target>  choose the output platform (default: the host)\n"
+    "             targets: linux-x64, windows-x64, linux-arm64, linux-riscv64,\n"
+    "             linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l,\n"
+    "             linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc,\n"
+    "             linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc, linux-arc700\n"
+#elif defined(RAZUM_RISCV64_ENCODER)
     "  --target <linux-x64|windows-x64|linux-arm64|linux-riscv64>  choose the output platform (default: the host)\n"
 #elif defined(RAZUM_ARM64_ENCODER)
     "  --target <linux-x64|windows-x64|linux-arm64>  choose the output platform (default: the host)\n"
@@ -24,7 +30,7 @@ static const char USAGE[] =
     "  Built-in encoder enabled (Rasm, x86-64).\n"
     "  Project compile batches v1 enabled.\n"
 #endif
-    "  --object   build a native x64 object and a C ABI header\n"
+    "  --object   build a native object file and a C ABI header\n"
     "  --shared   build a Windows DLL or Linux shared object and a C ABI header\n"
     "  --stdin    read the source text from standard input; <file.rz> still names it\n"
     "             for error messages and for finding imported modules\n"

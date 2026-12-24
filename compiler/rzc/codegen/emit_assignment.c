@@ -66,7 +66,8 @@ static void emit_wide_compound(FunctionContext *context, const Symbol *symbol, O
     Operand target = memory_operand(symbol);
     const char *instruction = int_compound_instruction(operator);
     Operand operand = {0};
-    if (instruction != NULL && int_operand(value, &operand) && is_immediate(&operand)) {
+    if (instruction != NULL && int_operand(value, &operand) &&
+        (is_immediate(&operand) || symbol->register_name != NULL || operand.text[0] != 'q')) {
         emit(context, "%s %s, %s", instruction, target.text, operand.text);
         return;
     }

@@ -28,7 +28,83 @@ static bool cheap(const Expression *expression, int *cost) {
            cheap(expression->binary.left, cost) && cheap(right, cost);
 }
 
+static const char *compare_code(Operator operator, bool is_unsigned) {
+    static const char *const UNSIGNED_CODES[] = {
+        [OP_EQUAL] = "e", [OP_NOT_EQUAL] = "ne", [OP_LESS] = "b",
+        [OP_LESS_EQUAL] = "be", [OP_GREATER] = "a", [OP_GREATER_EQUAL] = "ae",
+    };
+    static const char *const SIGNED_CODES[] = {
+        [OP_EQUAL] = "e", [OP_NOT_EQUAL] = "ne", [OP_LESS] = "l",
+        [OP_LESS_EQUAL] = "le", [OP_GREATER] = "g", [OP_GREATER_EQUAL] = "ge",
+    };
+    return is_unsigned ? UNSIGNED_CODES[operator] : SIGNED_CODES[operator];
+}
+
+static bool emit_branchless_increment(FunctionContext *context, Statement *statement) {
+    if (statement->if_statement.else_branch != NULL) {
+        return false;
+    }
+    Statement *body = statement->if_statement.then_branch;
+    if (body != NULL && body->kind == STATEMENT_BLOCK && body->block.count == 1) {
+        body = LIST_AT(body->block, Statement, 0);
+    }
+    if (body == NULL || body->kind != STATEMENT_INCREMENT || body->increment.target->kind != EXPRESSION_NAME) {
+        return false;
+    }
+    const Symbol *target = body->increment.target->name.symbol;
+    if (target->register_name == NULL || (target->type != TYPE_LONG && target->type != TYPE_ULONG)) {
+        return false;
+    }
+    const Expression *condition = statement->if_statement.condition;
+    if (condition->kind != EXPRESSION_BINARY || condition->binary.operator < OP_EQUAL ||
+        condition->binary.operator > OP_GREATER_EQUAL || is_floating(condition->binary.operation)) {
+        return false;
+    }
+    const Expression *left = condition->binary.left;
+    const Expression *right = condition->binary.right;
+    Operator op = condition->binary.operator;
+    const char *update = body->increment.is_increment ? "add" : "sub";
+    char place[OPERAND_SIZE];
+    Operand operand;
+    if (left->kind == EXPRESSION_INDEX && place_text_in(context, left, place, sizeof place)) {
+        if ((op == OP_EQUAL || op == OP_NOT_EQUAL) && right->kind == EXPRESSION_INT &&
+            (left->type == TYPE_BYTE || left->type == TYPE_CHAR || left->type == TYPE_SBYTE)) {
+            int64_t val = right->int_literal.value;
+            bool ok = left->type == TYPE_SBYTE ? (val >= -128 && val <= 127) : (val >= 0 && val <= 255);
+            if (ok) {
+                emit_source_comment(context, body->line);
+                emit(context, "cmp byte [%s], %d", place, (int)val);
+                emit(context, "set%s al", op == OP_EQUAL ? "e" : "ne");
+                emit(context, "movzx eax, al");
+                emit(context, "%s %s, rax", update, target->register_name);
+                return true;
+            }
+        }
+        if ((left->type == TYPE_LONG || left->type == TYPE_ULONG) && int_operand(right, &operand) &&
+            operand.text[0] != 'q') {
+            emit_source_comment(context, body->line);
+            emit(context, "cmp qword [%s], %s", place, operand.text);
+            emit(context, "set%s al", compare_code(op, condition->binary.operation == TYPE_ULONG));
+            emit(context, "movzx eax, al");
+            emit(context, "%s %s, rax", update, target->register_name);
+            return true;
+        }
+    }
+    if (left->kind == EXPRESSION_NAME && left->name.symbol->register_name != NULL && int_operand(right, &operand)) {
+        emit_source_comment(context, body->line);
+        emit(context, "cmp %s, %s", left->name.symbol->register_name, operand.text);
+        emit(context, "set%s al", compare_code(op, condition->binary.operation == TYPE_ULONG));
+        emit(context, "movzx eax, al");
+        emit(context, "%s %s, rax", update, target->register_name);
+        return true;
+    }
+    return false;
+}
+
 bool emit_mask_select(FunctionContext *context, Statement *statement) {
+    if (emit_branchless_increment(context, statement)) {
+        return true;
+    }
     Statement *yes = single_assignment(statement->if_statement.then_branch);
     Statement *no = single_assignment(statement->if_statement.else_branch);
     const Expression *condition = statement->if_statement.condition;

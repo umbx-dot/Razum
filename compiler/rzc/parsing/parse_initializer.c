@@ -13,11 +13,11 @@ Expression *parse_collection_literal(TokenStream *stream, const char *closing, b
             if (key->kind != TOKEN_STRING) {
                 compile_error(key->line, key->column, "a map key needs quoted text");
             }
-            list_push(keys, (void *)key);
+            arena_list_push(keys, (void *)key);
             stream_advance(stream);
             stream_expect_operator(stream, ":");
         }
-        list_push(&list->list, parse_initializer(stream));
+        arena_list_push(&list->list, parse_initializer(stream));
         if (!stream_accept_operator(stream, ",")) {
             break;
         }

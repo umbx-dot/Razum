@@ -29,7 +29,7 @@ StructType *parse_struct(TokenStream *stream) {
     structure->column = start->column;
     stream_expect_operator(stream, "{");
     while (!stream_accept_operator(stream, "}")) {
-        list_push(&structure->fields, parse_field(stream));
+        arena_list_push(&structure->fields, parse_field(stream));
     }
     if (structure->fields.count == 0) {
         compile_error(start->line, start->column, "struct '%s' needs at least one field", structure->name);

@@ -61,17 +61,15 @@ ValueType check_index(Checker *checker, Expression *expression) {
 
 static ValueType enum_member(Expression *expression, const EnumType *enumeration) {
     const char *name = expression->field.name;
-    for (int index = 0; index < enumeration->members.count; index++) {
-        const EnumMember *member = LIST_AT(enumeration->members, EnumMember, index);
-        if (strcmp(member->name, name) == 0) {
-            expression->kind = EXPRESSION_INT;
-            expression->int_literal.value = member->value;
-            expression->int_literal.too_large = false;
-            expression->int_literal.literal_type = TYPE_INT;
-            expression->int_literal.from_constant = false;
-            expression->shape = enumeration->shape;
-            return TYPE_INT;
-        }
+    const EnumMember *member = find_declaration(&enumeration->member_names, &enumeration->members, offsetof(EnumMember, name), name);
+    if (member != NULL) {
+        expression->kind = EXPRESSION_INT;
+        expression->int_literal.value = member->value;
+        expression->int_literal.too_large = false;
+        expression->int_literal.literal_type = TYPE_INT;
+        expression->int_literal.from_constant = false;
+        expression->shape = enumeration->shape;
+        return TYPE_INT;
     }
     compile_error(expression->line, expression->column, "enum '%s' has no member '%s'", enumeration->name, name);
 }
@@ -86,6 +84,26 @@ ValueType check_field(Checker *checker, Expression *expression) {
         }
     }
     ValueType base_type = check_any_expression(checker, base);
+    if (base_type == TYPE_STRING && strcmp(name, "length") == 0) {
+        if (base->kind == EXPRESSION_STRING) {
+            expression->kind = EXPRESSION_INT;
+            expression->int_literal.value = (int64_t)base->string.length;
+            expression->int_literal.too_large = false;
+            expression->int_literal.literal_type = TYPE_INT;
+            expression->int_literal.from_constant = false;
+            expression->shape = NULL;
+            return TYPE_INT;
+        }
+        Function *target = text_helper_function(checker->program, "__rz_string_length");
+        expression->kind = EXPRESSION_CALL;
+        expression->type = TYPE_INT;
+        expression->shape = target->return_shape;
+        memset(&expression->call, 0, sizeof expression->call);
+        expression->call.name = target->name;
+        expression->call.target = target;
+        arena_list_push(&expression->call.arguments, base);
+        return TYPE_INT;
+    }
     if (base_type == TYPE_ARRAY && strcmp(name, "length") == 0) {
         if (base->shape->count < 0 && base->kind != EXPRESSION_NAME &&
             !(base->kind == EXPRESSION_FIELD && managed_array(base->shape))) {
@@ -109,13 +127,11 @@ ValueType check_field(Checker *checker, Expression *expression) {
             compile_error(base->line, base->column, "access a struct with owned fields through a checked borrow");
         }
     }
-    for (int index = 0; index < structure->fields.count; index++) {
-        const Field *field = LIST_AT(structure->fields, Field, index);
-        if (strcmp(field->name, name) == 0) {
-            expression->field.field = field;
-            expression->shape = field->shape;
-            return field->shape->kind;
-        }
+    const Field *field = find_declaration(&structure->field_names, &structure->fields, offsetof(Field, name), name);
+    if (field != NULL) {
+        expression->field.field = field;
+        expression->shape = field->shape;
+        return field->shape->kind;
     }
     compile_error(expression->line, expression->column, "struct '%s' has no field '%s'", structure->name, name);
 }

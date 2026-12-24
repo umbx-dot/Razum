@@ -11,6 +11,8 @@ void check_function(Checker *checker, Function *function) {
     checker->function = function;
     checker->loop_depth = 0;
     checker->switch_depth = 0;
+    checker->hoist_target = NULL;
+    checker->temp_counter = 0;
     checker->scopes = (Scopes){0};
     checker->scopes.function = function;
     checker->scopes.program = checker->program;
@@ -25,11 +27,9 @@ void check_function(Checker *checker, Function *function) {
     function->return_position = position;
     if (function->result == RESULT_MAIN && !always_returns(function->body)) {
         Statement *fallback = new_statement(STATEMENT_RETURN, function->end_line, 1);
-        list_push(&function->body->block, fallback);
+        arena_list_push(&function->body->block, fallback);
     }
-    for (int index = 0; index < function->body->block.count; index++) {
-        check_statement_safely(checker, LIST_AT(function->body->block, Statement, index));
-    }
+    check_block_statements(checker, function->body);
     if (function->return_type == TYPE_UNKNOWN && function->result == RESULT_INFERRED_BODY) {
         function->return_type = TYPE_VOID;
         function->return_shape->kind = TYPE_VOID;

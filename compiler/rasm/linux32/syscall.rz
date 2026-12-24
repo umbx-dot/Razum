@@ -1,0 +1,93 @@
+import linux32.load;
+
+enum Linux32Call {
+    EXIT = 1, READ = 3, WRITE = 4, UNMAP = 91, MAP = 192
+}
+
+int linux32_register(Elf32Abi abi, int slot) {
+    switch (abi) {
+        case Elf32Abi.I386:
+            if (slot >= 4) { return slot == 6 ? 5 : slot + 2; }
+            return slot == 1 ? 3 : (slot == 0 ? 0 : slot - 1);
+        case Elf32Abi.ARM_EABI: return slot == 0 ? 7 : slot - 1;
+        case Elf32Abi.MIPS_O32: return slot == 0 ? 2 : slot + 3;
+        case Elf32Abi.MIPSEL_O32: return slot == 0 ? 2 : slot + 3;
+        case Elf32Abi.POWERPC: return slot == 0 ? 0 : slot + 2;
+        case Elf32Abi.M68K: return slot;
+        case Elf32Abi.SH4: return slot >= 5 ? slot - 5 : slot + 3;
+        case Elf32Abi.SPARC: return slot == 0 ? 1 : slot + 7;
+        case Elf32Abi.ARC700: return slot == 0 ? 8 : slot - 1;
+    }
+    return -1;
+}
+
+int linux32_trap(byte code[], int at, Elf32Abi abi, Linux32Call call) {
+    if (at < 0 || at % elf32_instruction_alignment(abi) != 0 ||
+        (call != Linux32Call.EXIT && call != Linux32Call.READ && call != Linux32Call.WRITE &&
+         call != Linux32Call.MAP && call != Linux32Call.UNMAP)) {
+        return -1;
+    }
+    uint op = 0;
+    int size = 4;
+    switch (abi) {
+        case Elf32Abi.I386: op = 0x80cd; size = 2; break;
+        case Elf32Abi.ARM_EABI: op = 0xef000000; break;
+        case Elf32Abi.MIPS_O32: op = 12; break;
+        case Elf32Abi.MIPSEL_O32: op = 12; break;
+        case Elf32Abi.POWERPC: op = 0x44000002; break;
+        case Elf32Abi.M68K: op = 0x4e40; size = 2; break;
+        case Elf32Abi.SH4:
+            op = (uint)(call == Linux32Call.MAP ? 0xc316 : (call == Linux32Call.UNMAP ? 0xc312 :
+                        (call == Linux32Call.EXIT ? 0xc311 : 0xc313)));
+            size = 2;
+            break;
+        case Elf32Abi.SPARC: op = 0x91d02010; break;
+        case Elf32Abi.ARC700: op = 0x003f226f; break;
+        default: return -1;
+    }
+    if (at > code.length - size) {
+        return -1;
+    }
+    encoder_write_ordered(code, at, op, size, elf32_big_endian(abi));
+    return at + size;
+}
+
+int linux32_syscall(byte code[], int at, Elf32Abi abi, Linux32Call call) {
+    uint number = (uint)call;
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        number = call == Linux32Call.MAP ? (uint)4210 : number + 4000;
+    } else if (abi == Elf32Abi.SPARC && (call == Linux32Call.MAP || call == Linux32Call.UNMAP)) {
+        number = (uint)(call == Linux32Call.MAP ? 56 : 73);
+    } else if (abi == Elf32Abi.ARC700) {
+        number = (uint)(call == Linux32Call.MAP ? 222 : (call == Linux32Call.UNMAP ? 215 :
+                        (call == Linux32Call.EXIT ? 93 : (call == Linux32Call.READ ? 63 : 64))));
+    }
+    at = linux32_load(code, at, abi, linux32_register(abi, 0), number);
+    return linux32_trap(code, at, abi, call);
+}
+
+int linux32_syscall_result(byte code[], int at, Elf32Abi abi) {
+    if (at < 0) { return -1; }
+    bool big = elf32_big_endian(abi);
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        if (at > code.length - 12) { return -1; }
+        encoder_write_ordered(code, at, 0x10e00002, 4, big);
+        encoder_write_ordered(code, at + 4, 0, 4, big);
+        encoder_write_ordered(code, at + 8, 0x00021023, 4, big);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.POWERPC) {
+        if (at > code.length - 8) { return -1; }
+        encoder_write_ordered(code, at, 0x40830008, 4, true);
+        encoder_write_ordered(code, at + 4, 0x7c6300d0, 4, true);
+        return at + 8;
+    }
+    if (abi == Elf32Abi.SPARC) {
+        if (at > code.length - 12) { return -1; }
+        encoder_write_ordered(code, at, 0x1a800003, 4, true);
+        encoder_write_ordered(code, at + 4, 0x01000000, 4, true);
+        encoder_write_ordered(code, at + 8, 0x90200008, 4, true);
+        return at + 12;
+    }
+    return at;
+}

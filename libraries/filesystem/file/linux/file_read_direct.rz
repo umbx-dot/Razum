@@ -1,0 +1,9 @@
+import linux;
+
+long file_read_direct(File file, byte *data, long count) {
+    long got = EINTR;
+    while (got == EINTR) {
+        got = system_call(SYS_READ, file.handle, (long)data, count, 0);
+    }
+    return got > 0 ? got : 0;
+}

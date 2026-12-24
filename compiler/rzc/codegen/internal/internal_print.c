@@ -6,7 +6,11 @@
 bool internal_print(InternalProgram *program, const Expression *call) {
     const Function *target = call->call.target;
     const Expression *argument = call->call.arguments.count == 1 ? LIST_AT(call->call.arguments, Expression, 0) : NULL;
-    if ((program->cpu == TARGET_CPU_ARM64 || program->cpu == TARGET_CPU_RISCV64) && call->call.is_print_sequence) {
+    if ((program->cpu == TARGET_CPU_ARM64 || program->cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+         || linux32_cpu(program->cpu)
+#endif
+        ) && call->call.is_print_sequence) {
         for (int index = 0; index < call->call.arguments.count; index++) {
             if (!internal_print(program, LIST_AT(call->call.arguments, Expression, index))) {
                 return false;
@@ -42,6 +46,11 @@ bool internal_print(InternalProgram *program, const Expression *call) {
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64) {
         return internal_riscv64_print(program, target, argument);
+    }
+#endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        return internal_linux32_print(program, target, argument);
     }
 #endif
 #ifdef RAZUM_ARM64_ENCODER

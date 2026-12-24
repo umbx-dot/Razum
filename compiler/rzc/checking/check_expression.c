@@ -2,6 +2,7 @@
 #include "syntax/native_scalar.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "common/diagnostics.h"
 
@@ -19,11 +20,50 @@ void check_condition(Checker *checker, Expression *condition, const char *contex
     }
 }
 
-static void char_beside_integer(const Expression *other, Expression *text) {
+void char_beside_integer(const Expression *other, Expression *text) {
     bool is_text = text->kind == EXPRESSION_STRING || (text->kind == EXPRESSION_CONDITIONAL && text->type == TYPE_STRING);
     if (is_text && (other->type == TYPE_CHAR || (is_integer(other->type) && is_one_character_text(text)))) {
         text_as_char(text);
     }
+}
+
+static bool is_text_operand(const Expression *value) {
+    if (value->type == TYPE_STRING) {
+        return true;
+    }
+    return value->type == TYPE_ARRAY && value->shape != NULL && value->shape->element != NULL &&
+           value->shape->element->kind == TYPE_CHAR;
+}
+
+static ValueType rewrite_text_equality(Checker *checker, Expression *expression, Expression *left, Expression *right, bool negated) {
+    hoist_owned_temporary(checker, left);
+    hoist_owned_temporary(checker, right);
+    bool left_managed = managed_array(left->shape);
+    bool right_managed = managed_array(right->shape);
+    const char *helper = left_managed && right_managed ? "__rz_chars_equals" :
+                         left_managed ? "__rz_chars_equals_string" :
+                         right_managed ? "__rz_string_equals_chars" : "__rz_text_equals";
+    Function *target = text_helper_function(checker->program, helper);
+    if ((left_managed || right_managed) && checker->function != NULL) {
+        checker->function->has_managed_values = true;
+    }
+    Expression *call = negated ? new_expression(EXPRESSION_CALL, expression->line, expression->column) : expression;
+    call->kind = EXPRESSION_CALL;
+    call->type = TYPE_BOOL;
+    call->shape = target->return_shape;
+    memset(&call->call, 0, sizeof call->call);
+    call->call.name = target->name;
+    call->call.target = target;
+    arena_list_push(&call->call.arguments, left);
+    arena_list_push(&call->call.arguments, right);
+    if (negated) {
+        expression->kind = EXPRESSION_UNARY;
+        expression->type = TYPE_BOOL;
+        expression->shape = target->return_shape;
+        expression->unary.operator = OP_NOT;
+        expression->unary.operand = call;
+    }
+    return TYPE_BOOL;
 }
 
 static ValueType check_binary(Checker *checker, Expression *expression) {
@@ -34,7 +74,10 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     snprintf(context, sizeof context, "'%s'", operator_text(operator));
     if (operator == OP_AND || operator == OP_OR) {
         check_condition(checker, left, context);
+        PointerList *previous = checker->hoist_target;
+        checker->hoist_target = NULL;
         check_condition(checker, right, context);
+        checker->hoist_target = previous;
         return TYPE_BOOL;
     }
     bool is_equality = operator == OP_EQUAL || operator == OP_NOT_EQUAL;
@@ -52,6 +95,9 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     if (is_equality && left->type == TYPE_BOOL && right->type == TYPE_BOOL) {
         expression->binary.operation = TYPE_BOOL;
         return TYPE_BOOL;
+    }
+    if (is_equality && is_text_operand(left) && is_text_operand(right)) {
+        return rewrite_text_equality(checker, expression, left, right, operator == OP_NOT_EQUAL);
     }
     bool is_bitwise = operator == OP_BIT_AND || operator == OP_BIT_OR || operator == OP_BIT_XOR;
     if (is_bitwise && left->type == TYPE_BOOL && right->type == TYPE_BOOL) {
@@ -122,40 +168,6 @@ static ValueType check_cast(Checker *checker, Expression *expression) {
     return target;
 }
 
-static ValueType check_conditional(Checker *checker, Expression *expression) {
-    check_condition(checker, expression->conditional.condition, "a ? : condition");
-    Expression *when_true = expression->conditional.when_true;
-    Expression *when_false = expression->conditional.when_false;
-    ValueType left = check_expression(checker, when_true);
-    ValueType right = check_expression(checker, when_false);
-    char_beside_integer(when_true, when_false);
-    char_beside_integer(when_false, when_true);
-    left = when_true->type;
-    right = when_false->type;
-    if (is_address_value(left) && is_address_value(right) && pointers_compatible(when_true, when_false)) {
-        expression->shape = when_true->shape != NULL ? when_true->shape : when_false->shape;
-        return left == TYPE_FUNCTION || right == TYPE_FUNCTION ? TYPE_FUNCTION : TYPE_POINTER;
-    }
-    if (left == TYPE_ARRAY && right == TYPE_ARRAY && pointer_mode(when_true->shape) == POINTER_OWNED &&
-        same_shape(when_true->shape, when_false->shape)) {
-        expression->shape = when_true->shape;
-        return TYPE_ARRAY;
-    }
-    if (left == right && !is_aggregate(left)) {
-        bool same_enum = when_true->shape != NULL && when_false->shape != NULL && when_true->shape->enumeration != NULL &&
-                         when_true->shape->enumeration == when_false->shape->enumeration;
-        if (same_enum) {
-            expression->shape = when_true->shape;
-        }
-        return left;
-    }
-    if (is_numeric(left) && is_numeric(right)) {
-        return operation_type(when_true, when_false, expression->line, expression->column, "? :");
-    }
-    compile_error(expression->line, expression->column, "both sides of ? : must have one type, not %s and %s",
-                  type_with_article(left), type_with_article(right));
-}
-
 static ValueType literal_type(const Expression *expression) {
     if (expression->int_literal.literal_type != TYPE_UNKNOWN) {
         return expression->int_literal.literal_type;
@@ -210,8 +222,11 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 expression->kind = EXPRESSION_FUNCTION;
                 expression->function_value = function;
                 function->address_taken = true;
-                if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64) &&
-                    !checker->program->native_text) {
+                if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+                     || linux32_cpu(checker->program->cpu)
+#endif
+                    ) && !checker->program->native_text) {
                     checker->program->native_text = linux_text_replacement(function) != NULL;
                 }
                 expression->shape = function_shape(function, expression->line, expression->column);
@@ -261,7 +276,8 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             break;
         case EXPRESSION_LIST:
             if (expression->is_format) {
-                compile_error(expression->line, expression->column, "use formatted text directly in print or printf");
+                expression->type = lower_format_value(checker, expression);
+                break;
             }
             compile_error(expression->line, expression->column, "a { } list can only give the first value of an array or struct");
     }

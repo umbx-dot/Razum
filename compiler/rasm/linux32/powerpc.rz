@@ -1,0 +1,93 @@
+import bridge.instruction;
+import linux32.load;
+
+int ppc32_instruction(byte image[], int at, EncoderInstruction instruction) {
+    bool link = instruction.first == 30;
+    uint dest = link ? (uint)0 : (uint)instruction.first + 3;
+    uint second = instruction.second;
+    uint src = second + 3;
+    uint word = 0;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            if (link) {
+                encoder_write_ordered(image, at, 0x7c0802a6, 4, true);
+                at += 4;
+            }
+            word = 0x9401fff8 | (dest << 21);
+            break;
+        case EncoderOperation.POP:
+            encoder_write_ordered(image, at, 0x80010000 | (dest << 21), 4, true);
+            at += 4;
+            word = 0x38210008;
+            if (link) {
+                encoder_write_ordered(image, at, word, 4, true);
+                at += 4;
+                word = 0x7c0803a6;
+            }
+            break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (second <= 32767) {
+                word = 0x38210000 | (sub ? (0x10000 - second) & 65535 : second);
+            } else {
+                at = linux32_load(image, at, Elf32Abi.POWERPC, 5, second);
+                if (at < 0) { return -1; }
+                word = (uint)(sub ? 0x7c250850 : 0x7c212a14);
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (second <= 32767) {
+                word = (uint)(load ? 0x80010000 : 0x90010000) | (dest << 21) | second;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.POWERPC, 5, second);
+                if (at < 0) { return -1; }
+                word = (uint)(load ? 0x7c01282e : 0x7c01292e) | (dest << 21);
+            }
+            break;
+        case EncoderOperation.MOV_REG32: word = 0x7c000378 | (src << 21) | (dest << 16) | (src << 11); break;
+        case EncoderOperation.ADD_REG32: word = 0x7c000214 | (dest << 21) | (dest << 16) | (src << 11); break;
+        case EncoderOperation.SUB_REG32: word = 0x7c000050 | (dest << 21) | (src << 16) | (dest << 11); break;
+        case EncoderOperation.MUL_REG32: word = 0x7c0001d6 | (dest << 21) | (dest << 16) | (src << 11); break;
+        case EncoderOperation.CMP_REG32:
+            word = 0x7c000000 | (dest << 16) | (src << 11) | ((instruction.extra & 1) << 6);
+            break;
+        case EncoderOperation.TEST_REG32: word = 0x2c000000 | (dest << 16); break;
+        case EncoderOperation.CALL_REG:
+            if (instruction.first != 0) { return -1; }
+            encoder_write_ordered(image, at, 0x7c6903a6, 4, true);
+            at += 4;
+            word = 0x4e800421;
+            break;
+        case EncoderOperation.RET: word = 0x4e800020; break;
+        default: return -1;
+    }
+    encoder_write_ordered(image, at, word, 4, true);
+    return at + 4;
+}
+
+int ppc32_branch(byte image[], int at, int target, bool link, int condition) {
+    int delta = target - at;
+    uint word = 0;
+    if (condition < 0) {
+        if (delta < -33554432 || delta > 33554428) { return -1; }
+        word = 0x48000000 | ((uint)delta & 0x03fffffc) | (uint)link;
+    } else {
+        int far = target - at - 4;
+        if (far < -33554432 || far > 33554428) { return -1; }
+        switch (condition) {
+            case 4: word = 0x41820000; break;
+            case 5: word = 0x40820000; break;
+            case 2, 12: word = 0x41800000; break;
+            case 3, 13: word = 0x40800000; break;
+            case 6, 14: word = 0x40810000; break;
+            case 7, 15: word = 0x41810000; break;
+            default: return -1;
+        }
+        encoder_write_ordered(image, at, (word ^ 0x01000000) | 8, 4, true);
+        at += 4;
+        word = 0x48000000 | ((uint)far & 0x03fffffc);
+    }
+    encoder_write_ordered(image, at, word, 4, true);
+    return at + 4;
+}

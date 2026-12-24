@@ -1,0 +1,52 @@
+import bridge.instruction;
+import bytes.write_le;
+
+int i386_instruction(byte image[], int at, EncoderInstruction instruction) {
+    int first = instruction.first;
+    uint second = instruction.second;
+    uint opcode = 0;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            if (first == 30) { return at; }
+            encoder_write_le(image, at, 0x04ec83, 3);
+            image[at + 3] = (byte)(0x50 + first);
+            return at + 4;
+        case EncoderOperation.POP:
+            if (first == 30) { return at; }
+            image[at] = (byte)(0x58 + first);
+            encoder_write_le(image, at + 1, 0x04c483, 3);
+            return at + 4;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            image[at] = (byte)(second < 128 ? 0x83 : 0x81);
+            image[at + 1] = (byte)(instruction.operation == (int)EncoderOperation.SUB_RSP ? 0xec : 0xc4);
+            int length = second < 128 ? 1 : 4;
+            encoder_write_le(image, at + 2, second, length);
+            return at + 2 + length;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            int width = second == 0 ? 0 : (second < 128 ? 1 : 4);
+            image[at] = (byte)(instruction.operation == (int)EncoderOperation.LOAD_STACK32 ? 0x8b : 0x89);
+            image[at + 1] = (byte)((width == 0 ? 4 : (width == 1 ? 0x44 : 0x84)) | (first << 3));
+            image[at + 2] = 0x24;
+            encoder_write_le(image, at + 3, second, width);
+            return at + 3 + width;
+        case EncoderOperation.RET: image[at] = 0xc3; return at + 1;
+        case EncoderOperation.CALL_REG:
+            if (first != 0) { return -1; }
+            encoder_write_le(image, at, 0xd0ff, 2);
+            return at + 2;
+        case EncoderOperation.ZERO_REG32: opcode = 0x31; second = (uint)first; break;
+        case EncoderOperation.TEST_REG32: opcode = 0x85; second = (uint)first; break;
+        case EncoderOperation.MOV_REG32: opcode = 0x89; break;
+        case EncoderOperation.ADD_REG32: opcode = 0x01; break;
+        case EncoderOperation.SUB_REG32: opcode = 0x29; break;
+        case EncoderOperation.CMP_REG32: opcode = 0x39; break;
+        case EncoderOperation.MUL_REG32:
+            encoder_write_le(image, at, 0xaf0f, 2);
+            image[at + 2] = (byte)(0xc0 | (first << 3) | (int)second);
+            return at + 3;
+        default: return -1;
+    }
+    image[at] = (byte)opcode;
+    image[at + 1] = (byte)(0xc0 | ((int)second << 3) | first);
+    return at + 2;
+}

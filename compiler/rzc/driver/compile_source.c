@@ -54,6 +54,29 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        if (target != TARGET_LINUX || zen3 || dll_name != NULL ||
+            loaded.program->is_window_program || loaded.units.count != 0) {
+            fatal_error("Linux32 targets require native Linux output with default CPU tuning");
+        }
+        const Program *runtime = load_linux_runtime(loaded.program);
+        const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
+        TextBuffer binary = object ? emit_linux32_library(loaded.program, cpu, shared_name, runtime, NULL, listing) :
+                            emit_internal_program(loaded.program, cpu, runtime, NULL, listing);
+        if (binary.data == NULL) {
+            fatal_error("Rasm's Linux32 backend cannot lower this program");
+        }
+        if (use_encoder) {
+            result.binary = binary.data;
+            result.binary_length = binary.length;
+        }
+        if (object) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+#endif
     if (cpu == TARGET_CPU_ARM64) {
 #ifdef RAZUM_ARM64_ENCODER
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);

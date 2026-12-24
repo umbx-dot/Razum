@@ -1,4 +1,5 @@
 const int CHECK_SCALAR_UNKNOWN = 0
+const int CHECK_SCALAR_VOID = 1
 const int CHECK_SCALAR_BOOL = 2
 const int CHECK_SCALAR_CHAR = 3
 const int CHECK_SCALAR_INT = 8

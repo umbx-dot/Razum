@@ -1,0 +1,91 @@
+import bridge.instruction;
+import linux32.load;
+
+int arc700_instruction(byte image[], int at, EncoderInstruction instruction) {
+    uint dest = (uint)instruction.first;
+    uint src = instruction.second;
+    uint word = 0;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            encoder_write_le(image, at, 0x321c2442, 4);
+            at += 4;
+            word = dest == 30 ? (uint)0x37c01c00 : 0x30001c00 | (dest << 22);
+            break;
+        case EncoderOperation.POP:
+            word = dest == 30 ? (uint)0x301f1400 : 0x30001400 | (dest << 16);
+            encoder_write_le(image, at, word, 4);
+            at += 4;
+            word = 0x321c2440;
+            break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (src <= 2047) {
+                word = sub ? (uint)0x30002402 : (uint)0x30002400;
+                if (src < 64) {
+                    word |= 0x001c0040 | (src << 22);
+                } else {
+                    word |= 0x80 | ((src & 63) << 22) | ((src >> 6) << 16);
+                }
+            } else {
+                at = linux32_load(image, at, Elf32Abi.ARC700, 2, src);
+                if (at < 0) { return -1; }
+                word = sub ? (uint)0x309c2402 : (uint)0x309c2400;
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (src <= 255) {
+                word = (uint)(load ? 0x30001400 : 0x30001c00) | src;
+            } else {
+                at = linux32_load(image, at, Elf32Abi.ARC700, 2, src);
+                if (at < 0) { return -1; }
+                encoder_write_le(image, at, 0x30822400, 4);
+                at += 4;
+                word = (uint)(load ? 0x1200 : 0x1a00);
+            }
+            word |= dest << (load ? 16 : 22);
+            break;
+        case EncoderOperation.MOV_REG32: word = 0x200a | (dest << 8) | (src << 22); break;
+        case EncoderOperation.ADD_REG32: word = 0x2000 | (dest << 8) | (dest << 16) | (src << 22); break;
+        case EncoderOperation.SUB_REG32: word = 0x2002 | (dest << 8) | (dest << 16) | (src << 22); break;
+        case EncoderOperation.MUL_REG32: word = 0x201a | (dest << 8) | (dest << 16) | (src << 22); break;
+        case EncoderOperation.CMP_REG32: word = 0x8000200c | (dest << 8) | (src << 22); break;
+        case EncoderOperation.TEST_REG32: word = 0x8000204c | (dest << 8); break;
+        case EncoderOperation.CALL_REG:
+            if (dest != 0) { return -1; }
+            word = 0x00002022;
+            break;
+        case EncoderOperation.RET: word = 0x07c02020; break;
+        default: return -1;
+    }
+    encoder_write_le(image, at, word, 4);
+    return at + 4;
+}
+
+int arc700_branch(byte image[], int at, int target, bool link, int condition) {
+    int delta = target - at;
+    int limit = condition < 0 ? 16777216 : 1048576;
+    if (delta < -limit || delta >= limit || (delta & 3) != 0) { return -1; }
+    uint low = (uint)delta & 0x7fc;
+    uint high = ((uint)delta >> 5) & 0xffc0;
+    if (condition < 0) {
+        low |= (uint)(link ? 0x802 : 1);
+        high |= ((uint)delta >> 21) & 15;
+    } else {
+        switch (condition) {
+            case 4: high |= 1; break;
+            case 5: high |= 2; break;
+            case 2: high |= 5; break;
+            case 3: high |= 6; break;
+            case 6: high |= 14; break;
+            case 7: high |= 13; break;
+            case 12: high |= 11; break;
+            case 13: high |= 10; break;
+            case 14: high |= 12; break;
+            case 15: high |= 9; break;
+            default: return -1;
+        }
+    }
+    encoder_write_le(image, at, low | (high << 16), 4);
+    return at + 4;
+}

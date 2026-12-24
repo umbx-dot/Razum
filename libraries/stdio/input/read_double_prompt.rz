@@ -1,0 +1,11 @@
+checked;
+
+import stdio.output
+
+double read_double_prompt(string prompt) {
+    unsafe {
+        write_string(prompt)
+        flush_output()
+    }
+    return read_double()
+}

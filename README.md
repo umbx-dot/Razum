@@ -1,6 +1,6 @@
 # Razum
 
-Razum is a C-like programming language for Windows x86-64 and Linux x86-64, ARM64 and RISC-V64.
+Razum is a C-like programming language for Windows x86-64 and Linux (x86-64, ARM64, RISC-V64, and 15 32-bit Linux targets).
 
 [Download](https://github.com/umbx-dot/Razum/releases/latest) · [Install](docs/install.md) · [Learn](docs/tutorial.md) · [Documentation](docs/README.md)
 

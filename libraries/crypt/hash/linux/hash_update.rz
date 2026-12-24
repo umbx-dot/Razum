@@ -17,6 +17,11 @@ bool hash_update(Hasher hasher, byte *data, long length) {
         hash_compress(hasher, &hasher.block[0]);
         hasher.used = 0;
     }
+    if (hasher.kind == Hash.SHA256 && hasher.sha_ni && length - at >= 64) {
+        long blocks = (length - at) / 64;
+        sha256_blocks_hardware(&hasher.state[0], &data[at], blocks, &sha256_constants[0]);
+        at += blocks * 64;
+    }
     while (length - at >= size) {
         hash_compress(hasher, &data[at]);
         at += size;

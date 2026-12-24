@@ -5,7 +5,7 @@ int parse_control_node(Parser *parser, ParserToken *start) {
     if (start->kind != P_KEYWORD) { return 0; }
     if (parse_accept(parser, P_KEYWORD, "if")) {
         int index = parse_node(parser, P_IF, start)
-        parser->nodes[index].first = parse_condition_node(parser)
+        parser->nodes[index].first = parse_condition_node(parser, true)
         parser->nodes[index].second = parse_statement_node(parser)
         if (parse_accept(parser, P_KEYWORD, "else")) {
             parser->nodes[index].third = parse_statement_node(parser)
@@ -14,7 +14,7 @@ int parse_control_node(Parser *parser, ParserToken *start) {
     }
     if (parse_accept(parser, P_KEYWORD, "while")) {
         int index = parse_node(parser, P_WHILE, start)
-        parser->nodes[index].first = parse_condition_node(parser)
+        parser->nodes[index].first = parse_condition_node(parser, true)
         parser->nodes[index].second = parse_statement_node(parser)
         return index
     }
@@ -27,7 +27,7 @@ int parse_control_node(Parser *parser, ParserToken *start) {
         if (!parse_accept(parser, P_KEYWORD, "while")) {
             parse_token_error(parser, P_FOUND, found, "a do loop ends with while (condition);, found")
         }
-        parser->nodes[index].first = parse_condition_node(parser)
+        parser->nodes[index].first = parse_condition_node(parser, false)
         parse_end_statement(parser)
         return index
     }

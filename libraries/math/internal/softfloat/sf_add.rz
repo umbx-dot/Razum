@@ -1,0 +1,70 @@
+ulong sf_add64(ulong a, ulong b) {
+    ulong abs_a = a & (ulong)0x7fffffffffffffff
+    ulong abs_b = b & (ulong)0x7fffffffffffffff
+    ulong inf = (ulong)0x7ff0000000000000
+    ulong qnan = (ulong)0x7ff8000000000000
+    if (abs_a > inf || abs_b > inf) {
+        return qnan
+    }
+    if (abs_a == inf) {
+        if (abs_b == inf && ((a ^ b) >> 63) != 0) {
+            return qnan
+        }
+        return a
+    }
+    if (abs_b == inf) {
+        return b
+    }
+    if (abs_a == 0 && abs_b == 0) {
+        return a & b
+    }
+    if (abs_a == 0) {
+        return b
+    }
+    if (abs_b == 0) {
+        return a
+    }
+    if (abs_a < abs_b) {
+        ulong tmp = a
+        a = b
+        b = tmp
+        abs_a = a & (ulong)0x7fffffffffffffff
+        abs_b = b & (ulong)0x7fffffffffffffff
+    }
+    ulong sign_a = a >> 63
+    ulong sign_b = b >> 63
+    int exp_a = (int)(abs_a >> 52)
+    int exp_b = (int)(abs_b >> 52)
+    ulong frac_a = abs_a & (((ulong)1 << 52) - 1)
+    ulong frac_b = abs_b & (((ulong)1 << 52) - 1)
+    ulong sig_a = (exp_a == 0 ? frac_a : (frac_a | ((ulong)1 << 52))) << 3
+    ulong sig_b = (exp_b == 0 ? frac_b : (frac_b | ((ulong)1 << 52))) << 3
+    if (exp_a == 0) { exp_a = 1 }
+    if (exp_b == 0) { exp_b = 1 }
+    sig_b = sf_shift_right_sticky(sig_b, exp_a - exp_b)
+    if (sign_a == sign_b) {
+        ulong sig = sig_a + sig_b
+        if (sig >= ((ulong)1 << 56)) {
+            sig = sf_shift_right_sticky(sig, 1)
+            exp_a++
+        } else if (exp_a == 1 && sig < ((ulong)1 << 55)) {
+            return sf_pack64(sign_a, 0, sig)
+        }
+        return sf_pack64(sign_a, exp_a, sig)
+    }
+    ulong sig = sig_a - sig_b
+    if (sig == 0) {
+        return 0
+    }
+    int lead = sf_clz64(sig)
+    if (lead > 8) {
+        int shift = lead - 8
+        sig <<= shift
+        exp_a -= shift
+    }
+    return sf_pack64(sign_a, exp_a, sig)
+}
+
+ulong sf_sub64(ulong a, ulong b) {
+    return sf_add64(a, b ^ ((ulong)1 << 63))
+}

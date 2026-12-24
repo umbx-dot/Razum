@@ -1,0 +1,121 @@
+import elf.abi32;
+import bytes.write_ordered;
+
+int linux32_load(byte code[], int at, Elf32Abi abi, int reg, uint value) {
+    if (at < 0 || at > code.length || reg < 0 || reg > 31 || at % elf32_instruction_alignment(abi) != 0) {
+        return -1;
+    }
+    int space = code.length - at;
+    uint dest = (uint)reg;
+    if (abi == Elf32Abi.I386) {
+        if (space < 5 || reg >= 8) {
+            return -1;
+        }
+        code[at] = (byte)(0xb8 + reg);
+        encoder_write_le(code, at + 1, value, 4);
+        return at + 5;
+    }
+    if (abi == Elf32Abi.ARM_EABI) {
+        if (reg >= 15 || space < 4 || (value > 255 && space < 12)) {
+            return -1;
+        }
+        if (value <= 255) {
+            encoder_write_le(code, at, 0xe3a00000 | (dest << 12) | value, 4);
+            return at + 4;
+        }
+        encoder_write_le(code, at, 0xe59f0000 | (dest << 12), 4);
+        encoder_write_le(code, at + 4, 0xea000000, 4);
+        encoder_write_le(code, at + 8, value, 4);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.M68K) {
+        if (reg >= 8 || space < 2 || (value > 127 && space < 6)) {
+            return -1;
+        }
+        if (value <= 127) {
+            encoder_write_ordered(code, at, 0x7000 | (dest << 9) | value, 2, true);
+            return at + 2;
+        }
+        encoder_write_ordered(code, at, 0x203c | (dest << 9), 2, true);
+        encoder_write_ordered(code, at + 2, value, 4, true);
+        return at + 6;
+    }
+    if (abi == Elf32Abi.SH4) {
+        int literal = (at & ~3) + 8;
+        if (reg >= 16 || space < 2 || (value > 127 && space < 12 - (at & 2))) {
+            return -1;
+        }
+        if (value <= 127) {
+            encoder_write_le(code, at, 0xe000 | (dest << 8) | value, 2);
+            return at + 2;
+        }
+        encoder_write_le(code, at, 0xd001 | (dest << 8), 2);
+        encoder_write_le(code, at + 2, (uint)(0xa003 - ((at & 2) >> 1)), 2);
+        encoder_write_le(code, at + 4, 9, 2);
+        if (literal == at + 8) {
+            encoder_write_le(code, at + 6, 9, 2);
+        }
+        encoder_write_le(code, literal, value, 4);
+        return literal + 4;
+    }
+    if (abi == Elf32Abi.ARC700) {
+        if (space < 4 || (value > 2047 && space < 8)) {
+            return -1;
+        }
+        uint first = 0x200a | ((dest & 7) << 8);
+        uint second = (dest >> 3) << 12;
+        if (value <= 2047) {
+            encoder_write_le(code, at, first | (uint)(value < 64 ? 0x40 : 0x80), 2);
+            encoder_write_le(code, at + 2, second | ((value & 63) << 6) | (value >> 6), 2);
+            return at + 4;
+        }
+        encoder_write_le(code, at, first, 2);
+        encoder_write_le(code, at + 2, second | 0xf80, 2);
+        encoder_write_le(code, at + 4, value >> 16, 2);
+        encoder_write_le(code, at + 6, value, 2);
+        return at + 8;
+    }
+    bool big = elf32_big_endian(abi);
+    uint upper = 0;
+    uint lower = 0;
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        lower = 0x34000000 | (dest << 16) | (value & 65535);
+        if (value > 65535) {
+            upper = 0x3c000000 | (dest << 16) | (value >> 16);
+            lower |= dest << 21;
+        }
+    } else if (abi == Elf32Abi.POWERPC) {
+        if (value <= 32767) {
+            lower = 0x38000000 | (dest << 21) | value;
+        } else {
+            upper = 0x3c000000 | (dest << 21) | (value >> 16);
+            lower = 0x60000000 | (dest << 21) | (dest << 16) | (value & 65535);
+        }
+    } else if (abi == Elf32Abi.SPARC) {
+        lower = 0x80102000 | (dest << 25);
+        if (value <= 4095) {
+            lower |= value;
+        } else {
+            upper = 0x01000000 | (dest << 25) | (value >> 10);
+            lower |= (dest << 14) | (value & 1023);
+        }
+    } else {
+        return -1;
+    }
+    if (space < (upper != 0 ? 8 : 4)) {
+        return -1;
+    }
+    if (upper != 0) {
+        encoder_write_ordered(code, at, upper, 4, big);
+        at += 4;
+    }
+    encoder_write_ordered(code, at, lower, 4, big);
+    return at + 4;
+}
+
+int linux32_register_value(Elf32Abi abi) {
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) { return 2; }
+    if (abi == Elf32Abi.POWERPC) { return 3; }
+    if (abi == Elf32Abi.SPARC) { return 8; }
+    return 0;
+}

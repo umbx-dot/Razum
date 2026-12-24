@@ -1,7 +1,6 @@
 #include "checking/checking.h"
 
 #include <inttypes.h>
-#include <string.h>
 
 #include "common/diagnostics.h"
 
@@ -12,10 +11,8 @@ static void check_members(const EnumType *enumeration) {
             compile_error(member->line, member->column, "%s.%s would be %" PRId64 ", which does not fit an int", enumeration->name,
                           member->name, member->value);
         }
-        for (int earlier = 0; earlier < index; earlier++) {
-            if (strcmp(LIST_AT(enumeration->members, EnumMember, earlier)->name, member->name) == 0) {
-                compile_error(member->line, member->column, "enum '%s' has two members named '%s'", enumeration->name, member->name);
-            }
+        if (find_declaration(&enumeration->member_names, &enumeration->members, offsetof(EnumMember, name), member->name) != member) {
+            compile_error(member->line, member->column, "enum '%s' has two members named '%s'", enumeration->name, member->name);
         }
     }
 }

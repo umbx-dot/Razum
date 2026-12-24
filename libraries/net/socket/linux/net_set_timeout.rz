@@ -8,6 +8,6 @@ int net_set_timeout(long socket, int events, int timeout_ms) {
     long timeout[2];
     timeout[0] = timeout_ms / 1000;
     timeout[1] = (timeout_ms % 1000) * 1000;
-    int option = events == NET_READ ? 20 : 21;
+    long option = events == NET_READ ? SO_RCVTIMEO : SO_SNDTIMEO;
     return (int)system_call6(SYS_SETSOCKOPT, socket, SOL_SOCKET, option, (long)&timeout[0], sizeof(long) * 2, 0);
 }

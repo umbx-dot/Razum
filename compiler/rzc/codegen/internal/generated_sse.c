@@ -6,17 +6,31 @@
 bool generated_sse(InternalProgram *program, const char *name, GeneratedOperand left, GeneratedOperand right, GeneratedOperand last) {
     const int packed = 0x100 | (3 << 9);
     if (last.kind != GENERATED_INVALID) {
+        if (strcmp(name, "sha256rnds2") == 0 && left.kind == GENERATED_VECTOR &&
+            (right.kind == GENERATED_VECTOR || right.kind == GENERATED_MEMORY) &&
+            (right.width == 0 || right.width == 16) && last.kind == GENERATED_VECTOR && last.reg == 0) {
+            right.width = 0;
+            generated_modrm_sse_map(program, 0x100 | 0xcb, left.reg, right, 2, -1);
+            return true;
+        }
         bool shuffle = strcmp(name, "pshufd") == 0;
+        bool shufps = strcmp(name, "shufps") == 0;
         bool carryless = strcmp(name, "pclmulqdq") == 0;
-        int maximum = shuffle || carryless ? UINT8_MAX : 7;
-        if ((!shuffle && !carryless && strcmp(name, "cmppd") != 0) || left.kind != GENERATED_VECTOR ||
-            (right.kind != GENERATED_VECTOR && right.kind != GENERATED_MEMORY) ||
-            (right.width != 0 && right.width != 16) || last.kind != GENERATED_IMMEDIATE || last.immediate > (uint64_t)maximum) {
+        bool alignr = strcmp(name, "palignr") == 0;
+        bool keygen = strcmp(name, "aeskeygenassist") == 0;
+        int maximum = shuffle || shufps || carryless || alignr || keygen ? UINT8_MAX : 7;
+        if ((!shuffle && !shufps && !carryless && !alignr && !keygen && strcmp(name, "cmppd") != 0) ||
+            left.kind != GENERATED_VECTOR || (right.kind != GENERATED_VECTOR && right.kind != GENERATED_MEMORY) ||
+            (right.width != 0 && right.width != 16) || last.kind != GENERATED_IMMEDIATE ||
+            last.immediate > (uint64_t)maximum) {
             return false;
         }
         right.width = 0;
-        if (carryless) {
-            generated_modrm_sse_map(program, packed | 0x44, left.reg, right, 3, (uint8_t)last.immediate);
+        if (carryless || alignr || keygen) {
+            int opcode = carryless ? 0x44 : alignr ? 0x0f : 0xdf;
+            generated_modrm_sse_map(program, packed | opcode, left.reg, right, 3, (uint8_t)last.immediate);
+        } else if (shufps) {
+            generated_modrm(program, 0x100 | 0xc6, left.reg, right, 1, (uint8_t)last.immediate);
         } else {
             generated_modrm(program, packed | (shuffle ? 0x70 : 0xc2), left.reg, right, 1, (uint8_t)last.immediate);
         }
@@ -50,6 +64,13 @@ bool generated_sse(InternalProgram *program, const char *name, GeneratedOperand 
     }
     if (left.kind == GENERATED_VECTOR && (right.kind == GENERATED_VECTOR || right.kind == GENERATED_MEMORY) &&
         (right.width == 0 || right.width == 16)) {
+        int sha_opcode = strcmp(name, "sha256rnds2") == 0 ? 0xcb : strcmp(name, "sha256msg1") == 0 ? 0xcc :
+                         strcmp(name, "sha256msg2") == 0 ? 0xcd : -1;
+        if (sha_opcode >= 0) {
+            right.width = 0;
+            generated_modrm_sse_map(program, 0x100 | sha_opcode, left.reg, right, 2, -1);
+            return true;
+        }
         int opcode = strcmp(name, "pshufb") == 0 ? 0x00 : strcmp(name, "aesenc") == 0 ? 0xdc :
                      strcmp(name, "aesenclast") == 0 ? 0xdd : -1;
         if (opcode >= 0) {
@@ -66,7 +87,7 @@ bool generated_sse(InternalProgram *program, const char *name, GeneratedOperand 
         int store;
     } operations[] = {
         {"movsd", 0x10, 1, 8, 0x11}, {"movss", 0x10, 2, 4, 0x11},
-        {"movaps", 0x28, 0, 16, 0x29}, {"movapd", 0x28, 3, 16, 0x29}, {"movups", 0x10, 0, 16, 0x11},
+        {"movaps", 0x28, 0, 16, 0x29}, {"movapd", 0x28, 3, 16, 0x29}, {"movups", 0x10, 0, 16, 0x11}, {"movupd", 0x10, 3, 16, 0x11},
         {"addsd", 0x58, 1, 8, 0}, {"addss", 0x58, 2, 4, 0}, {"subsd", 0x5c, 1, 8, 0}, {"subss", 0x5c, 2, 4, 0},
         {"mulsd", 0x59, 1, 8, 0}, {"mulss", 0x59, 2, 4, 0}, {"divsd", 0x5e, 1, 8, 0}, {"divss", 0x5e, 2, 4, 0},
         {"ucomisd", 0x2e, 3, 8, 0}, {"ucomiss", 0x2e, 0, 4, 0},
@@ -76,7 +97,7 @@ bool generated_sse(InternalProgram *program, const char *name, GeneratedOperand 
         {"cvtsd2ss", 0x5a, 1, 8, 0}, {"cvtss2sd", 0x5a, 2, 4, 0},
         {"movdqa", 0x6f, 3, 16, 0x7f}, {"movdqu", 0x6f, 2, 16, 0x7f},
         {"paddd", 0xfe, 3, 16, 0}, {"paddq", 0xd4, 3, 16, 0}, {"psubd", 0xfa, 3, 16, 0}, {"psubq", 0xfb, 3, 16, 0},
-        {"pmuludq", 0xf4, 3, 16, 0}, {"pxor", 0xef, 3, 16, 0}, {"por", 0xeb, 3, 16, 0}, {"pand", 0xdb, 3, 16, 0},
+        {"pmuludq", 0xf4, 3, 16, 0}, {"psadbw", 0xf6, 3, 16, 0}, {"pxor", 0xef, 3, 16, 0}, {"por", 0xeb, 3, 16, 0}, {"pand", 0xdb, 3, 16, 0},
         {"pcmpgtb", 0x64, 3, 16, 0}, {"pcmpeqb", 0x74, 3, 16, 0}, {"pcmpeqd", 0x76, 3, 16, 0},
         {"punpcklbw", 0x60, 3, 16, 0}, {"punpcklwd", 0x61, 3, 16, 0}, {"punpckldq", 0x62, 3, 16, 0}, {"punpcklqdq", 0x6c, 3, 16, 0}, {"unpcklpd", 0x14, 3, 16, 0},
         {"addpd", 0x58, 3, 16, 0}, {"subpd", 0x5c, 3, 16, 0}, {"mulpd", 0x59, 3, 16, 0}, {"divpd", 0x5e, 3, 16, 0},

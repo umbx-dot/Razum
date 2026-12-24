@@ -33,7 +33,9 @@ typedef enum {
     ENCODER_RISCV64_LOAD_MEMORY, ENCODER_RISCV64_STORE_MEMORY, ENCODER_RISCV64_SCALE_INDEX, ENCODER_RISCV64_FP,
     ENCODER_RISCV64_ADD_IMM, ENCODER_RISCV64_UNSIGNED_DIVMOD, ENCODER_RISCV64_NARROW,
     ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE,
-    ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH
+    ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH, ENCODER_LINUX_WRITE_LITERAL,
+    ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE, ENCODER_LINUX_NARROW,
+    ENCODER_LINUX_BINARY, ENCODER_LINUX32_THUNK
 } EncoderOperation;
 
 enum {
@@ -43,6 +45,7 @@ enum {
     ENCODER_ARM64_SCRATCH = 40, ENCODER_ARM64_ADDRESS = 41, ENCODER_ARM64_RESULT = 42, ENCODER_ARM64_CALLEE = 43,
     ENCODER_RISCV64_FIRST_ARGUMENT = 32, ENCODER_RISCV64_ARGUMENTS = 8, ENCODER_RISCV64_SYSCALL_NUMBER = 44,
     ENCODER_RISCV64_ZERO = 45, ENCODER_RISCV64_ADDRESS = 46, ENCODER_RISCV64_ENTRY = 47, ENCODER_RISCV64_FRAME_MAX = 0x100000,
+    ENCODER_LINUX32_FRAME_MAX = 0x100000,
     ENCODER_RISCV64_RESULT = 42, ENCODER_RISCV64_CALLEE = 43,
     ENCODER_RISCV64_LENGTH = ENCODER_RSI,
     ENCODER_RISCV64_ARGUMENT_SLOTS = 32,
@@ -94,6 +97,10 @@ typedef enum {
     RISCV64_FP_SQRT, RISCV64_FP_TO_FLOOR, RISCV64_FP_TO_CEIL, RISCV64_FP_COPY_SIGN
 } Riscv64FloatOp;
 
+typedef enum {
+    LINUX32_AND, LINUX32_OR, LINUX32_XOR, LINUX32_SHL, LINUX32_SHR, LINUX32_SAR
+} Linux32Binary;
+
 typedef struct {
     const Function *function;
     int label;
@@ -141,6 +148,22 @@ typedef struct {
     int riscv64_text_length_label;
     int divide_fault_label;
     int bounds_fault_label;
+#ifdef RAZUM_LINUX32_ENCODER
+    bool linux32_entry_sp;
+    int linux32_temporary;
+    int linux32_udiv_label;
+    int linux32_sdiv_label;
+    int linux32_strlen_label;
+    int linux32_add64_label;
+    int linux32_sub64_label;
+    int linux32_mul64_label;
+    int linux32_udiv64_label;
+    int linux32_sdiv64_label;
+    int linux32_shl64_label;
+    int linux32_shr64_label;
+    int linux32_sar64_label;
+    int linux32_decimal64_label;
+#endif
     int allocate_array_label;
     int release_array_label;
     int find_byte_label;
@@ -186,7 +209,76 @@ const char *internal_arm64_listing(const InternalProgram *program, const uint8_t
                                    int first_label, int last_label);
 const char *internal_riscv64_listing(const InternalProgram *program, const uint8_t *image, const int32_t *positions,
                                      int first_label, int last_label, bool word_positions, int code_offset);
+#ifdef RAZUM_LINUX32_ENCODER
+const char *internal_linux32_listing(const InternalProgram *program, const uint8_t *image, const int32_t *positions,
+                                     int first_label, int last_label, size_t data_offset);
+#endif
 int internal_local(const InternalProgram *program, const Symbol *symbol);
+#ifdef RAZUM_LINUX32_ENCODER
+bool internal_linux32_wide(ValueType type);
+bool internal_linux32_big_endian(TargetCPU cpu);
+int internal_linux32_lo(TargetCPU cpu);
+int internal_linux32_hi(TargetCPU cpu);
+int internal_linux32_call_saved(TargetCPU cpu);
+bool internal_linux32_scalar(ValueType type);
+bool internal_linux32_element(const Shape *shape);
+int internal_linux32_width(ValueType type);
+int internal_linux32_bias(TargetCPU cpu, ValueType type);
+void internal_linux32_narrow(InternalProgram *program, ValueType type);
+bool internal_linux32_value(InternalProgram *program, const Expression *value, ValueType type);
+bool internal_linux32_expression(InternalProgram *program, const Expression *value);
+bool internal_linux32_store(InternalProgram *program, const Symbol *symbol, const Expression *value, Operator op);
+bool internal_linux32_arithmetic(InternalProgram *program, Operator op, ValueType type);
+void internal_linux32_divmod(InternalProgram *program);
+const InternalGlobal *internal_linux32_global_slot(InternalProgram *program, const Symbol *symbol);
+bool internal_linux32_global(InternalProgram *program, const Symbol *symbol);
+bool internal_linux32_print(InternalProgram *program, const Function *target, const Expression *value);
+void internal_linux32_io(InternalProgram *program);
+void internal_linux32_wide_load(InternalProgram *program);
+void internal_linux32_wide_store(InternalProgram *program);
+bool internal_linux32_wide_binary(InternalProgram *program, Operator op, ValueType type);
+bool internal_linux32_wide_compare(InternalProgram *program, const Expression *value, int label);
+void internal_linux32_wide_runtime(InternalProgram *program);
+void internal_linux32_wide_divmod(InternalProgram *program);
+bool internal_linux32_allocate(InternalProgram *program, const Expression *value, bool array);
+bool internal_linux32_array(InternalProgram *program, const Expression *value);
+void internal_linux32_save(InternalProgram *program, bool pair);
+void internal_linux32_restore(InternalProgram *program, bool pair);
+bool internal_linux32_bind(InternalProgram *program, const Symbol *symbol, const Expression *value, bool replaces);
+void internal_linux32_release(InternalProgram *program, int offset);
+bool internal_linux32_drops(InternalProgram *program, const OwnerDrop *drop);
+bool internal_linux32_return_value(InternalProgram *program, const Statement *statement);
+bool internal_linux32_place(InternalProgram *program, const Expression *place);
+bool internal_linux32_indirect(InternalProgram *program, const Expression *place, const Expression *value, Operator op);
+void internal_linux32_bounds(InternalProgram *program, int condition);
+void internal_linux32_runtime(InternalProgram *program);
+bool internal_linux32_slice(InternalProgram *program, const Expression *value);
+bool internal_linux32_type(const Shape *shape);
+int internal_linux32_alignment(const Shape *shape);
+int internal_linux32_array_width(const Shape *shape);
+int internal_linux32_storage(const Shape *shape);
+int internal_linux32_field_offset(const StructType *structure, const Field *target);
+void internal_linux32_clear(InternalProgram *program, int offset, int size);
+void internal_linux32_copy(InternalProgram *program, int size, bool word_aligned);
+void internal_linux32_record_owners(InternalProgram *program, const StructType *structure, int offset, bool clear);
+bool internal_linux32_record_call(InternalProgram *program, const Expression *value, const Symbol *target, int offset);
+bool internal_linux32_assign(InternalProgram *program, const Expression *target, const Expression *value,
+                             Operator op, bool replaces);
+int internal_linux32_slot(const Function *function, const Symbol *symbol);
+bool internal_linux32_initialize(InternalProgram *program, const Shape *shape, int offset, const Expression *value);
+bool internal_linux32_index(InternalProgram *program, const Expression *access, const Expression *value, Operator op);
+bool internal_linux32_signature(const Function *function);
+bool internal_linux32_call_into(InternalProgram *program, const Expression *value, int result, bool indirect);
+bool internal_linux32_call(InternalProgram *program, const Expression *value);
+void internal_linux32_float_literal(InternalProgram *program, double value, bool single);
+void internal_linux32_push_wide(InternalProgram *program);
+bool internal_linux32_float_call1(InternalProgram *program, const char *name, bool wide_arg);
+bool internal_linux32_float_apply(InternalProgram *program, Operator op, ValueType result_type);
+bool internal_linux32_float_compare(InternalProgram *program, const Expression *value, int label);
+bool internal_linux32_math_unary(InternalProgram *program, const InternalFunction *entry);
+bool internal_linux32_map(InternalProgram *program, const Expression *call);
+bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunction *entry);
+#endif
 bool internal_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_expression(InternalProgram *program, const Expression *value);
 bool internal_riscv64_value(InternalProgram *program, const Expression *value, ValueType type);
@@ -331,6 +423,9 @@ InternalFlow internal_if(InternalProgram *program, const Statement *statement);
 InternalFlow internal_loop(InternalProgram *program, const Statement *statement);
 InternalFlow internal_arm64_switch(InternalProgram *program, const Statement *statement);
 InternalFlow internal_riscv64_switch(InternalProgram *program, const Statement *statement);
+#ifdef RAZUM_LINUX32_ENCODER
+InternalFlow internal_linux32_switch(InternalProgram *program, const Statement *statement);
+#endif
 InternalFlow internal_arm64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 InternalFlow internal_riscv64_asm(InternalProgram *program, const char *assembly, const char *path, int line);
 void internal_arm64_link_asm(InternalProgram *program, const PointerList *units, TextBuffer *symbols, TextBuffer *names);
@@ -339,4 +434,7 @@ InternalFlow internal_statement(InternalProgram *program, const Statement *state
 TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Program *runtime, const PointerList *units, const char **listing);
 TextBuffer emit_arm64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
 TextBuffer emit_riscv64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
+#ifdef RAZUM_LINUX32_ENCODER
+TextBuffer emit_linux32_library(const Program *program, TargetCPU cpu, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
+#endif
 #endif

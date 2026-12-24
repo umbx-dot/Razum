@@ -1,4 +1,8 @@
 void sha256_block(Hasher hasher, byte *block) {
+    if (hasher.sha_ni) {
+        sha256_blocks_hardware(&hasher.state[0], block, 1, &sha256_constants[0]);
+        return;
+    }
     uint words[64];
     for (int index = 0; index < 16; index++) {
         words[index] = ((uint)block[4 * index] << 24) | ((uint)block[4 * index + 1] << 16) | ((uint)block[4 * index + 2] << 8) |

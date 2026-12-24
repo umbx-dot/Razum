@@ -33,15 +33,16 @@ static ValueType check_print(Checker *checker, Expression *call, bool line_end, 
             Expression *value = LIST_AT(argument->list, Expression, index);
             Expression *part = new_expression(EXPRESSION_CALL, value->line, value->column);
             part->call.name = name;
-            list_push(&part->call.arguments, value);
+            arena_list_push(&part->call.arguments, value);
             part->type = check_print(checker, part, line_end && index + 1 == argument->list.count, true);
-            list_push(&call->call.arguments, part);
+            arena_list_push(&call->call.arguments, part);
         }
         return TYPE_VOID;
     }
     ValueType type = check_expression(checker, argument);
     bool checked_text = managed_array(argument->shape) && argument->shape->element->kind == TYPE_CHAR;
     if (checked_text) {
+        hoist_owned_temporary(checker, argument);
         type = TYPE_STRING;
     } else if (type == TYPE_ARRAY && can_store(TYPE_STRING, argument)) {
         type = TYPE_STRING;
@@ -128,6 +129,11 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
         const Shape *parameter = LIST_AT(signature->parameters, Shape, index);
         check_expression(checker, argument);
         store_text_as_char(parameter, argument);
+        if (parameter->kind == TYPE_STRING && owned_string(argument->shape)) {
+            hoist_owned_temporary(checker, argument);
+        } else if (managed_array(parameter) && pointer_mode(parameter) == POINTER_SHARED) {
+            hoist_owned_temporary(checker, argument);
+        }
         bool through_pointer = parameter->kind == TYPE_STRUCT && argument->type == TYPE_POINTER && argument->shape != NULL &&
                                same_shape(argument->shape->element, parameter);
         bool by_reference = parameter->kind == TYPE_STRUCT && argument->type == TYPE_STRUCT && same_shape(argument->shape, parameter);
@@ -174,8 +180,14 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     Function *function = find_function(checker->program, call->call.name);
     if (function == NULL) {
+        if (strcmp(call->call.name, "range") == 0) {
+            compile_error(call->line, call->column, "use range in a loop, as in for i in range(10) { ... }");
+        }
         if (strcmp(call->call.name, "shrink_array") == 0) {
             return check_shrink_array(checker, call);
+        }
+        if (strcmp(call->call.name, "shrink_string") == 0) {
+            return check_shrink_string(checker, call);
         }
         if (strcmp(call->call.name, "has_key") == 0) {
             return check_map_membership(checker, call);
@@ -192,7 +204,16 @@ ValueType check_call(Checker *checker, Expression *call) {
         function->parameters.count == 1) {
         Expression *prompt = new_expression(EXPRESSION_STRING, call->line, call->column);
         prompt->string.bytes = "";
-        list_push(&call->call.arguments, prompt);
+        arena_list_push(&call->call.arguments, prompt);
+    }
+    if (function->is_library && call->call.arguments.count == 1 && function->parameters.count == 0) {
+        const char *prompted = strcmp(function->name, "read_int") == 0 ? "read_int_prompt" :
+                               strcmp(function->name, "read_long") == 0 ? "read_long_prompt" :
+                               strcmp(function->name, "read_double") == 0 ? "read_double_prompt" : NULL;
+        Function *replacement = prompted != NULL ? find_function(checker->program, prompted) : NULL;
+        if (replacement != NULL) {
+            function = replacement;
+        }
     }
     if (call->call.arguments.count != function->parameters.count) {
         compile_error(call->line, call->column, "'%s' takes %d argument(s), not %d",
@@ -206,6 +227,11 @@ ValueType check_call(Checker *checker, Expression *call) {
         Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
         ValueType type = check_expression(checker, argument);
         store_text_as_char(parameter->shape, argument);
+        if (parameter->type == TYPE_STRING && owned_string(argument->shape)) {
+            hoist_owned_temporary(checker, argument);
+        } else if (managed_array(parameter->shape) && pointer_mode(parameter->shape) == POINTER_SHARED) {
+            hoist_owned_temporary(checker, argument);
+        }
         if (is_aggregate(parameter->type) && !managed_array(parameter->shape)) {
             if (managed_array(argument->shape)) {
                 compile_error(argument->line, argument->column, "a managed array needs a checked array parameter");
@@ -233,8 +259,11 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     call->call.target = function;
     call->shape = function->return_shape;
-    if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64) &&
-        !checker->program->native_text) {
+    if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+         || linux32_cpu(checker->program->cpu)
+#endif
+        ) && !checker->program->native_text) {
         checker->program->native_text = linux_text_replacement(function) != NULL && strcmp(function->name, "length") != 0;
     }
     if (function->is_library && function->return_type == TYPE_VOID && function->parameters.count == 1) {
@@ -248,8 +277,10 @@ ValueType check_call(Checker *checker, Expression *call) {
         } else if (parameter == TYPE_STRING) {
             checker->program->native_stdio |= strcmp(path, "<rzc>/libraries/stdio/output/write_formatted_text.rz") == 0;
         }
-    } else if (function->is_library && function->return_type == TYPE_DOUBLE && function->parameters.count == 0) {
-        checker->program->native_stdio |= strcmp(function->source_path, "<rzc>/libraries/stdio/input/read_double.rz") == 0;
+    } else if (function->is_library && function->return_type == TYPE_DOUBLE &&
+               (function->parameters.count == 0 || function->parameters.count == 1)) {
+        checker->program->native_stdio |= strcmp(function->source_path, "<rzc>/libraries/stdio/input/read_double.rz") == 0 ||
+                                         strcmp(function->source_path, "<rzc>/libraries/stdio/input/read_double_prompt.rz") == 0;
     }
     if (checker->function != NULL) {
         checker->function->has_managed_values |= function->managed_signature;

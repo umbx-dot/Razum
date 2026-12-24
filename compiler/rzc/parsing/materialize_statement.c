@@ -10,7 +10,7 @@ static SwitchCase *materialize_case(const ParseNode *nodes, int index) {
     branch->column = node->column;
     branch->is_default = node->flags != 0;
     for (int value = node->first; value != 0; value = nodes[value].next) {
-        list_push(&branch->values, materialize_expression(nodes, value));
+        arena_list_push(&branch->values, materialize_expression(nodes, value));
     }
     branch->body = materialize_statement(nodes, node->second);
     return branch;
@@ -44,7 +44,7 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
         case STATEMENT_BLOCK:
             statement->is_unsafe = node->flags != 0;
             for (int child = node->first; child != 0; child = nodes[child].next) {
-                list_push(&statement->block, materialize_statement(nodes, child));
+                arena_list_push(&statement->block, materialize_statement(nodes, child));
             }
             break;
         case STATEMENT_DECLARATION: {
@@ -95,7 +95,7 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
         case STATEMENT_SWITCH:
             statement->switch_statement.value = materialize_expression(nodes, node->first);
             for (int branch = node->second; branch != 0; branch = nodes[branch].next) {
-                list_push(&statement->switch_statement.cases, materialize_case(nodes, branch));
+                arena_list_push(&statement->switch_statement.cases, materialize_case(nodes, branch));
             }
             break;
         case STATEMENT_BREAK:

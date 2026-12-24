@@ -22,6 +22,24 @@ static bool emit_single_scalar_call(FunctionContext *context, Expression *call) 
         return false;
     }
     Expression *argument = LIST_AT(call->call.arguments, Expression, 0);
+    if (target->is_library && target->source_path != NULL) {
+        if (strcmp(target->source_path, "<rzc>/libraries/math/real/sqrt.rz") == 0) {
+            emit_value(context, argument, TYPE_DOUBLE);
+            emit(context, "sqrtsd xmm0, xmm0");
+            return true;
+        }
+        if (strcmp(target->source_path, "<rzc>/libraries/threads/atomic/atomic_load.rz") == 0) {
+            Operand operand;
+            if (int_operand(argument, &operand)) {
+                emit(context, "mov rcx, %s", operand.text);
+            } else if (!emit_wide_tree(context, argument, "rcx")) {
+                emit_int(context, argument);
+                emit(context, "mov rcx, rax");
+            }
+            emit(context, "mov rax, qword [rcx]");
+            return true;
+        }
+    }
     Operand operand;
     if (is_floating(parameter->type)) {
         emit_value(context, argument, parameter->type);
@@ -71,6 +89,10 @@ static Operand scalar_operand(FunctionContext *context, Expression *argument, Va
     Operand operand = {0};
     if (argument->kind == EXPRESSION_STRING) {
         return string_address(context, argument->string.bytes, argument->string.length);
+    }
+    if (managed_array(argument->shape)) {
+        emit_array_value(context, argument);
+        return into_temp(context, "mov", "rax", temps);
     }
     if (is_aggregate(argument->type)) {
         return address_operand(context, argument, temps);

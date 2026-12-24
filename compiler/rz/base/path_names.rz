@@ -58,6 +58,21 @@ string rz_parent(string path) {
 string rz_platform(int platform, int architecture) {
     if (architecture == RZ_ARM64) { return "linux-arm64"; }
     if (architecture == RZ_RISCV64) { return "linux-riscv64"; }
+    if (architecture == RZ_I486) { return "linux-i486"; }
+    if (architecture == RZ_I586) { return "linux-i586"; }
+    if (architecture == RZ_I686) { return "linux-i686"; }
+    if (architecture == RZ_ARMV4L) { return "linux-armv4l"; }
+    if (architecture == RZ_ARMV5L) { return "linux-armv5l"; }
+    if (architecture == RZ_ARMV6L) { return "linux-armv6l"; }
+    if (architecture == RZ_ARMV7L) { return "linux-armv7l"; }
+    if (architecture == RZ_MIPS) { return "linux-mips"; }
+    if (architecture == RZ_MIPSEL) { return "linux-mipsel"; }
+    if (architecture == RZ_POWERPC) { return "linux-powerpc"; }
+    if (architecture == RZ_POWERPC_440FP) { return "linux-powerpc-440fp"; }
+    if (architecture == RZ_M68K) { return "linux-m68k"; }
+    if (architecture == RZ_SH4) { return "linux-sh4"; }
+    if (architecture == RZ_SPARC) { return "linux-sparc"; }
+    if (architecture == RZ_ARC700) { return "linux-arc700"; }
     return platform == RZ_WINDOWS ? "windows-x64" : "linux-x64"
 }
 

@@ -9,6 +9,7 @@ bool hash_start(Hasher hasher, Hash kind) {
     hasher.kind = kind;
     hasher.active = kind >= Hash.MD5 && kind <= Hash.SHA512;
     hasher.keyed = false;
+    hasher.sha_ni = kind == Hash.SHA256 && sha256_cpu_features() != 0;
     hasher.used = 0;
     hasher.total = 0;
     for (int index = 0; index < 8; index++) {

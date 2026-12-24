@@ -1,15 +1,53 @@
 import threads.system;
+import threads.atomic;
 
 ChannelResult channel_receive_timeout(Channel *channel, long *value, uint milliseconds) {
-    ulong deadline = GetTickCount64() + milliseconds;
+    if (channel.ring) {
+        ChannelResult result = channel_ring_try_receive(channel, value, false);
+        if (result != ChannelResult.EMPTY || milliseconds == 0) {
+            return result;
+        }
+        for (int spin = 0; spin < 64; spin++) {
+            result = channel_ring_try_receive(channel, value, false);
+            if (result != ChannelResult.EMPTY) {
+                return result;
+            }
+        }
+        ulong deadline = milliseconds == INFINITE ? 0 : GetTickCount64() + milliseconds;
+        AcquireSRWLockExclusive(&channel.lock);
+        atomic_add(&channel.recv_waiters, 1);
+        result = channel_ring_try_receive(channel, value, true);
+        while (result == ChannelResult.EMPTY) {
+            uint wait = INFINITE;
+            if (milliseconds != INFINITE) {
+                ulong now = GetTickCount64();
+                if (now >= deadline) {
+                    atomic_add(&channel.recv_waiters, -1);
+                    ReleaseSRWLockExclusive(&channel.lock);
+                    return ChannelResult.TIMED_OUT;
+                }
+                wait = (uint)(deadline - now);
+            }
+            SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0);
+            result = channel_ring_try_receive(channel, value, true);
+        }
+        atomic_add(&channel.recv_waiters, -1);
+        ReleaseSRWLockExclusive(&channel.lock);
+        return result;
+    }
+    ulong deadline = milliseconds != INFINITE && milliseconds != 0 ? GetTickCount64() + milliseconds : 0;
     AcquireSRWLockExclusive(&channel.lock);
     while (channel.count == 0 && !channel.closed) {
+        if (milliseconds == 0) {
+            ReleaseSRWLockExclusive(&channel.lock);
+            return ChannelResult.EMPTY;
+        }
         uint wait = INFINITE;
         if (milliseconds != INFINITE) {
             ulong now = GetTickCount64();
             if (now >= deadline) {
                 ReleaseSRWLockExclusive(&channel.lock);
-                return milliseconds == 0 ? ChannelResult.EMPTY : ChannelResult.TIMED_OUT;
+                return ChannelResult.TIMED_OUT;
             }
             wait = (uint)(deadline - now);
         }

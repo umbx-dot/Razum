@@ -1,0 +1,185 @@
+import bridge.native;
+import elf.header32;
+import linux32.arm;
+import linux32.i386;
+import linux32.branch;
+import linux32.write;
+import linux32.index;
+import linux32.mapping;
+import linux32.memory;
+import linux32.narrow;
+import linux32.binary;
+import linux32.syscall6;
+import linux32.atomic;
+import linux32.library;
+
+export int rzc_encode_linux32(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
+                              byte writable[], int zero_fill, ulong fixups[], int target) {
+    Elf32Abi abi = (Elf32Abi)target;
+    if (image.length > 2147483647 || target < 0 || target > (int)Elf32Abi.ARC700 || zero_fill < 0 ||
+        writable.length > 2147483631 || (((int)writable.length + 15) & ~15) > 2147483647 - zero_fill) {
+        return -1;
+    }
+    for (int label = 0; label < labels.length; label++) {
+        labels[label] = -1;
+    }
+    bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
+    bool big = elf32_big_endian(abi);
+    int bss_start = ((int)writable.length + 15) & ~15;
+    int data_memory = zero_fill > 0 ? bss_start + zero_fill : (int)writable.length;
+    bool has_writable = data_memory > 0;
+    int base = linux32_register_value(abi);
+    int start = elf32_code_offset(data_memory);
+    int reserve = (int)data.length + (has_writable ? (int)writable.length + 16 : 0);
+    if (reserve > image.length - start) { return -1; }
+    int limit = (int)image.length - reserve;
+    int at = start;
+    for (int index = 0; index < instructions.length; index++) {
+        EncoderInstruction item = instructions[index];
+        int first = item.first;
+        EncoderOperation op = (EncoderOperation)item.operation;
+        if (at < 0 || at > limit - 24) { return -1; }
+        if (op == EncoderOperation.LABEL) {
+            if (first < 0 || first >= labels.length || labels[first] >= 0) { return -1; }
+            labels[first] = at;
+        } else if (op == EncoderOperation.CALL || op == EncoderOperation.JUMP || op == EncoderOperation.JUMP_IF) {
+            if (first < 0 || first >= labels.length) { return -1; }
+            instructions[index].fixup = at;
+            at = linux32_branch(image, at, abi, item, at);
+        } else if (op == EncoderOperation.MOV_IMM || (op == EncoderOperation.ZERO_REG32 && abi != Elf32Abi.I386)) {
+            at = linux32_load(image, at, abi, base + first, item.second);
+        } else if (op == EncoderOperation.DATA_ADDRESS) {
+            instructions[index].fixup = at;
+            at = linux32_load(image, at, abi, base + first, (uint)ELF32_BASE);
+        } else if (op == EncoderOperation.LINUX_WRITE_LITERAL) {
+            if (at > limit - 48 || first < 0 || first > data.length || item.second > data.length - first) { return -1; }
+            instructions[index].fixup = at;
+            at = linux32_write_literal(image, at, abi, ELF32_BASE, item.second);
+        } else if (op == EncoderOperation.LINUX_INDEX_LOAD || op == EncoderOperation.LINUX_INDEX_STORE) {
+            if (at > limit - 20) { return -1; }
+            at = linux32_index(image, at, abi, item.second, op == EncoderOperation.LINUX_INDEX_STORE);
+        } else if (op == EncoderOperation.ADDRESS_STACK || op == EncoderOperation.LINUX_LOAD || op == EncoderOperation.LINUX_STORE) {
+            at = linux32_memory(image, at, abi, op, first, item.second);
+        } else if (op == EncoderOperation.LINUX_NARROW) {
+            at = linux32_narrow(image, at, abi, first, item.second);
+        } else if (op == EncoderOperation.LINUX_BINARY) {
+            at = linux32_binary(image, at, abi, first);
+        } else if (op == EncoderOperation.SYSCALL) {
+            if (first == 0) {
+                if (at > limit - 64) { return -1; }
+                at = linux32_syscall6(image, at, abi);
+            } else if (first == 10) {
+                if (at > limit - 48) { return -1; }
+                at = linux32_atomic_lock(image, at, abi);
+            } else if (first == 11) {
+                if (at > limit - 48) { return -1; }
+                at = linux32_atomic_unlock(image, at, abi);
+            } else if (first == 12) {
+                if (at > limit - 80) { return -1; }
+                at = linux32_clone(image, at, abi);
+            } else if (first == (int)Linux32Call.WRITE) {
+                if (at > limit - 48) { return -1; }
+                at = linux32_io_fd(image, at, abi, item.extra == 1 ? (uint)2 : (uint)1, Linux32Call.WRITE);
+            } else if (first == (int)Linux32Call.READ) {
+                if (at > limit - 64) { return -1; }
+                at = linux32_io_fd(image, at, abi, 0, Linux32Call.READ);
+            } else if (first == (int)Linux32Call.MAP || first == (int)Linux32Call.UNMAP) {
+                if (at > limit - 80) { return -1; }
+                at = linux32_mapping(image, at, abi, first == (int)Linux32Call.MAP);
+            } else {
+                return -1;
+            }
+        } else if (op == EncoderOperation.LINUX_EXIT) {
+            if (abi == Elf32Abi.I386) {
+                encoder_write_le(image, at, 0xc389, 2);
+                at += 2;
+            } else if (abi == Elf32Abi.SH4 || abi == Elf32Abi.M68K) {
+                encoder_write_le(image, at, (uint)(abi == Elf32Abi.SH4 ? 0x6403 : 0x0022), 2);
+                at += 2;
+            } else if (mips) {
+                encoder_write_ordered(image, at, 0x00402021, 4, big);
+                at += 4;
+            }
+            at = linux32_syscall(image, at, abi, Linux32Call.EXIT);
+        } else if (abi == Elf32Abi.I386) {
+            at = i386_instruction(image, at, item);
+        } else if (mips) {
+            at = mips32_instruction(image, at, item, big);
+        } else if (abi == Elf32Abi.POWERPC) {
+            at = ppc32_instruction(image, at, item);
+        } else if (abi == Elf32Abi.M68K) {
+            at = m68k_instruction(image, at, item);
+        } else if (abi == Elf32Abi.SH4) {
+            at = sh4_instruction(image, at, item);
+        } else if (abi == Elf32Abi.SPARC) {
+            at = sparc32_instruction(image, at, item);
+        } else if (abi == Elf32Abi.ARC700) {
+            at = arc700_instruction(image, at, item);
+        } else {
+            at = arm32_instruction(image, at, item);
+        }
+    }
+    if (at < 0 || (long)at + ELF32_BASE + data.length > 2147483647) { return -1; }
+    int rodata_end = at + (int)data.length;
+    int rw_offset = has_writable ? ((rodata_end + 15) & ~15) : 0;
+    if (has_writable && ((long)ELF32_BASE + ELF32_PAGE + rw_offset + data_memory > 2147483647 ||
+                         rw_offset > image.length - (int)writable.length)) {
+        return -1;
+    }
+    for item in instructions {
+        EncoderOperation op = (EncoderOperation)item.operation;
+        if (op == EncoderOperation.LINUX_WRITE_LITERAL) {
+            uint address = (uint)(ELF32_BASE + at + item.first);
+            if (linux32_write_literal(image, item.fixup, abi, address, item.second) < 0) { return -1; }
+        } else if (op == EncoderOperation.DATA_ADDRESS) {
+            uint address = 0;
+            if (item.extra == 0) {
+                if (item.second > (uint)data.length) { return -1; }
+                address = (uint)(ELF32_BASE + at) + item.second;
+            } else if (item.extra == 1) {
+                if (!has_writable || item.second > (uint)writable.length) { return -1; }
+                address = (uint)(ELF32_BASE + ELF32_PAGE + rw_offset) + item.second;
+            } else if (item.extra == 2) {
+                if (!has_writable || item.second > (uint)zero_fill) { return -1; }
+                address = (uint)(ELF32_BASE + ELF32_PAGE + rw_offset + bss_start) + item.second;
+            } else if (item.extra == 3) {
+                if ((int)item.second < 0 || (int)item.second >= labels.length || labels[(int)item.second] < start) { return -1; }
+                address = (uint)(ELF32_BASE + labels[(int)item.second]);
+            } else {
+                return -1;
+            }
+            if (linux32_load(image, item.fixup, abi, base + item.first, address) < 0) { return -1; }
+        } else if (op == EncoderOperation.CALL || op == EncoderOperation.JUMP || op == EncoderOperation.JUMP_IF) {
+            int destination = labels[item.first];
+            if (destination < start || destination >= at ||
+                linux32_branch(image, item.fixup, abi, item, destination) < 0) { return -1; }
+        }
+    }
+    for (int index = 0; index < data.length; index++) {
+        image[at + index] = data[index];
+    }
+    if (has_writable) {
+        for (int pad = rodata_end; pad < rw_offset; pad++) {
+            image[pad] = 0;
+        }
+        for (int index = 0; index < writable.length; index++) {
+            image[rw_offset + index] = writable[index];
+        }
+        for fixup in fixups {
+            uint site = (uint)(fixup & 0xffffffff);
+            uint target_id = (uint)(fixup >> 32);
+            if (site > (uint)writable.length - 4) { return -1; }
+            uint address = 0;
+            if ((target_id & 0x80000000) != 0) {
+                int label = (int)(target_id & 0x7fffffff);
+                if (label < 0 || label >= labels.length || labels[label] < start) { return -1; }
+                address = (uint)(ELF32_BASE + labels[label]);
+            } else {
+                if (target_id > (uint)data.length) { return -1; }
+                address = (uint)(ELF32_BASE + at) + target_id;
+            }
+            encoder_write_ordered(image, rw_offset + (int)site, address, 4, big);
+        }
+    }
+    return elf32_header(image, abi, rodata_end - start, 0, rw_offset, (int)writable.length, data_memory);
+}

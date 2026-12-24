@@ -44,6 +44,16 @@ int parse_shape_node(Parser *parser) {
         parse_take(parser)
         int index = parse_shape_node(parser)
         ParseNode *base = &parser->nodes[index]
+        if (mode == 1 && base->flags == 0 && base->detail == P_TEXT_TYPE && !parse_op(parser, 0, "[")) {
+            int character = parse_new_shape(parser, P_CHARACTER, token)
+            parser->nodes[character].line = base->line
+            parser->nodes[character].column = base->column
+            int array = parse_new_shape(parser, P_ARRAY, token)
+            parser->nodes[array].first = character
+            parser->nodes[array].value = (ulong)(long)-2
+            parser->nodes[array].flags = 1
+            return array
+        }
         if (base->flags != 0 || (base->detail != P_POINTER && !parse_op(parser, 0, "["))) {
             parse_token_error(parser, P_POINTER_PREFIX, token, "")
             return 0

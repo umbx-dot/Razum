@@ -8,5 +8,5 @@ void http_catch_interrupt() {
     }
     LinuxSignalAction action;
     http_signal_action(action, http_interrupt_handler);
-    system_call(SYS_RT_SIGACTION, SIGINT, (long)&action, 0, 8);
+    system_call(SYS_RT_SIGACTION, SIGINT, (long)&action, 0, LINUX_SIGSET_SIZE);
 }

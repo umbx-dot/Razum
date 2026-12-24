@@ -1,0 +1,23 @@
+int sf_cmp64(ulong a, ulong b) {
+    ulong inf = (ulong)0x7ff0000000000000
+    ulong abs_a = a & (ulong)0x7fffffffffffffff
+    ulong abs_b = b & (ulong)0x7fffffffffffffff
+    if (abs_a > inf || abs_b > inf) {
+        return 2
+    }
+    if (abs_a == 0 && abs_b == 0) {
+        return 0
+    }
+    if (a == b) {
+        return 0
+    }
+    bool neg_a = (a >> 63) != 0
+    bool neg_b = (b >> 63) != 0
+    if (neg_a != neg_b) {
+        return neg_a ? -1 : 1
+    }
+    if (neg_a) {
+        return a > b ? -1 : 1
+    }
+    return a < b ? -1 : 1
+}

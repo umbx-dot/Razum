@@ -15,7 +15,7 @@ static bool contains_product(const Expression *expression, const Symbol *left, c
            contains_product(expression->binary.right, left, right);
 }
 
-static const Expression *double_assignment(const Statement *statement, const Symbol **target) {
+static const Expression *double_assignment(const FunctionContext *context, const Statement *statement, const Symbol **target) {
     const Expression *value;
     if (statement->kind == STATEMENT_DECLARATION) {
         *target = statement->declaration.symbol;
@@ -28,15 +28,15 @@ static const Expression *double_assignment(const Statement *statement, const Sym
         return NULL;
     }
     return (*target)->type == TYPE_DOUBLE && (*target)->register_name != NULL && value != NULL &&
-           double_tree_fits(value) ? value : NULL;
+           double_tree_fits(context, value) ? value : NULL;
 }
 
-static int last_use(const Statement *body, const Symbol *left, const Symbol *right) {
+static int last_use(const FunctionContext *context, const Statement *body, const Symbol *left, const Symbol *right) {
     int last = -1;
     for (int i = 0; i < body->block.count; i++) {
         const Statement *statement = LIST_AT(body->block, Statement, i);
         const Symbol *target;
-        const Expression *value = double_assignment(statement, &target);
+        const Expression *value = double_assignment(context, statement, &target);
         if (value == NULL) {
             break;
         }
@@ -66,7 +66,7 @@ static void collect(FunctionContext *context, const Expression *expression, cons
             return;
         }
     }
-    int last = last_use(body, left, right);
+    int last = last_use(context, body, left, right);
     if (last >= 0) {
         const char *reg = reserve_loop_vector(context, products->count);
         if (reg != NULL) {
@@ -84,7 +84,7 @@ void plan_loop_products(FunctionContext *context, Expression *condition, const S
     }
     if (condition->kind != EXPRESSION_BINARY || condition->binary.operation != TYPE_DOUBLE ||
         condition->binary.operator < OP_EQUAL || condition->binary.operator > OP_GREATER_EQUAL ||
-        !double_tree_fits(condition->binary.left) || !double_tree_fits(condition->binary.right)) {
+        !double_tree_fits(context, condition->binary.left) || !double_tree_fits(context, condition->binary.right)) {
         return;
     }
     collect(context, condition->binary.left, body, products);

@@ -31,17 +31,26 @@ static bool static_offset(const Expression *expression, const Symbol **root, lon
     }
 }
 
-bool place_text(const Expression *expression, char *text, size_t size) {
+bool place_text_in(const FunctionContext *context, const Expression *expression, char *text, size_t size) {
     if (expression->kind == EXPRESSION_INDEX) {
         const Expression *base = expression->index.base;
         const Expression *index = expression->index.index;
         int scale = shape_size(expression->shape);
         if ((scale == 1 || scale == 2 || scale == 4 || scale == 8) &&
-            (base->type == TYPE_POINTER || base->type == TYPE_STRING) && base->kind == EXPRESSION_NAME &&
-            base->name.symbol->register_name != NULL && index->kind == EXPRESSION_NAME &&
+            base->kind == EXPRESSION_NAME && index->kind == EXPRESSION_NAME &&
             index->name.symbol->register_name != NULL) {
-            snprintf(text, size, "%s + %s*%d", base->name.symbol->register_name, index->name.symbol->register_name, scale);
-            return true;
+            if ((base->type == TYPE_POINTER || base->type == TYPE_STRING) &&
+                base->name.symbol->register_name != NULL) {
+                snprintf(text, size, "%s + %s*%d", base->name.symbol->register_name, index->name.symbol->register_name, scale);
+                return true;
+            }
+            if (base->type == TYPE_ARRAY && !base->name.symbol->is_reference &&
+                base->name.symbol->kind != SYMBOL_GLOBAL && !managed_array(base->shape) &&
+                (!expression->index.needs_bounds_check ||
+                 (context != NULL && index_range_covers(context->index_range, expression)))) {
+                snprintf(text, size, "rsp + %s*%d + %s", index->name.symbol->register_name, scale, base->name.symbol->label);
+                return true;
+            }
         }
     }
     const Symbol *root = NULL;
@@ -56,6 +65,10 @@ bool place_text(const Expression *expression, char *text, size_t size) {
         snprintf(text, size, "%s%s + %lld", base, root->label, offset);
     }
     return true;
+}
+
+bool place_text(const Expression *expression, char *text, size_t size) {
+    return place_text_in(NULL, expression, text, size);
 }
 
 static void emit_base_address(FunctionContext *context, Expression *base) {
@@ -112,7 +125,7 @@ static void emit_index_address(FunctionContext *context, Expression *expression)
 
 void emit_address(FunctionContext *context, Expression *expression) {
     char place[OPERAND_SIZE];
-    if (place_text(expression, place, sizeof place)) {
+    if (place_text_in(context, expression, place, sizeof place)) {
         emit(context, "lea rax, [%s]", place);
         return;
     }

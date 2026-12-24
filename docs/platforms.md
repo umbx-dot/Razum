@@ -1,6 +1,6 @@
 # Platforms
 
-Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64. The compiler can target all four systems. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64, and cross-compiles out of the box to all four 64-bit hosts plus 15 32-bit Linux targets across 9 ABI families. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -61,6 +61,29 @@ rz build --platform linux-riscv64
 Rasm emits little-endian LP64D executables, relocatable `.o` objects and shared `.so` libraries with C ABI headers. Use `-S` to emit a listing or `--asm` to keep it alongside the binary. The stack frame limit is 1 MiB per function. [RISC-V ELF ABI](https://riscv-non-isa.github.io/riscv-elf-psabi-doc/)
 
 The 92 Linux program fixtures pass in plain and optimized builds under QEMU. Debian 13 provides the glibc package baseline. Alpine 3.25 provides the musl baseline. [Install Razum](install.md#linux) · [Cross-build helpers](codegen.md)
+
+## 32-bit Linux targets
+
+`rzc` and `rz` cross-compile standalone static ELF executables, relocatable `.o` objects, pure-PIC `.so` shared libraries (zero `DT_TEXTREL`, native C-ABI thunks and `.h` headers), and `-S`/`--asm` listings for 15 32-bit Linux targets across 9 ABI families out of the box (no external assembler, linker, or C runtime required):
+
+| Family | Targets (`--target` / `--platform`) | Endianness |
+|---|---|---|
+| x86-32 | `linux-i486`, `linux-i586`, `linux-i686` | Little-endian |
+| ARM32 (EABI) | `linux-armv4l`, `linux-armv5l`, `linux-armv6l`, `linux-armv7l` | Little-endian |
+| MIPS32 (O32) | `linux-mips`, `linux-mipsel` | Big / little-endian |
+| PowerPC32 | `linux-powerpc`, `linux-powerpc-440fp` | Big-endian |
+| Motorola 68k | `linux-m68k` | Big-endian |
+| SuperH SH-4 | `linux-sh4` | Little-endian |
+| SPARC V8 | `linux-sparc` | Big-endian |
+| Synopsys ARC | `linux-arc700` | Little-endian |
+
+```sh
+rzc hello.rz --target linux-armv7l -O -o hello-arm32
+rzc api.rz --target linux-i686 --shared -o libapi.so
+rz build --platform linux-i486
+```
+
+All 15 targets provide full non-GUI Linux parity (`stdio`, `text`, `math` with IEEE-754 soft-float, `array`, `json`, `time`, `crypt`, `filesystem`, `process`, `net`, `threads` with 64-bit atomics and `clone`, `http` server, `linux` syscalls, owned memory, checked slices, C-ABI `.o`/`.so` interop, `-S`/`--asm` listings, and up to 1 MiB stack frames). GUI support and hosted native 32-bit compiler packages are not included on 32-bit Linux targets.
 
 ## How the source is split
 

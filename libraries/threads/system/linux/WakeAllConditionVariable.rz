@@ -2,6 +2,7 @@ import linux;
 
 void WakeAllConditionVariable(long *condition) {
     if (futex_advance_if_waiting(condition)) {
-        futex(condition, FUTEX_WAKE_PRIVATE, 2147483647, 0);
+        long *wait_word = LINUX_BIG_ENDIAN ? (long *)((long)condition + 4) : condition;
+        futex(wait_word, FUTEX_WAKE_PRIVATE, 2147483647, 0);
     }
 }

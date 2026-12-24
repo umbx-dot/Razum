@@ -17,6 +17,12 @@ void write_bytes(File file, byte data[], long count) {
     }
     long index = 0;
     while (index < limit) {
+        if (file.used == 0 && limit - index >= file.buffer.length) {
+            long direct = ((limit - index) / file.buffer.length) * file.buffer.length;
+            file_write_direct(file, &data[index], direct);
+            index += direct;
+            continue;
+        }
         if (file.used == file.buffer.length) {
             flush(file);
         }

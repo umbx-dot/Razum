@@ -277,9 +277,9 @@ A named result keeps the input's storage borrowed while the result is in use. Yo
 
 ### Checked functions and unsafe blocks
 
-A function that uses managed values gets checked memory rules. Write `checked int compute(...)` to use these rules even in a function with only scalar arguments. Calls with unchecked interfaces, foreign or indirect calls, raw pointer operations, mutable globals and inline assembly require an `unsafe { ... }` block in checked functions.
+A function that uses managed values gets ownership, move, borrow, and automatic cleanup checks. Write `checked int compute(...)` or `checked;` at the start of a source file to also enforce explicit `unsafe { ... }` blocks around unchecked calls, foreign or indirect calls, raw pointer operations, mutable globals, unchecked string indexing, and inline assembly.
 
-Put `checked;` at the start of a source file to check all of its function definitions. Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
+Imported functions keep the rules of their own source files. A checked file can call the checked integer math and numeric I/O functions directly.
 
 ```c
 checked int interop_example() {
@@ -357,6 +357,19 @@ From lowest to highest precedence. Operators on one level group left to right: `
 | 11 | `*` `/` `%` | two numbers; `%` integers only | the operation type |
 | 12 | `-x` `!x` `~x` `(type)x` `&x` `*p` | number; bool or integer; integer; see casts; a place; a pointer | `-x`, `~x`: x's type, at least `int`; `!x`: `bool`; see [pointers](#pointers) |
 
+When a conditional chooses between pointers, both branches must point to the same type. Function values must have matching signatures. A raw pointer or function value can be paired with `null`.
+
+```razum
+int choose(bool use_first) {
+    int first = 7
+    int second = 9
+    int *selected = use_first ? &first : &second
+    return *selected
+}
+```
+
+An owned pointer can be paired with another owner or a fresh allocation of the same type, in either order. If either branch can move an owner, you cannot read that owner after the choice without first assigning it a new value.
+
 `? :` groups to the right: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`. As in C, `&`, `|` and `^` bind looser than `==`: write `(flags & 4) != 0`.
 
 ### The operation type
@@ -379,7 +392,7 @@ So `byte + byte` is `int`, `"a" + 1` is `int` (98), and `float * int` is `float`
 - `float` expressions are computed in double precision and rounded to `float` when stored, passed, returned or cast. This is like C on x86-64 with `FLT_EVAL_METHOD` 1.
 - Comparisons involving NaN are false, except `!=`, which is true.
 - Conditions (`if`, `while`, `for`, `&&`, `||`, `!`) take a `bool` or any integer; an integer is true when it is not 0. For a floating value, compare explicitly: `if (x != 0.0)`.
-- Strings support read-only byte indexing. Use the [text library](libraries.md#text) to join or compare strings.
+- Strings and checked text support read-only byte indexing, `.length`, and content comparison with `==` and `!=` (treating an unset `string` as empty). Use the [text library](libraries.md#text) for search, splitting, and case-insensitive comparison.
 
 ## Statements
 
@@ -407,31 +420,49 @@ Use `if` to choose between paths, `for` to repeat with an update such as a count
 
 ### if / else if / else
 
-```c
-if (score >= 90) {
-    print("A");
-} else if (score >= 75) {
-    print("B");
+```rz
+if score >= 90 {
+    print("A")
+} else if score >= 75 {
+    print("B")
 } else {
-    print("C");
+    print("C")
 }
 ```
 
-`else` belongs to the nearest `if`. Braces are optional around a single statement: `if (x < 0) x = -x;`.
+With a braced block, you can drop the outer parentheses around the condition. Both `if ready { start() }` and `if (ready) { start() }` compile to the same code. Keep the parentheses for a single statement without braces, as in `if (x < 0) x = -x`. An `else` belongs to the nearest unmatched `if`.
 
 ### while
 
-Repeats while the condition is true; it is tested before every round.
+`while` checks the condition before each iteration. The same rules for parentheses apply. This loop stops at 1024.
 
-```c
-int n = 1;
-while (n < 1000) {
-    n *= 2;
+```rz
+local n = 1
+while n < 1000 {
+    n *= 2
 }
-print(n);       // 1024
+print(n)
 ```
 
 ### for
+
+Use `range` to count without creating a list.
+
+```rz
+for i in range(3) { print(i) }
+for n in range(2, 5) { print(n) }
+for position, n in range(8, 1, -2) { print(f"{position}: {n}") }
+```
+
+| Expression | Values |
+|---|---|
+| `range(3)` | 0, 1, 2 |
+| `range(2, 5)` | 2, 3, 4 |
+| `range(8, 1, -2)` | 8, 6, 4, 2 |
+
+The start defaults to 0 and the step to 1. The stop is excluded. A loop with no values in its direction runs zero times. Razum evaluates the bounds once, from left to right. Each must fit in an `int`. The step must be a nonzero integer constant that fits in an `int`.
+
+The loop value is a read-only `int`. The optional zero-based position is a read-only `long`. The compiler uses a wider counter for larger steps so the last update cannot wrap back into the range. A function or variable named `range` takes precedence over this loop syntax.
 
 `for (start; condition; step) body` runs `start` once, then `body` and `step` while `condition` is true. `start` may declare a variable that exists only inside the loop. Each of the three parts may be left out; a missing condition means "forever".
 
@@ -446,7 +477,7 @@ for (;;) {
 ```
 
 
-To read every element of an array or checked slice, use a value loop. Use two names to include the zero-based index.
+To read every element of an array, checked slice, `string`, or `owned string`, use a value loop. Use two names to include the zero-based index.
 
 ```c
 int scores[] = {7, 9, 20}
@@ -463,22 +494,22 @@ Razum evaluates the collection once. Each iteration binds a local copy of the el
 
 ### do / while
 
-Runs the body first and tests afterwards, so the body runs at least once.
+The first iteration always runs. Write the test after the body, with or without parentheses. This loop stops at 8.
 
-```c
-int n = 0;
+```rz
+local n = 0
 do {
-    n += 2;
-} while (n < 7);
-print(n);       // 8
+    n += 2
+} while n < 7
+print(n)
 ```
 
 ### switch
 
-Compares an integer or `char` value with constant cases. Each case runs only its own statements; there is no falling through into the next case, so `break` at the end of a case is optional.
+Compare an integer or `char` value with constant cases. Only the matching case runs. Parentheses around the value and a final `break` are optional.
 
 ```c
-switch (day) {
+switch day {
     case 0, 6:
         print("weekend");
     case 3:
@@ -574,7 +605,29 @@ print(copy);
 write_string("no newline");
 ```
 
-You can store strings in variables, pass them to and return them from functions, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it. The `text` library ([libraries.md](libraries.md#text)) has `length`, `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. To build new text, use a `char` array:
+You can store strings in variables, pass them to and return them from functions, compare them with `==` and `!=`, read their byte count with `s.length`, loop over their bytes with `for c in s`, print them, and read single bytes with `s[i]`, which gives a `char`; the text of a string cannot be changed through it.
+
+An `owned string` (returned by `input()` and formatted string values `f"..."`) holds heap-allocated, NUL-terminated text with an O(1) `.length` and bounds-checked indexing. It frees automatically when its scope ends, passes directly to any `string` or `borrow char[]` parameter without copying, and cannot escape its lifetime as a borrowed `string`. Unnamed `owned` temporaries passed to `string`, `borrow` parameters, `==`/`!=`, maps, or `print` are freed automatically after the statement or loop iteration finishes.
+
+```c
+import stdio
+
+local greet(string name) {
+    print(f"Hello, {name}!")
+}
+
+local main() {
+    local name = input("Name? ")
+    greet(name)
+    greet(input("Nickname? "))
+    if name == "Ada" {
+        local msg = f"{name} ({name.length} bytes)"
+        print(msg)
+    }
+}
+```
+
+The `text` library ([libraries.md](libraries.md#text)) adds `compare`, `find`, `contains`, `copy`, `concat`, `substring`, `trim`, `split_part`, `to_upper`, `int_to_text`, `parse_int` and more. For fixed stack buffers, use a `char` array:
 
 ```c
 import text
@@ -589,16 +642,19 @@ print(line[0]);             // t
 
 A string field or element of an array or struct that was never set has no text: `print` and the `text` functions treat it as empty, but `s[i]` on it stops the program.
 
-### Formatted output
+### Formatted text
 
-In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
+In `print(f"Score: {score}")`, each pair of braces contains a checked Razum expression. Razum prints the values in order without allocating a temporary string. Write double braces for literal braces. Use `printf` with the same syntax to keep writing on the current line.
+
+Outside `print` and `printf`, `f"..."` builds and returns an `owned string` that can be stored in a `local`, returned from a function, compared with `==`/`!=`, or passed directly to any `string` parameter:
 
 ```c
 local score = 25
-print(f"Score: {score}, doubled: {score * 2}")
+local summary = f"Score: {score}, doubled: {score * 2}"
+print(summary)
 ```
 
-Formatted output accepts numbers, booleans, characters, strings and checked character arrays. The formatted literal goes directly in `print` or `printf`.
+Formatted text accepts numbers, booleans, characters, strings and checked character arrays.
 
 ## Arrays
 

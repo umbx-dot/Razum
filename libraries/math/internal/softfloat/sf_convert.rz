@@ -1,0 +1,129 @@
+ulong sf_f32_to_f64(uint a) {
+    ulong sign = (ulong)(a >> 31) << 63
+    int exp = (int)((a >> 23) & 255)
+    ulong frac = (ulong)(a & 0x7fffff)
+    if (exp == 255) {
+        return frac != 0 ? (ulong)0x7ff8000000000000 : (sign | (ulong)0x7ff0000000000000)
+    }
+    if (exp == 0) {
+        if (frac == 0) {
+            return sign
+        }
+        int e = 897
+        while ((frac & 0x800000) == 0) {
+            frac <<= 1
+            e--
+        }
+        return sign | ((ulong)e << 52) | ((frac & 0x7fffff) << 29)
+    }
+    return sign | ((ulong)(exp + 896) << 52) | (frac << 29)
+}
+
+uint sf_f64_to_f32(ulong a) {
+    uint sign = (uint)(a >> 63) << 31
+    int exp = (int)((a >> 52) & 2047)
+    ulong frac = a & (((ulong)1 << 52) - 1)
+    if (exp == 2047) {
+        return frac != 0 ? (uint)0x7fc00000 : (sign | (uint)0x7f800000)
+    }
+    if (exp == 0) {
+        return sign
+    }
+    ulong sig = frac | ((ulong)1 << 52)
+    int e32 = exp - 896
+    uint sticky = (sig & 0x3ffffff) != 0 ? (uint)1 : (uint)0
+    uint sig32 = (uint)(sig >> 26) | sticky
+    if (e32 <= 0) {
+        int shift = 1 - e32
+        if (shift >= 27) {
+            sig32 = sig32 != 0 ? (uint)1 : (uint)0
+        } else {
+            uint mask = ((uint)1 << shift) - 1
+            uint low = (sig32 & mask) != 0 ? (uint)1 : (uint)0
+            sig32 = (sig32 >> shift) | low
+        }
+        e32 = 0
+    }
+    uint guard = (sig32 >> 2) & 1
+    uint rem = sig32 & 3
+    uint lsb = (sig32 >> 3) & 1
+    uint mant = sig32 >> 3
+    if (guard != 0 && (rem != 0 || lsb != 0)) {
+        mant++
+    }
+    if (e32 == 0) {
+        if (mant >= 0x800000) {
+            e32 = 1
+            mant &= 0x7fffff
+        }
+        return sign | ((uint)e32 << 23) | mant
+    }
+    if (mant >= 0x1000000) {
+        mant >>= 1
+        e32++
+    }
+    if (e32 >= 255) {
+        return sign | (uint)0x7f800000
+    }
+    return sign | ((uint)e32 << 23) | (mant & 0x7fffff)
+}
+
+ulong sf_u64_to_f64(ulong x) {
+    if (x == 0) {
+        return 0
+    }
+    int lead = sf_clz64(x)
+    int exp = 1023 + 63 - lead
+    ulong sig = 0
+    if (lead >= 8) {
+        sig = x << (lead - 8)
+    } else {
+        sig = sf_shift_right_sticky(x, 8 - lead)
+    }
+    return sf_pack64(0, exp, sig)
+}
+
+ulong sf_i64_to_f64(long x) {
+    if (x == 0) {
+        return 0
+    }
+    ulong sign = x < 0 ? (ulong)1 : (ulong)0
+    ulong mag = x < 0 ? (ulong)(0 - (ulong)x) : (ulong)x
+    int lead = sf_clz64(mag)
+    int exp = 1023 + 63 - lead
+    ulong sig = 0
+    if (lead >= 8) {
+        sig = mag << (lead - 8)
+    } else {
+        sig = sf_shift_right_sticky(mag, 8 - lead)
+    }
+    return sf_pack64(sign, exp, sig)
+}
+
+long sf_f64_to_i64(ulong a) {
+    int exp = (int)((a >> 52) & 2047) - 1023
+    if (exp < 0) {
+        return 0
+    }
+    if (exp >= 63) {
+        return -9223372036854775807 - 1
+    }
+    ulong sig = (a & (((ulong)1 << 52) - 1)) | ((ulong)1 << 52)
+    ulong mag = exp >= 52 ? (sig << (exp - 52)) : (sig >> (52 - exp))
+    return (a >> 63) != 0 ? -(long)mag : (long)mag
+}
+
+ulong sf_f64_to_u64(ulong a) {
+    if ((a & (ulong)0x7fffffffffffffff) > (ulong)0x7ff0000000000000) {
+        return (ulong)1 << 63
+    }
+    if ((a >> 63) != 0) {
+        return (ulong)sf_f64_to_i64(a)
+    }
+    int exp = (int)((a >> 52) & 2047) - 1023
+    if (exp < 0 || exp >= 64) {
+        return 0
+    }
+    ulong sig = (a & (((ulong)1 << 52) - 1)) | ((ulong)1 << 52)
+    return exp >= 52 ? (sig << (exp - 52)) : (sig >> (52 - exp))
+}

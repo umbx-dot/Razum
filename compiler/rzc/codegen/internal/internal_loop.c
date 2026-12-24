@@ -26,8 +26,7 @@ InternalFlow internal_loop(InternalProgram *program, const Statement *statement)
     program->loop_end = end;
     program->loop_continue = next;
     IndexRange range = {.outer = program->index_range};
-    if ((program->cpu == TARGET_CPU_ARM64 || program->cpu == TARGET_CPU_RISCV64) &&
-        program->optimize && counted && plan_index_range(&range, statement)) {
+    if (program->cpu != TARGET_CPU_X64 && program->optimize && counted && plan_index_range(&range, statement, program->index_range)) {
         program->index_range = &range;
     }
     InternalFlow flow = internal_statement(program, body);

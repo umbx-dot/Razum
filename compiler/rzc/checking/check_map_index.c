@@ -11,6 +11,7 @@ static void check_key(Checker *checker, Expression *key) {
         (type != TYPE_ARRAY || key->shape->element->kind != TYPE_CHAR)) {
         compile_error(key->line, key->column, "a map lookup needs a text key");
     }
+    hoist_owned_temporary(checker, key);
 }
 
 void check_map_index(Checker *checker, Expression *expression) {
@@ -33,7 +34,7 @@ void check_map_index(Checker *checker, Expression *expression) {
     }
     Expression *lookup = new_expression(EXPRESSION_CALL, key->line, key->column);
     lookup->call.map_keys = keys;
-    list_push(&lookup->call.arguments, key);
+    arena_list_push(&lookup->call.arguments, key);
     expression->index.index = lookup;
 }
 

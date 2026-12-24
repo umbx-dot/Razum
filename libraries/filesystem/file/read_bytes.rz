@@ -9,15 +9,28 @@ long read_bytes(File file, byte data[]) {
     }
     long count = 0;
     while (count < data.length) {
-        if (file.position >= file.used && !file_fill(file)) {
+        if (file.position < file.used) {
+            long available = file.used - file.position;
+            long remaining = data.length - count;
+            long chunk = available < remaining ? available : remaining;
+            file_copy_bytes((char *)&data[count], &file.buffer[file.position], chunk);
+            file.position += chunk;
+            count += chunk;
+            continue;
+        }
+        if (data.length - count >= file.buffer.length) {
+            file.position = 0;
+            file.used = 0;
+            long got = file_read_direct(file, &data[count], data.length - count);
+            if (got <= 0) {
+                return count;
+            }
+            count += got;
+            continue;
+        }
+        if (!file_fill(file)) {
             return count;
         }
-        long available = file.used - file.position;
-        long remaining = data.length - count;
-        long chunk = available < remaining ? available : remaining;
-        file_copy_bytes((char *)&data[count], &file.buffer[file.position], chunk);
-        file.position += chunk;
-        count += chunk;
     }
     return count;
 }

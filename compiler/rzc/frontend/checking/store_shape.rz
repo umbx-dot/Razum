@@ -3,11 +3,6 @@ import checking.scalar_types
 import checking.same_shape
 import checking.store_value
 
-const int CHECK_POINTER_RAW = 0
-const int CHECK_POINTER_OWNED = 1
-const int CHECK_POINTER_SHARED = 2
-const int CHECK_POINTER_EXCLUSIVE = 3
-
 export bool rzc_store_shape(CheckScalarType types[], CheckTypeShape *target, CheckStoreValue *value) {
     int wanted_mode = target.mode
     CheckTypeShape *given = value.shape
@@ -18,11 +13,15 @@ export bool rzc_store_shape(CheckScalarType types[], CheckTypeShape *target, Che
             return false
         }
         if (wanted_mode == CHECK_POINTER_OWNED) {
-            return (source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED) || (value.allocated && value.allocation_array)
+            if (target.count == -2) {
+                return source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED && given.count == -2
+            }
+            return (source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED && given.count != -2) ||
+                   (value.allocated && value.allocation_array)
         }
         bool owned_field = value.field && value_mode == CHECK_POINTER_OWNED
         return source == CHECK_SHAPE_ARRAY && (value.named || owned_field || value.returned_view) &&
-               (wanted_mode == CHECK_POINTER_SHARED || value_mode != CHECK_POINTER_SHARED)
+               (wanted_mode == CHECK_POINTER_SHARED || (value_mode != CHECK_POINTER_SHARED && given.count != -2))
     }
     if (wanted_mode != CHECK_POINTER_RAW) {
         if (source != CHECK_SHAPE_POINTER || given == null || !rzc_same_shape(target.element, given.element)) {
@@ -35,7 +34,9 @@ export bool rzc_store_shape(CheckScalarType types[], CheckTypeShape *target, Che
                (wanted_mode == CHECK_POINTER_SHARED && value_mode == CHECK_POINTER_EXCLUSIVE)
     }
     if (value_mode != CHECK_POINTER_RAW) {
-        return false
+        return target.kind == CHECK_SCALAR_STRING && source == CHECK_SHAPE_ARRAY &&
+               value_mode == CHECK_POINTER_OWNED && given != null && given.count == -2 &&
+               given.element != null && given.element.kind == CHECK_SCALAR_CHAR
     }
     if (target.enumeration != null) {
         return source == CHECK_SCALAR_INT && given != null && given.enumeration == target.enumeration

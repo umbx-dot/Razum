@@ -1,0 +1,37 @@
+import threads.system;
+import threads.atomic;
+
+ChannelResult channel_ring_try_receive(Channel *channel, long *value, bool locked) {
+    long cap = channel.capacity;
+    long mask = channel.mask;
+    while (true) {
+        long pos = atomic_load(&channel.dequeue_pos);
+        long slot = mask >= 0 ? (pos & mask) : (pos % cap);
+        long seq = atomic_load(&channel.sequences[slot]);
+        long diff = seq - (pos + 1);
+        if (diff == 0) {
+            if (atomic_compare_exchange(&channel.dequeue_pos, pos, pos + 1)) {
+                *value = channel.items[slot];
+                atomic_store(&channel.sequences[slot], pos + cap);
+                if (atomic_load(&channel.send_waiters) > 0) {
+                    if (locked) {
+                        WakeConditionVariable(&channel.writable);
+                    } else {
+                        AcquireSRWLockExclusive(&channel.lock);
+                        WakeConditionVariable(&channel.writable);
+                        ReleaseSRWLockExclusive(&channel.lock);
+                    }
+                }
+                return ChannelResult.RECEIVED;
+            }
+        } else if (diff < 0) {
+            if (pos < atomic_load(&channel.enqueue_pos)) {
+                continue;
+            }
+            if (atomic_load(&channel.closed_flag) != 0 && pos >= atomic_load(&channel.enqueue_pos)) {
+                return ChannelResult.CLOSED;
+            }
+            return ChannelResult.EMPTY;
+        }
+    }
+}

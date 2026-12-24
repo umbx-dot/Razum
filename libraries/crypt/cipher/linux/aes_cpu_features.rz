@@ -1,5 +1,6 @@
 const uint AES_NI = 1 << 25;
 const uint GHASH_SIMD = (1 << 9) | (1 << 1);
+const uint AES_GCM_BULK = (uint)1 << 31;
 
 uint aes_cpu_features() {
     asm {
@@ -8,5 +9,12 @@ uint aes_cpu_features() {
         cpuid
         mov rbx, r11
         mov eax, ecx
+        and eax, 2147483647
+        mov edx, eax
+        and edx, 33554946
+        cmp edx, 33554946
+        jne .aes_no_bulk
+        or eax, -2147483648
+    .aes_no_bulk:
     }
 }

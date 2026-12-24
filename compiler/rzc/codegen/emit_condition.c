@@ -125,7 +125,7 @@ static void jump_if_comparison(FunctionContext *context, Expression *expression,
         }
         char place[OPERAND_SIZE];
         if (context->program->optimize && left->kind == EXPRESSION_INDEX && int_operand(right, &operand) &&
-            operand.text[0] != 'q' && place_text(left, place, sizeof place)) {
+            operand.text[0] != 'q' && place_text_in(context, left, place, sizeof place)) {
             if (left->type == TYPE_LONG || left->type == TYPE_ULONG) {
                 emit(context, "cmp qword [%s], %s", place, operand.text);
                 emit(context, "j%s %s", int_condition(op, when_true, operation == TYPE_ULONG), target);

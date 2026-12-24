@@ -42,10 +42,16 @@ bool internal_arithmetic(InternalProgram *program, Operator op, ValueType type) 
             return true;
         default:
 #ifdef RAZUM_RISCV64_ENCODER
-            return program->cpu == TARGET_CPU_RISCV64 && riscv64_arithmetic(program, op, type);
-#else
-            return false;
+            if (program->cpu == TARGET_CPU_RISCV64) {
+                return riscv64_arithmetic(program, op, type);
+            }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+            if (linux32_cpu(program->cpu)) {
+                return internal_linux32_arithmetic(program, op, type);
+            }
+#endif
+            return false;
     }
 }
 #endif

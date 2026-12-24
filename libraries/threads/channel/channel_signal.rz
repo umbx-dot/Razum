@@ -2,7 +2,7 @@ import threads.system;
 import threads.atomic;
 
 void channel_signal() {
-    if (atomic_add(&channel_signals.waiters, 0) == 0) {
+    if (atomic_load(&channel_signals.waiters) == 0) {
         return;
     }
     AcquireSRWLockExclusive(&channel_signals.lock);

@@ -153,7 +153,7 @@ void emit_place_load(FunctionContext *context, Expression *expression) {
         return;
     }
     char place[OPERAND_SIZE];
-    if (place_text(expression, place, sizeof place)) {
+    if (place_text_in(context, expression, place, sizeof place)) {
         emit_load_from(context, expression->type, place);
         return;
     }
@@ -162,6 +162,10 @@ void emit_place_load(FunctionContext *context, Expression *expression) {
 }
 
 void emit_int(FunctionContext *context, Expression *expression) {
+    if (managed_array(expression->shape)) {
+        emit_array_value(context, expression);
+        return;
+    }
     if (is_aggregate(expression->type)) {
         emit_address(context, expression);
         return;

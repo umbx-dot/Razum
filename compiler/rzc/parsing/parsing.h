@@ -5,6 +5,8 @@
 
 void parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library);
 
+int assignment_operator_at(const TokenStream *stream, int offset);
+bool starts_binary_operator(const TokenStream *stream, int offset);
 Expression *parse_expression(TokenStream *stream);
 Expression *parse_format(const Token *token);
 PointerList parse_arguments(TokenStream *stream);

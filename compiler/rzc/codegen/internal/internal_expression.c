@@ -14,6 +14,11 @@ bool internal_expression(InternalProgram *program, const Expression *value) {
         return internal_riscv64_expression(program, value);
     }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        return internal_linux32_expression(program, value);
+    }
+#endif
     if (internal_constant(value)) {
         const Expression *folded = fold_constant(value, program->cpu);
         if (folded != NULL && folded->kind == EXPRESSION_INT) {

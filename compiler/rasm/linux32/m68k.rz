@@ -1,0 +1,81 @@
+import bridge.instruction;
+import bytes.write_ordered;
+
+int m68k_instruction(byte image[], int at, EncoderInstruction instruction) {
+    uint dest = (uint)instruction.first;
+    uint src = instruction.second;
+    uint word = 0;
+    int width = 2;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            if (dest == 30) { return at; }
+            word = 0x598f2f00 | dest;
+            width = 4;
+            break;
+        case EncoderOperation.POP:
+            if (dest == 30) { return at; }
+            word = 0x201f588f | (dest << 25);
+            width = 4;
+            break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (src <= 32767) {
+                if (sub) { src = (0x10000 - src) & 65535; }
+                word = 0x4fef0000 | src;
+                width = 4;
+            } else {
+                encoder_write_ordered(image, at, (uint)(sub ? 0x9ffc : 0xdffc), 2, true);
+                encoder_write_ordered(image, at + 2, src, 4, true);
+                return at + 6;
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (src <= 32767) {
+                word = (load ? 0x202f0000 | (dest << 25) : 0x2f400000 | (dest << 16)) | src;
+                width = 4;
+            } else {
+                encoder_write_ordered(image, at, 0x204fd1fc, 4, true);
+                encoder_write_ordered(image, at + 4, src, 4, true);
+                at += 8;
+                word = load ? 0x2010 | (dest << 9) : 0x2080 | dest;
+            }
+            break;
+        case EncoderOperation.MOV_REG32: word = 0x2000 | (dest << 9) | src; break;
+        case EncoderOperation.ADD_REG32: word = 0xd080 | (dest << 9) | src; break;
+        case EncoderOperation.SUB_REG32: word = 0x9080 | (dest << 9) | src; break;
+        case EncoderOperation.MUL_REG32: word = 0x4c000800 | (src << 16) | (dest << 12); width = 4; break;
+        case EncoderOperation.CMP_REG32: word = 0xb080 | (dest << 9) | src; break;
+        case EncoderOperation.TEST_REG32: word = 0x4a80 | dest; break;
+        case EncoderOperation.CALL_REG:
+            if (dest != 0) { return -1; }
+            word = 0x20404e90;
+            width = 4;
+            break;
+        case EncoderOperation.RET: word = 0x4e75; break;
+        default: return -1;
+    }
+    encoder_write_ordered(image, at, word, width, true);
+    return at + width;
+}
+
+int m68k_branch(byte image[], int at, int target, bool link, int condition) {
+    uint op = 0;
+    switch (condition) {
+        case -1: op = (uint)(link ? 1 : 0); break;
+        case 4: op = 7; break;
+        case 5: op = 6; break;
+        case 2: op = 5; break;
+        case 3: op = 4; break;
+        case 6: op = 3; break;
+        case 7: op = 2; break;
+        case 12: op = 13; break;
+        case 13: op = 12; break;
+        case 14: op = 15; break;
+        case 15: op = 14; break;
+        default: return -1;
+    }
+    encoder_write_ordered(image, at, 0x60ff | (op << 8), 2, true);
+    encoder_write_ordered(image, at + 2, (uint)(target - at - 2), 4, true);
+    return at + 6;
+}

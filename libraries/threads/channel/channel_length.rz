@@ -1,6 +1,14 @@
 import threads.system;
+import threads.atomic;
 
 int channel_length(Channel *channel) {
+    if (channel.ring) {
+        long used = atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos);
+        if (used < 0) {
+            return 0;
+        }
+        return used > channel.capacity ? channel.capacity : (int)used;
+    }
     AcquireSRWLockExclusive(&channel.lock);
     int count = channel.count;
     ReleaseSRWLockExclusive(&channel.lock);

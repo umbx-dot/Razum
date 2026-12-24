@@ -1,0 +1,94 @@
+import bridge.instruction;
+import linux32.load;
+
+int mips32_instruction(byte image[], int at, EncoderInstruction instruction, bool big) {
+    uint dest = instruction.first == 30 ? (uint)31 : (uint)instruction.first + 2;
+    uint second = instruction.second;
+    uint src = second + 2;
+    uint word = 0;
+    Elf32Abi abi = big ? Elf32Abi.MIPS_O32 : Elf32Abi.MIPSEL_O32;
+    switch ((EncoderOperation)instruction.operation) {
+        case EncoderOperation.PUSH:
+            encoder_write_ordered(image, at, 0x27bdfff8, 4, big);
+            at += 4;
+            word = 0xafa00000 | (dest << 16);
+            break;
+        case EncoderOperation.POP:
+            encoder_write_ordered(image, at, 0x8fa00000 | (dest << 16), 4, big);
+            at += 4;
+            word = 0x27bd0008;
+            break;
+        case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+            bool sub = instruction.operation == (int)EncoderOperation.SUB_RSP;
+            if (second <= 32767) {
+                word = 0x27bd0000 | (sub ? (0x10000 - second) & 65535 : second);
+            } else {
+                at = linux32_load(image, at, abi, 8, second);
+                if (at < 0) { return -1; }
+                word = (uint)(sub ? 0x03a8e823 : 0x03a8e821);
+            }
+            break;
+        case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+            bool load = instruction.operation == (int)EncoderOperation.LOAD_STACK32;
+            if (second <= 32767) {
+                word = (uint)(load ? 0x8fa00000 : 0xafa00000) | (dest << 16) | second;
+            } else {
+                at = linux32_load(image, at, abi, 8, second);
+                if (at < 0) { return -1; }
+                encoder_write_ordered(image, at, 0x011d4021, 4, big);
+                at += 4;
+                word = (uint)(load ? 0x8d000000 : 0xad000000) | (dest << 16);
+            }
+            break;
+        case EncoderOperation.MOV_REG32: word = (src << 21) | (dest << 11) | 0x21; break;
+        case EncoderOperation.ADD_REG32: word = (dest << 21) | (src << 16) | (dest << 11) | 0x21; break;
+        case EncoderOperation.SUB_REG32: word = (dest << 21) | (src << 16) | (dest << 11) | 0x23; break;
+        case EncoderOperation.MUL_REG32: word = 0x70000002 | (dest << 21) | (src << 16) | (dest << 11); break;
+        case EncoderOperation.CMP_REG32: return at;
+        case EncoderOperation.TEST_REG32: word = 0x00001821; break;
+        case EncoderOperation.CALL_REG:
+            if (instruction.first != 0) { return -1; }
+            encoder_write_ordered(image, at, 0x0040f809, 4, big);
+            at += 4;
+            break;
+        case EncoderOperation.RET:
+            encoder_write_ordered(image, at, 0x03e00008, 4, big);
+            at += 4;
+            break;
+        default: return -1;
+    }
+    encoder_write_ordered(image, at, word, 4, big);
+    return at + 4;
+}
+
+int mips32_branch(byte image[], int at, bool big, int target, bool link, int condition) {
+    uint address = 0x400000 + (uint)target;
+    uint word = 0;
+    if (condition < 0) {
+        if ((address >> 28) != ((0x400004 + (uint)at) >> 28)) { return -1; }
+        word = (uint)(link ? 0x0c000000 : 0x08000000) | ((address >> 2) & 0x03ffffff);
+    } else {
+        if (condition == 4 || condition == 5) {
+            word = (uint)(condition == 4 ? 0x10620000 : 0x14620000);
+        } else if (condition == 2 || condition == 3 || condition == 6 || condition == 7) {
+            encoder_write_ordered(image, at, (uint)(condition < 4 ? 0x0062402b : 0x0043402b), 4, big);
+            at += 4;
+            word = (uint)(condition == 2 || condition == 7 ? 0x15000000 : 0x11000000);
+        } else if (condition >= 12 && condition <= 15) {
+            uint compare = (uint)(condition < 14 ? 0x0062402a : 0x0043402a);
+            encoder_write_ordered(image, at, compare, 4, big);
+            at += 4;
+            word = (uint)(condition == 12 || condition == 15 ? 0x15000000 : 0x11000000);
+        } else {
+            return -1;
+        }
+        if ((address >> 28) != ((0x40000c + (uint)at) >> 28)) { return -1; }
+        encoder_write_ordered(image, at, (word ^ 0x04000000) | 3, 4, big);
+        encoder_write_ordered(image, at + 4, 0, 4, big);
+        at += 8;
+        word = 0x08000000 | ((address >> 2) & 0x03ffffff);
+    }
+    encoder_write_ordered(image, at, word, 4, big);
+    encoder_write_ordered(image, at + 4, 0, 4, big);
+    return at + 8;
+}

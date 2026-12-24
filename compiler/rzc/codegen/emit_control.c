@@ -8,7 +8,7 @@ static void emit_loop_body(FunctionContext *context, Statement *body, const char
     LoopLabels *labels = arena_alloc(sizeof *labels);
     labels->continue_label = continue_label;
     labels->break_label = break_label;
-    list_push(&context->loops, labels);
+    arena_list_push(&context->loops, labels);
     emit_statement(context, body);
     context->loops.count--;
 }
@@ -26,7 +26,7 @@ static void emit_cached_loop_body(FunctionContext *context, Statement *body, con
         }
     }
     LoopLabels labels = {step, end};
-    list_push(&context->loops, &labels);
+    arena_list_push(&context->loops, &labels);
     for (int i = hoisted ? 1 : 0; i < body->block.count; i++) {
         products->statement = i;
         context->loop_products = i <= last ? products : NULL;
@@ -98,7 +98,8 @@ static void emit_for(FunctionContext *context, Statement *statement) {
     if (statement->for_statement.initial != NULL) {
         emit_simple_statement(context, statement->for_statement.initial);
     }
-    if (context->program->optimize && !emit_packed_double_loop_prefix(context, statement)) {
+    if (context->program->optimize && !emit_packed_double_loop_prefix(context, statement) &&
+        !emit_double_array_loop_prefix(context, statement) && !emit_byte_loop_prefix(context, statement)) {
         emit_vector_loop_prefix(context, statement);
     }
     const char *top_label = new_label(context, "for");
@@ -125,7 +126,7 @@ static void emit_for(FunctionContext *context, Statement *statement) {
         jump_if(context, condition, end_label, false);
     }
     IndexRange range = {.outer = context->index_range};
-    if (context->program->optimize && plan_index_range(&range, statement)) {
+    if (context->program->optimize && plan_index_range(&range, statement, context->index_range)) {
         context->index_range = &range;
     }
     emit_cached_loop_body(context, body, step_label, end_label, &products, hoisted);

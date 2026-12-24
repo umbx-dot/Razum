@@ -30,7 +30,7 @@ void collect_references(const char *text, const char *prefix, PointerList *names
             length++;
         }
         if (length > prefix_length && !contains(names, cursor, length)) {
-            list_push(names, arena_copy_text(cursor, length));
+            arena_list_push(names, arena_copy_text(cursor, length));
         }
     }
 }

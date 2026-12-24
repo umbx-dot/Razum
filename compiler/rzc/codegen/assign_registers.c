@@ -44,15 +44,35 @@ static void assign_integer(FunctionContext *context, Symbol *symbol, Symbol **as
     symbol->register_name = SAVED_REGISTERS[slot];
 }
 
-static void assign(FunctionContext *context, Symbol *symbol, Symbol **integers) {
+static void assign_vector(FunctionContext *context, Symbol *symbol, Symbol **assigned) {
+    int slot = context->saved_vector_count;
+    if (slot < SAVED_VECTOR_COUNT) {
+        context->saved_vectors[context->saved_vector_count++] = SAVED_VECTORS[slot];
+    } else {
+        if (symbol->loop_uses == 0) {
+            return;
+        }
+        slot = SAVED_VECTOR_COUNT - 1;
+        for (int index = slot - 1; index >= 0; index--) {
+            if (assigned[index]->loop_uses < assigned[slot]->loop_uses) {
+                slot = index;
+            }
+        }
+        if (symbol->loop_uses <= 3 * assigned[slot]->loop_uses) {
+            return;
+        }
+        assigned[slot]->register_name = NULL;
+    }
+    assigned[slot] = symbol;
+    symbol->register_name = SAVED_VECTORS[slot];
+}
+
+static void assign(FunctionContext *context, Symbol *symbol, Symbol **integers, Symbol **vectors) {
     if (!fits_register(symbol)) {
         return;
     }
     if (is_floating(symbol->type)) {
-        if (context->saved_vector_count < SAVED_VECTOR_COUNT) {
-            symbol->register_name = SAVED_VECTORS[context->saved_vector_count];
-            context->saved_vectors[context->saved_vector_count++] = symbol->register_name;
-        }
+        assign_vector(context, symbol, vectors);
         return;
     }
     assign_integer(context, symbol, integers);
@@ -64,11 +84,12 @@ void assign_registers(FunctionContext *context) {
         return;
     }
     Symbol *integers[SAVED_REGISTER_COUNT] = {0};
+    Symbol *vectors[SAVED_VECTOR_COUNT] = {0};
     for (int index = 0; index < function->parameters.count; index++) {
-        assign(context, LIST_AT(function->parameters, Parameter, index)->symbol, integers);
+        assign(context, LIST_AT(function->parameters, Parameter, index)->symbol, integers, vectors);
     }
     for (int index = 0; index < function->locals.count; index++) {
-        assign(context, LIST_AT(function->locals, Symbol, index), integers);
+        assign(context, LIST_AT(function->locals, Symbol, index), integers, vectors);
     }
 }
 

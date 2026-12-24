@@ -524,6 +524,9 @@ code {
 }
 
 .benchmark-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -534,6 +537,11 @@ code {
     font-size: 1rem;
 }
 
+.benchmark-card-heading {
+    flex: 1;
+    margin-bottom: 4px;
+}
+
 .benchmark-card-heading code {
     color: var(--muted);
     white-space: nowrap;
@@ -541,7 +549,8 @@ code {
 
 .benchmark-bars {
     display: grid;
-    gap: 4px;
+    grid-template-columns: fit-content(7.5rem) minmax(0, 1fr);
+    gap: 6px 8px;
     margin: 8px 0 0;
     font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
@@ -555,7 +564,12 @@ code {
 }
 
 .benchmark-bar {
-    grid-template-columns: 3rem minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+
+.benchmark-bar dt {
+    overflow-wrap: anywhere;
 }
 
 .benchmark-bar dd {

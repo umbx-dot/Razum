@@ -52,7 +52,7 @@ void rz_compile_targets(RzProject *project, RzOptions *options, string stage, st
     int workers = options->jobs
     if (workers == 0) {
         int cores = cpu_count()
-        workers = cores < 1 ? 1 : cores < 8 ? cores : 8
+        workers = cores < 1 ? 1 : cores > 1024 ? 1024 : cores
     }
     string sibling = rz_sibling(rz_pair("rzc", rz_exe_suffix(RZ_HOST)))
     bool bundled = (long)sibling != 0 && rz_same_file(compiler, sibling)

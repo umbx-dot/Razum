@@ -2,7 +2,32 @@
 
 #include "analysis/analysis.h"
 
-bool plan_index_range(IndexRange *range, const Statement *loop) {
+static bool nonnegative_start(const Expression *start, const IndexRange *outer) {
+    if (start->kind == EXPRESSION_INT) {
+        return !start->int_literal.too_large && start->int_literal.value >= 0 && start->int_literal.value <= INT32_MAX;
+    }
+    const Symbol *symbol = NULL;
+    int64_t offset = 0;
+    if (start->kind == EXPRESSION_NAME) {
+        symbol = start->name.symbol;
+    } else if (start->kind == EXPRESSION_BINARY && start->binary.operator == OP_ADD &&
+               start->binary.operation == TYPE_INT && start->binary.left->kind == EXPRESSION_NAME &&
+               start->binary.right->kind == EXPRESSION_INT && !start->binary.right->int_literal.too_large &&
+               start->binary.right->int_literal.value >= 0 && start->binary.right->int_literal.value <= INT32_MAX) {
+        symbol = start->binary.left->name.symbol;
+        offset = start->binary.right->int_literal.value;
+    } else {
+        return false;
+    }
+    for (; outer != NULL; outer = outer->outer) {
+        if (outer->index == symbol && outer->limit >= 0 && outer->limit <= INT32_MAX - offset) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool plan_index_range(IndexRange *range, const Statement *loop, const IndexRange *outer) {
     const Statement *init = loop->for_statement.initial;
     const Statement *step = loop->for_statement.step;
     const Expression *condition = loop->for_statement.condition;
@@ -16,8 +41,7 @@ bool plan_index_range(IndexRange *range, const Statement *loop) {
     const Expression *start = init->declaration.initial;
     const Expression *offset = condition->binary.left;
     const Expression *target = step->increment.target;
-    if (index->type != TYPE_INT || index->address_taken || start->kind != EXPRESSION_INT ||
-        start->int_literal.value < 0 || start->int_literal.value > INT32_MAX ||
+    if (index->type != TYPE_INT || index->address_taken || !nonnegative_start(start, outer) ||
         offset->kind != EXPRESSION_NAME || offset->name.symbol != index ||
         target->kind != EXPRESSION_NAME || target->name.symbol != index) {
         return false;

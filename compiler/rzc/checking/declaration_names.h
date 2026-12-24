@@ -5,11 +5,6 @@
 
 #include "syntax/syntax.h"
 
-typedef struct {
-    struct CheckNameSlot *items;
-    int64_t capacity;
-} DeclarationIndex;
-
 typedef struct DeclarationNames {
     DeclarationIndex functions;
     DeclarationIndex structs;

@@ -7,7 +7,7 @@ void separate_prototypes(Program *program) {
     for (int index = 0; index < program->functions.count; index++) {
         Function *function = LIST_AT(program->functions, Function, index);
         if (function->is_prototype) {
-            list_push(&program->prototypes, function);
+            arena_list_push(&program->prototypes, function);
         } else {
             program->functions.items[kept++] = function;
         }

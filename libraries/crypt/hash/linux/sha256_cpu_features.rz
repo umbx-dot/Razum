@@ -1,0 +1,25 @@
+uint sha256_cpu_features() {
+    asm {
+        mov r11, rbx
+        xor eax, eax
+        cpuid
+        cmp eax, 7
+        jb .no_sha
+        mov eax, 1
+        cpuid
+        test ecx, 512
+        jz .no_sha
+        mov eax, 7
+        xor ecx, ecx
+        cpuid
+        mov eax, ebx
+        shr eax, 29
+        and eax, 1
+        mov rbx, r11
+        jmp .done
+    .no_sha:
+        xor eax, eax
+        mov rbx, r11
+    .done:
+    }
+}

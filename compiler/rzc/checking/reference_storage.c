@@ -6,7 +6,7 @@ ReferenceOrigin reference_storage(ReferenceCheck *check, ReferenceState state, c
         case EXPRESSION_NAME: {
             const Symbol *symbol = place->name.symbol;
             ReferenceOrigin origin = {0};
-            if (symbol->is_reference) {
+            if (symbol->is_reference && !owns_storage(symbol->shape)) {
                 if (check->summary != NULL || state.checks_free) {
                     origin = reference_parameter(symbol, REFERENCE_PARAMETER_STORAGE, 0);
                 }

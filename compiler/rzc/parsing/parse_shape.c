@@ -56,7 +56,7 @@ static Shape *parse_function_shape(TokenStream *stream, const Token *start) {
             if (stream_current(stream)->kind == TOKEN_NAME) {
                 stream_advance(stream);
             }
-            list_push(&shape->parameters, parse_array_suffix(stream, parameter));
+            arena_list_push(&shape->parameters, parse_array_suffix(stream, parameter));
         } while (stream_accept_operator(stream, ","));
     }
     stream_expect_operator(stream, ")");
@@ -73,6 +73,14 @@ Shape *parse_shape(TokenStream *stream) {
     if (mode != POINTER_RAW) {
         stream_advance(stream);
         Shape *shape = parse_shape(stream);
+        if (mode == POINTER_OWNED && shape->pointer_mode == POINTER_RAW && shape->kind == TYPE_STRING &&
+            !stream_is_operator(stream, "[", 0)) {
+            Shape *array = new_shape(TYPE_ARRAY, token->line, token->column);
+            array->element = new_shape(TYPE_CHAR, shape->line, shape->column);
+            array->count = OWNED_STRING_COUNT;
+            array->pointer_mode = POINTER_OWNED;
+            return array;
+        }
         if (shape->pointer_mode != POINTER_RAW ||
             (shape->kind != TYPE_POINTER && !stream_is_operator(stream, "[", 0))) {
             compile_error(token->line, token->column, "%s requires a pointer type as in %s int *", token->text, token->text);

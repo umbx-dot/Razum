@@ -26,6 +26,7 @@ static bool avx_two_operands(InternalProgram *program, const char *name, Generat
         {"vmovdqa", PREFIX_66 | 0x6f, PREFIX_66 | 0x7f},
         {"vmovdqu", PREFIX_F3 | 0x6f, PREFIX_F3 | 0x7f},
         {"vmovapd", PREFIX_66 | 0x28, PREFIX_66 | 0x29},
+        {"vmovupd", PREFIX_66 | 0x10, PREFIX_66 | 0x11},
         {"vmovups", 0x10, 0x11},
     };
     for (size_t index = 0; index < sizeof moves / sizeof *moves; index++) {
@@ -60,6 +61,10 @@ static bool avx_two_operands(InternalProgram *program, const char *name, Generat
         generated_modrm_avx(program, PREFIX_66 | 0x50, dest.reg, source, 0, MAP_0F, source.width == 32, -1);
         return true;
     }
+    if (strcmp(name, "vpmovmskb") == 0 && dest.kind == GENERATED_REGISTER && dest.width == 4 && source.kind == GENERATED_VECTOR) {
+        generated_modrm_avx(program, PREFIX_66 | 0xd7, dest.reg, source, 0, MAP_0F, source.width == 32, -1);
+        return true;
+    }
     if (dest.kind != GENERATED_VECTOR) {
         return false;
     }
@@ -73,7 +78,7 @@ static bool avx_two_operands(InternalProgram *program, const char *name, Generat
         const char *name;
         int opcode;
         int width;
-    } broadcasts[] = {{"vbroadcastsd", 0x19, 8}, {"vpbroadcastd", 0x58, 4}, {"vpbroadcastq", 0x59, 8}};
+    } broadcasts[] = {{"vbroadcastsd", 0x19, 8}, {"vpbroadcastb", 0x78, 1}, {"vpbroadcastd", 0x58, 4}, {"vpbroadcastq", 0x59, 8}};
     for (size_t index = 0; index < sizeof broadcasts / sizeof *broadcasts; index++) {
         if (strcmp(name, broadcasts[index].name) == 0 && (ymm || broadcasts[index].opcode != 0x19) &&
             (vector_width(source, 16) || memory_width(source, broadcasts[index].width))) {
@@ -132,6 +137,13 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         generated_modrm_avx(program, PREFIX_F2 | 0x2a, dest.reg, right, left.reg, MAP_0F, false, -1);
         return true;
     }
+    if ((strcmp(name, "vfmadd231pd") == 0 || strcmp(name, "vfnmadd231pd") == 0) &&
+        (vector_width(right, width) || memory_width(right, width))) {
+        right.width = 8;
+        int opcode = name[2] == 'n' ? 0xbc : 0xb8;
+        generated_modrm_avx(program, PREFIX_66 | opcode, dest.reg, right, left.reg, MAP_0F38, ymm, -1);
+        return true;
+    }
     static const struct {
         const char *name;
         int opcode;
@@ -147,7 +159,8 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         {"vandpd", PREFIX_66 | 0x54, MAP_0F, 0}, {"vxorpd", PREFIX_66 | 0x57, MAP_0F, 0},
         {"vpaddd", PREFIX_66 | 0xfe, MAP_0F, 0}, {"vpaddq", PREFIX_66 | 0xd4, MAP_0F, 0},
         {"vpsubd", PREFIX_66 | 0xfa, MAP_0F, 0}, {"vpsubq", PREFIX_66 | 0xfb, MAP_0F, 0},
-        {"vpcmpeqd", PREFIX_66 | 0x76, MAP_0F, 0}, {"vpxor", PREFIX_66 | 0xef, MAP_0F, 0},
+        {"vpcmpeqb", PREFIX_66 | 0x74, MAP_0F, 0}, {"vpcmpeqd", PREFIX_66 | 0x76, MAP_0F, 0},
+        {"vpsadbw", PREFIX_66 | 0xf6, MAP_0F, 0}, {"vpxor", PREFIX_66 | 0xef, MAP_0F, 0},
         {"vpmuludq", PREFIX_66 | 0xf4, MAP_0F, 0}, {"vpmulld", PREFIX_66 | 0x40, MAP_0F38, 0},
     };
     for (size_t index = 0; index < sizeof operations / sizeof *operations; index++) {

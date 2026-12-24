@@ -1,4 +1,4 @@
-long process_arguments(string command, char storage[], long pointers[]) {
+long process_arguments(string command, char storage[], char *pointers[]) {
     long at = 0;
     long used = 0;
     long count = 0;
@@ -9,7 +9,7 @@ long process_arguments(string command, char storage[], long pointers[]) {
         if (command[at] == "\0") {
             break;
         }
-        pointers[count] = (long)&storage[used];
+        pointers[count] = &storage[used];
         count++;
         bool quoted = false;
         while (command[at] != "\0" && (quoted || (command[at] != " " && command[at] != "\t"))) {
@@ -51,6 +51,6 @@ long process_arguments(string command, char storage[], long pointers[]) {
             used++;
         }
     }
-    pointers[count] = 0;
+    pointers[count] = null;
     return count;
 }

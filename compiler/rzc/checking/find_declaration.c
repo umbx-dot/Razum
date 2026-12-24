@@ -8,8 +8,8 @@
 
 void *find_declaration(const DeclarationIndex *index, const PointerList *list, size_t offset, const char *name) {
 #ifdef RAZUM_NATIVE_FRONTEND
-    if (index != NULL) {
-        return index->items == NULL ? NULL : rzc_declaration_name(index->items, index->capacity, name, NULL);
+    if (index != NULL && index->items != NULL) {
+        return rzc_declaration_name(index->items, index->capacity, name, NULL);
     }
 #else
     (void)index;

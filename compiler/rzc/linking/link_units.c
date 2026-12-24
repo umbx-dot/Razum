@@ -35,7 +35,7 @@ static void collect_imports(const char *text, PointerList *imports) {
             known = strcmp(LIST_AT(*imports, const char, existing), name) == 0;
         }
         if (!known) {
-            list_push(imports, (void *)name);
+            arena_list_push(imports, (void *)name);
         }
     }
 }
@@ -53,12 +53,12 @@ LinkResult link_units(const char *program_text, const PointerList *available_uni
         }
         if (!includes(&result.units, unit)) {
             unit = resolve(unit, context);
-            list_push(&result.units, (void *)unit);
+            arena_list_push(&result.units, (void *)unit);
             collect_references(unit->text, "rz@", &labels);
         }
     }
     if (imports_exit) {
-        list_push(&result.imports, "ExitProcess");
+        arena_list_push(&result.imports, "ExitProcess");
     }
     collect_imports(program_text, &result.imports);
     for (int index = 0; index < result.units.count; index++) {

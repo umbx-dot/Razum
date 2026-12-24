@@ -1,0 +1,10 @@
+import windows;
+
+long file_read_direct(File file, byte *data, long count) {
+    uint chunk = count > 0x7fffffff ? 0x7fffffff : (uint)count;
+    uint got[1];
+    if (ReadFile(file.handle, (char *)data, chunk, got, 0) == 0) {
+        return 0;
+    }
+    return got[0];
+}

@@ -20,6 +20,16 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
     }
     const Function *main_function = find_function(program, "main");
     lowered.arguments = (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64) && main_function->parameters.count != 0;
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        lowered.arguments = main_function->parameters.count != 0;
+        lowered.linux32_entry_sp = lowered.arguments || find_function(program, "environment_value") != NULL ||
+                                   find_function(program, "environment_entries") != NULL;
+        if (lowered.linux32_entry_sp) {
+            lowered.arm64_zero_fill = 4;
+        }
+    }
+#endif
     int main_label = internal_function_label(&lowered, main_function);
     internal_console_entry(&lowered, main_label, -1, -1);
     if (!internal_lower_functions(&lowered, true)) {
@@ -33,6 +43,11 @@ TextBuffer emit_internal_program(const Program *program, TargetCPU cpu, const Pr
         free(lowered.arm64_pointer_fixups.data);
         return (TextBuffer){0};
     }
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        internal_linux32_runtime(&lowered);
+    }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (cpu == TARGET_CPU_RISCV64) {
         internal_riscv64_runtime(&lowered);

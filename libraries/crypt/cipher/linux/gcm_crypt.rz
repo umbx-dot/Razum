@@ -1,11 +1,21 @@
 void gcm_crypt(AesKey key, byte *nonce, byte *input, byte *output, long length) {
+    long at = 0;
+    uint number = 2;
+    if ((key.features & AES_GCM_BULK) != 0 && length >= 16) {
+        long blocks = length / 16;
+        gcm_ctr_hardware(&key.rounds_keys[0], key.rounds, nonce, input, output, blocks);
+        at = blocks * 16;
+        number += (uint)blocks;
+    }
+    if (at >= length) {
+        return;
+    }
     byte counter[16];
     for (int i = 0; i < 12; i++) {
         counter[i] = nonce[i];
     }
-    uint number = 2;
     byte stream[16];
-    for (long at = 0; at < length; at += 16) {
+    for (; at < length; at += 16) {
         counter[12] = (byte)(number >> 24);
         counter[13] = (byte)(number >> 16);
         counter[14] = (byte)(number >> 8);

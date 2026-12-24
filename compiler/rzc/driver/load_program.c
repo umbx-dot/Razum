@@ -84,17 +84,19 @@ static bool is_loaded(Loader *loader, const char *key) {
     if (was_loaded(loader, key)) {
         return true;
     }
-    list_push(&loader->loaded, (void *)key);
+    arena_list_push(&loader->loaded, (void *)key);
     return false;
 }
 
 static void parse_template(Loader *loader, const char *path, const char *text, bool integers_only) {
+    TextBuffer output = {0};
     for (int index = 0; index < TEMPLATE_TYPE_COUNT; index++) {
         if (!integers_only || TEMPLATE_TYPES[index].is_integer) {
-            char *instance = instantiate_template(text, &TEMPLATE_TYPES[index]);
-            parse_file(tokenize_module(instance, strlen(instance)), loader->program, path, instance, true);
+            char *instance = instantiate_template(text, &TEMPLATE_TYPES[index], &output);
+            parse_file(tokenize_module(instance, output.length), loader->program, path, instance, true);
         }
     }
+    free(output.data);
 }
 
 typedef enum {
@@ -138,6 +140,85 @@ static bool is_shared_math_path(const char *path) {
            strstr(path, "libraries/math/") != NULL || strstr(path, "libraries\\math\\") != NULL;
 }
 
+static bool segment_is(const char *segment, size_t length, const char *name) {
+    return strlen(name) == length && memcmp(segment, name, length) == 0;
+}
+
+static int fits_linux32_folder(const char *name, size_t length, TargetCPU cpu) {
+    (void)cpu;
+    if (segment_is(name, length, "i386")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_I386;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "arm32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_ARM32;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mips32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_MIPSEL;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mips")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPS;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "mipsel")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_MIPSEL;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "ppc32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_POWERPC;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "m68k")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_M68K;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "sh4")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_SH4;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "sparc32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_SPARC;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "arc700")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_ARC700;
+#else
+        return 0;
+#endif
+    }
+    return -1;
+}
+
 static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
@@ -147,10 +228,21 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
                 return false;
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
-            TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
-            if (selected != TARGET_CPU_COUNT && selected != cpu &&
-                !(cpu == TARGET_CPU_RISCV64 && selected == TARGET_CPU_ARM64 && is_shared_math_path(path))) {
+            int linux32_match = fits_linux32_folder(segment + 7, length - 7, cpu);
+            if (linux32_match == 0) {
                 return false;
+            }
+            if (linux32_match < 0) {
+                TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
+                bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
+                                   (cpu == TARGET_CPU_RISCV64
+#ifdef RAZUM_LINUX32_ENCODER
+                                    || linux32_cpu(cpu)
+#endif
+                                   );
+                if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
+                    return false;
+                }
             }
         }
         segment += length + (segment[length] != '\0');
@@ -186,12 +278,14 @@ static bool is_windows_only_library(const char *name, size_t length) {
 
 static bool load_embedded(Loader *loader, const char *relative) {
     static const char PRIVATE_STDIO[] = "stdio/internal/";
-    static const char PRIVATE_TEXT[] = "text/internal/arm64/";
+    static const char PRIVATE_TEXT[] = "text/internal/";
+    static const char PRIVATE_MATH[] = "math/internal/";
     static const char STDIO_INPUT[] = "stdio/input/";
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");
     bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool includes_private_text = strncmp(folder, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) == 0;
+    bool includes_private_math = strncmp(folder, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) == 0;
     bool found = false;
     bool riscv64_input = false;
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
@@ -200,6 +294,7 @@ static bool load_embedded(Loader *loader, const char *relative) {
         if ((strcmp(embedded->path, file) == 0 || in_folder) &&
             (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
             (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
+            (includes_private_math || strncmp(embedded->path, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) != 0) &&
             fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
             parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
             found = true;
@@ -245,7 +340,7 @@ static void load_disk_units(Loader *loader, const char *folder) {
             fatal_error("cannot read %s", path);
         }
         record_input(&loader->inputs, 'F', path, unit->text, length);
-        list_push(loader->units, unit);
+        arena_list_push(loader->units, unit);
     }
     free(paths.items);
 }
@@ -324,12 +419,17 @@ static void load_import(Loader *loader, const Import *import) {
 }
 
 static void add_embedded_units(PointerList *units, Target target, TargetCPU cpu) {
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(cpu)) {
+        return;
+    }
+#endif
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         if (has_suffix(EMBEDDED_FILES[index].path, ".asm") && fits_target(EMBEDDED_FILES[index].path, target, cpu)) {
             AsmUnit *unit = arena_alloc(sizeof *unit);
             unit->origin = joined(EMBEDDED_PREFIX, EMBEDDED_FILES[index].path, "");
             unit->text = EMBEDDED_FILES[index].text;
-            list_push(units, unit);
+            arena_list_push(units, unit);
         }
     }
 }
@@ -345,7 +445,7 @@ static bool defines_main(const Program *program) {
 
 static void append_all(PointerList *target, const PointerList *source) {
     for (int index = 0; index < source->count; index++) {
-        list_push(target, source->items[index]);
+        arena_list_push(target, source->items[index]);
     }
 }
 
@@ -406,12 +506,12 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     result.program->target = target;
     result.program->cpu = cpu;
     Loader loader = {result.program, {0}, &result.units, {0}, inputs};
-    list_push(&loader.folders, directory_of(main_path));
+    arena_list_push(&loader.folders, directory_of(main_path));
     for (int index = 0; index < import_folders.count; index++) {
         const char *folder = LIST_AT(import_folders, const char, index);
         size_t length = strlen(folder);
         bool ends_in_slash = length > 0 && (folder[length - 1] == '/' || folder[length - 1] == '\\');
-        list_push(&loader.folders, ends_in_slash ? (char *)folder : joined(folder, "/", ""));
+        arena_list_push(&loader.folders, ends_in_slash ? (char *)folder : joined(folder, "/", ""));
     }
     add_embedded_units(&result.units, target, cpu);
     diagnostic_source_path = main_path;

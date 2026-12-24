@@ -7,7 +7,7 @@
 #include "common/diagnostics.h"
 
 TextBuffer internal_image(InternalProgram *program, const char **listing, int first_label) {
-#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER)
+#if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER) || defined(RAZUM_LINUX32_ENCODER)
     int last_label = 0;
     if (listing != NULL && program->cpu != TARGET_CPU_X64) {
         last_label = internal_label(program);
@@ -21,6 +21,11 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };
     size_t max_instruction = program->cpu == TARGET_CPU_X64 ? 15 : 16;
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        max_instruction = 24;
+    }
+#endif
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +
                        program->writable.length;
 #ifdef RAZUM_RISCV64_ENCODER
@@ -58,6 +63,16 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
                   program->arguments ? ENCODER_PE_IMPORT_ARGUMENTS :
                   program->writes ? ENCODER_PE_IMPORT_STDIO : ENCODER_PE_IMPORT_EXIT;
     int size;
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        size = rzc_encode_linux32((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                  data, (int64_t)program->data.length, positions, labels,
+                                  (uint8_t *)program->writable.data, (int64_t)program->writable.length,
+                                  (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
+                                  (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)),
+                                  program->cpu - TARGET_CPU_I386);
+    } else
+#endif
 #ifdef RAZUM_ARM64_ENCODER
     if (program->cpu == TARGET_CPU_ARM64) {
         size = rzc_encode_linux_arm64((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
@@ -106,6 +121,15 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
         bool writable = program->writable.length > 0 || program->arm64_zero_fill > 0;
         *listing = internal_riscv64_listing(program, (const uint8_t *)image.data, positions, first_label, last_label,
                                             true, 176 + (writable ? 56 : 0));
+    }
+#endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (listing != NULL && linux32_cpu(program->cpu)) {
+        size_t data_offset = program->writable.length != 0
+                                 ? (((size_t)positions[last_label] + program->data.length + 15) & ~(size_t)15)
+                                 : 0;
+        *listing = internal_linux32_listing(program, (const uint8_t *)image.data, positions, first_label, last_label,
+                                            data_offset);
     }
 #endif
     return image;

@@ -24,8 +24,27 @@ void internal_console_entry(InternalProgram *program, int main_label, int argume
             internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, 8);
         }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+    } else if (linux32_cpu(program->cpu) && program->linux32_entry_sp) {
+        uint32_t base = program->cpu == TARGET_CPU_SPARC ? 64U : 0U;
+        internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, base);
+        internal_instruction(program, ENCODER_MOV_REG32, ENCODER_RCX, ENCODER_RAX);
+        internal_instruction_extra(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, 0, 2U);
+        internal_instruction(program, ENCODER_LINUX_STORE, 0, 4);
+        if (program->arguments) {
+            internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, base);
+            internal_instruction(program, ENCODER_ADDRESS_STACK, ENCODER_RAX, base + 4);
+            internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+            internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, 4);
+        }
+#endif
     }
     internal_instruction(program, ENCODER_CALL, main_label, 0);
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu) && program->arguments) {
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+    }
+#endif
     if (flush_label >= 0) {
         uint32_t slot = program->windows ? 32 : 16;
         internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, slot);

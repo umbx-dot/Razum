@@ -33,7 +33,7 @@ EnumType *parse_enum(TokenStream *stream) {
     stream_expect_operator(stream, "{");
     int64_t next = 0;
     while (!stream_accept_operator(stream, "}")) {
-        list_push(&enumeration->members, parse_member(stream, &next));
+        arena_list_push(&enumeration->members, parse_member(stream, &next));
         if (!stream_accept_operator(stream, ",")) {
             stream_expect_operator(stream, "}");
             break;

@@ -12,7 +12,8 @@ bool net_ethernet_address(NetAddress *address, int interface_index, int ethertyp
     for (int index = 0; index < 20; index++) {
         address.bytes[index] = 0;
     }
-    address.bytes[0] = (byte)net_native_family(NET_ETHERNET);
+    ushort *family_field = (ushort *)&address.bytes[0];
+    *family_field = (ushort)net_native_family(NET_ETHERNET);
     address.bytes[2] = (byte)(ethertype >> 8);
     address.bytes[3] = (byte)ethertype;
     int *index_field = (int *)&address.bytes[4];

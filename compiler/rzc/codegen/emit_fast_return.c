@@ -39,6 +39,7 @@ void emit_fast_return(FunctionContext *context, TextBuffer *output) {
         return;
     }
     FunctionContext entry = {0};
+    entry.body = *output;
     entry.program = context->program;
     entry.function = function;
     const char *normal = new_label(&entry, "nonbase");
@@ -65,5 +66,5 @@ void emit_fast_return(FunctionContext *context, TextBuffer *output) {
         }
         emit_label(&entry, recurse);
     }
-    text_append_bytes(output, entry.body.data, entry.body.length);
+    *output = entry.body;
 }

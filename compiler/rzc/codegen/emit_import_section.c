@@ -22,7 +22,7 @@ static void collect_dlls(const PointerList *imports, PointerList *dlls) {
             known = strcmp(LIST_AT(*dlls, const char, existing), dll) == 0;
         }
         if (!known) {
-            list_push(dlls, (void *)dll);
+            arena_list_push(dlls, (void *)dll);
         }
     }
 }

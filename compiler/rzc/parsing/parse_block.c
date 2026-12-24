@@ -10,7 +10,7 @@ Statement *parse_block(TokenStream *stream) {
         if (token->kind == TOKEN_END) {
             compile_error(token->line, token->column, "the block opened at line %d is never closed with }", start->line);
         }
-        list_push(&block->block, parse_statement(stream));
+        arena_list_push(&block->block, parse_statement(stream));
     }
     return block;
 }

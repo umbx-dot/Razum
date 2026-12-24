@@ -1,6 +1,7 @@
 #include "common/arena.h"
 
 #include <stdlib.h>
+#include <stdint.h>
 
 #include "common/diagnostics.h"
 
@@ -32,6 +33,9 @@ void arena_clear(Arena *arena) {
 }
 
 void *arena_alloc(size_t size) {
+    if (size > SIZE_MAX - (ARENA_ALIGNMENT - 1)) {
+        fatal_error("allocation is too large");
+    }
     size_t aligned = (size + ARENA_ALIGNMENT - 1) & ~(size_t)(ARENA_ALIGNMENT - 1);
     ArenaBlock *block = active_arena->block;
     if (block == NULL || aligned > block->capacity - block->used) {

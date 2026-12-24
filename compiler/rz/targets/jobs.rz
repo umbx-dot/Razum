@@ -74,7 +74,8 @@ void rz_compile_wave(RzList *jobs, string directory, string stage, int workers, 
         int left = jobs->count - first
         rz_prepare_worker(&tasks[i], jobs, stage, first, left < per_worker ? left : per_worker)
     }
-    long running[64]
+    long *running = new long[workers]
+    if (running == null) { rz_fail("out of memory"); }
     int launched = 0
     int reaped = 0
     int failed = -1
@@ -97,6 +98,7 @@ void rz_compile_wave(RzList *jobs, string directory, string stage, int workers, 
         }
         reaped++
     }
+    free(running)
     for (int i = 0; i < worker_count; i++) {
         if ((long)tasks[i].batch != 0) { delete_file(tasks[i].batch); }
     }

@@ -7,6 +7,11 @@
 static bool lower_failure(TargetCPU cpu, const Function *function, const char *reason) {
     if (cpu != TARGET_CPU_X64) {
         diagnostic_source_path = function->source_path;
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(cpu)) {
+            compile_error(function->line, function->column, "cannot lower %s for Linux32: %s", function->name, reason);
+        }
+#endif
         compile_error(function->line, function->column, "cannot lower %s for Linux %s: %s", function->name,
                       cpu == TARGET_CPU_ARM64 ? "ARM64" : "RISC-V64", reason);
     }
@@ -70,11 +75,31 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
 #else
         (void)riscv64;
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(program->cpu) && internal_linux32_library_leaf(program, pending)) {
+            continue;
+        }
+        if (linux32_cpu(program->cpu) && function->return_type == TYPE_DOUBLE && function->parameters.count == 1 &&
+            internal_linux32_math_unary(program, pending)) {
+            continue;
+        }
+        if (linux32_cpu(program->cpu) && (!console || index != 0)) {
+            signature = internal_linux32_signature(function);
+        }
+#endif
         if (!signature || function->body == NULL || function->locals.count > 128) {
             return lower_failure(program->cpu, function, "unsupported signature or local layout");
         }
         program->function = function;
         program->frame = (function->locals.count * 4 + 15) & ~15;
+#ifdef RAZUM_LINUX32_ENCODER
+        if (linux32_cpu(program->cpu)) {
+            program->frame = internal_linux32_slot(function, NULL);
+            if (program->frame < 0) {
+                return lower_failure(program->cpu, function, "unsupported local type or stack frame");
+            }
+        }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
         if (riscv64) {
             program->frame = internal_riscv64_slot(function, NULL);

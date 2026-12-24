@@ -4,11 +4,12 @@ import rz_system
 
 void rz_usage() {
     print("rz -v | -version | --version")
-    print("rz build [--manifest FILE] [--target NAME] [--platform windows-x64|linux-x64|linux-arm64|linux-riscv64] [--profile NAME] [--jobs N] [--offline|--locked]")
+    print("rz build [--manifest FILE] [--target NAME] [--platform TARGET] [--profile NAME] [--jobs N] [--offline|--locked]")
     print("rz fetch [--manifest FILE] [--offline|--locked]")
     print("rz add OWNER/REPO[@TAG] [--manifest FILE]")
     print("rz update ALIAS[@TAG] [--manifest FILE]")
-    print("rz compiler-args [--target NAME] [--platform windows-x64|linux-x64|linux-arm64|linux-riscv64] [--profile NAME] [--manifest FILE] [--offline|--locked]")
+    print("rz compiler-args [--target NAME] [--platform TARGET] [--profile NAME] [--manifest FILE] [--offline|--locked]")
+    print("platforms: windows-x64, linux-x64, linux-arm64, linux-riscv64, linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l, linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc, linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc, linux-arc700")
 }
 
 int rz_jobs(string value) {
@@ -16,12 +17,12 @@ int rz_jobs(string value) {
     while (value[pos] == " " || value[pos] == "\t" || value[pos] == "\n" || value[pos] == "\r") { pos++; }
     if (value[pos] == "+") { pos++; }
     int count = 0
-    while (value[pos] >= "0" && value[pos] <= "9" && count <= 64) {
+    while (value[pos] >= "0" && value[pos] <= "9" && count <= 1024) {
         count = count * 10 + value[pos] - "0"
         pos++
     }
-    if (value[pos] != 0 || count == 0 || count > 64) {
-        rz_fail("--jobs needs an integer from 1 to 64")
+    if (value[pos] != 0 || count == 0 || count > 1024) {
+        rz_fail("--jobs needs an integer from 1 to 1024")
     }
     return count
 }
@@ -70,6 +71,51 @@ RzOptions *rz_options(string args[]) {
             } else if (equals(args[i], "linux-riscv64")) {
                 result->platform = RZ_LINUX
                 result->architecture = RZ_RISCV64
+            } else if (equals(args[i], "linux-i486")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_I486
+            } else if (equals(args[i], "linux-i586")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_I586
+            } else if (equals(args[i], "linux-i686")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_I686
+            } else if (equals(args[i], "linux-armv4l")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARMV4L
+            } else if (equals(args[i], "linux-armv5l")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARMV5L
+            } else if (equals(args[i], "linux-armv6l")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARMV6L
+            } else if (equals(args[i], "linux-armv7l")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARMV7L
+            } else if (equals(args[i], "linux-mips")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_MIPS
+            } else if (equals(args[i], "linux-mipsel")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_MIPSEL
+            } else if (equals(args[i], "linux-powerpc")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_POWERPC
+            } else if (equals(args[i], "linux-powerpc-440fp")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_POWERPC_440FP
+            } else if (equals(args[i], "linux-m68k")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_M68K
+            } else if (equals(args[i], "linux-sh4")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_SH4
+            } else if (equals(args[i], "linux-sparc")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_SPARC
+            } else if (equals(args[i], "linux-arc700")) {
+                result->platform = RZ_LINUX
+                result->architecture = RZ_ARC700
             } else if (equals(args[i], "linux-x64")) {
                 result->platform = RZ_LINUX
             } else if (equals(args[i], "windows-x64")) {

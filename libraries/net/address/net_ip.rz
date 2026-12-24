@@ -26,8 +26,9 @@ bool net_ip(NetAddress *address, string host, int port) {
     for (int index = 0; index < 28; index++) {
         address.bytes[index] = 0;
     }
+    ushort *family_field = (ushort *)&address.bytes[0];
     if (net_parse_ipv4(text, 0, address.bytes, 4)) {
-        address.bytes[0] = (byte)net_native_family(NET_IPV4);
+        *family_field = (ushort)net_native_family(NET_IPV4);
         address.length = 16;
     } else {
         for (int index = 4; index < 8; index++) {
@@ -36,7 +37,7 @@ bool net_ip(NetAddress *address, string host, int port) {
         if (!net_parse_ipv6(text, address.bytes, 8)) {
             return false;
         }
-        address.bytes[0] = (byte)net_native_family(NET_IPV6);
+        *family_field = (ushort)net_native_family(NET_IPV6);
         address.length = 28;
     }
     address.bytes[2] = (byte)(port >> 8);

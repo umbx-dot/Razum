@@ -7,6 +7,11 @@ bool internal_store(InternalProgram *program, const Symbol *symbol, const Expres
         return internal_arm64_store(program, symbol, value, op);
     }
 #endif
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        return internal_linux32_store(program, symbol, value, op);
+    }
+#endif
 #ifdef RAZUM_RISCV64_ENCODER
     if (program->cpu == TARGET_CPU_RISCV64 && symbol != NULL && is_floating(symbol->type)) {
         return internal_riscv64_float_assign(program, symbol, NULL, value, op);

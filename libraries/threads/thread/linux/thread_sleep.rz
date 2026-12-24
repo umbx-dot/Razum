@@ -1,6 +1,14 @@
 import linux;
 
 void thread_sleep(uint milliseconds) {
+    if (LINUX_32BIT) {
+        int time32[2];
+        time32[0] = (int)(milliseconds / 1000);
+        time32[1] = (int)(milliseconds % 1000) * 1000000;
+        while (system_call(SYS_NANOSLEEP, (long)&time32[0], (long)&time32[0], 0, 0) == EINTR) {
+        }
+        return;
+    }
     long time[2];
     time[0] = (long)(milliseconds / 1000);
     time[1] = (long)(milliseconds % 1000) * 1000000;

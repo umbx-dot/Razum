@@ -67,8 +67,12 @@ bool small_recurrence(const Function *function, const Statement *guard, uint64_t
         return false;
     }
     const Expression *condition = guard->if_statement.condition;
-    if (condition->binary.operation != TYPE_LONG || condition->binary.operator != OP_LESS ||
-        condition->binary.right->int_literal.value < 0 || condition->binary.right->int_literal.value > 16) {
+    if (condition->binary.operation != TYPE_LONG ||
+        (condition->binary.operator != OP_LESS && condition->binary.operator != OP_LESS_EQUAL)) {
+        return false;
+    }
+    int64_t start = condition->binary.right->int_literal.value + (condition->binary.operator == OP_LESS_EQUAL ? 1 : 0);
+    if (start < 0 || start > 16) {
         return false;
     }
     const Statement *base = guard->if_statement.then_branch;
@@ -79,7 +83,7 @@ bool small_recurrence(const Function *function, const Statement *guard, uint64_t
     if (step->kind != STATEMENT_RETURN || step->return_value == NULL) {
         return false;
     }
-    *first = (int)condition->binary.right->int_literal.value;
+    *first = (int)start;
     Recurrence recurrence = {function, parameter, base->return_value, table, *first, 0, 0};
     for (int index = 0; index < size; index++) {
         recurrence.input = *first + index;

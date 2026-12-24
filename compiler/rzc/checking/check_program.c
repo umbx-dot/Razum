@@ -48,12 +48,20 @@ void check_program(Program *program, bool requires_main) {
     if (diagnostic_count == 0) {
         check_ownership(program);
     }
+    if (program->text_helpers != NULL) {
+        for (int index = 0; index < program->text_helpers->structs.count; index++) {
+            arena_list_push(&program->structs, program->text_helpers->structs.items[index]);
+        }
+        for (int index = 0; index < program->text_helpers->functions.count; index++) {
+            arena_list_push(&program->functions, program->text_helpers->functions.items[index]);
+        }
+    }
     program->declaration_names = NULL;
     int kept = 0;
     for (int index = 0; index < program->globals.count; index++) {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
         if (variable->is_const) {
-            list_push(&program->constants, variable);
+            arena_list_push(&program->constants, variable);
         } else {
             program->globals.items[kept++] = variable;
         }

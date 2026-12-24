@@ -16,7 +16,7 @@ Shape *materialize_shape(const ParseNode *nodes, int index) {
         }
     } else if (shape->kind == TYPE_FUNCTION) {
         for (int parameter = node->second; parameter != 0; parameter = nodes[parameter].next) {
-            list_push(&shape->parameters, materialize_shape(nodes, parameter));
+            arena_list_push(&shape->parameters, materialize_shape(nodes, parameter));
         }
         shape->result = materialize_shape(nodes, node->third);
     }

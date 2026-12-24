@@ -83,14 +83,18 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
         internal_riscv64_read_input_byte(program, entry->label);
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/aes_cpu_features.rz") == 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/aes_cpu_features.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/hash/linux/sha256_cpu_features.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }
     if (strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/aes_encrypt_hardware.rz") == 0 ||
-        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_multiply_hardware.rz") == 0) {
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_multiply_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_ctr_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_ghash_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/hash/linux/sha256_blocks_hardware.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_TRAP, 0, 0);
         return true;

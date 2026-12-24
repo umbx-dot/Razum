@@ -2,6 +2,7 @@ struct Hasher {
     Hash kind;
     bool active;
     bool keyed;
+    bool sha_ni;
     ulong state[8];
     byte block[128];
     long used;

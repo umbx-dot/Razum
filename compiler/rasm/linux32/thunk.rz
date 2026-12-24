@@ -1,0 +1,219 @@
+import bridge.instruction;
+import elf.abi32;
+import bytes.write_ordered;
+import linux32.arm;
+import linux32.i386;
+import linux32.mips;
+import linux32.sh4;
+import linux32.arc700;
+
+int linux32_thunk(byte code[], int at, Elf32Abi abi, int mode, uint frame) {
+    if (at < 0 || at > code.length - 96 || mode < 0 || mode > 5 || frame > 1024 || (frame & 7) != 0) {
+        return -1;
+    }
+    bool enter = mode == 0;
+    bool big = elf32_big_endian(abi);
+    EncoderInstruction sp_op;
+    sp_op.operation = (int)(enter ? EncoderOperation.SUB_RSP : EncoderOperation.ADD_RSP);
+    sp_op.first = 0;
+    sp_op.second = frame;
+    sp_op.fixup = 0;
+    sp_op.extra = 0;
+    sp_op.symbol = 0;
+    if (abi == Elf32Abi.I386) {
+        if (enter) {
+            encoder_write_le(code, at, 0x55575653, 4);
+            at += 4;
+            if (frame > 0) {
+                at = i386_instruction(code, at, sp_op);
+            }
+            return at;
+        }
+        if (mode == 2) {
+            encoder_write_le(code, at, 0xca89, 2);
+            at += 2;
+        } else if (mode == 3) {
+            encoder_write_le(code, at, 0x240489, 3);
+            encoder_write_le(code, at + 3, 0x2404d9, 3);
+            at += 6;
+        } else if (mode == 4) {
+            encoder_write_le(code, at, 0x240489, 3);
+            encoder_write_le(code, at + 3, 0x04244c89, 4);
+            encoder_write_le(code, at + 7, 0x2404dd, 3);
+            at += 10;
+        }
+        if (frame > 0) {
+            at = i386_instruction(code, at, sp_op);
+        }
+        if (at < 0 || at > code.length - 5) { return -1; }
+        encoder_write_le(code, at, 0x5b5e5f5d, 4);
+        code[at + 4] = 0xc3;
+        return at + 5;
+    }
+    if (abi == Elf32Abi.ARM_EABI) {
+        if (enter) {
+            encoder_write_le(code, at, 0xe92d000f, 4);
+            encoder_write_le(code, at + 4, 0xe92d41f0, 4);
+            at += 8;
+            if (frame > 0) {
+                at = arm32_instruction(code, at, sp_op);
+            }
+            return at;
+        }
+        if (frame > 0) {
+            at = arm32_instruction(code, at, sp_op);
+        }
+        if (at < 0 || at > code.length - 12) { return -1; }
+        encoder_write_le(code, at, 0xe8bd41f0, 4);
+        encoder_write_le(code, at + 4, 0xe28dd010, 4);
+        encoder_write_le(code, at + 8, 0xe1a0f00e, 4);
+        return at + 12;
+    }
+    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
+        if (enter) {
+            for (int reg = 0; reg < 4; reg++) {
+                encoder_write_ordered(code, at, 0xafa00000 | ((uint)(4 + reg) << 16) | (uint)(reg * 4), 4, big);
+                at += 4;
+            }
+            encoder_write_ordered(code, at, 0x27bdfff8, 4, big);
+            encoder_write_ordered(code, at + 4, 0xafbf0000, 4, big);
+            at += 8;
+            if (frame > 0) {
+                at = mips32_instruction(code, at, sp_op, big);
+            }
+            return at;
+        }
+        if (big && (mode == 2 || mode == 4)) {
+            encoder_write_ordered(code, at, 0x00404021, 4, true);
+            encoder_write_ordered(code, at + 4, 0x00601021, 4, true);
+            encoder_write_ordered(code, at + 8, 0x01001821, 4, true);
+            at += 12;
+        }
+        if (frame > 0) {
+            at = mips32_instruction(code, at, sp_op, big);
+        }
+        if (at < 0 || at > code.length - 16) { return -1; }
+        encoder_write_ordered(code, at, 0x8fbf0000, 4, big);
+        encoder_write_ordered(code, at + 4, 0x27bd0008, 4, big);
+        encoder_write_ordered(code, at + 8, 0x03e00008, 4, big);
+        encoder_write_ordered(code, at + 12, 0, 4, big);
+        return at + 16;
+    }
+    if (abi == Elf32Abi.POWERPC) {
+        uint total = frame + 48;
+        if (enter) {
+            encoder_write_ordered(code, at, 0x7c0802a6, 4, true);
+            encoder_write_ordered(code, at + 4, 0x94210000 | ((0x10000 - total) & 65535), 4, true);
+            encoder_write_ordered(code, at + 8, 0x90010000 | (frame + 8), 4, true);
+            at += 12;
+            for (int reg = 0; reg < 8; reg++) {
+                encoder_write_ordered(code, at, 0x90010000 | ((uint)(3 + reg) << 21) | (frame + 16 + (uint)(reg * 4)), 4, true);
+                at += 4;
+            }
+            return at;
+        }
+        if (mode == 2 || mode == 4) {
+            encoder_write_ordered(code, at, 0x7c651b78, 4, true);
+            encoder_write_ordered(code, at + 4, 0x7c832378, 4, true);
+            encoder_write_ordered(code, at + 8, 0x7ca42b78, 4, true);
+            at += 12;
+        }
+        encoder_write_ordered(code, at, 0x80010000 | (frame + 8), 4, true);
+        encoder_write_ordered(code, at + 4, 0x7c0803a6, 4, true);
+        encoder_write_ordered(code, at + 8, 0x38210000 | total, 4, true);
+        encoder_write_ordered(code, at + 12, 0x4e800020, 4, true);
+        return at + 16;
+    }
+    if (abi == Elf32Abi.M68K) {
+        if (enter) {
+            encoder_write_ordered(code, at, 0x48e73c00, 4, true);
+            at += 4;
+            if (frame > 0) {
+                encoder_write_ordered(code, at, 0x4fef0000 | ((0x10000 - frame) & 65535), 4, true);
+                at += 4;
+            }
+            return at;
+        }
+        if (mode == 2 || mode == 4) {
+            encoder_write_ordered(code, at, 0xc141, 2, true);
+            at += 2;
+        } else if (mode == 5) {
+            encoder_write_ordered(code, at, 0x2040, 2, true);
+            at += 2;
+        }
+        if (frame > 0) {
+            encoder_write_ordered(code, at, 0x4fef0000 | frame, 4, true);
+            at += 4;
+        }
+        encoder_write_ordered(code, at, 0x4cdf003c, 4, true);
+        encoder_write_ordered(code, at + 4, 0x4e75, 2, true);
+        return at + 6;
+    }
+    if (abi == Elf32Abi.SH4) {
+        if (enter) {
+            encoder_write_le(code, at, 0x2f662f76, 4);
+            encoder_write_le(code, at + 4, 0x2f462f56, 4);
+            encoder_write_le(code, at + 8, 0x4f227ffc, 4);
+            at += 12;
+            if (frame > 0) {
+                at = sh4_instruction(code, at, sp_op);
+            }
+            return at;
+        }
+        if (frame > 0) {
+            at = sh4_instruction(code, at, sp_op);
+        }
+        if (at < 0 || at > code.length - 8) { return -1; }
+        encoder_write_le(code, at, 0x7f144f26, 4);
+        encoder_write_le(code, at + 4, 0x0009000b, 4);
+        return at + 8;
+    }
+    if (abi == Elf32Abi.SPARC) {
+        if (enter) {
+            for (int reg = 0; reg < 6; reg++) {
+                encoder_write_ordered(code, at, 0xc023a000 | ((uint)(8 + reg) << 25) | (uint)(68 + reg * 4), 4, true);
+                at += 4;
+            }
+            encoder_write_ordered(code, at, 0x9c23a000 | (frame + 8), 4, true);
+            encoder_write_ordered(code, at + 4, 0xde23a000 | frame, 4, true);
+            return at + 8;
+        }
+        if (mode == 2 || mode == 4) {
+            encoder_write_ordered(code, at, 0x94100008, 4, true);
+            encoder_write_ordered(code, at + 4, 0x90100009, 4, true);
+            encoder_write_ordered(code, at + 8, 0x9210000a, 4, true);
+            at += 12;
+        }
+        encoder_write_ordered(code, at, 0xde03a000 | frame, 4, true);
+        encoder_write_ordered(code, at + 4, 0x9c03a000 | (frame + 8), 4, true);
+        encoder_write_ordered(code, at + 8, 0x81c3e008, 4, true);
+        encoder_write_ordered(code, at + 12, 0x01000000, 4, true);
+        return at + 16;
+    }
+    if (abi == Elf32Abi.ARC700) {
+        if (enter) {
+            encoder_write_le(code, at, 0x381c2442, 4);
+            at += 4;
+            for (int reg = 0; reg < 8; reg++) {
+                encoder_write_le(code, at, 0x30001c00 | ((uint)reg << 22) | (uint)(reg * 4), 4);
+                at += 4;
+            }
+            encoder_write_le(code, at, 0x321c2442, 4);
+            encoder_write_le(code, at + 4, 0x37c01c00, 4);
+            at += 8;
+            if (frame > 0) {
+                at = arc700_instruction(code, at, sp_op);
+            }
+            return at;
+        }
+        if (frame > 0) {
+            at = arc700_instruction(code, at, sp_op);
+        }
+        if (at < 0 || at > code.length - 12) { return -1; }
+        encoder_write_le(code, at, 0x301f1400, 4);
+        encoder_write_le(code, at + 4, 0x3a1c2440, 4);
+        encoder_write_le(code, at + 8, 0x07c02020, 4);
+        return at + 12;
+    }
+    return -1;
+}

@@ -3,13 +3,23 @@ struct Channel {
     long readable;
     long writable;
     long *items;
+    long *sequences;
+    long mask;
     int capacity;
     int head;
     int count;
     bool closed;
     bool unbuffered;
+    bool ring;
     long sent;
     long taken;
+    long closed_flag;
+    long send_waiters;
+    long recv_waiters;
+    long pad_enq[7];
+    long enqueue_pos;
+    long pad_deq[7];
+    long dequeue_pos;
 }
 
 enum ChannelResult {

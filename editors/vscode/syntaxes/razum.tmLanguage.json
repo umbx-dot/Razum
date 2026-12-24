@@ -250,7 +250,7 @@
             "patterns": [
                 {
                     "name": "support.function.builtin.razum",
-                    "match": "\\bprintf?\\b(?=\\s*\\()"
+                    "match": "\\b(?:printf?|range|slice|has_key|shrink_array)\\b(?=\\s*\\()"
                 },
                 {
                     "name": "entity.name.function.call.razum",
