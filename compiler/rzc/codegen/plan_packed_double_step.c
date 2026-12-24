@@ -75,7 +75,8 @@ static int value_of(PackedDoubleLoop *loop, const Binding *bindings, int count, 
     return append(loop, (PackedDoubleValue){.operator = op, .left = left, .right = right});
 }
 
-static bool plan_guard(PackedDoubleLoop *loop, const Binding *bindings, int count, const Expression *condition) {
+static bool plan_guard(PackedDoubleLoop *loop, const Binding *bindings, int count,
+                       const Expression *condition, bool invert) {
     if (condition->kind != EXPRESSION_BINARY || condition->binary.operation != TYPE_DOUBLE) {
         return false;
     }
@@ -89,24 +90,47 @@ static bool plan_guard(PackedDoubleLoop *loop, const Binding *bindings, int coun
     if (left < 0 || right < 0) {
         return false;
     }
-    loop->compare_left = op <= OP_LESS_EQUAL ? left : right;
-    loop->compare_right = op <= OP_LESS_EQUAL ? right : left;
-    loop->compare_predicate = op == OP_LESS_EQUAL || op == OP_GREATER_EQUAL ? PACKED_LESS_EQUAL : PACKED_LESS;
+    if (invert) {
+        loop->break_guard = true;
+        loop->compare_left = op >= OP_GREATER ? left : right;
+        loop->compare_right = op >= OP_GREATER ? right : left;
+        loop->compare_predicate = op == OP_GREATER || op == OP_LESS ? PACKED_LESS_EQUAL : PACKED_LESS;
+    } else {
+        loop->compare_left = op <= OP_LESS_EQUAL ? left : right;
+        loop->compare_right = op <= OP_LESS_EQUAL ? right : left;
+        loop->compare_predicate = op == OP_LESS_EQUAL || op == OP_GREATER_EQUAL ? PACKED_LESS_EQUAL : PACKED_LESS;
+    }
     loop->comparison = append(loop, (PackedDoubleValue){0});
     return loop->comparison >= 0;
 }
 
-bool plan_packed_double_step(PackedDoubleLoop *loop, const Expression *condition, const Statement *body) {
+bool plan_packed_double_step(PackedDoubleLoop *loop, const Expression *condition, const Statement *body, int break_index) {
     Binding bindings[PACKED_DOUBLE_REGISTERS];
     int count = loop->variable_count;
     for (int i = 0; i < count; i++) {
         bindings[i] = (Binding){loop->variables[i].symbol, i};
     }
-    if (!plan_guard(loop, bindings, count, condition)) {
+    int budget = 48;
+    if (break_index >= 0) {
+        for (int i = 0; i < break_index; i++) {
+            const Statement *statement = LIST_AT(body->block, Statement, i);
+            if (statement->kind != STATEMENT_DECLARATION || statement->declaration.type != TYPE_DOUBLE ||
+                count >= PACKED_DOUBLE_REGISTERS) {
+                return false;
+            }
+            int value = value_of(loop, bindings, count, statement->declaration.initial, &budget);
+            if (value < 0) {
+                return false;
+            }
+            bindings[count++] = (Binding){statement->declaration.symbol, value};
+        }
+        if (!plan_guard(loop, bindings, count, condition, true)) {
+            return false;
+        }
+    } else if (!plan_guard(loop, bindings, count, condition, false)) {
         return false;
     }
-    int budget = 48;
-    for (int i = 0; i + 1 < body->block.count; i++) {
+    for (int i = break_index >= 0 ? break_index + 1 : 0; i + 1 < body->block.count; i++) {
         const Statement *statement = LIST_AT(body->block, Statement, i);
         if (statement->kind == STATEMENT_DECLARATION && statement->declaration.type == TYPE_DOUBLE &&
             count < PACKED_DOUBLE_REGISTERS) {

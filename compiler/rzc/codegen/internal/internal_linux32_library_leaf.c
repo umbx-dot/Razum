@@ -209,6 +209,11 @@ static bool forward_thread_leaf(InternalProgram *program, int label, const char 
         {"system/linux/futex_advance_if_waiting.rz", "linux32_futex_advance_if_waiting"},
     };
     const char *rest = path + sizeof root - 1;
+    if (strcmp(rest, "atomic/atomic_pause.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, label, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
     for (size_t index = 0; index < sizeof table / sizeof table[0]; index++) {
         if (strcmp(rest, table[index].suffix) == 0) {
             return forward_runtime(program, label, table[index].target);
@@ -316,6 +321,9 @@ bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunct
         strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_multiply_hardware.rz") == 0 ||
         strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_ctr_hardware.rz") == 0 ||
         strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_ghash_hardware.rz") == 0 ||
+        strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_table_hardware.rz") == 0 ||
+        strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_seal_hardware.rz") == 0 ||
+        strcmp(path, "<rzc>/libraries/crypt/cipher/linux/gcm_seal_vaes_hardware.rz") == 0 ||
         strcmp(path, "<rzc>/libraries/crypt/hash/linux/sha256_blocks_hardware.rz") == 0) {
         if (!program->bounds_fault_label) {
             program->bounds_fault_label = internal_label(program);

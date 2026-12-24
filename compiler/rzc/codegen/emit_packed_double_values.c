@@ -78,6 +78,9 @@ static void emit_lane_indices(FunctionContext *context, const PackedDoubleLoop *
 static void initialize(FunctionContext *context, const PackedDoubleLoop *loop, const Expression *value,
                        int target, int scratch, const Operand *saved, const char *lanes) {
     switch (value->kind) {
+        case EXPRESSION_CAST:
+            initialize(context, loop, value->cast.operand, target, scratch, saved, lanes);
+            return;
         case EXPRESSION_DOUBLE:
             broadcast_literal(context, loop->avx, value->double_literal, target);
             return;

@@ -16,6 +16,8 @@ struct Channel {
     long closed_flag;
     long send_waiters;
     long recv_waiters;
+    long send_notified;
+    long recv_notified;
     long pad_enq[7];
     long enqueue_pos;
     long pad_deq[7];

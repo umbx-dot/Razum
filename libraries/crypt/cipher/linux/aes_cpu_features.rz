@@ -1,20 +1,45 @@
 const uint AES_NI = 1 << 25;
 const uint GHASH_SIMD = (1 << 9) | (1 << 1);
+const uint AES_GCM_VAES = (uint)1 << 30;
 const uint AES_GCM_BULK = (uint)1 << 31;
 
 uint aes_cpu_features() {
     asm {
         mov r11, rbx
+        xor eax, eax
+        cpuid
+        mov r8d, eax
         mov eax, 1
         cpuid
-        mov rbx, r11
-        mov eax, ecx
-        and eax, 2147483647
-        mov edx, eax
+        mov r9d, ecx
+        and r9d, 1073741823
+        mov edx, r9d
         and edx, 33554946
         cmp edx, 33554946
-        jne .aes_no_bulk
-        or eax, -2147483648
-    .aes_no_bulk:
+        jne .aes_done
+        or r9d, -2147483648
+        mov edx, ecx
+        and edx, 402653184
+        cmp edx, 402653184
+        jne .aes_done
+        cmp r8d, 7
+        jl .aes_done
+        xor ecx, ecx
+        db 15, 1, 208
+        and eax, 6
+        cmp eax, 6
+        jne .aes_done
+        mov eax, 7
+        xor ecx, ecx
+        cpuid
+        test ebx, 32
+        jz .aes_done
+        and ecx, 1536
+        cmp ecx, 1536
+        jne .aes_done
+        or r9d, 1073741824
+    .aes_done:
+        mov rbx, r11
+        mov eax, r9d
     }
 }

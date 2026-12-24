@@ -20,9 +20,13 @@ void gcm_tag(AesKey key, byte *nonce, byte *aad, long aad_length, byte *cipher, 
     hash[1] = 0;
     bool hardware = (key.features & GHASH_SIMD) == GHASH_SIMD;
     bool bulk = (key.features & AES_GCM_BULK) != 0;
+    byte h_table[256];
+    if (bulk && (aad_length >= 16 || length >= 16)) {
+        gcm_table_hardware(&hash_key[0], &h_table[0]);
+    }
     if (bulk && aad_length >= 16) {
         long aad_blocks = aad_length / 16;
-        gcm_ghash_hardware(&hash[0], &hash_key[0], aad, aad_blocks);
+        gcm_ghash_hardware(&hash[0], &h_table[0], aad, aad_blocks);
         long done = aad_blocks * 16;
         if (done < aad_length) {
             gcm_absorb(hash, hash_key, &aad[done], aad_length - done, hardware);
@@ -32,7 +36,7 @@ void gcm_tag(AesKey key, byte *nonce, byte *aad, long aad_length, byte *cipher, 
     }
     if (bulk && length >= 16) {
         long data_blocks = length / 16;
-        gcm_ghash_hardware(&hash[0], &hash_key[0], cipher, data_blocks);
+        gcm_ghash_hardware(&hash[0], &h_table[0], cipher, data_blocks);
         long done = data_blocks * 16;
         if (done < length) {
             gcm_absorb(hash, hash_key, &cipher[done], length - done, hardware);

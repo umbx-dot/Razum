@@ -31,11 +31,13 @@ typedef struct {
     int compare_left;
     int compare_right;
     int compare_predicate;
+    bool break_guard;
+    bool sum_steps;
     bool avx;
 } PackedDoubleLoop;
 
 bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement);
-bool plan_packed_double_step(PackedDoubleLoop *loop, const Expression *condition, const Statement *body);
+bool plan_packed_double_step(PackedDoubleLoop *loop, const Expression *condition, const Statement *body, int break_index);
 void emit_packed_double_inputs(FunctionContext *context, const PackedDoubleLoop *loop,
                                const Operand *saved, const char *lanes);
 void emit_packed_double_operations(FunctionContext *context, const PackedDoubleLoop *loop, int first, int end);

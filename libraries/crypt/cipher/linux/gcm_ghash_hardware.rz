@@ -1,175 +1,44 @@
-void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
+void gcm_ghash_hardware(ulong *hash, byte *h_table, byte *data, long blocks) {
     asm {
         mov rcx, [rsp + .hash]
-        mov rdx, [rsp + .key]
+        mov rdx, [rsp + .h_table]
         mov r8, [rsp + .data]
         mov r9, [rsp + .blocks]
         test r9, r9
         jle .gh_exit
 
-        sub rsp, 160
+        sub rsp, 64
         movups [rsp + 0], xmm6
         movups [rsp + 16], xmm7
         movups [rsp + 32], xmm8
         movups [rsp + 48], xmm9
-        movups [rsp + 64], xmm10
-        movups [rsp + 80], xmm11
-        movups [rsp + 96], xmm12
-        movups [rsp + 112], xmm13
-        movups [rsp + 128], xmm14
-        movups [rsp + 144], xmm15
 
-        movdqu xmm14, [rel .gh_bswap]
-        movdqu xmm15, [rel .gh_poly]
-
-        mov rax, qword [rdx]
-        mov r10, qword [rdx + 8]
-        mov r11, rax
-        sar r11, 63
-        shl rax, 1
-        mov rdx, r10
-        shr rdx, 63
-        or rax, rdx
-        shl r10, 1
-        mov rdx, -4467570830351532032
-        and rdx, r11
-        xor rax, rdx
-        mov rdx, 1
-        and rdx, r11
-        xor r10, rdx
-        movq xmm6, r10
-        movq xmm1, rax
-        punpcklqdq xmm6, xmm1
-        pshufd xmm10, xmm6, 78
-        pxor xmm10, xmm6
+        movdqu xmm8, [rel .gh_bswap]
+        movdqu xmm9, [rel .gh_poly]
 
         movdqu xmm0, [rcx]
         pshufd xmm0, xmm0, 78
 
-        cmp r9, 4
-        jl .gh_loop1
-
-        movdqa xmm1, xmm6
-        pclmulqdq xmm1, xmm6, 0
-        movdqa xmm2, xmm6
-        pclmulqdq xmm2, xmm6, 17
-        movdqa xmm3, xmm10
-        pclmulqdq xmm3, xmm10, 0
-        pxor xmm3, xmm1
-        pxor xmm3, xmm2
-        movdqa xmm4, xmm3
-        pslldq xmm4, 8
-        pxor xmm1, xmm4
-        psrldq xmm3, 8
-        pxor xmm2, xmm3
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        pxor xmm1, xmm4
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        movdqa xmm7, xmm2
-        pxor xmm7, xmm4
-        pxor xmm7, xmm1
-        pshufd xmm11, xmm7, 78
-        pxor xmm11, xmm7
-
-        movdqa xmm1, xmm7
-        pclmulqdq xmm1, xmm6, 0
-        movdqa xmm2, xmm7
-        pclmulqdq xmm2, xmm6, 17
-        movdqa xmm3, xmm11
-        pclmulqdq xmm3, xmm10, 0
-        pxor xmm3, xmm1
-        pxor xmm3, xmm2
-        movdqa xmm4, xmm3
-        pslldq xmm4, 8
-        pxor xmm1, xmm4
-        psrldq xmm3, 8
-        pxor xmm2, xmm3
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        pxor xmm1, xmm4
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        movdqa xmm8, xmm2
-        pxor xmm8, xmm4
-        pxor xmm8, xmm1
-        pshufd xmm12, xmm8, 78
-        pxor xmm12, xmm8
-
-        movdqa xmm1, xmm8
-        pclmulqdq xmm1, xmm6, 0
-        movdqa xmm2, xmm8
-        pclmulqdq xmm2, xmm6, 17
-        movdqa xmm3, xmm12
-        pclmulqdq xmm3, xmm10, 0
-        pxor xmm3, xmm1
-        pxor xmm3, xmm2
-        movdqa xmm4, xmm3
-        pslldq xmm4, 8
-        pxor xmm1, xmm4
-        psrldq xmm3, 8
-        pxor xmm2, xmm3
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        pxor xmm1, xmm4
-        movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
-        pshufd xmm1, xmm1, 78
-        movdqa xmm9, xmm2
-        pxor xmm9, xmm4
-        pxor xmm9, xmm1
-        pshufd xmm13, xmm9, 78
-        pxor xmm13, xmm9
-
-    .gh_loop4:
-        cmp r9, 4
+    .gh_loop8:
+        cmp r9, 8
         jl .gh_loop1
 
         movdqu xmm4, [r8 + 0]
-        pshufb xmm4, xmm14
+        pshufb xmm4, xmm8
         pxor xmm4, xmm0
+        movdqu xmm6, [rdx + 112]
         movdqa xmm1, xmm4
-        pclmulqdq xmm1, xmm9, 0
+        pclmulqdq xmm1, xmm6, 0
         movdqa xmm2, xmm4
-        pclmulqdq xmm2, xmm9, 17
+        pclmulqdq xmm2, xmm6, 17
         pshufd xmm3, xmm4, 78
         pxor xmm3, xmm4
-        pclmulqdq xmm3, xmm13, 0
+        movdqu xmm6, [rdx + 240]
+        pclmulqdq xmm3, xmm6, 0
 
         movdqu xmm4, [r8 + 16]
-        pshufb xmm4, xmm14
-        movdqa xmm5, xmm4
-        pclmulqdq xmm5, xmm8, 0
-        pxor xmm1, xmm5
-        movdqa xmm5, xmm4
-        pclmulqdq xmm5, xmm8, 17
-        pxor xmm2, xmm5
-        pshufd xmm5, xmm4, 78
-        pxor xmm5, xmm4
-        pclmulqdq xmm5, xmm12, 0
-        pxor xmm3, xmm5
-
-        movdqu xmm4, [r8 + 32]
-        pshufb xmm4, xmm14
-        movdqa xmm5, xmm4
-        pclmulqdq xmm5, xmm7, 0
-        pxor xmm1, xmm5
-        movdqa xmm5, xmm4
-        pclmulqdq xmm5, xmm7, 17
-        pxor xmm2, xmm5
-        pshufd xmm5, xmm4, 78
-        pxor xmm5, xmm4
-        pclmulqdq xmm5, xmm11, 0
-        pxor xmm3, xmm5
-
-        movdqu xmm4, [r8 + 48]
-        pshufb xmm4, xmm14
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 96]
         movdqa xmm5, xmm4
         pclmulqdq xmm5, xmm6, 0
         pxor xmm1, xmm5
@@ -178,7 +47,98 @@ void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
         pxor xmm2, xmm5
         pshufd xmm5, xmm4, 78
         pxor xmm5, xmm4
-        pclmulqdq xmm5, xmm10, 0
+        movdqu xmm6, [rdx + 224]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 32]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 80]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 208]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 48]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 64]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 192]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 64]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 48]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 176]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 80]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 32]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 160]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 96]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 16]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 144]
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm3, xmm5
+
+        movdqu xmm4, [r8 + 112]
+        pshufb xmm4, xmm8
+        movdqu xmm6, [rdx + 0]
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 0
+        pxor xmm1, xmm5
+        movdqa xmm5, xmm4
+        pclmulqdq xmm5, xmm6, 17
+        pxor xmm2, xmm5
+        pshufd xmm5, xmm4, 78
+        pxor xmm5, xmm4
+        movdqu xmm6, [rdx + 128]
+        pclmulqdq xmm5, xmm6, 0
         pxor xmm3, xmm5
 
         pxor xmm3, xmm1
@@ -189,25 +149,28 @@ void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
         psrldq xmm3, 8
         pxor xmm2, xmm3
         movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
+        pclmulqdq xmm4, xmm9, 0
         pshufd xmm1, xmm1, 78
         pxor xmm1, xmm4
         movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
+        pclmulqdq xmm4, xmm9, 0
         pshufd xmm1, xmm1, 78
         movdqa xmm0, xmm2
         pxor xmm0, xmm4
         pxor xmm0, xmm1
 
-        add r8, 64
-        sub r9, 4
-        jmp .gh_loop4
+        add r8, 128
+        sub r9, 8
+        jmp .gh_loop8
 
     .gh_loop1:
         test r9, r9
         jle .gh_store
+        movdqu xmm6, [rdx + 0]
+        movdqu xmm7, [rdx + 128]
+    .gh_step1:
         movdqu xmm4, [r8]
-        pshufb xmm4, xmm14
+        pshufb xmm4, xmm8
         pxor xmm4, xmm0
         movdqa xmm1, xmm4
         pclmulqdq xmm1, xmm6, 0
@@ -215,7 +178,7 @@ void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
         pclmulqdq xmm2, xmm6, 17
         pshufd xmm3, xmm4, 78
         pxor xmm3, xmm4
-        pclmulqdq xmm3, xmm10, 0
+        pclmulqdq xmm3, xmm7, 0
         pxor xmm3, xmm1
         pxor xmm3, xmm2
         movdqa xmm4, xmm3
@@ -224,18 +187,18 @@ void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
         psrldq xmm3, 8
         pxor xmm2, xmm3
         movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
+        pclmulqdq xmm4, xmm9, 0
         pshufd xmm1, xmm1, 78
         pxor xmm1, xmm4
         movdqa xmm4, xmm1
-        pclmulqdq xmm4, xmm15, 0
+        pclmulqdq xmm4, xmm9, 0
         pshufd xmm1, xmm1, 78
         movdqa xmm0, xmm2
         pxor xmm0, xmm4
         pxor xmm0, xmm1
         add r8, 16
         dec r9
-        jmp .gh_loop1
+        jnz .gh_step1
 
     .gh_store:
         pshufd xmm0, xmm0, 78
@@ -245,13 +208,7 @@ void gcm_ghash_hardware(ulong *hash, ulong *key, byte *data, long blocks) {
         movups xmm7, [rsp + 16]
         movups xmm8, [rsp + 32]
         movups xmm9, [rsp + 48]
-        movups xmm10, [rsp + 64]
-        movups xmm11, [rsp + 80]
-        movups xmm12, [rsp + 96]
-        movups xmm13, [rsp + 112]
-        movups xmm14, [rsp + 128]
-        movups xmm15, [rsp + 144]
-        add rsp, 160
+        add rsp, 64
         jmp .gh_exit
 
     .gh_bswap:

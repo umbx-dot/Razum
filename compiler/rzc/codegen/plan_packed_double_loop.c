@@ -48,6 +48,10 @@ static bool initial_value(PackedDoubleLoop *loop, int variables_ready, const Exp
         }
         return true;
     }
+    if (value->kind == EXPRESSION_CAST && value->type == TYPE_DOUBLE && value->cast.operand != NULL &&
+        value->cast.operand->type == TYPE_INT) {
+        return initial_value(loop, variables_ready, value->cast.operand, depth, budget);
+    }
     if (value->kind == EXPRESSION_INT || value->kind == EXPRESSION_DOUBLE) {
         return value->type == TYPE_DOUBLE || integer_value(value, INT32_MIN);
     }
@@ -63,7 +67,24 @@ static bool initial_value(PackedDoubleLoop *loop, int variables_ready, const Exp
            initial_value(loop, variables_ready, value->binary.right, depth + 1, budget);
 }
 
-static const Symbol *counted_total(const Statement *statement, const Symbol *steps, const Expression *limit) {
+static const Symbol *counted_total(PackedDoubleLoop *loop, const Statement *statement,
+                                   const Symbol *steps, const Expression *limit) {
+    if (statement->kind == STATEMENT_ASSIGNMENT && statement->assignment.operator == OP_ADD &&
+        statement->assignment.target->kind == EXPRESSION_NAME) {
+        const Expression *value = statement->assignment.value;
+        if (value->kind == EXPRESSION_CAST && (value->type == TYPE_LONG || value->type == TYPE_INT)) {
+            value = value->cast.operand;
+        }
+        if (name(value) == steps) {
+            const Symbol *total = name(statement->assignment.target);
+            if (total != NULL && total->register_name != NULL &&
+                (total->type == TYPE_LONG || total->type == TYPE_INT)) {
+                loop->sum_steps = true;
+                return total;
+            }
+        }
+        return NULL;
+    }
     if (statement->kind != STATEMENT_IF || statement->if_statement.else_branch != NULL) {
         return NULL;
     }
@@ -81,6 +102,17 @@ static const Symbol *counted_total(const Statement *statement, const Symbol *ste
     const Symbol *total = name(count->increment.target);
     return total != NULL && total->register_name != NULL &&
            (total->type == TYPE_LONG || total->type == TYPE_INT) ? total : NULL;
+}
+
+static bool is_break_if(const Statement *statement) {
+    if (statement == NULL || statement->kind != STATEMENT_IF || statement->if_statement.else_branch != NULL) {
+        return false;
+    }
+    const Statement *branch = statement->if_statement.then_branch;
+    if (branch != NULL && branch->kind == STATEMENT_BLOCK && branch->block.count == 1) {
+        branch = LIST_AT(branch->block, Statement, 0);
+    }
+    return branch != NULL && branch->kind == STATEMENT_BREAK;
 }
 
 bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement) {
@@ -118,17 +150,38 @@ bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement)
     const Symbol *steps = counter->declaration.symbol;
     const Expression *test = repeat->while_statement.condition;
     const Statement *updates = repeat->while_statement.body;
-    if (!binary(test, OP_AND) || !binary(test->binary.left, OP_LESS) ||
-        name(test->binary.left->binary.left) != steps || updates->block.count < 2 ||
-        updates->block.count > PACKED_DOUBLE_REGISTERS ||
+    if (updates->block.count < 2 || updates->block.count > PACKED_DOUBLE_REGISTERS ||
         !increment(LIST_AT(updates->block, Statement, updates->block.count - 1), steps)) {
         return false;
     }
-    loop->limit = test->binary.left->binary.right;
+    const Expression *guard = NULL;
+    int break_index = -1;
+    if (binary(test, OP_AND) && binary(test->binary.left, OP_LESS) &&
+        name(test->binary.left->binary.left) == steps) {
+        loop->limit = test->binary.left->binary.right;
+        guard = test->binary.right;
+    } else if (binary(test, OP_LESS) && name(test->binary.left) == steps) {
+        loop->limit = test->binary.right;
+        for (int i = 0; i + 1 < updates->block.count; i++) {
+            const Statement *item = LIST_AT(updates->block, Statement, i);
+            if (is_break_if(item)) {
+                if (break_index >= 0) {
+                    return false;
+                }
+                break_index = i;
+                guard = item->if_statement.condition;
+            }
+        }
+        if (break_index < 0) {
+            return false;
+        }
+    } else {
+        return false;
+    }
     if (!integer_value(loop->limit, 1) || name(loop->limit) == steps || name(loop->limit) == loop->index) {
         return false;
     }
-    loop->total = counted_total(LIST_AT(body->block, Statement, body->block.count - 1), steps, loop->limit);
+    loop->total = counted_total(loop, LIST_AT(body->block, Statement, body->block.count - 1), steps, loop->limit);
     if (loop->total == NULL || loop->total == loop->index || loop->total == name(loop->bound) ||
         loop->total == name(loop->limit)) {
         return false;
@@ -139,5 +192,5 @@ bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement)
             return false;
         }
     }
-    return plan_packed_double_step(loop, test->binary.right, updates);
+    return plan_packed_double_step(loop, guard, updates, break_index);
 }

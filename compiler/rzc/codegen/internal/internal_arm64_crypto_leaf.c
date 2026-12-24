@@ -36,7 +36,9 @@ bool internal_arm64_crypto_leaf(InternalProgram *program, const InternalFunction
         operation = ENCODER_ARM64_AES_ENCRYPT_HARDWARE;
     } else if (strcmp(path, "gcm_multiply_hardware.rz") == 0) {
         operation = ENCODER_ARM64_GCM_MULTIPLY_HARDWARE;
-    } else if (strcmp(path, "gcm_ctr_hardware.rz") == 0 || strcmp(path, "gcm_ghash_hardware.rz") == 0) {
+    } else if (strcmp(path, "gcm_ctr_hardware.rz") == 0 || strcmp(path, "gcm_ghash_hardware.rz") == 0 ||
+               strcmp(path, "gcm_table_hardware.rz") == 0 || strcmp(path, "gcm_seal_hardware.rz") == 0 ||
+               strcmp(path, "gcm_seal_vaes_hardware.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;

@@ -29,6 +29,17 @@ static bool avx_two_operands(InternalProgram *program, const char *name, Generat
         {"vmovupd", PREFIX_66 | 0x10, PREFIX_66 | 0x11},
         {"vmovups", 0x10, 0x11},
     };
+    if (strcmp(name, "vmovsd") == 0) {
+        bool store = dest.kind == GENERATED_MEMORY;
+        GeneratedOperand vector = store ? source : dest;
+        GeneratedOperand other = store ? dest : source;
+        if (!vector_width(vector, 16) || !memory_width(other, 8)) {
+            return false;
+        }
+        other.width = 0;
+        generated_modrm_avx(program, PREFIX_F2 | (store ? 0x11 : 0x10), vector.reg, other, 0, MAP_0F, false, -1);
+        return true;
+    }
     for (size_t index = 0; index < sizeof moves / sizeof *moves; index++) {
         if (strcmp(name, moves[index].name) == 0) {
             bool store = dest.kind == GENERATED_MEMORY || (dest.kind == GENERATED_VECTOR &&
@@ -69,6 +80,21 @@ static bool avx_two_operands(InternalProgram *program, const char *name, Generat
         return false;
     }
     bool ymm = dest.width == 32;
+    if (strcmp(name, "vsqrtpd") == 0 && (vector_width(source, ymm ? 32 : 16) || memory_width(source, ymm ? 32 : 16))) {
+        source.width = 0;
+        generated_modrm_avx(program, PREFIX_66 | 0x51, dest.reg, source, 0, MAP_0F, ymm, -1);
+        return true;
+    }
+    if (strcmp(name, "vmovddup") == 0 && !ymm && (vector_width(source, 16) || memory_width(source, 8))) {
+        source.width = 0;
+        generated_modrm_avx(program, PREFIX_F2 | 0x12, dest.reg, source, 0, MAP_0F, false, -1);
+        return true;
+    }
+    if (strcmp(name, "vbroadcasti128") == 0 && ymm && memory_width(source, 16)) {
+        source.width = 0;
+        generated_modrm_avx(program, PREFIX_66 | 0x5a, dest.reg, source, 0, MAP_0F38, true, -1);
+        return true;
+    }
     if (strcmp(name, "vcvtdq2pd") == 0 && (vector_width(source, 16) || memory_width(source, ymm ? 16 : 8))) {
         source.width = 0;
         generated_modrm_avx(program, PREFIX_F3 | 0xe6, dest.reg, source, 0, MAP_0F, ymm, -1);
@@ -105,13 +131,20 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
             return false;
         }
         int literal = (int)right.immediate;
-        if (strcmp(name, "vextracti128") == 0 && !ymm && vector_width(left, 32) && literal <= 1) {
-            generated_modrm_avx(program, PREFIX_66 | 0x39, left.reg, dest, 0, MAP_0F3A, true, literal);
+        if ((strcmp(name, "vextracti128") == 0 || strcmp(name, "vextractf128") == 0) &&
+            !ymm && vector_width(left, 32) && literal <= 1) {
+            int opcode = name[8] == 'f' ? 0x19 : 0x39;
+            generated_modrm_avx(program, PREFIX_66 | opcode, left.reg, dest, 0, MAP_0F3A, true, literal);
             return true;
         }
         bool shift_left = strcmp(name, "vpsllq") == 0;
         if ((shift_left || strcmp(name, "vpsrlq") == 0) && vector_width(left, width)) {
             generated_modrm_avx(program, PREFIX_66 | 0x73, shift_left ? 6 : 2, left, dest.reg, MAP_0F, ymm, literal);
+            return true;
+        }
+        bool byte_shift_left = strcmp(name, "vpslldq") == 0;
+        if ((byte_shift_left || strcmp(name, "vpsrldq") == 0) && vector_width(left, width)) {
+            generated_modrm_avx(program, PREFIX_66 | 0x73, byte_shift_left ? 7 : 3, left, dest.reg, MAP_0F, ymm, literal);
             return true;
         }
         if (strcmp(name, "vpshufd") == 0 && (vector_width(left, width) || memory_width(left, width))) {
@@ -125,6 +158,19 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         return false;
     }
     if (immediate.kind != GENERATED_INVALID) {
+        if ((strcmp(name, "vinsertf128") == 0 || strcmp(name, "vinserti128") == 0) && ymm && immediate_byte(immediate, 1) &&
+            (vector_width(right, 16) || memory_width(right, 16))) {
+            right.width = 0;
+            int opcode = name[7] == 'f' ? 0x18 : 0x38;
+            generated_modrm_avx(program, PREFIX_66 | opcode, dest.reg, right, left.reg, MAP_0F3A, true, (int)immediate.immediate);
+            return true;
+        }
+        if (strcmp(name, "vpclmulqdq") == 0 && immediate_byte(immediate, UINT8_MAX) &&
+            (vector_width(right, width) || memory_width(right, width))) {
+            right.width = 0;
+            generated_modrm_avx(program, PREFIX_66 | 0x44, dest.reg, right, left.reg, MAP_0F3A, ymm, (int)immediate.immediate);
+            return true;
+        }
         if (strcmp(name, "vcmppd") != 0 || !immediate_byte(immediate, 31) ||
             (!vector_width(right, width) && !memory_width(right, width))) {
             return false;
@@ -156,11 +202,15 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         {"vmulss", PREFIX_F3 | 0x59, MAP_0F, 4}, {"vdivss", PREFIX_F3 | 0x5e, MAP_0F, 4},
         {"vaddpd", PREFIX_66 | 0x58, MAP_0F, 0}, {"vsubpd", PREFIX_66 | 0x5c, MAP_0F, 0},
         {"vmulpd", PREFIX_66 | 0x59, MAP_0F, 0}, {"vdivpd", PREFIX_66 | 0x5e, MAP_0F, 0},
+        {"vunpcklpd", PREFIX_66 | 0x14, MAP_0F, 0}, {"vunpckhpd", PREFIX_66 | 0x15, MAP_0F, 0},
+        {"vmovhpd", PREFIX_66 | 0x16, MAP_0F, 8},
         {"vandpd", PREFIX_66 | 0x54, MAP_0F, 0}, {"vxorpd", PREFIX_66 | 0x57, MAP_0F, 0},
         {"vpaddd", PREFIX_66 | 0xfe, MAP_0F, 0}, {"vpaddq", PREFIX_66 | 0xd4, MAP_0F, 0},
         {"vpsubd", PREFIX_66 | 0xfa, MAP_0F, 0}, {"vpsubq", PREFIX_66 | 0xfb, MAP_0F, 0},
         {"vpcmpeqb", PREFIX_66 | 0x74, MAP_0F, 0}, {"vpcmpeqd", PREFIX_66 | 0x76, MAP_0F, 0},
         {"vpsadbw", PREFIX_66 | 0xf6, MAP_0F, 0}, {"vpxor", PREFIX_66 | 0xef, MAP_0F, 0},
+        {"vpor", PREFIX_66 | 0xeb, MAP_0F, 0}, {"vpshufb", PREFIX_66 | 0x00, MAP_0F38, 0},
+        {"vaesenc", PREFIX_66 | 0xdc, MAP_0F38, 0}, {"vaesenclast", PREFIX_66 | 0xdd, MAP_0F38, 0},
         {"vpmuludq", PREFIX_66 | 0xf4, MAP_0F, 0}, {"vpmulld", PREFIX_66 | 0x40, MAP_0F38, 0},
     };
     for (size_t index = 0; index < sizeof operations / sizeof *operations; index++) {

@@ -13,7 +13,8 @@ ChannelResult channel_ring_try_receive(Channel *channel, long *value, bool locke
             if (atomic_compare_exchange(&channel.dequeue_pos, pos, pos + 1)) {
                 *value = channel.items[slot];
                 atomic_store(&channel.sequences[slot], pos + cap);
-                if (atomic_load(&channel.send_waiters) > 0) {
+                if (atomic_load(&channel.send_waiters) > 0 &&
+                    atomic_compare_exchange(&channel.send_notified, 0, 1)) {
                     if (locked) {
                         WakeConditionVariable(&channel.writable);
                     } else {

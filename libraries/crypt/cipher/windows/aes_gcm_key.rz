@@ -1,0 +1,3 @@
+struct AesGcmKey {
+    long handle;
+}

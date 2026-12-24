@@ -95,6 +95,10 @@ static void emit_while(FunctionContext *context, Statement *statement) {
 }
 
 static void emit_for(FunctionContext *context, Statement *statement) {
+    if (context->program->optimize &&
+        (emit_pairwise_double_loop(context, statement) || emit_small_double_array_loop(context, statement))) {
+        return;
+    }
     if (statement->for_statement.initial != NULL) {
         emit_simple_statement(context, statement->for_statement.initial);
     }

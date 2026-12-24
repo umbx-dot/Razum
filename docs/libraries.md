@@ -1155,6 +1155,10 @@ For stored passwords, OWASP recommends 600,000 iterations with SHA-256 and a ran
 |---|---|
 | `long aes_gcm_encrypt(byte target[], byte *key, long key_length, byte *nonce, byte *aad, long aad_length, byte *data, long length)` | AES-GCM: `target` gets the ciphertext followed by the 16-byte tag, as in Python's `AESGCM.encrypt`; returns `length + 16` |
 | `long aes_gcm_decrypt(byte target[], byte *key, long key_length, byte *nonce, byte *aad, long aad_length, byte *data, long length)` | checks the tag and decrypts; returns `length - 16`, or `-1` (and zeroes `target`) if the key, nonce, data, tag or `aad` differ |
+| `bool aes_gcm_key_init(AesGcmKey key, byte *bytes, long length)` | prepares a reusable `AesGcmKey` schedule (round keys + GHASH table on Linux, persistent CNG key handle on Windows) so repeated messages avoid re-expanding the key |
+| `long aes_gcm_key_encrypt(byte target[], AesGcmKey key, byte *nonce, byte *aad, long aad_length, byte *data, long length)` | AES-GCM encryption using a prepared `AesGcmKey`; returns `length + 16` or `-1` |
+| `long aes_gcm_key_decrypt(byte target[], AesGcmKey key, byte *nonce, byte *aad, long aad_length, byte *data, long length)` | AES-GCM decryption using a prepared `AesGcmKey`; returns `length - 16`, or `-1` (and zeroes `target`) on mismatch |
+| `void aes_gcm_key_close(AesGcmKey key)` | releases the CNG handle on Windows and zeroes key schedule material on Linux |
 | `long aes_cbc_encrypt(byte target[], byte *key, long key_length, byte *iv, byte *data, long length)` | AES-CBC with PKCS#7 padding; returns the padded size, `(length / 16 + 1) * 16` |
 | `long aes_cbc_decrypt(byte target[], byte *key, long key_length, byte *iv, byte *data, long length)` | removes the padding; `-1` if it is wrong; `target` needs `length` bytes |
 | `long aes_ctr(byte target[], byte *key, long key_length, byte *counter, byte *data, long length)` | AES-CTR with a 16-byte starting counter block that counts up big-endian; the same call encrypts and decrypts, and `target` may be `data` |

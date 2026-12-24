@@ -1,0 +1,6 @@
+import windows;
+
+bool aes_gcm_key_init(AesGcmKey key, byte *bytes, long length) {
+    key.handle = aes_key(BCRYPT_AES_GCM_ALG_HANDLE, bytes, length);
+    return key.handle != 0;
+}

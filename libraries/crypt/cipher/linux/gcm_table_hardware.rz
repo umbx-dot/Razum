@@ -1,0 +1,85 @@
+void gcm_table_hardware(ulong *hash_key, byte *h_table) {
+    asm {
+        mov rdx, [rsp + .hash_key]
+        mov r8, [rsp + .h_table]
+
+        sub rsp, 64
+        movups [rsp + 0], xmm6
+        movups [rsp + 16], xmm7
+        movups [rsp + 32], xmm8
+        movups [rsp + 48], xmm9
+
+        movdqu xmm9, [rel .gt_poly]
+
+        mov rax, qword [rdx]
+        mov r10, qword [rdx + 8]
+        mov r11, rax
+        sar r11, 63
+        shl rax, 1
+        mov rdx, r10
+        shr rdx, 63
+        or rax, rdx
+        shl r10, 1
+        mov rdx, -4467570830351532032
+        and rdx, r11
+        xor rax, rdx
+        mov rdx, 1
+        and rdx, r11
+        xor r10, rdx
+        movq xmm6, r10
+        movq xmm1, rax
+        punpcklqdq xmm6, xmm1
+        pshufd xmm7, xmm6, 78
+        pxor xmm7, xmm6
+
+        movdqu [r8 + 0], xmm6
+        movdqu [r8 + 128], xmm7
+        movdqa xmm8, xmm6
+        mov ecx, 7
+        add r8, 16
+
+    .gt_next:
+        movdqa xmm1, xmm8
+        pclmulqdq xmm1, xmm6, 0
+        movdqa xmm2, xmm8
+        pclmulqdq xmm2, xmm6, 17
+        pshufd xmm3, xmm8, 78
+        pxor xmm3, xmm8
+        pclmulqdq xmm3, xmm7, 0
+        pxor xmm3, xmm1
+        pxor xmm3, xmm2
+        movdqa xmm4, xmm3
+        pslldq xmm4, 8
+        pxor xmm1, xmm4
+        psrldq xmm3, 8
+        pxor xmm2, xmm3
+        movdqa xmm4, xmm1
+        pclmulqdq xmm4, xmm9, 0
+        pshufd xmm1, xmm1, 78
+        pxor xmm1, xmm4
+        movdqa xmm4, xmm1
+        pclmulqdq xmm4, xmm9, 0
+        pshufd xmm1, xmm1, 78
+        movdqa xmm8, xmm2
+        pxor xmm8, xmm4
+        pxor xmm8, xmm1
+        pshufd xmm5, xmm8, 78
+        pxor xmm5, xmm8
+        movdqu [r8], xmm8
+        movdqu [r8 + 128], xmm5
+        add r8, 16
+        dec ecx
+        jnz .gt_next
+
+        movups xmm6, [rsp + 0]
+        movups xmm7, [rsp + 16]
+        movups xmm8, [rsp + 32]
+        movups xmm9, [rsp + 48]
+        add rsp, 64
+        jmp .gt_exit
+
+    .gt_poly:
+        db 0, 0, 0, 0, 0, 0, 0, 194, 0, 0, 0, 0, 0, 0, 0, 194
+    .gt_exit:
+    }
+}

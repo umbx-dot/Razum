@@ -94,6 +94,9 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
         strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_multiply_hardware.rz") == 0 ||
         strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_ctr_hardware.rz") == 0 ||
         strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_ghash_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_table_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_seal_hardware.rz") == 0 ||
+        strcmp(function->source_path, "<rzc>/libraries/crypt/cipher/linux/gcm_seal_vaes_hardware.rz") == 0 ||
         strcmp(function->source_path, "<rzc>/libraries/crypt/hash/linux/sha256_blocks_hardware.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_TRAP, 0, 0);

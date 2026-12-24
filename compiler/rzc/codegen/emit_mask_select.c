@@ -1,5 +1,7 @@
 #include "codegen/codegen.h"
 
+#include <string.h>
+
 static Statement *single_assignment(Statement *statement) {
     if (statement != NULL && statement->kind == STATEMENT_BLOCK && statement->block.count == 1) {
         statement = LIST_AT(statement->block, Statement, 0);
@@ -101,6 +103,16 @@ static bool emit_branchless_increment(FunctionContext *context, Statement *state
     return false;
 }
 
+static bool is_shift_right_one(const Expression *expression, const Symbol *target) {
+    return expression->kind == EXPRESSION_BINARY &&
+           expression->binary.operator == OP_SHIFT_RIGHT &&
+           expression->type == target->type &&
+           expression->binary.left->kind == EXPRESSION_NAME &&
+           expression->binary.left->name.symbol == target &&
+           expression->binary.right->kind == EXPRESSION_INT &&
+           expression->binary.right->int_literal.value == 1;
+}
+
 bool emit_mask_select(FunctionContext *context, Statement *statement) {
     if (emit_branchless_increment(context, statement)) {
         return true;
@@ -121,6 +133,21 @@ bool emit_mask_select(FunctionContext *context, Statement *statement) {
     int cost = 0;
     if (!cheap(yes->assignment.value, &cost) || !cheap(no->assignment.value, &cost)) {
         return false;
+    }
+    if (strcmp(value, target->register_name) == 0 && strcmp(mask.text, "1") == 0) {
+        bool yes_shift = is_shift_right_one(yes->assignment.value, target);
+        bool no_shift = !yes_shift && is_shift_right_one(no->assignment.value, target);
+        if (yes_shift || no_shift) {
+            const Statement *other = yes_shift ? no : yes;
+            bool shift_on_even = (condition->binary.operator == OP_EQUAL) == yes_shift;
+            emit_source_comment(context, other->line);
+            emit_wide_tree(context, other->assignment.value, "rax");
+            emit(context, "mov rcx, %s", target->register_name);
+            emit(context, "%s %s, 1", target->type == TYPE_ULONG ? "shr" : "sar", target->register_name);
+            emit(context, "test rcx, 1");
+            emit(context, "cmov%s %s, rax", shift_on_even ? "nz" : "z", target->register_name);
+            return true;
+        }
     }
     emit_source_comment(context, yes->line);
     emit_wide_tree(context, yes->assignment.value, "rcx");

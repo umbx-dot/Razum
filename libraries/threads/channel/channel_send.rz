@@ -3,20 +3,31 @@ import threads.atomic;
 
 bool channel_send(Channel *channel, long value) {
     if (channel.ring) {
-        for (int spin = 0; spin < 64; spin++) {
-            int state = channel_ring_try_send(channel, value, false);
+        int state = channel_ring_try_send(channel, value, false);
+        if (state != 0) {
+            return state > 0;
+        }
+        for (int spin = 0; spin < 2048; spin++) {
+            atomic_pause();
+            state = channel_ring_try_send(channel, value, false);
             if (state != 0) {
                 return state > 0;
             }
         }
         AcquireSRWLockExclusive(&channel.lock);
         atomic_add(&channel.send_waiters, 1);
-        int state = channel_ring_try_send(channel, value, true);
+        atomic_store(&channel.send_notified, 0);
+        state = channel_ring_try_send(channel, value, true);
         while (state == 0) {
             SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0);
+            atomic_store(&channel.send_notified, 0);
             state = channel_ring_try_send(channel, value, true);
         }
-        atomic_add(&channel.send_waiters, -1);
+        long remaining = atomic_add(&channel.send_waiters, -1);
+        if (remaining > 0 && (atomic_load(&channel.closed_flag) != 0 ||
+            atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos) < channel.capacity)) {
+            WakeConditionVariable(&channel.writable);
+        }
         ReleaseSRWLockExclusive(&channel.lock);
         return state > 0;
     }

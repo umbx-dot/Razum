@@ -24,6 +24,11 @@ bool internal_riscv64_thread_primitive(InternalProgram *program, const InternalF
         "thread/linux/thread_clone.rz",
     };
     const char *path = function->source_path + sizeof root - 1;
+    if (strcmp(path, "atomic/atomic_pause.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_RET, 0, 0);
+        return true;
+    }
     for (size_t index = 0; index < sizeof paths / sizeof paths[0]; index++) {
         if (strcmp(path, paths[index]) == 0) {
             internal_instruction(program, ENCODER_LABEL, entry->label, 0);

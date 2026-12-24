@@ -128,7 +128,8 @@ jobs:
             -e RZ_BUILD=/build -e CMAKE_BUILD_PARALLEL_LEVEL=4 -e INSTALLER_ASSET -e PACKAGES "$IMAGE" sh -ec '
             sh -ec "$PACKAGES"
             ./build.sh --installer
-            cmp compiler/rzc/bootstrap/linux-riscv64/internal_encoder.o /build/internal_encoder.o
+            /build/rzc compiler/rasm/bridge/native.rz -I compiler/rasm --target linux-riscv64 -O --object -o /build/bootstrap_encoder.o
+            cmp compiler/rzc/bootstrap/linux-riscv64/internal_encoder.o /build/bootstrap_encoder.o
             cp /build/razum-setup.sh "/build/$INSTALLER_ASSET"
             bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET"'
       - uses: actions/upload-artifact@v7

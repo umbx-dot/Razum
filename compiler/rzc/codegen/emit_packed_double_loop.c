@@ -2,14 +2,28 @@
 
 enum { FLOAT_EXCEPTION_MASKS = 0x1f80, AVX_QUIET_PREDICATE = 16 };
 
+static void emit_add_active_count(FunctionContext *context, const PackedDoubleLoop *loop, const char *total) {
+    if (loop->avx) {
+        emit(context, "popcnt eax, r8d");
+    } else {
+        emit(context, "mov eax, r8d");
+        emit(context, "mov ecx, r8d");
+        emit(context, "and ecx, 1");
+        emit(context, "shr eax, 1");
+        emit(context, "add eax, ecx");
+    }
+    emit(context, "add %s, rax", total);
+}
+
 static void emit_activity_test(FunctionContext *context, const PackedDoubleLoop *loop, const char *body,
                                const char *done, const char *restore) {
     int comparison = loop->comparison;
     int mask = loop->value_count;
     emit_packed_double_operations(context, loop, loop->variable_count, comparison);
     if (loop->avx) {
+        int predicate = loop->break_guard ? (loop->compare_predicate == 2 ? 10 : 9) : loop->compare_predicate;
         emit(context, "vcmppd ymm%d, ymm%d, ymm%d, %d", comparison, loop->compare_left, loop->compare_right,
-             loop->compare_predicate | AVX_QUIET_PREDICATE);
+             predicate | AVX_QUIET_PREDICATE);
         emit(context, "vmovmskpd eax, ymm%d", comparison);
     } else {
         emit(context, "movapd xmm%d, xmm%d", comparison, loop->compare_left);
@@ -105,24 +119,26 @@ bool emit_packed_double_loop_prefix(FunctionContext *context, const Statement *s
     emit_label(context, test);
     emit_activity_test(context, &loop, body, done, restore);
     emit_label(context, body);
+    if (loop.sum_steps) {
+        emit_add_active_count(context, &loop, total);
+    }
     emit_step(context, &loop);
     emit(context, "dec r9d");
     emit(context, "jnz %s", test);
-    if (loop.avx) {
-        emit(context, "popcnt eax, r8d");
-    } else {
-        emit(context, "mov eax, r8d");
-        emit(context, "and r8d, 1");
-        emit(context, "shr eax, 1");
-        emit(context, "add eax, r8d");
+    if (!loop.sum_steps) {
+        emit_add_active_count(context, &loop, total);
     }
-    emit(context, "add %s, rax", total);
     if (loop.total->type == TYPE_INT) {
         emit(context, "mov rax, %s", total);
         emit_narrow(context, TYPE_INT);
         emit(context, "mov %s, rax", total);
     }
     emit_label(context, done);
+    if (loop.sum_steps && loop.total->type == TYPE_INT) {
+        emit(context, "mov rax, %s", total);
+        emit_narrow(context, TYPE_INT);
+        emit(context, "mov %s, rax", total);
+    }
     emit(context, "add %s, %d", index, width);
     emit(context, "dec r10");
     emit(context, "jnz %s", group);

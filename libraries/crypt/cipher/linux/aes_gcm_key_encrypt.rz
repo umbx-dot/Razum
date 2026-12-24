@@ -1,0 +1,72 @@
+long aes_gcm_key_encrypt(byte target[], AesGcmKey key, byte *nonce, byte *aad, long aad_length,
+                         byte *data, long length) {
+    if (!key.ready || length < 0 || length > 0xFFFFFFFF || aad_length < 0 || aad_length > 0xFFFFFFFF
+        || target.length < length + AES_GCM_TAG_SIZE) {
+        return -1;
+    }
+    if ((key.expanded.features & AES_GCM_BULK) == 0) {
+        gcm_crypt(key.expanded, nonce, data, &target[0], length);
+        gcm_tag_key(key, nonce, aad, aad_length, &target[0], length, &target[length]);
+        return length + AES_GCM_TAG_SIZE;
+    }
+    ulong hash[2];
+    hash[0] = 0;
+    hash[1] = 0;
+    if (aad_length >= 16) {
+        long aad_blocks = aad_length / 16;
+        gcm_ghash_hardware(&hash[0], &key.h_table[0], aad, aad_blocks);
+        long done = aad_blocks * 16;
+        if (done < aad_length) {
+            gcm_absorb(hash, key.hash_key, &aad[done], aad_length - done, true);
+        }
+    } else if (aad_length > 0) {
+        gcm_absorb(hash, key.hash_key, aad, aad_length, true);
+    }
+    long blocks = length / 16;
+    if (blocks > 0) {
+        if ((key.expanded.features & AES_GCM_VAES) != 0) {
+            gcm_seal_vaes_hardware(&key.expanded.rounds_keys[0], key.expanded.rounds, nonce, &key.h_table[0],
+                                   &hash[0], data, &target[0], blocks);
+        } else {
+            gcm_seal_hardware(&key.expanded.rounds_keys[0], key.expanded.rounds, nonce, &key.h_table[0],
+                              &hash[0], data, &target[0], blocks);
+        }
+    }
+    long done = blocks * 16;
+    if (done < length) {
+        byte counter[16];
+        for (int i = 0; i < 12; i++) {
+            counter[i] = nonce[i];
+        }
+        uint number = 2 + (uint)blocks;
+        counter[12] = (byte)(number >> 24);
+        counter[13] = (byte)(number >> 16);
+        counter[14] = (byte)(number >> 8);
+        counter[15] = (byte)number;
+        byte stream[16];
+        aes_encrypt_block(key.expanded, &counter[0], &stream[0]);
+        long rem = length - done;
+        for (long i = 0; i < rem; i++) {
+            target[done + i] = (byte)(data[done + i] ^ stream[i]);
+        }
+        gcm_absorb(hash, key.hash_key, &target[done], rem, true);
+    }
+    hash[0] = hash[0] ^ ((ulong)aad_length * 8);
+    hash[1] = hash[1] ^ ((ulong)length * 8);
+    gcm_multiply(hash, key.hash_key, true);
+    byte first[16];
+    for (int i = 0; i < 12; i++) {
+        first[i] = nonce[i];
+    }
+    first[12] = 0;
+    first[13] = 0;
+    first[14] = 0;
+    first[15] = 1;
+    byte mask[16];
+    aes_encrypt_block(key.expanded, &first[0], &mask[0]);
+    for (int i = 0; i < 16; i++) {
+        ulong word = i < 8 ? hash[0] : hash[1];
+        target[length + i] = (byte)(mask[i] ^ (byte)(word >> (8 * (7 - i % 8))));
+    }
+    return length + AES_GCM_TAG_SIZE;
+}

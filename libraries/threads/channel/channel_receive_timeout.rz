@@ -7,7 +7,8 @@ ChannelResult channel_receive_timeout(Channel *channel, long *value, uint millis
         if (result != ChannelResult.EMPTY || milliseconds == 0) {
             return result;
         }
-        for (int spin = 0; spin < 64; spin++) {
+        for (int spin = 0; spin < 2048; spin++) {
+            atomic_pause();
             result = channel_ring_try_receive(channel, value, false);
             if (result != ChannelResult.EMPTY) {
                 return result;
@@ -16,6 +17,7 @@ ChannelResult channel_receive_timeout(Channel *channel, long *value, uint millis
         ulong deadline = milliseconds == INFINITE ? 0 : GetTickCount64() + milliseconds;
         AcquireSRWLockExclusive(&channel.lock);
         atomic_add(&channel.recv_waiters, 1);
+        atomic_store(&channel.recv_notified, 0);
         result = channel_ring_try_receive(channel, value, true);
         while (result == ChannelResult.EMPTY) {
             uint wait = INFINITE;
@@ -29,9 +31,14 @@ ChannelResult channel_receive_timeout(Channel *channel, long *value, uint millis
                 wait = (uint)(deadline - now);
             }
             SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0);
+            atomic_store(&channel.recv_notified, 0);
             result = channel_ring_try_receive(channel, value, true);
         }
-        atomic_add(&channel.recv_waiters, -1);
+        long remaining = atomic_add(&channel.recv_waiters, -1);
+        if (remaining > 0 && (atomic_load(&channel.closed_flag) != 0 ||
+            atomic_load(&channel.dequeue_pos) < atomic_load(&channel.enqueue_pos))) {
+            WakeConditionVariable(&channel.readable);
+        }
         ReleaseSRWLockExclusive(&channel.lock);
         return result;
     }

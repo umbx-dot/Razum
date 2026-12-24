@@ -1,0 +1,5 @@
+void atomic_pause() {
+    asm {
+        pause
+    }
+}

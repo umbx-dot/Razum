@@ -99,7 +99,8 @@ bool generated_sse(InternalProgram *program, const char *name, GeneratedOperand 
         {"paddd", 0xfe, 3, 16, 0}, {"paddq", 0xd4, 3, 16, 0}, {"psubd", 0xfa, 3, 16, 0}, {"psubq", 0xfb, 3, 16, 0},
         {"pmuludq", 0xf4, 3, 16, 0}, {"psadbw", 0xf6, 3, 16, 0}, {"pxor", 0xef, 3, 16, 0}, {"por", 0xeb, 3, 16, 0}, {"pand", 0xdb, 3, 16, 0},
         {"pcmpgtb", 0x64, 3, 16, 0}, {"pcmpeqb", 0x74, 3, 16, 0}, {"pcmpeqd", 0x76, 3, 16, 0},
-        {"punpcklbw", 0x60, 3, 16, 0}, {"punpcklwd", 0x61, 3, 16, 0}, {"punpckldq", 0x62, 3, 16, 0}, {"punpcklqdq", 0x6c, 3, 16, 0}, {"unpcklpd", 0x14, 3, 16, 0},
+        {"punpcklbw", 0x60, 3, 16, 0}, {"punpcklwd", 0x61, 3, 16, 0}, {"punpckldq", 0x62, 3, 16, 0}, {"punpcklqdq", 0x6c, 3, 16, 0}, {"unpcklpd", 0x14, 3, 16, 0}, {"unpckhpd", 0x15, 3, 16, 0},
+        {"movhpd", 0x16, 3, 8, 0x17}, {"sqrtpd", 0x51, 3, 16, 0},
         {"addpd", 0x58, 3, 16, 0}, {"subpd", 0x5c, 3, 16, 0}, {"mulpd", 0x59, 3, 16, 0}, {"divpd", 0x5e, 3, 16, 0},
         {"andpd", 0x54, 3, 16, 0}, {"cvtdq2pd", 0xe6, 2, 8, 0},
     };
