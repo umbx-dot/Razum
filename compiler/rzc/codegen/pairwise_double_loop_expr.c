@@ -68,6 +68,44 @@ void pairwise_emit_expr(FunctionContext *context, const PairwiseDoubleLoop *loop
             return;
         }
         case EXPRESSION_BINARY: {
+            Operator op = expr->binary.operator;
+            if (loop->avx && (op == OP_ADD || op == OP_SUBTRACT)) {
+                const Expression *right = expr->binary.right;
+                const Expression *left = expr->binary.left;
+                if (right->kind == EXPRESSION_BINARY && right->binary.operator == OP_MULTIPLY) {
+                    int ml = pairwise_named_phys_reg(loop, regs, right->binary.left);
+                    int mr = pairwise_named_phys_reg(loop, regs, right->binary.right);
+                    if (ml >= 0 && mr >= 0) {
+                        int ln = pairwise_named_phys_reg(loop, regs, left);
+                        if (ln >= 0) {
+                            if (ln != dst) {
+                                emit(context, "vmovapd %s%d, %s%d", p, dst, p, ln);
+                            }
+                        } else {
+                            pairwise_emit_expr(context, loop, regs, batch, left, dst_slot);
+                        }
+                        emit(context, "%s %s%d, %s%d, %s%d",
+                             op == OP_ADD ? "vfmadd231pd" : "vfnmadd231pd", p, dst, p, ml, p, mr);
+                        return;
+                    }
+                }
+                if (op == OP_ADD && left->kind == EXPRESSION_BINARY && left->binary.operator == OP_MULTIPLY) {
+                    int ml = pairwise_named_phys_reg(loop, regs, left->binary.left);
+                    int mr = pairwise_named_phys_reg(loop, regs, left->binary.right);
+                    if (ml >= 0 && mr >= 0) {
+                        int rn = pairwise_named_phys_reg(loop, regs, right);
+                        if (rn >= 0) {
+                            if (rn != dst) {
+                                emit(context, "vmovapd %s%d, %s%d", p, dst, p, rn);
+                            }
+                        } else {
+                            pairwise_emit_expr(context, loop, regs, batch, right, dst_slot);
+                        }
+                        emit(context, "vfmadd231pd %s%d, %s%d, %s%d", p, dst, p, ml, p, mr);
+                        return;
+                    }
+                }
+            }
             int l_named = pairwise_named_phys_reg(loop, regs, expr->binary.left);
             int r_named = pairwise_named_phys_reg(loop, regs, expr->binary.right);
             if (l_named >= 0 && r_named >= 0) {

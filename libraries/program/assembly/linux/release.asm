@@ -22,7 +22,7 @@ rz@release:
 .large:
     push rsi
     push rdi
-    mov rdi, rdx
+    lea rdi, [rcx - 64]
     mov rsi, [rdx]
     mov eax, 11
     syscall

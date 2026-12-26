@@ -1,0 +1,32 @@
+import (
+    constants
+    system_call
+)
+
+func linux_epoll_create() int {
+    return system_call(SYS_EPOLL_CREATE1, O_CLOEXEC, 0, 0, 0)
+}
+
+func linux_epoll_set(descriptor int, op int, target int, flags u32, tag u64) int {
+    var ev LinuxEpollEvent
+    ev.flags = flags
+    ev.data_low = u32(tag)
+    ev.data_high = u32(tag >> 32)
+    return system_call(SYS_EPOLL_CTL, descriptor, op, target, int(&ev))
+}
+
+func linux_epoll_add(descriptor int, target int, flags u32, tag u64) int {
+    return linux_epoll_set(descriptor, EPOLL_CTL_ADD, target, flags, tag)
+}
+
+func linux_epoll_mod(descriptor int, target int, flags u32, tag u64) int {
+    return linux_epoll_set(descriptor, EPOLL_CTL_MOD, target, flags, tag)
+}
+
+func linux_epoll_del(descriptor int, target int) int {
+    return system_call(SYS_EPOLL_CTL, descriptor, EPOLL_CTL_DEL, target, 0)
+}
+
+func linux_epoll_tag(ev LinuxEpollEvent) u64 {
+    return u64(ev.data_low) | (u64(ev.data_high) << 32)
+}

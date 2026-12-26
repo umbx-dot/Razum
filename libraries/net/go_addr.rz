@@ -1,0 +1,95 @@
+import (
+    net.address
+    net.resolve
+    net.types
+    text
+)
+
+func net_split_host_port(address string, host []char, port *i32) bool {
+    if host.length <= 0 || port == nil {
+        return false
+    }
+    var n int = length(address)
+    if n == 0 {
+        return false
+    }
+    var host_start int = 0
+    var host_end int = 0
+    var port_start int = 0
+    if address[0] == "[" {
+        var close int = -1
+        for i := 1; i < n; i++ {
+            if address[i] == "]" {
+                close = i
+                break
+            }
+        }
+        if close < 0 || close + 1 >= n || address[close + 1] != ":" {
+            return false
+        }
+        host_start = 1
+        host_end = close
+        port_start = close + 2
+    } else {
+        var colon int = -1
+        for i := n - 1; i >= 0; i-- {
+            if address[i] == ":" {
+                colon = i
+                break
+            }
+        }
+        if colon < 0 {
+            return false
+        }
+        host_start = 0
+        host_end = colon
+        port_start = colon + 1
+    }
+    if port_start >= n {
+        return false
+    }
+    var host_len int = host_end - host_start
+    if host_len >= host.length {
+        return false
+    }
+    for i := 0; i < host_len; i++ {
+        host[i] = address[host_start + i]
+    }
+    host[host_len] = "\0"
+    var parsed i32 = 0
+    for i := port_start; i < n; i++ {
+        var ch char = address[i]
+        if ch < "0" || ch > "9" {
+            return false
+        }
+        parsed = parsed * 10 + i32(ch - "0")
+        if parsed > 65535 {
+            return false
+        }
+    }
+    *port = parsed
+    return true
+}
+
+func net__SplitHostPort(address string, host []char, port *i32) bool {
+    return net_split_host_port(address, host, port)
+}
+
+func net_resolve_target(host string, port i32, family i32, out *NetAddress) bool {
+    if net_ip(out, host, port) {
+        if family != 0 && net_address_family(out) != family {
+            return false
+        }
+        return true
+    }
+    if family == NET_IPV4 {
+        return net_resolve(host, port, NET_IPV4, out) == 0
+    }
+    if family == NET_IPV6 {
+        return net_resolve(host, port, NET_IPV6, out) == 0
+    }
+    if net_resolve(host, port, NET_IPV4, out) == 0 {
+        return true
+    }
+    return net_resolve(host, port, NET_IPV6, out) == 0
+}

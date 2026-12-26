@@ -58,6 +58,8 @@ static void emit_load_pair_xmm(FunctionContext *context, bool avx, const char *l
             emit(context, "movsd xmm%d, qword [rsp + %s + %d]", phys, label, a * 8);
             emit(context, "unpcklpd xmm%d, xmm%d", phys, phys);
         }
+    } else if (avx && b == a + 1) {
+        emit(context, "vmovupd xmm%d, [rsp + %s + %d]", phys, label, a * 8);
     } else if (avx) {
         emit(context, "vmovsd xmm%d, qword [rsp + %s + %d]", phys, label, a * 8);
         emit(context, "vmovhpd xmm%d, xmm%d, qword [rsp + %s + %d]", phys, phys, label, b * 8);
@@ -77,6 +79,10 @@ void pairwise_load_lanes(FunctionContext *context, bool avx, int width, const ch
     }
     if (idx[0] == idx[1] && idx[1] == idx[2] && idx[2] == idx[3]) {
         emit(context, "vbroadcastsd ymm%d, qword [rsp + %s + %d]", phys, label, idx[0] * 8);
+        return;
+    }
+    if (idx[1] == idx[0] + 1 && idx[2] == idx[0] + 2 && idx[3] == idx[0] + 3) {
+        emit(context, "vmovupd ymm%d, [rsp + %s + %d]", phys, label, idx[0] * 8);
         return;
     }
     emit_load_pair_xmm(context, true, label, idx[0], idx[1], phys);

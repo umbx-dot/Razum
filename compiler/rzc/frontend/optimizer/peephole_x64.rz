@@ -1,0 +1,120 @@
+func peep_word_eq(line *byte, len i32, word string) bool {
+    var wlen i32 = 0
+    for word[wlen] != "\0" {
+        wlen++
+    }
+    if len < wlen {
+        return false
+    }
+    for i := i32(0); i < wlen; i++ {
+        if line[i] != byte(word[i]) {
+            return false
+        }
+    }
+    return len == wlen || line[wlen] == byte(32) || line[wlen] == byte(9)
+}
+
+func peep_exact_eq(text *byte, len i32, word string) bool {
+    var wlen i32 = 0
+    for word[wlen] != "\0" {
+        wlen++
+    }
+    if len != wlen {
+        return false
+    }
+    for i := i32(0); i < wlen; i++ {
+        if text[i] != byte(word[i]) {
+            return false
+        }
+    }
+    return true
+}
+
+export func rzc_peep_reg64_id(text *byte, len i32) i32 {
+    if len == 3 {
+        if peep_exact_eq(text, 3, "rax") { return 0 }
+        if peep_exact_eq(text, 3, "rbx") { return 1 }
+        if peep_exact_eq(text, 3, "rcx") { return 2 }
+        if peep_exact_eq(text, 3, "rdx") { return 3 }
+        if peep_exact_eq(text, 3, "rsi") { return 4 }
+        if peep_exact_eq(text, 3, "rdi") { return 5 }
+        if peep_exact_eq(text, 3, "r10") { return 8 }
+        if peep_exact_eq(text, 3, "r11") { return 9 }
+        if peep_exact_eq(text, 3, "r12") { return 10 }
+        if peep_exact_eq(text, 3, "r13") { return 11 }
+        if peep_exact_eq(text, 3, "r14") { return 12 }
+        if peep_exact_eq(text, 3, "r15") { return 13 }
+    } else if len == 2 {
+        if peep_exact_eq(text, 2, "r8") { return 6 }
+        if peep_exact_eq(text, 2, "r9") { return 7 }
+    }
+    return -1
+}
+
+export func rzc_peep_is_xmm(text *byte, len i32) i32 {
+    if len == 4 && text[0] == byte(120) && text[1] == byte(109) && text[2] == byte(109) &&
+       text[3] >= byte(48) && text[3] <= byte(57) {
+        return 1
+    }
+    if len == 5 && text[0] == byte(120) && text[1] == byte(109) && text[2] == byte(109) &&
+       text[3] == byte(49) && text[4] >= byte(48) && text[4] <= byte(53) {
+        return 1
+    }
+    return 0
+}
+
+export func rzc_peep_is_int_literal(text *byte, len i32) i32 {
+    if len <= 0 {
+        return 0
+    }
+    var i i32 = 0
+    if text[0] == byte(45) {
+        if len == 1 {
+            return 0
+        }
+        i = 1
+    }
+    for i < len {
+        if text[i] < byte(48) || text[i] > byte(57) {
+            return 0
+        }
+        i++
+    }
+    return 1
+}
+
+export func rzc_peep_flag_effect(line *byte, len i32) i32 {
+    if peep_word_eq(line, len, "cmp") || peep_word_eq(line, len, "test") ||
+       peep_word_eq(line, len, "xor") || peep_word_eq(line, len, "add") ||
+       peep_word_eq(line, len, "sub") || peep_word_eq(line, len, "and") ||
+       peep_word_eq(line, len, "or") || peep_word_eq(line, len, "imul") ||
+       peep_word_eq(line, len, "call") || peep_word_eq(line, len, "ret") {
+        return 1
+    }
+    if peep_word_eq(line, len, "mov") || peep_word_eq(line, len, "lea") ||
+       peep_word_eq(line, len, "push") || peep_word_eq(line, len, "pop") ||
+       peep_word_eq(line, len, "movsd") || peep_word_eq(line, len, "vmovsd") ||
+       peep_word_eq(line, len, "movzx") || peep_word_eq(line, len, "movsx") ||
+       peep_word_eq(line, len, "movsxd") {
+        return 2
+    }
+    return 0
+}
+
+export func rzc_peep_signed_flag_user(line *byte, len i32) i32 {
+    if peep_word_eq(line, len, "je") || peep_word_eq(line, len, "jne") ||
+       peep_word_eq(line, len, "jz") || peep_word_eq(line, len, "jnz") ||
+       peep_word_eq(line, len, "jl") || peep_word_eq(line, len, "jge") ||
+       peep_word_eq(line, len, "jle") || peep_word_eq(line, len, "jg") ||
+       peep_word_eq(line, len, "sete") || peep_word_eq(line, len, "setne") ||
+       peep_word_eq(line, len, "setz") || peep_word_eq(line, len, "setnz") ||
+       peep_word_eq(line, len, "setl") || peep_word_eq(line, len, "setge") ||
+       peep_word_eq(line, len, "setle") || peep_word_eq(line, len, "setg") ||
+       peep_word_eq(line, len, "cmove") || peep_word_eq(line, len, "cmovne") ||
+       peep_word_eq(line, len, "cmovz") || peep_word_eq(line, len, "cmovnz") ||
+       peep_word_eq(line, len, "cmovl") || peep_word_eq(line, len, "cmovge") ||
+       peep_word_eq(line, len, "cmovle") || peep_word_eq(line, len, "cmovg") {
+        return 1
+    }
+    return 0
+}

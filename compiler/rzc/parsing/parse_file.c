@@ -434,13 +434,21 @@ static void skip_to_next_item(TokenStream *stream, int item_start) {
 void parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library) {
     TokenStream stream = {tokens, 0};
 #ifdef RAZUM_NATIVE_FRONTEND
-    ParseNode initial[48];
+    static ParseNode *shared_nodes = NULL;
+    static int shared_capacity = 0;
+    if (shared_nodes == NULL) {
+        shared_capacity = 4096;
+        shared_nodes = malloc((size_t)shared_capacity * sizeof *shared_nodes);
+        if (shared_nodes == NULL) {
+            fatal_error("out of memory");
+        }
+    }
 #endif
     ItemContext context = {
         .stream = &stream, .program = program, .source_path = source_path, .source_text = source_text,
         .is_library = is_library,
 #ifdef RAZUM_NATIVE_FRONTEND
-        .nodes = initial, .initial_nodes = initial, .capacity = (int)(sizeof initial / sizeof initial[0]),
+        .nodes = shared_nodes, .initial_nodes = NULL, .capacity = shared_capacity,
 #endif
     };
     while (stream_current(&stream)->kind != TOKEN_END) {
@@ -454,8 +462,7 @@ void parse_file(TokenArray tokens, Program *program, const char *source_path, co
         }
     }
 #ifdef RAZUM_NATIVE_FRONTEND
-    if (context.nodes != initial) {
-        free(context.nodes);
-    }
+    shared_nodes = context.nodes;
+    shared_capacity = context.capacity;
 #endif
 }

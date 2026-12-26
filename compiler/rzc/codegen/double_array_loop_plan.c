@@ -1,6 +1,14 @@
 #include "codegen/double_array_loop_internal.h"
 
+static bool valid_bound_type(ValueType type) {
+    return type == TYPE_SBYTE || type == TYPE_BYTE || type == TYPE_SHORT || type == TYPE_USHORT ||
+           type == TYPE_INT || type == TYPE_UINT || type == TYPE_LONG;
+}
+
 static const Symbol *symbol_of(const Expression *expression) {
+    while (expression != NULL && expression->kind == EXPRESSION_CAST && valid_bound_type(expression->type)) {
+        expression = expression->cast.operand;
+    }
     return expression != NULL && expression->kind == EXPRESSION_NAME ? expression->name.symbol : NULL;
 }
 
@@ -126,7 +134,7 @@ bool double_array_plan_loop(DoubleArrayLoop *loop, const Statement *statement, b
         }
     } else {
         const Symbol *bsym = symbol_of(bound);
-        if (bsym == NULL || bsym == index || bsym->type != index->type || bsym->kind == SYMBOL_GLOBAL || bsym->is_reference) {
+        if (bsym == NULL || bsym == index || !valid_bound_type(bsym->type) || bsym->kind == SYMBOL_GLOBAL || bsym->is_reference) {
             return false;
         }
     }

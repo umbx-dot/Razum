@@ -102,6 +102,12 @@ void infer_ownership(Program *program) {
                     changed = true;
                 }
             }
+            bool needs_return_scan =
+                (function->return_shape->kind == TYPE_STRING && !owned_string(function->return_shape)) ||
+                infer_ownership_is_unsized_slice(function->return_shape);
+            if (!needs_return_scan) {
+                continue;
+            }
             ReturnScan scan = {.program = program, .function = function};
             infer_ownership_scan_returns(&scan, function->body);
             if (function->return_shape->kind == TYPE_STRING && !owned_string(function->return_shape) &&

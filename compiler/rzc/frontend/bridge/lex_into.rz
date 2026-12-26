@@ -10,6 +10,9 @@ import (
     checking.store_shape
     checking.cast_value
     checking.conditional_type
+    checking.suggest_name
+    checking.fold_int
+    optimizer.peephole_x64
 )
 
 type LexReport struct {

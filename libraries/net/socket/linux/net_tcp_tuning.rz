@@ -1,0 +1,28 @@
+import (
+    net.types
+    linux
+)
+
+func net_tcp_cork(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, IPPROTO_TCP, TCP_CORK, enabled)
+}
+
+func net_tcp_quickack(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, IPPROTO_TCP, TCP_QUICKACK, enabled)
+}
+
+func net_tcp_keepalive_params(socket int, idle_sec i32, interval_sec i32, count i32) i32 {
+    if idle_sec <= 0 || interval_sec <= 0 || count <= 0 {
+        return NET_INVALID
+    }
+    if net_set_keepalive(socket, true) < 0 {
+        return NET_INVALID
+    }
+    if net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPIDLE, idle_sec) < 0 {
+        return NET_INVALID
+    }
+    if net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPINTVL, interval_sec) < 0 {
+        return NET_INVALID
+    }
+    return net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPCNT, count)
+}

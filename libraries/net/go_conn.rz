@@ -1,0 +1,164 @@
+import (
+    net.address
+    net.socket
+    net.transfer
+    net.transport
+    net.types
+    text
+)
+
+func (conn *NetConn) Write(data []byte) (int, error) {
+    if conn == nil || !conn.open {
+        return 0, "connection closed"
+    }
+    if data.length == 0 {
+        if conn.is_udp {
+            var sent i32 = net_send(conn.socket, nil, 0)
+            if sent < 0 {
+                return 0, "udp write failed"
+            }
+            return int(sent), nil
+        }
+        return 0, nil
+    }
+    if conn.is_udp {
+        var sent i32 = net_send(conn.socket, &data[0], i32(data.length))
+        if sent < 0 {
+            return 0, "write failed"
+        }
+        return int(sent), nil
+    }
+    if net_send_all(conn.socket, &data[0], i32(data.length)) < 0 {
+        return 0, "write failed"
+    }
+    return data.length, nil
+}
+
+func (conn *NetConn) WriteString(payload string) (int, error) {
+    if conn == nil || !conn.open {
+        return 0, "connection closed"
+    }
+    var size i32 = i32(length(payload))
+    var ptr *byte = size > 0 ? (*byte)(payload) : nil
+    if conn.is_udp {
+        var sent i32 = net_send(conn.socket, ptr, size)
+        if sent < 0 {
+            return 0, "write failed"
+        }
+        return int(sent), nil
+    }
+    if size == 0 {
+        return 0, nil
+    }
+    if net_send_all(conn.socket, ptr, size) < 0 {
+        return 0, "write failed"
+    }
+    return int(size), nil
+}
+
+func (conn *NetConn) Read(buffer []byte) (int, error) {
+    if conn == nil || !conn.open {
+        return 0, "connection closed"
+    }
+    if buffer.length == 0 {
+        return 0, nil
+    }
+    var got i32 = net_receive(conn.socket, &buffer[0], i32(buffer.length))
+    if got < 0 {
+        return 0, "read failed"
+    }
+    if got == 0 {
+        return 0, "EOF"
+    }
+    return int(got), nil
+}
+
+func (conn *NetConn) SetTimeout(timeout_ms i32) error {
+    if conn == nil || !conn.open {
+        return "connection closed"
+    }
+    if net_set_timeout(conn.socket, NET_READ, timeout_ms) < 0 ||
+       net_set_timeout(conn.socket, NET_WRITE, timeout_ms) < 0 {
+        return "cannot set socket timeout"
+    }
+    return nil
+}
+
+func (conn *NetConn) SetNoDelay(enabled bool) error {
+    if conn == nil || !conn.open {
+        return "connection closed"
+    }
+    if net_tcp_nodelay(conn.socket, enabled) < 0 {
+        return "cannot set tcp nodelay"
+    }
+    return nil
+}
+
+func (conn *NetConn) Socket() int {
+    return conn == nil ? -1 : conn.socket
+}
+
+func (conn *NetConn) LocalPort() i32 {
+    return conn == nil ? -1 : net_port(&conn.local)
+}
+
+func (conn *NetConn) RemotePort() i32 {
+    return conn == nil ? -1 : net_port(&conn.peer)
+}
+
+func (conn *NetConn) Close() error {
+    if conn == nil {
+        return nil
+    }
+    if conn.open {
+        net_close(conn.socket)
+        conn.socket = -1
+        conn.open = false
+    }
+    free(conn)
+    return nil
+}
+
+func (ln *NetListener) Accept() (*NetConn, error) {
+    if ln == nil || !ln.open {
+        return nil, "listener closed"
+    }
+    var peer NetAddress
+    var sock int = net_accept(ln.socket, &peer)
+    if sock < 0 {
+        return nil, "accept failed"
+    }
+    net_tcp_nodelay(sock, true)
+    var conn *NetConn = new(NetConn)
+    if conn == nil {
+        net_close(sock)
+        return nil, "out of memory"
+    }
+    conn.socket = sock
+    conn.open = true
+    conn.is_udp = false
+    conn.peer = peer
+    net_local_address(sock, &conn.local)
+    return conn, nil
+}
+
+func (ln *NetListener) Port() i32 {
+    return ln == nil ? -1 : net_port(&ln.address)
+}
+
+func (ln *NetListener) Socket() int {
+    return ln == nil ? -1 : ln.socket
+}
+
+func (ln *NetListener) Close() error {
+    if ln == nil {
+        return nil
+    }
+    if ln.open {
+        net_close(ln.socket)
+        ln.socket = -1
+        ln.open = false
+    }
+    free(ln)
+    return nil
+}

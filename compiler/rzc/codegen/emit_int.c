@@ -78,28 +78,8 @@ Operand emit_int_pair(FunctionContext *context, Expression *left, Expression *ri
 }
 
 static void emit_int_arithmetic(FunctionContext *context, Expression *expression) {
-    Expression *right = expression->binary.right;
-    if (context->program->optimize && expression->binary.operator == OP_DIVIDE &&
-        (expression->type == TYPE_LONG || expression->type == TYPE_ULONG) &&
-        right->kind == EXPRESSION_INT && right->int_literal.value > 0) {
-        uint64_t divisor = (uint64_t)right->int_literal.value;
-        if ((divisor & (divisor - 1)) == 0) {
-            emit_int(context, expression->binary.left);
-            int shift = 0;
-            for (; divisor > 1; divisor >>= 1) {
-                shift++;
-            }
-            if (shift != 0 && expression->type == TYPE_LONG) {
-                emit(context, "mov rcx, rax");
-                emit(context, "sar rcx, 63");
-                emit(context, "shr rcx, %d", 64 - shift);
-                emit(context, "add rax, rcx");
-                emit(context, "sar rax, %d", shift);
-            } else if (shift != 0) {
-                emit(context, "shr rax, %d", shift);
-            }
-            return;
-        }
+    if (emit_const_divide(context, expression)) {
+        return;
     }
     Operand operand = emit_int_pair(context, expression->binary.left, expression->binary.right);
     const char *instruction = integer_arithmetic_instruction(expression->binary.operator);

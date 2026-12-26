@@ -97,6 +97,9 @@
     for sent &lt; length {
         var count i32 = net_send(socket, &amp;data[sent], length - sent)
         if count &lt;= 0 {
+            if count &lt; 0 &amp;&amp; net_was_interrupted(count) {
+                continue
+            }
             return count == 0 ? NET_INVALID : count
         }
         sent += count

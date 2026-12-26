@@ -75,3 +75,6 @@ const SYS_RENAMEAT2 int = 276
 const SYS_READLINKAT int = 78
 const SYS_FCHMODAT int = 53
 const SYS_FACCESSAT int = 48
+const SYS_RECVMMSG int = 243
+const SYS_SENDMMSG int = 269
+const SYS_SENDFILE int = 71

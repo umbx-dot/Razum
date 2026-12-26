@@ -1,0 +1,119 @@
+import (
+    net.address
+    net.types
+    linux
+)
+
+type LinuxMMsgHdr64 struct {
+    name *byte
+    name_length u32
+    pad0 u32
+    iov *NetIoVec
+    iov_count u64
+    control *byte
+    control_length u64
+    flags i32
+    pad1 i32
+    msg_len u32
+    pad2 u32
+}
+
+func net_send_batch(socket int, packets []NetDatagram, count i32, flags i32) i32 {
+    if count < 0 || count > packets.length {
+        return NET_INVALID
+    }
+    if count == 0 {
+        return 0
+    }
+    var n i32 = count > 64 ? 64 : count
+    if !LINUX_32BIT && !LINUX_BIG_ENDIAN && SYS_SENDMMSG >= 0 {
+        var iovs [64]NetIoVec
+        var hdrs [64]LinuxMMsgHdr64
+        for i := i32(0); i < n; i++ {
+            if packets[i].length < 0 || packets[i].length > 0 && packets[i].data == nil {
+                return NET_INVALID
+            }
+            iovs[i].data = packets[i].data
+            iovs[i].length = int(packets[i].length)
+            if packets[i].has_address {
+                if !net_valid_address(&packets[i].address) {
+                    return NET_INVALID
+                }
+                hdrs[i].name = &packets[i].address.bytes[0]
+                hdrs[i].name_length = u32(packets[i].address.length)
+            }
+            hdrs[i].iov = &iovs[i]
+            hdrs[i].iov_count = 1
+        }
+        var sent int = system_call(SYS_SENDMMSG, socket, int(&hdrs[0]), int(n), int(flags) | MSG_NOSIGNAL)
+        if sent > 0 {
+            for i := i32(0); i < i32(sent); i++ {
+                packets[i].length = i32(hdrs[i].msg_len)
+            }
+        }
+        return i32(sent)
+    }
+    var done i32 = 0
+    for done < n {
+        var r i32 = packets[done].has_address ?
+            net_send_to(socket, packets[done].data, packets[done].length, &packets[done].address) :
+            net_send(socket, packets[done].data, packets[done].length)
+        if r < 0 {
+            return done > 0 ? done : r
+        }
+        packets[done].length = r
+        done++
+    }
+    return done
+}
+
+func net_receive_batch(socket int, packets []NetDatagram, count i32, flags i32) i32 {
+    if count < 0 || count > packets.length {
+        return NET_INVALID
+    }
+    if count == 0 {
+        return 0
+    }
+    var n i32 = count > 64 ? 64 : count
+    if !LINUX_32BIT && !LINUX_BIG_ENDIAN && SYS_RECVMMSG >= 0 {
+        var iovs [64]NetIoVec
+        var hdrs [64]LinuxMMsgHdr64
+        for i := i32(0); i < n; i++ {
+            if packets[i].length < 0 || packets[i].length > 0 && packets[i].data == nil {
+                return NET_INVALID
+            }
+            iovs[i].data = packets[i].data
+            iovs[i].length = int(packets[i].length)
+            if packets[i].has_address {
+                packets[i].address.length = i32(packets[i].address.bytes.length)
+                hdrs[i].name = &packets[i].address.bytes[0]
+                hdrs[i].name_length = u32(packets[i].address.length)
+            }
+            hdrs[i].iov = &iovs[i]
+            hdrs[i].iov_count = 1
+        }
+        var got int = system_call6(SYS_RECVMMSG, socket, int(&hdrs[0]), int(n), int(flags), 0, 0)
+        if got > 0 {
+            for i := i32(0); i < i32(got); i++ {
+                packets[i].length = i32(hdrs[i].msg_len)
+                packets[i].flags = hdrs[i].flags
+                if packets[i].has_address {
+                    packets[i].address.length = i32(hdrs[i].name_length)
+                }
+            }
+        }
+        return i32(got)
+    }
+    var done i32 = 0
+    for done < n {
+        var r i32 = packets[done].has_address ?
+            net_receive_from(socket, packets[done].data, packets[done].length, &packets[done].address) :
+            net_receive(socket, packets[done].data, packets[done].length)
+        if r < 0 {
+            return done > 0 ? done : r
+        }
+        packets[done].length = r
+        done++
+    }
+    return done
+}

@@ -13,6 +13,12 @@ void double_array_emit_range_guard(FunctionContext *context, const StrideAccess 
     }
     emit(context, "test rax, rax");
     emit(context, "js %s", scalar);
+    if (access->base->shape->count >= 0 && bound->kind == EXPRESSION_INT &&
+        access->offset_symbol == NULL &&
+        bound->int_literal.value >= 0 &&
+        bound->int_literal.value + access->offset_const <= access->base->shape->count) {
+        return;
+    }
     emit_int(context, (Expression *)bound);
     if (access->offset_symbol != NULL) {
         emit(context, "add rax, %s", memory_operand(access->offset_symbol).text);
@@ -49,9 +55,8 @@ void double_array_emit_single_vector_op(FunctionContext *context, bool avx, Oper
             emit(context, "vmulpd ymm1, ymm0, [r9]");
             emit(context, "vmovupd [r8], ymm1");
         } else if (has_scale) {
-            emit(context, "vmulpd ymm1, ymm0, [r9]");
             emit(context, "vmovupd ymm2, [r8]");
-            emit(context, op == OP_ADD ? "vaddpd ymm2, ymm2, ymm1" : "vsubpd ymm2, ymm2, ymm1");
+            emit(context, "%s ymm2, ymm0, [r9]", op == OP_ADD ? "vfmadd231pd" : "vfnmadd231pd");
             emit(context, "vmovupd [r8], ymm2");
         } else if (op == OP_ASSIGN) {
             emit(context, "vmovupd ymm1, [r9]");

@@ -1,0 +1,11 @@
+import (
+    net.types
+)
+
+func net_open_nonblock(family i32, kind i32, protocol i32) int {
+    var sock int = net_open(family, kind, protocol)
+    if sock >= 0 {
+        net_set_blocking(sock, false)
+    }
+    return sock
+}

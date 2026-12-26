@@ -26,8 +26,22 @@ static void broadcast_literal(FunctionContext *context, bool avx, double value, 
 }
 
 static void broadcast_symbol(FunctionContext *context, bool avx, const Symbol *symbol, int target, const Operand *saved) {
-    if (symbol->type == TYPE_INT) {
-        Operand source = sized_operand(symbol, is_memory_symbol(symbol) ? "dword" : "qword");
+    if (symbol->type == TYPE_SBYTE || symbol->type == TYPE_SHORT || symbol->type == TYPE_INT || symbol->type == TYPE_LONG) {
+        if (symbol->register_name == NULL && (symbol->type == TYPE_SBYTE || symbol->type == TYPE_SHORT)) {
+            Expression ref = {.kind = EXPRESSION_NAME, .type = symbol->type};
+            ref.name.symbol = (Symbol *)symbol;
+            emit_int(context, &ref);
+            if (avx) {
+                emit(context, "vcvtsi2sd xmm%d, xmm%d, rax", target, target);
+                emit(context, "vbroadcastsd ymm%d, xmm%d", target, target);
+            } else {
+                emit(context, "cvtsi2sd xmm%d, rax", target);
+                emit(context, "unpcklpd xmm%d, xmm%d", target, target);
+            }
+            return;
+        }
+        const char *width = symbol->type == TYPE_INT && is_memory_symbol(symbol) ? "dword" : "qword";
+        Operand source = sized_operand(symbol, width);
         if (avx) {
             emit(context, "vcvtsi2sd xmm%d, xmm%d, %s", target, target, source.text);
             emit(context, "vbroadcastsd ymm%d, xmm%d", target, target);

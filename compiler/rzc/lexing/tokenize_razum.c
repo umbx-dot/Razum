@@ -25,6 +25,30 @@ typedef struct {
     const char *text;
 } LexImage;
 
+static char single_chars[256][2];
+static bool single_chars_ready = false;
+static LexToken *scratch_items = NULL;
+static size_t scratch_items_cap = 0;
+static unsigned char *scratch_text = NULL;
+static size_t scratch_text_cap = 0;
+
+static const char *token_text_slice(const char *src, size_t len) {
+    if (len == 1) {
+        if (!single_chars_ready) {
+            for (int c = 0; c < 256; c++) {
+                single_chars[c][0] = (char)c;
+                single_chars[c][1] = '\0';
+            }
+            single_chars_ready = true;
+        }
+        return single_chars[(unsigned char)src[0]];
+    }
+    if (len == 0) {
+        return "";
+    }
+    return arena_copy_text(src, len);
+}
+
 static noreturn void lex_diagnostic(const char *source, size_t length, const LexReport *report) {
     const char *detail = (size_t)report->error_start < length ? source + report->error_start : "";
     unsigned char character = (unsigned char)*detail;
@@ -85,7 +109,7 @@ static TokenArray materialize_tokens(LexImage image, int first, int end) {
         token->kind = (TokenKind)raw->kind;
         token->line = raw->line;
         token->column = raw->column;
-        token->text = arena_copy_text(image.source + raw->start, (size_t)raw->size);
+        token->text = token_text_slice(image.source + raw->start, (size_t)raw->size);
         token->int_value = raw->integer;
         if (token->kind == TOKEN_STRING) {
             token->string_length = (size_t)raw->value_size;
@@ -103,37 +127,50 @@ TokenArray tokenize(const char *source, size_t length) {
     if (length >= INT_MAX) {
         return tokenize_reference(source, length);
     }
-    size_t capacity = length / 4 + 16;
-    unsigned char *text = malloc(length + 1);
-    if (text == NULL) {
-        fatal_error("out of memory");
-    }
-    for (;;) {
-        LexToken *items = malloc(capacity * sizeof *items);
-        if (items == NULL) {
-            free(text);
+    size_t need_text = length + 1;
+    if (need_text > scratch_text_cap) {
+        size_t cap = scratch_text_cap == 0 ? 32768 : scratch_text_cap;
+        while (cap < need_text) {
+            cap *= 2;
+        }
+        unsigned char *grown = realloc(scratch_text, cap);
+        if (grown == NULL) {
             fatal_error("out of memory");
         }
-        LexReport report = {0};
-        int status = rzc_lex_tokens((uint8_t *)source, (int)length, items, (int64_t)capacity, text,
-                                    (int64_t)length + 1, &report);
-        if (status == 0) {
-            LexImage image = {source, items, (const char *)text};
-            TokenArray tokens = materialize_tokens(image, 0, report.count);
-            free(items);
-            free(text);
-            return tokens;
+        scratch_text = grown;
+        scratch_text_cap = cap;
+    }
+    size_t capacity = length / 2 + 64;
+    if (capacity < 4096) {
+        capacity = 4096;
+    }
+    for (;;) {
+        if (capacity > scratch_items_cap) {
+            size_t cap = scratch_items_cap == 0 ? 4096 : scratch_items_cap;
+            while (cap < capacity) {
+                cap *= 2;
+            }
+            LexToken *grown = realloc(scratch_items, cap * sizeof *scratch_items);
+            if (grown == NULL) {
+                fatal_error("out of memory");
+            }
+            scratch_items = grown;
+            scratch_items_cap = cap;
         }
-        free(items);
+        LexReport report = {0};
+        int status = rzc_lex_tokens((uint8_t *)source, (int)length, scratch_items, (int64_t)scratch_items_cap,
+                                    scratch_text, (int64_t)scratch_text_cap, &report);
+        if (status == 0) {
+            LexImage image = {source, scratch_items, (const char *)scratch_text};
+            return materialize_tokens(image, 0, report.count);
+        }
         if (status != LEX_GROW) {
-            free(text);
             lex_diagnostic(source, length, &report);
         }
-        if (capacity >= length + 1) {
-            free(text);
+        if (scratch_items_cap >= length + 1) {
             fatal_error("too many tokens");
         }
-        capacity = capacity > (length + 1) / 2 ? length + 1 : capacity * 2;
+        capacity = scratch_items_cap > (length + 1) / 2 ? length + 1 : scratch_items_cap * 2;
     }
 }
 #endif

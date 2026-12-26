@@ -11,6 +11,9 @@ func net_send_all(socket int, data *byte, length i32) i32 {
     for sent < length {
         var count i32 = net_send(socket, &data[sent], length - sent)
         if count <= 0 {
+            if count < 0 && net_was_interrupted(count) {
+                continue
+            }
             return count == 0 ? NET_INVALID : count
         }
         sent += count

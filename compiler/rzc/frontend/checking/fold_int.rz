@@ -1,0 +1,72 @@
+export func rzc_wrap_int(value int, size i32, is_signed i32, is_bool i32) int {
+    if is_bool != 0 {
+        return value != 0 ? 1 : 0
+    }
+    if size == 8 {
+        return value
+    }
+    var bits u64 = u64(size * 8)
+    var mask u64 = (u64(1) << bits) - u64(1)
+    var low u64 = u64(value) & mask
+    if is_signed != 0 && (low >> (bits - u64(1))) != u64(0) {
+        return int(low | ~mask)
+    }
+    return int(low)
+}
+
+export func rzc_fold_int_binary(op i32, a_raw int, b_raw int, size i32, is_signed i32, is_bool i32, out_value *int) i32 {
+    var a int = rzc_wrap_int(a_raw, size, is_signed, is_bool)
+    var b int = rzc_wrap_int(b_raw, size, is_signed, is_bool)
+    var ua u64 = u64(a)
+    var ub u64 = u64(b)
+    if (op == 4 || op == 5) && b == 0 {
+        return -1
+    }
+    var shift_mask u64 = is_bool == 0 && size == 8 ? u64(63) : u64(31)
+    var shift u64 = ub & shift_mask
+    var res int = 0
+    var kind i32 = 1
+    if op == 1 {
+        res = int(ua + ub)
+    } else if op == 2 {
+        res = int(ua - ub)
+    } else if op == 3 {
+        res = int(ua * ub)
+    } else if op == 4 {
+        res = is_signed != 0 ? (b == -1 ? int(u64(0) - ua) : a / b) : int(ua / ub)
+    } else if op == 5 {
+        res = is_signed != 0 ? (b == -1 ? 0 : a % b) : int(ua % ub)
+    } else if op == 16 {
+        res = a & b
+    } else if op == 17 {
+        res = a | b
+    } else if op == 18 {
+        res = a ^ b
+    } else if op == 19 {
+        res = int(ua << shift)
+    } else if op == 20 {
+        res = is_signed != 0 ? (a >> int(shift)) : int(ua >> shift)
+    } else if op == 6 {
+        res = a == b ? 1 : 0
+        kind = 2
+    } else if op == 7 {
+        res = a != b ? 1 : 0
+        kind = 2
+    } else if op == 8 {
+        res = (is_signed != 0 ? a < b : ua < ub) ? 1 : 0
+        kind = 2
+    } else if op == 9 {
+        res = (is_signed != 0 ? a <= b : ua <= ub) ? 1 : 0
+        kind = 2
+    } else if op == 10 {
+        res = (is_signed != 0 ? a > b : ua > ub) ? 1 : 0
+        kind = 2
+    } else if op == 11 {
+        res = (is_signed != 0 ? a >= b : ua >= ub) ? 1 : 0
+        kind = 2
+    } else {
+        return 0
+    }
+    *out_value = kind == 2 ? res : rzc_wrap_int(res, size, is_signed, is_bool)
+    return kind
+}

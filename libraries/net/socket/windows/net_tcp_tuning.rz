@@ -1,0 +1,18 @@
+import (
+    net.types
+)
+
+func net_tcp_cork(socket int, enabled bool) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_tcp_quickack(socket int, enabled bool) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_tcp_keepalive_params(socket int, idle_sec i32, interval_sec i32, count i32) i32 {
+    if idle_sec <= 0 || interval_sec <= 0 || count <= 0 {
+        return NET_INVALID
+    }
+    return net_set_keepalive(socket, true)
+}

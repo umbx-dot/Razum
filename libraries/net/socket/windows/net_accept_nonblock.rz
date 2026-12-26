@@ -1,0 +1,11 @@
+import (
+    net.types
+)
+
+func net_accept_nonblock(socket int, peer *NetAddress) int {
+    var accepted int = net_accept(socket, peer)
+    if accepted >= 0 {
+        net_set_blocking(accepted, false)
+    }
+    return accepted
+}

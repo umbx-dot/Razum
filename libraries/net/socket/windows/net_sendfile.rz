@@ -1,0 +1,10 @@
+import (
+    net.types
+)
+
+func net_sendfile(out_socket int, in_fd int, offset *int, count int) int {
+    if out_socket < 0 || in_fd < 0 || count < 0 {
+        return int(NET_INVALID)
+    }
+    return int(NET_UNSUPPORTED)
+}

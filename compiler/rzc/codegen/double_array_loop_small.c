@@ -9,9 +9,8 @@ static void emit_small_ymm(FunctionContext *context, const DoubleArrayLoop *loop
             emit(context, "vmulpd ymm1, ymm0, [rsp + %s + %d]", sl, off);
             emit(context, "vmovupd [rsp + %s + %d], ymm1", dl, off);
         } else if (has_scale) {
-            emit(context, "vmulpd ymm1, ymm0, [rsp + %s + %d]", sl, off);
             emit(context, "vmovupd ymm2, [rsp + %s + %d]", dl, off);
-            emit(context, op == OP_ADD ? "vaddpd ymm2, ymm2, ymm1" : "vsubpd ymm2, ymm2, ymm1");
+            emit(context, "%s ymm2, ymm0, [rsp + %s + %d]", op == OP_ADD ? "vfmadd231pd" : "vfnmadd231pd", sl, off);
             emit(context, "vmovupd [rsp + %s + %d], ymm2", dl, off);
         } else if (op == OP_ASSIGN) {
             emit(context, "vmovupd ymm1, [rsp + %s + %d]", sl, off);
@@ -35,9 +34,8 @@ static void emit_small_xmm(FunctionContext *context, const DoubleArrayLoop *loop
                 emit(context, "vmulpd xmm1, xmm0, [rsp + %s + %d]", sl, off);
                 emit(context, "vmovupd [rsp + %s + %d], xmm1", dl, off);
             } else if (has_scale) {
-                emit(context, "vmulpd xmm1, xmm0, [rsp + %s + %d]", sl, off);
                 emit(context, "vmovupd xmm2, [rsp + %s + %d]", dl, off);
-                emit(context, op == OP_ADD ? "vaddpd xmm2, xmm2, xmm1" : "vsubpd xmm2, xmm2, xmm1");
+                emit(context, "%s xmm2, xmm0, [rsp + %s + %d]", op == OP_ADD ? "vfmadd231pd" : "vfnmadd231pd", sl, off);
                 emit(context, "vmovupd [rsp + %s + %d], xmm2", dl, off);
             } else if (op == OP_ASSIGN) {
                 emit(context, "vmovupd xmm1, [rsp + %s + %d]", sl, off);
@@ -82,13 +80,8 @@ static void emit_small_scalar(FunctionContext *context, const DoubleArrayLoop *l
                 emit(context, "vmulsd xmm1, xmm0, qword [rsp + %s + %d]", sl, off);
                 emit(context, "vmovsd qword [rsp + %s + %d], xmm1", dl, off);
             } else if (has_scale) {
-                emit(context, "vmulsd xmm1, xmm0, qword [rsp + %s + %d]", sl, off);
-                if (op == OP_ADD) {
-                    emit(context, "vaddsd xmm1, xmm1, qword [rsp + %s + %d]", dl, off);
-                } else {
-                    emit(context, "vmovsd xmm2, qword [rsp + %s + %d]", dl, off);
-                    emit(context, "vsubsd xmm1, xmm2, xmm1");
-                }
+                emit(context, "vmovsd xmm1, qword [rsp + %s + %d]", dl, off);
+                emit(context, "%s xmm1, xmm0, qword [rsp + %s + %d]", op == OP_ADD ? "vfmadd231sd" : "vfnmadd231sd", sl, off);
                 emit(context, "vmovsd qword [rsp + %s + %d], xmm1", dl, off);
             } else if (op == OP_ASSIGN) {
                 emit(context, "vmovsd xmm1, qword [rsp + %s + %d]", sl, off);
@@ -131,6 +124,10 @@ bool emit_small_double_array_loop(FunctionContext *context, const Statement *sta
         return false;
     }
     const Expression *init_val = initial->declaration.initial;
+    while (init_val != NULL && init_val->kind == EXPRESSION_CAST &&
+           (init_val->type == TYPE_INT || init_val->type == TYPE_LONG)) {
+        init_val = init_val->cast.operand;
+    }
     if (init_val == NULL || init_val->kind != EXPRESSION_INT || init_val->int_literal.too_large ||
         init_val->int_literal.value != 0) {
         return false;
@@ -158,7 +155,7 @@ bool emit_small_double_array_loop(FunctionContext *context, const Statement *sta
     }
     Operand scale_op = {0};
     bool has_scale = loop.scale != NULL;
-    bool use_ymm = loop.avx && n >= 8;
+    bool use_ymm = loop.avx && n >= 4;
     if (has_scale) {
         double_operand(context->program, loop.scale, &scale_op);
         if (use_ymm) {

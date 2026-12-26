@@ -1,8 +1,6 @@
 import (
     net.address
-    net.resolve
     net.socket
-    net.transfer
     net.transport
     net.types
     text
@@ -20,95 +18,6 @@ type NetListener struct {
     socket int
     open bool
     address NetAddress
-}
-
-func net_split_host_port(address string, host []char, port *i32) bool {
-    if host.length <= 0 || port == nil {
-        return false
-    }
-    var n int = length(address)
-    if n == 0 {
-        return false
-    }
-    var host_start int = 0
-    var host_end int = 0
-    var port_start int = 0
-    if address[0] == "[" {
-        var close int = -1
-        for i := 1; i < n; i++ {
-            if address[i] == "]" {
-                close = i
-                break
-            }
-        }
-        if close < 0 || close + 1 >= n || address[close + 1] != ":" {
-            return false
-        }
-        host_start = 1
-        host_end = close
-        port_start = close + 2
-    } else {
-        var colon int = -1
-        for i := n - 1; i >= 0; i-- {
-            if address[i] == ":" {
-                colon = i
-                break
-            }
-        }
-        if colon < 0 {
-            return false
-        }
-        host_start = 0
-        host_end = colon
-        port_start = colon + 1
-    }
-    if port_start >= n {
-        return false
-    }
-    var host_len int = host_end - host_start
-    if host_len >= host.length {
-        return false
-    }
-    for i := 0; i < host_len; i++ {
-        host[i] = address[host_start + i]
-    }
-    host[host_len] = "\0"
-    var parsed i32 = 0
-    for i := port_start; i < n; i++ {
-        var ch char = address[i]
-        if ch < "0" || ch > "9" {
-            return false
-        }
-        parsed = parsed * 10 + i32(ch - "0")
-        if parsed > 65535 {
-            return false
-        }
-    }
-    *port = parsed
-    return true
-}
-
-func net__SplitHostPort(address string, host []char, port *i32) bool {
-    return net_split_host_port(address, host, port)
-}
-
-func net_resolve_target(host string, port i32, family i32, out *NetAddress) bool {
-    if net_ip(out, host, port) {
-        if family != 0 && net_address_family(out) != family {
-            return false
-        }
-        return true
-    }
-    if family == NET_IPV4 {
-        return net_resolve(host, port, NET_IPV4, out) == 0
-    }
-    if family == NET_IPV6 {
-        return net_resolve(host, port, NET_IPV6, out) == 0
-    }
-    if net_resolve(host, port, NET_IPV4, out) == 0 {
-        return true
-    }
-    return net_resolve(host, port, NET_IPV6, out) == 0
 }
 
 func net__DialTimeout(network string, address string, timeout_ms i32) (*NetConn, error) {
@@ -161,6 +70,7 @@ func net__DialTimeout(network string, address string, timeout_ms i32) (*NetConn,
         if sock < 0 {
             return nil, sock == NET_TIMEOUT ? "dial timeout" : "tcp dial failed"
         }
+        net_tcp_nodelay(sock, true)
     }
     var conn *NetConn = new(NetConn)
     if conn == nil {
@@ -207,7 +117,7 @@ func net__Listen(network string, address string) (*NetListener, error) {
         net_close(sock)
         return nil, "bind failed"
     }
-    if net_listen(sock, 128) < 0 {
+    if net_listen(sock, 4096) < 0 {
         net_close(sock)
         return nil, "listen failed"
     }
@@ -220,136 +130,4 @@ func net__Listen(network string, address string) (*NetListener, error) {
     ln.open = true
     net_local_address(sock, &ln.address)
     return ln, nil
-}
-
-func (conn *NetConn) Write(data []byte) (int, error) {
-    if conn == nil || !conn.open {
-        return 0, "connection closed"
-    }
-    if data.length == 0 {
-        if conn.is_udp {
-            var sent i32 = net_send(conn.socket, nil, 0)
-            if sent < 0 {
-                return 0, "udp write failed"
-            }
-            return int(sent), nil
-        }
-        return 0, nil
-    }
-    var sent i32 = conn.is_udp ? net_send(conn.socket, &data[0], i32(data.length)) :
-                                 net_send_all(conn.socket, &data[0], i32(data.length))
-    if sent < 0 {
-        return 0, "write failed"
-    }
-    return int(sent), nil
-}
-
-func (conn *NetConn) WriteString(payload string) (int, error) {
-    if conn == nil || !conn.open {
-        return 0, "connection closed"
-    }
-    var size i32 = i32(length(payload))
-    var ptr *byte = size > 0 ? (*byte)(payload) : nil
-    var sent i32 = conn.is_udp ? net_send(conn.socket, ptr, size) :
-                                 (size == 0 ? 0 : net_send_all(conn.socket, ptr, size))
-    if sent < 0 {
-        return 0, "write failed"
-    }
-    return int(sent), nil
-}
-
-func (conn *NetConn) Read(buffer []byte) (int, error) {
-    if conn == nil || !conn.open {
-        return 0, "connection closed"
-    }
-    if buffer.length == 0 {
-        return 0, nil
-    }
-    var got i32 = net_receive(conn.socket, &buffer[0], i32(buffer.length))
-    if got < 0 {
-        return 0, "read failed"
-    }
-    if got == 0 {
-        return 0, "EOF"
-    }
-    return int(got), nil
-}
-
-func (conn *NetConn) SetTimeout(timeout_ms i32) error {
-    if conn == nil || !conn.open {
-        return "connection closed"
-    }
-    if net_set_timeout(conn.socket, NET_READ, timeout_ms) < 0 ||
-       net_set_timeout(conn.socket, NET_WRITE, timeout_ms) < 0 {
-        return "cannot set socket timeout"
-    }
-    return nil
-}
-
-func (conn *NetConn) Socket() int {
-    return conn == nil ? -1 : conn.socket
-}
-
-func (conn *NetConn) LocalPort() i32 {
-    return conn == nil ? -1 : net_port(&conn.local)
-}
-
-func (conn *NetConn) RemotePort() i32 {
-    return conn == nil ? -1 : net_port(&conn.peer)
-}
-
-func (conn *NetConn) Close() error {
-    if conn == nil {
-        return nil
-    }
-    if conn.open {
-        net_close(conn.socket)
-        conn.socket = -1
-        conn.open = false
-    }
-    free(conn)
-    return nil
-}
-
-func (ln *NetListener) Accept() (*NetConn, error) {
-    if ln == nil || !ln.open {
-        return nil, "listener closed"
-    }
-    var peer NetAddress
-    var sock int = net_accept(ln.socket, &peer)
-    if sock < 0 {
-        return nil, "accept failed"
-    }
-    var conn *NetConn = new(NetConn)
-    if conn == nil {
-        net_close(sock)
-        return nil, "out of memory"
-    }
-    conn.socket = sock
-    conn.open = true
-    conn.is_udp = false
-    conn.peer = peer
-    net_local_address(sock, &conn.local)
-    return conn, nil
-}
-
-func (ln *NetListener) Port() i32 {
-    return ln == nil ? -1 : net_port(&ln.address)
-}
-
-func (ln *NetListener) Socket() int {
-    return ln == nil ? -1 : ln.socket
-}
-
-func (ln *NetListener) Close() error {
-    if ln == nil {
-        return nil
-    }
-    if ln.open {
-        net_close(ln.socket)
-        ln.socket = -1
-        ln.open = false
-    }
-    free(ln)
-    return nil
 }

@@ -17,6 +17,19 @@ type NetMessage struct {
     flags i32
 }
 
+type NetDatagram struct {
+    address NetAddress
+    has_address bool
+    data *byte
+    length i32
+    flags i32
+}
+
+type NetPollEvent struct {
+    tag u64
+    events i32
+}
+
 type NetInterface struct {
     name [16]char
     index i32
@@ -48,6 +61,7 @@ const NET_WRITE i32 = 2
 const NET_HANGUP i32 = 4
 const NET_POLL_ERROR i32 = 8
 const NET_BAD_SOCKET i32 = 16
+const NET_POLL_EDGE i32 = 32
 const NET_SHUT_READ i32 = 0
 const NET_SHUT_WRITE i32 = 1
 const NET_SHUT_BOTH i32 = 2
@@ -67,6 +81,7 @@ const NET_MSG_DONTROUTE i32 = 4
 const NET_MSG_TRUNC i32 = 32
 const NET_MSG_DONTWAIT i32 = 64
 const NET_MSG_WAITALL i32 = 256
+const NET_MSG_WAITFORONE i32 = 65536
 const NET_IFF_UP u32 = 1
 const NET_IFF_BROADCAST u32 = 2
 const NET_IFF_LOOPBACK u32 = 8

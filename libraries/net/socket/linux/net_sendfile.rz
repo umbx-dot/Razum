@@ -1,0 +1,15 @@
+import (
+    net.types
+    linux
+)
+
+func net_sendfile(out_socket int, in_fd int, offset *int, count int) int {
+    if out_socket < 0 || in_fd < 0 || count < 0 {
+        return int(NET_INVALID)
+    }
+    if count == 0 {
+        return 0
+    }
+    var off_ptr int = offset == nil ? 0 : int(offset)
+    return system_call(SYS_SENDFILE, out_socket, in_fd, off_ptr, count)
+}

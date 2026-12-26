@@ -2,6 +2,12 @@
 
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+static int name_distance(const char *a, const char *b, int limit) {
+    return rzc_name_distance((uint8_t *)a, (int32_t)strlen(a), (uint8_t *)b, (int32_t)strlen(b), (int32_t)limit);
+}
+#else
 static char lower_ascii(char ch) {
     return ch >= 'A' && ch <= 'Z' ? (char)(ch + ('a' - 'A')) : ch;
 }
@@ -44,6 +50,7 @@ static int name_distance(const char *a, const char *b, int limit) {
     }
     return prev[lb];
 }
+#endif
 
 void suggest_init(Suggestion *state, const char *target) {
     size_t len = target != NULL ? strlen(target) : 0;

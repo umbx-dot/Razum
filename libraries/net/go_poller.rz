@@ -1,0 +1,150 @@
+import (
+    net.address
+    net.socket
+    net.transport
+    net.types
+    text
+)
+
+type NetPoller struct {
+    handle int
+    open bool
+}
+
+func net__NewPoller() (*NetPoller, error) {
+    net_startup()
+    var fd int = net_poller_open()
+    if fd < 0 {
+        return nil, "cannot create poller"
+    }
+    var p *NetPoller = new(NetPoller)
+    if p == nil {
+        net_poller_close(fd)
+        return nil, "out of memory"
+    }
+    p.handle = fd
+    p.open = true
+    return p, nil
+}
+
+func (p *NetPoller) Add(socket int, events i32, tag u64) error {
+    if p == nil || !p.open {
+        return "poller closed"
+    }
+    if net_poller_add(p.handle, socket, events, tag) < 0 {
+        return "poller add failed"
+    }
+    return nil
+}
+
+func (p *NetPoller) Mod(socket int, events i32, tag u64) error {
+    if p == nil || !p.open {
+        return "poller closed"
+    }
+    if net_poller_mod(p.handle, socket, events, tag) < 0 {
+        return "poller mod failed"
+    }
+    return nil
+}
+
+func (p *NetPoller) Del(socket int) error {
+    if p == nil || !p.open {
+        return "poller closed"
+    }
+    if net_poller_del(p.handle, socket) < 0 {
+        return "poller del failed"
+    }
+    return nil
+}
+
+func (p *NetPoller) Wait(out []NetPollEvent, timeout_ms i32) (int, error) {
+    if p == nil || !p.open {
+        return 0, "poller closed"
+    }
+    var got i32 = net_poller_wait(p.handle, out, timeout_ms)
+    if got < 0 {
+        return 0, "poller wait failed"
+    }
+    return int(got), nil
+}
+
+func (p *NetPoller) Close() error {
+    if p == nil {
+        return nil
+    }
+    if p.open {
+        net_poller_close(p.handle)
+        p.handle = -1
+        p.open = false
+    }
+    free(p)
+    return nil
+}
+
+func net_listen_opts(network string, address string, nonblock bool, reuse_port bool) (*NetListener, error) {
+    net_startup()
+    var host_buf [256]char
+    var port i32 = 0
+    if !net_split_host_port(address, host_buf, &port) {
+        return nil, "invalid listen address (expected host:port or :port)"
+    }
+    var family i32 = NET_IPV4
+    if equals(network, "tcp6") {
+        family = NET_IPV6
+    } else if !equals(network, "tcp") && !equals(network, "tcp4") {
+        return nil, "unsupported listen network (use tcp, tcp4, or tcp6)"
+    }
+    var host string = host_buf[0] == "\0" ? (family == NET_IPV6 ? "::" : "0.0.0.0") : string(&host_buf[0])
+    var addr NetAddress
+    if !net_ip(&addr, host, port) {
+        return nil, "invalid listen host IP"
+    }
+    var sock int = nonblock ? net_open_nonblock(net_address_family(&addr), NET_STREAM, NET_TCP) :
+                              net_open(net_address_family(&addr), NET_STREAM, NET_TCP)
+    if sock < 0 {
+        return nil, "cannot open listen socket"
+    }
+    net_set_reuse_address(sock, true)
+    if reuse_port {
+        net_set_reuse_port(sock, true)
+    }
+    if net_bind(sock, &addr) < 0 {
+        net_close(sock)
+        return nil, "bind failed"
+    }
+    if net_listen(sock, 4096) < 0 {
+        net_close(sock)
+        return nil, "listen failed"
+    }
+    var ln *NetListener = new(NetListener)
+    if ln == nil {
+        net_close(sock)
+        return nil, "out of memory"
+    }
+    ln.socket = sock
+    ln.open = true
+    net_local_address(sock, &ln.address)
+    return ln, nil
+}
+
+func net__ListenNonBlock(network string, address string) (*NetListener, error) {
+    ln, err := net_listen_opts(network, address, true, false)
+    return ln, err
+}
+
+func net__ListenReusePort(network string, address string) (*NetListener, error) {
+    ln, err := net_listen_opts(network, address, true, true)
+    return ln, err
+}
+
+func (ln *NetListener) AcceptNonBlock() (int, error) {
+    if ln == nil || !ln.open {
+        return -1, "listener closed"
+    }
+    var sock int = net_accept_nonblock(ln.socket, nil)
+    if sock < 0 {
+        return -1, "accept would block"
+    }
+    net_tcp_nodelay(sock, true)
+    return sock, nil
+}

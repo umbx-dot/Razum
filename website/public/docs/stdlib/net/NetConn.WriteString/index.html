@@ -96,15 +96,23 @@
     }
     var size i32 = i32(length(payload))
     var ptr *byte = size &gt; 0 ? (*byte)(payload) : nil
-    var sent i32 = conn.is_udp ? net_send(conn.socket, ptr, size) :
-                                 (size == 0 ? 0 : net_send_all(conn.socket, ptr, size))
-    if sent &lt; 0 {
+    if conn.is_udp {
+        var sent i32 = net_send(conn.socket, ptr, size)
+        if sent &lt; 0 {
+            return 0, &quot;write failed&quot;
+        }
+        return int(sent), nil
+    }
+    if size == 0 {
+        return 0, nil
+    }
+    if net_send_all(conn.socket, ptr, size) &lt; 0 {
         return 0, &quot;write failed&quot;
     }
-    return int(sent), nil
+    return int(size), nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/net/go_api.rz#L247" target="_blank" rel="noopener">libraries/net/go_api.rz:247</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/NetConn/">NetConn</a></li><li><a href="/docs/stdlib/net/NetListener/">NetListener</a></li><li><a href="/docs/stdlib/net/net_split_host_port/">net_split_host_port</a></li><li><a href="/docs/stdlib/net/net.SplitHostPort/">net.SplitHostPort</a></li><li><a href="/docs/stdlib/net/net_resolve_target/">net_resolve_target</a></li><li><a href="/docs/stdlib/net/net.DialTimeout/">net.DialTimeout</a></li><li><a href="/docs/stdlib/net/net.Dial/">net.Dial</a></li><li><a href="/docs/stdlib/net/net.Listen/">net.Listen</a></li><li><a href="/docs/stdlib/net/NetConn.Write/">NetConn.Write</a></li><li><a href="/docs/stdlib/net/NetConn.Read/">NetConn.Read</a></li><li><a href="/docs/stdlib/net/NetConn.SetTimeout/">NetConn.SetTimeout</a></li><li><a href="/docs/stdlib/net/NetConn.Socket/">NetConn.Socket</a></li><li><a href="/docs/stdlib/net/NetConn.LocalPort/">NetConn.LocalPort</a></li><li><a href="/docs/stdlib/net/NetConn.RemotePort/">NetConn.RemotePort</a></li><li><a href="/docs/stdlib/net/NetConn.Close/">NetConn.Close</a></li><li><a href="/docs/stdlib/net/NetListener.Accept/">NetListener.Accept</a></li><li><a href="/docs/stdlib/net/NetListener.Port/">NetListener.Port</a></li><li><a href="/docs/stdlib/net/NetListener.Socket/">NetListener.Socket</a></li><li><a href="/docs/stdlib/net/NetListener.Close/">NetListener.Close</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/net/go_conn.rz#L37" target="_blank" rel="noopener">libraries/net/go_conn.rz:37</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/NetConn.Write/">NetConn.Write</a></li><li><a href="/docs/stdlib/net/NetConn.Read/">NetConn.Read</a></li><li><a href="/docs/stdlib/net/NetConn.SetTimeout/">NetConn.SetTimeout</a></li><li><a href="/docs/stdlib/net/NetConn.SetNoDelay/">NetConn.SetNoDelay</a></li><li><a href="/docs/stdlib/net/NetConn.Socket/">NetConn.Socket</a></li><li><a href="/docs/stdlib/net/NetConn.LocalPort/">NetConn.LocalPort</a></li><li><a href="/docs/stdlib/net/NetConn.RemotePort/">NetConn.RemotePort</a></li><li><a href="/docs/stdlib/net/NetConn.Close/">NetConn.Close</a></li><li><a href="/docs/stdlib/net/NetListener.Accept/">NetListener.Accept</a></li><li><a href="/docs/stdlib/net/NetListener.Port/">NetListener.Port</a></li><li><a href="/docs/stdlib/net/NetListener.Socket/">NetListener.Socket</a></li><li><a href="/docs/stdlib/net/NetListener.Close/">NetListener.Close</a></li></ul>
 
   </main>
 </div>

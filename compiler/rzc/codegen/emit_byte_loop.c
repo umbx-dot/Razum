@@ -20,7 +20,15 @@ typedef struct {
     bool avx;
 } ByteLoop;
 
+static bool valid_byte_bound(ValueType type) {
+    return type == TYPE_SBYTE || type == TYPE_BYTE || type == TYPE_SHORT || type == TYPE_USHORT ||
+           type == TYPE_INT || type == TYPE_UINT || type == TYPE_LONG;
+}
+
 static const Symbol *sym_of(const Expression *expression) {
+    while (expression != NULL && expression->kind == EXPRESSION_CAST && valid_byte_bound(expression->type)) {
+        expression = expression->cast.operand;
+    }
     return expression != NULL && expression->kind == EXPRESSION_NAME ? expression->name.symbol : NULL;
 }
 
@@ -65,7 +73,8 @@ static bool plan_byte_loop(ByteLoop *loop, const Statement *statement, bool avx)
         }
     } else {
         const Symbol *bsym = sym_of(bound);
-        if (bsym == NULL || bsym == index || bsym->type != index->type || bsym->kind == SYMBOL_GLOBAL || bsym->is_reference) {
+        if (bsym == NULL || bsym == index || !valid_byte_bound(bsym->type) ||
+            bsym->kind == SYMBOL_GLOBAL || bsym->is_reference) {
             return false;
         }
     }

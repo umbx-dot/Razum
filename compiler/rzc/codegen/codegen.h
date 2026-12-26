@@ -175,6 +175,7 @@ void emit_narrow(FunctionContext *context, ValueType type);
 void emit_int_to_double(FunctionContext *context, ValueType source);
 void emit_double_to_int(FunctionContext *context, ValueType target);
 void emit_divide(FunctionContext *context, ValueType operation);
+bool emit_const_divide(FunctionContext *context, Expression *expression);
 void emit_load_floating(FunctionContext *context, const Symbol *symbol, const char *target);
 void emit_store_floating(FunctionContext *context, const Symbol *symbol);
 bool place_text(const Expression *expression, char *text, size_t size);

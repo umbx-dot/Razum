@@ -5,8 +5,15 @@
 
 #include "common/arena.h"
 #include "common/diagnostics.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static int64_t wrap(int64_t value, ValueType type) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    const TypeInfo *info = type_info(type);
+    return rzc_wrap_int(value, (int32_t)info->size, info->is_signed ? 1 : 0, type == TYPE_BOOL ? 1 : 0);
+#else
     if (type == TYPE_BOOL) {
         return value != 0;
     }
@@ -21,6 +28,7 @@ static int64_t wrap(int64_t value, ValueType type) {
         return (int64_t)(low | ~mask);
     }
     return (int64_t)low;
+#endif
 }
 
 static Expression *make_int(const Expression *origin, int64_t value, ValueType type) {
@@ -118,6 +126,24 @@ static Expression *fold_floating(const Expression *expression, const Expression 
 static Expression *fold_integer(const Expression *expression, const Expression *left, const Expression *right,
                                bool required) {
     ValueType operation = expression->binary.operation;
+#ifdef RAZUM_NATIVE_FRONTEND
+    const TypeInfo *info = type_info(operation);
+    int64_t folded = 0;
+    int32_t kind = rzc_fold_int_binary((int32_t)expression->binary.operator, left->int_literal.value,
+                                       right->int_literal.value, (int32_t)info->size,
+                                       (operation == TYPE_BOOL || info->is_signed) ? 1 : 0,
+                                       operation == TYPE_BOOL ? 1 : 0, &folded);
+    if (kind < 0) {
+        if (required) {
+            compile_error(right->line, right->column, "a constant divides by zero");
+        }
+        return NULL;
+    }
+    if (kind == 0) {
+        return NULL;
+    }
+    return make_int(expression, folded, kind == 2 ? TYPE_BOOL : operation);
+#else
     bool is_signed = operation == TYPE_BOOL || type_info(operation)->is_signed;
     int64_t a = wrap(left->int_literal.value, operation);
     int64_t b = wrap(right->int_literal.value, operation);
@@ -150,6 +176,7 @@ static Expression *fold_integer(const Expression *expression, const Expression *
         case OP_GREATER_EQUAL: return make_int(expression, is_signed ? a >= b : ua >= ub, TYPE_BOOL);
         default: return NULL;
     }
+#endif
 }
 
 static bool is_number_literal(const Expression *value) {

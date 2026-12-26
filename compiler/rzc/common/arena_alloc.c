@@ -5,7 +5,7 @@
 
 #include "common/diagnostics.h"
 
-enum { ARENA_CHUNK_SIZE = 64 * 1024, ARENA_ALIGNMENT = 16 };
+enum { ARENA_CHUNK_SIZE = 256 * 1024, ARENA_ALIGNMENT = 16 };
 
 struct ArenaBlock {
     ArenaBlock *previous;
@@ -23,13 +23,18 @@ Arena *arena_select(Arena *arena) {
     return previous;
 }
 
-void arena_clear(Arena *arena) {
-    while (arena->block != NULL) {
-        ArenaBlock *block = arena->block;
-        arena->block = block->previous;
+static void clear_blocks(ArenaBlock **head) {
+    while (*head != NULL) {
+        ArenaBlock *block = *head;
+        *head = block->previous;
         free(block->data);
         free(block);
     }
+}
+
+void arena_clear(Arena *arena) {
+    clear_blocks(&arena->block);
+    clear_blocks(&arena->raw_block);
 }
 
 void *arena_alloc(size_t size) {
@@ -53,5 +58,25 @@ void *arena_alloc(size_t size) {
     }
     void *result = block->data + block->used;
     block->used += aligned;
+    return result;
+}
+
+void *arena_alloc_raw(size_t size) {
+    ArenaBlock *block = active_arena->raw_block;
+    if (block == NULL || size > block->capacity - block->used) {
+        size_t capacity = size > ARENA_CHUNK_SIZE ? size : ARENA_CHUNK_SIZE;
+        ArenaBlock *next = malloc(sizeof *next);
+        if (next == NULL) {
+            fatal_error("out of memory");
+        }
+        *next = (ArenaBlock){.previous = block, .data = malloc(capacity), .capacity = capacity};
+        if (next->data == NULL) {
+            fatal_error("out of memory");
+        }
+        active_arena->raw_block = next;
+        block = next;
+    }
+    void *result = block->data + block->used;
+    block->used += size;
     return result;
 }

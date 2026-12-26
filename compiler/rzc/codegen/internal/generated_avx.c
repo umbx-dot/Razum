@@ -190,6 +190,13 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         generated_modrm_avx(program, PREFIX_66 | opcode, dest.reg, right, left.reg, MAP_0F38, ymm, -1);
         return true;
     }
+    if ((strcmp(name, "vfmadd231sd") == 0 || strcmp(name, "vfnmadd231sd") == 0) && !ymm &&
+        (vector_width(right, 16) || memory_width(right, 8))) {
+        right.width = 8;
+        int opcode = name[2] == 'n' ? 0xbd : 0xb9;
+        generated_modrm_avx(program, PREFIX_66 | opcode, dest.reg, right, left.reg, MAP_0F38, false, -1);
+        return true;
+    }
     static const struct {
         const char *name;
         int opcode;

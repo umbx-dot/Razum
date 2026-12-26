@@ -77,3 +77,6 @@ const SYS_FCHMODAT int = 268
 const SYS_FACCESSAT int = 269
 const O_DIRECTORY int = 65536
 const O_NOFOLLOW int = 131072
+const SYS_RECVMMSG int = 299
+const SYS_SENDMMSG int = 307
+const SYS_SENDFILE int = 40

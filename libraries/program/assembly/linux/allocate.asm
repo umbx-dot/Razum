@@ -3,7 +3,7 @@ rz@allocate:
     push rsi
     push rdi
     push r12
-    cmp rcx, -4112
+    cmp rcx, -4160
     ja .failed
     lea rax, [rcx + 16]
     cmp rax, 32768
@@ -64,7 +64,7 @@ rz@allocate:
     lea rax, [rdx + 16]
     jmp .return
 .large:
-    lea rbx, [rax + 4095]
+    lea rbx, [rcx + 4159]
     and rbx, -4096
     xor edi, edi
     mov rsi, rbx
@@ -76,9 +76,9 @@ rz@allocate:
     syscall
     cmp rax, -4096
     ja .failed
-    mov [rax], rbx
-    mov qword [rax + 8], -1
-    add rax, 16
+    mov [rax + 48], rbx
+    mov qword [rax + 56], -1
+    add rax, 64
     jmp .return
 .failed_locked:
     mov dword [rz@heap_lock], 0

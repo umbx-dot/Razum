@@ -1,0 +1,139 @@
+import (
+    net.address
+    net.socket
+    net.types
+    text
+)
+
+type NetPacketConn struct {
+    socket int
+    open bool
+    local NetAddress
+}
+
+func net__ListenPacket(network string, address string) (*NetPacketConn, error) {
+    net_startup()
+    var host_buf [256]char
+    var port i32 = 0
+    if !net_split_host_port(address, host_buf, &port) {
+        return nil, "invalid udp listen address (expected host:port or :port)"
+    }
+    var family i32 = NET_IPV4
+    if equals(network, "udp6") {
+        family = NET_IPV6
+    } else if !equals(network, "udp") && !equals(network, "udp4") {
+        return nil, "unsupported packet network (use udp, udp4, or udp6)"
+    }
+    var host string = host_buf[0] == "\0" ? (family == NET_IPV6 ? "::" : "0.0.0.0") : string(&host_buf[0])
+    var addr NetAddress
+    if !net_ip(&addr, host, port) {
+        return nil, "invalid udp host IP"
+    }
+    var sock int = net_open(net_address_family(&addr), NET_DATAGRAM, NET_UDP)
+    if sock < 0 {
+        return nil, "cannot open udp socket"
+    }
+    net_set_reuse_address(sock, true)
+    if net_bind(sock, &addr) < 0 {
+        net_close(sock)
+        return nil, "udp bind failed"
+    }
+    var pc *NetPacketConn = new(NetPacketConn)
+    if pc == nil {
+        net_close(sock)
+        return nil, "out of memory"
+    }
+    pc.socket = sock
+    pc.open = true
+    net_local_address(sock, &pc.local)
+    return pc, nil
+}
+
+func (pc *NetPacketConn) ReadFrom(buf []byte, peer *NetAddress) (int, error) {
+    if pc == nil || !pc.open {
+        return 0, "packet conn closed"
+    }
+    if buf.length == 0 {
+        return 0, nil
+    }
+    var got i32 = net_receive_from(pc.socket, &buf[0], i32(buf.length), peer)
+    if got < 0 {
+        return 0, "udp read failed"
+    }
+    return int(got), nil
+}
+
+func (pc *NetPacketConn) WriteTo(data []byte, peer *NetAddress) (int, error) {
+    if pc == nil || !pc.open {
+        return 0, "packet conn closed"
+    }
+    var ptr *byte = data.length > 0 ? &data[0] : nil
+    var sent i32 = net_send_to(pc.socket, ptr, i32(data.length), peer)
+    if sent < 0 {
+        return 0, "udp write failed"
+    }
+    return int(sent), nil
+}
+
+func (pc *NetPacketConn) ReadBatch(packets []NetDatagram, count i32, flags i32) (i32, error) {
+    if pc == nil || !pc.open {
+        return 0, "packet conn closed"
+    }
+    var got i32 = net_receive_batch(pc.socket, packets, count, flags)
+    if got < 0 {
+        return 0, "udp batch read failed"
+    }
+    return got, nil
+}
+
+func (pc *NetPacketConn) WriteBatch(packets []NetDatagram, count i32, flags i32) (i32, error) {
+    if pc == nil || !pc.open {
+        return 0, "packet conn closed"
+    }
+    var sent i32 = net_send_batch(pc.socket, packets, count, flags)
+    if sent < 0 {
+        return 0, "udp batch write failed"
+    }
+    return sent, nil
+}
+
+func (pc *NetPacketConn) SetReadBuffer(size i32) error {
+    if pc == nil || !pc.open {
+        return "packet conn closed"
+    }
+    if net_set_receive_buffer(pc.socket, size) < 0 {
+        return "cannot set udp read buffer"
+    }
+    return nil
+}
+
+func (pc *NetPacketConn) SetWriteBuffer(size i32) error {
+    if pc == nil || !pc.open {
+        return "packet conn closed"
+    }
+    if net_set_send_buffer(pc.socket, size) < 0 {
+        return "cannot set udp write buffer"
+    }
+    return nil
+}
+
+func (pc *NetPacketConn) Port() i32 {
+    return pc == nil ? -1 : net_port(&pc.local)
+}
+
+func (pc *NetPacketConn) Socket() int {
+    return pc == nil ? -1 : pc.socket
+}
+
+func (pc *NetPacketConn) Close() error {
+    if pc == nil {
+        return nil
+    }
+    if pc.open {
+        net_close(pc.socket)
+        pc.socket = -1
+        pc.open = false
+    }
+    free(pc)
+    return nil
+}

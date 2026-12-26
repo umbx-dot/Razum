@@ -1,0 +1,48 @@
+func suggest_lower(ch byte) byte {
+    if ch >= byte(65) && ch <= byte(90) {
+        return byte(i32(ch) + 32)
+    }
+    return ch
+}
+
+func suggest_min3(a i32, b i32, c i32) i32 {
+    var ab i32 = a < b ? a : b
+    return ab < c ? ab : c
+}
+
+export func rzc_name_distance(a *byte, alen i32, b *byte, blen i32, limit i32) i32 {
+    if alen <= 0 || blen <= 0 || alen > 64 || blen > 64 {
+        return limit + 1
+    }
+    var diff i32 = alen > blen ? alen - blen : blen - alen
+    if diff * 2 > limit {
+        return limit + 1
+    }
+    var prev [65]i32
+    var curr [65]i32
+    for j := i32(0); j <= blen; j++ {
+        prev[j] = j * 2
+    }
+    for i := i32(1); i <= alen; i++ {
+        curr[0] = i * 2
+        var row_min i32 = curr[0]
+        var ca byte = a[i - 1]
+        var la byte = suggest_lower(ca)
+        for j := i32(1); j <= blen; j++ {
+            var cb byte = b[j - 1]
+            var sub i32 = ca == cb ? 0 : (la == suggest_lower(cb) ? 1 : 2)
+            var v i32 = suggest_min3(prev[j] + 2, curr[j - 1] + 2, prev[j - 1] + sub)
+            curr[j] = v
+            if v < row_min {
+                row_min = v
+            }
+        }
+        if row_min > limit {
+            return limit + 1
+        }
+        for j := i32(0); j <= blen; j++ {
+            prev[j] = curr[j]
+        }
+    }
+    return prev[blen]
+}

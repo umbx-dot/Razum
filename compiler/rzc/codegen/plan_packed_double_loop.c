@@ -6,12 +6,31 @@ static const Symbol *name(const Expression *value) {
     return value != NULL && value->kind == EXPRESSION_NAME ? value->name.symbol : NULL;
 }
 
+static bool signed_int_type(ValueType type) {
+    return type == TYPE_SBYTE || type == TYPE_SHORT || type == TYPE_INT || type == TYPE_LONG;
+}
+
+static bool integer_type(ValueType type) {
+    return type == TYPE_INT || type == TYPE_LONG;
+}
+
+static const Expression *unwrap_int_cast(const Expression *value) {
+    while (value != NULL && value->kind == EXPRESSION_CAST && signed_int_type(value->type)) {
+        value = value->cast.operand;
+    }
+    return value;
+}
+
 static bool integer_value(const Expression *value, int64_t minimum) {
+    value = unwrap_int_cast(value);
+    if (value == NULL) {
+        return false;
+    }
     if (value->kind == EXPRESSION_INT) {
         return value->int_literal.value >= minimum && value->int_literal.value <= INT32_MAX && value->type != TYPE_ULONG;
     }
     const Symbol *symbol = name(value);
-    return symbol != NULL && symbol->type == TYPE_INT && symbol->register_name != NULL;
+    return symbol != NULL && signed_int_type(symbol->type) && symbol->register_name != NULL;
 }
 
 static bool binary(const Expression *value, Operator operator) {
@@ -38,7 +57,7 @@ static bool initial_value(PackedDoubleLoop *loop, int variables_ready, const Exp
     const Symbol *symbol = name(value);
     if (symbol != NULL) {
         if (symbol == loop->total || symbol->kind == SYMBOL_GLOBAL || symbol->address_taken || symbol->is_reference ||
-            (symbol->type != TYPE_DOUBLE && symbol->type != TYPE_INT)) {
+            (symbol->type != TYPE_DOUBLE && !signed_int_type(symbol->type))) {
             return false;
         }
         for (int i = variables_ready; i < loop->variable_count; i++) {
@@ -49,7 +68,7 @@ static bool initial_value(PackedDoubleLoop *loop, int variables_ready, const Exp
         return true;
     }
     if (value->kind == EXPRESSION_CAST && value->type == TYPE_DOUBLE && value->cast.operand != NULL &&
-        value->cast.operand->type == TYPE_INT) {
+        signed_int_type(value->cast.operand->type)) {
         return initial_value(loop, variables_ready, value->cast.operand, depth, budget);
     }
     if (value->kind == EXPRESSION_INT || value->kind == EXPRESSION_DOUBLE) {
@@ -124,7 +143,7 @@ bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement)
     }
     loop->index = name(condition->binary.left);
     loop->bound = condition->binary.right;
-    if (loop->index == NULL || loop->index->type != TYPE_INT || loop->index->register_name == NULL ||
+    if (loop->index == NULL || !integer_type(loop->index->type) || loop->index->register_name == NULL ||
         !integer_value(loop->bound, INT32_MIN) || name(loop->bound) == loop->index ||
         !increment(statement->for_statement.step, loop->index)) {
         return false;
@@ -141,15 +160,23 @@ bool plan_packed_double_loop(PackedDoubleLoop *loop, const Statement *statement)
     }
     const Statement *counter = LIST_AT(body->block, Statement, loop->variable_count);
     const Statement *repeat = LIST_AT(body->block, Statement, loop->variable_count + 1);
-    if (counter->kind != STATEMENT_DECLARATION || counter->declaration.type != TYPE_INT ||
-        counter->declaration.initial == NULL || counter->declaration.initial->kind != EXPRESSION_INT ||
-        counter->declaration.initial->int_literal.value != 0 || repeat->kind != STATEMENT_WHILE ||
-        repeat->while_statement.body->kind != STATEMENT_BLOCK) {
+    const Expression *counter_init = counter->kind == STATEMENT_DECLARATION ? unwrap_int_cast(counter->declaration.initial) : NULL;
+    const Expression *test = NULL;
+    const Statement *updates = NULL;
+    if (repeat->kind == STATEMENT_WHILE) {
+        test = repeat->while_statement.condition;
+        updates = repeat->while_statement.body;
+    } else if (repeat->kind == STATEMENT_FOR && repeat->for_statement.initial == NULL &&
+               repeat->for_statement.step == NULL && repeat->for_statement.condition != NULL) {
+        test = repeat->for_statement.condition;
+        updates = repeat->for_statement.body;
+    }
+    if (counter->kind != STATEMENT_DECLARATION || !integer_type(counter->declaration.type) ||
+        counter_init == NULL || counter_init->kind != EXPRESSION_INT ||
+        counter_init->int_literal.value != 0 || updates == NULL || updates->kind != STATEMENT_BLOCK) {
         return false;
     }
     const Symbol *steps = counter->declaration.symbol;
-    const Expression *test = repeat->while_statement.condition;
-    const Statement *updates = repeat->while_statement.body;
     if (updates->block.count < 2 || updates->block.count > PACKED_DOUBLE_REGISTERS ||
         !increment(LIST_AT(updates->block, Statement, updates->block.count - 1), steps)) {
         return false;

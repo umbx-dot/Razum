@@ -399,6 +399,14 @@ static const char *canonical_embedded_relative(const char *relative) {
 
 static bool load_embedded(Loader *loader, const char *relative) {
     relative = canonical_embedded_relative(relative);
+    char *hit_key = joined("\x01", relative, "");
+    if (was_loaded(loader, hit_key)) {
+        return true;
+    }
+    char *miss_key = joined("\x02", relative, "");
+    if (was_loaded(loader, miss_key)) {
+        return false;
+    }
     static const char PRIVATE_STDIO[] = "stdio/internal/";
     static const char PRIVATE_TEXT[] = "text/internal/";
     static const char PRIVATE_MATH[] = "math/internal/";
@@ -441,6 +449,7 @@ static bool load_embedded(Loader *loader, const char *relative) {
     if (riscv64_input) {
         load_embedded(loader, "stdio/internal/native-riscv64");
     }
+    is_loaded(loader, found ? hit_key : miss_key);
     return found;
 }
 

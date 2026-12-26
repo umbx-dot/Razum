@@ -1,0 +1,14 @@
+import (
+    net.address.family
+    net.types
+    linux
+)
+
+func net_open_nonblock(family i32, kind i32, protocol i32) int {
+    var native i32 = net_native_family(family)
+    if native < 0 {
+        return native
+    }
+    var native_kind int = kind == NET_STREAM ? SOCK_STREAM : kind == NET_DATAGRAM ? SOCK_DGRAM : int(kind)
+    return system_call(SYS_SOCKET, native, native_kind | SOCK_CLOEXEC | SOCK_NONBLOCK, protocol, 0)
+}

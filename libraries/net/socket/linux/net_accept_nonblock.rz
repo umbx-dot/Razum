@@ -1,0 +1,19 @@
+import (
+    net.types
+    linux
+)
+
+func net_accept_nonblock(socket int, peer *NetAddress) int {
+    var bytes *byte = nil
+    var length *i32 = nil
+    if peer != nil {
+        peer.length = i32(peer.bytes.length)
+        bytes = &peer.bytes[0]
+        length = &peer.length
+    }
+    var accepted int = system_call(SYS_ACCEPT4, socket, int(bytes), int(length), SOCK_CLOEXEC | SOCK_NONBLOCK)
+    if accepted < 0 && peer != nil {
+        peer.length = 0
+    }
+    return accepted
+}
