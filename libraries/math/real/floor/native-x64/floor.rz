@@ -1,4 +1,4 @@
-double floor(double value) {
+func floor(value float) float {
     asm {
         movsd xmm0, qword [rsp + .value]
         mov ecx, 1

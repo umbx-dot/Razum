@@ -1,21 +1,21 @@
-import windows;
+import (
+    windows
+)
 
-long aes_gcm_key_decrypt(byte target[], AesGcmKey key, byte *nonce, byte *aad, long aad_length,
-                         byte *data, long length) {
-    long size = length - AES_GCM_TAG_SIZE;
-    if (key.handle == 0 || size < 0 || size > 0xFFFFFFFF || aad_length < 0 || aad_length > 0xFFFFFFFF
-        || target.length < size) {
-        return -1;
+func aes_gcm_key_decrypt(target []byte, key AesGcmKey, nonce *byte, aad *byte, aad_length int, data *byte, length int) int {
+    var size int = length - AES_GCM_TAG_SIZE
+    if key.handle == 0 || size < 0 || size > 4294967295 || aad_length < 0 || aad_length > 4294967295 || target.length < size {
+        return -1
     }
-    BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO info;
-    aes_gcm_info(info, nonce, aad, aad_length, &data[size]);
-    uint written = 0;
-    int status = BCryptDecrypt(key.handle, data, (uint)size, &info, null, 0, target, (uint)size, &written, 0);
-    if (status != STATUS_SUCCESS) {
-        for (long i = 0; i < size; i++) {
-            target[i] = 0;
+    var info BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO
+    aes_gcm_info(info, nonce, aad, aad_length, &data[size])
+    var written u32 = 0
+    var status i32 = BCryptDecrypt(key.handle, data, u32(size), &info, nil, 0, target, u32(size), &written, 0)
+    if status != STATUS_SUCCESS {
+        for i := 0; i < size; i++ {
+            target[i] = 0
         }
-        return -1;
+        return -1
     }
-    return size;
+    return size
 }

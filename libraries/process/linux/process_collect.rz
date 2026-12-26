@@ -1,26 +1,28 @@
-import linux;
+import (
+    linux
+)
 
-int process_collect(ProcessResult result, int pipe, long limit, long wait) {
-    while (true) {
-        LinuxPollDescriptor entry = {pipe, (short)POLLIN, 0};
-        if (linux_poll((long)&entry, 1, wait) <= 0) {
-            return 0;
+func process_collect(result ProcessResult, pipe i32, limit int, wait int) i32 {
+    for {
+        var entry LinuxPollDescriptor = {pipe, i16(POLLIN), 0}
+        if linux_poll(int(&entry), 1, wait) <= 0 {
+            return 0
         }
-        long room = limit - result.output_length;
-        if (room <= 0) {
-            result.truncated = true;
-            return 1;
+        var room int = limit - result.output_length
+        if room <= 0 {
+            result.truncated = true
+            return 1
         }
-        long got = system_call(SYS_READ, (long)pipe, (long)&result.output[result.output_length], room, 0);
-        if (got == EINTR) {
-            continue;
+        var got int = system_call(SYS_READ, int(pipe), int(&result.output[result.output_length]), room, 0)
+        if got == EINTR {
+            continue
         }
-        if (got <= 0) {
-            return 2;
+        if got <= 0 {
+            return 2
         }
-        result.output_length += got;
-        result.output[result.output_length] = "\0";
-        wait = 0;
+        result.output_length += got
+        result.output[result.output_length] = "\0"
+        wait = 0
     }
-    return 0;
+    return 0
 }

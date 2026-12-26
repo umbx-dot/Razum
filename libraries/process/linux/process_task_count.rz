@@ -1,46 +1,46 @@
-import linux;
+import (
+    linux
+)
 
-long process_task_count() {
-    long proc = system_call(SYS_OPENAT, AT_FDCWD, (long)"/proc", O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0);
-    if (proc < 0) {
-        return -1;
+func process_task_count() int {
+    var proc int = system_call(SYS_OPENAT, AT_FDCWD, int("/proc"), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0)
+    if proc < 0 {
+        return -1
     }
-    long user = system_call(SYS_GETUID, 0, 0, 0, 0);
-    long tasks = 0;
-    char buffer[8192];
-    LinuxFileStatus status;
-    char task_path[64];
-    while (true) {
-        long got = system_call(SYS_GETDENTS64, proc, (long)&buffer[0], buffer.length, 0);
-        if (got <= 0) {
-            break;
+    var user int = system_call(SYS_GETUID, 0, 0, 0, 0)
+    var tasks int = 0
+    var buffer [8192]char
+    var status LinuxFileStatus
+    var task_path [64]char
+    for {
+        var got int = system_call(SYS_GETDENTS64, proc, int(&buffer[0]), buffer.length, 0)
+        if got <= 0 {
+            break
         }
-        long at = 0;
-        while (at < got) {
-            long size = LINUX_BIG_ENDIAN ? (((long)buffer[at + 16] << 8) | (long)buffer[at + 17]) :
-                        ((long)buffer[at + 16] | ((long)buffer[at + 17] << 8));
-            long name = at + 19;
-            bool numeric = buffer[name] >= "0" && buffer[name] <= "9";
-            if (numeric && system_call(SYS_NEWFSTATAT, proc, (long)&buffer[name], (long)&status, 0) == 0 &&
-                (long)status.user == user) {
-                long length = 0;
-                while (buffer[name + length] != "\0" && length < 50) {
-                    task_path[length] = buffer[name + length];
-                    length++;
+        var at int = 0
+        for at < got {
+            var size int = LINUX_BIG_ENDIAN ? int(buffer[at + 16]) << 8 | int(buffer[at + 17]) : int(buffer[at + 16]) | int(buffer[at + 17]) << 8
+            var name int = at + 19
+            var numeric bool = buffer[name] >= "0" && buffer[name] <= "9"
+            if numeric && system_call(SYS_NEWFSTATAT, proc, int(&buffer[name]), int(&status), 0) == 0 && int(status.user) == user {
+                var length int = 0
+                for buffer[name + length] != "\0" && length < 50 {
+                    task_path[length] = buffer[name + length]
+                    length++
                 }
-                task_path[length] = "/";
-                task_path[length + 1] = "t";
-                task_path[length + 2] = "a";
-                task_path[length + 3] = "s";
-                task_path[length + 4] = "k";
-                task_path[length + 5] = "\0";
-                if (system_call(SYS_NEWFSTATAT, proc, (long)&task_path[0], (long)&status, 0) == 0) {
-                    tasks += (long)status.links - 2;
+                task_path[length] = "/"
+                task_path[length + 1] = "t"
+                task_path[length + 2] = "a"
+                task_path[length + 3] = "s"
+                task_path[length + 4] = "k"
+                task_path[length + 5] = "\0"
+                if system_call(SYS_NEWFSTATAT, proc, int(&task_path[0]), int(&status), 0) == 0 {
+                    tasks += int(status.links) - 2
                 }
             }
-            at += size;
+            at += size
         }
     }
-    system_call(SYS_CLOSE, proc, 0, 0, 0);
-    return tasks;
+    system_call(SYS_CLOSE, proc, 0, 0, 0)
+    return tasks
 }

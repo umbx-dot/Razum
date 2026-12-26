@@ -1,34 +1,34 @@
-ulong des_load(byte *data) {
-    ulong value = 0;
-    for (int index = 0; index < 8; index++) {
-        value = (value << 8) | (ulong)data[index];
+func des_load(data *byte) u64 {
+    var value u64 = 0
+    for index := i32(0); index < 8; index++ {
+        value = value << 8 | u64(data[index])
     }
-    return value;
+    return value
 }
 
-long des3_cbc_decrypt(byte target[], byte *key, byte *iv, byte *data, long length) {
-    if (length <= 0 || length % 8 != 0 || target.length < length) {
-        return -1;
+func des3_cbc_decrypt(target []byte, key *byte, iv *byte, data *byte, length int) int {
+    if length <= 0 || length % 8 != 0 || target.length < length {
+        return -1
     }
-    ulong first[16];
-    ulong second[16];
-    ulong third[16];
-    des_subkeys(first, des_load(&key[0]));
-    des_subkeys(second, des_load(&key[8]));
-    des_subkeys(third, des_load(&key[16]));
-    ulong chain = des_load(iv);
-    for (long at = 0; at < length; at += 8) {
-        ulong block = des_load(&data[at]);
-        ulong plain = des_block(first, des_block(second, des_block(third, block, true), false), true) ^ chain;
-        chain = block;
-        for (int index = 0; index < 8; index++) {
-            target[at + index] = (byte)(plain >> (56 - 8 * index));
+    var first [16]u64
+    var second [16]u64
+    var third [16]u64
+    des_subkeys(first, des_load(&key[0]))
+    des_subkeys(second, des_load(&key[8]))
+    des_subkeys(third, des_load(&key[16]))
+    var chain u64 = des_load(iv)
+    for at := 0; at < length; at += 8 {
+        var block u64 = des_load(&data[at])
+        var plain u64 = des_block(first, des_block(second, des_block(third, block, true), false), true) ^ chain
+        chain = block
+        for index := i32(0); index < 8; index++ {
+            target[at + index] = byte(plain >> 56 - 8 * index)
         }
     }
-    int padding = target[length - 1];
-    bool valid = padding >= 1 && padding <= 8;
-    for (int index = 1; valid && index <= padding; index++) {
-        valid = target[length - index] == padding;
+    var padding i32 = target[length - 1]
+    var valid bool = padding >= 1 && padding <= 8
+    for index := i32(1); valid && index <= padding; index++ {
+        valid = target[length - index] == padding
     }
-    return valid ? length - padding : -1;
+    return valid ? length - padding : -1
 }

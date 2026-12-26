@@ -1,268 +1,299 @@
-import arm64.branch;
-import arm64.code_address;
-import arm64.condition;
-import arm64.data_address;
-import arm64.float_binary;
-import arm64.float_unary;
-import arm64.register;
-import arm64.register_word;
-import arm64.scaled_add;
-import arm64.stack_access;
-import arm64.write_decimal;
-import arm64.write_copy_bytes;
-import arm64.thread_primitive_size;
-import arm64.write_json_ascii_end;
-import arm64.write_aes_cpu_features;
-import arm64.write_aes_encrypt_hardware;
-import arm64.write_gcm_multiply_hardware;
-import arm64.write_fill_pixels;
-import arm64.write_divide_fault;
-import arm64.write_find_byte;
-import arm64.write_allocate_array;
-import arm64.write_release_array;
-import arm64.write_read_input_byte;
-import arm64.write_read_input_line;
-import arm64.write_read_integer;
-import arm64.write_integer_operation;
-import arm64.write_literal;
-import arm64.write_stack_adjust;
-import arm64.write_text_length;
-import bytes.write_le;
+import (
+    arm64.branch
+    arm64.code_address
+    arm64.condition
+    arm64.data_address
+    arm64.float_binary
+    arm64.float_unary
+    arm64.register
+    arm64.register_word
+    arm64.scaled_add
+    arm64.stack_access
+    arm64.write_decimal
+    arm64.write_copy_bytes
+    arm64.thread_primitive_size
+    arm64.write_json_ascii_end
+    arm64.write_aes_cpu_features
+    arm64.write_aes_encrypt_hardware
+    arm64.write_gcm_multiply_hardware
+    arm64.write_fill_pixels
+    arm64.write_divide_fault
+    arm64.write_find_byte
+    arm64.write_allocate_array
+    arm64.write_release_array
+    arm64.write_read_input_byte
+    arm64.write_read_input_line
+    arm64.write_read_integer
+    arm64.write_integer_operation
+    arm64.write_literal
+    arm64.write_stack_adjust
+    arm64.write_text_length
+    bytes.write_le
+)
 
-bool arm64_encode_instruction(byte image[], int at, EncoderInstruction instruction, int labels[], int data_at, int data_length,
-                              int globals_at, int globals_length, int zero_at, int zero_length) {
-    EncoderOperation op = (EncoderOperation)instruction.operation;
-    int label = instruction.first;
-    int first = arm64_register(instruction.first);
-    uint imm = instruction.second;
-    if (op == EncoderOperation.LABEL) {
-        return true;
+func arm64_encode_instruction(image []byte, at i32, instruction EncoderInstruction, labels []i32, data_at i32, data_length i32, globals_at i32, globals_length i32, zero_at i32, zero_length i32) bool {
+    var op EncoderOperation = EncoderOperation(instruction.operation)
+    var label i32 = instruction.first
+    var first i32 = arm64_register(instruction.first)
+    var imm u32 = instruction.second
+    if op == EncoderOperation.LABEL {
+        return true
     }
-    if (op == EncoderOperation.JUMP || op == EncoderOperation.CALL || op == EncoderOperation.JUMP_IF) {
-        int condition = op == EncoderOperation.JUMP_IF ? arm64_condition(imm) : -1;
-        return label >= 0 && label < labels.length && labels[label] >= 0 &&
-               (op != EncoderOperation.JUMP_IF || condition >= 0) &&
-               arm64_branch(image, at, labels[label], op == EncoderOperation.CALL, condition);
+    if op == EncoderOperation.JUMP || op == EncoderOperation.CALL || op == EncoderOperation.JUMP_IF {
+        var condition i32 = op == EncoderOperation.JUMP_IF ? arm64_condition(imm) : -1
+        return label >= 0 && label < labels.length && labels[label] >= 0 && (op != EncoderOperation.JUMP_IF || condition >= 0) && arm64_branch(image, at, labels[label], op == EncoderOperation.CALL, condition)
     }
-    if (op == EncoderOperation.ARM64_EXTERNAL_BRANCH) {
-        bool conditional = imm == (uint)EncoderOperation.JUMP_IF;
-        int condition = conditional ? arm64_condition(instruction.extra) : -1;
-        return (!conditional || condition >= 0) &&
-               arm64_branch(image, at, at + (conditional ? 4 : 0), imm == (uint)EncoderOperation.CALL, condition);
+    if op == EncoderOperation.ARM64_EXTERNAL_BRANCH {
+        var conditional bool = imm == u32(EncoderOperation.JUMP_IF)
+        var condition i32 = conditional ? arm64_condition(instruction.extra) : -1
+        return (!conditional || condition >= 0) && arm64_branch(image, at, at + (conditional ? 4 : 0), imm == u32(EncoderOperation.CALL), condition)
     }
-    if (op == EncoderOperation.LINUX_EXIT) {
-        encoder_write_le(image, at, 0x52800bc8, 4);
-        encoder_write_le(image, at + 4, 0xd4000001, 4);
-        encoder_write_le(image, at + 8, 0xd4200000, 4);
-        return true;
+    if op == EncoderOperation.LINUX_EXIT {
+        encoder_write_le(image, at, 1384123336, 4)
+        encoder_write_le(image, at + 4, 3556769793, 4)
+        encoder_write_le(image, at + 8, 3558866944, 4)
+        return true
     }
-    if (op == EncoderOperation.RET) {
-        encoder_write_le(image, at, 0xd65f03c0, 4);
-        return true;
+    if op == EncoderOperation.RET {
+        encoder_write_le(image, at, 3596551104, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_ASM_WORD) {
-        encoder_write_le(image, at, imm, 4);
-        return true;
+    if op == EncoderOperation.ARM64_ASM_WORD {
+        encoder_write_le(image, at, imm, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_SYSCALL) {
-        encoder_write_le(image, at, 0xd4000001, 4);
-        return true;
+    if op == EncoderOperation.ARM64_SYSCALL {
+        encoder_write_le(image, at, 3556769793, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_SAVE_ENTRY_STACK) {
-        encoder_write_le(image, at, 0x910003fc, 4);
-        return true;
+    if op == EncoderOperation.ARM64_SAVE_ENTRY_STACK {
+        encoder_write_le(image, at, 2432697340, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_GET_ENVIRONMENT) {
-        encoder_write_le(image, at, 0xf9400380, 4);
-        encoder_write_le(image, at + 4, 0x8b000f80, 4);
-        encoder_write_le(image, at + 8, 0x91004000, 4);
-        return true;
+    if op == EncoderOperation.ARM64_GET_ENVIRONMENT {
+        encoder_write_le(image, at, 4181721984, 4)
+        encoder_write_le(image, at + 4, 2332036992, 4)
+        encoder_write_le(image, at + 8, 2432712704, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_PRINT_DECIMAL) {
-        return label >= 0 && label < labels.length && labels[label] >= 0 && arm64_write_decimal(image, at, labels[label]);
+    if op == EncoderOperation.ARM64_PRINT_DECIMAL {
+        return label >= 0 && label < labels.length && labels[label] >= 0 && arm64_write_decimal(image, at, labels[label])
     }
-    if (op == EncoderOperation.ARM64_DIVIDE_FAULT) {
-        arm64_write_divide_fault(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_DIVIDE_FAULT {
+        arm64_write_divide_fault(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_BOUNDS_FAULT) {
-        encoder_write_le(image, at, 0, 4);
-        return true;
+    if op == EncoderOperation.ARM64_BOUNDS_FAULT {
+        encoder_write_le(image, at, 0, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_ALLOCATE_ARRAY) {
-        arm64_write_allocate_array(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_ALLOCATE_ARRAY {
+        arm64_write_allocate_array(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_RELEASE_ARRAY) {
-        arm64_write_release_array(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_RELEASE_ARRAY {
+        arm64_write_release_array(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_CLEAR_BLOCKS) {
-        encoder_write_le(image, at, 0xa8817c1f, 4);
-        encoder_write_le(image, at + 4, 0xf1000442, 4);
-        encoder_write_le(image, at + 8, 0x54ffffc1, 4);
-        return true;
+    if op == EncoderOperation.ARM64_CLEAR_BLOCKS {
+        encoder_write_le(image, at, 2827058207, 4)
+        encoder_write_le(image, at + 4, 4043310146, 4)
+        encoder_write_le(image, at + 8, 1426063297, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_COPY_BLOCKS) {
-        encoder_write_le(image, at, 0xa8c12869, 4);
-        encoder_write_le(image, at + 4, 0xa8812809, 4);
-        encoder_write_le(image, at + 8, 0xf1000442, 4);
-        encoder_write_le(image, at + 12, 0x54ffffa1, 4);
-        return true;
+    if op == EncoderOperation.ARM64_COPY_BLOCKS {
+        encoder_write_le(image, at, 2831231081, 4)
+        encoder_write_le(image, at + 4, 2827036681, 4)
+        encoder_write_le(image, at + 8, 4043310146, 4)
+        encoder_write_le(image, at + 12, 1426063265, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_COPY_BYTES || op == EncoderOperation.ARM64_COPY_PIXELS) {
-        arm64_write_copy_bytes(image, at, op == EncoderOperation.ARM64_COPY_PIXELS);
-        return true;
+    if op == EncoderOperation.ARM64_COPY_BYTES || op == EncoderOperation.ARM64_COPY_PIXELS {
+        arm64_write_copy_bytes(image, at, op == EncoderOperation.ARM64_COPY_PIXELS)
+        return true
     }
-    if (op == EncoderOperation.ARM64_FILL_PIXELS) {
-        arm64_write_fill_pixels(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_FILL_PIXELS {
+        arm64_write_fill_pixels(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_THREAD_PRIMITIVE) {
-        Arm64ThreadPrimitive primitive = (Arm64ThreadPrimitive)instruction.first;
-        if (arm64_thread_primitive_size(primitive) == 0) { return false; }
-        arm64_write_thread_primitive(image, at, primitive);
-        return true;
+    if op == EncoderOperation.ARM64_THREAD_PRIMITIVE {
+        var primitive Arm64ThreadPrimitive = Arm64ThreadPrimitive(instruction.first)
+        if arm64_thread_primitive_size(primitive) == 0 {
+            return false
+        }
+        arm64_write_thread_primitive(image, at, primitive)
+        return true
     }
-    if (op == EncoderOperation.ARM64_JSON_ASCII_END) {
-        arm64_write_json_ascii_end(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_JSON_ASCII_END {
+        arm64_write_json_ascii_end(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_AES_CPU_FEATURES) {
-        arm64_write_aes_cpu_features(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_AES_CPU_FEATURES {
+        arm64_write_aes_cpu_features(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_AES_ENCRYPT_HARDWARE) {
-        arm64_write_aes_encrypt_hardware(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_AES_ENCRYPT_HARDWARE {
+        arm64_write_aes_encrypt_hardware(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_GCM_MULTIPLY_HARDWARE) {
-        arm64_write_gcm_multiply_hardware(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_GCM_MULTIPLY_HARDWARE {
+        arm64_write_gcm_multiply_hardware(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_TEXT_LENGTH) {
-        arm64_write_text_length(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_TEXT_LENGTH {
+        arm64_write_text_length(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_FIND_BYTE) {
-        arm64_write_find_byte(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_FIND_BYTE {
+        arm64_write_find_byte(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_READ_INPUT_BYTE) {
-        arm64_write_read_input_byte(image, at);
-        return true;
+    if op == EncoderOperation.ARM64_READ_INPUT_BYTE {
+        arm64_write_read_input_byte(image, at)
+        return true
     }
-    if (op == EncoderOperation.ARM64_READ_INPUT_LINE || op == EncoderOperation.ARM64_READ_INTEGER) {
-        if (label < 0 || label >= labels.length || labels[label] < 0) { return false; }
-        return op == EncoderOperation.ARM64_READ_INPUT_LINE ? arm64_write_read_input_line(image, at, labels[label]) :
-               arm64_write_read_integer(image, at, labels[label]);
+    if op == EncoderOperation.ARM64_READ_INPUT_LINE || op == EncoderOperation.ARM64_READ_INTEGER {
+        if label < 0 || label >= labels.length || labels[label] < 0 {
+            return false
+        }
+        return op == EncoderOperation.ARM64_READ_INPUT_LINE ? arm64_write_read_input_line(image, at, labels[label]) : arm64_write_read_integer(image, at, labels[label])
     }
-    if (op == EncoderOperation.ARM64_SCALED_ADD) {
-        return arm64_scaled_add(image, at, imm);
+    if op == EncoderOperation.ARM64_SCALED_ADD {
+        return arm64_scaled_add(image, at, imm)
     }
-    if (op == EncoderOperation.ARM64_INTEGER_BINARY) {
-        int fault = instruction.extra < (uint)labels.length ? labels[instruction.extra] : -1;
-        return arm64_write_integer_operation(image, at, (Arm64IntegerOperation)instruction.first, imm, fault);
+    if op == EncoderOperation.ARM64_INTEGER_BINARY {
+        var fault i32 = instruction.extra < u32(labels.length) ? labels[instruction.extra] : -1
+        return arm64_write_integer_operation(image, at, Arm64IntegerOperation(instruction.first), imm, fault)
     }
-    if (op == EncoderOperation.ARM64_FLOAT_UNARY || op == EncoderOperation.ARM64_FLOAT_BINARY) {
-        int target = arm64_register((int)imm);
-        int source = arm64_register((int)instruction.extra);
-        if (target < 0 || source < 0) { return false; }
-        uint floating_word = op == EncoderOperation.ARM64_FLOAT_UNARY ? arm64_float_unary(instruction.first, (uint)target, (uint)source)
-                            : arm64_float_binary(instruction.first, (uint)target, (uint)source);
-        if (floating_word == 0) { return false; }
-        encoder_write_le(image, at, floating_word, 4);
-        return true;
+    if op == EncoderOperation.ARM64_FLOAT_UNARY || op == EncoderOperation.ARM64_FLOAT_BINARY {
+        var target i32 = arm64_register(i32(imm))
+        var source i32 = arm64_register(i32(instruction.extra))
+        if target < 0 || source < 0 {
+            return false
+        }
+        var floating_word u32 = op == EncoderOperation.ARM64_FLOAT_UNARY ? arm64_float_unary(instruction.first, u32(target), u32(source)) : arm64_float_binary(instruction.first, u32(target), u32(source))
+        if floating_word == 0 {
+            return false
+        }
+        encoder_write_le(image, at, floating_word, 4)
+        return true
     }
-    if (op == EncoderOperation.ARM64_NEGATE || op == EncoderOperation.ARM64_NOT) {
-        encoder_write_le(image, at, (uint)(op == EncoderOperation.ARM64_NEGATE ? 0xcb0003e0 : 0xaa2003e0), 4);
-        return true;
+    if op == EncoderOperation.ARM64_NEGATE || op == EncoderOperation.ARM64_NOT {
+        encoder_write_le(image, at, u32(op == EncoderOperation.ARM64_NEGATE ? 3405775840 : 2854224864), 4)
+        return true
     }
-    if (op == EncoderOperation.SUB_RSP || op == EncoderOperation.ADD_RSP) {
-        return (imm & 15) == 0 && arm64_write_stack_adjust(image, at, 31, imm, op == EncoderOperation.SUB_RSP);
+    if op == EncoderOperation.SUB_RSP || op == EncoderOperation.ADD_RSP {
+        return (imm & 15) == 0 && arm64_write_stack_adjust(image, at, 31, imm, op == EncoderOperation.SUB_RSP)
     }
-    if (first < 0) { return false; }
-    uint rd = (uint)first;
-    bool floating = instruction.first >= 48 && instruction.first < 56;
-    uint word = 0;
-    switch (op) {
-        case EncoderOperation.ZERO_REG32:
-            word = 0x52800000 | rd;
-            break;
-        case EncoderOperation.MOV_IMM:
-            word = 0x52800000 | ((imm & 65535) << 5) | rd;
-            if (imm > 65535) {
-                encoder_write_le(image, at + 4, 0x72a00000 | ((imm >> 16) << 5) | rd, 4);
-            }
-            break;
-        case EncoderOperation.MOV_LITERAL:
-            arm64_write_literal(image, at, rd, ((ulong)instruction.extra << 32) | imm);
-            return true;
-        case EncoderOperation.ARM64_EXTEND:
-            if (imm != 1 && imm != 2 && imm != 4) { return false; }
-            uint extend = (uint)((instruction.extra & ARM64_SIGNED) != 0 ? 0x93400000 : 0xd3400000);
-            word = extend | ((imm * 8 - 1) << 10) | (rd << 5) | rd;
-            break;
-        case EncoderOperation.ARM64_LOAD_STACK, EncoderOperation.ARM64_STORE_STACK:
-            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_STACK, floating, rd, 31, imm, instruction.extra);
-            break;
-        case EncoderOperation.ARM64_LOAD_MEMORY, EncoderOperation.ARM64_STORE_MEMORY:
-            int memory = arm64_register((int)imm);
-            if (memory < 0) { return false; }
-            word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, floating, rd, (uint)memory,
-                                      instruction.extra >> 5, instruction.extra & 31);
-            break;
-        case EncoderOperation.ADDRESS_STACK:
-            return arm64_write_stack_adjust(image, at, rd, imm, false);
-        case EncoderOperation.DATA_ADDRESS:
-            if (imm >= (uint)data_length) { return false; }
-            arm64_data_address(image, at, data_at + (int)imm, rd);
-            return true;
-        case EncoderOperation.ARM64_LITERAL_ADDRESS:
-            if (imm >= (uint)data_length) { return false; }
-            arm64_code_address(image, at, data_at + (int)imm, rd);
-            return true;
-        case EncoderOperation.ARM64_GLOBAL_ADDRESS:
-            bool zero = instruction.extra != 0;
-            if (imm >= (uint)(zero ? zero_length : globals_length)) { return false; }
-            arm64_data_address(image, at, (zero ? zero_at : globals_at) + (int)imm, rd);
-            return true;
-        case EncoderOperation.ARM64_CODE_ADDRESS:
-            if (imm >= (uint)labels.length || labels[imm] < 0) { return false; }
-            arm64_code_address(image, at, labels[imm], rd);
-            return true;
-        case EncoderOperation.CALL_REG:
-            word = 0xd63f0000 | (rd << 5);
-            break;
-        case EncoderOperation.PUSH: word = (uint)(floating ? 0xfc1f0fe0 : 0xf81f0fe0) | rd; break;
-        case EncoderOperation.POP: word = (uint)(floating ? 0xfc4107e0 : 0xf84107e0) | rd; break;
-        case EncoderOperation.STORE_STACK32, EncoderOperation.LOAD_STACK32:
-            if (imm > 16380 || (imm & 3) != 0) { return false; }
-            uint base = (uint)(op == EncoderOperation.LOAD_STACK32 ? 0xb94003e0 : 0xb90003e0);
-            word = base | ((imm >> 2) << 10) | rd;
-            break;
-        case EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64:
-            uint test = (uint)(op == EncoderOperation.TEST_REG32 ? 0x6a00001f : 0xea00001f);
-            word = test | (rd << 16) | (rd << 5);
-            break;
-        case EncoderOperation.CMP_IMM8:
-            int value = (int)imm;
-            if (value < -4095 || value > 4095) { return false; }
-            uint compare = (uint)(value < 0 ? 0xb100001f : 0xf100001f);
-            word = compare | ((uint)(value < 0 ? -value : value) << 10) | (rd << 5);
-            break;
-        case EncoderOperation.ARM64_SET_CONDITION:
-            int condition = arm64_condition(imm);
-            if (condition < 0) { return false; }
-            word = 0x1a9f07e0 | ((uint)(condition ^ 1) << 12) | rd;
-            break;
-        default:
-            int second = arm64_register((int)imm);
-            if (second < 0) { return false; }
-            word = arm64_register_word(op, rd, (uint)second);
-            break;
+    if first < 0 {
+        return false
     }
-    if (word == 0) { return false; }
-    encoder_write_le(image, at, word, 4);
-    return true;
+    var rd u32 = u32(first)
+    var floating bool = instruction.first >= 48 && instruction.first < 56
+    var word u32 = 0
+    switch op {
+    case EncoderOperation.ZERO_REG32:
+        word = 1384120320 | rd
+        break
+    case EncoderOperation.MOV_IMM:
+        word = 1384120320 | (imm & 65535) << 5 | rd
+        if imm > 65535 {
+            encoder_write_le(image, at + 4, 1923088384 | imm >> 16 << 5 | rd, 4)
+        }
+        break
+    case EncoderOperation.MOV_LITERAL:
+        arm64_write_literal(image, at, rd, u64(instruction.extra) << 32 | imm)
+        return true
+    case EncoderOperation.ARM64_EXTEND:
+        if imm != 1 && imm != 2 && imm != 4 {
+            return false
+        }
+        var extend u32 = u32((instruction.extra & ARM64_SIGNED) != 0 ? 2470445056 : 3544186880)
+        word = extend | imm * 8 - 1 << 10 | rd << 5 | rd
+        break
+    case EncoderOperation.ARM64_LOAD_STACK, EncoderOperation.ARM64_STORE_STACK:
+        word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_STACK, floating, rd, 31, imm, instruction.extra)
+        break
+    case EncoderOperation.ARM64_LOAD_MEMORY, EncoderOperation.ARM64_STORE_MEMORY:
+        var memory i32 = arm64_register(i32(imm))
+        if memory < 0 {
+            return false
+        }
+        word = arm64_stack_access(op == EncoderOperation.ARM64_LOAD_MEMORY, floating, rd, u32(memory), instruction.extra >> 5, instruction.extra & 31)
+        break
+    case EncoderOperation.ADDRESS_STACK:
+        return arm64_write_stack_adjust(image, at, rd, imm, false)
+    case EncoderOperation.DATA_ADDRESS:
+        if imm >= u32(data_length) {
+            return false
+        }
+        arm64_data_address(image, at, data_at + i32(imm), rd)
+        return true
+    case EncoderOperation.ARM64_LITERAL_ADDRESS:
+        if imm >= u32(data_length) {
+            return false
+        }
+        arm64_code_address(image, at, data_at + i32(imm), rd)
+        return true
+    case EncoderOperation.ARM64_GLOBAL_ADDRESS:
+        var zero bool = instruction.extra != 0
+        if imm >= u32(zero ? zero_length : globals_length) {
+            return false
+        }
+        arm64_data_address(image, at, (zero ? zero_at : globals_at) + i32(imm), rd)
+        return true
+    case EncoderOperation.ARM64_CODE_ADDRESS:
+        if imm >= u32(labels.length) || labels[imm] < 0 {
+            return false
+        }
+        arm64_code_address(image, at, labels[imm], rd)
+        return true
+    case EncoderOperation.CALL_REG:
+        word = 3594452992 | rd << 5
+        break
+    case EncoderOperation.PUSH:
+        word = u32(floating ? 4229894112 : 4162785248) | rd
+        break
+    case EncoderOperation.POP:
+        word = u32(floating ? 4232120288 : 4165011424) | rd
+        break
+    case EncoderOperation.STORE_STACK32, EncoderOperation.LOAD_STACK32:
+        if imm > 16380 || (imm & 3) != 0 {
+            return false
+        }
+        var base u32 = u32(op == EncoderOperation.LOAD_STACK32 ? 3107980256 : 3103785952)
+        word = base | imm >> 2 << 10 | rd
+        break
+    case EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64:
+        var test u32 = u32(op == EncoderOperation.TEST_REG32 ? 1778384927 : 3925868575)
+        word = test | rd << 16 | rd << 5
+        break
+    case EncoderOperation.CMP_IMM8:
+        var value i32 = i32(imm)
+        if value < -4095 || value > 4095 {
+            return false
+        }
+        var compare u32 = u32(value < 0 ? 2969567263 : 4043309087)
+        word = compare | u32(value < 0 ? -value : value) << 10 | rd << 5
+        break
+    case EncoderOperation.ARM64_SET_CONDITION:
+        var condition i32 = arm64_condition(imm)
+        if condition < 0 {
+            return false
+        }
+        word = 446629856 | u32(condition ^ 1) << 12 | rd
+        break
+    default:
+        var second i32 = arm64_register(i32(imm))
+        if second < 0 {
+            return false
+        }
+        word = arm64_register_word(op, rd, u32(second))
+        break
+    }
+    if word == 0 {
+        return false
+    }
+    encoder_write_le(image, at, word, 4)
+    return true
 }

@@ -1,6 +1,8 @@
-import windows;
+import (
+    windows
+)
 
-int cpu_count() {
-    int count = (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
-    return count > 0 ? count : 1;
+func cpu_count() i32 {
+    var count i32 = i32(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS))
+    return count > 0 ? count : 1
 }

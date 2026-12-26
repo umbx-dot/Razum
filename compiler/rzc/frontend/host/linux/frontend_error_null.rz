@@ -1,6 +1,8 @@
-import linux
+import (
+    linux
+)
 
-void frontend_error_null() {
-    byte zero = 0
-    system_call(SYS_WRITE, 2, (long)&zero, 1, 0)
+func frontend_error_null() {
+    var zero byte = 0
+    system_call(SYS_WRITE, 2, int(&zero), 1, 0)
 }

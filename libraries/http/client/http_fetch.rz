@@ -1,0 +1,24 @@
+func http_fetch(response *HttpClientResponse, call *HttpClientCall) i32 {
+    if response == nil || call == nil {
+        return HTTP_CLIENT_INVALID
+    }
+    var parsed HttpUrl
+    if !http_parse_url(call.url, &parsed) {
+        return HTTP_CLIENT_INVALID
+    }
+    if parsed.https {
+        return http_https_call(response, call)
+    }
+    return http_plain_call(response, call, &parsed)
+}
+
+func http_fetch_get(response *HttpClientResponse, url string, timeout_ms i32, max_body i32) i32 {
+    var call HttpClientCall
+    call.method = "GET"
+    call.url = url
+    call.headers = ""
+    call.timeout_ms = timeout_ms
+    call.max_body = max_body
+    call.ca_file = ""
+    return http_fetch(response, &call)
+}

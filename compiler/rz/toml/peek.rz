@@ -1,8 +1,10 @@
-import state
+import (
+    state
+)
 
-int toml_peek(TomlReader *reader, int ahead) {
-    if (ahead >= reader->length - reader->pos) {
+func toml_peek(reader *TomlReader, ahead i32) i32 {
+    if ahead >= reader.length - reader.pos {
         return -1
     }
-    return reader->input[reader->pos + ahead]
+    return reader.input[reader.pos + ahead]
 }

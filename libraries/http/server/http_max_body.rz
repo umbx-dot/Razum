@@ -1,7 +1,9 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_max_body(HttpServer *server, long bytes) {
-    if (bytes >= 0) {
-        server.max_body = bytes;
+func http_max_body(server *HttpServer, bytes int) {
+    if bytes >= 0 {
+        server.max_body = bytes
     }
 }

@@ -1,0 +1,13 @@
+import (
+    linux
+)
+
+func entry_status(directory Directory, status LinuxFileStatus) int {
+    if directory.entry < 0 {
+        return -1
+    }
+    if system_call(SYS_NEWFSTATAT, directory.handle, int(&directory.buffer[directory.entry + 19]), int(&status), 0) < 0 {
+        return -1
+    }
+    return status.mode & S_IFMT
+}

@@ -1,21 +1,23 @@
-import gui.state;
+import (
+    gui.state
+)
 
-double gui_animate(double *values, int id, double target) {
-    double current = values[id];
-    double step = gui.dt * 16;
-    if (step > 1) {
-        step = 1;
+func gui_animate(values *float, id i32, target float) float {
+    var current float = values[id]
+    var step float = gui.dt * 16
+    if step > 1 {
+        step = 1
     }
-    current += (target - current) * step;
-    double distance = target - current;
-    if (distance < 0) {
-        distance = -distance;
+    current += (target - current) * step
+    var distance float = target - current
+    if distance < 0 {
+        distance = -distance
     }
-    if (distance < 0.002) {
-        current = target;
+    if distance < 0.002 {
+        current = target
     } else {
-        gui.animating = true;
+        gui.animating = true
     }
-    values[id] = current;
-    return current;
+    values[id] = current
+    return current
 }

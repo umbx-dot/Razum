@@ -1,106 +1,123 @@
-import windows
-import text.unicode
-import base.path_names
-import base.bytes
+import (
+    windows
+    text.unicode
+    base.path_names
+    base.bytes
+)
 
-extern "kernel32" uint SearchPathW(long path, ushort *name, ushort *extension, uint size, ushort *buffer, long part);
-extern "kernel32" int SetEnvironmentVariableW(ushort *name, ushort *value);
+extern "kernel32" func SearchPathW(path int, name *u16, extension *u16, size u32, buffer *u16, part int) u32
 
-int rz_finish_process(long process) {
-    if (process == 0) { return -1; }
-    uint code = 1
-    bool okay = WaitForSingleObject(process, 0xffffffff) == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code) != 0
+extern "kernel32" func SetEnvironmentVariableW(name *u16, value *u16) i32
+
+func rz_finish_process(process int) i32 {
+    if process == 0 {
+        return -1
+    }
+    var code u32 = 1
+    var okay bool = WaitForSingleObject(process, 4294967295) == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code) != 0
     CloseHandle(process)
-    return okay ? (int)code : -1
+    return okay ? i32(code) : -1
 }
 
-void rz_quote_argument(RzBytes *line, string value) {
-    bool quote = value[0] == 0
-    for (int i = 0; !quote && value[i] != 0; i++) {
+func rz_quote_argument(line *RzBytes, value string) {
+    var quote bool = value[0] == 0
+    for i := i32(0); !quote && value[i] != 0; i++ {
         quote = value[i] == " " || value[i] == "\t" || value[i] == "\""
     }
-    if (!quote) {
+    if !quote {
         rz_append(line, value)
         return
     }
     rz_append(line, "\"")
-    int index = 0
-    for (;;) {
-        int backslashes = 0
-        while (value[index] == "\\") { backslashes++; index++; }
-        char ch = value[index]
-        int count = ch == 0 ? backslashes * 2 : ch == "\"" ? backslashes * 2 + 1 : backslashes
-        for (int i = 0; i < count; i++) {
+    var index i32 = 0
+    for {
+        var backslashes i32 = 0
+        for value[index] == "\\" {
+            backslashes++
+            index++
+        }
+        var ch char = value[index]
+        var count i32 = ch == 0 ? backslashes * 2 : ch == "\"" ? backslashes * 2 + 1 : backslashes
+        for i := i32(0); i < count; i++ {
             rz_append(line, "\\")
         }
-        if (ch == 0) { break; }
-        rz_append_bytes(line, (byte *)&value[index], 1)
+        if ch == 0 {
+            break
+        }
+        rz_append_bytes(line, (*byte)(&value[index]), 1)
         index++
     }
     rz_append(line, "\"")
 }
 
-long rz_redirect_output(string output) {
-    ushort wide[4096]
-    if (to_utf16(wide, output) < 0) { return INVALID_HANDLE_VALUE; }
-    SECURITY_ATTRIBUTES security
-    security.length = (uint)sizeof(SECURITY_ATTRIBUTES)
+func rz_redirect_output(output string) int {
+    var wide [4096]u16
+    if to_utf16(wide, output) < 0 {
+        return INVALID_HANDLE_VALUE
+    }
+    var security SECURITY_ATTRIBUTES
+    security.length = u32(sizeof(SECURITY_ATTRIBUTES))
     security.inherit = 1
-    return CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, (long)&security, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0)
+    return CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, int(&security), CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0)
 }
 
-long rz_start_process(RzList *arguments, string directory, string output, string receipt) {
-    RzBytes line
-    for (int i = 0; i < arguments->count; i++) {
-        if (i > 0) { rz_append(&line, " "); }
-        rz_quote_argument(&line, (string)(char *)arguments->items[i])
+func rz_start_process(arguments *RzList, directory string, output string, receipt string) int {
+    var line RzBytes
+    for i := i32(0); i < arguments.count; i++ {
+        if i > 0 {
+            rz_append(&line, " ")
+        }
+        rz_quote_argument(&line, string((*char)(arguments.items[i])))
     }
-    ushort command[32768]
-    ushort application[4096]
-    ushort folder[4096]
-    ushort key[32]
-    ushort value[4096]
-    bool ready = to_utf16(command, (string)(char *)line.data) >= 0 &&
-                 to_utf16(application, (string)(char *)arguments->items[0]) >= 0 &&
-                 ((long)directory == 0 || to_utf16(folder, directory) >= 0) &&
-                 to_utf16(key, "RZ_BUILD_INPUTS") >= 0 &&
-                 ((long)receipt == 0 || to_utf16(value, receipt) >= 0)
+    var command [32768]u16
+    var application [4096]u16
+    var folder [4096]u16
+    var key [32]u16
+    var value [4096]u16
+    var ready bool = to_utf16(command, string((*char)(line.data))) >= 0 && to_utf16(application, string((*char)(arguments.items[0]))) >= 0 && (int(directory) == 0 || to_utf16(folder, directory) >= 0) && to_utf16(key, "RZ_BUILD_INPUTS") >= 0 && (int(receipt) == 0 || to_utf16(value, receipt) >= 0)
     free(line.data)
-    if (!ready) { return 0; }
-    STARTUPINFOA startup
-    startup.size = (uint)sizeof(STARTUPINFOA)
+    if !ready {
+        return 0
+    }
+    var startup STARTUPINFOA
+    startup.size = u32(sizeof(STARTUPINFOA))
     startup.flags = STARTF_USESTDHANDLES
     startup.input = GetStdHandle(STD_INPUT_HANDLE)
     startup.output = GetStdHandle(STD_OUTPUT_HANDLE)
     startup.error = GetStdHandle(STD_ERROR_HANDLE)
-    long capture = INVALID_HANDLE_VALUE
-    if ((long)output != 0) {
+    var capture int = INVALID_HANDLE_VALUE
+    if int(output) != 0 {
         capture = rz_redirect_output(output)
-        if (capture == INVALID_HANDLE_VALUE) { return 0; }
+        if capture == INVALID_HANDLE_VALUE {
+            return 0
+        }
         startup.output = capture
     }
-    PROCESS_INFORMATION process
-    SetEnvironmentVariableW(key, (long)receipt == 0 ? null : &value[0])
-    bool started = CreateProcessW((long)&application[0], command, 0, 0, 1, 0, 0,
-                                  (long)directory == 0 ? null : &folder[0], startup, process) != 0
-    SetEnvironmentVariableW(key, null)
-    if (capture != INVALID_HANDLE_VALUE) { CloseHandle(capture); }
-    if (!started) { return 0; }
+    var process PROCESS_INFORMATION
+    SetEnvironmentVariableW(key, int(receipt) == 0 ? nil : &value[0])
+    var started bool = CreateProcessW(int(&application[0]), command, 0, 0, 1, 0, 0, int(directory) == 0 ? nil : &folder[0], startup, process) != 0
+    SetEnvironmentVariableW(key, nil)
+    if capture != INVALID_HANDLE_VALUE {
+        CloseHandle(capture)
+    }
+    if !started {
+        return 0
+    }
     CloseHandle(process.thread)
     return process.process
 }
 
-string rz_search_tool(string name) {
-    ushort wide[1024]
-    ushort extension[5]
-    ushort out[4096]
-    char result[8192]
-    if (to_utf16(wide, name) < 0 || to_utf16(extension, ".exe") < 0) {
-        return (string)(char *)null
+func rz_search_tool(name string) string {
+    var wide [1024]u16
+    var extension [5]u16
+    var out [4096]u16
+    var result [8192]char
+    if to_utf16(wide, name) < 0 || to_utf16(extension, ".exe") < 0 {
+        return string((*char)(nil))
     }
-    uint size = SearchPathW(0, wide, extension, (uint)out.length, out, 0)
-    if (size == 0 || size >= out.length || from_utf16(result, out) < 0) {
-        return (string)(char *)null
+    var size u32 = SearchPathW(0, wide, extension, u32(out.length), out, 0)
+    if size == 0 || size >= out.length || from_utf16(result, out) < 0 {
+        return string((*char)(nil))
     }
-    return rz_range((string)&result[0], 0, (int)length((string)&result[0]))
+    return rz_range(string(&result[0]), 0, i32(length(string(&result[0]))))
 }

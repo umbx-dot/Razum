@@ -176,6 +176,10 @@ OwnerFlow owner_statement(Ownership *check, OwnerState state, Statement *stateme
                 compile_error(statement->line, statement->column, "inline assembly requires an unsafe block");
             }
             break;
+        case STATEMENT_DEFER:
+        case STATEMENT_MULTI_BIND:
+        case STATEMENT_GO:
+            break;
     }
     return (OwnerFlow){.normal = state};
 }

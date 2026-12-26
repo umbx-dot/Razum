@@ -1,10 +1,10 @@
-import arm64.write_words;
+import (
+    arm64.write_words
+)
 
-const int ARM64_AES_CPU_FEATURES_SIZE = 68;
+const ARM64_AES_CPU_FEATURES_SIZE i32 = 68
 
-void arm64_write_aes_cpu_features(byte image[], int at) {
-    uint words[] = {0xf9400380, 0x8b000f80, 0x91004000, 0xf8408401, 0xb5ffffe1, 0xa8c10801,
-                    0xf100403f, 0x54000080, 0xb5ffffa1, 0x52800000, 0xd65f03c0, 0x121d0040,
-                    0x530a2400, 0x36200062, 0x32170000, 0x321f0000, 0xd65f03c0};
-    arm64_write_words(image, at, words);
+func arm64_write_aes_cpu_features(image []byte, at i32) {
+    var words []u32 = {4181721984, 2332036992, 2432712704, 4164977665, 3053453281, 2831222785, 4043325503, 1409286272, 3053453217, 1384120320, 3596551104, 303890496, 1393173504, 908066914, 840368128, 840892416, 3596551104}
+    arm64_write_words(image, at, words)
 }

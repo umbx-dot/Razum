@@ -1,5 +1,7 @@
-import http.state;
+import (
+    http.state
+)
 
-bool http_listen(HttpServer *server, string host, int port) {
-    return http_open_listener(server, host, port, false);
+func http_listen(server *HttpServer, host string, port i32) bool {
+    return http_open_listener(server, host, port, false)
 }

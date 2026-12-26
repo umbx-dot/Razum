@@ -1,109 +1,139 @@
-const int RZ_WINDOWS = 1;
-const int RZ_LINUX = 2;
-const int RZ_X64 = 0;
-const int RZ_ARM64 = 1;
-const int RZ_RISCV64 = 2;
-const int RZ_I486 = 3;
-const int RZ_I586 = 4;
-const int RZ_I686 = 5;
-const int RZ_ARMV4L = 6;
-const int RZ_ARMV5L = 7;
-const int RZ_ARMV6L = 8;
-const int RZ_ARMV7L = 9;
-const int RZ_MIPS = 10;
-const int RZ_MIPSEL = 11;
-const int RZ_POWERPC = 12;
-const int RZ_POWERPC_440FP = 13;
-const int RZ_M68K = 14;
-const int RZ_SH4 = 15;
-const int RZ_SPARC = 16;
-const int RZ_ARC700 = 17;
-const int RZ_EXE = 0;
-const int RZ_DLL = 1;
-const int RZ_OBJECT = 2;
-const int RZ_SHARED = 3;
-const int RZ_CMAKE = 4;
-const int PATH_MISSING = 0;
-const int PATH_FILE = 1;
-const int PATH_DIRECTORY = 2;
-const int PATH_OTHER = 3;
+const RZ_WINDOWS i32 = 1
+const RZ_LINUX i32 = 2
+const RZ_ANDROID i32 = 3
+const RZ_WASI i32 = 4
+const RZ_X64 i32 = 0
+const RZ_ARM64 i32 = 1
+const RZ_RISCV64 i32 = 2
+const RZ_I486 i32 = 3
+const RZ_I586 i32 = 4
+const RZ_I686 i32 = 5
+const RZ_ARMV4L i32 = 6
+const RZ_ARMV5L i32 = 7
+const RZ_ARMV6L i32 = 8
+const RZ_ARMV7L i32 = 9
+const RZ_MIPS i32 = 10
+const RZ_MIPSEL i32 = 11
+const RZ_POWERPC i32 = 12
+const RZ_POWERPC_440FP i32 = 13
+const RZ_M68K i32 = 14
+const RZ_SH4 i32 = 15
+const RZ_SPARC i32 = 16
+const RZ_ARC700 i32 = 17
+const RZ_RISCV32 i32 = 18
+const RZ_WASM32 i32 = 19
+const RZ_LOONG32 i32 = 20
+const RZ_LOONG64 i32 = 21
+const RZ_S390X i32 = 22
+const RZ_TARGET_COUNT i32 = 30
+const RZ_TARGET_WIN_X64 int = 1
+const RZ_TARGET_WIN_386 int = 33554432
+const RZ_TARGET_WIN_ARM64 int = 67108864
+const RZ_TARGETS_WINDOWS int = 100663297
+const RZ_TARGET_LINUX_X64 int = 2
+const RZ_TARGET_LINUX_LOONG32 int = 134217728
+const RZ_TARGET_LINUX_LOONG64 int = 268435456
+const RZ_TARGET_LINUX_S390X int = 536870912
+const RZ_TARGETS_64BIT int = 872415247
+const RZ_TARGETS_LINUX32 int = 135266288
+const RZ_TARGETS_LINUX int = 940572670
+const RZ_TARGETS_ANDROID int = 15728640
+const RZ_TARGET_WASI_WASM int = 16777216
+const RZ_TARGETS_ALL int = 1073741823
+const RZ_EXE i32 = 0
+const RZ_DLL i32 = 1
+const RZ_OBJECT i32 = 2
+const RZ_SHARED i32 = 3
+const RZ_CMAKE i32 = 4
+const PATH_MISSING i32 = 0
+const PATH_FILE i32 = 1
+const PATH_DIRECTORY i32 = 2
+const PATH_OTHER i32 = 3
 
-struct RzList {
-    long *items;
-    int count;
-    int capacity;
+type RzList struct {
+    items *int
+    count i32
+    capacity i32
 }
 
-struct RzBytes {
-    byte *data;
-    int size;
-    int capacity;
+type RzBytes struct {
+    data *byte
+    size i32
+    capacity i32
 }
 
-struct RzNameEntry {
-    string name;
-    ulong hash;
-    long value;
+type RzNameEntry struct {
+    name string
+    hash u64
+    value int
 }
 
-struct RzNameIndex {
-    RzNameEntry *entries;
-    int capacity;
-    bool insensitive;
+type RzNameIndex struct {
+    entries *RzNameEntry
+    capacity i32
+    insensitive bool
 }
 
-struct RzFlags {
-    int optimize;
-    int assembly;
-    int cpu;
+type RzFlags struct {
+    optimize i32
+    assembly i32
+    cpu i32
 }
 
-struct RzTarget {
-    string name;
-    string source;
-    int kind;
-    int platforms;
-    int subsystem;
-    string cmake_target;
-    string artifact;
-    string preset;
-    RzFlags flags;
-    RzList needs;
-    RzList imports;
-    int visiting;
-    int build_wave;
-    bool dirty;
+type RzTarget struct {
+    name string
+    source string
+    kind i32
+    platforms int
+    explicit_platforms int
+    subsystem i32
+    cmake_target string
+    artifact string
+    preset string
+    flags RzFlags
+    needs RzList
+    imports RzList
+    visiting i32
+    build_wave i32
+    dirty bool
 }
 
-struct RzPackage {
-    string alias;
-    string url;
-    string tag;
-    string revision;
+type RzPackage struct {
+    alias string
+    url string
+    tag string
+    revision string
 }
 
-struct RzProject {
-    string file;
-    string manifest_text;
-    string root;
-    string name;
-    RzFlags flags;
-    int platform;
-    int architecture;
-    RzList targets;
-    RzNameIndex target_index;
-    RzList packages;
+type RzProject struct {
+    file string
+    manifest_text string
+    root string
+    name string
+    profile string
+    platforms int
+    flags RzFlags
+    platform i32
+    architecture i32
+    targets RzList
+    target_index RzNameIndex
+    packages RzList
 }
 
-struct RzOptions {
-    string command;
-    string manifest;
-    string profile;
-    string target;
-    string package_name;
-    int platform;
-    int architecture;
-    bool offline;
-    bool locked;
-    int jobs;
+type RzOptions struct {
+    command string
+    manifest string
+    profile string
+    profile_set bool
+    target string
+    package_name string
+    platform i32
+    architecture i32
+    platform_mask int
+    offline bool
+    locked bool
+    library bool
+    dry_run bool
+    migrate_path string
+    jobs i32
 }

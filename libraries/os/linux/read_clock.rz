@@ -1,0 +1,16 @@
+import (
+    clock_stamp
+)
+
+func linux_read_clock(clock int, stamp LinuxClockStamp) int {
+    asm {
+        push rdi
+        push rsi
+        mov rdi, qword [rsp + 16 + .clock]
+        mov rsi, qword [rsp + 16 + .stamp]
+        mov eax, 228
+        syscall
+        pop rsi
+        pop rdi
+    }
+}

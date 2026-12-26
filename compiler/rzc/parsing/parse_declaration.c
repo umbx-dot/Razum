@@ -1,33 +1,59 @@
 #include "parsing/parsing.h"
 
-#include <string.h>
+#include "common/diagnostics.h"
 
 Statement *parse_declaration(TokenStream *stream, bool end_statement) {
     const Token *start = stream_current(stream);
-    bool readonly = start->kind == TOKEN_NAME && strcmp(start->text, "localconst") == 0;
-    bool inferred = stream_peek(stream, 1)->kind == TOKEN_NAME &&
-                    (readonly || (start->kind == TOKEN_NAME && strcmp(start->text, "local") == 0));
-    Shape *shape = NULL;
-    if (inferred) {
-        stream_advance(stream);
-    } else {
-        shape = parse_shape(stream);
-    }
-    const Token *name = stream_expect_name(stream, "a variable name");
-    if (!inferred) {
-        shape = parse_array_suffix(stream, shape);
-    }
     Statement *declaration = new_statement(STATEMENT_DECLARATION, start->line, start->column);
-    declaration->declaration.type = inferred ? TYPE_UNKNOWN : shape->kind;
-    declaration->declaration.shape = shape;
-    declaration->declaration.name = name->text;
-    declaration->declaration.inferred = inferred;
-    declaration->declaration.is_readonly = inferred && readonly;
-    if (inferred) {
-        stream_expect_operator(stream, "=");
-        declaration->declaration.initial = parse_initializer(stream);
-    } else if (stream_accept_operator(stream, "=")) {
-        declaration->declaration.initial = parse_initializer(stream);
+    if (stream_accept_keyword(stream, "const")) {
+        const Token *name = stream_expect_name(stream, "a constant name");
+        declaration->declaration.name = name->text;
+        if (stream_accept_operator(stream, "=")) {
+            declaration->declaration.type = TYPE_UNKNOWN;
+            declaration->declaration.inferred = true;
+            declaration->declaration.is_readonly = true;
+            declaration->declaration.initial = parse_initializer(stream);
+        } else {
+            Shape *shape = parse_shape(stream);
+            declaration->declaration.shape = shape;
+            declaration->declaration.type = shape->kind;
+            declaration->declaration.is_const = true;
+            stream_expect_operator(stream, "=");
+            declaration->declaration.initial = parse_initializer(stream);
+        }
+    } else if (stream_accept_keyword(stream, "var")) {
+        const Token *name = stream_expect_name(stream, "a variable name");
+        declaration->declaration.name = name->text;
+        if (stream_accept_operator(stream, "=")) {
+            declaration->declaration.type = TYPE_UNKNOWN;
+            declaration->declaration.inferred = true;
+            declaration->declaration.initial = parse_initializer(stream);
+        } else {
+            Shape *shape = parse_shape(stream);
+            declaration->declaration.shape = shape;
+            declaration->declaration.type = shape->kind;
+            if (stream_accept_operator(stream, "=")) {
+                declaration->declaration.initial = parse_initializer(stream);
+            }
+        }
+    } else {
+        const Token *name = stream_expect_name(stream, "a variable name");
+        if (stream_is_operator(stream, ",", 0)) {
+            declaration->kind = STATEMENT_MULTI_BIND;
+            declaration->multi_bind.is_declare = true;
+            arena_list_push(&declaration->multi_bind.targets, (void *)name->text);
+            while (stream_accept_operator(stream, ",")) {
+                arena_list_push(&declaration->multi_bind.targets, (void *)stream_expect_name(stream, "a variable name")->text);
+            }
+            stream_expect_operator(stream, ":=");
+            declaration->multi_bind.call = parse_expression(stream);
+        } else {
+            stream_expect_operator(stream, ":=");
+            declaration->declaration.name = name->text;
+            declaration->declaration.type = TYPE_UNKNOWN;
+            declaration->declaration.inferred = true;
+            declaration->declaration.initial = parse_initializer(stream);
+        }
     }
     if (end_statement) {
         stream_end_statement(stream);

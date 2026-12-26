@@ -1,0 +1,14 @@
+import (
+    filesystem.file
+)
+
+func write_text(path string, text string) bool {
+    var file File
+    if !open(file, path, "w") {
+        return false
+    }
+    write(file, text)
+    var written bool = flush(file)
+    close(file)
+    return written
+}

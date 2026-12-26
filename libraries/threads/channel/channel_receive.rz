@@ -1,5 +1,7 @@
-import threads.system;
+import (
+    threads.system
+)
 
-bool channel_receive(Channel *channel, long *value) {
-    return channel_receive_timeout(channel, value, INFINITE) == ChannelResult.RECEIVED;
+func channel_receive(channel *Channel, value *int) bool {
+    return channel_receive_timeout(channel, value, INFINITE) == ChannelResult.RECEIVED
 }

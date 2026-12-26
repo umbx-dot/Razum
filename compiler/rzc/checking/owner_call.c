@@ -1,5 +1,7 @@
 #include "checking/ownership.h"
 
+#include <string.h>
+
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
@@ -33,7 +35,8 @@ const OwnerLoan *owner_call(Ownership *check, OwnerState state, Expression *call
         return NULL;
     }
     const Function *target = call->call.target;
-    bool builtin = call->call.is_print;
+    bool builtin = call->call.is_print ||
+                   (target != NULL && (strcmp(target->name, "__rz_panic") == 0 || strcmp(target->name, "__rz_go_spawn") == 0));
     if (check->report && !check->unsafe_region && !builtin &&
         (target == NULL || target->extern_dll != NULL || (!target->checked_memory && !target->has_managed_values))) {
         compile_error(call->line, call->column, "calling a function without a checked interface requires an unsafe block");
@@ -57,7 +60,11 @@ const OwnerLoan *owner_call(Ownership *check, OwnerState state, Expression *call
             owner_transfer(check, state, argument);
         } else if (mode != POINTER_RAW) {
             owner_borrow(check, state, argument, mode, NULL);
-        } else if (parameter != NULL && parameter->kind == TYPE_STRING && owned_string(argument->shape)) {
+        } else if (parameter != NULL && parameter->kind == TYPE_STRING &&
+                   (owned_string(argument->shape) || (managed_array(argument->shape) && argument->shape->element->kind == TYPE_CHAR))) {
+            owner_borrow(check, state, argument, POINTER_SHARED, NULL);
+        } else if (parameter != NULL && parameter->kind == TYPE_ARRAY && parameter->count < 0 &&
+                   (managed_array(argument->shape) || (argument->kind == EXPRESSION_CALL && argument->call.is_slice))) {
             owner_borrow(check, state, argument, POINTER_SHARED, NULL);
         } else {
             owner_expression(check, state, argument, false);

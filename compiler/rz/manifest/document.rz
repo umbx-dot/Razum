@@ -1,55 +1,61 @@
-import toml.parse_document
-import base.file_bytes
-import base.text
+import (
+    toml.parse_document
+    base.file_bytes
+    base.text
+)
 
-struct RzDocument {
-    RzTomlNode *root;
-    char *text;
+type RzDocument struct {
+    root *RzTomlNode
+    text *char
 }
 
-RzDocument *rz_parse(string source, int size, string context) {
-    if (size >= 2147483647 || size < 0) {
+func rz_parse(source string, size i32, context string) *RzDocument {
+    if size >= 2147483647 || size < 0 {
         rz_fail(rz_pair(context, ": manifest or lockfile is too large"))
     }
-    RzDocument *result = new RzDocument
-    if (result == null) { rz_fail("out of memory"); }
-    result->text = new char[size + 1]
-    if (result->text == null) { rz_fail("out of memory"); }
-    int capacity = size / 12 + 4
-    int error[2]
-    string issues[] = {"", "TOML storage exhausted", "invalid TOML syntax", "duplicate or conflicting TOML key",
-        "invalid TOML string", "invalid TOML integer", "unsupported TOML value",
-        "TOML arrays and inline tables are nested too deeply", "invalid TOML text or UTF-8"}
-    for (;;) {
-        RzTomlNode *nodes = new RzTomlNode[capacity]
-        if (nodes == null) { rz_fail("out of memory"); }
-        int status = rz_toml_parse_memory((byte *)source, size, nodes, capacity, result->text, size + 1, &error[0])
-        if (status == TOML_OK) {
-            result->root = nodes
+    var result *RzDocument = new(RzDocument)
+    if result == nil {
+        rz_fail("out of memory")
+    }
+    result.text = new(char, size + 1)
+    if result.text == nil {
+        rz_fail("out of memory")
+    }
+    var capacity i32 = size / 12 + 4
+    var error [2]i32
+    var issues []string = {"", "TOML storage exhausted", "invalid TOML syntax", "duplicate or conflicting TOML key", "invalid TOML string", "invalid TOML integer", "unsupported TOML value", "TOML arrays and inline tables are nested too deeply", "invalid TOML text or UTF-8"}
+    for {
+        var nodes *RzTomlNode = new(RzTomlNode, capacity)
+        if nodes == nil {
+            rz_fail("out of memory")
+        }
+        var status i32 = rz_toml_parse_memory((*byte)(source), size, nodes, capacity, result.text, size + 1, &error[0])
+        if status == TOML_OK {
+            result.root = nodes
             return result
         }
         free(nodes)
-        if (status != TOML_CAPACITY || capacity >= size + 1) {
-            int column = 1
-            for (int position = error[1]; position > 0 && source[position - 1] != "\n"; position--) {
+        if status != TOML_CAPACITY || capacity >= size + 1 {
+            var column i32 = 1
+            for position := i32(error[1]); position > 0 && source[position - 1] != "\n"; position-- {
                 column++
             }
-            string message = status > 0 && status < issues.length ? issues[status] : "TOML reader failed"
-            string parts[] = {context, ":", rz_decimal(error[0]), ":", rz_decimal(column), ": ", message}
+            var message string = status > 0 && status < issues.length ? issues[status] : "TOML reader failed"
+            var parts []string = {context, ":", rz_decimal(error[0]), ":", rz_decimal(column), ": ", message}
             rz_fail(rz_concat(parts))
         }
         capacity = capacity > (size + 1) / 2 ? size + 1 : capacity * 2
     }
 }
 
-RzDocument *rz_read_document(string file, string *source) {
-    RzBytes bytes
-    if (!rz_read_file(file, &bytes)) {
+func rz_read_document(file string, source *string) *RzDocument {
+    var bytes RzBytes
+    if !rz_read_file(file, &bytes) {
         rz_fail(rz_pair("cannot read ", file))
     }
-    string text = (string)bytes.data
-    RzDocument *document = rz_parse(text, bytes.size, file)
-    if (source != null) {
+    var text string = string(bytes.data)
+    var document *RzDocument = rz_parse(text, bytes.size, file)
+    if source != nil {
         *source = text
     } else {
         free(bytes.data)
@@ -57,8 +63,8 @@ RzDocument *rz_read_document(string file, string *source) {
     return document
 }
 
-void rz_free_document(RzDocument *document) {
-    free(document->root)
-    free(document->text)
+func rz_free_document(document *RzDocument) {
+    free(document.root)
+    free(document.text)
     free(document)
 }

@@ -1,10 +1,10 @@
-import gui.state;
-import gui.wire;
+import (
+    gui.state
+    gui.wire
+)
 
-bool gui_wl_margin(bool commit_now) {
-    uint margin[6] = {0, 0, (uint)gui_desktop.wl_margin_top, (uint)gui_desktop.wl_margin_right,
-                      (uint)gui_desktop.wl_margin_bottom, (uint)gui_desktop.wl_margin_left};
-    uint commit[2];
-    return gui_wl_request(gui_desktop.wl_layer_surface, 3, margin) &&
-           (!commit_now || gui_wl_request(gui_desktop.wl_surface, 6, commit));
+func gui_wl_margin(commit_now bool) bool {
+    var margin [6]u32 = {0, 0, u32(gui_desktop.wl_margin_top), u32(gui_desktop.wl_margin_right), u32(gui_desktop.wl_margin_bottom), u32(gui_desktop.wl_margin_left)}
+    var commit [2]u32
+    return gui_wl_request(gui_desktop.wl_layer_surface, 3, margin) && (!commit_now || gui_wl_request(gui_desktop.wl_surface, 6, commit))
 }

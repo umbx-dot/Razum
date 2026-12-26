@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gui_input_at (gui) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/" class="active">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/gui/">gui</a> / gui_input_at</div>
+    
+<h1><code>gui_input_at</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/gui/"><code>gui</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func gui_input_at(text []char, placeholder string, x float, y float, width float, height float) bool</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;gui&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>text</code></td><td><code>[]char</code></td></tr><tr><td><code>placeholder</code></td><td><code>string</code></td></tr><tr><td><code>x</code></td><td><code>float</code></td></tr><tr><td><code>y</code></td><td><code>float</code></td></tr><tr><td><code>width</code></td><td><code>float</code></td></tr><tr><td><code>height</code></td><td><code>float</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func gui_input_at(text []char, placeholder string, x float, y float, width float, height float) bool {
+    if width &lt;= 12 || height &lt;= 0 {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var padding float = height &lt;= 22 ? 6.0 : 12.0
+    var radius float = height &lt;= 22 ? 0.0 : 8.0
+    var inner float = width - 2 * padding
+    var hovered bool = gui_hovered(id, x, y, width, height)
+    if hovered {
+        gui.cursor = GUI_CURSOR_TEXT
+    }
+    if gui.focus == id &amp;&amp; gui.caret &gt; i32(length(text)) {
+        gui.caret = i32(length(text))
+    }
+    if gui.focus == id &amp;&amp; gui.selection_anchor &gt; i32(length(text)) {
+        gui.selection_anchor = i32(length(text))
+    }
+    var shift float = gui.focus == id ? gui_input_shift(text, inner) : 0.0
+    var hit_x float = gui.mouse_x - x - padding + shift
+    if hovered &amp;&amp; gui.pressed {
+        gui_text_click(text, id, hit_x)
+    } else if gui.focus == id &amp;&amp; gui.active == id &amp;&amp; (gui.mouse_down || gui.released) {
+        gui_text_drag(text, hit_x)
+    }
+    var changed bool = gui.focus == id &amp;&amp; gui_edit(text)
+    var focused bool = gui.focus == id
+    if focused {
+        shift = gui_input_shift(text, inner)
+    }
+    var focus float = gui_animate(gui.motion, id, focused ? 1.0 : 0.0)
+    var hover float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    if focus &gt; 0.01 &amp;&amp; radius &gt; 0 {
+        gui_stroke(x - 3, y - 3, width + 6, height + 6, 11, 3, gui_fade(gui.theme.accent, 0.29999999999999999 * focus))
+    }
+    gui_fill(x, y, width, height, radius, gui.theme.surface)
+    var border u32 = gui_mix(gui_mix(gui.theme.border, gui.theme.muted, 0.5 * hover), gui.theme.accent, focus)
+    gui_stroke(x, y, width, height, radius, 1, border)
+    var line float = gui.line_heights[GUI_BODY]
+    var text_y float = y + (height - line) / 2
+    gui_push(GUI_CLIP, x + 1, y, width - 2, height, 0)
+    if focused &amp;&amp; gui.caret != gui.selection_anchor {
+        var caret_x float = gui_prefix_width(text, gui.caret)
+        var anchor_x float = gui_prefix_width(text, gui.selection_anchor)
+        var left float = caret_x &lt; anchor_x ? caret_x : anchor_x
+        var right float = caret_x &gt; anchor_x ? caret_x : anchor_x
+        gui_fill(x + padding - shift + left, text_y, right - left, line, 0, gui_fade(gui.theme.accent, 0.34999999999999998))
+    }
+    var start i32 = gui.text_used
+    var size i32 = gui_wide(text, -1)
+    if size &gt; 0 {
+        gui_text_at(x + padding - shift, text_y, GUI_BODY, start, size, gui.theme.text)
+    } else {
+        start = gui.text_used
+        size = gui_wide(placeholder, -1)
+        gui_text_at(x + padding, text_y, GUI_BODY, start, size, gui.theme.muted)
+    }
+    if focused &amp;&amp; gui.caret == gui.selection_anchor &amp;&amp; int((gui.time - gui.caret_since) * 1000) % 1060 &lt; 530 {
+        var caret_x float = x + padding - shift + gui_prefix_width(text, gui.caret)
+        gui_fill(caret_x, text_y + 1, 1.5, line - 2, 0, gui.theme.text)</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/gui/widgets/gui_input_at.rz#L11" target="_blank" rel="noopener">libraries/gui/widgets/gui_input_at.rz:11</a></p>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

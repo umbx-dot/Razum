@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-long futex(long *word, long operation, long value, long timeout) {
-    return system_call(SYS_FUTEX, (long)word, operation, value, timeout);
+func futex(word *int, operation int, value int, timeout int) int {
+    return system_call(SYS_FUTEX, int(word), operation, value, timeout)
 }

@@ -1,32 +1,34 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_wl_cursor(long desired) {
-    uint serial = gui_desktop.wl_cursor_serial;
-    if (serial == 0 || gui_desktop.wl_applied_cursor == desired) {
-        return;
+func gui_wl_cursor(desired int) {
+    var serial u32 = gui_desktop.wl_cursor_serial
+    if serial == 0 || gui_desktop.wl_applied_cursor == desired {
+        return
     }
-    if (gui_desktop.wl_cursor_manager != 0) {
-        if (gui_desktop.wl_cursor_device == 0) {
-            uint device = gui_desktop.wl_next;
-            gui_desktop.wl_next++;
-            uint pointer[4] = {0, 0, device, gui_desktop.wl_pointer};
-            if (!gui_wl_request(gui_desktop.wl_cursor_manager, 1, pointer)) {
-                return;
+    if gui_desktop.wl_cursor_manager != 0 {
+        if gui_desktop.wl_cursor_device == 0 {
+            var device u32 = gui_desktop.wl_next
+            gui_desktop.wl_next++
+            var pointer [4]u32 = {0, 0, device, gui_desktop.wl_pointer}
+            if !gui_wl_request(gui_desktop.wl_cursor_manager, 1, pointer) {
+                return
             }
-            gui_desktop.wl_cursor_device = device;
+            gui_desktop.wl_cursor_device = device
         }
-        uint shape = (uint)(desired == GUI_CURSOR_HAND ? 4 : desired == GUI_CURSOR_TEXT ? 9 : 1);
-        uint request[4] = {0, 0, serial, shape};
-        if (gui_wl_request(gui_desktop.wl_cursor_device, 1, request)) {
-            gui_desktop.wl_applied_cursor = desired;
+        var shape u32 = u32(desired == GUI_CURSOR_HAND ? 4 : desired == GUI_CURSOR_TEXT ? 9 : 1)
+        var request [4]u32 = {0, 0, serial, shape}
+        if gui_wl_request(gui_desktop.wl_cursor_device, 1, request) {
+            gui_desktop.wl_applied_cursor = desired
         }
-        return;
+        return
     }
-    if (gui_desktop.wl_cursor == 0 && !gui_wl_build_cursor()) {
-        return;
+    if gui_desktop.wl_cursor == 0 && !gui_wl_build_cursor() {
+        return
     }
-    uint cursor[6] = {0, 0, serial, gui_desktop.wl_cursor, 1, 1};
-    if (gui_wl_request(gui_desktop.wl_pointer, 0, cursor)) {
-        gui_desktop.wl_applied_cursor = desired;
+    var cursor [6]u32 = {0, 0, serial, gui_desktop.wl_cursor, 1, 1}
+    if gui_wl_request(gui_desktop.wl_pointer, 0, cursor) {
+        gui_desktop.wl_applied_cursor = desired
     }
 }

@@ -1,118 +1,120 @@
-import linux;
-import text;
+import (
+    linux
+    text
+)
 
-bool process_run_from(ProcessResult result, string command, string input, string directory, ProcessLimits limits, long executable_fd) {
-    result.output = new char[limits.max_output + 1];
-    result.output_length = 0;
-    result.exit_code = -1;
-    result.started = false;
-    result.timed_out = false;
-    result.truncated = false;
-    if (result.output == null) {
-        return false;
+func process_run_from(result ProcessResult, command string, input string, directory string, limits ProcessLimits, executable_fd int) bool {
+    result.output = new(char, limits.max_output + 1)
+    result.output_length = 0
+    result.exit_code = -1
+    result.started = false
+    result.timed_out = false
+    result.truncated = false
+    if result.output == nil {
+        return false
     }
-    char *ignore[4];
-    ignore[0] = (char *)SIG_IGN;
-    system_call(SYS_RT_SIGACTION, SIGPIPE, (long)&ignore[0], 0, LINUX_SIGSET_SIZE);
-    int output_pipe[2];
-    int input_pipe[2];
-    if (system_call(SYS_PIPE2, (long)&output_pipe[0], O_CLOEXEC, 0, 0) != 0) {
-        return false;
+    var ignore [4]*char
+    ignore[0] = (*char)(SIG_IGN)
+    system_call(SYS_RT_SIGACTION, SIGPIPE, int(&ignore[0]), 0, LINUX_SIGSET_SIZE)
+    var output_pipe [2]i32
+    var input_pipe [2]i32
+    if system_call(SYS_PIPE2, int(&output_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
+        return false
     }
-    if (system_call(SYS_PIPE2, (long)&input_pipe[0], O_CLOEXEC, 0, 0) != 0) {
-        system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
-        system_call(SYS_CLOSE, (long)output_pipe[1], 0, 0, 0);
-        return false;
+    if system_call(SYS_PIPE2, int(&input_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
+        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
+        system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
+        return false
     }
-    int report_pipe[2];
-    if (system_call(SYS_PIPE2, (long)&report_pipe[0], O_CLOEXEC, 0, 0) != 0) {
-        system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
-        system_call(SYS_CLOSE, (long)output_pipe[1], 0, 0, 0);
-        system_call(SYS_CLOSE, (long)input_pipe[0], 0, 0, 0);
-        system_call(SYS_CLOSE, (long)input_pipe[1], 0, 0, 0);
-        return false;
+    var report_pipe [2]i32
+    if system_call(SYS_PIPE2, int(&report_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
+        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
+        system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
+        system_call(SYS_CLOSE, int(input_pipe[0]), 0, 0, 0)
+        system_call(SYS_CLOSE, int(input_pipe[1]), 0, 0, 0)
+        return false
     }
-    long tasks = limits.max_processes > 0 ? process_task_count() : 0;
-    long started_at = process_clock();
-    long child = linux_fork();
-    if (child == 0) {
-        process_child(command, directory, limits, input_pipe[0], output_pipe[1], report_pipe[1], tasks, executable_fd);
+    var tasks int = limits.max_processes > 0 ? process_task_count() : 0
+    var started_at int = process_clock()
+    var child int = linux_fork()
+    if child == 0 {
+        process_child(command, directory, limits, input_pipe[0], output_pipe[1], report_pipe[1], tasks, executable_fd)
     }
-    system_call(SYS_CLOSE, (long)input_pipe[0], 0, 0, 0);
-    system_call(SYS_CLOSE, (long)output_pipe[1], 0, 0, 0);
-    system_call(SYS_CLOSE, (long)report_pipe[1], 0, 0, 0);
-    int failure = 0;
-    long reported = child < 0 ? 0 : system_call(SYS_READ, (long)report_pipe[0], (long)&failure, 4, 0);
-    system_call(SYS_CLOSE, (long)report_pipe[0], 0, 0, 0);
-    if (child < 0 || reported > 0) {
-        system_call(SYS_CLOSE, (long)input_pipe[1], 0, 0, 0);
-        system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
-        if (child > 0) {
-            int ended[1];
-            system_call(SYS_WAIT4, child, (long)&ended[0], 0, 0);
+    system_call(SYS_CLOSE, int(input_pipe[0]), 0, 0, 0)
+    system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
+    system_call(SYS_CLOSE, int(report_pipe[1]), 0, 0, 0)
+    var failure i32 = 0
+    var reported int = child < 0 ? 0 : system_call(SYS_READ, int(report_pipe[0]), int(&failure), 4, 0)
+    system_call(SYS_CLOSE, int(report_pipe[0]), 0, 0, 0)
+    if child < 0 || reported > 0 {
+        system_call(SYS_CLOSE, int(input_pipe[1]), 0, 0, 0)
+        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
+        if child > 0 {
+            var ended [1]i32
+            system_call(SYS_WAIT4, child, int(&ended[0]), 0, 0)
         }
-        return false;
+        return false
     }
-    result.started = true;
-    long remaining = length(input) < 65536 ? length(input) : 65536;
-    long sent = 0;
-    while (sent < remaining) {
-        long wrote = system_call(SYS_WRITE, (long)input_pipe[1], (long)input + sent, remaining - sent, 0);
-        if (wrote == EINTR) {
-            continue;
+    result.started = true
+    var remaining int = length(input) < 65536 ? length(input) : 65536
+    var sent int = 0
+    for sent < remaining {
+        var wrote int = system_call(SYS_WRITE, int(input_pipe[1]), int(input) + sent, remaining - sent, 0)
+        if wrote == EINTR {
+            continue
         }
-        if (wrote <= 0) {
-            break;
+        if wrote <= 0 {
+            break
         }
-        sent += wrote;
+        sent += wrote
     }
-    system_call(SYS_CLOSE, (long)input_pipe[1], 0, 0, 0);
-    int status[1];
-    status[0] = 0;
-    bool reading = true;
-    bool reaped = false;
-    while (!reaped) {
-        if (reading) {
-            int state = process_collect(result, output_pipe[0], limits.max_output, 5);
-            if (state == 1) {
-                break;
+    system_call(SYS_CLOSE, int(input_pipe[1]), 0, 0, 0)
+    var status [1]i32
+    status[0] = 0
+    var reading bool = true
+    var reaped bool = false
+    for !reaped {
+        if reading {
+            var state i32 = process_collect(result, output_pipe[0], limits.max_output, 5)
+            if state == 1 {
+                break
             }
-            reading = state != 2;
+            reading = state != 2
         }
-        if (system_call(SYS_WAIT4, child, (long)&status[0], WNOHANG, 0) == child) {
-            reaped = true;
-        } else if (process_clock() - started_at > (long)limits.timeout_milliseconds) {
-            result.timed_out = true;
-            break;
-        } else if (!reading) {
-            if (LINUX_32BIT) {
-                int pause32[2];
-                pause32[0] = 0;
-                pause32[1] = 5000000;
-                system_call(SYS_NANOSLEEP, (long)&pause32[0], 0, 0, 0);
+        if system_call(SYS_WAIT4, child, int(&status[0]), WNOHANG, 0) == child {
+            reaped = true
+        } else if process_clock() - started_at > int(limits.timeout_milliseconds) {
+            result.timed_out = true
+            break
+        } else if !reading {
+            if LINUX_32BIT {
+                var pause32 [2]i32
+                pause32[0] = 0
+                pause32[1] = 5000000
+                system_call(SYS_NANOSLEEP, int(&pause32[0]), 0, 0, 0)
             } else {
-                long pause[2];
-                pause[0] = 0;
-                pause[1] = 5000000;
-                system_call(SYS_NANOSLEEP, (long)&pause[0], 0, 0, 0);
+                var pause [2]int
+                pause[0] = 0
+                pause[1] = 5000000
+                system_call(SYS_NANOSLEEP, int(&pause[0]), 0, 0, 0)
             }
         }
     }
-    if (!reaped) {
-        system_call(SYS_KILL, -child, SIGKILL, 0, 0);
-        system_call(SYS_KILL, child, SIGKILL, 0, 0);
-        while (system_call(SYS_WAIT4, child, (long)&status[0], 0, 0) == EINTR) {
+    if !reaped {
+        system_call(SYS_KILL, -child, SIGKILL, 0, 0)
+        system_call(SYS_KILL, child, SIGKILL, 0, 0)
+        for system_call(SYS_WAIT4, child, int(&status[0]), 0, 0) == EINTR {
         }
     }
-    if (reading) {
-        process_collect(result, output_pipe[0], limits.max_output, 0);
+    if reading {
+        process_collect(result, output_pipe[0], limits.max_output, 0)
     }
-    system_call(SYS_CLOSE, (long)output_pipe[0], 0, 0, 0);
-    long code = (long)status[0] & 65535;
-    result.exit_code = (code & 127) == 0 ? (int)((code >> 8) & 255) : 128 + (int)(code & 127);
-    if (!reaped) {
-        result.exit_code = 1;
+    system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
+    var code int = int(status[0]) & 65535
+    result.exit_code = (code & 127) == 0 ? i32(code >> 8 & 255) : 128 + i32(code & 127)
+    if !reaped {
+        result.exit_code = 1
     }
-    result.milliseconds = process_clock() - started_at;
-    return true;
+    result.milliseconds = process_clock() - started_at
+    return true
 }

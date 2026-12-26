@@ -1,19 +1,21 @@
-import linux;
+import (
+    linux
+)
 
-bool secure_bytes(byte *target, long length) {
-    if (length < 0) {
-        return false;
+func secure_bytes(target *byte, length int) bool {
+    if length < 0 {
+        return false
     }
-    long done = 0;
-    while (done < length) {
-        long got = system_call(SYS_GETRANDOM, (long)&target[done], length - done, 0, 0);
-        if (got == EINTR) {
-            continue;
+    var done int = 0
+    for done < length {
+        var got int = system_call(SYS_GETRANDOM, int(&target[done]), length - done, 0, 0)
+        if got == EINTR {
+            continue
         }
-        if (got <= 0) {
-            return false;
+        if got <= 0 {
+            return false
         }
-        done += got;
+        done += got
     }
-    return true;
+    return true
 }

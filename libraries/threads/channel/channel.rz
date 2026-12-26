@@ -1,42 +1,42 @@
-struct Channel {
-    long lock;
-    long readable;
-    long writable;
-    long *items;
-    long *sequences;
-    long mask;
-    int capacity;
-    int head;
-    int count;
-    bool closed;
-    bool unbuffered;
-    bool ring;
-    long sent;
-    long taken;
-    long closed_flag;
-    long send_waiters;
-    long recv_waiters;
-    long send_notified;
-    long recv_notified;
-    long pad_enq[7];
-    long enqueue_pos;
-    long pad_deq[7];
-    long dequeue_pos;
+type Channel struct {
+    lock int
+    readable int
+    writable int
+    items *int
+    sequences *int
+    mask int
+    capacity i32
+    head i32
+    count i32
+    closed bool
+    unbuffered bool
+    ring bool
+    sent int
+    taken int
+    closed_flag int
+    send_waiters int
+    recv_waiters int
+    send_notified int
+    recv_notified int
+    pad_enq [7]int
+    enqueue_pos int
+    pad_deq [7]int
+    dequeue_pos int
 }
 
-enum ChannelResult {
-    RECEIVED,
-    EMPTY,
-    TIMED_OUT,
-    CLOSED,
+type ChannelResult enum {
+    RECEIVED
+    EMPTY
+    TIMED_OUT
+    CLOSED
 }
 
-struct ChannelSignals {
-    long lock;
-    long changed;
-    long sequence;
-    long waiters;
-    long turn;
+type ChannelSignals struct {
+    lock int
+    changed int
+    sequence int
+    waiters int
+    turn int
 }
 
-ChannelSignals channel_signals;
+var channel_signals ChannelSignals

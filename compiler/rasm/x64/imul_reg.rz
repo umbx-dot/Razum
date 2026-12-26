@@ -1,19 +1,21 @@
-import x64.register;
+import (
+    x64.register
+)
 
-int x64_imul_reg(byte code[], int at, bool wide, X64Register dest, X64Register source) {
-    if ((uint)dest > 15 || (uint)source > 15 || at < 0) {
-        return -1;
+func x64_imul_reg(code []byte, at i32, wide bool, dest X64Register, source X64Register) i32 {
+    if u32(dest) > 15 || u32(source) > 15 || at < 0 {
+        return -1
     }
-    int rex = ((int)wide << 3) | (((int)dest >> 3) << 2) | ((int)source >> 3);
-    if (at > code.length - 3 - (int)(rex != 0)) {
-        return -1;
+    var rex i32 = i32(wide) << 3 | i32(dest) >> 3 << 2 | i32(source) >> 3
+    if at > code.length - 3 - i32(rex != 0) {
+        return -1
     }
-    if (rex != 0) {
-        code[at] = (byte)(0x40 | rex);
-        at++;
+    if rex != 0 {
+        code[at] = byte(64 | rex)
+        at++
     }
-    code[at] = 0x0f;
-    code[at + 1] = 0xaf;
-    code[at + 2] = (byte)(0xc0 | (((int)dest & 7) << 3) | ((int)source & 7));
-    return at + 3;
+    code[at] = 15
+    code[at + 1] = 175
+    code[at + 2] = byte(192 | (i32(dest) & 7) << 3 | i32(source) & 7)
+    return at + 3
 }

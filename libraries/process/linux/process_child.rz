@@ -1,87 +1,89 @@
-import linux;
-import text;
+import (
+    linux
+    text
+)
 
-void process_child(string command, string directory, ProcessLimits limits, int input, int output, int report, long tasks, long executable_fd) {
-    system_call(SYS_SETPGID, 0, 0, 0, 0);
-    linux_dup_to(input, 0);
-    linux_dup_to(output, 1);
-    linux_dup_to(output, 2);
-    int error = 0;
-    if (length(directory) > 0) {
-        error = (int)system_call(SYS_CHDIR, (long)directory, 0, 0, 0);
+func process_child(command string, directory string, limits ProcessLimits, input i32, output i32, report i32, tasks int, executable_fd int) {
+    system_call(SYS_SETPGID, 0, 0, 0, 0)
+    linux_dup_to(input, 0)
+    linux_dup_to(output, 1)
+    linux_dup_to(output, 2)
+    var error i32 = 0
+    if length(directory) > 0 {
+        error = i32(system_call(SYS_CHDIR, int(directory), 0, 0, 0))
     }
-    long limit[2];
-    uint limit32[2];
-    if (error == 0 && limits.max_memory > 0) {
-        if (LINUX_32BIT) {
-            uint capped = limits.max_memory > 2147483647 ? (uint)2147483647 : (uint)limits.max_memory;
-            limit32[0] = capped;
-            limit32[1] = capped;
-            system_call(SYS_SETRLIMIT, RLIMIT_AS, (long)&limit32[0], 0, 0);
+    var limit [2]int
+    var limit32 [2]u32
+    if error == 0 && limits.max_memory > 0 {
+        if LINUX_32BIT {
+            var capped u32 = limits.max_memory > 2147483647 ? u32(2147483647) : u32(limits.max_memory)
+            limit32[0] = capped
+            limit32[1] = capped
+            system_call(SYS_SETRLIMIT, RLIMIT_AS, int(&limit32[0]), 0, 0)
         } else {
-            limit[0] = limits.max_memory;
-            limit[1] = limits.max_memory;
-            system_call(SYS_SETRLIMIT, RLIMIT_AS, (long)&limit[0], 0, 0);
+            limit[0] = limits.max_memory
+            limit[1] = limits.max_memory
+            system_call(SYS_SETRLIMIT, RLIMIT_AS, int(&limit[0]), 0, 0)
         }
     }
-    if (error == 0 && limits.max_processes > 0 && tasks >= 0) {
-        long target = tasks + limits.max_processes;
-        if (LINUX_32BIT) {
-            uint capped = target > 2147483647 ? (uint)2147483647 : (uint)target;
-            limit32[0] = capped;
-            limit32[1] = capped;
-            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, (long)&limit32[0], 0, 0);
+    if error == 0 && limits.max_processes > 0 && tasks >= 0 {
+        var target int = tasks + limits.max_processes
+        if LINUX_32BIT {
+            var capped u32 = target > 2147483647 ? u32(2147483647) : u32(target)
+            limit32[0] = capped
+            limit32[1] = capped
+            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, int(&limit32[0]), 0, 0)
         } else {
-            limit[0] = target;
-            limit[1] = target;
-            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, (long)&limit[0], 0, 0);
+            limit[0] = target
+            limit[1] = target
+            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, int(&limit[0]), 0, 0)
         }
     }
-    char storage[8192];
-    char *arguments[256];
-    if (error == 0 && process_arguments(command, storage, arguments) == 0) {
-        error = -2;
+    var storage [8192]char
+    var arguments [256]*char
+    if error == 0 && process_arguments(command, storage, arguments) == 0 {
+        error = -2
     }
-    if (error == 0) {
-        string program = (string)&storage[0];
-        if (executable_fd >= 0) {
-            error = (int)system_call6(SYS_EXECVEAT, executable_fd, (long)"", (long)&arguments[0], process_environment(), AT_EMPTY_PATH, 0);
-        } else if (find_char(program, "/") >= 0) {
-            error = (int)system_call(SYS_EXECVE, (long)arguments[0], (long)&arguments[0], process_environment(), 0);
+    if error == 0 {
+        var program string = string(&storage[0])
+        if executable_fd >= 0 {
+            error = i32(system_call6(SYS_EXECVEAT, executable_fd, int(""), int(&arguments[0]), process_environment(), AT_EMPTY_PATH, 0))
+        } else if find_char(program, "/") >= 0 {
+            error = i32(system_call(SYS_EXECVE, int(arguments[0]), int(&arguments[0]), process_environment(), 0))
         } else {
-            char search[4096];
-            if (environment_value("PATH", search) < 0) {
-                copy(search, "/usr/local/bin:/usr/bin:/bin");
+            var search [4096]char
+            if environment_value("PATH", search) < 0 {
+                copy(search, "/usr/local/bin:/usr/bin:/bin")
             }
-            error = -2;
-            long at = 0;
-            char candidate[4096];
-            while (search[at] != "\0" || at == 0) {
-                long used = 0;
-                while (search[at] != "\0" && search[at] != ":" && used < 3000) {
-                    candidate[used] = search[at];
-                    used++;
-                    at++;
+            error = -2
+            var at int = 0
+            var candidate [4096]char
+            for search[at] != "\0" || at == 0 {
+                var used int = 0
+                for search[at] != "\0" && search[at] != ":" && used < 3000 {
+                    candidate[used] = search[at]
+                    used++
+                    at++
                 }
-                if (used == 0) {
-                    candidate[0] = ".";
-                    used = 1;
+                if used == 0 {
+                    candidate[0] = "."
+                    used = 1
                 }
-                candidate[used] = "/";
-                candidate[used + 1] = "\0";
-                concat(candidate, program);
-                long tried = system_call(SYS_EXECVE, (long)&candidate[0], (long)&arguments[0], process_environment(), 0);
-                if (tried != -2 || error == -2) {
-                    error = (int)tried;
+                candidate[used] = "/"
+                candidate[used + 1] = "\0"
+                concat(candidate, program)
+                var tried int = system_call(SYS_EXECVE, int(&candidate[0]), int(&arguments[0]), process_environment(), 0)
+                if tried != -2 || error == -2 {
+                    error = i32(tried)
                 }
-                if (search[at] == ":") {
-                    at++;
+                if search[at] == ":" {
+                    at++
                 } else {
-                    break;
+                    break
                 }
             }
         }
     }
-    system_call(SYS_WRITE, (long)report, (long)&error, 4, 0);
-    system_call(SYS_EXIT, 127, 0, 0, 0);
+    system_call(SYS_WRITE, int(report), int(&error), 4, 0)
+    system_call(SYS_EXIT, 127, 0, 0, 0)
 }

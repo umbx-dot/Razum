@@ -1,4 +1,4 @@
-double sqrt(double value) {
+func sqrt(value float) float {
     asm {
         sqrtsd xmm0, qword [rsp + .value]
     }

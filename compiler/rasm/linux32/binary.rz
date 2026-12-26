@@ -1,114 +1,304 @@
-import elf.abi32;
-import bytes.write_ordered;
+import (
+    elf.abi32
+    bytes.write_ordered
+)
 
-enum Linux32Binary {
-    AND, OR, XOR, SHL, SHR, SAR
+type Linux32Binary enum {
+    AND
+    OR
+    XOR
+    SHL
+    SHR
+    SAR
 }
 
-int linux32_binary(byte code[], int at, Elf32Abi abi, int op) {
-    if (at < 0 || at > code.length - 12 || op < 0 || op > (int)Linux32Binary.SAR) { return -1; }
-    bool big = elf32_big_endian(abi);
-    Linux32Binary kind = (Linux32Binary)op;
-    uint first = 0;
-    uint second = 0;
-    uint third = 0;
-    int w1 = 4;
-    int w2 = 0;
-    int w3 = 0;
-    switch (abi) {
-        case Elf32Abi.I386:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0xc821; w1 = 2; break;
-                case Linux32Binary.OR: first = 0xc809; w1 = 2; break;
-                case Linux32Binary.XOR: first = 0xc831; w1 = 2; break;
-                case Linux32Binary.SHL: first = 0xe0d391; w1 = 3; break;
-                case Linux32Binary.SHR: first = 0xe8d391; w1 = 3; break;
-                case Linux32Binary.SAR: first = 0xf8d391; w1 = 3; break;
-            }
-            break;
-        case Elf32Abi.ARM_EABI:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0xe0010000; break;
-                case Linux32Binary.OR: first = 0xe1810000; break;
-                case Linux32Binary.XOR: first = 0xe0210000; break;
-                case Linux32Binary.SHL: first = 0xe200001f; second = 0xe1a00011; w2 = 4; break;
-                case Linux32Binary.SHR: first = 0xe200001f; second = 0xe1a00031; w2 = 4; break;
-                case Linux32Binary.SAR: first = 0xe200001f; second = 0xe1a00051; w2 = 4; break;
-            }
-            break;
-        case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0x00621024; break;
-                case Linux32Binary.OR: first = 0x00621025; break;
-                case Linux32Binary.XOR: first = 0x00621026; break;
-                case Linux32Binary.SHL: first = 0x00431004; break;
-                case Linux32Binary.SHR: first = 0x00431006; break;
-                case Linux32Binary.SAR: first = 0x00431007; break;
-            }
-            break;
-        case Elf32Abi.POWERPC:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0x7c831838; break;
-                case Linux32Binary.OR: first = 0x7c831b78; break;
-                case Linux32Binary.XOR: first = 0x7c831a78; break;
-                case Linux32Binary.SHL: first = 0x546306fe; second = 0x7c831830; w2 = 4; break;
-                case Linux32Binary.SHR: first = 0x546306fe; second = 0x7c831c30; w2 = 4; break;
-                case Linux32Binary.SAR: first = 0x546306fe; second = 0x7c831e30; w2 = 4; break;
-            }
-            break;
-        case Elf32Abi.M68K:
-            w1 = 2;
-            switch (kind) {
-                case Linux32Binary.AND: first = 0xc081; break;
-                case Linux32Binary.OR: first = 0x8081; break;
-                case Linux32Binary.XOR: first = 0xb380; break;
-                case Linux32Binary.SHL: first = 0x0280; second = 31; w2 = 4; third = 0xe1a92001; w3 = 4; break;
-                case Linux32Binary.SHR: first = 0x0280; second = 31; w2 = 4; third = 0xe0a92001; w3 = 4; break;
-                case Linux32Binary.SAR: first = 0x0280; second = 31; w2 = 4; third = 0xe0a12001; w3 = 4; break;
-            }
-            break;
-        case Elf32Abi.SH4:
-            w1 = 2;
-            switch (kind) {
-                case Linux32Binary.AND: first = 0x2019; break;
-                case Linux32Binary.OR: first = 0x201b; break;
-                case Linux32Binary.XOR: first = 0x201a; break;
-                case Linux32Binary.SHL: first = 0xc91f; second = 0x6013410d; w2 = 4; break;
-                case Linux32Binary.SHR: first = 0xc91f; second = 0x410d600b; w2 = 4; third = 0x6013; w3 = 2; break;
-                case Linux32Binary.SAR: first = 0xc91f; second = 0x410c600b; w2 = 4; third = 0x6013; w3 = 2; break;
-            }
-            break;
-        case Elf32Abi.SPARC:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0x900a4008; break;
-                case Linux32Binary.OR: first = 0x90124008; break;
-                case Linux32Binary.XOR: first = 0x901a4008; break;
-                case Linux32Binary.SHL: first = 0x912a4008; break;
-                case Linux32Binary.SHR: first = 0x91324008; break;
-                case Linux32Binary.SAR: first = 0x913a4008; break;
-            }
-            break;
-        case Elf32Abi.ARC700:
-            switch (kind) {
-                case Linux32Binary.AND: first = 0x00002104; break;
-                case Linux32Binary.OR: first = 0x00002105; break;
-                case Linux32Binary.XOR: first = 0x00002107; break;
-                case Linux32Binary.SHL: first = 0x00002900; break;
-                case Linux32Binary.SHR: first = 0x00002901; break;
-                case Linux32Binary.SAR: first = 0x00002902; break;
-            }
-            break;
-        default: return -1;
+func linux32_binary(code []byte, at i32, abi Elf32Abi, op i32) i32 {
+    if at < 0 || at > code.length - 12 || op < 0 || op > i32(Linux32Binary.SAR) {
+        return -1
     }
-    encoder_write_ordered(code, at, first, w1, big);
-    at += w1;
-    if (w2 != 0) {
-        encoder_write_ordered(code, at, second, w2, big);
-        at += w2;
+    var big bool = elf32_big_endian(abi)
+    var kind Linux32Binary = Linux32Binary(op)
+    var first u32 = 0
+    var second u32 = 0
+    var third u32 = 0
+    var w1 i32 = 4
+    var w2 i32 = 0
+    var w3 i32 = 0
+    switch abi {
+    case Elf32Abi.I386:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 51233
+            w1 = 2
+            break
+        case Linux32Binary.OR:
+            first = 51209
+            w1 = 2
+            break
+        case Linux32Binary.XOR:
+            first = 51249
+            w1 = 2
+            break
+        case Linux32Binary.SHL:
+            first = 14734225
+            w1 = 3
+            break
+        case Linux32Binary.SHR:
+            first = 15258513
+            w1 = 3
+            break
+        case Linux32Binary.SAR:
+            first = 16307089
+            w1 = 3
+            break
+        }
+        break
+    case Elf32Abi.ARM_EABI:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 3758161920
+            break
+        case Linux32Binary.OR:
+            first = 3783327744
+            break
+        case Linux32Binary.XOR:
+            first = 3760259072
+            break
+        case Linux32Binary.SHL:
+            first = 3791650847
+            second = 3785359377
+            w2 = 4
+            break
+        case Linux32Binary.SHR:
+            first = 3791650847
+            second = 3785359409
+            w2 = 4
+            break
+        case Linux32Binary.SAR:
+            first = 3791650847
+            second = 3785359441
+            w2 = 4
+            break
+        }
+        break
+    case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 6426660
+            break
+        case Linux32Binary.OR:
+            first = 6426661
+            break
+        case Linux32Binary.XOR:
+            first = 6426662
+            break
+        case Linux32Binary.SHL:
+            first = 4395012
+            break
+        case Linux32Binary.SHR:
+            first = 4395014
+            break
+        case Linux32Binary.SAR:
+            first = 4395015
+            break
+        }
+        break
+    case Elf32Abi.POWERPC:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 2088966200
+            break
+        case Linux32Binary.OR:
+            first = 2088967032
+            break
+        case Linux32Binary.XOR:
+            first = 2088966776
+            break
+        case Linux32Binary.SHL:
+            first = 1415775998
+            second = 2088966192
+            w2 = 4
+            break
+        case Linux32Binary.SHR:
+            first = 1415775998
+            second = 2088967216
+            w2 = 4
+            break
+        case Linux32Binary.SAR:
+            first = 1415775998
+            second = 2088967728
+            w2 = 4
+            break
+        }
+        break
+    case Elf32Abi.M68K:
+        w1 = 2
+        switch kind {
+        case Linux32Binary.AND:
+            first = 49281
+            break
+        case Linux32Binary.OR:
+            first = 32897
+            break
+        case Linux32Binary.XOR:
+            first = 45952
+            break
+        case Linux32Binary.SHL:
+            first = 640
+            second = 31
+            w2 = 4
+            third = 3785957377
+            w3 = 4
+            break
+        case Linux32Binary.SHR:
+            first = 640
+            second = 31
+            w2 = 4
+            third = 3769180161
+            w3 = 4
+            break
+        case Linux32Binary.SAR:
+            first = 640
+            second = 31
+            w2 = 4
+            third = 3768655873
+            w3 = 4
+            break
+        }
+        break
+    case Elf32Abi.SH4:
+        w1 = 2
+        switch kind {
+        case Linux32Binary.AND:
+            first = 8217
+            break
+        case Linux32Binary.OR:
+            first = 8219
+            break
+        case Linux32Binary.XOR:
+            first = 8218
+            break
+        case Linux32Binary.SHL:
+            first = 51487
+            second = 1611874573
+            w2 = 4
+            break
+        case Linux32Binary.SHR:
+            first = 51487
+            second = 1091395595
+            w2 = 4
+            third = 24595
+            w3 = 2
+            break
+        case Linux32Binary.SAR:
+            first = 51487
+            second = 1091330059
+            w2 = 4
+            third = 24595
+            w3 = 2
+            break
+        }
+        break
+    case Elf32Abi.SPARC:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 2416590856
+            break
+        case Linux32Binary.OR:
+            first = 2417115144
+            break
+        case Linux32Binary.XOR:
+            first = 2417639432
+            break
+        case Linux32Binary.SHL:
+            first = 2435465224
+            break
+        case Linux32Binary.SHR:
+            first = 2435989512
+            break
+        case Linux32Binary.SAR:
+            first = 2436513800
+            break
+        }
+        break
+    case Elf32Abi.ARC700:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 8452
+            break
+        case Linux32Binary.OR:
+            first = 8453
+            break
+        case Linux32Binary.XOR:
+            first = 8455
+            break
+        case Linux32Binary.SHL:
+            first = 10496
+            break
+        case Linux32Binary.SHR:
+            first = 10497
+            break
+        case Linux32Binary.SAR:
+            first = 10498
+            break
+        }
+        break
+    case Elf32Abi.RISCV32:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 11892019
+            break
+        case Linux32Binary.OR:
+            first = 11887923
+            break
+        case Linux32Binary.XOR:
+            first = 11879731
+            break
+        case Linux32Binary.SHL:
+            first = 11867443
+            break
+        case Linux32Binary.SHR:
+            first = 11883827
+            break
+        case Linux32Binary.SAR:
+            first = 1085625651
+            break
+        }
+        break
+    case Elf32Abi.LOONG32:
+        switch kind {
+        case Linux32Binary.AND:
+            first = 1348740
+            break
+        case Linux32Binary.OR:
+            first = 1381508
+            break
+        case Linux32Binary.XOR:
+            first = 1414276
+            break
+        case Linux32Binary.SHL:
+            first = 1512580
+            break
+        case Linux32Binary.SHR:
+            first = 1545348
+            break
+        case Linux32Binary.SAR:
+            first = 1578116
+            break
+        }
+        break
+    default:
+        return -1
     }
-    if (w3 != 0) {
-        encoder_write_ordered(code, at, third, w3, big);
-        at += w3;
+    encoder_write_ordered(code, at, first, w1, big)
+    at += w1
+    if w2 != 0 {
+        encoder_write_ordered(code, at, second, w2, big)
+        at += w2
     }
-    return at;
+    if w3 != 0 {
+        encoder_write_ordered(code, at, third, w3, big)
+        at += w3
+    }
+    return at
 }

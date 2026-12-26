@@ -1,4 +1,4 @@
-struct Hasher {
-    long handle;
-    Hash kind;
+type Hasher struct {
+    handle int
+    kind Hash
 }

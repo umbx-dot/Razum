@@ -1,46 +1,48 @@
-import net.address.parse;
-import net.address.family;
-import net.types;
-import text;
+import (
+    net.address.parse
+    net.address.family
+    net.types
+    text
+)
 
-bool net_ip(NetAddress *address, string host, int port) {
-    if (address == null) {
-        return false;
+func net_ip(address *NetAddress, host string, port i32) bool {
+    if address == nil {
+        return false
     }
-    address.length = 0;
-    if (port < 0 || port > 65535) {
-        return false;
+    address.length = 0
+    if port < 0 || port > 65535 {
+        return false
     }
-    char text[48];
-    long size = length(host);
-    if (size >= text.length) {
-        return false;
+    var text [48]char
+    var size int = length(host)
+    if size >= text.length {
+        return false
     }
-    if (equals(host, "localhost")) {
-        copy(text, "127.0.0.1");
-    } else if (size > 1 && host[0] == "[" && host[size - 1] == "]") {
-        substring(text, host, 1, size - 2);
+    if equals(host, "localhost") {
+        copy(text, "127.0.0.1")
+    } else if size > 1 && host[0] == "[" && host[size - 1] == "]" {
+        substring(text, host, 1, size - 2)
     } else {
-        copy(text, host);
+        copy(text, host)
     }
-    for (int index = 0; index < 28; index++) {
-        address.bytes[index] = 0;
+    for index := i32(0); index < 28; index++ {
+        address.bytes[index] = 0
     }
-    ushort *family_field = (ushort *)&address.bytes[0];
-    if (net_parse_ipv4(text, 0, address.bytes, 4)) {
-        *family_field = (ushort)net_native_family(NET_IPV4);
-        address.length = 16;
+    var family_field *u16 = (*u16)(&address.bytes[0])
+    if net_parse_ipv4(text, 0, address.bytes, 4) {
+        *family_field = u16(net_native_family(NET_IPV4))
+        address.length = 16
     } else {
-        for (int index = 4; index < 8; index++) {
-            address.bytes[index] = 0;
+        for index := i32(4); index < 8; index++ {
+            address.bytes[index] = 0
         }
-        if (!net_parse_ipv6(text, address.bytes, 8)) {
-            return false;
+        if !net_parse_ipv6(text, address.bytes, 8) {
+            return false
         }
-        *family_field = (ushort)net_native_family(NET_IPV6);
-        address.length = 28;
+        *family_field = u16(net_native_family(NET_IPV6))
+        address.length = 28
     }
-    address.bytes[2] = (byte)(port >> 8);
-    address.bytes[3] = (byte)port;
-    return true;
+    address.bytes[2] = byte(port >> 8)
+    address.bytes[3] = byte(port)
+    return true
 }

@@ -1,1 +1,1 @@
-const uint INFINITE = 0xFFFFFFFF;
+const INFINITE u32 = 4294967295

@@ -1,57 +1,55 @@
-const int TOML_STRING = 1;
-const int TOML_INT64 = 2;
-const int TOML_BOOLEAN = 3;
-const int TOML_ARRAY = 4;
-const int TOML_TABLE = 5;
+const TOML_STRING i32 = 1
+const TOML_INT64 i32 = 2
+const TOML_BOOLEAN i32 = 3
+const TOML_ARRAY i32 = 4
+const TOML_TABLE i32 = 5
+const TOML_IMPLICIT i32 = 0
+const TOML_INLINE i32 = 1
+const TOML_DOTTED i32 = 2
+const TOML_HEADER i32 = 3
+const TOML_TABLE_ARRAY i32 = 4
+const TOML_OK i32 = 0
+const TOML_CAPACITY i32 = 1
+const TOML_SYNTAX i32 = 2
+const TOML_DUPLICATE i32 = 3
+const TOML_STRING_ERROR i32 = 4
+const TOML_INTEGER_ERROR i32 = 5
+const TOML_UNSUPPORTED i32 = 6
+const TOML_NESTING i32 = 7
+const TOML_ENCODING i32 = 8
 
-const int TOML_IMPLICIT = 0;
-const int TOML_INLINE = 1;
-const int TOML_DOTTED = 2;
-const int TOML_HEADER = 3;
-const int TOML_TABLE_ARRAY = 4;
-
-const int TOML_OK = 0;
-const int TOML_CAPACITY = 1;
-const int TOML_SYNTAX = 2;
-const int TOML_DUPLICATE = 3;
-const int TOML_STRING_ERROR = 4;
-const int TOML_INTEGER_ERROR = 5;
-const int TOML_UNSUPPORTED = 6;
-const int TOML_NESTING = 7;
-const int TOML_ENCODING = 8;
-
-struct RzTomlNode {
-    RzTomlNode *first;
-    RzTomlNode *last;
-    RzTomlNode *next;
-    char *key;
-    char *text;
-    long number;
-    int kind;
-    int form;
-    int size;
-    int line;
-    int start;
-    int end;
+type RzTomlNode struct {
+    first *RzTomlNode
+    last *RzTomlNode
+    next *RzTomlNode
+    key *char
+    text *char
+    number int
+    kind i32
+    form i32
+    size i32
+    line i32
+    start i32
+    end i32
 }
 
-struct TomlReader {
-    byte *input;
-    int length;
-    int pos;
-    int line;
-    int status;
-    RzTomlNode *nodes;
-    int capacity;
-    int count;
-    char *text;
-    int text_capacity;
-    int used;
+type TomlReader struct {
+    input *byte
+    length i32
+    pos i32
+    line i32
+    status i32
+    nodes *RzTomlNode
+    capacity i32
+    count i32
+    text *char
+    text_capacity i32
+    used i32
 }
 
-struct TomlKey {
-    int offset;
-    int size;
-    int line;
-    int start;
+type TomlKey struct {
+    offset i32
+    size i32
+    line i32
+    start i32
 }

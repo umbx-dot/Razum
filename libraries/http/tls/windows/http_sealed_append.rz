@@ -1,24 +1,26 @@
-import http.state;
-import http.memory;
+import (
+    http.state
+    http.memory
+)
 
-void http_sealed_reserve(HttpWorker *worker, long more) {
-    long needed = worker.sealed_used + more;
-    if (needed <= worker.sealed_capacity) {
-        return;
+func http_sealed_reserve(worker *HttpWorker, more int) {
+    var needed int = worker.sealed_used + more
+    if needed <= worker.sealed_capacity {
+        return
     }
-    long size = worker.sealed_capacity * 2;
-    while (size < needed) {
-        size *= 2;
+    var size int = worker.sealed_capacity * 2
+    for size < needed {
+        size *= 2
     }
-    char *bigger = new char[size];
-    http_copy(bigger, worker.sealed, worker.sealed_used);
-    free(worker.sealed);
-    worker.sealed = bigger;
-    worker.sealed_capacity = size;
+    var bigger *char = new(char, size)
+    http_copy(bigger, worker.sealed, worker.sealed_used)
+    free(worker.sealed)
+    worker.sealed = bigger
+    worker.sealed_capacity = size
 }
 
-void http_sealed_append(HttpWorker *worker, char *data, long length) {
-    http_sealed_reserve(worker, length);
-    http_copy(&worker.sealed[worker.sealed_used], data, length);
-    worker.sealed_used += length;
+func http_sealed_append(worker *HttpWorker, data *char, length int) {
+    http_sealed_reserve(worker, length)
+    http_copy(&worker.sealed[worker.sealed_used], data, length)
+    worker.sealed_used += length
 }

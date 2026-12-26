@@ -1,5 +1,7 @@
-import winsock;
+import (
+    winsock
+)
 
-int net_listen(long socket, int backlog) {
-    return net_wsa_result(listen(socket, backlog));
+func net_listen(socket int, backlog i32) i32 {
+    return net_wsa_result(listen(socket, backlog))
 }

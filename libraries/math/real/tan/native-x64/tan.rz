@@ -1,4 +1,4 @@
-double tan(double value) {
+func tan(value float) float {
     asm {
         fld qword [rsp + .value]
         fptan

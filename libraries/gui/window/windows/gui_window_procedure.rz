@@ -1,113 +1,113 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.render;
-import gui.input;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.render
+    gui.input
+    windows
+)
 
-import windows;
-
-long gui_window_procedure(long window, uint message, ulong wparam, long lparam) {
-    if (message == WM_HOTKEY && wparam == 1) {
-        gui.hidden = !gui.hidden;
-        if (gui.hidden) {
-            ShowWindow(window, SW_HIDE);
-            gui.mouse_inside = false;
-            gui.mouse_down = false;
-            gui.active = -1;
-            gui.focus = -1;
+func gui_window_procedure(window int, message u32, wparam u64, lparam int) int {
+    if message == WM_HOTKEY && wparam == 1 {
+        gui.hidden = !gui.hidden
+        if gui.hidden {
+            ShowWindow(window, SW_HIDE)
+            gui.mouse_inside = false
+            gui.mouse_down = false
+            gui.active = -1
+            gui.focus = -1
         } else {
-            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
         }
-        return 0;
+        return 0
     }
-    if (message == WM_NCHITTEST && (gui.window_flags & GUI_WINDOW_TOPMOST) != 0 && !gui.click_through) {
-        POINT position = {(int)(short)lparam, (int)(short)(lparam >> 16)};
-        if (ScreenToClient(window, position) != 0 && gui_overlay_drag_hit(position.x / gui.scale, position.y / gui.scale)) {
-            return HTCAPTION;
+    if message == WM_NCHITTEST && (gui.window_flags & GUI_WINDOW_TOPMOST) != 0 && !gui.click_through {
+        var position POINT = {i32(i16(lparam)), i32(i16(lparam >> 16))}
+        if ScreenToClient(window, position) != 0 && gui_overlay_drag_hit(position.x / gui.scale, position.y / gui.scale) {
+            return HTCAPTION
         }
     }
-    if (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
-        gui.mouse_x = (double)(short)lparam / gui.scale;
-        gui.mouse_y = (double)(short)(lparam >> 16) / gui.scale;
-        gui.mouse_inside = true;
+    if message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP {
+        gui.mouse_x = float(i16(lparam)) / gui.scale
+        gui.mouse_y = float(i16(lparam >> 16)) / gui.scale
+        gui.mouse_inside = true
     }
-    if (message == WM_MOUSEMOVE) {
-        if (!gui.tracking && window != 0) {
-            TRACKMOUSEEVENT track;
-            track.size = 24;
-            track.flags = TME_LEAVE;
-            track.window = window;
-            TrackMouseEvent(track);
-            gui.tracking = true;
+    if message == WM_MOUSEMOVE {
+        if !gui.tracking && window != 0 {
+            var track TRACKMOUSEEVENT
+            track.size = 24
+            track.flags = TME_LEAVE
+            track.window = window
+            TrackMouseEvent(track)
+            gui.tracking = true
         }
-        return 0;
+        return 0
     }
-    if (message == WM_MOUSELEAVE) {
-        gui.mouse_inside = false;
-        gui.tracking = false;
-        return 0;
+    if message == WM_MOUSELEAVE {
+        gui.mouse_inside = false
+        gui.tracking = false
+        return 0
     }
-    if (message == WM_LBUTTONDOWN) {
-        gui.shift_key = (wparam & 4) != 0;
-        gui.mouse_down = true;
-        gui.pressed = true;
-        if (window != 0) {
-            SetCapture(window);
+    if message == WM_LBUTTONDOWN {
+        gui.shift_key = (wparam & 4) != 0
+        gui.mouse_down = true
+        gui.pressed = true
+        if window != 0 {
+            SetCapture(window)
         }
-        return 0;
+        return 0
     }
-    if (message == WM_LBUTTONUP) {
-        gui.mouse_down = false;
-        gui.released = true;
-        if (window != 0) {
-            ReleaseCapture();
+    if message == WM_LBUTTONUP {
+        gui.mouse_down = false
+        gui.released = true
+        if window != 0 {
+            ReleaseCapture()
         }
-        return 0;
+        return 0
     }
-    if (message == WM_CHAR) {
-        gui_type((ushort)wparam);
-        return 0;
+    if message == WM_CHAR {
+        gui_type(u16(wparam))
+        return 0
     }
-    if (message == WM_KEYDOWN) {
-        int key = (int)wparam;
-        gui_note_key(key);
-        if (!gui_edit_command(key, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0)) {
-            gui_push_event(-key);
+    if message == WM_KEYDOWN {
+        var key i32 = i32(wparam)
+        gui_note_key(key)
+        if !gui_edit_command(key, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0) {
+            gui_push_event(-key)
         }
-        return 0;
+        return 0
     }
-    if (message == WM_SETCURSOR && (lparam & 0xFFFF) == HTCLIENT) {
-        SetCursor(LoadCursorA(0, gui.cursor));
-        return 1;
+    if message == WM_SETCURSOR && (lparam & 65535) == HTCLIENT {
+        SetCursor(LoadCursorA(0, gui.cursor))
+        return 1
     }
-    if (message == WM_SIZE) {
-        gui.width = (int)(lparam & 0xFFFF);
-        gui.height = (int)((lparam >> 16) & 0xFFFF);
-        return 0;
+    if message == WM_SIZE {
+        gui.width = i32(lparam & 65535)
+        gui.height = i32(lparam >> 16 & 65535)
+        return 0
     }
-    if (message == WM_PAINT) {
-        PAINTSTRUCT paint;
-        long dc = BeginPaint(window, paint);
-        if (!gui.transparent) {
-            BitBlt(dc, 0, 0, gui.buffer_width, gui.buffer_height, gui.memory_dc, 0, 0, SRCCOPY);
+    if message == WM_PAINT {
+        var paint PAINTSTRUCT
+        var dc int = BeginPaint(window, paint)
+        if !gui.transparent {
+            BitBlt(dc, 0, 0, gui.buffer_width, gui.buffer_height, gui.memory_dc, 0, 0, SRCCOPY)
         }
-        EndPaint(window, paint);
-        return 0;
+        EndPaint(window, paint)
+        return 0
     }
-    if (message == WM_ERASEBKGND) {
-        return 1;
+    if message == WM_ERASEBKGND {
+        return 1
     }
-    if (message == WM_DPICHANGED) {
-        gui.scale = (double)(wparam & 0xFFFF) / 96;
-        gui.buffer_width = 0;
-        RECT *area = (RECT *)lparam;
-        SetWindowPos(window, 0, area.left, area.top, area.right - area.left, area.bottom - area.top,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
-        return 0;
+    if message == WM_DPICHANGED {
+        gui.scale = float(wparam & 65535) / 96
+        gui.buffer_width = 0
+        var area *RECT = (*RECT)(lparam)
+        SetWindowPos(window, 0, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOZORDER | SWP_NOACTIVATE)
+        return 0
     }
-    if (message == WM_CLOSE) {
-        gui.quit = true;
-        return 0;
+    if message == WM_CLOSE {
+        gui.quit = true
+        return 0
     }
-    return DefWindowProcW(window, message, wparam, lparam);
+    return DefWindowProcW(window, message, wparam, lparam)
 }

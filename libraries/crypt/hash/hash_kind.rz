@@ -1,1 +1,7 @@
-enum Hash { MD5, SHA1, SHA256, SHA384, SHA512 }
+type Hash enum {
+    MD5
+    SHA1
+    SHA256
+    SHA384
+    SHA512
+}

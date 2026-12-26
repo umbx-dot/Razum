@@ -299,6 +299,7 @@ const AsmUnit *resolve_assembly_unit(const AsmUnit *unit, void *context);
 void emit_asm_block(FunctionContext *context, const char *text);
 Operand string_address(FunctionContext *context, const char *bytes, size_t length);
 void emit_function(ProgramContext *program, Function *function, TextBuffer *output);
+void peephole_x64_assembly(TextBuffer *input);
 
 void emit_pe_header(TextBuffer *output, bool is_dll, bool is_window_program, bool separate_endpoints);
 void emit_entry_point(TextBuffer *output, bool flushes_output, bool takes_arguments);

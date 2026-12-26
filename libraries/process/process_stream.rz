@@ -1,5 +1,5 @@
-struct ProcessStream {
-    long child;
-    long output;
-    long job;
+type ProcessStream struct {
+    child int
+    output int
+    job int
 }

@@ -1,0 +1,148 @@
+import (
+    net.address
+    net.socket
+    net.types
+    text
+)
+
+type UdpSocket struct {
+    socket int
+    open bool
+    family i32
+    address NetAddress
+}
+
+func (udp *UdpSocket) bind(host string, port i32) bool {
+    udp.socket = -1
+    udp.open = false
+    var addr NetAddress
+    if !net_ip(&addr, host, port) {
+        return false
+    }
+    var family i32 = net_address_family(&addr)
+    var sock int = net_open(family, NET_DATAGRAM, NET_UDP)
+    if sock < 0 {
+        return false
+    }
+    net_set_reuse_address(sock, true)
+    if net_bind(sock, &addr) < 0 {
+        net_close(sock)
+        return false
+    }
+    udp.socket = sock
+    udp.open = true
+    udp.family = family
+    net_local_address(sock, &udp.address)
+    return true
+}
+
+func (udp *UdpSocket) open_v4() bool {
+    return udp.bind("0.0.0.0", 0)
+}
+
+func (udp *UdpSocket) open_v6() bool {
+    return udp.bind("::", 0)
+}
+
+func (udp *UdpSocket) send_addr(destination *NetAddress, data []byte) i32 {
+    if !udp.open {
+        return NET_INVALID
+    }
+    return net_send_to(udp.socket, data.length > 0 ? &data[0] : nil, i32(data.length), destination)
+}
+
+func (udp *UdpSocket) send_to(host string, port i32, data []byte) i32 {
+    var addr NetAddress
+    if !net_ip(&addr, host, port) {
+        return NET_INVALID
+    }
+    return udp.send_addr(&addr, data)
+}
+
+func (udp *UdpSocket) send_text(host string, port i32, payload string) i32 {
+    var addr NetAddress
+    if !udp.open || !net_ip(&addr, host, port) {
+        return NET_INVALID
+    }
+    return net_send_to(udp.socket, (*byte)(payload), i32(length(payload)), &addr)
+}
+
+func (udp *UdpSocket) recv_from(buffer []byte, peer *NetAddress) i32 {
+    if !udp.open {
+        return NET_INVALID
+    }
+    return net_receive_from(udp.socket, buffer.length > 0 ? &buffer[0] : nil, i32(buffer.length), peer)
+}
+
+func (udp *UdpSocket) peek_from(buffer []byte, peer *NetAddress) i32 {
+    if !udp.open {
+        return NET_INVALID
+    }
+    return net_receive_from_flags(udp.socket, buffer.length > 0 ? &buffer[0] : nil, i32(buffer.length), peer, NET_MSG_PEEK)
+}
+
+func (udp *UdpSocket) set_broadcast(enabled bool) bool {
+    return udp.open && net_set_broadcast(udp.socket, enabled) == 0
+}
+
+func (udp *UdpSocket) join_multicast(group_ip string, iface_ip string) bool {
+    var group NetAddress
+    if !udp.open || !net_ip(&group, group_ip, 0) {
+        return false
+    }
+    var iface NetAddress
+    var iface_ptr *NetAddress = nil
+    if length(iface_ip) > 0 {
+        if !net_ip(&iface, iface_ip, 0) {
+            return false
+        }
+        iface_ptr = &iface
+    }
+    return net_multicast_join(udp.socket, &group, iface_ptr) == 0
+}
+
+func (udp *UdpSocket) leave_multicast(group_ip string, iface_ip string) bool {
+    var group NetAddress
+    if !udp.open || !net_ip(&group, group_ip, 0) {
+        return false
+    }
+    var iface NetAddress
+    var iface_ptr *NetAddress = nil
+    if length(iface_ip) > 0 {
+        if !net_ip(&iface, iface_ip, 0) {
+            return false
+        }
+        iface_ptr = &iface
+    }
+    return net_multicast_leave(udp.socket, &group, iface_ptr) == 0
+}
+
+func (udp *UdpSocket) set_multicast_ttl(ttl i32) bool {
+    return udp.open && net_multicast_ttl(udp.socket, udp.family, ttl) == 0
+}
+
+func (udp *UdpSocket) set_multicast_loop(enabled bool) bool {
+    return udp.open && net_multicast_loop(udp.socket, udp.family, enabled) == 0
+}
+
+func (udp *UdpSocket) set_timeout(timeout_ms i32) bool {
+    if !udp.open {
+        return false
+    }
+    return net_set_timeout(udp.socket, NET_READ, timeout_ms) == 0 && net_set_timeout(udp.socket, NET_WRITE, timeout_ms) == 0
+}
+
+func (udp *UdpSocket) port() i32 {
+    if !udp.open {
+        return NET_INVALID
+    }
+    return net_port(&udp.address)
+}
+
+func (udp *UdpSocket) close() {
+    if udp.open {
+        net_close(udp.socket)
+        udp.socket = -1
+        udp.open = false
+    }
+}

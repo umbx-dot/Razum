@@ -1,0 +1,14 @@
+import (
+    linux
+)
+
+func tell(file File) int {
+    var current int = system_call(SYS_LSEEK, file.handle, 0, SEEK_CUR, 0)
+    if current < 0 {
+        return -1
+    }
+    if file.writing {
+        return current + file.used
+    }
+    return current - (file.used - file.position)
+}

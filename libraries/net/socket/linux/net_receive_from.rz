@@ -1,17 +1,19 @@
-import net.types;
-import linux;
+import (
+    net.types
+    linux
+)
 
-int net_receive_from(long socket, byte *data, int capacity, NetAddress *source) {
-    if (capacity < 0 || (capacity > 0 && data == null) || source == null) {
-        return NET_INVALID;
+func net_receive_from(socket int, data *byte, capacity i32, source *NetAddress) i32 {
+    if capacity < 0 || capacity > 0 && data == nil || source == nil {
+        return NET_INVALID
     }
-    source.length = (int)source.bytes.length;
-    long count = system_call6(SYS_RECVFROM, socket, (long)data, capacity, MSG_TRUNC, (long)&source.bytes[0], (long)&source.length);
-    if (count > capacity) {
-        count = EMSGSIZE;
+    source.length = i32(source.bytes.length)
+    var count int = system_call6(SYS_RECVFROM, socket, int(data), capacity, MSG_TRUNC, int(&source.bytes[0]), int(&source.length))
+    if count > capacity {
+        count = EMSGSIZE
     }
-    if (count < 0) {
-        source.length = 0;
+    if count < 0 {
+        source.length = 0
     }
-    return (int)count;
+    return i32(count)
 }

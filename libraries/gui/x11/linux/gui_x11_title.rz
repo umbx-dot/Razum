@@ -1,21 +1,23 @@
-import gui.state;
-import gui.wire;
-import text;
+import (
+    gui.state
+    gui.wire
+    text
+)
 
-bool gui_x11_title(string title, uint property, uint kind) {
-    uint words[262];
-    int count = (int)length(title);
-    count = count < 1024 ? count : 1024;
-    int padded = (count + 3) & ~3;
-    words[0] = (uint)(18 | ((6 + padded / 4) << 16));
-    words[1] = gui_desktop.x_window;
-    words[2] = property;
-    words[3] = kind;
-    words[4] = 8;
-    words[5] = (uint)count;
-    byte *target = (byte *)&words[6];
-    for (int i = 0; i < count; i++) {
-        target[i] = (byte)title[i];
+func gui_x11_title(title string, property u32, kind u32) bool {
+    var words [262]u32
+    var count i32 = i32(length(title))
+    count = count < 1024 ? count : 1024
+    var padded i32 = count + 3 & ~3
+    words[0] = u32(18 | 6 + padded / 4 << 16)
+    words[1] = gui_desktop.x_window
+    words[2] = property
+    words[3] = kind
+    words[4] = 8
+    words[5] = u32(count)
+    var target *byte = (*byte)(&words[6])
+    for i := i32(0); i < count; i++ {
+        target[i] = byte(title[i])
     }
-    return gui_send((long)&words[0], 24 + padded);
+    return gui_send(int(&words[0]), 24 + padded)
 }

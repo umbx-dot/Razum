@@ -1,116 +1,138 @@
-import targets.fingerprint
-import toml.digit
+import (
+    targets.fingerprint
+    toml.digit
+)
 
-struct RzInputEntry {
-    string path;
-    ulong key;
-    ulong digest;
-    int kind;
-    char listing;
-    bool read;
-    bool valid;
+type RzInputEntry struct {
+    path string
+    key u64
+    digest u64
+    kind i32
+    listing char
+    read bool
+    valid bool
 }
 
-struct RzInputCache {
-    long *entries;
-    int capacity;
-    int count;
+type RzInputCache struct {
+    entries *int
+    capacity i32
+    count i32
 }
 
-long *rz_input_slot(RzInputCache *cache, string path, char listing, ulong key) {
-    int index = (int)(key & (ulong)(cache->capacity - 1))
-    while (cache->entries[index] != 0) {
-        RzInputEntry *entry = (RzInputEntry *)cache->entries[index]
-        if (entry->key == key && entry->listing == listing && equals(entry->path, path)) {
+func rz_input_slot(cache *RzInputCache, path string, listing char, key u64) *int {
+    var index i32 = i32(key & u64(cache.capacity - 1))
+    for cache.entries[index] != 0 {
+        var entry *RzInputEntry = (*RzInputEntry)(cache.entries[index])
+        if entry.key == key && entry.listing == listing && equals(entry.path, path) {
             break
         }
-        index = (index + 1) & (cache->capacity - 1)
+        index = index + 1 & cache.capacity - 1
     }
-    return &cache->entries[index]
+    return &cache.entries[index]
 }
 
-RzInputEntry *rz_input_lookup(RzInputCache *cache, string path, char listing) {
-    if (cache->count >= cache->capacity / 2) {
-        int prior_capacity = cache->capacity
-        if (prior_capacity >= 1073741824) { rz_fail("too many compiler inputs"); }
-        long *prior = cache->entries
-        cache->capacity = prior_capacity == 0 ? 128 : prior_capacity * 2
-        cache->entries = new long[cache->capacity]
-        if (cache->entries == null) { rz_fail("out of memory"); }
-        for (int i = 0; i < prior_capacity; i++) {
-            RzInputEntry *entry = (RzInputEntry *)prior[i]
-            if (entry != null) {
-                long *slot = rz_input_slot(cache, entry->path, entry->listing, entry->key)
-                slot[0] = (long)entry
+func rz_input_lookup(cache *RzInputCache, path string, listing char) *RzInputEntry {
+    if cache.count >= cache.capacity / 2 {
+        var prior_capacity i32 = cache.capacity
+        if prior_capacity >= 1073741824 {
+            rz_fail("too many compiler inputs")
+        }
+        var prior *int = cache.entries
+        cache.capacity = prior_capacity == 0 ? 128 : prior_capacity * 2
+        cache.entries = new(int, cache.capacity)
+        if cache.entries == nil {
+            rz_fail("out of memory")
+        }
+        for i := i32(0); i < prior_capacity; i++ {
+            var entry *RzInputEntry = (*RzInputEntry)(prior[i])
+            if entry != nil {
+                var slot *int = rz_input_slot(cache, entry.path, entry.listing, entry.key)
+                slot[0] = int(entry)
             }
         }
-        if (prior != null) { free(prior); }
+        if prior != nil {
+            free(prior)
+        }
     }
-    ulong key = rz_hash_bytes(RZ_HASH_SEED ^ (ulong)listing, (byte *)path, (int)length(path))
-    long *slot = rz_input_slot(cache, path, listing, key)
-    if (*slot == 0) {
-        RzInputEntry *entry = new RzInputEntry
-        if (entry == null) { rz_fail("out of memory"); }
-        entry->path = rz_range(path, 0, (int)length(path))
-        entry->key = key
-        entry->listing = listing
-        entry->kind = rz_path_kind(path, true)
-        slot[0] = (long)entry
-        cache->count++
+    var key u64 = rz_hash_bytes(RZ_HASH_SEED ^ u64(listing), (*byte)(path), i32(length(path)))
+    var slot *int = rz_input_slot(cache, path, listing, key)
+    if *slot == 0 {
+        var entry *RzInputEntry = new(RzInputEntry)
+        if entry == nil {
+            rz_fail("out of memory")
+        }
+        entry.path = rz_range(path, 0, i32(length(path)))
+        entry.key = key
+        entry.listing = listing
+        entry.kind = rz_path_kind(path, true)
+        slot[0] = int(entry)
+        cache.count++
     }
-    return (RzInputEntry *)*slot
+    return (*RzInputEntry)(*slot)
 }
 
-bool rz_match_hash(RzInputEntry *entry, ulong expected) {
-    if (!entry->read) {
-        entry->read = true
-        if (entry->listing == 0) {
-            entry->digest = RZ_HASH_SEED
-            entry->valid = entry->kind == PATH_FILE && rz_hash_file(&entry->digest, entry->path, false)
+func rz_match_hash(entry *RzInputEntry, expected u64) bool {
+    if !entry.read {
+        entry.read = true
+        if entry.listing == 0 {
+            entry.digest = RZ_HASH_SEED
+            entry.valid = entry.kind == PATH_FILE && rz_hash_file(&entry.digest, entry.path, false)
         } else {
-            RzList paths
-            string extension = entry->listing == "A" ? ".asm" : ".rz"
-            entry->valid = rz_list_paths(entry->path, (string)(char *)null, extension, entry->listing != "M", false, &paths)
-            ulong hash = (RZ_HASH_SEED ^ (ulong)entry->kind) * RZ_HASH_MULTIPLIER
-            for (int i = 0; i < paths.count; i++) {
-                hash = rz_hash_text(hash, (string)(char *)paths.items[i])
+            var paths RzList
+            var extension string = entry.listing == "A" ? ".asm" : ".rz"
+            entry.valid = rz_list_paths(entry.path, string((*char)(nil)), extension, entry.listing != "M", false, &paths)
+            var hash u64 = (RZ_HASH_SEED ^ u64(entry.kind)) * RZ_HASH_MULTIPLIER
+            for i := i32(0); i < paths.count; i++ {
+                hash = rz_hash_text(hash, string((*char)(paths.items[i])))
             }
-            if (paths.items != null) { free(paths.items); }
-            entry->digest = hash
+            if paths.items != nil {
+                free(paths.items)
+            }
+            entry.digest = hash
         }
     }
-    return entry->valid && entry->digest == expected
+    return entry.valid && entry.digest == expected
 }
 
-bool rz_inputs_match(RzInputCache *cache, char *receipt) {
-    if (receipt[0] != "F") { return false; }
-    for (int begin = 0; receipt[begin] != 0;) {
-        int end = begin
-        while (receipt[end] != 0 && receipt[end] != "\n") { end++; }
-        if (receipt[end] == 0) { return false; }
-        char kind = receipt[begin]
-        bool listing = kind == "R" || kind == "A" || kind == "M"
-        bool hashed = listing || kind == "F"
-        if (hashed ? end - begin < 19 || receipt[begin + 17] != " " :
-                     end - begin < 2 || (kind != "f" && kind != "d")) {
+func rz_inputs_match(cache *RzInputCache, receipt *char) bool {
+    if receipt[0] != "F" {
+        return false
+    }
+    for begin := i32(0); receipt[begin] != 0;  {
+        var end i32 = begin
+        for receipt[end] != 0 && receipt[end] != "\n" {
+            end++
+        }
+        if receipt[end] == 0 {
             return false
         }
-        ulong expected = 0
-        if (hashed) {
-            for (int i = begin + 1; i < begin + 17; i++) {
-                int digit = toml_digit((int)receipt[i])
-                if (digit < 0) { return false; }
-                expected = (expected << 4) | (ulong)digit
+        var kind char = receipt[begin]
+        var listing bool = kind == "R" || kind == "A" || kind == "M"
+        var hashed bool = listing || kind == "F"
+        if hashed ? end - begin < 19 || receipt[begin + 17] != " " : end - begin < 2 || kind != "f" && kind != "d" {
+            return false
+        }
+        var expected u64 = 0
+        if hashed {
+            for i := i32(begin + 1); i < begin + 17; i++ {
+                var digit i32 = toml_digit(i32(receipt[i]))
+                if digit < 0 {
+                    return false
+                }
+                expected = expected << 4 | u64(digit)
             }
         }
         receipt[end] = "\0"
-        char category = "\0"
-        if (listing) { category = kind; }
-        RzInputEntry *entry = rz_input_lookup(cache, (string)&receipt[begin + (hashed ? 18 : 1)], category)
-        bool matches = hashed ? rz_match_hash(entry, expected) : kind == "f" ? entry->kind != PATH_FILE :
-                       entry->kind != PATH_DIRECTORY
+        var category char = "\0"
+        if listing {
+            category = kind
+        }
+        var entry *RzInputEntry = rz_input_lookup(cache, string(&receipt[begin + (hashed ? 18 : 1)]), category)
+        var matches bool = hashed ? rz_match_hash(entry, expected) : kind == "f" ? entry.kind != PATH_FILE : entry.kind != PATH_DIRECTORY
         receipt[end] = "\n"
-        if (!matches) { return false; }
+        if !matches {
+            return false
+        }
         begin = end + 1
     }
     return true

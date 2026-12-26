@@ -1,20 +1,22 @@
-import math.real.exp2;
-import math.real.fmod;
-import math.real.log2;
+import (
+    math.real.exp2
+    math.real.fmod
+    math.real.log2
+)
 
-double pow(double base, double exponent) {
-    if (exponent == 0.0) {
-        return 1.0;
+func pow(base float, exponent float) float {
+    if exponent == 0.0 {
+        return 1.0
     }
-    if (base == 0.0) {
-        return exponent > 0.0 ? 0.0 : 1.0 / 0.0;
+    if base == 0.0 {
+        return exponent > 0.0 ? 0.0 : 1.0 / 0.0
     }
-    if (base > 0.0) {
-        return exp2(exponent * log2(base));
+    if base > 0.0 {
+        return exp2(exponent * log2(base))
     }
-    if (trunc(exponent) != exponent) {
-        return 0.0 / 0.0;
+    if trunc(exponent) != exponent {
+        return 0.0 / 0.0
     }
-    double size = exp2(exponent * log2(-base));
-    return fmod(exponent, 2.0) == 0.0 ? size : -size;
+    var size float = exp2(exponent * log2(-base))
+    return fmod(exponent, 2.0) == 0.0 ? size : -size
 }

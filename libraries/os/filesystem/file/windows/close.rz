@@ -1,0 +1,11 @@
+import (
+    windows
+)
+
+func close(file File) {
+    if file.writing {
+        flush(file)
+    }
+    CloseHandle(file.handle)
+    file.handle = INVALID_HANDLE_VALUE
+}

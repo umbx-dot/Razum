@@ -1,4 +1,4 @@
-int time_year_days(int year) {
-    int previous = year - 1;
-    return previous * 365 + previous / 4 - previous / 100 + previous / 400;
+func time_year_days(year i32) i32 {
+    var previous i32 = year - 1
+    return previous * 365 + previous / 4 - previous / 100 + previous / 400
 }

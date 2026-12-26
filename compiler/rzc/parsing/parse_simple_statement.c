@@ -83,7 +83,24 @@ Statement *parse_simple_statement(TokenStream *stream) {
         const Token *at = stream_current(stream);
         return finish_target(stream, at, parse_deref_target(stream));
     }
+    if (stream_is_operator(stream, "(", 0)) {
+        const Token *at = stream_advance(stream);
+        Expression *target = parse_expression(stream);
+        stream_expect_operator(stream, ")");
+        return finish_target(stream, at, parse_postfix(stream, target));
+    }
     const Token *name = stream_expect_name(stream, "a statement");
+    if (stream_is_operator(stream, ",", 0)) {
+        Statement *bind = new_statement(STATEMENT_MULTI_BIND, name->line, name->column);
+        bind->multi_bind.is_declare = false;
+        arena_list_push(&bind->multi_bind.targets, (void *)name->text);
+        while (stream_accept_operator(stream, ",")) {
+            arena_list_push(&bind->multi_bind.targets, (void *)stream_expect_name(stream, "a target name")->text);
+        }
+        stream_expect_operator(stream, "=");
+        bind->multi_bind.call = parse_expression(stream);
+        return bind;
+    }
     if (stream_is_operator(stream, "(", 0)) {
         Statement *statement = new_statement(STATEMENT_CALL, name->line, name->column);
         statement->call = new_expression(EXPRESSION_CALL, name->line, name->column);

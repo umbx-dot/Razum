@@ -1,58 +1,70 @@
-import riscv64.instruction
-import riscv64.ir_register
+import (
+    riscv64.instruction
+    riscv64.ir_register
+)
 
-enum Riscv64IntBinary {
-    DIVIDE,
-    REMAINDER,
-    AND,
-    OR,
-    XOR,
-    SHIFT_LEFT,
-    SHIFT_RIGHT,
-    EQUAL,
-    NOT_EQUAL,
-    LESS,
-    GREATER,
-    LESS_EQUAL,
+type Riscv64IntBinary enum {
+    DIVIDE
+    REMAINDER
+    AND
+    OR
+    XOR
+    SHIFT_LEFT
+    SHIFT_RIGHT
+    EQUAL
+    NOT_EQUAL
+    LESS
+    GREATER
+    LESS_EQUAL
     GREATER_EQUAL
 }
 
-bool riscv64_int_binary(Riscv64Instruction words[], int at, int operation, int flags) {
-    int bits
-    int opcode = (flags & 1) != 0 ? 0x33 : 0x3b
-    bool is_unsigned = (flags & 2) != 0
-    int less = is_unsigned ? 0x3033 : 0x2033
-    int left = riscv64_ir_register(1)
-    int right = RISCV_A0
-    switch (operation) {
-    case Riscv64IntBinary.DIVIDE: bits = (is_unsigned ? 0x02005000 : 0x02004000) | opcode
-    case Riscv64IntBinary.REMAINDER: bits = (is_unsigned ? 0x02007000 : 0x02006000) | opcode
-    case Riscv64IntBinary.AND: bits = 0x7033
-    case Riscv64IntBinary.OR: bits = 0x6033
-    case Riscv64IntBinary.XOR: bits = 0x4033
-    case Riscv64IntBinary.SHIFT_LEFT: bits = 0x1000 | opcode
-    case Riscv64IntBinary.SHIFT_RIGHT: bits = (is_unsigned ? 0x5000 : 0x40005000) | opcode
-    case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL: bits = 0x4033
-    case Riscv64IntBinary.LESS, Riscv64IntBinary.GREATER_EQUAL: bits = less
+func riscv64_int_binary(words []Riscv64Instruction, at i32, operation i32, flags i32) bool {
+    var bits i32
+    var opcode i32 = (flags & 1) != 0 ? 51 : 59
+    var is_unsigned bool = (flags & 2) != 0
+    var less i32 = is_unsigned ? 12339 : 8243
+    var left i32 = riscv64_ir_register(1)
+    var right i32 = RISCV_A0
+    switch operation {
+    case Riscv64IntBinary.DIVIDE:
+        bits = (is_unsigned ? 33574912 : 33570816) | opcode
+    case Riscv64IntBinary.REMAINDER:
+        bits = (is_unsigned ? 33583104 : 33579008) | opcode
+    case Riscv64IntBinary.AND:
+        bits = 28723
+    case Riscv64IntBinary.OR:
+        bits = 24627
+    case Riscv64IntBinary.XOR:
+        bits = 16435
+    case Riscv64IntBinary.SHIFT_LEFT:
+        bits = 4096 | opcode
+    case Riscv64IntBinary.SHIFT_RIGHT:
+        bits = (is_unsigned ? 20480 : 1073762304) | opcode
+    case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL:
+        bits = 16435
+    case Riscv64IntBinary.LESS, Riscv64IntBinary.GREATER_EQUAL:
+        bits = less
     case Riscv64IntBinary.GREATER, Riscv64IntBinary.LESS_EQUAL:
         bits = less
         left = RISCV_A0
         right = riscv64_ir_register(1)
-    default: return false
+    default:
+        return false
     }
-    if (operation == Riscv64IntBinary.DIVIDE || operation == Riscv64IntBinary.REMAINDER) {
-        riscv64_set_instruction(&words[at], 0x1063, 0, RISCV_A0, 0, 8)
-        riscv64_set_instruction(&words[at + 1], 0x1073, 0, 0, 0, -1024)
+    if operation == Riscv64IntBinary.DIVIDE || operation == Riscv64IntBinary.REMAINDER {
+        riscv64_set_instruction(&words[at], 4195, 0, RISCV_A0, 0, 8)
+        riscv64_set_instruction(&words[at + 1], 4211, 0, 0, 0, -1024)
         at += 2
     }
-    riscv64_set_instruction(&words[at], (uint)bits, RISCV_A0, left, right, 0)
-    switch (operation) {
+    riscv64_set_instruction(&words[at], u32(bits), RISCV_A0, left, right, 0)
+    switch operation {
     case Riscv64IntBinary.EQUAL:
-        riscv64_set_instruction(&words[at + 1], 0x3013, RISCV_A0, RISCV_A0, 0, 1)
+        riscv64_set_instruction(&words[at + 1], 12307, RISCV_A0, RISCV_A0, 0, 1)
     case Riscv64IntBinary.NOT_EQUAL:
-        riscv64_set_instruction(&words[at + 1], 0x3033, RISCV_A0, 0, RISCV_A0, 0)
+        riscv64_set_instruction(&words[at + 1], 12339, RISCV_A0, 0, RISCV_A0, 0)
     case Riscv64IntBinary.LESS_EQUAL, Riscv64IntBinary.GREATER_EQUAL:
-        riscv64_set_instruction(&words[at + 1], 0x4013, RISCV_A0, RISCV_A0, 0, 1)
+        riscv64_set_instruction(&words[at + 1], 16403, RISCV_A0, RISCV_A0, 0, 1)
     }
     return true
 }

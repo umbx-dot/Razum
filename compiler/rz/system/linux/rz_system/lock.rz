@@ -1,21 +1,27 @@
-import linux
+import (
+    linux
+)
 
-long rz_lock_file(string path) {
-    long descriptor = system_call(SYS_OPENAT, AT_FDCWD, (long)path, 2 | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 384)
-    if (descriptor < 0) { return 0; }
-    long lock[4]
+func rz_lock_file(path string) int {
+    var descriptor int = system_call(SYS_OPENAT, AT_FDCWD, int(path), 2 | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 384)
+    if descriptor < 0 {
+        return 0
+    }
+    var lock [4]int
     lock[0] = 1
-    if (system_call(SYS_FCNTL, descriptor, 6, (long)&lock[0], 0) == 0) {
+    if system_call(SYS_FCNTL, descriptor, 6, int(&lock[0]), 0) == 0 {
         return descriptor + 1
     }
     system_call(SYS_CLOSE, descriptor, 0, 0, 0)
     return 0
 }
 
-void rz_unlock_file(long lock) {
-    if (lock != 0) { system_call(SYS_CLOSE, lock - 1, 0, 0, 0); }
+func rz_unlock_file(lock int) {
+    if lock != 0 {
+        system_call(SYS_CLOSE, lock - 1, 0, 0, 0)
+    }
 }
 
-long rz_process_id() {
+func rz_process_id() int {
     return system_call(SYS_GETPID, 0, 0, 0, 0)
 }

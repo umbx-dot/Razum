@@ -19,6 +19,11 @@ static void materialize_collection(Expression *expression, const ParseNode *node
             arena_list_push(keys, nodes[index].token);
         }
         expression->literal_keys = keys;
+    } else if (node->token != NULL) {
+        const Token *name = (const Token *)node->token;
+        Shape *shape = new_shape(TYPE_STRUCT, name->line, name->column);
+        shape->struct_name = name->text;
+        expression->shape = shape;
     }
 }
 
@@ -91,6 +96,7 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
         case EXPRESSION_NEW:
             expression->allocation.element = materialize_shape(nodes, node->first);
             expression->allocation.count = materialize_expression(nodes, node->second);
+            expression->allocation.checked = node->flags != 0;
             break;
         case EXPRESSION_SIZEOF:
             expression->size_of = materialize_shape(nodes, node->first);

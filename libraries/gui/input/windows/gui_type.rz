@@ -1,30 +1,31 @@
-import gui.state;
+import (
+    gui.state
+    windows
+)
 
-import windows;
-
-void gui_type(ushort unit) {
-    if (unit < 32 || unit == 127) {
-        return;
+func gui_type(unit u16) {
+    if unit < 32 || unit == 127 {
+        return
     }
-    if (unit >= 0xD800 && unit < 0xDC00) {
-        gui.surrogate = unit;
-        return;
+    if unit >= 55296 && unit < 56320 {
+        gui.surrogate = unit
+        return
     }
-    ushort pair[2];
-    int count = 1;
-    pair[0] = unit;
-    if (unit >= 0xDC00 && unit < 0xE000) {
-        if (gui.surrogate == 0) {
-            return;
+    var pair [2]u16
+    var count i32 = 1
+    pair[0] = unit
+    if unit >= 56320 && unit < 57344 {
+        if gui.surrogate == 0 {
+            return
         }
-        pair[0] = gui.surrogate;
-        pair[1] = unit;
-        count = 2;
-        gui.surrogate = 0;
+        pair[0] = gui.surrogate
+        pair[1] = unit
+        count = 2
+        gui.surrogate = 0
     }
-    char bytes[8];
-    int length = WideCharToMultiByte(CP_UTF8, 0, pair, count, bytes, bytes.length, 0, 0);
-    for (int i = 0; i < length; i++) {
-        gui_push_event((int)bytes[i]);
+    var bytes [8]char
+    var length i32 = WideCharToMultiByte(CP_UTF8, 0, pair, count, bytes, bytes.length, 0, 0)
+    for i := i32(0); i < length; i++ {
+        gui_push_event(i32(bytes[i]))
     }
 }

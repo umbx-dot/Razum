@@ -105,6 +105,43 @@ static void check_declaration(Checker *checker, Statement *statement) {
         compile_error(statement->line, statement->column, "struct '%s' has owned fields and needs an initializer", name);
     }
     if (statement->declaration.initial != NULL) {
+        Expression *init = statement->declaration.initial;
+        if (shape->kind == TYPE_ARRAY && shape->count < 0 && shape->pointer_mode == POINTER_RAW) {
+            if (init->kind == EXPRESSION_NEW && init->allocation.count != NULL) {
+                shape->pointer_mode = POINTER_OWNED;
+                checker->function->has_managed_values = true;
+            } else if (init->kind == EXPRESSION_CALL && init->call.name != NULL) {
+                const Function *callee = find_function(checker->program, init->call.name);
+                if (strcmp(init->call.name, "slice") == 0 || (callee != NULL && callee->borrow_source > 0)) {
+                    shape->pointer_mode = POINTER_SHARED;
+                    checker->function->has_managed_values = true;
+                } else if (strcmp(init->call.name, "shrink_array") == 0 ||
+                           strcmp(init->call.name, "clone") == 0 ||
+                           (callee != NULL && pointer_mode(callee->return_shape) == POINTER_OWNED)) {
+                    shape->pointer_mode = POINTER_OWNED;
+                    checker->function->has_managed_values = true;
+                }
+            } else if (init->kind == EXPRESSION_NAME || init->kind == EXPRESSION_FIELD) {
+                shape->pointer_mode = POINTER_SHARED;
+                checker->function->has_managed_values = true;
+            }
+        } else if (shape->kind == TYPE_STRING && !owned_string(shape)) {
+            bool owned_init = (init->kind == EXPRESSION_LIST && init->is_format);
+            if (!owned_init && init->kind == EXPRESSION_CALL && init->call.name != NULL) {
+                const Function *callee = find_function(checker->program, init->call.name);
+                owned_init = strcmp(init->call.name, "shrink_string") == 0 ||
+                             strcmp(init->call.name, "clone") == 0 ||
+                             (callee != NULL && owned_string(callee->return_shape));
+            }
+            if (owned_init) {
+                shape->kind = TYPE_ARRAY;
+                shape->element = new_shape(TYPE_CHAR, shape->line, shape->column);
+                shape->count = OWNED_STRING_COUNT;
+                shape->pointer_mode = POINTER_OWNED;
+                statement->declaration.type = TYPE_ARRAY;
+                checker->function->has_managed_values = true;
+            }
+        }
         InitialWork work = {checker, shape, statement->declaration.initial, name};
         diagnostic_try(check_initial_work, &work);
     } else if (shape->kind == TYPE_ARRAY && shape->count < 0) {
@@ -146,6 +183,19 @@ static ValueType check_target(Checker *checker, Expression *target) {
 
 static void check_assignment(Checker *checker, Statement *statement) {
     Expression *target = statement->assignment.target;
+    if (statement->assignment.operator == OP_ASSIGN && target->kind == EXPRESSION_NAME &&
+        strcmp(target->name.name, "_") == 0) {
+        Expression *value = statement->assignment.value;
+        check_any_expression(checker, value);
+        if (value->kind == EXPRESSION_CALL) {
+            statement->kind = STATEMENT_CALL;
+            statement->call = value;
+        } else {
+            statement->kind = STATEMENT_BLOCK;
+            statement->block = (PointerList){0};
+        }
+        return;
+    }
     ValueType type = check_target(checker, target);
     const char *name = describe_target(target);
     Expression *value = statement->assignment.value;
@@ -262,6 +312,128 @@ static void check_for(Checker *checker, Statement *statement) {
     scopes_pop(&checker->scopes);
 }
 
+static void check_multi_bind(Checker *checker, Statement *statement) {
+    PointerList targets = statement->multi_bind.targets;
+    Expression *call = statement->multi_bind.call;
+    bool is_declare = statement->multi_bind.is_declare;
+    if (call == NULL || call->kind != EXPRESSION_CALL) {
+        compile_error(statement->line, statement->column, "multiple assignment needs a multi-return function call");
+    }
+    if (call->call.callee != NULL && !rewrite_package_call(checker, call)) {
+        rewrite_struct_method(checker, call);
+    }
+    Function *target = call->call.callee == NULL && call->call.name != NULL
+        ? find_function(checker->program, call->call.name) : NULL;
+    if (target == NULL || target->extra_returns == 0) {
+        compile_error(statement->line, statement->column, "function '%s' does not return multiple values",
+                      call->call.name != NULL ? call->call.name : "<expression>");
+    }
+    int total_returns = target->extra_returns + 1;
+    if (targets.count != total_returns) {
+        compile_error(statement->line, statement->column, "'%s' returns %d values, not %d",
+                      target->name, total_returns, targets.count);
+    }
+    int base_param = target->parameters.count - target->extra_returns;
+    const char **out_names = arena_alloc((size_t)target->extra_returns * sizeof *out_names);
+    for (int i = 0; i < target->extra_returns; i++) {
+        const char *target_name = LIST_AT(targets, char, i + 1);
+        const Parameter *param = LIST_AT(target->parameters, Parameter, base_param + i);
+        Shape *elem = arena_alloc(sizeof *elem);
+        *elem = *param->shape->element;
+        const char *slot_name;
+        if (is_declare && strcmp(target_name, "_") != 0) {
+            slot_name = target_name;
+        } else {
+            char buf[32];
+            snprintf(buf, sizeof buf, "@mout_%d", checker->temp_counter++);
+            slot_name = arena_copy_text(buf, strlen(buf));
+        }
+        out_names[i] = slot_name;
+        Statement *decl = new_statement(STATEMENT_DECLARATION, statement->line, statement->column);
+        decl->declaration.name = slot_name;
+        decl->declaration.shape = elem;
+        decl->declaration.type = elem->kind;
+        check_declaration(checker, decl);
+        if (is_declare && strcmp(target_name, "_") != 0 && decl->declaration.symbol != NULL) {
+            decl->declaration.symbol->is_multi_return = true;
+        }
+        if (checker->hoist_target != NULL) {
+            arena_list_push(checker->hoist_target, decl);
+        }
+        Expression *ref = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        ref->name.name = slot_name;
+        Expression *addr = new_expression(EXPRESSION_ADDRESS, statement->line, statement->column);
+        addr->unary.operand = ref;
+        addr->is_multi_out_arg = true;
+        arena_list_push(&call->call.arguments, addr);
+    }
+    const char *first_target = LIST_AT(targets, char, 0);
+    if (is_declare) {
+        if (strcmp(first_target, "_") == 0) {
+            statement->kind = STATEMENT_CALL;
+            statement->call = call;
+            statement->call->type = check_any_expression(checker, statement->call);
+        } else {
+            statement->kind = STATEMENT_DECLARATION;
+            memset(&statement->declaration, 0, sizeof statement->declaration);
+            statement->declaration.name = first_target;
+            Shape *first_shape = arena_alloc(sizeof *first_shape);
+            *first_shape = *target->return_shape;
+            statement->declaration.shape = first_shape;
+            statement->declaration.type = first_shape->kind;
+            statement->declaration.initial = call;
+            check_declaration(checker, statement);
+            if (statement->declaration.symbol != NULL) {
+                statement->declaration.symbol->is_multi_return = true;
+            }
+        }
+        return;
+    }
+    char ret0_buf[32];
+    snprintf(ret0_buf, sizeof ret0_buf, "@mout_%d", checker->temp_counter++);
+    const char *ret0_name = arena_copy_text(ret0_buf, strlen(ret0_buf));
+    Statement *ret0_decl = new_statement(STATEMENT_DECLARATION, statement->line, statement->column);
+    ret0_decl->declaration.name = ret0_name;
+    Shape *first_shape = arena_alloc(sizeof *first_shape);
+    *first_shape = *target->return_shape;
+    ret0_decl->declaration.shape = first_shape;
+    ret0_decl->declaration.type = first_shape->kind;
+    ret0_decl->declaration.initial = call;
+    check_declaration(checker, ret0_decl);
+    if (checker->hoist_target != NULL) {
+        arena_list_push(checker->hoist_target, ret0_decl);
+    }
+    Statement *last = NULL;
+    for (int i = 0; i < total_returns; i++) {
+        const char *name = LIST_AT(targets, char, i);
+        if (strcmp(name, "_") == 0) {
+            continue;
+        }
+        Expression *lhs = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        lhs->name.name = name;
+        Expression *rhs = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        rhs->name.name = i == 0 ? ret0_name : out_names[i - 1];
+        Statement *assign = new_statement(STATEMENT_ASSIGNMENT, statement->line, statement->column);
+        assign->assignment.target = lhs;
+        assign->assignment.operator = OP_ASSIGN;
+        assign->assignment.value = rhs;
+        check_assignment(checker, assign);
+        if (lhs->name.symbol != NULL && lhs->name.symbol->kind == SYMBOL_LOCAL) {
+            lhs->name.symbol->is_multi_return = true;
+        }
+        if (last != NULL && checker->hoist_target != NULL) {
+            arena_list_push(checker->hoist_target, last);
+        }
+        last = assign;
+    }
+    if (last != NULL) {
+        *statement = *last;
+    } else {
+        statement->kind = STATEMENT_BLOCK;
+        statement->block = (PointerList){0};
+    }
+}
+
 void check_block_statements(Checker *checker, Statement *statement) {
     PointerList *previous = checker->hoist_target;
     PointerList rebuilt = {0};
@@ -270,6 +442,7 @@ void check_block_statements(Checker *checker, Statement *statement) {
         Statement *child = LIST_AT(statement->block, Statement, index);
         PointerList pending = {0};
         checker->hoist_target = &pending;
+        bool was_multi = child->kind == STATEMENT_MULTI_BIND;
         check_statement_safely(checker, child);
         checker->hoist_target = previous;
         if (pending.count > 0) {
@@ -279,7 +452,7 @@ void check_block_statements(Checker *checker, Statement *statement) {
                 }
                 changed = true;
             }
-            if (child->kind == STATEMENT_DECLARATION) {
+            if (child->kind == STATEMENT_DECLARATION || was_multi) {
                 for (int item = 0; item < pending.count; item++) {
                     arena_list_push(&rebuilt, pending.items[item]);
                 }
@@ -393,6 +566,13 @@ void check_statement(Checker *checker, Statement *statement) {
             statement->call->type = check_any_expression(checker, statement->call);
             break;
         case STATEMENT_ASM:
+        case STATEMENT_DEFER:
+            break;
+        case STATEMENT_MULTI_BIND:
+            check_multi_bind(checker, statement);
+            break;
+        case STATEMENT_GO:
+            lower_go(checker, statement);
             break;
     }
 }

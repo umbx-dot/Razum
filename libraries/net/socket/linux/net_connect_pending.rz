@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-bool net_connect_pending(int result) {
-    return result == EINPROGRESS || result == EALREADY;
+func net_connect_pending(result i32) bool {
+    return result == EINPROGRESS || result == EALREADY
 }

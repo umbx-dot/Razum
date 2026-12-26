@@ -1,0 +1,6 @@
+type LinuxSignalAction struct {
+    handler int
+    flags int
+    restorer int
+    mask int
+}

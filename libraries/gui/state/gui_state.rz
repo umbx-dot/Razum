@@ -1,155 +1,153 @@
-struct GuiCommand {
-    int kind;
-    double x;
-    double y;
-    double width;
-    double height;
-    double radius;
-    double stroke;
-    uint color;
-    int font;
-    int text_start;
-    int text_length;
-    bool wrap;
-    uint *image;
+type GuiCommand struct {
+    kind i32
+    x float
+    y float
+    width float
+    height float
+    radius float
+    stroke float
+    color u32
+    font i32
+    text_start i32
+    text_length i32
+    wrap bool
+    image *u32
 }
 
-struct GuiBox {
-    bool row;
-    double x;
-    double y;
-    double width;
-    double outer_width;
-    double cursor;
-    double extent;
-    double gap;
-    double padding;
-    int background;
-    int count;
+type GuiBox struct {
+    row bool
+    x float
+    y float
+    width float
+    outer_width float
+    cursor float
+    extent float
+    gap float
+    padding float
+    background i32
+    count i32
 }
 
-struct GuiTheme {
-    uint background;
-    uint surface;
-    uint raised;
-    uint border;
-    uint text;
-    uint muted;
-    uint accent;
-    uint accent_text;
-    uint track;
-    uint knob;
-    uint shadow;
+type GuiTheme struct {
+    background u32
+    surface u32
+    raised u32
+    border u32
+    text u32
+    muted u32
+    accent u32
+    accent_text u32
+    track u32
+    knob u32
+    shadow u32
 }
 
-
-struct GuiState {
-    long window;
-    long memory_dc;
-    long dib;
-    long pixels;
-    long bitmap;
-    long graphics;
-    long token;
-    long fonts[4];
-    long format;
-    long wrap_format;
-    long brush;
-    long pen;
-    long path;
-    int width;
-    int height;
-    int buffer_width;
-    int buffer_height;
-    double scale;
-    double line_heights[4];
-    bool offscreen;
-    bool shown;
-    bool quit;
-    bool started;
-    uint window_flags;
-    int titlebar;
-    uint window_background;
-    int bar_height;
-    bool bar_active;
-    bool bar_maximized;
-    bool bar_pointer_inside;
-    double bar_pointer_x;
-    double bar_pointer_y;
-    long bar_last_click;
-    uint key_bits[4];
-    int hotkey_key;
-    uint hotkey_modifiers;
-    bool hidden;
-    bool transparent;
-    bool click_through;
-    bool animating;
-    int wake_delay;
-    bool dark;
-    bool tracking;
-    GuiTheme theme;
-    GuiTheme target;
-    GuiTheme theme_from;
-    double theme_progress;
-    double mouse_x;
-    double mouse_y;
-    bool mouse_inside;
-    bool mouse_down;
-    bool pressed;
-    bool released;
-    bool focus_claimed;
-    bool shift_key;
-    int events[64];
-    int event_count;
-    ushort surrogate;
-    int next_id;
-    int active;
-    int focus;
-    int caret;
-    int selection_anchor;
-    double text_click_time;
-    double text_click_x;
-    double text_click_y;
-    int text_click_count;
-    int text_word_left;
-    int text_word_right;
-    int paste_focus;
-    int paste_length;
-    char paste_buffer[4097];
-    double caret_since;
-    long cursor;
-    long last_counter;
-    long frequency;
-    double dt;
-    double time;
-    GuiCommand *commands;
-    int command_count;
-    ushort *text;
-    int text_used;
-    double *hover;
-    double *motion;
-    GuiBox boxes[32];
-    int depth;
-    double slot_x;
-    double slot_y;
-    double slot_width;
-    double slot_height;
-    double measured_height;
+type GuiState struct {
+    window int
+    memory_dc int
+    dib int
+    pixels int
+    bitmap int
+    graphics int
+    token int
+    fonts [4]int
+    format int
+    wrap_format int
+    brush int
+    pen int
+    path int
+    width i32
+    height i32
+    buffer_width i32
+    buffer_height i32
+    scale float
+    line_heights [4]float
+    offscreen bool
+    shown bool
+    quit bool
+    started bool
+    window_flags u32
+    titlebar i32
+    window_background u32
+    bar_height i32
+    bar_active bool
+    bar_maximized bool
+    bar_pointer_inside bool
+    bar_pointer_x float
+    bar_pointer_y float
+    bar_last_click int
+    key_bits [4]u32
+    hotkey_key i32
+    hotkey_modifiers u32
+    hidden bool
+    transparent bool
+    click_through bool
+    animating bool
+    wake_delay i32
+    dark bool
+    tracking bool
+    theme GuiTheme
+    target GuiTheme
+    theme_from GuiTheme
+    theme_progress float
+    mouse_x float
+    mouse_y float
+    mouse_inside bool
+    mouse_down bool
+    pressed bool
+    released bool
+    focus_claimed bool
+    shift_key bool
+    events [64]i32
+    event_count i32
+    surrogate u16
+    next_id i32
+    active i32
+    focus i32
+    caret i32
+    selection_anchor i32
+    text_click_time float
+    text_click_x float
+    text_click_y float
+    text_click_count i32
+    text_word_left i32
+    text_word_right i32
+    paste_focus i32
+    paste_length i32
+    paste_buffer [4097]char
+    caret_since float
+    cursor int
+    last_counter int
+    frequency int
+    dt float
+    time float
+    commands *GuiCommand
+    command_count i32
+    text *u16
+    text_used i32
+    hover *float
+    motion *float
+    boxes [32]GuiBox
+    depth i32
+    slot_x float
+    slot_y float
+    slot_width float
+    slot_height float
+    measured_height float
 }
 
-GuiState gui;
+var gui GuiState
 
-const int GUI_FILL = 1;
-const int GUI_STROKE = 2;
-const int GUI_CIRCLE = 3;
-const int GUI_LINE = 4;
-const int GUI_TEXT = 5;
-const int GUI_CLIP = 6;
-const int GUI_UNCLIP = 7;
-const int GUI_SHADOW = 8;
-const int GUI_IMAGE = 9;
-
-const int GUI_BODY = 0;
-const int GUI_STRONG = 1;
-const int GUI_SMALL = 2;
-const int GUI_HEADING = 3;
+const GUI_FILL i32 = 1
+const GUI_STROKE i32 = 2
+const GUI_CIRCLE i32 = 3
+const GUI_LINE i32 = 4
+const GUI_TEXT i32 = 5
+const GUI_CLIP i32 = 6
+const GUI_UNCLIP i32 = 7
+const GUI_SHADOW i32 = 8
+const GUI_IMAGE i32 = 9
+const GUI_BODY i32 = 0
+const GUI_STRONG i32 = 1
+const GUI_SMALL i32 = 2
+const GUI_HEADING i32 = 3

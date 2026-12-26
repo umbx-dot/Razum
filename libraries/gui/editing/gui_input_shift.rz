@@ -1,7 +1,9 @@
-import gui.state;
-import gui.typography;
+import (
+    gui.state
+    gui.typography
+)
 
-double gui_input_shift(char text[], double inner) {
-    double caret_x = gui_prefix_width(text, gui.caret);
-    return caret_x > inner - 2 ? caret_x - (inner - 2) : 0.0;
+func gui_input_shift(text []char, inner float) float {
+    var caret_x float = gui_prefix_width(text, gui.caret)
+    return caret_x > inner - 2 ? caret_x - (inner - 2) : 0.0
 }

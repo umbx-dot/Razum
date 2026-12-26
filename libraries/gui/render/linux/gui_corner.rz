@@ -1,10 +1,12 @@
-import math.real;
+import (
+    math.real
+)
 
-double gui_corner(double y, double height, double radius) {
-    double edge = fmin(y, height - y);
-    if (edge >= radius || radius <= 0) {
-        return 0;
+func gui_corner(y float, height float, radius float) float {
+    var edge float = fmin(y, height - y)
+    if edge >= radius || radius <= 0 {
+        return 0
     }
-    double arc = radius - edge;
-    return radius - sqrt(radius * radius - arc * arc);
+    var arc float = radius - edge
+    return radius - sqrt(radius * radius - arc * arc)
 }

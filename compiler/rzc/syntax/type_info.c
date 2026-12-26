@@ -8,15 +8,15 @@ static const TypeInfo TYPES[TYPE_COUNT] = {
     [TYPE_BOOL] = {"bool", "a bool", 1, KIND_BOOL, false},
     [TYPE_CHAR] = {"char", "a char", 1, KIND_INTEGER, false},
     [TYPE_BYTE] = {"byte", "a byte", 1, KIND_INTEGER, false},
-    [TYPE_SBYTE] = {"sbyte", "an sbyte", 1, KIND_INTEGER, true},
-    [TYPE_SHORT] = {"short", "a short", 2, KIND_INTEGER, true},
-    [TYPE_USHORT] = {"ushort", "a ushort", 2, KIND_INTEGER, false},
-    [TYPE_INT] = {"int", "an int", 4, KIND_INTEGER, true},
-    [TYPE_UINT] = {"uint", "a uint", 4, KIND_INTEGER, false},
-    [TYPE_LONG] = {"long", "a long", 8, KIND_INTEGER, true},
-    [TYPE_ULONG] = {"ulong", "a ulong", 8, KIND_INTEGER, false},
-    [TYPE_FLOAT] = {"float", "a float", 4, KIND_FLOATING, true},
-    [TYPE_DOUBLE] = {"double", "a double", 8, KIND_FLOATING, true},
+    [TYPE_SBYTE] = {"i8", "an i8", 1, KIND_INTEGER, true},
+    [TYPE_SHORT] = {"i16", "an i16", 2, KIND_INTEGER, true},
+    [TYPE_USHORT] = {"u16", "a u16", 2, KIND_INTEGER, false},
+    [TYPE_INT] = {"i32", "an i32", 4, KIND_INTEGER, true},
+    [TYPE_UINT] = {"u32", "a u32", 4, KIND_INTEGER, false},
+    [TYPE_LONG] = {"int", "an int", 8, KIND_INTEGER, true},
+    [TYPE_ULONG] = {"u64", "a u64", 8, KIND_INTEGER, false},
+    [TYPE_FLOAT] = {"f32", "an f32", 4, KIND_FLOATING, true},
+    [TYPE_DOUBLE] = {"float", "a float", 8, KIND_FLOATING, true},
     [TYPE_STRING] = {"string", "a string", 8, KIND_STRING, false},
     [TYPE_POINTER] = {"pointer", "a pointer", 8, KIND_POINTER, false},
     [TYPE_FUNCTION] = {"function", "a function", 8, KIND_POINTER, false},
@@ -29,6 +29,18 @@ const TypeInfo *type_info(ValueType type) {
 }
 
 ValueType type_from_name(const char *name) {
+    if (strcmp(name, "u8") == 0) {
+        return TYPE_BYTE;
+    }
+    if (strcmp(name, "i64") == 0) {
+        return TYPE_LONG;
+    }
+    if (strcmp(name, "f64") == 0) {
+        return TYPE_DOUBLE;
+    }
+    if (strcmp(name, "error") == 0) {
+        return TYPE_STRING;
+    }
     for (int type = TYPE_VOID; type <= TYPE_STRING; type++) {
         if (strcmp(TYPES[type].name, name) == 0) {
             return (ValueType)type;

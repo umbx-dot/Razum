@@ -55,6 +55,40 @@ typedef struct {
     int index;
 } GlobalWork;
 
+static void infer_global_shape(Program *program, GlobalVariable *variable) {
+    if (variable->shape->kind != TYPE_UNKNOWN) {
+        return;
+    }
+    if (variable->initial == NULL) {
+        compile_error(variable->line, variable->column, "global '%s' needs a type or an initial value", variable->name);
+    }
+    Checker checker = {0};
+    checker.program = program;
+    checker.scopes.program = program;
+    if (variable->initial->kind == EXPRESSION_LIST && !variable->initial->is_format) {
+        if (variable->initial->shape != NULL && variable->initial->shape->kind == TYPE_STRUCT) {
+            variable->shape = (Shape *)variable->initial->shape;
+            resolve_shape(program, variable->shape);
+        } else {
+            variable->shape = infer_collection_shape(&checker, variable->initial);
+        }
+    } else {
+        ValueType type = check_expression(&checker, variable->initial);
+        if (variable->initial->kind == EXPRESSION_INT && variable->initial->int_literal.literal_type == TYPE_UNKNOWN &&
+            !variable->initial->int_literal.too_large) {
+            type = TYPE_LONG;
+        }
+        Shape *shape = new_shape(type, variable->line, variable->column);
+        if (type == variable->initial->type && variable->initial->shape != NULL) {
+            *shape = *variable->initial->shape;
+        }
+        variable->shape = shape;
+    }
+    variable->type = variable->shape->kind;
+    variable->symbol->shape = variable->shape;
+    variable->symbol->type = variable->type;
+}
+
 static void check_global_declaration(void *data) {
     GlobalWork *work = data;
     Program *program = work->program;
@@ -62,9 +96,13 @@ static void check_global_declaration(void *data) {
     {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
         diagnostic_source_path = variable->source_path;
-        resolve_shape(program, variable->shape);
-        variable->type = variable->shape->kind;
-        variable->symbol->type = variable->type;
+        if (variable->shape->kind == TYPE_UNKNOWN) {
+            infer_global_shape(program, variable);
+        } else {
+            resolve_shape(program, variable->shape);
+            variable->type = variable->shape->kind;
+            variable->symbol->type = variable->type;
+        }
         if (owned_record(variable->shape)) {
             compile_error(variable->line, variable->column, "a struct with owned fields must be a local binding");
         }

@@ -1,8 +1,10 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void arm64_write_text_length(byte image[], int at) {
-    uint code[] = {0xd2800002, 0xb40000a0, 0x38626809, 0x34000069, 0x91000442, 0x17fffffd};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_text_length(image []byte, at i32) {
+    var code []u32 = {3531603970, 3019899040, 945973257, 872415337, 2432697410, 402653181}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

@@ -1,13 +1,25 @@
-enum Arm64FloatBinary { ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPARE }
+type Arm64FloatBinary enum {
+    ADD
+    SUBTRACT
+    MULTIPLY
+    DIVIDE
+    COMPARE
+}
 
-uint arm64_float_binary(int operation, uint left, uint right) {
-    uint sources = (right << 16) | (left << 5);
-    switch ((Arm64FloatBinary)operation) {
-        case Arm64FloatBinary.ADD: return 0x1e602800 | sources;
-        case Arm64FloatBinary.SUBTRACT: return 0x1e603800 | sources;
-        case Arm64FloatBinary.MULTIPLY: return 0x1e600800 | sources;
-        case Arm64FloatBinary.DIVIDE: return 0x1e601800 | sources;
-        case Arm64FloatBinary.COMPARE: return 0x1e602000 | sources;
-        default: return 0;
+func arm64_float_binary(operation i32, left u32, right u32) u32 {
+    var sources u32 = right << 16 | left << 5
+    switch Arm64FloatBinary(operation) {
+    case Arm64FloatBinary.ADD:
+        return 509618176 | sources
+    case Arm64FloatBinary.SUBTRACT:
+        return 509622272 | sources
+    case Arm64FloatBinary.MULTIPLY:
+        return 509609984 | sources
+    case Arm64FloatBinary.DIVIDE:
+        return 509614080 | sources
+    case Arm64FloatBinary.COMPARE:
+        return 509616128 | sources
+    default:
+        return 0
     }
 }

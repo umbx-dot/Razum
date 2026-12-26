@@ -1,10 +1,10 @@
-long random_int(long low, long high) {
-    if (high <= low) {
-        return low;
+func random_int(low int, high int) int {
+    if high <= low {
+        return low
     }
-    ulong span = (ulong)(high - low) + 1;
-    if (span == 0) {
-        return (long)random_next();
+    var span u64 = u64(high - low) + 1
+    if span == 0 {
+        return int(random_next())
     }
-    return low + (long)(random_next() % span);
+    return low + int(random_next() % span)
 }

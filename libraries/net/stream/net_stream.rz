@@ -1,8 +1,8 @@
-struct NetStream {
-    long socket;
-    bool attached;
-    int read_status;
-    int first;
-    int end;
-    byte input[4096];
+type NetStream struct {
+    socket int
+    attached bool
+    read_status i32
+    first i32
+    end i32
+    input [4096]byte
 }

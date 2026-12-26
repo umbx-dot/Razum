@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rasm &amp; Target Arches | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/" class="active">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / rasm &amp; Target Arches</div>
+    
+<h1><code>rasm</code> and Target Architectures</h1>
+<p class="lead">Self-hosted assembler, instruction encoder, and binary linker emitting executable, object, and shared library formats without external linkers.</p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rasm" target="_blank" rel="noopener">compiler/rasm/</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rzc/codegen" target="_blank" rel="noopener">compiler/rzc/codegen/</a></p>
+
+<h2>Supported Target Matrix (30 Targets)</h2>
+<div class="table-wrap"><table><thead><tr><th>Family</th><th>Targets</th><th>Output Formats</th><th>Source</th></tr></thead><tbody><tr><td>Linux 64-bit (5)</td><td><code>linux-x64</code>, <code>linux-arm64</code>, <code>linux-riscv64</code>, <code>linux-loong64</code>, <code>linux-s390x</code></td><td>Static ELF64 exe, <code>.o</code> object, pure-PIC <code>.so</code> (zero <code>DT_TEXTREL</code>)</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rasm" target="_blank" rel="noopener">rasm/</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rzc/codegen/elf64" target="_blank" rel="noopener">elf64/</a></td></tr><tr><td>Linux 32-bit (17)</td><td><code>linux-i486</code>, <code>linux-i586</code>, <code>linux-i686</code>, <code>linux-armv4l</code>, <code>linux-armv5l</code>, <code>linux-armv6l</code>, <code>linux-armv7l</code>, <code>linux-mips</code>, <code>linux-mipsel</code>, <code>linux-powerpc</code>, <code>linux-powerpc-440fp</code>, <code>linux-m68k</code>, <code>linux-sh4</code>, <code>linux-sparc</code>, <code>linux-arc700</code>, <code>linux-riscv32</code>, <code>linux-loong32</code></td><td>Static ELF32 exe, <code>.o</code> object, pure-PIC <code>.so</code></td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rasm/linux32" target="_blank" rel="noopener">rasm/linux32/</a></td></tr><tr><td>Windows (3)</td><td><code>windows-x64</code>, <code>windows-386</code>, <code>windows-arm64</code></td><td>PE32 / PE32+ console &amp; GUI <code>.exe</code>, <code>.dll</code> + <code>.def</code> + C <code>.h</code></td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rasm" target="_blank" rel="noopener">rasm/</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rzc/codegen/win32" target="_blank" rel="noopener">win32/</a></td></tr><tr><td>Android (4)</td><td><code>android-arm64</code>, <code>android-x64</code>, <code>android-armv7</code>, <code>android-x86</code></td><td>Static exe + pure-PIC JNI <code>.so</code> with <code>DT_SONAME</code></td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/libraries/android" target="_blank" rel="noopener">libraries/android/</a></td></tr><tr><td>WebAssembly (1)</td><td><code>wasip1-wasm</code> (aliases: <code>wasm</code>, <code>wasm32</code>, <code>wasi</code>)</td><td>WebAssembly 1.0 + WASI Preview 1 <code>.wasm</code></td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rzc/codegen/wasm" target="_blank" rel="noopener">codegen/wasm/</a></td></tr></tbody></table></div>
+
+<h2>CLI Target Listing</h2>
+<pre><code class="lang-bash">rz targets
+rzc --targets</code></pre>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

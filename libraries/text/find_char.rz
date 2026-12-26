@@ -1,4 +1,4 @@
-long find_char(string text, char wanted) {
+func find_char(text string, wanted char) int {
     asm {
         mov rcx, qword [rsp + .text]
         mov dl, byte [rsp + .wanted]

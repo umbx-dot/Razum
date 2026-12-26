@@ -1,60 +1,64 @@
-import packages.resolve
-import packages.latest_tag
+import (
+    packages.resolve
+    packages.latest_tag
+)
 
-void rz_save_package_edit(RzProject *project, string manifest) {
-    int start = 0
-    for (int i = 0; project->file[i] != 0; i++) {
-        if (project->file[i] == "/" || project->file[i] == "\\") { start = i + 1; }
+func rz_save_package_edit(project *RzProject, manifest string) {
+    var start i32 = 0
+    for i := i32(0); project.file[i] != 0; i++ {
+        if project.file[i] == "/" || project.file[i] == "\\" {
+            start = i + 1
+        }
     }
-    string name = (string)&project->file[start]
-    if (equals(name, "razum.lock")) { rz_fail("the manifest and lockfile need different paths"); }
-    RzBytes lock
-    rz_lock_contents(&project->packages, &lock)
-    string stage = rz_temporary_directory(project->root, "package")
+    var name string = string(&project.file[start])
+    if equals(name, "razum.lock") {
+        rz_fail("the manifest and lockfile need different paths")
+    }
+    var lock RzBytes
+    rz_lock_contents(&project.packages, &lock)
+    var stage string = rz_temporary_directory(project.root, "package")
     rz_cleanup_path = stage
-    string config = rz_join(stage, name)
-    string pin = rz_join(stage, "razum.lock")
-    if (!rz_write_file(config, (byte *)manifest, (int)length(manifest)) ||
-        !rz_write_file(pin, lock.data, lock.size)) {
+    var config string = rz_join(stage, name)
+    var pin string = rz_join(stage, "razum.lock")
+    if !rz_write_file(config, (*byte)(manifest), i32(length(manifest))) || !rz_write_file(pin, lock.data, lock.size) {
         rz_fail("cannot stage the project manifest and lockfile")
     }
-    RzList files
-    rz_push(&files, (long)name)
-    rz_push(&files, (long)"razum.lock")
-    rz_publish_outputs(stage, project->root, &files)
+    var files RzList
+    rz_push(&files, int(name))
+    rz_push(&files, int("razum.lock"))
+    rz_publish_outputs(stage, project.root, &files)
     rz_remove_tree(stage)
-    rz_cleanup_path = (string)(char *)null
+    rz_cleanup_path = string((*char)(nil))
 }
 
-string rz_insert_package(RzProject *project, string alias, string url, string tag) {
-    string source = project->manifest_text
-    RzDocument *parsed = rz_parse(source, (int)length(source), project->file)
-    RzTomlNode *dependencies = rz_lookup(parsed->root, "dependencies")
-    string updated
-    if (dependencies != null && dependencies->form == TOML_INLINE) {
-        int start = dependencies->start + 1
-        string parts[] = {rz_range(source, 0, start), " ", alias, " = { git = \"", url, "\", tag = \"", tag,
-                          "\" }", dependencies->size > 0 ? "," : "", " ", (string)&source[start]}
+func rz_insert_package(project *RzProject, alias string, url string, tag string) string {
+    var source string = project.manifest_text
+    var parsed *RzDocument = rz_parse(source, i32(length(source)), project.file)
+    var dependencies *RzTomlNode = rz_lookup(parsed.root, "dependencies")
+    var updated string
+    if dependencies != nil && dependencies.form == TOML_INLINE {
+        var start i32 = dependencies.start + 1
+        var parts []string = {rz_range(source, 0, start), " ", alias, " = { git = \"", url, "\", tag = \"", tag, "\" }", dependencies.size > 0 ? "," : "", " ", string(&source[start])}
         updated = rz_concat(parts)
     } else {
-        string parts[] = {source, "\n[dependencies.", alias, "]\ngit = \"", url, "\"\ntag = \"", tag, "\"\n"}
+        var parts []string = {source, "\n[dependencies.", alias, "]\ngit = \"", url, "\"\ntag = \"", tag, "\"\n"}
         updated = rz_concat(parts)
     }
     rz_free_document(parsed)
     return updated
 }
 
-string rz_replace_tag(RzProject *project, string alias, string tag) {
-    string source = project->manifest_text
-    RzDocument *parsed = rz_parse(source, (int)length(source), project->file)
-    RzTomlNode *package = rz_lookup(rz_lookup(parsed->root, "dependencies"), alias)
-    RzTomlNode *value = rz_field(package, "tag", TOML_STRING, true)
-    string parts[] = {rz_range(source, 0, value->start), "\"", tag, "\"", (string)&source[value->end]}
-    string updated = rz_concat(parts)
+func rz_replace_tag(project *RzProject, alias string, tag string) string {
+    var source string = project.manifest_text
+    var parsed *RzDocument = rz_parse(source, i32(length(source)), project.file)
+    var package *RzTomlNode = rz_lookup(rz_lookup(parsed.root, "dependencies"), alias)
+    var value *RzTomlNode = rz_field(package, "tag", TOML_STRING, true)
+    var parts []string = {rz_range(source, 0, value.start), "\"", tag, "\"", string(&source[value.end])}
+    var updated string = rz_concat(parts)
     rz_free_document(parsed)
-    parsed = rz_parse(updated, (int)length(updated), "cannot update package in manifest")
-    package = rz_lookup(rz_lookup(parsed->root, "dependencies"), alias)
-    if (!equals(rz_read_string_field(package, "tag", true), tag)) {
+    parsed = rz_parse(updated, i32(length(updated)), "cannot update package in manifest")
+    package = rz_lookup(rz_lookup(parsed.root, "dependencies"), alias)
+    if !equals(rz_read_string_field(package, "tag", true), tag) {
         rz_fail(rz_three("cannot locate the manifest tag for '", alias, "'"))
     }
     rz_free_document(parsed)

@@ -1,7 +1,9 @@
-import text.characters;
+import (
+    text.characters
+)
 
-void to_upper(char text[]) {
-    for (int index = 0; index < text.length && text[index] != "\0"; index++) {
-        text[index] = upper_char(text[index]);
+func to_upper(text []char) {
+    for index := i32(0); index < text.length && text[index] != "\0"; index++ {
+        text[index] = upper_char(text[index])
     }
 }

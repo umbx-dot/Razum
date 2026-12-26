@@ -1,25 +1,27 @@
-import gui.state;
-import gui.titlebar;
+import (
+    gui.state
+    gui.titlebar
+)
 
-void gui_x11_present() {
-    if (gui.hidden) {
-        return;
+func gui_x11_present() {
+    if gui.hidden {
+        return
     }
-    int width = gui.buffer_width;
-    int height = gui.buffer_height;
-    if (gui.bar_height > 0) {
-        if (width != gui_desktop.x_titlebar_width) {
-            free((uint *)gui_desktop.x_titlebar);
-            uint *pixels = new uint[width * gui.bar_height];
-            gui_desktop.x_titlebar = (long)pixels;
-            gui_desktop.x_titlebar_width = width;
+    var width i32 = gui.buffer_width
+    var height i32 = gui.buffer_height
+    if gui.bar_height > 0 {
+        if width != gui_desktop.x_titlebar_width {
+            free((*u32)(gui_desktop.x_titlebar))
+            var pixels *u32 = new(u32, width * gui.bar_height)
+            gui_desktop.x_titlebar = int(pixels)
+            gui_desktop.x_titlebar_width = width
         }
-        if (gui_desktop.x_titlebar == 0) {
-            gui.quit = true;
-            return;
+        if gui_desktop.x_titlebar == 0 {
+            gui.quit = true
+            return
         }
-        gui_titlebar_draw(gui_desktop.x_titlebar, width, gui.bar_height, gui_desktop.title);
-        gui_x11_put_image(gui_desktop.x_titlebar, 0, 0, width, gui.bar_height);
+        gui_titlebar_draw(gui_desktop.x_titlebar, width, gui.bar_height, gui_desktop.title)
+        gui_x11_put_image(gui_desktop.x_titlebar, 0, 0, width, gui.bar_height)
     }
-    gui_x11_put_image(gui.pixels, 0, gui.bar_height, width, height);
+    gui_x11_put_image(gui.pixels, 0, gui.bar_height, width, height)
 }

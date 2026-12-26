@@ -1,11 +1,13 @@
-import net.address.family;
-import winsock;
+import (
+    net.address.family
+    winsock
+)
 
-long net_open(int family, int kind, int protocol) {
-    int native = net_native_family(family);
-    if (native < 0) {
-        return native;
+func net_open(family i32, kind i32, protocol i32) int {
+    var native i32 = net_native_family(family)
+    if native < 0 {
+        return native
     }
-    long socket = WSASocketW(native, kind, protocol, 0, 0, WSA_FLAG_NO_HANDLE_INHERIT);
-    return socket == INVALID_SOCKET ? -WSAGetLastError() : socket;
+    var socket int = WSASocketW(native, kind, protocol, 0, 0, WSA_FLAG_NO_HANDLE_INHERIT)
+    return socket == INVALID_SOCKET ? -WSAGetLastError() : socket
 }

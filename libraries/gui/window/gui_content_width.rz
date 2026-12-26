@@ -1,5 +1,7 @@
-import gui.state;
+import (
+    gui.state
+)
 
-int gui_content_width() {
-    return gui.scale > 0 ? (int)(gui.width / gui.scale) : gui.width;
+func gui_content_width() i32 {
+    return gui.scale > 0 ? i32(gui.width / gui.scale) : gui.width
 }

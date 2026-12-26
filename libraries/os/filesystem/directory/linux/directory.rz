@@ -1,0 +1,7 @@
+type Directory struct {
+    handle int
+    used int
+    position int
+    entry int
+    buffer [4096]char
+}

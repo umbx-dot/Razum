@@ -14,12 +14,12 @@ const Program *load_linux_runtime(const Program *program) {
     if (!is_linux32 && !program->native_stdio && !program->native_text && !program->arm64_sync_output) {
         return NULL;
     }
-    static const char stdio[] = "import stdio.internal.arm64\n";
-    static const char text[] = "import text.internal.arm64\n";
-    static const char sync[] = "import stdio.internal.arm64_sync\n";
-    static const char softfloat[] = "import math.internal.softfloat\n";
-    static const char linux32[] = "import stdio.internal.linux32\n";
-    char source[sizeof stdio + sizeof text + sizeof sync + sizeof softfloat + sizeof linux32] = "";
+    static const char stdio[] = "    stdio.internal.arm64\n";
+    static const char text[] = "    text.internal.arm64\n";
+    static const char sync[] = "    stdio.internal.arm64_sync\n";
+    static const char softfloat[] = "    math.internal.softfloat\n";
+    static const char linux32[] = "    stdio.internal.linux32\n";
+    char source[32 + sizeof stdio + sizeof text + sizeof sync + sizeof softfloat + sizeof linux32] = "import (\n";
     if (is_linux32) {
         strcat(source, softfloat);
         strcat(source, linux32);
@@ -33,12 +33,13 @@ const Program *load_linux_runtime(const Program *program) {
     if (!is_linux32 && program->arm64_sync_output) {
         strcat(source, sync);
     }
+    strcat(source, ")\n");
     size_t length = strlen(source);
     const char *previous = diagnostic_source_path;
     LoadedProgram runtime = load_program("<rzc>/linux-runtime.rz", arena_copy_text(source, length), length,
                                          TARGET_LINUX, program->cpu, true, NULL);
     if (diagnostic_count == 0) {
-        check_program(runtime.program, false);
+        check_helper_program(runtime.program, "*");
     }
     diagnostic_source_path = previous;
     if (diagnostic_count != 0) {

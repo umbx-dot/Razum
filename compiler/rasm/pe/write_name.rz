@@ -1,9 +1,9 @@
-int pe64_write_name(byte image[], int at, string name) {
-    int index = 0;
-    while (name[index] != "\0") {
-        image[at + index] = (byte)name[index];
-        index++;
+func pe64_write_name(image []byte, at i32, name string) i32 {
+    var index i32 = 0
+    for name[index] != "\0" {
+        image[at + index] = byte(name[index])
+        index++
     }
-    image[at + index] = 0;
-    return at + index + 1;
+    image[at + index] = 0
+    return at + index + 1
 }

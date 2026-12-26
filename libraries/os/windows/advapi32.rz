@@ -1,0 +1,13 @@
+extern "advapi32" func GetUserNameA(buffer *char, size *u32) i32
+
+extern "advapi32" func RegOpenKeyExA(key int, subkey string, options u32, access u32, result *int) i32
+
+extern "advapi32" func RegCreateKeyExA(key int, subkey string, reserved u32, class_name int, options u32, access u32, security int, result *int, disposition *u32) i32
+
+extern "advapi32" func RegQueryValueExA(key int, name string, reserved int, type *u32, data *char, size *u32) i32
+
+extern "advapi32" func RegSetValueExA(key int, name string, reserved u32, type u32, data string, size u32) i32
+
+extern "advapi32" func RegDeleteValueA(key int, name string) i32
+
+extern "advapi32" func RegCloseKey(key int) i32

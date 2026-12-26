@@ -1,137 +1,139 @@
-import linux;
+import (
+    linux
+)
 
-int linux32_atomic_locks[65];
+var linux32_atomic_locks [65]i32
 
-int linux32_raw_try_lock(int *slot) {
-    return *slot;
+func linux32_raw_try_lock(slot *i32) i32 {
+    return *slot
 }
 
-void linux32_raw_unlock(int *slot) {
-    *slot = 0;
+func linux32_raw_unlock(slot *i32) {
+    *slot = 0
 }
 
-int *linux32_atomic_slot(long *target) {
-    uint hash = ((uint)(long)target >> 3) & 63;
-    return &linux32_atomic_locks[(int)hash + 1];
+func linux32_atomic_slot(target *int) *i32 {
+    var hash u32 = u32(int(target)) >> 3 & 63
+    return &linux32_atomic_locks[i32(hash) + 1]
 }
 
-void linux32_spin_lock(int *slot) {
-    int spins = 0;
-    while (linux32_raw_try_lock(slot) != 0) {
-        spins++;
-        if (spins >= 64) {
-            spins = 0;
-            system_call(SYS_SCHED_YIELD, 0, 0, 0, 0);
+func linux32_spin_lock(slot *i32) {
+    var spins i32 = 0
+    for linux32_raw_try_lock(slot) != 0 {
+        spins++
+        if spins >= 64 {
+            spins = 0
+            system_call(SYS_SCHED_YIELD, 0, 0, 0, 0)
         }
     }
 }
 
-long linux32_atomic_load(long *target) {
-    int *slot = linux32_atomic_slot(target);
-    linux32_spin_lock(slot);
-    long value = *target;
-    linux32_raw_unlock(slot);
-    return value;
+func linux32_atomic_load(target *int) int {
+    var slot *i32 = linux32_atomic_slot(target)
+    linux32_spin_lock(slot)
+    var value int = *target
+    linux32_raw_unlock(slot)
+    return value
 }
 
-void linux32_atomic_store(long *target, long value) {
-    int *slot = linux32_atomic_slot(target);
-    linux32_spin_lock(slot);
-    *target = value;
-    linux32_raw_unlock(slot);
+func linux32_atomic_store(target *int, value int) {
+    var slot *i32 = linux32_atomic_slot(target)
+    linux32_spin_lock(slot)
+    *target = value
+    linux32_raw_unlock(slot)
 }
 
-long linux32_atomic_add(long *target, long delta) {
-    int *slot = linux32_atomic_slot(target);
-    linux32_spin_lock(slot);
-    long result = *target + delta;
-    *target = result;
-    linux32_raw_unlock(slot);
-    return result;
+func linux32_atomic_add(target *int, delta int) int {
+    var slot *i32 = linux32_atomic_slot(target)
+    linux32_spin_lock(slot)
+    var result int = *target + delta
+    *target = result
+    linux32_raw_unlock(slot)
+    return result
 }
 
-long linux32_atomic_exchange(long *target, long value) {
-    int *slot = linux32_atomic_slot(target);
-    linux32_spin_lock(slot);
-    long old = *target;
-    *target = value;
-    linux32_raw_unlock(slot);
-    return old;
+func linux32_atomic_exchange(target *int, value int) int {
+    var slot *i32 = linux32_atomic_slot(target)
+    linux32_spin_lock(slot)
+    var old int = *target
+    *target = value
+    linux32_raw_unlock(slot)
+    return old
 }
 
-bool linux32_atomic_compare_exchange(long *target, long expected, long desired) {
-    int *slot = linux32_atomic_slot(target);
-    linux32_spin_lock(slot);
-    bool matched = *target == expected;
-    if (matched) {
-        *target = desired;
+func linux32_atomic_compare_exchange(target *int, expected int, desired int) bool {
+    var slot *i32 = linux32_atomic_slot(target)
+    linux32_spin_lock(slot)
+    var matched bool = *target == expected
+    if matched {
+        *target = desired
     }
-    linux32_raw_unlock(slot);
-    return matched;
+    linux32_raw_unlock(slot)
+    return matched
 }
 
-int linux32_futex_load(long *word) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cell = (int *)word;
-    int value = *cell;
-    linux32_raw_unlock(slot);
-    return value;
+func linux32_futex_load(word *int) i32 {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cell *i32 = (*i32)(word)
+    var value i32 = *cell
+    linux32_raw_unlock(slot)
+    return value
 }
 
-int linux32_futex_exchange(long *word, int value) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cell = (int *)word;
-    int old = *cell;
-    *cell = value;
-    linux32_raw_unlock(slot);
-    return old;
+func linux32_futex_exchange(word *int, value i32) i32 {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cell *i32 = (*i32)(word)
+    var old i32 = *cell
+    *cell = value
+    linux32_raw_unlock(slot)
+    return old
 }
 
-int linux32_futex_compare_exchange(long *word, int expected, int desired) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cell = (int *)word;
-    int old = *cell;
-    if (old == expected) {
-        *cell = desired;
+func linux32_futex_compare_exchange(word *int, expected i32, desired i32) i32 {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cell *i32 = (*i32)(word)
+    var old i32 = *cell
+    if old == expected {
+        *cell = desired
     }
-    linux32_raw_unlock(slot);
-    return old;
+    linux32_raw_unlock(slot)
+    return old
 }
 
-int linux32_futex_begin_wait(long *condition) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cells = (int *)condition;
-    int epoch_index = LINUX_BIG_ENDIAN ? 1 : 0;
-    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
-    int sequence = cells[epoch_index];
-    cells[wait_index] = cells[wait_index] + 1;
-    linux32_raw_unlock(slot);
-    return sequence;
+func linux32_futex_begin_wait(condition *int) i32 {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cells *i32 = (*i32)(condition)
+    var epoch_index i32 = LINUX_BIG_ENDIAN ? 1 : 0
+    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
+    var sequence i32 = cells[epoch_index]
+    cells[wait_index] = cells[wait_index] + 1
+    linux32_raw_unlock(slot)
+    return sequence
 }
 
-void linux32_futex_end_wait(long *condition) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cells = (int *)condition;
-    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
-    cells[wait_index] = cells[wait_index] - 1;
-    linux32_raw_unlock(slot);
+func linux32_futex_end_wait(condition *int) {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cells *i32 = (*i32)(condition)
+    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
+    cells[wait_index] = cells[wait_index] - 1
+    linux32_raw_unlock(slot)
 }
 
-bool linux32_futex_advance_if_waiting(long *condition) {
-    int *slot = &linux32_atomic_locks[0];
-    linux32_spin_lock(slot);
-    int *cells = (int *)condition;
-    int epoch_index = LINUX_BIG_ENDIAN ? 1 : 0;
-    int wait_index = LINUX_BIG_ENDIAN ? 0 : 1;
-    bool waiting = cells[wait_index] != 0;
-    if (waiting) {
-        cells[epoch_index] = cells[epoch_index] + 1;
+func linux32_futex_advance_if_waiting(condition *int) bool {
+    var slot *i32 = &linux32_atomic_locks[0]
+    linux32_spin_lock(slot)
+    var cells *i32 = (*i32)(condition)
+    var epoch_index i32 = LINUX_BIG_ENDIAN ? 1 : 0
+    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
+    var waiting bool = cells[wait_index] != 0
+    if waiting {
+        cells[epoch_index] = cells[epoch_index] + 1
     }
-    linux32_raw_unlock(slot);
-    return waiting;
+    linux32_raw_unlock(slot)
+    return waiting
 }

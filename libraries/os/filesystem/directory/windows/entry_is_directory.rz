@@ -1,0 +1,7 @@
+import (
+    windows
+)
+
+func entry_is_directory(directory Directory) bool {
+    return (directory.entry.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0
+}

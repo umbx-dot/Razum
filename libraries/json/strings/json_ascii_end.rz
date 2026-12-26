@@ -1,4 +1,4 @@
-int json_ascii_end(string source, int size, int position) {
+func json_ascii_end(source string, size i32, position i32) i32 {
     asm {
         mov r8, [rsp + .source]
         mov r9d, dword [rsp + .size]

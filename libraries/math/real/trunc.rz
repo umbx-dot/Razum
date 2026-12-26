@@ -1,4 +1,4 @@
-double trunc(double value) {
+func trunc(value float) float {
     asm {
         movsd xmm0, qword [rsp + .value]
         mov ecx, 3

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pfx_parse (crypt) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/" class="active">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/crypt/">crypt</a> / pfx_parse</div>
+    
+<h1><code>pfx_parse</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/crypt/"><code>crypt</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func pfx_parse(pfx Pfx, data *byte, length int, password string) bool</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>pfx</code></td><td><code>Pfx</code></td></tr><tr><td><code>data</code></td><td><code>*byte</code></td></tr><tr><td><code>length</code></td><td><code>int</code></td></tr><tr><td><code>password</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func pfx_parse(pfx Pfx, data *byte, length int, password string) bool {
+    pfx.has_key = false
+    pfx.certificate_count = 0
+    pfx.certificate_used = 0
+    if pfx.certificates == nil {
+        pfx.certificates = new(byte, 65536)
+    }
+    var wide [512]u16
+    var characters int = to_utf16(wide, password)
+    if characters &lt; 0 || characters &gt; 500 {
+        return false
+    }
+    var wide_password [1004]byte
+    for index := 0; index &lt; characters; index++ {
+        wide_password[2 * index] = byte(wide[index] &gt;&gt; 8)
+        wide_password[2 * index + 1] = byte(wide[index])
+    }
+    wide_password[2 * characters] = 0
+    wide_password[2 * characters + 1] = 0
+    var wide_length int = 2 * characters + 2
+    var outer int = 0
+    var outer_length int = 0
+    if der_read(data, 0, length, 48, &amp;outer, &amp;outer_length) &lt; 0 {
+        return false
+    }
+    var finish int = outer + outer_length
+    var value int = 0
+    var size int = 0
+    var at int = der_read(data, outer, finish, 2, &amp;value, &amp;size)
+    var info int = 0
+    var info_length int = 0
+    var mac_at int = at &lt; 0 ? -1 : der_read(data, at, finish, 48, &amp;info, &amp;info_length)
+    var type int = 0
+    var type_length int = 0
+    var content_at int = mac_at &lt; 0 ? -1 : der_read(data, info, info + info_length, 6, &amp;type, &amp;type_length)
+    var holder int = 0
+    var holder_length int = 0
+    var safe int = 0
+    var safe_length int = 0
+    if content_at &lt; 0 || !der_is(data, type, type_length, &quot;2a864886f70d010701&quot;) || der_read(data, content_at, info + info_length, 160, &amp;holder, &amp;holder_length) &lt; 0 || der_read(data, holder, holder + holder_length, 4, &amp;safe, &amp;safe_length) &lt; 0 {
+        return false
+    }
+    if mac_at &lt; finish {
+        var mac int = 0
+        var mac_length int = 0
+        if der_read(data, mac_at, finish, 48, &amp;mac, &amp;mac_length) &lt; 0 || !pfx_mac_valid(data, mac, mac + mac_length, &amp;data[safe], safe_length, &amp;wide_password[0], wide_length) {
+            return false
+        }
+    }
+    var list int = 0
+    var list_length int = 0
+    if der_read(data, safe, safe + safe_length, 48, &amp;list, &amp;list_length) &lt; 0 {
+        return false
+    }
+    var position int = list
+    for position &lt; list + list_length {
+        var item int = 0
+        var item_length int = 0
+        var next int = der_read(data, position, list + list_length, 48, &amp;item, &amp;item_length)
+        var item_type int = 0</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/crypt/certificate/pfx_parse.rz#L58" target="_blank" rel="noopener">libraries/crypt/certificate/pfx_parse.rz:58</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/pfx_mac_valid/">pfx_mac_valid</a></li><li><a href="/docs/stdlib/crypt/pfx_contains/">pfx_contains</a></li></ul>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

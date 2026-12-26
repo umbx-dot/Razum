@@ -1,4 +1,4 @@
-double floor(double value) {
+func floor(value float) float {
     asm {
         ldr d0, [sp + .value]
         .inst 0x1e654000

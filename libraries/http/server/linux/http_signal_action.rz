@@ -1,6 +1,8 @@
-import linux
+import (
+    linux
+)
 
-void http_signal_action(LinuxSignalAction action, fn(uint type) -> int handler) {
+func http_signal_action(action LinuxSignalAction, handler func(u32) i32) {
     asm {
         mov rcx, qword [rsp + .action]
         lea rax, [rz@http_interrupt]

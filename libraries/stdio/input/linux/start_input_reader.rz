@@ -1,3 +1,3 @@
-void start_input_reader(InputReader reader) {
+func start_input_reader(reader InputReader) {
     reader.handle = 0
 }

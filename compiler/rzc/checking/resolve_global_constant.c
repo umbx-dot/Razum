@@ -11,12 +11,26 @@ typedef struct {
 static void define(void *data) {
     ConstantWork *work = data;
     GlobalVariable *variable = work->variable;
-    resolve_shape(work->program, variable->shape);
-    variable->type = variable->shape->kind;
-    variable->symbol->type = variable->type;
     Checker checker = {0};
     checker.program = work->program;
     checker.scopes.program = work->program;
+    if (variable->shape->kind == TYPE_UNKNOWN) {
+        ValueType type = check_expression(&checker, variable->initial);
+        if (variable->initial->kind == EXPRESSION_INT && variable->initial->int_literal.literal_type == TYPE_UNKNOWN &&
+            !variable->initial->int_literal.too_large) {
+            type = TYPE_LONG;
+        }
+        Shape *shape = new_shape(type, variable->line, variable->column);
+        if (type == variable->initial->type && variable->initial->shape != NULL) {
+            *shape = *variable->initial->shape;
+        }
+        variable->shape = shape;
+        variable->symbol->shape = shape;
+    } else {
+        resolve_shape(work->program, variable->shape);
+    }
+    variable->type = variable->shape->kind;
+    variable->symbol->type = variable->type;
     variable->symbol->constant = constant_value(&checker, variable->shape, variable->initial, variable->name);
 }
 

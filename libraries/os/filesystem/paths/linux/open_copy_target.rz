@@ -1,0 +1,33 @@
+import (
+    linux
+    text
+)
+
+func open_copy_target(to string, temporary []char, mode int) int {
+    var prefix int = find_last_char(to, "/") + 1
+    if prefix + 33 > temporary.length {
+        return -1
+    }
+    for index := 0; index < prefix; index++ {
+        temporary[index] = to[index]
+    }
+    temporary[prefix] = "\0"
+    var stem int = concat(temporary, ".razum-copy-")
+    var digits [21]char
+    var target int = EEXIST
+    for target == EEXIST {
+        var nonce u64 = 0
+        var bytes int = system_call(SYS_GETRANDOM, int(&nonce), 8, 0, 0)
+        if bytes == EINTR {
+            continue
+        }
+        if bytes != 8 {
+            return -1
+        }
+        ulong_to_text(digits, nonce)
+        temporary[stem] = "\0"
+        concat(temporary, digits)
+        target = system_call(SYS_OPENAT, AT_FDCWD, int(&temporary[0]), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+    }
+    return target
+}

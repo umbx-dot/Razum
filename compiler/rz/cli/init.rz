@@ -1,0 +1,115 @@
+import (
+    stdio
+    base.publish
+    base.staging
+    base.path_names
+    base.text
+    rz_system
+)
+
+func rz_sanitize_project_name(path string) string {
+    var size i32 = i32(length(path))
+    var end i32 = size
+    for end > 0 && (path[end - 1] == "/" || path[end - 1] == "\\") {
+        end--
+    }
+    var start i32 = end
+    for start > 0 && path[start - 1] != "/" && path[start - 1] != "\\" {
+        start--
+    }
+    var count i32 = end - start
+    if count <= 0 {
+        return "app"
+    }
+    if count > 64 {
+        count = 64
+    }
+    var out [65]char
+    var at i32 = 0
+    for i := i32(0); i < count; i++ {
+        var ch char = path[start + i]
+        if ch >= "A" && ch <= "Z" {
+            ch = char(ch + 32)
+        }
+        if ch >= "a" && ch <= "z" || ch >= "0" && ch <= "9" || ch == "-" || ch == "_" {
+            if at == 0 && ch == "-" {
+                continue
+            }
+            out[at] = ch
+            at++
+        } else if at > 0 && out[at - 1] != "-" {
+            out[at] = "-"
+            at++
+        }
+    }
+    for at > 0 && out[at - 1] == "-" {
+        at--
+    }
+    out[at] = "\0"
+    var candidate string = rz_range(string(&out[0]), 0, at)
+    return rz_name(candidate) ? candidate : "app"
+}
+
+func rz_init_project(options *RzOptions) {
+    var root string = "."
+    var name string = ""
+    if int(options.target) != 0 {
+        name = options.target
+        if !rz_name(name) {
+            rz_fail(rz_three("invalid project name '", name, "'; use lowercase letters, digits, '-' or '_'"))
+        }
+        root = name
+        var kind i32 = rz_path_kind(root, true)
+        if kind != PATH_MISSING && kind != PATH_DIRECTORY {
+            rz_fail(rz_three("path '", root, "' exists and is not a directory"))
+        }
+        if kind == PATH_MISSING {
+            rz_make_directories(root)
+        }
+    } else {
+        name = rz_sanitize_project_name(rz_absolute("."))
+    }
+    var manifest_path string = rz_join(root, "razum.toml")
+    if rz_path_kind(manifest_path, true) != PATH_MISSING {
+        rz_fail(rz_pair("project already exists: ", manifest_path))
+    }
+    var src_dir string = rz_join(root, "src")
+    rz_make_directories(src_dir)
+    var kind_name string = options.library ? "shared" : "exe"
+    var source_rel string = options.library ? "src/lib.rz" : "src/main.rz"
+    var manifest RzBytes
+    rz_append(&manifest, "manifest_version = 1\n\n[project]\nname = \"")
+    rz_append(&manifest, name)
+    rz_append(&manifest, "\"\nversion = \"0.1.0\"\n\n[[target]]\nname = \"")
+    rz_append(&manifest, name)
+    rz_append(&manifest, "\"\nkind = \"")
+    rz_append(&manifest, kind_name)
+    rz_append(&manifest, "\"\nsource = \"")
+    rz_append(&manifest, source_rel)
+    rz_append(&manifest, "\"\n")
+    rz_save_file(manifest_path, manifest.data, manifest.size)
+    var source_path string = rz_join(root, source_rel)
+    if rz_path_kind(source_path, true) == PATH_MISSING {
+        var source RzBytes
+        if options.library {
+            rz_append(&source, "export func add(a, b int) int {\n    return a + b\n}\n")
+        } else {
+            rz_append(&source, "import (\n    \"fmt\"\n)\n\nfunc main() {\n    fmt.Println(\"Hello from ")
+            rz_append(&source, name)
+            rz_append(&source, "!\")\n}\n")
+        }
+        rz_save_file(source_path, source.data, source.size)
+    }
+    var gitignore_path string = rz_join(root, ".gitignore")
+    if rz_path_kind(gitignore_path, true) == PATH_MISSING {
+        var ignore RzBytes
+        rz_append(&ignore, "build/\n")
+        rz_save_file(gitignore_path, ignore.data, ignore.size)
+    }
+    print(f"Created Razum project '{name}' in {root}")
+    if equals(root, ".") {
+        print("Next: rz build")
+    } else {
+        print(f"Next: cd {root} && rz build")
+    }
+}

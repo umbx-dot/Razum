@@ -1,0 +1,99 @@
+import (
+    net.types
+)
+
+func net_append_u8_dec(out []char, pos i32, value i32) i32 {
+    if value >= 100 {
+        if pos < i32(out.length) - 1 {
+            out[pos] = char("0" + value / 100)
+            pos++
+        }
+        value = value % 100
+        if pos < i32(out.length) - 1 {
+            out[pos] = char("0" + value / 10)
+            pos++
+        }
+        if pos < i32(out.length) - 1 {
+            out[pos] = char("0" + value % 10)
+            pos++
+        }
+        return pos
+    }
+    if value >= 10 {
+        if pos < i32(out.length) - 1 {
+            out[pos] = char("0" + value / 10)
+            pos++
+        }
+        if pos < i32(out.length) - 1 {
+            out[pos] = char("0" + value % 10)
+            pos++
+        }
+        return pos
+    }
+    if pos < i32(out.length) - 1 {
+        out[pos] = char("0" + value)
+        pos++
+    }
+    return pos
+}
+
+func net_append_u16_hex(out []char, pos i32, value i32) i32 {
+    var digits string = "0123456789abcdef"
+    var started bool = false
+    for shift := i32(12); shift >= 0; shift -= 4 {
+        var nibble i32 = (value >> shift) & 15
+        if nibble != 0 || started || shift == 0 {
+            started = true
+            if pos < i32(out.length) - 1 {
+                out[pos] = digits[nibble]
+                pos++
+            }
+        }
+    }
+    return pos
+}
+
+func net_address_format(address *NetAddress, out []char) bool {
+    if address == nil || out.length <= 0 {
+        return false
+    }
+    var family i32 = net_address_family(address)
+    var pos i32 = 0
+    if family == NET_IPV4 {
+        for i := i32(0); i < 4; i++ {
+            if i > 0 && pos < i32(out.length) - 1 {
+                out[pos] = "."
+                pos++
+            }
+            pos = net_append_u8_dec(out, pos, i32(address.bytes[4 + i]))
+        }
+        out[pos] = "\0"
+        return true
+    }
+    if family == NET_IPV6 {
+        for i := i32(0); i < 8; i++ {
+            if i > 0 && pos < i32(out.length) - 1 {
+                out[pos] = ":"
+                pos++
+            }
+            var word i32 = i32(address.bytes[8 + i * 2]) << 8 | i32(address.bytes[9 + i * 2])
+            pos = net_append_u16_hex(out, pos, word)
+        }
+        out[pos] = "\0"
+        return true
+    }
+    out[0] = "\0"
+    return false
+}
+
+func (address *NetAddress) family() i32 {
+    return net_address_family(address)
+}
+
+func (address *NetAddress) port() i32 {
+    return net_port(address)
+}
+
+func (address *NetAddress) format(out []char) bool {
+    return net_address_format(address, out)
+}

@@ -1,54 +1,74 @@
-import checking.shape_size
-import checking.shape_alignment
-import checking.same_name
-import checking.declaration_name
-import checking.type_shape
-import checking.scalar_types
-import checking.resolve_shape
-import checking.owner_shape
+import (
+    checking.shape_size
+    checking.shape_alignment
+    checking.same_name
+    checking.declaration_name
+    checking.type_shape
+    checking.scalar_types
+    checking.resolve_shape
+    checking.owner_shape
+)
 
-const int CHECK_FIELD_DUPLICATE = 7
-const int CHECK_FIELD_VOID = 8
-const int CHECK_FIELD_UNSIZED = 9
-const int CHECK_RECORD_OVERFLOW = 10
+const CHECK_FIELD_DUPLICATE i32 = 7
+const CHECK_FIELD_VOID i32 = 8
+const CHECK_FIELD_UNSIZED i32 = 9
+const CHECK_RECORD_OVERFLOW i32 = 10
 
-export int rzc_layout_record(CheckResolution *state, CheckRecord *record) {
-    if (state.field_index == 0) { record.plain = true }
-    while (state.field_index < record.fields.count) {
-        CheckField *field = record.fields.items[state.field_index]
-        if (record.field_names.capacity != 0) {
-            byte *first = checker_name_slot(record.field_names.items, record.field_names.capacity, field.name, null)
-            if (first != (byte *)field) { return CHECK_FIELD_DUPLICATE }
+export func rzc_layout_record(state *CheckResolution, record *CheckRecord) i32 {
+    if state.field_index == 0 {
+        record.plain = true
+    }
+    for state.field_index < record.fields.count {
+        var field *CheckField = record.fields.items[state.field_index]
+        if record.field_names.capacity != 0 {
+            var first *byte = checker_name_slot(record.field_names.items, record.field_names.capacity, field.name, nil)
+            if first != (*byte)(field) {
+                return CHECK_FIELD_DUPLICATE
+            }
         } else {
-            for (int i = 0; i < state.field_index; i++) {
-                if (checker_same_name(record.fields.items[i].name, field.name)) { return CHECK_FIELD_DUPLICATE }
+            for i := i32(0); i < state.field_index; i++ {
+                if checker_same_name(record.fields.items[i].name, field.name) {
+                    return CHECK_FIELD_DUPLICATE
+                }
             }
         }
-        CheckTypeShape *shape = field.shape
-        int status = rzc_resolve_shape(state, shape, false)
-        if (status != CHECK_RESOLVED) { return status }
-        if (shape.kind == CHECK_SCALAR_VOID) { return CHECK_FIELD_VOID }
-        if (shape.kind == CHECK_SHAPE_ARRAY && shape.count < 0 && shape.mode == CHECK_POINTER_RAW) {
+        var shape *CheckTypeShape = field.shape
+        var status i32 = rzc_resolve_shape(state, shape, false)
+        if status != CHECK_RESOLVED {
+            return status
+        }
+        if shape.kind == CHECK_SCALAR_VOID {
+            return CHECK_FIELD_VOID
+        }
+        if shape.kind == CHECK_SHAPE_ARRAY && shape.count < 0 && shape.mode == CHECK_POINTER_RAW {
             return CHECK_FIELD_UNSIZED
         }
-        if (record.plain && !rzc_plain_shape(state.types, shape)) { record.plain = false }
-        if (shape.mode == CHECK_POINTER_OWNED || checker_owned_record(shape)) {
+        if record.plain && !rzc_plain_shape(state.types, shape) {
+            record.plain = false
+        }
+        if shape.mode == CHECK_POINTER_OWNED || checker_owned_record(shape) {
             record.has_owned_fields = true
         }
-        int alignment = rzc_shape_alignment(state.types, shape)
-        long mask = alignment - 1
-        long offset = ((long)state.size + mask) & ~mask
-        long end = offset + rzc_shape_size(state.types, shape)
-        if (((end + mask) & ~mask) > 2147483647) { return CHECK_RECORD_OVERFLOW }
-        field.offset = (int)offset
-        state.size = (int)end
-        if (alignment > state.alignment) { state.alignment = alignment }
+        var alignment i32 = rzc_shape_alignment(state.types, shape)
+        var mask int = alignment - 1
+        var offset int = int(state.size) + mask & ~mask
+        var end int = offset + rzc_shape_size(state.types, shape)
+        if (end + mask & ~mask) > 2147483647 {
+            return CHECK_RECORD_OVERFLOW
+        }
+        field.offset = i32(offset)
+        state.size = i32(end)
+        if alignment > state.alignment {
+            state.alignment = alignment
+        }
         state.field_index++
     }
-    long mask = state.alignment - 1
-    long size = ((long)state.size + mask) & ~mask
-    if (size > 2147483647) { return CHECK_RECORD_OVERFLOW }
-    record.size = (int)size
+    var mask int = state.alignment - 1
+    var size int = int(state.size) + mask & ~mask
+    if size > 2147483647 {
+        return CHECK_RECORD_OVERFLOW
+    }
+    record.size = i32(size)
     record.alignment = state.alignment
     record.layout = CHECK_LAYOUT_DONE
     return CHECK_RESOLVED

@@ -1,30 +1,30 @@
-long ecdsa_der_integer(byte target[], long at, byte value[]) {
-    long start = 0;
-    while (start < 31 && value[start] == 0) {
-        start++;
+func ecdsa_der_integer(target []byte, at int, value []byte) int {
+    var start int = 0
+    for start < 31 && value[start] == 0 {
+        start++
     }
-    bool pad = (value[start] & 128) != 0;
-    target[at] = 2;
-    target[at + 1] = (byte)(32 - start + (pad ? 1 : 0));
-    long position = at + 2;
-    if (pad) {
-        target[position] = 0;
-        position++;
+    var pad bool = (value[start] & 128) != 0
+    target[at] = 2
+    target[at + 1] = byte(32 - start + (pad ? 1 : 0))
+    var position int = at + 2
+    if pad {
+        target[position] = 0
+        position++
     }
-    for (long index = start; index < 32; index++) {
-        target[position] = value[index];
-        position++;
+    for index := int(start); index < 32; index++ {
+        target[position] = value[index]
+        position++
     }
-    return position;
+    return position
 }
 
-long ecdsa_der(byte target[], byte r[], byte s[]) {
-    if (target.length < 72) {
-        return -1;
+func ecdsa_der(target []byte, r []byte, s []byte) int {
+    if target.length < 72 {
+        return -1
     }
-    long end = ecdsa_der_integer(target, 2, r);
-    end = ecdsa_der_integer(target, end, s);
-    target[0] = 0x30;
-    target[1] = (byte)(end - 2);
-    return end;
+    var end int = ecdsa_der_integer(target, 2, r)
+    end = ecdsa_der_integer(target, end, s)
+    target[0] = 48
+    target[1] = byte(end - 2)
+    return end
 }

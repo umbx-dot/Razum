@@ -1,34 +1,43 @@
-import filesystem
-import text.compare
-import text.equals_ignore_case
-import base.staging
+import (
+    filesystem
+    text.compare
+    text.equals_ignore_case
+    base.staging
+)
 
-bool rz_path_equal(string left, string right) {
+func rz_path_equal(left string, right string) bool {
     return RZ_HOST == RZ_WINDOWS ? equals_ignore_case(left, right) : equals(left, right)
 }
 
-bool rz_suffix(string name, string extension) {
-    int length_name = (int)length(name)
-    int length_extension = (int)length(extension)
-    return length_name > length_extension && equals_ignore_case((string)&name[length_name - length_extension], extension)
+func rz_suffix(name string, extension string) bool {
+    var length_name i32 = i32(length(name))
+    var length_extension i32 = i32(length(extension))
+    return length_name > length_extension && equals_ignore_case(string(&name[length_name - length_extension]), extension)
 }
 
-void rz_sort_paths(RzList *paths) {
-    if (paths->count < 2) { return; }
-    long *items = paths->items
-    long *temp = new long[paths->count]
-    if (temp == null) { rz_fail("out of memory"); }
-    for (int step = 1; step < paths->count; step *= 2) {
-        for (int begin = 0; begin < paths->count; begin += step * 2) {
-            int middle = begin + step
-            if (middle > paths->count) { middle = paths->count; }
-            int end = middle + step
-            if (end > paths->count) { end = paths->count; }
-            int left = begin
-            int right = middle
-            for (int out = begin; out < end; out++) {
-                if (right == end || (left < middle &&
-                    compare((string)(char *)items[left], (string)(char *)items[right]) <= 0)) {
+func rz_sort_paths(paths *RzList) {
+    if paths.count < 2 {
+        return
+    }
+    var items *int = paths.items
+    var temp *int = new(int, paths.count)
+    if temp == nil {
+        rz_fail("out of memory")
+    }
+    for step := i32(1); step < paths.count; step *= 2 {
+        for begin := i32(0); begin < paths.count; begin += step * 2 {
+            var middle i32 = begin + step
+            if middle > paths.count {
+                middle = paths.count
+            }
+            var end i32 = middle + step
+            if end > paths.count {
+                end = paths.count
+            }
+            var left i32 = begin
+            var right i32 = middle
+            for out := i32(begin); out < end; out++ {
+                if right == end || left < middle && compare(string((*char)(items[left])), string((*char)(items[right]))) <= 0 {
                     temp[out] = items[left]
                     left++
                 } else {
@@ -37,43 +46,56 @@ void rz_sort_paths(RzList *paths) {
                 }
             }
         }
-        long *swap = items
+        var swap *int = items
         items = temp
         temp = swap
     }
-    paths->items = items
-    if (paths->capacity > paths->count) { paths->capacity = paths->count; }
+    paths.items = items
+    if paths.capacity > paths.count {
+        paths.capacity = paths.count
+    }
     free(temp)
 }
 
-bool rz_collect_paths(string directory, string excluded, string extension, bool recursive, bool strict,
-                      int depth, RzList *paths) {
-    if (depth > 128) { return false; }
-    Directory folder
-    if (!open_directory(folder, directory)) { return !strict; }
-    char name[4096]
-    bool okay = true
-    while (okay && next_entry(folder, name)) {
-        string part = (string)&name[0]
-        if (part[0] == 0) { okay = false; continue; }
-        if (strict && rz_path_equal(part, ".git")) { continue; }
-        bool source = (long)extension == 0 ? rz_suffix(part, ".rz") || rz_suffix(part, ".asm") :
-                                            rz_suffix(part, extension)
-        int known = rz_directory_type(folder)
-        if (known == PATH_FILE && !source) { continue; }
-        string path = rz_join(directory, part)
-        if ((long)excluded != 0 && rz_path_equal(path, excluded)) { continue; }
-        int kind = known
-        if (kind == PATH_MISSING || (!strict && kind == PATH_OTHER)) {
+func rz_collect_paths(directory string, excluded string, extension string, recursive bool, strict bool, depth i32, paths *RzList) bool {
+    if depth > 128 {
+        return false
+    }
+    var folder Directory
+    if !open_directory(folder, directory) {
+        return !strict
+    }
+    var name [4096]char
+    var okay bool = true
+    for okay && next_entry(folder, name) {
+        var part string = string(&name[0])
+        if part[0] == 0 {
+            okay = false
+            continue
+        }
+        if strict && rz_path_equal(part, ".git") {
+            continue
+        }
+        var source bool = int(extension) == 0 ? rz_suffix(part, ".rz") || rz_suffix(part, ".asm") : rz_suffix(part, extension)
+        var known i32 = rz_directory_type(folder)
+        if known == PATH_FILE && !source {
+            continue
+        }
+        var path string = rz_join(directory, part)
+        if int(excluded) != 0 && rz_path_equal(path, excluded) {
+            continue
+        }
+        var kind i32 = known
+        if kind == PATH_MISSING || !strict && kind == PATH_OTHER {
             kind = rz_path_kind(path, !strict)
         }
-        if (kind == PATH_DIRECTORY) {
-            if (recursive) {
+        if kind == PATH_DIRECTORY {
+            if recursive {
                 okay = rz_collect_paths(path, excluded, extension, recursive, strict, depth + 1, paths)
             }
-        } else if (kind == PATH_FILE && source) {
-            rz_push(paths, (long)path)
-        } else if (strict && kind != PATH_FILE) {
+        } else if kind == PATH_FILE && source {
+            rz_push(paths, int(path))
+        } else if strict && kind != PATH_FILE {
             okay = false
         }
     }
@@ -81,8 +103,8 @@ bool rz_collect_paths(string directory, string excluded, string extension, bool 
     return okay
 }
 
-bool rz_list_paths(string directory, string excluded, string extension, bool recursive, bool strict, RzList *paths) {
-    bool okay = rz_collect_paths(directory, excluded, extension, recursive, strict, 0, paths)
+func rz_list_paths(directory string, excluded string, extension string, recursive bool, strict bool, paths *RzList) bool {
+    var okay bool = rz_collect_paths(directory, excluded, extension, recursive, strict, 0, paths)
     rz_sort_paths(paths)
     return okay
 }

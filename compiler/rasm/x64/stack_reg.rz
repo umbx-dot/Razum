@@ -1,13 +1,15 @@
-import x64.register;
+import (
+    x64.register
+)
 
-int x64_stack_reg(byte code[], int at, bool pop, X64Register reg) {
-    if ((uint)reg > 15 || at < 0 || at > code.length - 1 - ((int)reg >> 3)) {
-        return -1;
+func x64_stack_reg(code []byte, at i32, pop bool, reg X64Register) i32 {
+    if u32(reg) > 15 || at < 0 || at > code.length - 1 - (i32(reg) >> 3) {
+        return -1
     }
-    if ((int)reg >= 8) {
-        code[at] = 0x41;
-        at++;
+    if i32(reg) >= 8 {
+        code[at] = 65
+        at++
     }
-    code[at] = (byte)((pop ? 0x58 : 0x50) | ((int)reg & 7));
-    return at + 1;
+    code[at] = byte((pop ? 88 : 80) | i32(reg) & 7)
+    return at + 1
 }

@@ -1,0 +1,158 @@
+import (
+    net.address
+    net.types
+    linux
+)
+
+type LinuxIoVec32 struct {
+    data u32
+    length u32
+}
+
+type LinuxMsgHdr64 struct {
+    name *byte
+    name_length u32
+    pad0 u32
+    iov *NetIoVec
+    iov_count u64
+    control *byte
+    control_length u64
+    flags i32
+    pad1 i32
+}
+
+type LinuxMsgHdr32 struct {
+    name u32
+    name_length u32
+    iov u32
+    iov_count u32
+    control u32
+    control_length u32
+    flags i32
+}
+
+func net_send_msg(socket int, message *NetMessage, flags i32) i32 {
+    if message == nil || message.buffer_count < 0 || message.buffer_count > 64 || message.buffer_count > 0 && message.buffers == nil {
+        return NET_INVALID
+    }
+    if message.address != nil && !net_valid_address(message.address) {
+        return NET_INVALID
+    }
+    var send_flags int = int(flags) | MSG_NOSIGNAL
+    if LINUX_32BIT {
+        var iov [64]LinuxIoVec32
+        for i := i32(0); i < message.buffer_count; i++ {
+            if message.buffers[i].length < 0 {
+                return NET_INVALID
+            }
+            iov[i].data = u32(int(message.buffers[i].data))
+            iov[i].length = u32(message.buffers[i].length)
+        }
+        var hdr LinuxMsgHdr32
+        if message.address != nil {
+            hdr.name = u32(int(&message.address.bytes[0]))
+            hdr.name_length = u32(message.address.length)
+        }
+        if message.buffer_count > 0 {
+            hdr.iov = u32(int(&iov[0]))
+            hdr.iov_count = u32(message.buffer_count)
+        }
+        if message.control != nil && message.control_length > 0 {
+            hdr.control = u32(int(message.control))
+            hdr.control_length = u32(message.control_length)
+        }
+        return i32(system_call(SYS_SENDMSG, socket, int(&hdr), send_flags, 0))
+    }
+    var hdr64 LinuxMsgHdr64
+    if message.address != nil {
+        hdr64.name = &message.address.bytes[0]
+        hdr64.name_length = u32(message.address.length)
+    }
+    hdr64.iov = message.buffers
+    hdr64.iov_count = u64(message.buffer_count)
+    hdr64.control = message.control
+    hdr64.control_length = u64(message.control_length > 0 ? message.control_length : 0)
+    return i32(system_call(SYS_SENDMSG, socket, int(&hdr64), send_flags, 0))
+}
+
+func net_receive_msg(socket int, message *NetMessage, flags i32) i32 {
+    if message == nil || message.buffer_count < 0 || message.buffer_count > 64 || message.buffer_count > 0 && message.buffers == nil {
+        return NET_INVALID
+    }
+    if LINUX_32BIT {
+        var iov [64]LinuxIoVec32
+        for i := i32(0); i < message.buffer_count; i++ {
+            if message.buffers[i].length < 0 {
+                return NET_INVALID
+            }
+            iov[i].data = u32(int(message.buffers[i].data))
+            iov[i].length = u32(message.buffers[i].length)
+        }
+        var hdr LinuxMsgHdr32
+        if message.address != nil {
+            message.address.length = i32(message.address.bytes.length)
+            hdr.name = u32(int(&message.address.bytes[0]))
+            hdr.name_length = u32(message.address.length)
+        }
+        if message.buffer_count > 0 {
+            hdr.iov = u32(int(&iov[0]))
+            hdr.iov_count = u32(message.buffer_count)
+        }
+        if message.control != nil && message.control_length > 0 {
+            hdr.control = u32(int(message.control))
+            hdr.control_length = u32(message.control_length)
+        }
+        var got int = system_call(SYS_RECVMSG, socket, int(&hdr), int(flags), 0)
+        message.flags = hdr.flags
+        if got >= 0 {
+            if message.address != nil {
+                message.address.length = i32(hdr.name_length)
+            }
+            message.control_length = i32(hdr.control_length)
+        } else if message.address != nil {
+            message.address.length = 0
+        }
+        return i32(got)
+    }
+    var hdr64 LinuxMsgHdr64
+    if message.address != nil {
+        message.address.length = i32(message.address.bytes.length)
+        hdr64.name = &message.address.bytes[0]
+        hdr64.name_length = u32(message.address.length)
+    }
+    hdr64.iov = message.buffers
+    hdr64.iov_count = u64(message.buffer_count)
+    hdr64.control = message.control
+    hdr64.control_length = u64(message.control_length > 0 ? message.control_length : 0)
+    var got64 int = system_call(SYS_RECVMSG, socket, int(&hdr64), int(flags), 0)
+    message.flags = hdr64.flags
+    if got64 >= 0 {
+        if message.address != nil {
+            message.address.length = i32(hdr64.name_length)
+        }
+        message.control_length = i32(hdr64.control_length)
+    } else if message.address != nil {
+        message.address.length = 0
+    }
+    return i32(got64)
+}
+
+func net_send_vectored(socket int, buffers []NetIoVec) i32 {
+    if buffers.length == 0 {
+        return 0
+    }
+    var message NetMessage
+    message.buffers = &buffers[0]
+    message.buffer_count = i32(buffers.length)
+    return net_send_msg(socket, &message, 0)
+}
+
+func net_receive_vectored(socket int, buffers []NetIoVec) i32 {
+    if buffers.length == 0 {
+        return 0
+    }
+    var message NetMessage
+    message.buffers = &buffers[0]
+    message.buffer_count = i32(buffers.length)
+    return net_receive_msg(socket, &message, 0)
+}

@@ -1,6 +1,6 @@
-double fabs(double value) {
-    if (value < 0.0) {
-        return -value;
+func fabs(value float) float {
+    if value < 0.0 {
+        return -value
     }
-    return value;
+    return value
 }

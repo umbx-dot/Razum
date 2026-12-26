@@ -1,20 +1,22 @@
-import windows;
+import (
+    windows
+)
 
-bool process_collect(ProcessResult result, long pipe, long limit) {
-    uint available = 0;
-    while (PeekNamedPipe(pipe, 0, 0, null, &available, null) != 0 && available > 0) {
-        long room = limit - result.output_length;
-        if (room <= 0) {
-            result.truncated = true;
-            return false;
+func process_collect(result ProcessResult, pipe int, limit int) bool {
+    var available u32 = 0
+    for PeekNamedPipe(pipe, 0, 0, nil, &available, nil) != 0 && available > 0 {
+        var room int = limit - result.output_length
+        if room <= 0 {
+            result.truncated = true
+            return false
         }
-        uint wanted = available < room ? available : (uint)room;
-        uint read = 0;
-        if (ReadFile(pipe, &result.output[result.output_length], wanted, &read, 0) == 0 || read == 0) {
-            return true;
+        var wanted u32 = available < room ? available : u32(room)
+        var read u32 = 0
+        if ReadFile(pipe, &result.output[result.output_length], wanted, &read, 0) == 0 || read == 0 {
+            return true
         }
-        result.output_length += read;
-        result.output[result.output_length] = "\0";
+        result.output_length += read
+        result.output[result.output_length] = "\0"
     }
-    return true;
+    return true
 }

@@ -1,0 +1,68 @@
+type BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO struct {
+    size u32
+    info_version u32
+    nonce *byte
+    nonce_size u32
+    auth_data *byte
+    auth_data_size u32
+    tag *byte
+    tag_size u32
+    mac_context *byte
+    mac_context_size u32
+    aad_size u32
+    data_size u64
+    flags u32
+}
+
+const BCRYPT_MD5_ALG_HANDLE int = 33
+const BCRYPT_SHA1_ALG_HANDLE int = 49
+const BCRYPT_SHA256_ALG_HANDLE int = 65
+const BCRYPT_SHA384_ALG_HANDLE int = 81
+const BCRYPT_SHA512_ALG_HANDLE int = 97
+const BCRYPT_RNG_ALG_HANDLE int = 129
+const BCRYPT_HMAC_MD5_ALG_HANDLE int = 145
+const BCRYPT_HMAC_SHA1_ALG_HANDLE int = 161
+const BCRYPT_HMAC_SHA256_ALG_HANDLE int = 177
+const BCRYPT_HMAC_SHA384_ALG_HANDLE int = 193
+const BCRYPT_HMAC_SHA512_ALG_HANDLE int = 209
+const BCRYPT_AES_CBC_ALG_HANDLE int = 417
+const BCRYPT_AES_ECB_ALG_HANDLE int = 433
+const BCRYPT_AES_GCM_ALG_HANDLE int = 481
+const BCRYPT_BLOCK_PADDING u32 = 1
+const BCRYPT_USE_SYSTEM_PREFERRED_RNG u32 = 2
+const BCRYPT_ALG_HANDLE_HMAC_FLAG u32 = 8
+const BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO_VERSION u32 = 1
+const STATUS_SUCCESS i32 = 0
+const STATUS_AUTH_TAG_MISMATCH u32 = 3221266434
+
+extern "bcrypt" func BCryptOpenAlgorithmProvider(algorithm *int, name *u16, implementation *u16, flags u32) i32
+
+extern "bcrypt" func BCryptCloseAlgorithmProvider(algorithm int, flags u32) i32
+
+extern "bcrypt" func BCryptSetProperty(handle int, property *u16, input *byte, input_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptGetProperty(handle int, property *u16, output *byte, output_size u32, result *u32, flags u32) i32
+
+extern "bcrypt" func BCryptHash(algorithm int, secret *byte, secret_size u32, input *byte, input_size u32, output *byte, output_size u32) i32
+
+extern "bcrypt" func BCryptCreateHash(algorithm int, hash *int, hash_object *byte, hash_object_size u32, secret *byte, secret_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptHashData(hash int, input *byte, input_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptFinishHash(hash int, output *byte, output_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptDuplicateHash(hash int, duplicate *int, hash_object *byte, hash_object_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptDestroyHash(hash int) i32
+
+extern "bcrypt" func BCryptDeriveKeyPBKDF2(prf int, password *byte, password_size u32, salt *byte, salt_size u32, iterations u64, derived_key *byte, derived_key_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptGenRandom(algorithm int, buffer *byte, buffer_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptGenerateSymmetricKey(algorithm int, key *int, key_object *byte, key_object_size u32, secret *byte, secret_size u32, flags u32) i32
+
+extern "bcrypt" func BCryptEncrypt(key int, input *byte, input_size u32, padding_info *BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO, iv *byte, iv_size u32, output *byte, output_size u32, result *u32, flags u32) i32
+
+extern "bcrypt" func BCryptDecrypt(key int, input *byte, input_size u32, padding_info *BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO, iv *byte, iv_size u32, output *byte, output_size u32, result *u32, flags u32) i32
+
+extern "bcrypt" func BCryptDestroyKey(key int) i32

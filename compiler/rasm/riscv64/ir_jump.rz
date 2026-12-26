@@ -1,14 +1,16 @@
-import riscv64.instruction
-import riscv64.ir_register
+import (
+    riscv64.instruction
+    riscv64.ir_register
+)
 
-bool riscv64_ir_jump(Riscv64Instruction words[], int at, long offset, int destination, bool address) {
-    if (offset < -2147483648 || offset > 2147481599) {
+func riscv64_ir_jump(words []Riscv64Instruction, at i32, offset int, destination i32, address bool) bool {
+    if offset < -2147483648 || offset > 2147481599 {
         return false
     }
-    int upper = (int)((offset + 2048) >> 12)
-    int lower = (int)(offset - ((long)upper << 12))
-    int base = address ? destination : RISCV_ADDRESS
-    riscv64_set_instruction(&words[at], 0x17, base, 0, 0, upper)
-    riscv64_set_instruction(&words[at + 1], (uint)(address ? 0x13 : 0x67), destination, base, 0, lower)
+    var upper i32 = i32(offset + 2048 >> 12)
+    var lower i32 = i32(offset - (int(upper) << 12))
+    var base i32 = address ? destination : RISCV_ADDRESS
+    riscv64_set_instruction(&words[at], 23, base, 0, 0, upper)
+    riscv64_set_instruction(&words[at + 1], u32(address ? 19 : 103), destination, base, 0, lower)
     return true
 }

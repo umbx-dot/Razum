@@ -1,8 +1,8 @@
-struct HttpBuffer {
-    char *data;
-    long capacity;
-    long used;
-    bool own;
+type HttpBuffer struct {
+    data *char
+    capacity int
+    used int
+    own bool
 }
 
-uint http_last_error;
+var http_last_error u32

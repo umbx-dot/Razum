@@ -1,14 +1,16 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-int x64_adjust_rsp(byte code[], int at, bool subtract, uint count) {
-    bool short_form = count <= 127;
-    int size = short_form ? 4 : 7;
-    if (at < 0 || at > code.length - size || count > 2147483647) {
-        return -1;
+func x64_adjust_rsp(code []byte, at i32, subtract bool, count u32) i32 {
+    var short_form bool = count <= 127
+    var size i32 = short_form ? 4 : 7
+    if at < 0 || at > code.length - size || count > 2147483647 {
+        return -1
     }
-    code[at] = 0x48;
-    code[at + 1] = (byte)(short_form ? 0x83 : 0x81);
-    code[at + 2] = (byte)(subtract ? 0xec : 0xc4);
-    encoder_write_le(code, at + 3, count, size - 3);
-    return at + size;
+    code[at] = 72
+    code[at + 1] = byte(short_form ? 131 : 129)
+    code[at + 2] = byte(subtract ? 236 : 196)
+    encoder_write_le(code, at + 3, count, size - 3)
+    return at + size
 }

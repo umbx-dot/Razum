@@ -1,0 +1,49 @@
+import (
+    linux
+)
+
+func copy_regular_file(from string, to string, moving bool) bool {
+    var flags int = O_RDONLY | O_NONBLOCK | O_CLOEXEC
+    if moving {
+        flags |= O_NOFOLLOW
+    }
+    var source int = system_call(SYS_OPENAT, AT_FDCWD, int(from), flags, 0)
+    if source < 0 {
+        return false
+    }
+    var original LinuxFileStatus
+    var existing LinuxFileStatus
+    var valid bool = system_call(SYS_FSTAT, source, int(&original), 0, 0) == 0 && (original.mode & S_IFMT) == S_IFREG
+    var exists bool = system_call(SYS_NEWFSTATAT, AT_FDCWD, int(to), int(&existing), AT_SYMLINK_NOFOLLOW) == 0
+    var mode int = moving ? original.mode & 511 : -1
+    if exists {
+        var kind int = existing.mode & S_IFMT
+        valid = valid && (kind == S_IFREG || kind == S_IFLNK) && (original.device != existing.device || original.inode != existing.inode)
+        if kind == S_IFLNK && !moving {
+            var linked LinuxFileStatus
+            if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(to), int(&linked), 0) == 0 && original.device == linked.device && original.inode == linked.inode {
+                valid = false
+            }
+        }
+        if kind == S_IFREG && !moving {
+            mode = existing.mode & 511
+        }
+    }
+    var temporary [4096]char
+    var target int = valid ? open_copy_target(to, temporary, mode < 0 ? 420 : 384) : -1
+    if target < 0 {
+        system_call(SYS_CLOSE, source, 0, 0, 0)
+        return false
+    }
+    var complete bool = copy_file_contents(source, target)
+    if complete && mode >= 0 {
+        complete = system_call(SYS_FCHMOD, target, mode, 0, 0) == 0
+    }
+    system_call(SYS_CLOSE, source, 0, 0, 0)
+    complete = system_call(SYS_CLOSE, target, 0, 0, 0) == 0 && complete
+    if complete && system_call(SYS_RENAMEAT, AT_FDCWD, int(&temporary[0]), AT_FDCWD, int(to)) == 0 {
+        return true
+    }
+    system_call(SYS_UNLINKAT, AT_FDCWD, int(&temporary[0]), 0, 0)
+    return false
+}

@@ -1,12 +1,14 @@
-import gui.state;
+import (
+    gui.state
+)
 
-double gui_prefix_width(string text, int bytes) {
-    if (bytes <= 0) {
-        return 0.0;
+func gui_prefix_width(text string, bytes i32) float {
+    if bytes <= 0 {
+        return 0.0
     }
-    int start = gui.text_used;
-    int length = gui_wide(text, bytes);
-    double width = gui_measure(GUI_BODY, start, length, 0);
-    gui.text_used = start;
-    return width;
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, bytes)
+    var width float = gui_measure(GUI_BODY, start, length, 0)
+    gui.text_used = start
+    return width
 }

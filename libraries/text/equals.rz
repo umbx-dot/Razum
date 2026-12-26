@@ -1,3 +1,3 @@
-bool equals(string left, string right) {
-    return compare(left, right) == 0;
+func equals(left string, right string) bool {
+    return compare(left, right) == 0
 }

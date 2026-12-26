@@ -4,8 +4,42 @@
 #include <string.h>
 
 #include "common/diagnostics.h"
+#include "common/suggest.h"
+
+static void unknown_type_error(const Program *program, const Shape *shape) {
+    const char *hint = v3_syntax_hint(shape->struct_name);
+    if (hint != NULL) {
+        compile_error(shape->line, shape->column, "unknown type '%s'; %s", shape->struct_name, hint);
+    }
+    Suggestion suggest;
+    suggest_init(&suggest, shape->struct_name);
+    static const char *const SCALARS[] = {
+        "int", "float", "string", "bool", "byte", "char", "error",
+        "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "void",
+    };
+    for (size_t i = 0; i < sizeof SCALARS / sizeof SCALARS[0]; i++) {
+        suggest_consider(&suggest, shape->struct_name, SCALARS[i]);
+    }
+    for (int i = 0; i < program->structs.count; i++) {
+        suggest_consider(&suggest, shape->struct_name, LIST_AT(program->structs, StructType, i)->name);
+    }
+    for (int i = 0; i < program->enums.count; i++) {
+        suggest_consider(&suggest, shape->struct_name, LIST_AT(program->enums, EnumType, i)->name);
+    }
+    if (suggest.best != NULL) {
+        compile_error(shape->line, shape->column, "unknown type '%s'; did you mean '%s'?",
+                      shape->struct_name, suggest.best);
+    }
+    compile_error(shape->line, shape->column, "unknown type '%s'; declare it with type %s struct { ... } or enum %s { ... }",
+                  shape->struct_name, shape->struct_name, shape->struct_name);
+}
 
 static bool resolve_enum(const Program *program, Shape *shape) {
+    if (strcmp(shape->struct_name, "error") == 0) {
+        shape->kind = TYPE_STRING;
+        shape->struct_name = NULL;
+        return true;
+    }
     const EnumType *enumeration = find_enum(program, shape->struct_name);
     if (enumeration == NULL) {
         return false;
@@ -80,7 +114,7 @@ static void resolve_pointee(const Program *program, Shape *shape) {
     if (shape->kind == TYPE_STRUCT && shape->structure == NULL && !resolve_enum(program, shape)) {
         shape->structure = find_struct(program, shape->struct_name);
         if (shape->structure == NULL) {
-            compile_error(shape->line, shape->column, "unknown type '%s'; declare it with struct %s { ... } or enum %s { ... }", shape->struct_name, shape->struct_name, shape->struct_name);
+            unknown_type_error(program, shape);
         }
     }
 }

@@ -1,0 +1,3 @@
+func entry_size(directory Directory) int {
+    return int(directory.entry.size_high) << 32 | directory.entry.size_low
+}

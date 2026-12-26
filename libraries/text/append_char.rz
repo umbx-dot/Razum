@@ -1,9 +1,9 @@
-long append_char(char target[], char value) {
-    long count = length(target);
-    if (count < target.length - 1) {
-        target[count] = value;
-        count++;
-        target[count] = "\0";
+func append_char(target []char, value char) int {
+    var count int = length(target)
+    if count < target.length - 1 {
+        target[count] = value
+        count++
+        target[count] = "\0"
     }
-    return count;
+    return count
 }

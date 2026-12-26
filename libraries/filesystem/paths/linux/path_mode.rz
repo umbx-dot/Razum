@@ -1,9 +1,0 @@
-import linux;
-
-long path_mode(string path) {
-    LinuxFileStatus status;
-    if (system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)path, (long)&status, 0) < 0) {
-        return -1;
-    }
-    return status.mode & S_IFMT;
-}

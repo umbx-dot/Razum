@@ -1,6 +1,8 @@
-import windows;
+import (
+    windows
+)
 
-void thread_join(long thread) {
-    WaitForSingleObject(thread, INFINITE);
-    CloseHandle(thread);
+func thread_join(thread int) {
+    WaitForSingleObject(thread, INFINITE)
+    CloseHandle(thread)
 }

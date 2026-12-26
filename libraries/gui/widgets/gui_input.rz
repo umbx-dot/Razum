@@ -1,7 +1,9 @@
-import gui.state;
-import gui.layout;
+import (
+    gui.state
+    gui.layout
+)
 
-bool gui_input(char text[], string placeholder) {
-    gui_allocate(0, 36);
-    return gui_input_at(text, placeholder, gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height);
+func gui_input(text []char, placeholder string) bool {
+    gui_allocate(0, 36)
+    return gui_input_at(text, placeholder, gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height)
 }

@@ -1,5 +1,7 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_circle(double x, double y, double size, uint color) {
-    gui_push(GUI_CIRCLE, x, y, size, size, color);
+func gui_circle(x float, y float, size float, color u32) {
+    gui_push(GUI_CIRCLE, x, y, size, size, color)
 }

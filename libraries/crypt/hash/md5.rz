@@ -1,3 +1,3 @@
-long md5(byte digest[], byte *data, long length) {
-    return hash(Hash.MD5, digest, data, length);
+func md5(digest []byte, data *byte, length int) int {
+    return hash(Hash.MD5, digest, data, length)
 }

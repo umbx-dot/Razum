@@ -1,66 +1,64 @@
-import bridge.instruction;
-import bridge.layout;
+import (
+    bridge.instruction
+    bridge.layout
+)
 
-int x64_prepare_payload(EncoderInstruction instructions[], int labels[], EncoderLayout *layout, long image_size) {
-    if (layout.code_offset < 0 || layout.code_offset > image_size || image_size > 2147483646) {
-        return -1;
+func x64_prepare_payload(instructions []EncoderInstruction, labels []i32, layout *EncoderLayout, image_size int) i32 {
+    if layout.code_offset < 0 || layout.code_offset > image_size || image_size > 2147483646 {
+        return -1
     }
-    int text_alignment = 1;
-    bool wide_alignment = false;
-    for (int index = 0; index < instructions.length; index++) {
-        int operation = instructions[index].operation;
-        bool readonly_alignment = operation == (int)EncoderOperation.READONLY_ALIGN ||
-                                  (operation == (int)EncoderOperation.READONLY_START && instructions[index].first != 0);
-        if (operation == (int)EncoderOperation.CODE_ALIGN || operation == (int)EncoderOperation.DATA_ALIGNMENT || readonly_alignment) {
-            int alignment = instructions[index].first;
-            if (alignment <= 0 || alignment > 4096 || (alignment & (alignment - 1)) != 0) {
-                return -1;
+    var text_alignment i32 = 1
+    var wide_alignment bool = false
+    for index := i32(0); index < instructions.length; index++ {
+        var operation i32 = instructions[index].operation
+        var readonly_alignment bool = operation == i32(EncoderOperation.READONLY_ALIGN) || operation == i32(EncoderOperation.READONLY_START) && instructions[index].first != 0
+        if operation == i32(EncoderOperation.CODE_ALIGN) || operation == i32(EncoderOperation.DATA_ALIGNMENT) || readonly_alignment {
+            var alignment i32 = instructions[index].first
+            if alignment <= 0 || alignment > 4096 || (alignment & alignment - 1) != 0 {
+                return -1
             }
-            if (operation == (int)EncoderOperation.CODE_ALIGN) {
-                if (instructions[index].extra == ENCODER_SECTION_ALIGNMENT) {
-                    text_alignment = alignment > text_alignment ? alignment : text_alignment;
+            if operation == i32(EncoderOperation.CODE_ALIGN) {
+                if instructions[index].extra == ENCODER_SECTION_ALIGNMENT {
+                    text_alignment = alignment > text_alignment ? alignment : text_alignment
                 } else {
-                    wide_alignment = wide_alignment || alignment > 32;
+                    wide_alignment = wide_alignment || alignment > 32
                 }
-            } else if (operation == (int)EncoderOperation.DATA_ALIGNMENT && alignment > layout.data_alignment) {
-                layout.data_alignment = alignment;
-            } else if (readonly_alignment && alignment > layout.readonly_alignment) {
-                layout.readonly_alignment = alignment;
+            } else if operation == i32(EncoderOperation.DATA_ALIGNMENT) && alignment > layout.data_alignment {
+                layout.data_alignment = alignment
+            } else if readonly_alignment && alignment > layout.readonly_alignment {
+                layout.readonly_alignment = alignment
             }
-        } else if (operation == (int)EncoderOperation.BSS_SIZE) {
-            uint size = instructions[index].second;
-            uint alignment = instructions[index].extra == 0 ? 8 : instructions[index].extra;
-            if (!layout.supports_bss || layout.bss_size != 0 || size == 0 || size > 2147483646 ||
-                alignment > 4096 || (alignment & (alignment - 1)) != 0) {
-                return -1;
+        } else if operation == i32(EncoderOperation.BSS_SIZE) {
+            var size u32 = instructions[index].second
+            var alignment u32 = instructions[index].extra == 0 ? 8 : instructions[index].extra
+            if !layout.supports_bss || layout.bss_size != 0 || size == 0 || size > 2147483646 || alignment > 4096 || (alignment & alignment - 1) != 0 {
+                return -1
             }
-            layout.bss_size = (int)size;
-            layout.bss_alignment = (int)alignment;
-        } else if (operation == (int)EncoderOperation.LABEL ||
-                   operation == (int)EncoderOperation.DATA_LABEL || operation == (int)EncoderOperation.BSS_LABEL ||
-                   operation == (int)EncoderOperation.READONLY_LABEL) {
-            int label = instructions[index].first;
-            if (label < 0 || label >= labels.length || labels[label] != 0) {
-                return -1;
+            layout.bss_size = i32(size)
+            layout.bss_alignment = i32(alignment)
+        } else if operation == i32(EncoderOperation.LABEL) || operation == i32(EncoderOperation.DATA_LABEL) || operation == i32(EncoderOperation.BSS_LABEL) || operation == i32(EncoderOperation.READONLY_LABEL) {
+            var label i32 = instructions[index].first
+            if label < 0 || label >= labels.length || labels[label] != 0 {
+                return -1
             }
-            labels[label] = -index - 1;
+            labels[label] = -index - 1
         }
     }
-    if (text_alignment > 1) {
-        bool mapped_at_file_offset = layout.code_rva == layout.code_offset;
-        if (layout.relocatable || mapped_at_file_offset) {
-            long aligned = ((long)layout.code_offset + text_alignment - 1) & -(long)text_alignment;
-            if (aligned > image_size) {
-                return -1;
+    if text_alignment > 1 {
+        var mapped_at_file_offset bool = layout.code_rva == layout.code_offset
+        if layout.relocatable || mapped_at_file_offset {
+            var aligned int = int(layout.code_offset) + text_alignment - 1 & -int(text_alignment)
+            if aligned > image_size {
+                return -1
             }
-            layout.code_offset = (int)aligned;
-            if (mapped_at_file_offset) {
-                layout.code_rva = layout.code_offset;
+            layout.code_offset = i32(aligned)
+            if mapped_at_file_offset {
+                layout.code_rva = layout.code_offset
             }
-        } else if ((layout.code_rva & (text_alignment - 1)) != 0) {
-            return -1;
+        } else if (layout.code_rva & text_alignment - 1) != 0 {
+            return -1
         }
-        layout.code_alignment = text_alignment;
+        layout.code_alignment = text_alignment
     }
-    return layout.code_offset <= image_size ? (int)wide_alignment : -1;
+    return layout.code_offset <= image_size ? i32(wide_alignment) : -1
 }

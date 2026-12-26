@@ -1,4 +1,4 @@
-void atomic_pause() {
+func atomic_pause() {
     asm {
         pause
     }

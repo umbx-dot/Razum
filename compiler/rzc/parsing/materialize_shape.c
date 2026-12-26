@@ -4,7 +4,8 @@
 Shape *materialize_shape(const ParseNode *nodes, int index) {
     const ParseNode *node = &nodes[index];
     Shape *shape = new_shape((ValueType)node->detail, node->line, node->column);
-    shape->pointer_mode = (PointerMode)node->flags;
+    shape->pointer_mode = (PointerMode)(node->flags & 15);
+    shape->nullable = (node->flags & 16) != 0;
     if (shape->kind == TYPE_STRUCT) {
         const Token *token = (const Token *)node->token;
         shape->struct_name = token->text;

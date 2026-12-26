@@ -1,34 +1,46 @@
-import checking.type_shape
-import checking.scalar_types
-import checking.store_value
-import checking.same_shape
-import checking.compatible_addresses
+import (
+    checking.type_shape
+    checking.scalar_types
+    checking.store_value
+    checking.same_shape
+    checking.compatible_addresses
+)
 
-export int rzc_conditional_type(CheckStoreValue *yes, CheckStoreValue *no, CheckTypeShape **result) {
-    int left = yes.scalar.type
-    int right = no.scalar.type
-    CheckTypeShape *a = yes.shape
-    CheckTypeShape *b = no.shape
-    if (left == CHECK_SHAPE_POINTER || left == CHECK_SHAPE_FUNCTION) {
-        if (!rzc_compatible_addresses(left, a, right, b)) { return CHECK_SCALAR_UNKNOWN }
-        int first = a == null ? CHECK_POINTER_RAW : a.mode
-        int second = b == null ? CHECK_POINTER_RAW : b.mode
-        if (first == second) {
-            *result = a == null ? b : a
-        } else if (first == CHECK_POINTER_OWNED && no.allocated && !no.allocation_array) {
+export func rzc_conditional_type(yes *CheckStoreValue, no *CheckStoreValue, result **CheckTypeShape) i32 {
+    var left i32 = yes.scalar.type
+    var right i32 = no.scalar.type
+    var a *CheckTypeShape = yes.shape
+    var b *CheckTypeShape = no.shape
+    if left == CHECK_SCALAR_STRING && right == CHECK_SHAPE_POINTER && b == nil ||
+       right == CHECK_SCALAR_STRING && left == CHECK_SHAPE_POINTER && a == nil {
+        return CHECK_SCALAR_STRING
+    }
+    if left == CHECK_SHAPE_POINTER || left == CHECK_SHAPE_FUNCTION {
+        if !rzc_compatible_addresses(left, a, right, b) {
+            return CHECK_SCALAR_UNKNOWN
+        }
+        var first i32 = a == nil ? CHECK_POINTER_RAW : a.mode
+        var second i32 = b == nil ? CHECK_POINTER_RAW : b.mode
+        if first == second {
+            *result = a == nil ? b : a
+        } else if first == CHECK_POINTER_OWNED && no.allocated && !no.allocation_array {
             *result = a
-        } else if (second == CHECK_POINTER_OWNED && yes.allocated && !yes.allocation_array) {
+        } else if second == CHECK_POINTER_OWNED && yes.allocated && !yes.allocation_array {
             *result = b
         } else {
             return CHECK_SCALAR_UNKNOWN
         }
         return left == CHECK_SHAPE_FUNCTION || right == CHECK_SHAPE_FUNCTION ? CHECK_SHAPE_FUNCTION : CHECK_SHAPE_POINTER
     }
-    if (left != right || left == CHECK_SHAPE_RECORD) { return CHECK_SCALAR_UNKNOWN }
-    if (left == CHECK_SHAPE_ARRAY) {
-        if (a.mode != CHECK_POINTER_OWNED || !rzc_same_shape(a, b)) { return CHECK_SCALAR_UNKNOWN }
+    if left != right || left == CHECK_SHAPE_RECORD {
+        return CHECK_SCALAR_UNKNOWN
+    }
+    if left == CHECK_SHAPE_ARRAY {
+        if a.mode != CHECK_POINTER_OWNED || !rzc_same_shape(a, b) {
+            return CHECK_SCALAR_UNKNOWN
+        }
         *result = a
-    } else if (a != null && b != null && a.enumeration != null && a.enumeration == b.enumeration) {
+    } else if a != nil && b != nil && a.enumeration != nil && a.enumeration == b.enumeration {
         *result = a
     }
     return left

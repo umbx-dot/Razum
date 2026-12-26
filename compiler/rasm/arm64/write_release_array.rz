@@ -1,12 +1,13 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_RELEASE_ARRAY_SIZE = 24;
-const uint ARM64_LINUX_MUNMAP = 215;
+const ARM64_RELEASE_ARRAY_SIZE i32 = 24
+const ARM64_LINUX_MUNMAP u32 = 215
 
-void arm64_write_release_array(byte image[], int at) {
-    uint code[] = {0xb40000a0, 0xd1004000, 0xf9400001, 0x52800008 | (ARM64_LINUX_MUNMAP << 5),
-                   0xd4000001, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_release_array(image []byte, at i32) {
+    var code []u32 = {3019899040, 3506454528, 4181721089, 1384120328 | ARM64_LINUX_MUNMAP << 5, 3556769793, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

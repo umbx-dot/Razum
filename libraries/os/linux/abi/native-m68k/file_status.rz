@@ -1,0 +1,14 @@
+type LinuxFileStatus struct {
+    device u64
+    pad1 [6]byte
+    mode_high u16
+    mode u16
+    links_high u16
+    links u16
+    user_high u16
+    user u16
+    pad2 [14]byte
+    size int
+    remainder [36]byte
+    inode u64
+}

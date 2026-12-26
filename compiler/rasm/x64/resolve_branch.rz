@@ -1,36 +1,38 @@
-import bytes.write_le;
-import x64.branch;
+import (
+    bytes.write_le
+    x64.branch
+)
 
-bool x64_resolve_branch(byte code[], int at, long target) {
-    if (at < 0 || at > code.length - 2) {
-        return false;
+func x64_resolve_branch(code []byte, at i32, target int) bool {
+    if at < 0 || at > code.length - 2 {
+        return false
     }
-    int opcode = (int)code[at];
-    if (opcode == 0x67) {
-        at++;
-        if (at > code.length - 2 || code[at] < 0xe0 || code[at] > 0xe3) {
-            return false;
+    var opcode i32 = i32(code[at])
+    if opcode == 103 {
+        at++
+        if at > code.length - 2 || code[at] < 224 || code[at] > 227 {
+            return false
         }
-        opcode = (int)code[at];
+        opcode = i32(code[at])
     }
-    if (opcode == 0xeb || (opcode & 0xf0) == 0x70 || (opcode >= 0xe0 && opcode <= 0xe3)) {
-        long next = (long)at + 2;
-        if (target < next - 128 || target > next + 127) {
-            return false;
+    if opcode == 235 || (opcode & 240) == 112 || opcode >= 224 && opcode <= 227 {
+        var next int = int(at) + 2
+        if target < next - 128 || target > next + 127 {
+            return false
         }
-        code[at + 1] = (byte)(target - next);
-        return true;
+        code[at + 1] = byte(target - next)
+        return true
     }
-    int size = 5;
-    if (opcode == 0x0f && (code[at + 1] & 0xf0) == 0x80) {
-        size = 6;
-    } else if (opcode != (int)X64Branch.CALL && opcode != (int)X64Branch.JMP) {
-        return false;
+    var size i32 = 5
+    if opcode == 15 && (code[at + 1] & 240) == 128 {
+        size = 6
+    } else if opcode != i32(X64Branch.CALL) && opcode != i32(X64Branch.JMP) {
+        return false
     }
-    long next = (long)at + size;
-    if (at > code.length - size || target < next - 2147483648 || target > next + 2147483647) {
-        return false;
+    var next int = int(at) + size
+    if at > code.length - size || target < next - 2147483648 || target > next + 2147483647 {
+        return false
     }
-    encoder_write_le(code, at + size - 4, (uint)(target - next), 4);
-    return true;
+    encoder_write_le(code, at + size - 4, u32(target - next), 4)
+    return true
 }

@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-int net_close(long socket) {
-    return (int)system_call(SYS_CLOSE, socket, 0, 0, 0);
+func net_close(socket int) i32 {
+    return i32(system_call(SYS_CLOSE, socket, 0, 0, 0))
 }

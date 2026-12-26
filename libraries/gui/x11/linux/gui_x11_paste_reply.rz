@@ -1,17 +1,18 @@
-import gui.state;
-import gui.input;
-import gui.wire;
+import (
+    gui.state
+    gui.input
+    gui.wire
+)
 
-void gui_x11_paste_reply(uint message[]) {
-    gui_desktop.x_paste_pending = false;
-    int capacity = (int)gui.paste_buffer.length - 1;
-    if (message[1] > (uint)(capacity / 4) ||
-        (message[1] != 0 && !gui_receive((long)&gui.paste_buffer[0], message[1] * 4))) {
-        gui.quit = true;
-        return;
+func gui_x11_paste_reply(message []u32) {
+    gui_desktop.x_paste_pending = false
+    var capacity i32 = i32(gui.paste_buffer.length) - 1
+    if message[1] > u32(capacity / 4) || message[1] != 0 && !gui_receive(int(&gui.paste_buffer[0]), message[1] * 4) {
+        gui.quit = true
+        return
     }
-    if (((message[0] >> 8) & 255) == 8 && message[2] == gui_desktop.x_utf8 && message[4] <= message[1] * 4) {
-        gui.paste_length = (int)message[4];
-        gui_paste_ready();
+    if (message[0] >> 8 & 255) == 8 && message[2] == gui_desktop.x_utf8 && message[4] <= message[1] * 4 {
+        gui.paste_length = i32(message[4])
+        gui_paste_ready()
     }
 }

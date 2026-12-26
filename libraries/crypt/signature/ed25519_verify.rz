@@ -1,4 +1,3 @@
-
-bool ed25519_verify(byte public_key[], byte signature[], byte *message, long length) {
-    return ed25519_verify_parts(public_key, signature, message, length, null, 0);
+func ed25519_verify(public_key []byte, signature []byte, message *byte, length int) bool {
+    return ed25519_verify_parts(public_key, signature, message, length, nil, 0)
 }

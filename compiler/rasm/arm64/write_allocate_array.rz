@@ -1,17 +1,15 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_ALLOCATE_ARRAY_SIZE = 60;
-const uint ARM64_LINUX_MMAP = 222;
-const uint ARM64_MMAP_FLAGS = 34;
-const uint ARM64_READ_WRITE = 3;
+const ARM64_ALLOCATE_ARRAY_SIZE i32 = 60
+const ARM64_LINUX_MMAP u32 = 222
+const ARM64_MMAP_FLAGS u32 = 34
+const ARM64_READ_WRITE u32 = 3
 
-void arm64_write_allocate_array(byte image[], int at) {
-    uint code[] = {0x91004001, 0xd2800000, 0x52800002 | (ARM64_READ_WRITE << 5),
-                   0x52800003 | (ARM64_MMAP_FLAGS << 5), 0x92800004, 0xd2800005,
-                   0x52800008 | (ARM64_LINUX_MMAP << 5), 0xd4000001,
-                   0xb13ffc1f, 0x54000082, 0xf9000001, 0x91004000, 0xd65f03c0,
-                   0xd2800000, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_allocate_array(image []byte, at i32) {
+    var code []u32 = {2432712705, 3531603968, 1384120322 | ARM64_READ_WRITE << 5, 1384120323 | ARM64_MMAP_FLAGS << 5, 2457862148, 3531603973, 1384120328 | ARM64_LINUX_MMAP << 5, 3556769793, 2973760543, 1409286274, 4177526785, 2432712704, 3596551104, 3531603968, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

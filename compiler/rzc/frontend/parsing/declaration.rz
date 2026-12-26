@@ -1,38 +1,78 @@
-import parsing.array_shape
-import parsing.sequence
-import parsing.statement_end
+import (
+    parsing.shape
+    parsing.sequence
+    parsing.statement_end
+)
 
-bool parse_starts_declaration(Parser *parser) {
-    ParserToken *first = parse_peek(parser, 0)
-    if (parser_type_name(first) != P_UNKNOWN || parse_matches(parser, 0, P_KEYWORD, "fn") ||
-        parse_pointer_prefix(parser) != 0) { return true; }
-    if (first->kind != P_NAME) { return false; }
-    int offset = 1
-    while (parse_op(parser, offset, "*")) { offset++; }
-    return parse_peek(parser, offset)->kind == P_NAME
+func parse_starts_declaration(parser *Parser) bool {
+    if parse_matches(parser, 0, P_KEYWORD, "var") || parse_matches(parser, 0, P_KEYWORD, "const") {
+        return true
+    }
+    if parse_peek(parser, 0).kind != P_NAME {
+        return false
+    }
+    if parse_op(parser, 1, ":=") {
+        return true
+    }
+    var offset i32 = 1
+    for parse_op(parser, offset, ",") && parse_peek(parser, offset + 1).kind == P_NAME {
+        offset += 2
+    }
+    return offset > 1 && parse_op(parser, offset, ":=")
 }
 
-int parse_declaration_node(Parser *parser, bool end_statement) {
-    ParserToken *start = parse_peek(parser, 0)
-    bool immutable = parse_matches(parser, 0, P_NAME, "localconst")
-    bool inferred = parse_peek(parser, 1)->kind == P_NAME &&
-                    (immutable || parse_matches(parser, 0, P_NAME, "local"))
-    int shape = 0
-    if (inferred) { parse_take(parser); }
-    else { shape = parse_shape_node(parser); }
-    ParserToken *name = parse_expect_identifier(parser, "a variable name")
-    if (!inferred) { shape = parse_array_node(parser, shape); }
-    int index = parse_node(parser, P_DECLARATION, start)
-    ParseNode *declaration = &parser->nodes[index]
-    declaration->first = shape
-    declaration->token = name
-    if (inferred) {
-        declaration->flags = P_DECL_INFERRED | (immutable ? P_DECL_READONLY : 0)
-        parse_expect_op(parser, "=")
-        declaration->second = parse_initializer_node(parser)
-    } else if (parse_accept_op(parser, "=")) {
-        declaration->second = parse_initializer_node(parser)
+func parse_declaration_node(parser *Parser, end_statement bool) i32 {
+    var start *ParserToken = parse_peek(parser, 0)
+    var index i32 = parse_node(parser, P_DECLARATION, start)
+    var declaration *ParseNode = &parser.nodes[index]
+    if parse_accept(parser, P_KEYWORD, "const") {
+        declaration.token = parse_expect_identifier(parser, "a constant name")
+        if parse_accept_op(parser, "=") {
+            declaration.flags = P_DECL_INFERRED | P_DECL_READONLY
+            declaration.second = parse_initializer_node(parser)
+        } else {
+            declaration.first = parse_shape_node(parser)
+            declaration.flags = P_DECL_CONST
+            parse_expect_op(parser, "=")
+            declaration.second = parse_initializer_node(parser)
+        }
+    } else if parse_accept(parser, P_KEYWORD, "var") {
+        declaration.token = parse_expect_identifier(parser, "a variable name")
+        if parse_accept_op(parser, "=") {
+            declaration.flags = P_DECL_INFERRED
+            declaration.second = parse_initializer_node(parser)
+        } else {
+            declaration.first = parse_shape_node(parser)
+            if parse_accept_op(parser, "=") {
+                declaration.second = parse_initializer_node(parser)
+            }
+        }
+    } else {
+        var first_name *ParserToken = parse_expect_identifier(parser, "a variable name")
+        if parse_op(parser, 0, ",") {
+            declaration.kind = P_MULTI_BIND
+            declaration.flags = 1
+            var tail i32 = 0
+            var first_node i32 = parse_node(parser, P_IDENTIFIER, first_name)
+            parser.nodes[first_node].token = first_name
+            parse_link(parser, &declaration.first, &tail, first_node)
+            for parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",") {
+                var next_name *ParserToken = parse_expect_identifier(parser, "a variable name")
+                var next_node i32 = parse_node(parser, P_IDENTIFIER, next_name)
+                parser.nodes[next_node].token = next_name
+                parse_link(parser, &declaration.first, &tail, next_node)
+            }
+            parse_expect_op(parser, ":=")
+            declaration.second = parse_expression_node(parser)
+        } else {
+            declaration.token = first_name
+            parse_expect_op(parser, ":=")
+            declaration.flags = P_DECL_INFERRED
+            declaration.second = parse_initializer_node(parser)
+        }
     }
-    if (end_statement) { parse_end_statement(parser); }
+    if end_statement {
+        parse_end_statement(parser)
+    }
     return index
 }

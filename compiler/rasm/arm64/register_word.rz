@@ -1,17 +1,29 @@
-import bridge.instruction;
+import (
+    bridge.instruction
+)
 
-uint arm64_register_word(EncoderOperation op, uint first, uint second) {
-    uint registers = (second << 16) | (first << 5) | first;
-    switch (op) {
-        case EncoderOperation.MOV_REG32: return 0x2a0003e0 | (second << 16) | first;
-        case EncoderOperation.MOV_REG64: return 0xaa0003e0 | (second << 16) | first;
-        case EncoderOperation.ADD_REG32: return 0x0b000000 | registers;
-        case EncoderOperation.SUB_REG32: return 0x4b000000 | registers;
-        case EncoderOperation.MUL_REG32: return 0x1b007c00 | registers;
-        case EncoderOperation.ADD_REG64: return 0x8b000000 | registers;
-        case EncoderOperation.SUB_REG64: return 0xeb000000 | registers;
-        case EncoderOperation.CMP_REG32: return 0x6b00001f | (second << 16) | (first << 5);
-        case EncoderOperation.CMP_REG64: return 0xeb00001f | (second << 16) | (first << 5);
-        default: return 0;
+func arm64_register_word(op EncoderOperation, first u32, second u32) u32 {
+    var registers u32 = second << 16 | first << 5 | first
+    switch op {
+    case EncoderOperation.MOV_REG32:
+        return 704644064 | second << 16 | first
+    case EncoderOperation.MOV_REG64:
+        return 2852127712 | second << 16 | first
+    case EncoderOperation.ADD_REG32:
+        return 184549376 | registers
+    case EncoderOperation.SUB_REG32:
+        return 1258291200 | registers
+    case EncoderOperation.MUL_REG32:
+        return 453016576 | registers
+    case EncoderOperation.ADD_REG64:
+        return 2332033024 | registers
+    case EncoderOperation.SUB_REG64:
+        return 3942645760 | registers
+    case EncoderOperation.CMP_REG32:
+        return 1795162143 | second << 16 | first << 5
+    case EncoderOperation.CMP_REG64:
+        return 3942645791 | second << 16 | first << 5
+    default:
+        return 0
     }
 }

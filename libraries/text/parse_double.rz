@@ -1,4 +1,4 @@
-double parse_double(string text) {
+func parse_double(text string) float {
     asm {
         mov rcx, qword [rsp + .text]
         xorpd xmm0, xmm0

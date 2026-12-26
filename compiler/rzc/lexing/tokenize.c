@@ -18,7 +18,7 @@ Token scan_token(SourceCursor *cursor) {
     if (is_digit(character) || (character == '.' && is_digit(cursor_peek(cursor, 1)))) {
         return scan_number(cursor);
     }
-    if (character == '"') {
+    if (character == '"' || character == '`') {
         return scan_string(cursor);
     }
     if (character == '\'') {

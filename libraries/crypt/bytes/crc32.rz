@@ -1,7 +1,7 @@
-uint crc32(uint crc, byte *data, long length) {
-    uint value = ~crc;
-    for (long i = 0; i < length; i++) {
-        value = crc32_table[(value ^ data[i]) & 0xFF] ^ (value >> 8);
+func crc32(crc u32, data *byte, length int) u32 {
+    var value u32 = ~crc
+    for i := 0; i < length; i++ {
+        value = crc32_table[(value ^ data[i]) & 255] ^ value >> 8
     }
-    return ~value;
+    return ~value
 }

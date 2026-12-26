@@ -1,0 +1,36 @@
+import (
+    windows
+)
+
+var __os_win_env_buf [4096]char
+
+func os__Exit(code int) {
+    ExitProcess(u32(code))
+}
+
+func os__Getenv(name string) string {
+    var got u32 = GetEnvironmentVariableA(name, &__os_win_env_buf[0], 4096)
+    if got == 0 || got >= 4096 {
+        return ""
+    }
+    __os_win_env_buf[got] = "\0"
+    return string(&__os_win_env_buf[0])
+}
+
+func os__Getpid() int {
+    return int(GetCurrentProcessId())
+}
+
+func os__Remove(path string) error {
+    if DeleteFileA(path) == 0 {
+        return "cannot remove file"
+    }
+    return nil
+}
+
+func os__Mkdir(path string) error {
+    if CreateDirectoryA(path, 0) == 0 {
+        return "cannot create directory"
+    }
+    return nil
+}

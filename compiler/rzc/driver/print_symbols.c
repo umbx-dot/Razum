@@ -17,15 +17,22 @@ static void print_symbol(const char *kind, const char *name, const char *path, i
 }
 
 static void print_signature(const Function *function) {
-    printf("%s %s(", describe_shape(function->return_shape), function->name);
-    for (int index = 0; index < function->parameters.count; index++) {
+    printf("func %s(", function->name);
+    int visible = function->parameters.count - function->extra_returns;
+    for (int index = 0; index < visible; index++) {
         const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-        printf("%s%s %s", index > 0 ? ", " : "", describe_shape(parameter->shape), parameter->name);
+        printf("%s%s %s", index > 0 ? ", " : "", parameter->name, describe_shape(parameter->shape));
     }
     printf(")");
-    if (function->borrow_source != 0) {
-        const Parameter *source = LIST_AT(function->parameters, Parameter, function->borrow_source - 1);
-        printf(" from %s", source->name);
+    if (function->extra_returns > 0) {
+        printf(" (%s", describe_shape(function->return_shape));
+        for (int index = visible; index < function->parameters.count; index++) {
+            const Parameter *out = LIST_AT(function->parameters, Parameter, index);
+            printf(", %s", describe_shape(out->shape->element));
+        }
+        printf(")");
+    } else if (function->return_type != TYPE_VOID) {
+        printf(" %s", describe_shape(function->return_shape));
     }
 }
 
@@ -108,14 +115,20 @@ static void print_enum(const EnumType *enumeration) {
 }
 
 void print_symbols(const Program *program) {
-    puts("builtin\tprint\tvoid print(any value): writes the value and a line end; needs import stdio\t<built in>\t0\t0\t0\t0");
+    puts("builtin\tprint\tfunc print(values...): writes space-separated values and a line end; needs import stdio\t<built in>\t0\t0\t0\t0");
+    if (find_function(program, "len") == NULL) {
+        puts("builtin\tlen\tfunc len(collection) int: returns the length of a string, array, or slice\t<built in>\t0\t0\t0\t0");
+    }
+    if (find_function(program, "clone") == NULL) {
+        puts("builtin\tclone\tfunc clone(value): creates an owned copy of a string or slice\t<built in>\t0\t0\t0\t0");
+    }
     if (find_function(program, "range") == NULL) {
-        puts("builtin\trange\trange(stop) or range(start, stop, step): count up to the excluded stop in a for loop\t<built in>\t0\t0\t0\t0");
+        puts("builtin\trange\trange N or range(start, stop, step): iterate in a for loop\t<built in>\t0\t0\t0\t0");
     }
     if (find_function(program, "printf") == NULL) {
-        puts("builtin\tprintf\tvoid printf(any value): writes without a line end; %n adds one in text; needs import stdio\t<built in>\t0\t0\t0\t0");
+        puts("builtin\tprintf\tfunc printf(values...): writes values without a trailing line end; needs import stdio\t<built in>\t0\t0\t0\t0");
     }
-    puts("builtin\tfree\tvoid free(T *pointer): gives memory from new back\t<built in>\t0\t0\t0\t0");
+    puts("builtin\tfree\tfunc free(pointer *T): frees raw memory allocated with new\t<built in>\t0\t0\t0\t0");
     for (int index = 0; index < program->functions.count; index++) {
         print_function(LIST_AT(program->functions, Function, index));
     }

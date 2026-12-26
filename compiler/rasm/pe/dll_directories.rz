@@ -1,54 +1,55 @@
-import bytes.write_le;
-import object.symbol;
-import pe.dll_exports;
-import pe.dll_relocations;
-import pe.image_header;
+import (
+    bytes.write_le
+    object.symbol
+    pe.dll_exports
+    pe.dll_relocations
+    pe.image_header
+)
 
-struct PeDllDirectories {
-    int export_rva;
-    int export_size;
-    int relocation_rva;
-    int relocation_size;
+type PeDllDirectories struct {
+    export_rva i32
+    export_size i32
+    relocation_rva i32
+    relocation_size i32
 }
 
-int pe64_dll_directories(byte image[], int end, EncoderInstruction instructions[], int labels[], EncoderObjectSymbol symbols[],
-                         byte names[], byte dll_name[], EncoderLayout *layout, PeDllDirectories *directories) {
-    if (end > 0x7fff0000) {
-        return -1;
+func pe64_dll_directories(image []byte, end i32, instructions []EncoderInstruction, labels []i32, symbols []EncoderObjectSymbol, names []byte, dll_name []byte, layout *EncoderLayout, directories *PeDllDirectories) i32 {
+    if end > 2147418112 {
+        return -1
     }
-    int data_offset = layout.data_offset;
-    int data_rva = layout.data_rva;
-    if ((long)data_rva + image.length - data_offset > 0x7fff0000) {
-        return -1;
+    var data_offset i32 = layout.data_offset
+    var data_rva i32 = layout.data_rva
+    if int(data_rva) + image.length - data_offset > 2147418112 {
+        return -1
     }
-    int exports = (end + 3) & -4;
-    int export_rva = data_rva + exports - data_offset;
-    int exports_end = pe64_dll_exports(image, exports, export_rva, symbols, labels, names, dll_name, layout);
-    if (exports_end < 0 || exports_end > 0x7fff0000) {
-        return -1;
+    var exports i32 = end + 3 & -4
+    var export_rva i32 = data_rva + exports - data_offset
+    var exports_end i32 = pe64_dll_exports(image, exports, export_rva, symbols, labels, names, dll_name, layout)
+    if exports_end < 0 || exports_end > 2147418112 {
+        return -1
     }
-    int relocations = (exports_end + 3) & -4;
-    int reloc_end = pe64_dll_relocations(image, relocations, instructions, layout.code_rva, data_rva);
-    if (reloc_end < 0 || reloc_end > 0x7fff0000) {
-        return -1;
+    var relocations i32 = exports_end + 3 & -4
+    var reloc_end i32 = pe64_dll_relocations(image, relocations, instructions, layout.code_rva, data_rva)
+    if reloc_end < 0 || reloc_end > 2147418112 {
+        return -1
     }
-    for (int index = end; index < exports; index++) {
-        image[index] = 0;
+    for index := i32(end); index < exports; index++ {
+        image[index] = 0
     }
-    for (int index = exports_end; index < relocations; index++) {
-        image[index] = 0;
+    for index := i32(exports_end); index < relocations; index++ {
+        image[index] = 0
     }
-    directories.export_rva = symbols.length != 0 ? export_rva : 0;
-    directories.export_size = exports_end - exports;
-    directories.relocation_rva = data_rva + relocations - data_offset;
-    directories.relocation_size = reloc_end - relocations;
-    return reloc_end;
+    directories.export_rva = symbols.length != 0 ? export_rva : 0
+    directories.export_size = exports_end - exports
+    directories.relocation_rva = data_rva + relocations - data_offset
+    directories.relocation_size = reloc_end - relocations
+    return reloc_end
 }
 
-void pe64_write_dll_directories(byte image[], PeDllDirectories *directories) {
-    const int optional = PE64_OPTIONAL_OFFSET;
-    encoder_write_le(image, optional + 112, (uint)directories.export_rva, 4);
-    encoder_write_le(image, optional + 116, (uint)directories.export_size, 4);
-    encoder_write_le(image, optional + 152, (uint)directories.relocation_rva, 4);
-    encoder_write_le(image, optional + 156, (uint)directories.relocation_size, 4);
+func pe64_write_dll_directories(image []byte, directories *PeDllDirectories) {
+    const optional i32 = PE64_OPTIONAL_OFFSET
+    encoder_write_le(image, optional + 112, u32(directories.export_rva), 4)
+    encoder_write_le(image, optional + 116, u32(directories.export_size), 4)
+    encoder_write_le(image, optional + 152, u32(directories.relocation_rva), 4)
+    encoder_write_le(image, optional + 156, u32(directories.relocation_size), 4)
 }

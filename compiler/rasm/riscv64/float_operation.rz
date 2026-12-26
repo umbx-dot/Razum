@@ -1,50 +1,84 @@
-import riscv64.instruction
-import riscv64.ir_register
+import (
+    riscv64.instruction
+    riscv64.ir_register
+)
 
-enum Riscv64FloatOp {
-    ADD, SUBTRACT, MULTIPLY, DIVIDE, EQUAL, LESS, LESS_EQUAL, MOVE, NEGATE,
-    BITS_TO_SINGLE, BITS_TO_DOUBLE, WIDEN, NARROW,
-    FROM_SIGNED, FROM_ULONG, FROM_UINT, TO_SIGNED, TO_UNSIGNED, DOUBLE_TO_BITS,
-    SQRT, TO_FLOOR, TO_CEIL, COPY_SIGN
+type Riscv64FloatOp enum {
+    ADD
+    SUBTRACT
+    MULTIPLY
+    DIVIDE
+    EQUAL
+    LESS
+    LESS_EQUAL
+    MOVE
+    NEGATE
+    BITS_TO_SINGLE
+    BITS_TO_DOUBLE
+    WIDEN
+    NARROW
+    FROM_SIGNED
+    FROM_ULONG
+    FROM_UINT
+    TO_SIGNED
+    TO_UNSIGNED
+    DOUBLE_TO_BITS
+    SQRT
+    TO_FLOOR
+    TO_CEIL
+    COPY_SIGN
 }
 
-bool riscv64_float_operation(Riscv64Instruction *word, int operation, int registers) {
-    int destination = riscv64_ir_register(registers & 255)
-    int source = riscv64_ir_register((registers >> 8) & 255)
-    int other = riscv64_ir_register((registers >> 16) & 255)
-    uint bits
-    switch (operation) {
-    case Riscv64FloatOp.ADD: bits = 0x02007053
-    case Riscv64FloatOp.SUBTRACT: bits = 0x0a007053
-    case Riscv64FloatOp.MULTIPLY: bits = 0x12007053
-    case Riscv64FloatOp.DIVIDE: bits = 0x1a007053
-    case Riscv64FloatOp.EQUAL: bits = 0xa2002053
-    case Riscv64FloatOp.LESS: bits = 0xa2001053
-    case Riscv64FloatOp.LESS_EQUAL: bits = 0xa2000053
+func riscv64_float_operation(word *Riscv64Instruction, operation i32, registers i32) bool {
+    var destination i32 = riscv64_ir_register(registers & 255)
+    var source i32 = riscv64_ir_register(registers >> 8 & 255)
+    var other i32 = riscv64_ir_register(registers >> 16 & 255)
+    var bits u32
+    switch operation {
+    case Riscv64FloatOp.ADD:
+        bits = 33583187
+    case Riscv64FloatOp.SUBTRACT:
+        bits = 167800915
+    case Riscv64FloatOp.MULTIPLY:
+        bits = 302018643
+    case Riscv64FloatOp.DIVIDE:
+        bits = 436236371
+    case Riscv64FloatOp.EQUAL:
+        bits = 2717917267
+    case Riscv64FloatOp.LESS:
+        bits = 2717913171
+    case Riscv64FloatOp.LESS_EQUAL:
+        bits = 2717909075
     case Riscv64FloatOp.MOVE, Riscv64FloatOp.NEGATE:
-        bits = operation == Riscv64FloatOp.MOVE ? (uint)0x22000053 : (uint)0x22001053
+        bits = operation == Riscv64FloatOp.MOVE ? u32(570425427) : u32(570429523)
         other = source
-    case Riscv64FloatOp.BITS_TO_SINGLE: bits = 0xf0000053
-    case Riscv64FloatOp.BITS_TO_DOUBLE: bits = 0xf2000053
-    case Riscv64FloatOp.DOUBLE_TO_BITS: bits = 0xe2000053
-    case Riscv64FloatOp.WIDEN: bits = 0x42000053
+    case Riscv64FloatOp.BITS_TO_SINGLE:
+        bits = 4026531923
+    case Riscv64FloatOp.BITS_TO_DOUBLE:
+        bits = 4060086355
+    case Riscv64FloatOp.DOUBLE_TO_BITS:
+        bits = 3791650899
+    case Riscv64FloatOp.WIDEN:
+        bits = 1107296339
     case Riscv64FloatOp.NARROW:
-        bits = 0x40007053
+        bits = 1073770579
         other = 1
     case Riscv64FloatOp.FROM_SIGNED, Riscv64FloatOp.FROM_ULONG, Riscv64FloatOp.FROM_UINT:
-        bits = 0xd2007053
+        bits = 3523244115
         other = operation == Riscv64FloatOp.FROM_SIGNED ? 2 : operation == Riscv64FloatOp.FROM_ULONG ? 3 : 1
     case Riscv64FloatOp.TO_SIGNED, Riscv64FloatOp.TO_UNSIGNED:
-        bits = 0xc2001053
+        bits = 3254784083
         other = operation == Riscv64FloatOp.TO_SIGNED ? 2 : 3
     case Riscv64FloatOp.SQRT:
-        bits = 0x5a007053
+        bits = 1509978195
         other = 0
     case Riscv64FloatOp.TO_FLOOR, Riscv64FloatOp.TO_CEIL:
-        bits = operation == Riscv64FloatOp.TO_FLOOR ? (uint)0xc2002053 : (uint)0xc2003053
+        bits = operation == Riscv64FloatOp.TO_FLOOR ? u32(3254788179) : u32(3254792275)
         other = 2
-    case Riscv64FloatOp.COPY_SIGN: bits = 0x22000053
-    default: return false
+    case Riscv64FloatOp.COPY_SIGN:
+        bits = 570425427
+    default:
+        return false
     }
     riscv64_set_instruction(word, bits, destination, source, other, 0)
     return true

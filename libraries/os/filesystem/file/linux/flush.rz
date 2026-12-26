@@ -1,0 +1,23 @@
+import (
+    linux
+)
+
+func flush(file File) bool {
+    if !file.writing || file.used == 0 {
+        return !file.failed
+    }
+    var done int = 0
+    for done < file.used {
+        var wrote int = system_call(SYS_WRITE, file.handle, int(&file.buffer[done]), file.used - done, 0)
+        if wrote == EINTR {
+            continue
+        }
+        if wrote <= 0 {
+            file.failed = true
+            break
+        }
+        done += wrote
+    }
+    file.used = 0
+    return !file.failed
+}

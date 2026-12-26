@@ -1,0 +1,103 @@
+import (
+    os.filesystem
+)
+
+var __os_cwd_buf [4096]char
+
+func os__ReadFile(path string) (string, error) {
+    var sz int = file_size(path)
+    if sz < 0 {
+        return "", "cannot stat file"
+    }
+    var buf *char = new(char, sz + 1)
+    if buf == nil {
+        return "", "out of memory"
+    }
+    var file File
+    if !open(file, path, "r") {
+        free(buf)
+        return "", "cannot open file"
+    }
+    var pos int = 0
+    for pos < sz {
+        if file.position == file.used && !file_fill(file) {
+            break
+        }
+        buf[pos] = file.buffer[file.position]
+        file.position++
+        pos++
+    }
+    buf[pos] = "\0"
+    close(file)
+    return string(buf), nil
+}
+
+func os__WriteFile(path string, content string) error {
+    if !write_text(path, content) {
+        return "cannot write file"
+    }
+    return nil
+}
+
+func os__AppendFile(path string, content string) error {
+    if !append_text(path, content) {
+        return "cannot append file"
+    }
+    return nil
+}
+
+func os__Exists(path string) bool {
+    return exists(path)
+}
+
+func os__IsDir(path string) bool {
+    return is_directory(path)
+}
+
+func os__IsFile(path string) bool {
+    return is_file(path)
+}
+
+func os__FileSize(path string) (int, error) {
+    var sz int = file_size(path)
+    if sz < 0 {
+        return -1, "cannot stat file"
+    }
+    return sz, nil
+}
+
+func os__Rename(old_path string, new_path string) error {
+    if !rename(old_path, new_path) {
+        return "cannot rename path"
+    }
+    return nil
+}
+
+func os__RemoveDir(path string) error {
+    if !delete_directory(path) {
+        return "cannot remove directory"
+    }
+    return nil
+}
+
+func os__MkdirAll(path string) error {
+    if !create_directories(path) {
+        return "cannot create directories"
+    }
+    return nil
+}
+
+func os__Getwd() (string, error) {
+    var n int = current_directory(__os_cwd_buf)
+    if n <= 0 {
+        return "", "cannot get working directory"
+    }
+    return string(&__os_cwd_buf[0]), nil
+}
+
+func os__Chdir(path string) error {
+    if !change_directory(path) {
+        return "cannot change directory"
+    }
+    return nil
+}

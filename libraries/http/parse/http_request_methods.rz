@@ -1,0 +1,20 @@
+import (
+    http.state
+    http.routing
+)
+
+func (request *HttpRequest) header(name string) string {
+    return http_header(request, name)
+}
+
+func (request *HttpRequest) param(name string) string {
+    return http_param(request, name)
+}
+
+func (request *HttpRequest) query_value(key string, target []char) bool {
+    return http_query_value(request, key, target)
+}
+
+func (request *HttpRequest) body_text(target []char) int {
+    return http_body_text(request, target)
+}

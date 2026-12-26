@@ -1,13 +1,19 @@
-import stdio.internal.arm64.format_real
-import stdio.internal.arm64.real_digits
+import (
+    stdio.internal.arm64.format_real
+    stdio.internal.arm64.real_digits
+)
 
-long arm64_text_from_double(char target[], double value) {
-    if (target.length <= 0) { return 0 }
-    char buffer[48]
-    int used = 0
-    unsafe { used = arm64_format_real(buffer, *(ulong *)&value, 15) }
-    long length = used < target.length ? (long)used : target.length - 1
-    for (long i = 0; i < length; i++) { target[i] = buffer[i] }
+func arm64_text_from_double(target []char, value float) int {
+    if target.length <= 0 {
+        return 0
+    }
+    var buffer [48]char
+    var used i32 = 0
+    used = arm64_format_real(buffer, *(*u64)(&value), 15)
+    var length int = used < target.length ? int(used) : target.length - 1
+    for i := 0; i < length; i++ {
+        target[i] = buffer[i]
+    }
     target[length] = "\0"
     return length
 }

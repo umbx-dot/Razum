@@ -1,37 +1,39 @@
-import lexing.tokenize
-import bridge.parse_into
-import checking.declaration_name
-import checking.resolve_shape
-import checking.layout_record
-import checking.same_shape
-import checking.scalar_widens
-import checking.scalar_arithmetic
-import checking.store_shape
-import checking.cast_value
-import checking.conditional_type
+import (
+    lexing.tokenize
+    bridge.parse_into
+    checking.declaration_name
+    checking.resolve_shape
+    checking.layout_record
+    checking.same_shape
+    checking.scalar_widens
+    checking.scalar_arithmetic
+    checking.store_shape
+    checking.cast_value
+    checking.conditional_type
+)
 
-struct LexReport {
-    string message;
-    int count;
-    int error_kind;
-    int error_line;
-    int error_column;
-    int error_start;
-    int error_size;
+type LexReport struct {
+    message string
+    count i32
+    error_kind i32
+    error_line i32
+    error_column i32
+    error_start i32
+    error_size i32
 }
 
-export int rzc_lex_tokens(byte *source, int length, LexToken items[], byte text[], LexReport result) {
-    if (length < 0 || text.length < length || items.length == 0) {
+export func rzc_lex_tokens(source *byte, length i32, items []LexToken, text []byte, result LexReport) i32 {
+    if length < 0 || text.length < length || items.length == 0 {
         return 2
     }
-    LexCursor cursor
+    var cursor LexCursor
     cursor.source = source
     cursor.length = length
     cursor.items = &items[0]
-    cursor.capacity = (int)items.length
-    cursor.text = text.length == 0 ? null : &text[0]
+    cursor.capacity = i32(items.length)
+    cursor.text = text.length == 0 ? nil : &text[0]
     lex_tokenize(&cursor)
-    if (cursor.error_kind == LEX_ERROR_CAPACITY) {
+    if cursor.error_kind == LEX_ERROR_CAPACITY {
         return 2
     }
     result.count = cursor.count

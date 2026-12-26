@@ -116,7 +116,8 @@ static void emit_linux32_thread_clone(InternalProgram *program, int label) {
     bool big = internal_linux32_big_endian(program->cpu);
     uint32_t number = program->cpu == TARGET_CPU_MIPS || program->cpu == TARGET_CPU_MIPSEL ? 4120U :
                       program->cpu == TARGET_CPU_SPARC ? 217U :
-                      program->cpu == TARGET_CPU_ARC700 ? 220U : 120U;
+                      program->cpu == TARGET_CPU_ARC700 || program->cpu == TARGET_CPU_RISCV32 ||
+                      program->cpu == TARGET_CPU_LOONG32 ? 220U : 120U;
     int child = internal_label(program);
     internal_instruction(program, ENCODER_LABEL, label, 0);
     internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
@@ -253,16 +254,16 @@ bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunct
     if (forward_thread_leaf(program, entry->label, path)) {
         return true;
     }
-    if (strcmp(path, "<rzc>/libraries/linux/system_call.rz") == 0 ||
-        strcmp(path, "<rzc>/libraries/linux/system_call6.rz") == 0) {
+    if (strcmp(path, "<rzc>/libraries/os/linux/system_call.rz") == 0 ||
+        strcmp(path, "<rzc>/libraries/os/linux/system_call6.rz") == 0) {
         emit_linux32_syscall(program, entry->label, function->parameters.count);
         return true;
     }
-    if (strcmp(path, "<rzc>/libraries/linux/read_clock.rz") == 0) {
+    if (strcmp(path, "<rzc>/libraries/os/linux/read_clock.rz") == 0) {
         emit_linux32_read_clock(program, entry->label);
         return true;
     }
-    if (strcmp(path, "<rzc>/libraries/linux/environment_entries.rz") == 0 && program->linux32_entry_sp) {
+    if (strcmp(path, "<rzc>/libraries/os/linux/environment_entries.rz") == 0 && program->linux32_entry_sp) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_PUSH, ENCODER_LINK_REGISTER, 0);
         internal_instruction_extra(program, ENCODER_DATA_ADDRESS, ENCODER_RAX, 0, 2U);
@@ -303,7 +304,7 @@ bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunct
     if (strcmp(path, "<rzc>/libraries/http/memory/http_find.rz") == 0) {
         return forward_runtime(program, entry->label, "linux32_http_find");
     }
-    if (strcmp(path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0 ||
+    if (strcmp(path, "<rzc>/libraries/os/filesystem/file/file_copy_bytes.rz") == 0 ||
         strcmp(path, "<rzc>/libraries/http/memory/http_copy.rz") == 0) {
         return forward_runtime(program, entry->label, "linux32_copy_bytes");
     }
@@ -370,7 +371,7 @@ bool internal_linux32_library_leaf(InternalProgram *program, const InternalFunct
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }
-    if (strcmp(path, "<rzc>/libraries/linux/environment_value.rz") == 0 && program->linux32_entry_sp) {
+    if (strcmp(path, "<rzc>/libraries/os/linux/environment_value.rz") == 0 && program->linux32_entry_sp) {
         const Function *helper = program->runtime_libraries == NULL ? NULL :
                                  find_function(program->runtime_libraries, "linux32_environment_value");
         if (helper == NULL) {

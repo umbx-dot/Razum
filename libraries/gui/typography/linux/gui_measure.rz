@@ -1,5 +1,7 @@
-import gui.render;
+import (
+    gui.render
+)
 
-double gui_measure(int font, int start, int length, double max_width) {
-    return gui_text_layout(font, start, length, max_width, 0, 0, 0, false);
+func gui_measure(font i32, start i32, length i32, max_width float) float {
+    return gui_text_layout(font, start, length, max_width, 0, 0, 0, false)
 }

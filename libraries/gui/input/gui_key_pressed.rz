@@ -1,8 +1,10 @@
-import gui.state;
+import (
+    gui.state
+)
 
-bool gui_key_pressed(int key) {
-    if (key < 0 || key >= 128) {
-        return false;
+func gui_key_pressed(key i32) bool {
+    if key < 0 || key >= 128 {
+        return false
     }
-    return (gui.key_bits[key / 32] & ((uint)1 << (key % 32))) != 0;
+    return (gui.key_bits[key / 32] & u32(1) << key % 32) != 0
 }

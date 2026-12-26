@@ -1,29 +1,31 @@
-import gui.state;
-import gui.render;
-import gui.input;
-import gui.wayland;
+import (
+    gui.state
+    gui.render
+    gui.input
+    gui.wayland
+)
 
-void gui_finish_frame() {
-    if (gui.pressed && !gui.focus_claimed) {
-        gui.focus = -1;
+func gui_finish_frame() {
+    if gui.pressed && !gui.focus_claimed {
+        gui.focus = -1
     }
-    if (!gui.mouse_down) {
-        gui.active = -1;
+    if !gui.mouse_down {
+        gui.active = -1
     }
-    if (gui.pressed || gui.released || gui.event_count > 0) {
-        gui.animating = true;
+    if gui.pressed || gui.released || gui.event_count > 0 {
+        gui.animating = true
     }
-    if (!gui.hidden) {
-        if ((gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) == 0 || gui_desktop.backend != GUI_WAYLAND) {
-            gui_render();
+    if !gui.hidden {
+        if (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) == 0 || gui_desktop.backend != GUI_WAYLAND {
+            gui_render()
         }
-        gui_present();
-        if (gui_desktop.backend == GUI_WAYLAND && gui.mouse_inside) {
-            gui_wl_cursor(gui.cursor);
+        gui_present()
+        if gui_desktop.backend == GUI_WAYLAND && gui.mouse_inside {
+            gui_wl_cursor(gui.cursor)
         }
     }
-    gui.pressed = false;
-    gui.released = false;
-    gui.event_count = 0;
-    gui_clear_keys();
+    gui.pressed = false
+    gui.released = false
+    gui.event_count = 0
+    gui_clear_keys()
 }

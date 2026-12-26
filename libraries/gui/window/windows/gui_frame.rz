@@ -1,18 +1,20 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.render;
-import gui.input;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.render
+    gui.input
+)
 
-bool gui_frame() {
-    if (gui.started) {
-        gui_finish_frame();
-        gui_wait();
+func gui_frame() bool {
+    if gui.started {
+        gui_finish_frame()
+        gui_wait()
     }
-    gui.started = true;
-    if (gui.quit) {
-        return false;
+    gui.started = true
+    if gui.quit {
+        return false
     }
-    gui_begin_frame();
-    return true;
+    gui_begin_frame()
+    return true
 }

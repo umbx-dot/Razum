@@ -1,26 +1,26 @@
-bool aes_gcm_key_init(AesGcmKey key, byte *bytes, long length) {
-    key.ready = false;
-    if (!aes_expand(key.expanded, bytes, length)) {
-        return false;
+func aes_gcm_key_init(key AesGcmKey, bytes *byte, length int) bool {
+    key.ready = false
+    if !aes_expand(key.expanded, bytes, length) {
+        return false
     }
-    byte zero[16];
-    for (int i = 0; i < 16; i++) {
-        zero[i] = 0;
+    var zero [16]byte
+    for i := i32(0); i < 16; i++ {
+        zero[i] = 0
     }
-    byte encrypted_zero[16];
-    aes_encrypt_block(key.expanded, &zero[0], &encrypted_zero[0]);
-    key.hash_key[0] = 0;
-    key.hash_key[1] = 0;
-    for (int i = 0; i < 16; i++) {
-        if (i < 8) {
-            key.hash_key[0] = (key.hash_key[0] << 8) | (ulong)encrypted_zero[i];
+    var encrypted_zero [16]byte
+    aes_encrypt_block(key.expanded, &zero[0], &encrypted_zero[0])
+    key.hash_key[0] = 0
+    key.hash_key[1] = 0
+    for i := i32(0); i < 16; i++ {
+        if i < 8 {
+            key.hash_key[0] = key.hash_key[0] << 8 | u64(encrypted_zero[i])
         } else {
-            key.hash_key[1] = (key.hash_key[1] << 8) | (ulong)encrypted_zero[i];
+            key.hash_key[1] = key.hash_key[1] << 8 | u64(encrypted_zero[i])
         }
     }
-    if ((key.expanded.features & AES_GCM_BULK) != 0) {
-        gcm_table_hardware(&key.hash_key[0], &key.h_table[0]);
+    if (key.expanded.features & AES_GCM_BULK) != 0 {
+        gcm_table_hardware(&key.hash_key[0], &key.h_table[0])
     }
-    key.ready = true;
-    return true;
+    key.ready = true
+    return true
 }

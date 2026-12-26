@@ -1,86 +1,86 @@
-bool array_radix_sort_T(T *items, long count) {
-    int passes = T_BITS / 8;
-    T *other = new T[count];
-    long *counts = new long[T_BITS / 8 * 256];
-    if (other == null || counts == null) {
-        free(other);
-        free(counts);
-        return false;
+func array_radix_sort_T(items *T, count int) bool {
+    var passes i32 = T_BITS / 8
+    var other *T = new(T, count)
+    var counts *int = new(int, T_BITS / 8 * 256)
+    if other == nil || counts == nil {
+        free(other)
+        free(counts)
+        return false
     }
-    ulong first = (ulong)items[0] ^ T_FLIP;
-    ulong diff = 0;
-    for (long i = 0; i < count; i++) {
-        diff = diff | (((ulong)items[i] ^ T_FLIP) ^ first);
+    var first u64 = u64(items[0]) ^ T_FLIP
+    var diff u64 = 0
+    for i := 0; i < count; i++ {
+        diff = diff | u64(items[i]) ^ T_FLIP ^ first
     }
-    if (diff == 0) {
-        free(other);
-        free(counts);
-        return true;
+    if diff == 0 {
+        free(other)
+        free(counts)
+        return true
     }
-    if (passes == 8 && (diff >> 32) == 0) {
-        passes = 4;
-    } else if (passes >= 4 && (diff >> 16) == 0) {
-        passes = 2;
+    if passes == 8 && diff >> 32 == 0 {
+        passes = 4
+    } else if passes >= 4 && diff >> 16 == 0 {
+        passes = 2
     }
-    if (passes == 4) {
-        long *c0 = &counts[0];
-        long *c1 = &counts[256];
-        long *c2 = &counts[512];
-        long *c3 = &counts[768];
-        for (long i = 0; i < count; i++) {
-            ulong key = (ulong)items[i] ^ T_FLIP;
-            c0[(int)(key & 255)]++;
-            c1[(int)((key >> 8) & 255)]++;
-            c2[(int)((key >> 16) & 255)]++;
-            c3[(int)((key >> 24) & 255)]++;
+    if passes == 4 {
+        var c0 *int = &counts[0]
+        var c1 *int = &counts[256]
+        var c2 *int = &counts[512]
+        var c3 *int = &counts[768]
+        for i := 0; i < count; i++ {
+            var key u64 = u64(items[i]) ^ T_FLIP
+            c0[i32(key & 255)]++
+            c1[i32(key >> 8 & 255)]++
+            c2[i32(key >> 16 & 255)]++
+            c3[i32(key >> 24 & 255)]++
         }
-    } else if (passes == 2) {
-        long *c0 = &counts[0];
-        long *c1 = &counts[256];
-        for (long i = 0; i < count; i++) {
-            ulong key = (ulong)items[i] ^ T_FLIP;
-            c0[(int)(key & 255)]++;
-            c1[(int)((key >> 8) & 255)]++;
+    } else if passes == 2 {
+        var c0 *int = &counts[0]
+        var c1 *int = &counts[256]
+        for i := 0; i < count; i++ {
+            var key u64 = u64(items[i]) ^ T_FLIP
+            c0[i32(key & 255)]++
+            c1[i32(key >> 8 & 255)]++
         }
     } else {
-        for (long i = 0; i < count; i++) {
-            ulong key = (ulong)items[i] ^ T_FLIP;
-            for (int pass = 0; pass < passes; pass++) {
-                counts[pass * 256 + (int)((key >> (8 * pass)) & 255)]++;
+        for i := 0; i < count; i++ {
+            var key u64 = u64(items[i]) ^ T_FLIP
+            for pass := i32(0); pass < passes; pass++ {
+                counts[pass * 256 + i32(key >> 8 * pass & 255)]++
             }
         }
     }
-    T *source = items;
-    T *target = other;
-    for (int pass = 0; pass < passes; pass++) {
-        int shift = 8 * pass;
-        if (((diff >> shift) & 255) == 0) {
-            continue;
+    var source *T = items
+    var target *T = other
+    for pass := i32(0); pass < passes; pass++ {
+        var shift i32 = 8 * pass
+        if (diff >> shift & 255) == 0 {
+            continue
         }
-        long *bucket = &counts[pass * 256];
-        long total = 0;
-        for (int digit = 0; digit < 256; digit++) {
-            long here = bucket[digit];
-            bucket[digit] = total;
-            total += here;
+        var bucket *int = &counts[pass * 256]
+        var total int = 0
+        for digit := i32(0); digit < 256; digit++ {
+            var here int = bucket[digit]
+            bucket[digit] = total
+            total += here
         }
-        for (long i = 0; i < count; i++) {
-            T value = source[i];
-            int digit = (int)((((ulong)value ^ T_FLIP) >> shift) & 255);
-            long at = bucket[digit];
-            bucket[digit] = at + 1;
-            target[at] = value;
+        for i := 0; i < count; i++ {
+            var value T = source[i]
+            var digit i32 = i32((u64(value) ^ T_FLIP) >> shift & 255)
+            var at int = bucket[digit]
+            bucket[digit] = at + 1
+            target[at] = value
         }
-        T *swap = source;
-        source = target;
-        target = swap;
+        var swap *T = source
+        source = target
+        target = swap
     }
-    if (source != items) {
-        for (long i = 0; i < count; i++) {
-            items[i] = source[i];
+    if source != items {
+        for i := 0; i < count; i++ {
+            items[i] = source[i]
         }
     }
-    free(other);
-    free(counts);
-    return true;
+    free(other)
+    free(counts)
+    return true
 }

@@ -1,6 +1,6 @@
 # Platforms
 
-Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64, and cross-compiles out of the box to all four 64-bit hosts plus 15 32-bit Linux targets across 9 ABI families. The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
+Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64, and cross-compiles out of the box to **30 targets** with zero external tools: 3 Windows targets (`windows-x64`, `windows-386`, `windows-arm64`), 5 64-bit Linux targets (`linux-x64`, `linux-arm64`, `linux-riscv64`, `linux-loong64`, `linux-s390x`), 17 32-bit Linux targets across 11 ABI families (including `linux-riscv32` and `linux-loong32`), all 4 Android ABIs (`android-arm64`, `android-x64`, `android-armv7`, `android-x86`), and WebAssembly (`wasip1-wasm`). The [installation guide](install.md) covers release requirements, and the [command-line reference](command-line.md) covers output options.
 
 ## What works where
 
@@ -8,9 +8,9 @@ Razum runs on Windows x86-64 and Linux x86-64, ARM64 and RISC-V64, and cross-com
 |---|---|---|
 | Building `rzc` | `.\build.ps1` (GCC from MSYS2 or MSVC) | `./build.sh` (GCC or Clang) |
 | Output | PE `.exe` and DLLs | Static ELF executables and shared `.so` libraries |
-| Language, `-O`, `import` of your own modules | yes | yes |
-| `stdio`, `text`, `math`, `array`, `json`, `time` | yes | yes |
-| `program` (`main(string args[])`, `new`, `free`) | yes | yes |
+| Language, `-O`, `go`, `error`/`panic`, `import ( ... )` | yes | yes |
+| `fmt`, `os`, `stdio`, `text`, `math`, `array`, `json`, `time` | yes | yes |
+| `program` (`os.Args`, `func main()`, `new`, `free`) | yes | yes |
 | `filesystem` | yes | yes (see the differences in [libraries.md](libraries.md#filesystem)) |
 | `archive` | yes, with supported system `archiveint.dll` | yes, with system `libarchive.so.13` ([format and runtime details](libraries.md#archive)) |
 | `threads` | yes | yes: `clone` and futexes (see [libraries.md](libraries.md#threads)) |
@@ -64,12 +64,14 @@ The 92 Linux program fixtures pass in plain and optimized builds under QEMU. Deb
 
 ## 32-bit Linux targets
 
-`rzc` and `rz` cross-compile standalone static ELF executables, relocatable `.o` objects, pure-PIC `.so` shared libraries (zero `DT_TEXTREL`, native C-ABI thunks and `.h` headers), and `-S`/`--asm` listings for 15 32-bit Linux targets across 9 ABI families out of the box (no external assembler, linker, or C runtime required):
+`rzc` and `rz` cross-compile standalone static ELF executables, relocatable `.o` objects, pure-PIC `.so` shared libraries (zero `DT_TEXTREL`, native C-ABI thunks and `.h` headers), and `-S`/`--asm` listings for 17 32-bit Linux targets across 11 ABI families out of the box (no external assembler, linker, or C runtime required):
 
 | Family | Targets (`--target` / `--platform`) | Endianness |
 |---|---|---|
-| x86-32 | `linux-i486`, `linux-i586`, `linux-i686` | Little-endian |
-| ARM32 (EABI) | `linux-armv4l`, `linux-armv5l`, `linux-armv6l`, `linux-armv7l` | Little-endian |
+| x86-32 | `linux-i486`, `linux-i586`, `linux-i686` (aliases `linux-386`, `linux-x86`) | Little-endian |
+| ARM32 (EABI) | `linux-armv4l`, `linux-armv5l`, `linux-armv6l`, `linux-armv7l` (aliases `linux-arm`, `linux-armv7`) | Little-endian |
+| RISC-V 32 (RV32IMA) | `linux-riscv32` | Little-endian |
+| LoongArch 32 (LA32S) | `linux-loong32` (alias `linux-loongarch32`) | Little-endian |
 | MIPS32 (O32) | `linux-mips`, `linux-mipsel` | Big / little-endian |
 | PowerPC32 | `linux-powerpc`, `linux-powerpc-440fp` | Big-endian |
 | Motorola 68k | `linux-m68k` | Big-endian |
@@ -83,7 +85,68 @@ rzc api.rz --target linux-i686 --shared -o libapi.so
 rz build --platform linux-i486
 ```
 
-All 15 targets provide full non-GUI Linux parity (`stdio`, `text`, `math` with IEEE-754 soft-float, `array`, `json`, `time`, `crypt`, `filesystem`, `process`, `net`, `threads` with 64-bit atomics and `clone`, `http` server, `linux` syscalls, owned memory, checked slices, C-ABI `.o`/`.so` interop, `-S`/`--asm` listings, and up to 1 MiB stack frames). GUI support and hosted native 32-bit compiler packages are not included on 32-bit Linux targets.
+All 17 32-bit Linux targets provide full non-GUI Linux parity (`fmt`, `os`, `stdio`, `text`, `math` with IEEE-754 soft-float, `array`, `json`, `time`, `crypt`, `filesystem`, `process`, `net`, `threads` with 64-bit atomics and `clone`, `http` client & server, `linux` syscalls, `error`/`panic`, automatic memory management, C-ABI `.o`/`.so` interop, `-S`/`--asm` listings, and up to 1 MiB stack frames). GUI support and hosted native 32-bit compiler packages are not included on 32-bit Linux targets.
+
+## Linux LoongArch64 (`linux-loong64`) and IBM Z (`linux-s390x`)
+
+Cross-compile standalone static ELF64 executables directly for LoongArch64 (little-endian `EM_LOONGARCH`, `e_flags = 0x43`) and IBM Z / s390x (big-endian `EM_S390`) with full language, `os`, filesystem, and runtime parity:
+
+```sh
+rzc app.rz --target linux-loong64 -O -o app-loong64
+rzc app.rz --target linux-s390x -O -o app-s390x
+```
+
+## Android
+
+Build standalone static Android executables (for `adb shell` / Termux) or pure-PIC JNI `.so` shared libraries (`DT_SONAME`, zero `DT_TEXTREL`, zero libc/NDK dependency) with full parity across all four Android ABIs:
+
+| Android ABI | Target (`--target` / `--platform`) |
+|---|---|
+| `arm64-v8a` | `android-arm64` |
+| `x86_64` | `android-x64` (alias `android-amd64`) |
+| `armeabi-v7a` | `android-armv7` (aliases `android-arm`, `android-armv7l`) |
+| `x86` | `android-x86` (alias `android-386`) |
+
+Import `android` for JNI constants (`JNI_VERSION_1_6`, `JNI_OK`, `JniMethod`) and direct `/dev/socket/logdw` Logcat helpers (`android.LogInfo`, `android.LogError`, `android.LogDebug`, `android.LogWarn`, with stderr fallback on desktop Linux):
+
+```sh
+rzc native_lib.rz --target android-arm64 --shared -O -o libmyjni.so
+rz build --platform android-all
+```
+
+## Windows 32-bit (`windows-386`) and Windows ARM64 (`windows-arm64`)
+
+In addition to `windows-x64`, `rzc` and `rz` cross-compile standalone PE32 (`windows-386`, aliases `windows-x86`, `win32`) and PE32+ ARM64 (`windows-arm64`) executables directly with zero external tools and full `os`/filesystem/language parity:
+
+```sh
+rzc app.rz --target windows-386 -O -o app32.exe
+rzc app.rz --target windows-arm64 -O -o app-arm64.exe
+rz build --platform windows-all
+```
+
+## WebAssembly (WASI Preview 1)
+
+Build standalone WebAssembly 1.0 `.wasm` modules directly with zero external toolchain (no LLVM or `wasm-ld`) and full language and runtime parity (with WASI stubs where host syscalls do not apply):
+
+```sh
+rzc app.rz --target wasip1-wasm -O -o app.wasm
+rz build --platform wasip1-wasm
+```
+
+Modules import `wasi_snapshot_preview1.fd_write` and `proc_exit`, export `memory`, `_start`, and any `export func` declarations for direct JavaScript/host calls, and run under Node.js (`node:wasi`), Wasmtime, or Wasmer. Aliases: `wasm`, `wasm32`, `wasi`.
+
+## Platform groups (`rz targets`)
+
+Use these aliases with `rz build --platform <group>` (or `rzc --targets` / `rz targets` to inspect all 30 targets):
+
+| Group | Targets |
+|---|---|
+| `all` | All 30 targets |
+| `64bit` | `linux-x64`, `linux-arm64`, `linux-riscv64`, `linux-loong64`, `linux-s390x`, `windows-x64`, `windows-arm64` |
+| `linux-all` | All 22 Linux targets (5 64-bit + 17 32-bit) |
+| `linux32` | All 17 32-bit Linux targets |
+| `windows-all` | `windows-x64`, `windows-386`, `windows-arm64` |
+| `android-all` | `android-arm64`, `android-x64`, `android-armv7`, `android-x86` |
 
 ## How the source is split
 
@@ -98,9 +161,9 @@ CMake compiles only `compiler/rzc/platform/<host>/`. In the libraries, any file 
 
 ## Reserved names
 
-`windows` and `linux` are folder names with a meaning (see above), and `import windows;` and `import linux;` always load the built-in libraries, never a folder of yours. When a module is checked on its own and it sits inside a `windows/` or `linux/` folder, the files of the parent folder are loaded too, so `filesystem/file/linux/open.rz` sees the `File` struct from `filesystem/file/file.rz`.
+`windows` and `linux` are folder names with a meaning (see above), and `import ( "windows" )` and `import ( "linux" )` always load the built-in libraries, never a folder of yours. When a module is checked on its own and it sits inside a `windows/` or `linux/` folder, the files of the parent folder are loaded too, so `filesystem/file/linux/open.rz` sees the `File` struct from `filesystem/file/file.rz`.
 
-The `linux` library holds what Linux library code needs: `long system_call(long number, long first, long second, long third, long fourth)` (an `asm` block around the `syscall` instruction that keeps `rsi` and `rdi`) and constants such as `SYS_OPEN`, `O_CREAT`, `SEEK_SET`. It is to Linux what the `windows` library is to Windows.
+The `linux` library holds what Linux library code needs: `func system_call(number, first, second, third, fourth int) int` (an `asm` block around the `syscall` instruction) and constants such as `SYS_OPEN`, `O_CREAT`, `SEEK_SET`, `SIOCGIFCONF`, and `MSG_PEEK`. It is to Linux what the `windows` library is to Windows.
 
 ## The Linux runtime
 
@@ -116,7 +179,7 @@ The regular standalone Linux executable uses static ELF without a C runtime or E
 | End of the program | `exit_group` with `main`'s result |
 | The environment (for `process`) | read from the start stack, after `argv`; only programs that link `rz@environment` store it |
 
-`main(string args[])` reads `argc` and `argv` from the stack the kernel prepared, so arguments arrive exactly as the shell split them. Line ends are `\n` on Linux and `\r\n` on Windows.
+`os.Args` (and optional `func main(args []string)`) reads `argc` and `argv` directly from the stack the kernel prepared, so arguments arrive exactly as the shell split them. Line ends are `\n` on Linux and `\r\n` on Windows.
 
 razum code keeps the Windows x64 calling convention on both systems (arguments in `rcx`, `rdx`, `r8`, `r9`, 32 bytes of shadow space, `rbx`, `rsi`, `rdi`, `r12`-`r15` and `xmm6`-`xmm15` preserved). On Linux, direct C library calls would need the System V convention. The HTTPS client keeps the outer executable static and runs an embedded backend in a separate process, where the system C library and libcurl use their native ABI and thread-local storage.
 

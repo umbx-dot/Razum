@@ -1,51 +1,55 @@
-import linux
-import filesystem.paths
-import base.path_names
+import (
+    linux
+    filesystem.paths
+    base.path_names
+)
 
-string rz_read_link(string link) {
-    char target[4096]
-    int count = (int)system_call(SYS_READLINKAT, AT_FDCWD, (long)link, (long)&target[0], target.length)
-    return count < 0 || count == target.length ? (string)(char *)null : rz_range((string)&target[0], 0, count)
+func rz_read_link(link string) string {
+    var target [4096]char
+    var count i32 = i32(system_call(SYS_READLINKAT, AT_FDCWD, int(link), int(&target[0]), target.length))
+    return count < 0 || count == target.length ? string((*char)(nil)) : rz_range(string(&target[0]), 0, count)
 }
 
-string rz_absolute(string path) {
-    long descriptor = system_call(SYS_OPENAT, AT_FDCWD, (long)path, O_PATH | O_CLOEXEC, 0)
-    if (descriptor < 0) {
+func rz_absolute(path string) string {
+    var descriptor int = system_call(SYS_OPENAT, AT_FDCWD, int(path), O_PATH | O_CLOEXEC, 0)
+    if descriptor < 0 {
         rz_fail(rz_pair("cannot resolve ", path))
     }
-    string resolved = rz_read_link(rz_pair("/proc/self/fd/", rz_decimal(descriptor)))
+    var resolved string = rz_read_link(rz_pair("/proc/self/fd/", rz_decimal(descriptor)))
     system_call(SYS_CLOSE, descriptor, 0, 0, 0)
-    if ((long)resolved == 0) {
-        char target[4096]
-        int size = (int)full_path(target, path)
-        if (size <= 0) { rz_fail(rz_pair("cannot resolve ", path)); }
-        return rz_range((string)&target[0], 0, size)
+    if int(resolved) == 0 {
+        var target [4096]char
+        var size i32 = i32(full_path(target, path))
+        if size <= 0 {
+            rz_fail(rz_pair("cannot resolve ", path))
+        }
+        return rz_range(string(&target[0]), 0, size)
     }
     return resolved
 }
 
-string rz_sibling(string name) {
-    string path = rz_read_link("/proc/self/exe")
-    return (long)path == 0 ? (string)(char *)null : rz_join(rz_parent(path), name)
+func rz_sibling(name string) string {
+    var path string = rz_read_link("/proc/self/exe")
+    return int(path) == 0 ? string((*char)(nil)) : rz_join(rz_parent(path), name)
 }
 
-int rz_path_kind(string path, bool follow) {
-    LinuxFileStatus status
-    if (system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)path, (long)&status, follow ? 0 : AT_SYMLINK_NOFOLLOW) < 0) {
+func rz_path_kind(path string, follow bool) i32 {
+    var status LinuxFileStatus
+    if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(path), int(&status), follow ? 0 : AT_SYMLINK_NOFOLLOW) < 0 {
         return PATH_MISSING
     }
-    long mode = status.mode & S_IFMT
+    var mode int = status.mode & S_IFMT
     return mode == S_IFREG ? PATH_FILE : mode == S_IFDIR ? PATH_DIRECTORY : PATH_OTHER
 }
 
-bool rz_make_directory(string path) {
-    return system_call(SYS_MKDIRAT, AT_FDCWD, (long)path, 511, 0) == 0
+func rz_make_directory(path string) bool {
+    return system_call(SYS_MKDIRAT, AT_FDCWD, int(path), 511, 0) == 0
 }
 
-bool rz_replace(string from, string to) {
-    return system_call(SYS_RENAMEAT, AT_FDCWD, (long)from, AT_FDCWD, (long)to) == 0
+func rz_replace(from string, to string) bool {
+    return system_call(SYS_RENAMEAT, AT_FDCWD, int(from), AT_FDCWD, int(to)) == 0
 }
 
-bool rz_make_executable(string path) {
-    return system_call(SYS_FCHMODAT, AT_FDCWD, (long)path, 493, 0) == 0
+func rz_make_executable(path string) bool {
+    return system_call(SYS_FCHMODAT, AT_FDCWD, int(path), 493, 0) == 0
 }

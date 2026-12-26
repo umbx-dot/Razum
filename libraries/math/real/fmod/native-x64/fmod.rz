@@ -1,4 +1,4 @@
-double fmod(double value, double divisor) {
+func fmod(value float, divisor float) float {
     asm {
         fld qword [rsp + .divisor]
         fld qword [rsp + .value]

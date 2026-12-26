@@ -1,44 +1,45 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.draw;
-import gui.input;
-import gui.layout;
-import gui.editing;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
 
-
-bool gui_switch(string label, bool *value) {
-    int id = gui_next_id();
-    int start = gui.text_used;
-    int length = gui_wide(label, -1);
-    double text_width = gui_measure(GUI_BODY, start, length, 0);
-    double line = gui.line_heights[GUI_BODY];
-    double track_width = 36;
-    double track_height = 20;
-    double height = line > track_height ? line : track_height;
-    double gap = length > 0 ? 10.0 : 0.0;
-    gui_allocate(track_width + gap + text_width, height);
-    double x = gui.slot_x;
-    double y = gui.slot_y;
-    bool hovered = gui_hovered(id, x, y, gui.slot_width, gui.slot_height);
-    if (hovered) {
-        gui.cursor = GUI_CURSOR_HAND;
+func gui_switch(label string, value *bool) bool {
+    var id i32 = gui_next_id()
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(label, -1)
+    var text_width float = gui_measure(GUI_BODY, start, length, 0)
+    var line float = gui.line_heights[GUI_BODY]
+    var track_width float = 36
+    var track_height float = 20
+    var height float = line > track_height ? line : track_height
+    var gap float = length > 0 ? 10.0 : 0.0
+    gui_allocate(track_width + gap + text_width, height)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var hovered bool = gui_hovered(id, x, y, gui.slot_width, gui.slot_height)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
     }
-    bool changed = gui_clicked(id, hovered);
-    if (changed) {
-        *value = !*value;
+    var changed bool = gui_clicked(id, hovered)
+    if changed {
+        *value = !*value
     }
-    double hover = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0);
-    double on = gui_animate(gui.motion, id, *value ? 1.0 : 0.0);
-    double top = y + (height - track_height) / 2;
-    uint track = gui_mix(gui_mix(gui.theme.track, gui.theme.muted, 0.25 * hover), gui.theme.accent, on);
-    gui_fill(x, top, track_width, track_height, track_height / 2, track);
-    double knob = track_height - 6;
-    double knob_x = x + 3 + on * (track_width - knob - 6);
-    gui_circle(knob_x, top + 4, knob, gui_fade(gui.theme.shadow, 0.6));
-    gui_circle(knob_x, top + 3, knob, gui.theme.knob);
-    if (length > 0) {
-        gui_text_at(x + track_width + gap, y + (height - line) / 2, GUI_BODY, start, length, gui.theme.text);
+    var hover float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    var on float = gui_animate(gui.motion, id, *value ? 1.0 : 0.0)
+    var top float = y + (height - track_height) / 2
+    var track u32 = gui_mix(gui_mix(gui.theme.track, gui.theme.muted, 0.25 * hover), gui.theme.accent, on)
+    gui_fill(x, top, track_width, track_height, track_height / 2, track)
+    var knob float = track_height - 6
+    var knob_x float = x + 3 + on * (track_width - knob - 6)
+    gui_circle(knob_x, top + 4, knob, gui_fade(gui.theme.shadow, 0.59999999999999998))
+    gui_circle(knob_x, top + 3, knob, gui.theme.knob)
+    if length > 0 {
+        gui_text_at(x + track_width + gap, y + (height - line) / 2, GUI_BODY, start, length, gui.theme.text)
     }
-    return changed;
+    return changed
 }

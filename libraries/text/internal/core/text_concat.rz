@@ -1,0 +1,20 @@
+func __rz_text_concat(left string, right string) string {
+    var left_len i32 = __rz_string_length(left)
+    var right_len i32 = __rz_string_length(right)
+    var total i32 = left_len + right_len
+    var buffer []char = make([]char, total + 1)
+    var a *char = (*char)(left)
+    var b *char = (*char)(right)
+    if a != nil {
+        for i := i32(0); i < left_len; i++ {
+            buffer[i] = a[i]
+        }
+    }
+    if b != nil {
+        for i := i32(0); i < right_len; i++ {
+            buffer[left_len + i] = b[i]
+        }
+    }
+    buffer[total] = char(0)
+    return shrink_string(buffer, total)
+}

@@ -1,6 +1,8 @@
-import gui.state;
+import (
+    gui.state
+)
 
-uint gui_fade(uint color, double amount) {
-    uint alpha = (uint)((double)(color >> 24) * amount + 0.5);
-    return (color & 0xFFFFFF) | (alpha << 24);
+func gui_fade(color u32, amount float) u32 {
+    var alpha u32 = u32(float(color >> 24) * amount + 0.5)
+    return color & 16777215 | alpha << 24
 }

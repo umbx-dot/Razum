@@ -1,4 +1,4 @@
-void gcm_ctr_hardware(byte *round_keys, int rounds, byte *nonce, byte *input, byte *output, long blocks) {
+func gcm_ctr_hardware(round_keys *byte, rounds i32, nonce *byte, input *byte, output *byte, blocks int) {
     asm {
         mov r8, [rsp + .round_keys]
         mov r9d, dword [rsp + .rounds]

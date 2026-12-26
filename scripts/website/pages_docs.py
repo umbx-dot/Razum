@@ -1,0 +1,157 @@
+from .layout import code_block, esc, gh_link, table_html, wiki_page, write_page
+from .stdlib_meta import STDLIB_META
+
+
+def build_docs_hub(packages):
+    rows = []
+    for pkg, summary in STDLIB_META:
+        syms = packages[pkg]
+        rows.append([
+            f'<a href="/docs/stdlib/{pkg}/"><code>{pkg}</code></a>',
+            f"{len(syms)}",
+            esc(summary),
+        ])
+    content = f"""
+<h1>Documentation</h1>
+<p class="lead">Language reference, compiler and linker architecture, and per-symbol standard library documentation.</p>
+
+<h2>Guides &amp; Reference</h2>
+{table_html(
+    ["Page", "Topics"],
+    [
+        ['<a href="/get-started/">Get Started</a>', "Installation, <code>rz init</code>, building, formatting, cross-compiling, and migrating from 0.3"],
+        ['<a href="/docs/language/">Language Reference</a>', "Imports, scalar and composite types, functions, multi-return errors, control flow, ownership, nil safety, <code>go</code> concurrency, warnings, and C FFI"],
+        ['<a href="/download/">Download</a>', "Prebuilt releases, CMake bootstrap, VS Code extension, and <code>rzc.wasm</code>"],
+        ['<a href="/try/">Try Razum</a>', "Client-side WebAssembly compiler and runner"],
+    ],
+)}
+
+<h2>Compiler &amp; Toolchain Architecture</h2>
+{table_html(
+    ["Component", "Summary", "Source"],
+    [
+        ['<a href="/docs/internals/rzc/">rzc Compiler</a>', "Self-hosted frontend, demand-driven checking, nil/ownership analysis, warnings, DCE", gh_link("compiler/rzc", "compiler/rzc/", tree=True)],
+        ['<a href="/docs/internals/rz/">rz Build Driver</a>', "Zero-dependency TOML manifests, incremental receipts, 1,024-worker parallel DAG", gh_link("compiler/rz", "compiler/rz/", tree=True)],
+        ['<a href="/docs/internals/rasm/">rasm &amp; Target Arches</a>', "Native ELF64/ELF32, PE32/PE32+, pure-PIC .so/.dll, Wasm, and all 30 target architectures", gh_link("compiler/rasm", "compiler/rasm/", tree=True)],
+        ['<a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a>', "Register allocation, x86-64 peephole passes, Zen 3 SIMD/crypto lowering, benchmark methodology and data", gh_link("compiler/rzc/codegen/peephole_x64.c", "peephole_x64.c")],
+    ],
+)}
+
+<h2>Standard Library</h2>
+{table_html(["Package", "Symbols", "Description"], rows)}
+"""
+    write_page("docs/index.html", wiki_page("Documentation", "/docs/", [("Docs", None)], content))
+
+
+def build_language_guide():
+    content = f"""
+<h1>Language Reference</h1>
+<p class="lead">Core syntax, type system, memory model, error handling, concurrency, and compiler checks in Razum 0.4.</p>
+
+<div class="toc-box">
+  <p class="toc-title">Contents</p>
+  <ul>
+    <li><a href="#imports">Imports</a></li>
+    <li><a href="#types">Variables and types</a></li>
+    <li><a href="#functions">Functions, methods, and multi-return</a></li>
+    <li><a href="#control">Control flow</a></li>
+    <li><a href="#memory">Ownership and nil safety</a></li>
+    <li><a href="#concurrency">Concurrency (go)</a></li>
+    <li><a href="#warnings">Warnings and dead-code stripping</a></li>
+    <li><a href="#ffi">Inline assembly and C FFI</a></li>
+  </ul>
+</div>
+
+<h2 id="imports">Imports</h2>
+<p>Every standard library or local module dependency is declared in an explicit <code>import ( ... )</code> block. Both quoted and unquoted forms are accepted. Unused imports are stripped to 0 bytes and emit a warning.</p>
+{code_block('''import (
+    "fmt"
+    "os"
+    "net"
+)''', "razum")}
+
+<h2 id="types">Variables and types</h2>
+<p>Use <code>:=</code> for inferred local variables, <code>var name Type</code> for explicit declarations, and <code>const</code> for compile-time constants.</p>
+{table_html(
+    ["Type", "Representation", "Notes"],
+    [
+        ["<code>int</code> / <code>i64</code>", "64-bit signed integer", "Default integer type"],
+        ["<code>i8</code>, <code>i16</code>, <code>i32</code>", "8, 16, 32-bit signed integer", "Fixed-width signed integers"],
+        ["<code>u8</code> / <code>byte</code>, <code>u16</code>, <code>u32</code>, <code>u64</code>", "8 to 64-bit unsigned integer", "Fixed-width unsigned integers"],
+        ["<code>float</code> / <code>f64</code>, <code>f32</code>", "64-bit / 32-bit IEEE-754", "Hardware floating point"],
+        ["<code>bool</code>, <code>char</code>, <code>string</code>", "1 B / 1 B / C-string pointer", "Character literals use double quotes (e.g. <code>\"A\"</code>)"],
+        ["<code>error</code>", "Nullable string", "<code>nil</code> indicates success"],
+        ["<code>*T</code>, <code>?*T</code>", "Pointer / nullable pointer", "<code>?*T</code> requires a nil check before dereference"],
+        ["<code>[N]T</code>, <code>[]T</code>", "Fixed array / slice", "Slice is a fat pointer <code>(ptr, len)</code>"],
+    ],
+)}
+
+<h2 id="functions">Functions, methods, and multi-return</h2>
+{code_block('''type Vec2 struct {
+    x float
+    y float
+}
+
+func (v Vec2) norm2() float {
+    return v.x * v.x + v.y * v.y
+}
+
+func divmod(a int, b int) (int, int, error) {
+    if b == 0 {
+        return 0, 0, "divide by zero"
+    }
+    return a / b, a % b, nil
+}''', "razum")}
+<p>Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded. Use <code>_</code> to discard intentionally (for example <code>q, _, err := divmod(10, 3)</code> or <code>_ = os.Remove(path)</code>).</p>
+
+<h2 id="control">Control flow</h2>
+<p>Razum uses a single <code>for</code> keyword for C-style, while-style, infinite, and <code>range</code> loops, along with <code>if</code>/<code>else</code>, <code>switch</code>, and <code>defer</code>.</p>
+{code_block('''for i := 0; i < 10; i++ {
+    fmt.Println(i)
+}
+
+for active {
+    tick()
+}
+
+for i, arg := range os.Args {
+    fmt.Println(i, arg)
+}
+
+defer conn.Close()''', "razum")}
+
+<h2 id="memory">Ownership and nil safety</h2>
+<ul>
+  <li><strong>Automatic RAII ownership:</strong> Heap allocations and owning records are released deterministically at scope exit without a garbage collector or manual borrow annotations.</li>
+  <li><strong>Aliasing vs cloning:</strong> <code>b := a</code> creates a non-owning alias valid inside scope; call <code>clone(a)</code> when an independent copy must escape.</li>
+  <li><strong>Nil safety:</strong> Dereferencing nullable pointers without checking against <code>nil</code> is rejected at compile time.</li>
+</ul>
+
+<h2 id="concurrency">Concurrency (<code>go</code>)</h2>
+<p>Prefix any function call, method call, or inline closure with <code>go</code> to spawn a detached native OS thread. Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
+{code_block('''import (
+    "fmt"
+    "threads"
+)
+
+func main() {
+    ch := channel_new(8)
+    go func() {
+        ch.put(42)
+    }()
+    fmt.Println(ch.take())
+    ch.free()
+}''', "razum")}
+
+<h2 id="warnings">Warnings and dead-code stripping</h2>
+<ul>
+  <li>Unused multi-return bindings: keeps the call for remaining values, strips or discards unused bindings, and warns.</li>
+  <li>Unused local variables, private functions, private globals, and unused imports: stripped to 0 bytes with a warning.</li>
+  <li>Unreachable statements after <code>return</code>, <code>break</code>, or <code>continue</code>: stripped with a warning.</li>
+  <li>Self-assignments (<code>x = x</code>): stripped with a warning. Non-float self-comparisons (<code>x == x</code>): flagged with a warning.</li>
+</ul>
+
+<h2 id="ffi">Inline assembly and C FFI</h2>
+<p>Use <code>extern</code> to import C/OS functions, <code>export func</code> to export C-ABI functions into <code>.o</code>, <code>.so</code>, <code>.dll</code>, or <code>.wasm</code> outputs (with generated C headers), and <code>asm &#123; ... &#125;</code> for inline assembly.</p>
+"""
+    write_page("docs/language/index.html", wiki_page("Language Reference", "/docs/language/", [("Docs", "/docs/"), ("Language Reference", None)], content))

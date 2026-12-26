@@ -1,13 +1,15 @@
-import text;
+import (
+    text
+)
 
-long unpadded_length(string encoded, long block, long max_padding) {
-    long total = length(encoded);
-    long size = total;
-    while (size > 0 && encoded[size - 1] == "=") {
-        size--;
+func unpadded_length(encoded string, block int, max_padding int) int {
+    var total int = length(encoded)
+    var size int = total
+    for size > 0 && encoded[size - 1] == "=" {
+        size--
     }
-    if (size < total && (total % block != 0 || total - size > max_padding)) {
-        return -1;
+    if size < total && (total % block != 0 || total - size > max_padding) {
+        return -1
     }
-    return size;
+    return size
 }

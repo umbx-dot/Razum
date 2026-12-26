@@ -1,36 +1,38 @@
-import bridge.object_section;
+import (
+    bridge.object_section
+)
 
-struct EncoderLayout {
-    int code_offset;
-    int code_rva;
-    int code_end;
-    int code_alignment;
-    int data_offset;
-    int data_rva;
-    int data_alignment;
-    int file_alignment;
-    int page_alignment;
-    ulong image_base;
-    bool compact_load_segments;
-    bool align_literals;
-    bool window_program;
-    bool relocatable;
-    bool elf_object;
-    bool supports_bss;
-    bool page_aligned_bss;
-    int bss_size;
-    int bss_alignment;
-    int bss_rva;
-    bool compact_readonly;
-    bool page_aligned_readonly;
-    int readonly_offset;
-    int readonly_rva;
-    int readonly_alignment;
-    int readonly_size;
-    EncoderObjectSection *named_sections;
-    int *label_sections;
-    int named_count;
-    int text_end;
-    ulong *arm64_pointer_fixups;
-    int arm64_pointer_count;
+type EncoderLayout struct {
+    code_offset i32
+    code_rva i32
+    code_end i32
+    code_alignment i32
+    data_offset i32
+    data_rva i32
+    data_alignment i32
+    file_alignment i32
+    page_alignment i32
+    image_base u64
+    compact_load_segments bool
+    align_literals bool
+    window_program bool
+    relocatable bool
+    elf_object bool
+    supports_bss bool
+    page_aligned_bss bool
+    bss_size i32
+    bss_alignment i32
+    bss_rva i32
+    compact_readonly bool
+    page_aligned_readonly bool
+    readonly_offset i32
+    readonly_rva i32
+    readonly_alignment i32
+    readonly_size i32
+    named_sections *EncoderObjectSection
+    label_sections *i32
+    named_count i32
+    text_end i32
+    arm64_pointer_fixups *u64
+    arm64_pointer_count i32
 }

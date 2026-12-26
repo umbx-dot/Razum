@@ -1,0 +1,19 @@
+import (
+    text
+    windows
+)
+
+func file_size(path string) int {
+    var wide [1024]u16
+    if to_utf16(wide, path) < 0 {
+        return -1
+    }
+    var handle int = CreateFileW(wide, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0)
+    if handle == INVALID_HANDLE_VALUE {
+        return -1
+    }
+    var size [1]int
+    var known bool = GetFileSizeEx(handle, size) != 0
+    CloseHandle(handle)
+    return known ? size[0] : -1
+}

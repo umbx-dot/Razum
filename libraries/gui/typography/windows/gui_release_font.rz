@@ -1,16 +1,18 @@
-import gui.state;
-import windows;
+import (
+    gui.state
+    windows
+)
 
-void gui_release_font() {
-    if (gui_private_fonts == 0) {
-        return;
+func gui_release_font() {
+    if gui_private_fonts == 0 {
+        return
     }
-    for (int i = 0; i < gui.fonts.length; i++) {
-        if (gui.fonts[i] != 0) {
-            GdipDeleteFont(gui.fonts[i]);
-            gui.fonts[i] = 0;
+    for i := i32(0); i < gui.fonts.length; i++ {
+        if gui.fonts[i] != 0 {
+            GdipDeleteFont(gui.fonts[i])
+            gui.fonts[i] = 0
         }
     }
-    GdipDeletePrivateFontCollection(&gui_private_fonts);
-    gui_private_fonts = 0;
+    GdipDeletePrivateFontCollection(&gui_private_fonts)
+    gui_private_fonts = 0
 }

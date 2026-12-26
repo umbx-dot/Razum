@@ -25,11 +25,20 @@ static void check_keys(const PointerList *keys) {
 
 static const Shape *element_shape(Checker *checker, Expression *value) {
     if (value->kind == EXPRESSION_LIST && !value->is_format && value->literal_keys == NULL) {
+        if (value->shape != NULL && value->shape->kind == TYPE_STRUCT) {
+            Shape *shape = (Shape *)value->shape;
+            resolve_shape(checker->program, shape);
+            check_initial_value(checker, shape, value, "collection");
+            return shape;
+        }
         return infer_collection_shape(checker, value);
     }
     ValueType type = check_expression(checker, value);
     if (type <= TYPE_VOID || type > TYPE_STRING) {
         compile_error(value->line, value->column, "a collection literal needs scalar values or nested list literals");
+    }
+    if (value->kind == EXPRESSION_INT && value->int_literal.literal_type == TYPE_UNKNOWN && !value->int_literal.too_large) {
+        return new_shape(TYPE_LONG, value->line, value->column);
     }
     return value->shape != NULL ? value->shape : new_shape(type, value->line, value->column);
 }

@@ -1,0 +1,11 @@
+import (
+    windows
+)
+
+func close_directory(directory Directory) {
+    if directory.handle != INVALID_HANDLE_VALUE {
+        FindClose(directory.handle)
+    }
+    directory.handle = INVALID_HANDLE_VALUE
+    directory.pending = false
+}

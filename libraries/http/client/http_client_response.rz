@@ -1,26 +1,26 @@
-struct HttpClientResponse {
-    byte *body;
-    long length;
-    int status;
-    char *headers;
+type HttpClientResponse struct {
+    body *byte
+    length int
+    status i32
+    headers *char
 }
 
-struct HttpClientCall {
-    string method;
-    string url;
-    string headers;
-    byte *body;
-    int body_length;
-    int timeout_ms;
-    int max_body;
-    string ca_file;
+type HttpClientCall struct {
+    method string
+    url string
+    headers string
+    body *byte
+    body_length i32
+    timeout_ms i32
+    max_body i32
+    ca_file string
 }
 
-const int HTTP_CLIENT_INVALID = -31000;
-const int HTTP_CLIENT_BACKEND = -31001;
-const int HTTP_CLIENT_TIMEOUT = -31002;
-const int HTTP_CLIENT_LIMIT = -31003;
-const int HTTP_CLIENT_TLS = -31004;
-const int HTTP_CLIENT_TRANSFER = -31005;
-const int HTTP_CLIENT_PROTOCOL = -31006;
-const int HTTP_CLIENT_UNSUPPORTED = -31007;
+const HTTP_CLIENT_INVALID i32 = -31000
+const HTTP_CLIENT_BACKEND i32 = -31001
+const HTTP_CLIENT_TIMEOUT i32 = -31002
+const HTTP_CLIENT_LIMIT i32 = -31003
+const HTTP_CLIENT_TLS i32 = -31004
+const HTTP_CLIENT_TRANSFER i32 = -31005
+const HTTP_CLIENT_PROTOCOL i32 = -31006
+const HTTP_CLIENT_UNSUPPORTED i32 = -31007

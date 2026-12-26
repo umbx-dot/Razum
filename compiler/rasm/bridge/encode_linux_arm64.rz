@@ -1,22 +1,26 @@
-import bridge.encode_arm64_payload;
-import arm64.pointer_target;
-import elf.header;
-import bytes.write_le;
+import (
+    bridge.encode_arm64_payload
+    arm64.pointer_target
+    elf.header
+    bytes.write_le
+)
 
-export int rzc_encode_linux_arm64(byte image[], EncoderInstruction instructions[], byte data[], int labels[], byte globals[],
-                                 int zero_length, ulong pointer_fixups[]) {
-    bool writable = globals.length > 0 || zero_length > 0;
-    EncoderLayout layout;
-    layout.code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0);
-    int end = arm64_encode_payload(image, instructions, data, labels, globals, zero_length, &layout);
-    if (end < 0) { return -1; }
-    for fixup in pointer_fixups {
-        uint site = (uint)fixup;
-        int target = arm64_pointer_target(fixup, labels, layout.text_end, (int)data.length);
-        if (globals.length < 8 || site > globals.length - 8 || target < 0) { return -1; }
-        encoder_write_le(image, layout.data_offset + (int)site, (ulong)ELF64_BASE + (uint)target, 8);
+export func rzc_encode_linux_arm64(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, globals []byte, zero_length i32, pointer_fixups []u64) i32 {
+    var writable bool = globals.length > 0 || zero_length > 0
+    var layout EncoderLayout
+    layout.code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0)
+    var end i32 = arm64_encode_payload(image, instructions, data, labels, globals, zero_length, &layout)
+    if end < 0 {
+        return -1
     }
-    int writable_size = zero_length == 0 ? (int)globals.length : (int)((globals.length + 15) & -(long)16) + zero_length;
-    return elf64_header(image, ELF64_MACHINE_ARM64, layout.code_offset, layout.code_end - layout.code_offset, 0,
-                        writable ? layout.data_offset : 0, layout.data_rva, (int)globals.length, writable_size, 0, 0, 0);
+    for _, fixup := range pointer_fixups {
+        var site u32 = u32(fixup)
+        var target i32 = arm64_pointer_target(fixup, labels, layout.text_end, i32(data.length))
+        if globals.length < 8 || site > globals.length - 8 || target < 0 {
+            return -1
+        }
+        encoder_write_le(image, layout.data_offset + i32(site), u64(ELF64_BASE) + u32(target), 8)
+    }
+    var writable_size i32 = zero_length == 0 ? i32(globals.length) : i32(globals.length + 15 & -int(16)) + zero_length
+    return elf64_header(image, ELF64_MACHINE_ARM64, layout.code_offset, layout.code_end - layout.code_offset, 0, writable ? layout.data_offset : 0, layout.data_rva, i32(globals.length), writable_size, 0, 0, 0)
 }

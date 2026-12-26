@@ -1,11 +1,17 @@
-import process;
+import (
+    process
+)
 
-int http_wss_send_platform(HttpWebSocket *socket, byte *data, int length, bool binary, int timeout_ms) {
-    int command[3] = {binary ? 3 : 2, length, timeout_ms};
-    long deadline = process_clock() + (long)timeout_ms + 100;
-    int result = http_backend_transfer(socket.socket, (long)&command[0], 12, true, deadline);
-    if (result == 0) { result = http_backend_transfer(socket.socket, (long)data, length, true, deadline); }
-    int reply[2];
-    if (result == 0) { result = http_backend_transfer(socket.socket, (long)&reply[0], 8, false, deadline); }
-    return result == 0 ? reply[0] : result;
+func http_wss_send_platform(socket *HttpWebSocket, data *byte, length i32, binary bool, timeout_ms i32) i32 {
+    var command [3]i32 = {binary ? 3 : 2, length, timeout_ms}
+    var deadline int = process_clock() + int(timeout_ms) + 100
+    var result i32 = http_backend_transfer(socket.socket, int(&command[0]), 12, true, deadline)
+    if result == 0 {
+        result = http_backend_transfer(socket.socket, int(data), length, true, deadline)
+    }
+    var reply [2]i32
+    if result == 0 {
+        result = http_backend_transfer(socket.socket, int(&reply[0]), 8, false, deadline)
+    }
+    return result == 0 ? reply[0] : result
 }

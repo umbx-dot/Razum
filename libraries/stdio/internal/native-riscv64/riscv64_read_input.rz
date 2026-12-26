@@ -1,28 +1,30 @@
-import linux
+import (
+    linux
+)
 
-bool riscv64_read_input(char line[]) {
-    if (line.length == 0) {
+func riscv64_read_input(line []char) bool {
+    if line.length == 0 {
         return false
     }
-    char next
-    int used = 0
-    while (true) {
-        long got = system_call(SYS_READ, 0, (long)&next, 1, 0)
-        if (got == EINTR) {
+    var next char
+    var used i32 = 0
+    for {
+        var got int = system_call(SYS_READ, 0, int(&next), 1, 0)
+        if got == EINTR {
             continue
         }
-        if (got != 1) {
+        if got != 1 {
             break
         }
-        if (next == (char)10) {
-            line[used] = (char)0
+        if next == char(10) {
+            line[used] = char(0)
             return true
         }
-        if (next != (char)13 && used < line.length - 1) {
+        if next != char(13) && used < line.length - 1 {
             line[used] = next
             used++
         }
     }
-    line[used] = (char)0
+    line[used] = char(0)
     return used != 0
 }

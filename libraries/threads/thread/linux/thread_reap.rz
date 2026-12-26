@@ -1,22 +1,24 @@
-import threads.system;
+import (
+    threads.system
+)
 
-void thread_reap() {
-    AcquireSRWLockExclusive(&thread_detached_lock);
-    ThreadControl *previous = null;
-    ThreadControl *control = thread_detached;
-    while (control != null) {
-        ThreadControl *next = control.next;
-        if (futex_load(&control.id) == 0) {
-            if (previous == null) {
-                thread_detached = next;
+func thread_reap() {
+    AcquireSRWLockExclusive(&thread_detached_lock)
+    var previous *ThreadControl = nil
+    var control *ThreadControl = thread_detached
+    for control != nil {
+        var next *ThreadControl = control.next
+        if futex_load(&control.id) == 0 {
+            if previous == nil {
+                thread_detached = next
             } else {
-                previous.next = next;
+                previous.next = next
             }
-            thread_release(control);
+            thread_release(control)
         } else {
-            previous = control;
+            previous = control
         }
-        control = next;
+        control = next
     }
-    ReleaseSRWLockExclusive(&thread_detached_lock);
+    ReleaseSRWLockExclusive(&thread_detached_lock)
 }

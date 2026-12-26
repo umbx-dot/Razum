@@ -1,1 +1,1 @@
-ulong random_state = 0;
+var random_state u64 = 0

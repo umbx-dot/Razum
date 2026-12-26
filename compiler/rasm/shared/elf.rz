@@ -1,157 +1,140 @@
-import arm64.elf_pointer_relocations;
-import arm64.elf_symbol_value;
-import elf.header;
-import bytes.write_le;
-import object.elf_section;
-import object.elf_symbol;
-import object.symbol;
-import riscv64.elf_pointer_relocations;
-import shared.dynamic;
-import shared.hash;
-import shared.relocations;
-import shared.segment;
+import (
+    arm64.elf_pointer_relocations
+    arm64.elf_symbol_value
+    elf.header
+    bytes.write_le
+    object.elf_section
+    object.elf_symbol
+    object.symbol
+    riscv64.elf_pointer_relocations
+    shared.dynamic
+    shared.hash
+    shared.relocations
+    shared.segment
+)
 
-const int ELF64_SHARED_CODE = 288;
+const ELF64_SHARED_CODE i32 = 288
 
-int elf64_shared(byte image[], int machine, int end, EncoderInstruction instructions[], int labels[], EncoderObjectSymbol symbols[],
-                  byte names[], byte soname[], EncoderLayout *layout) {
-    if (soname.length < 2 || soname[soname.length - 1] != 0 || symbols.length > 0x1000000) {
-        return -1;
+func elf64_shared(image []byte, machine i32, end i32, instructions []EncoderInstruction, labels []i32, symbols []EncoderObjectSymbol, names []byte, soname []byte, layout *EncoderLayout) i32 {
+    if soname.length < 2 || soname[soname.length - 1] != 0 || symbols.length > 16777216 {
+        return -1
     }
-    int relocations = (end + 7) & -8;
-    bool arm64 = machine == ELF64_MACHINE_ARM64;
-    bool riscv64 = machine == ELF64_MACHINE_RISCV;
-    int symbol_table = riscv64 ? riscv64_elf_pointer_relocations(image, relocations, end, labels, layout, true) :
-                        arm64 ? arm64_elf_pointer_relocations(image, relocations, end, labels, layout, true) :
-                        elf64_shared_relocations(image, relocations, instructions, labels, layout.data_rva);
-    if (symbol_table < 0) {
-        return -1;
+    var relocations i32 = end + 7 & -8
+    var arm64 bool = machine == ELF64_MACHINE_ARM64
+    var riscv64 bool = machine == ELF64_MACHINE_RISCV
+    var symbol_table i32 = riscv64 ? riscv64_elf_pointer_relocations(image, relocations, end, labels, layout, true) : arm64 ? arm64_elf_pointer_relocations(image, relocations, end, labels, layout, true) : elf64_shared_relocations(image, relocations, instructions, labels, layout.data_rva)
+    if symbol_table < 0 {
+        return -1
     }
-    long strings_offset = (long)symbol_table + 24 * (symbols.length + 1);
-    long string_size = 1 + names.length + soname.length;
-    long hash_offset = (strings_offset + string_size + 3) & -(long)4;
-    int buckets = (int)symbols.length + 1;
-    long hash_size = 8 + 4 * (buckets + symbols.length + 1);
-    long dynamic_offset = (hash_offset + hash_size + 7) & -(long)8;
-    long section_names = dynamic_offset + ELF64_DYN_SIZE;
-    bool has_bss = layout.bss_size != 0;
-    bool has_readonly = layout.readonly_size != 0;
-    int extra_sections = (has_bss ? 1 : 0) + (has_readonly ? 1 : 0);
-    string section_strings = "\0.text\0.data\0.rela.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab";
-    const int base_name_size = 64;
-    int readonly_name = base_name_size + (has_bss ? 5 : 0);
-    int section_names_size = readonly_name + (has_readonly ? 8 : 0);
-    long section_table_offset = (section_names + section_names_size + 7) & -(long)8;
-    int section_count = 9 + extra_sections;
-    long total = section_table_offset + 64 * section_count;
-    int address_delta = layout.data_rva - layout.data_offset;
-    if (total > image.length || section_names + address_delta > 2147483646) {
-        return -1;
+    var strings_offset int = int(symbol_table) + 24 * (symbols.length + 1)
+    var string_size int = 1 + names.length + soname.length
+    var hash_offset int = strings_offset + string_size + 3 & -int(4)
+    var buckets i32 = i32(symbols.length) + 1
+    var hash_size int = 8 + 4 * (buckets + symbols.length + 1)
+    var dynamic_offset int = hash_offset + hash_size + 7 & -int(8)
+    var section_names int = dynamic_offset + ELF64_DYN_SIZE
+    var has_bss bool = layout.bss_size != 0
+    var has_readonly bool = layout.readonly_size != 0
+    var extra_sections i32 = (has_bss ? 1 : 0) + (has_readonly ? 1 : 0)
+    var section_strings string = "\0.text\0.data\0.rela.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab"
+    const base_name_size i32 = 64
+    var readonly_name i32 = base_name_size + (has_bss ? 5 : 0)
+    var section_names_size i32 = readonly_name + (has_readonly ? 8 : 0)
+    var section_table_offset int = section_names + section_names_size + 7 & -int(8)
+    var section_count i32 = 9 + extra_sections
+    var total int = section_table_offset + 64 * section_count
+    var address_delta i32 = layout.data_rva - layout.data_offset
+    if total > image.length || section_names + address_delta > 2147483646 {
+        return -1
     }
-    int strings = (int)strings_offset;
-    int section_table = (int)section_table_offset;
-    int hash = (int)hash_offset;
-    int dynamic = (int)dynamic_offset;
-    for (int index = 0; index < layout.code_offset; index++) {
-        image[index] = 0;
+    var strings i32 = i32(strings_offset)
+    var section_table i32 = i32(section_table_offset)
+    var hash i32 = i32(hash_offset)
+    var dynamic i32 = i32(dynamic_offset)
+    for index := i32(0); index < layout.code_offset; index++ {
+        image[index] = 0
     }
-    for (int index = end; index < relocations; index++) {
-        image[index] = 0;
+    for index := i32(end); index < relocations; index++ {
+        image[index] = 0
     }
-    for (int index = symbol_table; index < total; index++) {
-        image[index] = 0;
+    for index := i32(symbol_table); index < total; index++ {
+        image[index] = 0
     }
-    encoder_write_le(image, 0, 0x00010102464c457f, 8);
-    encoder_write_le(image, 16, 3, 2);
-    encoder_write_le(image, 18, (uint)machine, 2);
-    encoder_write_le(image, 20, 1, 4);
-    encoder_write_le(image, 32, 64, 8);
-    encoder_write_le(image, 40, (uint)section_table, 8);
-    encoder_write_le(image, 52, 64, 2);
-    encoder_write_le(image, 54, 56, 2);
-    encoder_write_le(image, 56, (uint)(4 + extra_sections), 2);
-    encoder_write_le(image, 58, 64, 2);
-    encoder_write_le(image, 60, (uint)section_count, 2);
-    encoder_write_le(image, 62, 8, 2);
-    elf64_shared_segment(image, 64, 1, 5, 0, 0, layout.code_end, layout.code_end, layout.page_alignment);
-    int segment = 120;
-    if (has_readonly) {
-        elf64_shared_segment(image, segment, 1, 4, layout.readonly_offset, layout.readonly_rva,
-                             layout.readonly_size, layout.readonly_size, layout.page_alignment);
-        segment += 56;
+    encoder_write_le(image, 0, 282584257676671, 8)
+    encoder_write_le(image, 16, 3, 2)
+    encoder_write_le(image, 18, u32(machine), 2)
+    encoder_write_le(image, 20, 1, 4)
+    encoder_write_le(image, 32, 64, 8)
+    encoder_write_le(image, 40, u32(section_table), 8)
+    encoder_write_le(image, 52, 64, 2)
+    encoder_write_le(image, 54, 56, 2)
+    encoder_write_le(image, 56, u32(4 + extra_sections), 2)
+    encoder_write_le(image, 58, 64, 2)
+    encoder_write_le(image, 60, u32(section_count), 2)
+    encoder_write_le(image, 62, 8, 2)
+    elf64_shared_segment(image, 64, 1, 5, 0, 0, layout.code_end, layout.code_end, layout.page_alignment)
+    var segment i32 = 120
+    if has_readonly {
+        elf64_shared_segment(image, segment, 1, 4, layout.readonly_offset, layout.readonly_rva, layout.readonly_size, layout.readonly_size, layout.page_alignment)
+        segment += 56
     }
-    if (has_bss) {
-        elf64_shared_segment(image, segment, 1, 6, (arm64 || riscv64) ? 0 : layout.data_offset,
-                             layout.bss_rva, 0, layout.bss_size, layout.page_alignment);
-        segment += 56;
+    if has_bss {
+        elf64_shared_segment(image, segment, 1, 6, arm64 || riscv64 ? 0 : layout.data_offset, layout.bss_rva, 0, layout.bss_size, layout.page_alignment)
+        segment += 56
     }
-    int data_span = (int)section_names - layout.data_offset;
-    elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.data_rva, data_span, data_span, layout.page_alignment);
-    elf64_shared_segment(image, segment + 56, 2, 6, dynamic, dynamic + address_delta, ELF64_DYN_SIZE, ELF64_DYN_SIZE, 8);
-    elf64_shared_segment(image, segment + 112, 0x6474e551, 6, 0, 0, 0, 0, 16);
-
-    for (int index = 0; index < symbols.length; index++) {
-        EncoderObjectSymbol symbol = symbols[index];
-        int value = (arm64 || riscv64) ? arm64_elf_symbol_value(symbol, labels, layout, end) :
-                    object_symbol_value(symbol, labels, layout, end);
-        if (value < 0 || symbol.name >= names.length) {
-            return -1;
+    var data_span i32 = i32(section_names) - layout.data_offset
+    elf64_shared_segment(image, segment, 1, 6, layout.data_offset, layout.data_rva, data_span, data_span, layout.page_alignment)
+    elf64_shared_segment(image, segment + 56, 2, 6, dynamic, dynamic + address_delta, ELF64_DYN_SIZE, ELF64_DYN_SIZE, 8)
+    elf64_shared_segment(image, segment + 112, 1685382481, 6, 0, 0, 0, 0, 16)
+    for index := i32(0); index < symbols.length; index++ {
+        var symbol EncoderObjectSymbol = symbols[index]
+        var value i32 = arm64 || riscv64 ? arm64_elf_symbol_value(symbol, labels, layout, end) : object_symbol_value(symbol, labels, layout, end)
+        if value < 0 || symbol.name >= names.length {
+            return -1
         }
-        bool function = symbol.section == 1;
-        int address = (arm64 || riscv64) && !function ? (symbol.section == 2 ? layout.data_rva : layout.bss_rva) + value :
-                      labels[symbol.label] - 1;
-        elf64_object_symbol(image, symbol_table + (index + 1) * 24, symbol.name + 1,
-                            function ? 0x12 : 0x11, function ? 0 : 3, symbol.section, address, symbol.size);
+        var function bool = symbol.section == 1
+        var address i32 = (arm64 || riscv64) && !function ? (symbol.section == 2 ? layout.data_rva : layout.bss_rva) + value : labels[symbol.label] - 1
+        elf64_object_symbol(image, symbol_table + (index + 1) * 24, symbol.name + 1, function ? 18 : 17, function ? 0 : 3, symbol.section, address, symbol.size)
     }
-    for (int index = 0; index < names.length; index++) {
-        image[strings + 1 + index] = names[index];
+    for index := i32(0); index < names.length; index++ {
+        image[strings + 1 + index] = names[index]
     }
-    for (int index = 0; index < soname.length; index++) {
-        image[strings + 1 + (int)names.length + index] = soname[index];
+    for index := i32(0); index < soname.length; index++ {
+        image[strings + 1 + i32(names.length) + index] = soname[index]
     }
-    for (int index = 0; index < base_name_size; index++) {
-        image[(int)section_names + index] = (byte)section_strings[index];
+    for index := i32(0); index < base_name_size; index++ {
+        image[i32(section_names) + index] = byte(section_strings[index])
     }
-    if (!elf64_shared_hash(image, hash, buckets, symbols, names)) {
-        return -1;
+    if !elf64_shared_hash(image, hash, buckets, symbols, names) {
+        return -1
     }
-    elf64_shared_dynamic(image, dynamic, hash + address_delta, symbol_table + address_delta, strings + address_delta,
-                         (int)string_size, (int)names.length + 1, relocations + address_delta, symbol_table - relocations);
-
-    int text_alignment = layout.code_alignment > 16 ? layout.code_alignment : 16;
-    while ((layout.code_offset & (text_alignment - 1)) != 0) {
-        text_alignment >>= 1;
+    elf64_shared_dynamic(image, dynamic, hash + address_delta, symbol_table + address_delta, strings + address_delta, i32(string_size), i32(names.length) + 1, relocations + address_delta, symbol_table - relocations)
+    var text_alignment i32 = layout.code_alignment > 16 ? layout.code_alignment : 16
+    for (layout.code_offset & text_alignment - 1) != 0 {
+        text_alignment >>= 1
     }
-    elf64_object_section(image, section_table + 64, 1, 1, 6, layout.code_offset,
-                         layout.code_end - layout.code_offset, 0, 0, text_alignment, 0);
-    elf64_object_section(image, section_table + 128, 7, 1, 3, layout.data_offset,
-                         end - layout.data_offset, 0, 0, layout.data_alignment > 8 ? layout.data_alignment : 8, 0);
-    elf64_object_section(image, section_table + 192, 13, 4, 2, relocations,
-                         symbol_table - relocations, 4, 0, 8, 24);
-    elf64_object_section(image, section_table + 256, 23, 11, 2, symbol_table,
-                         strings - symbol_table, 5, 1, 8, 24);
-    elf64_object_section(image, section_table + 320, 31, 3, 2, strings,
-                         (int)string_size, 0, 0, 1, 0);
-    elf64_object_section(image, section_table + 384, 39, 5, 2, hash, (int)hash_size, 4, 0, 4, 4);
-    elf64_object_section(image, section_table + 448, 45, 6, 3, dynamic, ELF64_DYN_SIZE, 5, 0, 8, 16);
-    elf64_object_section(image, section_table + 512, 54, 3, 0, (int)section_names,
-                         section_names_size, 0, 0, 1, 0);
-    if (has_bss) {
-        encoder_write_le(image, (int)section_names + base_name_size, 0x7373622e, 5);
-        elf64_object_section(image, section_table + 576, base_name_size, 8, 3, layout.data_offset, layout.bss_size, 0, 0, 4096, 0);
-        encoder_write_le(image, section_table + 576 + 16, (uint)layout.bss_rva, 8);
+    elf64_object_section(image, section_table + 64, 1, 1, 6, layout.code_offset, layout.code_end - layout.code_offset, 0, 0, text_alignment, 0)
+    elf64_object_section(image, section_table + 128, 7, 1, 3, layout.data_offset, end - layout.data_offset, 0, 0, layout.data_alignment > 8 ? layout.data_alignment : 8, 0)
+    elf64_object_section(image, section_table + 192, 13, 4, 2, relocations, symbol_table - relocations, 4, 0, 8, 24)
+    elf64_object_section(image, section_table + 256, 23, 11, 2, symbol_table, strings - symbol_table, 5, 1, 8, 24)
+    elf64_object_section(image, section_table + 320, 31, 3, 2, strings, i32(string_size), 0, 0, 1, 0)
+    elf64_object_section(image, section_table + 384, 39, 5, 2, hash, i32(hash_size), 4, 0, 4, 4)
+    elf64_object_section(image, section_table + 448, 45, 6, 3, dynamic, ELF64_DYN_SIZE, 5, 0, 8, 16)
+    elf64_object_section(image, section_table + 512, 54, 3, 0, i32(section_names), section_names_size, 0, 0, 1, 0)
+    if has_bss {
+        encoder_write_le(image, i32(section_names) + base_name_size, 1936941614, 5)
+        elf64_object_section(image, section_table + 576, base_name_size, 8, 3, layout.data_offset, layout.bss_size, 0, 0, 4096, 0)
+        encoder_write_le(image, section_table + 576 + 16, u32(layout.bss_rva), 8)
     }
-    if (has_readonly) {
-        int section = section_table + (9 + (has_bss ? 1 : 0)) * 64;
-        encoder_write_le(image, (int)section_names + readonly_name, 0x617461646f722e, 8);
-        elf64_object_section(image, section, readonly_name, 1, 2,
-                             layout.readonly_offset, layout.readonly_size, 0, 0, layout.readonly_alignment > 8 ? layout.readonly_alignment : 8, 0);
-        encoder_write_le(image, section + 16, (uint)layout.readonly_rva, 8);
+    if has_readonly {
+        var section i32 = section_table + (9 + (has_bss ? 1 : 0)) * 64
+        encoder_write_le(image, i32(section_names) + readonly_name, 27431034386608686, 8)
+        elf64_object_section(image, section, readonly_name, 1, 2, layout.readonly_offset, layout.readonly_size, 0, 0, layout.readonly_alignment > 8 ? layout.readonly_alignment : 8, 0)
+        encoder_write_le(image, section + 16, u32(layout.readonly_rva), 8)
     }
-    int loaded_addresses[] = {layout.code_offset, layout.data_rva, relocations + address_delta,
-                              symbol_table + address_delta, strings + address_delta, hash + address_delta, dynamic + address_delta};
-    for (int index = 0; index < loaded_addresses.length; index++) {
-        encoder_write_le(image, section_table + (index + 1) * 64 + 16, (uint)loaded_addresses[index], 8);
+    var loaded_addresses []i32 = {layout.code_offset, layout.data_rva, relocations + address_delta, symbol_table + address_delta, strings + address_delta, hash + address_delta, dynamic + address_delta}
+    for index := i32(0); index < loaded_addresses.length; index++ {
+        encoder_write_le(image, section_table + (index + 1) * 64 + 16, u32(loaded_addresses[index]), 8)
     }
-    return (int)total;
+    return i32(total)
 }

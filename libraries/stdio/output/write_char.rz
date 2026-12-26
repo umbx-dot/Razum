@@ -1,11 +1,9 @@
-checked void write_char(char value) {
-    unsafe {
-        asm {
+func write_char(value char) {
+    asm {
             call rz@lock_output
             lea rcx, [rsp + .value]
             mov edx, 1
             call rz@write
             call rz@unlock_output
         }
-    }
 }

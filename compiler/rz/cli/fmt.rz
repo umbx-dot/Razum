@@ -1,0 +1,113 @@
+import (
+    stdio
+    filesystem
+    base.list_paths
+    base.publish
+    base.run_tools
+    base.staging
+    base.text
+    rz_system
+)
+
+func rz_format_one(compiler string, path string, check_only bool, formatted *i32, unchanged *i32, failed *i32) {
+    var original RzBytes
+    if !rz_read_file(path, &original) {
+        print(f"error: cannot read {path}")
+        *failed += 1
+        return
+    }
+    var stage string = rz_temporary_directory(rz_parent(path), "fmt")
+    var temp string = rz_join(stage, "formatted.rz")
+    var command RzList
+    rz_push(&command, int(compiler))
+    rz_push(&command, int("--fmt"))
+    rz_push(&command, int(path))
+    rz_push(&command, int("-o"))
+    rz_push(&command, int(temp))
+    var status i32 = rz_process(&command, rz_parent(path), string((*char)(nil)))
+    free(command.items)
+    if status != 0 {
+        delete_file(temp)
+        delete_directory(stage)
+        free(original.data)
+        *failed += 1
+        return
+    }
+    var updated RzBytes
+    if !rz_read_file(temp, &updated) {
+        delete_file(temp)
+        delete_directory(stage)
+        free(original.data)
+        print(f"error: cannot read formatted output for {path}")
+        *failed += 1
+        return
+    }
+    var same bool = original.size == updated.size && rz_equal_bytes(original.data, updated.data, original.size)
+    free(original.data)
+    if same {
+        free(updated.data)
+        delete_file(temp)
+        delete_directory(stage)
+        *unchanged += 1
+        return
+    }
+    if check_only {
+        print(f"needs formatting: {path}")
+        free(updated.data)
+        delete_file(temp)
+        delete_directory(stage)
+        *formatted += 1
+        return
+    }
+    var replaced bool = rz_replace(temp, path)
+    free(updated.data)
+    if !replaced {
+        delete_file(temp)
+        delete_directory(stage)
+        print(f"error: cannot update {path}")
+        *failed += 1
+        return
+    }
+    delete_directory(stage)
+    print(f"formatted {path}")
+    *formatted += 1
+}
+
+func rz_format_project(options *RzOptions) i32 {
+    var root string = int(options.migrate_path) != 0 ? options.migrate_path : "."
+    var full string = rz_absolute(root)
+    var kind i32 = rz_path_kind(full, true)
+    if kind == PATH_MISSING {
+        rz_fail(rz_pair("path does not exist: ", root))
+    }
+    var compiler string = rz_tool("rzc", "RZC")
+    var paths RzList
+    if kind == PATH_FILE {
+        rz_push(&paths, int(full))
+    } else if kind == PATH_DIRECTORY {
+        var build_dir string = rz_join(full, "build")
+        rz_list_paths(full, build_dir, ".rz", true, true, &paths)
+    } else {
+        rz_fail(rz_pair("not a file or directory: ", root))
+    }
+    if paths.count == 0 {
+        print(f"No .rz files found in {root}")
+        return 0
+    }
+    var formatted i32 = 0
+    var unchanged i32 = 0
+    var failed i32 = 0
+    for i := i32(0); i < paths.count; i++ {
+        var file string = string((*char)(paths.items[i]))
+        rz_format_one(compiler, file, options.dry_run, &formatted, &unchanged, &failed)
+    }
+    if paths.items != nil {
+        free(paths.items)
+    }
+    if options.dry_run {
+        print(f"Check: {formatted} file(s) need formatting, {unchanged} clean, {failed} failed")
+        return formatted == 0 && failed == 0 ? 0 : 1
+    }
+    print(f"Formatted {formatted} file(s) ({unchanged} unchanged, {failed} failed)")
+    return failed == 0 ? 0 : 1
+}

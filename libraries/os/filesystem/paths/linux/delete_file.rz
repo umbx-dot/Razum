@@ -1,0 +1,7 @@
+import (
+    linux
+)
+
+func delete_file(path string) bool {
+    return system_call(SYS_UNLINKAT, AT_FDCWD, int(path), 0, 0) == 0
+}

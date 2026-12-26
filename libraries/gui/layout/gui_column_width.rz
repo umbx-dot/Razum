@@ -1,8 +1,10 @@
-import gui.state;
+import (
+    gui.state
+)
 
-double gui_column_width(int count) {
-    GuiBox *box = &gui.boxes[gui.depth];
-    double gap = box.count > 0 ? box.gap : 0.0;
-    double available = box.width - box.cursor - gap;
-    return count > 1 ? (available - box.gap * (count - 1)) / count : available;
+func gui_column_width(count i32) float {
+    var box *GuiBox = &gui.boxes[gui.depth]
+    var gap float = box.count > 0 ? box.gap : 0.0
+    var available float = box.width - box.cursor - gap
+    return count > 1 ? (available - box.gap * (count - 1)) / count : available
 }

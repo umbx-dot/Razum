@@ -1,13 +1,14 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ELF64_DYN_SIZE = 176;
+const ELF64_DYN_SIZE i32 = 176
 
-void elf64_shared_dynamic(byte image[], int at, int hash, int symbols, int strings, int string_size,
-                          int soname, int rela, int rela_size) {
-    int tags[] = {4, 6, 5, 10, 11, 14, 7, 8, 9, 0x6ffffff9, 0};
-    int values[] = {hash, symbols, strings, string_size, 24, soname, rela, rela_size, 24, rela_size / 24, 0};
-    for (int index = 0; index < tags.length; index++) {
-        encoder_write_le(image, at + index * 16, (uint)tags[index], 8);
-        encoder_write_le(image, at + index * 16 + 8, (uint)values[index], 8);
+func elf64_shared_dynamic(image []byte, at i32, hash i32, symbols i32, strings i32, string_size i32, soname i32, rela i32, rela_size i32) {
+    var tags []i32 = {4, 6, 5, 10, 11, 14, 7, 8, 9, 1879048185, 0}
+    var values []i32 = {hash, symbols, strings, string_size, 24, soname, rela, rela_size, 24, rela_size / 24, 0}
+    for index := i32(0); index < tags.length; index++ {
+        encoder_write_le(image, at + index * 16, u32(tags[index]), 8)
+        encoder_write_le(image, at + index * 16 + 8, u32(values[index]), 8)
     }
 }

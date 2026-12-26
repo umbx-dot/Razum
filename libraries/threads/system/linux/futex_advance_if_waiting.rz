@@ -1,4 +1,4 @@
-bool futex_advance_if_waiting(long *condition) {
+func futex_advance_if_waiting(condition *int) bool {
     asm {
         mov rcx, qword [rsp + .condition]
         xor eax, eax

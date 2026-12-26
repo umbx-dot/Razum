@@ -1,0 +1,9 @@
+import (
+    windows
+)
+
+type Directory struct {
+    handle int
+    pending bool
+    entry WIN32_FIND_DATAW
+}

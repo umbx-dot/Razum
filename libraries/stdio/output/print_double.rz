@@ -1,4 +1,4 @@
-void print_double(double value) {
+func print_double(value float) {
     asm {
         call rz@lock_output
         movsd xmm0, qword [rsp + .value]

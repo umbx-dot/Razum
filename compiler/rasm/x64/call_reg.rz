@@ -1,14 +1,16 @@
-import x64.register;
+import (
+    x64.register
+)
 
-int x64_call_reg(byte code[], int at, X64Register reg) {
-    if ((uint)reg > 15 || at < 0 || at > code.length - 2 - ((int)reg >> 3)) {
-        return -1;
+func x64_call_reg(code []byte, at i32, reg X64Register) i32 {
+    if u32(reg) > 15 || at < 0 || at > code.length - 2 - (i32(reg) >> 3) {
+        return -1
     }
-    if ((int)reg >= 8) {
-        code[at] = 0x41;
-        at++;
+    if i32(reg) >= 8 {
+        code[at] = 65
+        at++
     }
-    code[at] = 0xff;
-    code[at + 1] = (byte)(0xd0 | ((int)reg & 7));
-    return at + 2;
+    code[at] = 255
+    code[at + 1] = byte(208 | i32(reg) & 7)
+    return at + 2
 }

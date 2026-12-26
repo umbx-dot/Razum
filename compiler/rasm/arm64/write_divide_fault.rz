@@ -1,19 +1,18 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_DIVIDE_FAULT_SIZE = 44;
-const uint ARM64_LINUX_GETPID = 172;
-const uint ARM64_LINUX_GETTID = 178;
-const uint ARM64_LINUX_TGKILL = 131;
-const uint ARM64_LINUX_SIGFPE = 8;
+const ARM64_DIVIDE_FAULT_SIZE i32 = 44
+const ARM64_LINUX_GETPID u32 = 172
+const ARM64_LINUX_GETTID u32 = 178
+const ARM64_LINUX_TGKILL u32 = 131
+const ARM64_LINUX_SIGFPE u32 = 8
 
-void arm64_write_divide_fault(byte image[], int at) {
-    uint syscall = 0xd4000001;
-    uint syscall_number = 0x52800008;
-    uint code[] = {syscall_number | (ARM64_LINUX_GETPID << 5), syscall, 0x2a0003e9,
-                   syscall_number | (ARM64_LINUX_GETTID << 5), syscall, 0x2a0003e1,
-                   0x2a0903e0, 0x52800002 | (ARM64_LINUX_SIGFPE << 5),
-                   syscall_number | (ARM64_LINUX_TGKILL << 5), syscall, 0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_divide_fault(image []byte, at i32) {
+    var syscall u32 = 3556769793
+    var syscall_number u32 = 1384120328
+    var code []u32 = {syscall_number | ARM64_LINUX_GETPID << 5, syscall, 704644073, syscall_number | ARM64_LINUX_GETTID << 5, syscall, 704644065, 705233888, 1384120322 | ARM64_LINUX_SIGFPE << 5, syscall_number | ARM64_LINUX_TGKILL << 5, syscall, 0}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

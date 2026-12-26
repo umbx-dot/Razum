@@ -1,116 +1,127 @@
 #include "parsing/parsing.h"
 
+#include <string.h>
+
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
-static bool wrapped_condition(const TokenStream *stream) {
-    if (!stream_is_operator(stream, "(", 0) || stream_is_type(stream, 1)) {
+static bool starts_three_clause_for(const TokenStream *stream);
+
+static Statement *parse_if(TokenStream *stream, const Token *start) {
+    if (starts_three_clause_for(stream)) {
+        Statement *wrapper = new_statement(STATEMENT_BLOCK, start->line, start->column);
+        Statement *init = starts_declaration(stream)
+            ? parse_declaration(stream, false)
+            : parse_simple_statement(stream);
+        arena_list_push(&wrapper->block, init);
+        stream_expect_operator(stream, ";");
+        Statement *statement = new_statement(STATEMENT_IF, start->line, start->column);
+        statement->if_statement.condition = parse_expression(stream);
+        statement->if_statement.then_branch = parse_block(stream);
+        if (stream_accept_keyword(stream, "else")) {
+            if (stream_is_keyword(stream, "if")) {
+                statement->if_statement.else_branch = parse_control_statement(stream);
+            } else {
+                statement->if_statement.else_branch = parse_block(stream);
+            }
+        }
+        arena_list_push(&wrapper->block, statement);
+        return wrapper;
+    }
+    Statement *statement = new_statement(STATEMENT_IF, start->line, start->column);
+    statement->if_statement.condition = parse_expression(stream);
+    statement->if_statement.then_branch = parse_block(stream);
+    if (stream_accept_keyword(stream, "else")) {
+        if (stream_is_keyword(stream, "if")) {
+            statement->if_statement.else_branch = parse_control_statement(stream);
+        } else {
+            statement->if_statement.else_branch = parse_block(stream);
+        }
+    }
+    return statement;
+}
+
+static bool starts_for_range(const TokenStream *stream) {
+    const Token *first = stream_peek(stream, 0);
+    if (first->kind != TOKEN_NAME) {
         return false;
     }
-    int depth = 1;
-    for (int index = stream->index + 1; index < stream->tokens.count; index++) {
-        const Token *token = &stream->tokens.items[index];
+    if (strcmp(first->text, "range") == 0) {
+        const Token *after = stream_peek(stream, 1);
+        return after->kind != TOKEN_OPERATOR ||
+               (strcmp(after->text, "=") != 0 && strcmp(after->text, ":=") != 0 &&
+                strcmp(after->text, "++") != 0 && strcmp(after->text, "--") != 0 &&
+                !starts_binary_operator(stream, 1));
+    }
+    if (stream_is_operator(stream, ":=", 1) && stream_peek(stream, 2)->kind == TOKEN_NAME &&
+        strcmp(stream_peek(stream, 2)->text, "range") == 0) {
+        return true;
+    }
+    return stream_is_operator(stream, ",", 1) && stream_peek(stream, 2)->kind == TOKEN_NAME &&
+           stream_is_operator(stream, ":=", 3) && stream_peek(stream, 4)->kind == TOKEN_NAME &&
+           strcmp(stream_peek(stream, 4)->text, "range") == 0;
+}
+
+static bool starts_three_clause_for(const TokenStream *stream) {
+    if (stream_is_operator(stream, ";", 0) || starts_declaration(stream)) {
+        return true;
+    }
+    int depth = 0;
+    for (int offset = 0;; offset++) {
+        const Token *token = stream_peek(stream, offset);
+        if (token->kind == TOKEN_END) {
+            return false;
+        }
         if (token->kind != TOKEN_OPERATOR) {
             continue;
         }
-        if (token->text[0] == '(') {
+        if (token->text[0] == '(' || token->text[0] == '[') {
             depth++;
-        }
-        if (token->text[0] != ')' || --depth != 0) {
-            continue;
-        }
-        int next = index + 1 - stream->index;
-        const Token *after = stream_peek(stream, next);
-        if (after->kind != TOKEN_OPERATOR || after->text[0] == '{') {
-            return true;
-        }
-        if (stream_is_operator(stream, "*", next)) {
-            for (int j = index + 2; j < stream->tokens.count; j++) {
-                const Token *part = &stream->tokens.items[j];
-                if (part->kind != TOKEN_OPERATOR) {
-                    continue;
-                }
-                if (part->text[0] == '{') {
-                    return false;
-                }
-                int offset = j - stream->index;
-                if (part->text[0] == ';' || part->text[0] == '}' || assignment_operator_at(stream, offset) >= 0 ||
-                    stream_is_operator(stream, "++", offset) || stream_is_operator(stream, "--", offset)) {
-                    return true;
-                }
+        } else if (token->text[0] == ')' || token->text[0] == ']') {
+            if (depth > 0) {
+                depth--;
+            }
+        } else if (depth == 0) {
+            if (token->text[0] == ';') {
+                return true;
+            }
+            if (token->text[0] == '{') {
+                return false;
             }
         }
-        return !starts_binary_operator(stream, next) && !stream_is_operator(stream, "?", next) &&
-               !stream_is_operator(stream, ".", next) && !stream_is_operator(stream, "->", next) &&
-               !stream_is_operator(stream, "[", next);
     }
-    return true;
-}
-
-static Expression *parse_condition(TokenStream *stream, bool body) {
-    if (wrapped_condition(stream)) {
-        stream_advance(stream);
-        Expression *condition = parse_expression(stream);
-        stream_expect_operator(stream, ")");
-        return condition;
-    }
-    Expression *condition = parse_expression(stream);
-    if (body && !stream_is_operator(stream, "{", 0)) {
-        stream_expect_operator(stream, "{");
-    }
-    return condition;
-}
-
-static Statement *parse_if(TokenStream *stream, const Token *start) {
-    Statement *statement = new_statement(STATEMENT_IF, start->line, start->column);
-    statement->if_statement.condition = parse_condition(stream, true);
-    statement->if_statement.then_branch = parse_statement(stream);
-    if (stream_accept_keyword(stream, "else")) {
-        statement->if_statement.else_branch = parse_statement(stream);
-    }
-    return statement;
-}
-
-static Statement *parse_while(TokenStream *stream, const Token *start) {
-    Statement *statement = new_statement(STATEMENT_WHILE, start->line, start->column);
-    statement->while_statement.condition = parse_condition(stream, true);
-    statement->while_statement.body = parse_statement(stream);
-    return statement;
 }
 
 static Statement *parse_for(TokenStream *stream, const Token *start) {
-    if (stream_current(stream)->kind == TOKEN_NAME) {
+    if (stream_is_operator(stream, "{", 0)) {
+        Statement *loop = new_statement(STATEMENT_FOR, start->line, start->column);
+        loop->for_statement.body = parse_block(stream);
+        return loop;
+    }
+    if (starts_for_range(stream)) {
         return parse_for_each(stream, start);
     }
-    Statement *statement = new_statement(STATEMENT_FOR, start->line, start->column);
-    stream_expect_operator(stream, "(");
-    if (!stream_is_operator(stream, ";", 0)) {
-        statement->for_statement.initial = starts_declaration(stream)
-            ? parse_declaration(stream, false)
-            : parse_simple_statement(stream);
+    if (starts_three_clause_for(stream)) {
+        Statement *statement = new_statement(STATEMENT_FOR, start->line, start->column);
+        if (!stream_is_operator(stream, ";", 0)) {
+            statement->for_statement.initial = starts_declaration(stream)
+                ? parse_declaration(stream, false)
+                : parse_simple_statement(stream);
+        }
+        stream_expect_operator(stream, ";");
+        if (!stream_is_operator(stream, ";", 0)) {
+            statement->for_statement.condition = parse_expression(stream);
+        }
+        stream_expect_operator(stream, ";");
+        if (!stream_is_operator(stream, "{", 0)) {
+            statement->for_statement.step = parse_simple_statement(stream);
+        }
+        statement->for_statement.body = parse_block(stream);
+        return statement;
     }
-    stream_expect_operator(stream, ";");
-    if (!stream_is_operator(stream, ";", 0)) {
-        statement->for_statement.condition = parse_expression(stream);
-    }
-    stream_expect_operator(stream, ";");
-    if (!stream_is_operator(stream, ")", 0)) {
-        statement->for_statement.step = parse_simple_statement(stream);
-    }
-    stream_expect_operator(stream, ")");
-    statement->for_statement.body = parse_statement(stream);
-    return statement;
-}
-
-static Statement *parse_do(TokenStream *stream, const Token *start) {
-    Statement *statement = new_statement(STATEMENT_DO, start->line, start->column);
-    statement->while_statement.body = parse_statement(stream);
-    const Token *found = stream_current(stream);
-    if (!stream_accept_keyword(stream, "while")) {
-        compile_error(found->line, found->column, "a do loop ends with while (condition);, found %s", describe_token(found));
-    }
-    statement->while_statement.condition = parse_condition(stream, false);
-    stream_end_statement(stream);
+    Statement *statement = new_statement(STATEMENT_WHILE, start->line, start->column);
+    statement->while_statement.condition = parse_expression(stream);
+    statement->while_statement.body = parse_block(stream);
     return statement;
 }
 
@@ -140,7 +151,7 @@ static SwitchCase *parse_case(TokenStream *stream) {
 
 static Statement *parse_switch(TokenStream *stream, const Token *start) {
     Statement *statement = new_statement(STATEMENT_SWITCH, start->line, start->column);
-    statement->switch_statement.value = parse_condition(stream, true);
+    statement->switch_statement.value = parse_expression(stream);
     stream_expect_operator(stream, "{");
     while (!stream_accept_operator(stream, "}")) {
         arena_list_push(&statement->switch_statement.cases, parse_case(stream));
@@ -150,9 +161,11 @@ static Statement *parse_switch(TokenStream *stream, const Token *start) {
 
 static Statement *parse_return(TokenStream *stream, const Token *start) {
     Statement *statement = new_statement(STATEMENT_RETURN, start->line, start->column);
-    if (!stream_is_operator(stream, ";", 0) && !stream_is_operator(stream, "}", 0) &&
-        stream_current(stream)->kind != TOKEN_END) {
+    if (!stream_at_statement_end(stream, 0)) {
         statement->return_value = parse_expression(stream);
+        while (stream_accept_operator(stream, ",")) {
+            arena_list_push(&statement->extra_return_values, parse_expression(stream));
+        }
     }
     stream_end_statement(stream);
     return statement;
@@ -163,19 +176,37 @@ static Statement *parse_jump(TokenStream *stream, const Token *start, StatementK
     return new_statement(kind, start->line, start->column);
 }
 
+static void parse_go_parameter_group(TokenStream *stream, PointerList *parameters) {
+    PointerList names = {0};
+    do {
+        arena_list_push(&names, (void *)stream_expect_name(stream, "a parameter name"));
+    } while (stream_accept_operator(stream, ","));
+    Shape *shape = parse_shape(stream);
+    for (int index = 0; index < names.count; index++) {
+        const Token *name = LIST_AT(names, Token, index);
+        Parameter *parameter = arena_alloc(sizeof *parameter);
+        parameter->name = name->text;
+        if (index == 0) {
+            parameter->shape = shape;
+        } else {
+            Shape *copy = arena_alloc(sizeof *copy);
+            *copy = *shape;
+            parameter->shape = copy;
+        }
+        parameter->type = parameter->shape->kind;
+        parameter->line = name->line;
+        parameter->column = name->column;
+        arena_list_push(parameters, parameter);
+    }
+}
+
 Statement *parse_control_statement(TokenStream *stream) {
     const Token *start = stream_current(stream);
     if (stream_accept_keyword(stream, "if")) {
         return parse_if(stream, start);
     }
-    if (stream_accept_keyword(stream, "while")) {
-        return parse_while(stream, start);
-    }
     if (stream_accept_keyword(stream, "for")) {
         return parse_for(stream, start);
-    }
-    if (stream_accept_keyword(stream, "do")) {
-        return parse_do(stream, start);
     }
     if (stream_accept_keyword(stream, "switch")) {
         return parse_switch(stream, start);
@@ -188,6 +219,45 @@ Statement *parse_control_statement(TokenStream *stream) {
     }
     if (stream_accept_keyword(stream, "continue")) {
         return parse_jump(stream, start, STATEMENT_CONTINUE);
+    }
+    if (stream_accept_keyword(stream, "defer")) {
+        Statement *statement = new_statement(STATEMENT_DEFER, start->line, start->column);
+        if (stream_is_operator(stream, "{", 0)) {
+            statement->defer_body = parse_block(stream);
+        } else {
+            statement->defer_body = parse_simple_statement(stream);
+            stream_end_statement(stream);
+        }
+        return statement;
+    }
+    if (stream_accept_keyword(stream, "go")) {
+        Statement *statement = new_statement(STATEMENT_GO, start->line, start->column);
+        if (stream_accept_keyword(stream, "func")) {
+            stream_expect_operator(stream, "(");
+            if (!stream_is_operator(stream, ")", 0)) {
+                do {
+                    parse_go_parameter_group(stream, &statement->go_statement.parameters);
+                } while (stream_accept_operator(stream, ","));
+            }
+            stream_expect_operator(stream, ")");
+            statement->go_statement.body = parse_block(stream);
+            stream_expect_operator(stream, "(");
+            if (!stream_is_operator(stream, ")", 0)) {
+                do {
+                    arena_list_push(&statement->go_statement.arguments, parse_expression(stream));
+                } while (stream_accept_operator(stream, ","));
+            }
+            stream_expect_operator(stream, ")");
+            stream_end_statement(stream);
+            return statement;
+        }
+        Expression *call = parse_expression(stream);
+        if (call->kind != EXPRESSION_CALL) {
+            compile_error(call->line, call->column, "'go' must be followed by a function call, as in go worker(x)");
+        }
+        statement->go_statement.call = call;
+        stream_end_statement(stream);
+        return statement;
     }
     return NULL;
 }

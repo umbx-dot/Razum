@@ -1,5 +1,7 @@
-long arm64_text_concat(char target[], string source) {
-    long at = 0
-    while (at < target.length - 1 && target[at] != "\0") { at++ }
+func arm64_text_concat(target []char, source string) int {
+    var at int = 0
+    for at < target.length - 1 && target[at] != "\0" {
+        at++
+    }
     return arm64_text_copy_at(target, source, at)
 }

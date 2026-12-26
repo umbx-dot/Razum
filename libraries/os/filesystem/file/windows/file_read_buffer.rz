@@ -1,0 +1,11 @@
+import (
+    windows
+)
+
+func file_read_buffer(file File, bytes *byte, capacity i32) i32 {
+    var count [1]u32
+    if ReadFile(file.handle, (*char)(bytes), u32(capacity), count, 0) == 0 {
+        return -1
+    }
+    return i32(count[0])
+}

@@ -1,14 +1,16 @@
-import text.characters;
+import (
+    text.characters
+)
 
-int compare_ignore_case(string left, string right) {
-    long left_length = length(left);
-    long right_length = length(right);
-    for (long index = 0; index < left_length || index < right_length; index++) {
-        char a = index < left_length ? lower_char(left[index]) : "\0";
-        char b = index < right_length ? lower_char(right[index]) : "\0";
-        if (a != b) {
-            return a < b ? -1 : 1;
+func compare_ignore_case(left string, right string) i32 {
+    var left_length int = length(left)
+    var right_length int = length(right)
+    for index := 0; index < left_length || index < right_length; index++ {
+        var a char = index < left_length ? lower_char(left[index]) : "\0"
+        var b char = index < right_length ? lower_char(right[index]) : "\0"
+        if a != b {
+            return a < b ? -1 : 1
         }
     }
-    return 0;
+    return 0
 }

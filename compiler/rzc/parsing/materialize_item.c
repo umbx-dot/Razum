@@ -1,6 +1,7 @@
 #include "parsing/native_parser.h"
 
 #ifdef RAZUM_NATIVE_FRONTEND
+#include <stdio.h>
 #include <string.h>
 
 #include "common/arena.h"
@@ -21,23 +22,34 @@ static const char *node_name(const ParseNode *node) {
 }
 
 static Import *materialize_import(ItemContext *context, const ParseNode *node) {
-    size_t length = 0;
     const ParseNode *nodes = context->nodes;
-    for (int id = node->first; id != 0; id = nodes[id].next) {
-        length += strlen(node_name(&nodes[id])) + (nodes[id].next != 0 ? 1u : 0u);
-    }
-    char *text = arena_alloc(length + 1);
-    char *cursor = text;
-    for (int id = node->first; id != 0; id = nodes[id].next) {
-        const char *name = node_name(&nodes[id]);
-        size_t size = strlen(name);
-        memcpy(cursor, name, size);
-        cursor += size;
-        if (nodes[id].next != 0) {
-            *cursor++ = '.';
+    char *text = NULL;
+    if (node->first != 0 && nodes[node->first].kind == EXPRESSION_STRING) {
+        const Token *token = (const Token *)nodes[node->first].token;
+        text = arena_copy_text(token->string_value, token->string_length);
+        for (size_t i = 0; i < token->string_length; i++) {
+            if (text[i] == '/') {
+                text[i] = '.';
+            }
         }
+    } else {
+        size_t length = 0;
+        for (int id = node->first; id != 0; id = nodes[id].next) {
+            length += strlen(node_name(&nodes[id])) + (nodes[id].next != 0 ? 1u : 0u);
+        }
+        text = arena_alloc(length + 1);
+        char *cursor = text;
+        for (int id = node->first; id != 0; id = nodes[id].next) {
+            const char *name = node_name(&nodes[id]);
+            size_t size = strlen(name);
+            memcpy(cursor, name, size);
+            cursor += size;
+            if (nodes[id].next != 0) {
+                *cursor++ = '.';
+            }
+        }
+        *cursor = '\0';
     }
-    *cursor = '\0';
     Import *import = arena_alloc(sizeof *import);
     import->name = text;
     import->line = node->line;
@@ -101,20 +113,43 @@ static GlobalVariable *materialize_global(ItemContext *context, const ParseNode 
 }
 
 static Function *materialize_function(ItemContext *context, const ParseNode *node) {
-    enum { ITEM_EXPORT = 1, ITEM_CHECKED = 2, ITEM_PROTOTYPE = 4 };
+    enum { ITEM_EXPORT = 1, ITEM_CHECKED = 2, ITEM_PROTOTYPE = 4, ITEM_METHOD = 16 };
     Function *function = arena_alloc(sizeof *function);
     const ParseNode *nodes = context->nodes;
     function->return_shape = materialize_shape(nodes, node->first);
     function->return_type = function->return_shape->kind;
-    function->name = node_name(node);
+    if ((node->flags & ITEM_METHOD) != 0) {
+        const Token *receiver = (const Token *)node->alternate;
+        const char *method_name = node_name(node);
+        size_t size = strlen(receiver->text) + strlen(method_name) + 3;
+        char *mangled = arena_alloc(size);
+        snprintf(mangled, size, "%s__%s", receiver->text, method_name);
+        function->name = mangled;
+    } else {
+        function->name = node_name(node);
+    }
     function->line = node->line;
     function->column = node->column;
     for (int id = node->second; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];
         Parameter *parameter = arena_alloc(sizeof *parameter);
-        parameter->name = node_name(child);
-        parameter->shape = materialize_shape(nodes, child->first);
-        parameter->type = parameter->shape->kind;
+        if (child->token != NULL) {
+            parameter->name = node_name(child);
+            parameter->shape = materialize_shape(nodes, child->first);
+            parameter->type = parameter->shape->kind;
+            if (parameter->type == TYPE_UNKNOWN) {
+                function->is_generic = true;
+            }
+        } else {
+            char name_buf[32];
+            snprintf(name_buf, sizeof name_buf, "@ret_%d", function->extra_returns + 1);
+            parameter->name = arena_copy_text(name_buf, strlen(name_buf));
+            Shape *pointer = new_shape(TYPE_POINTER, child->line, child->column);
+            pointer->element = materialize_shape(nodes, child->first);
+            parameter->shape = pointer;
+            parameter->type = TYPE_POINTER;
+            function->extra_returns++;
+        }
         parameter->line = child->line;
         parameter->column = child->column;
         arena_list_push(&function->parameters, parameter);
@@ -128,7 +163,7 @@ static Function *materialize_function(ItemContext *context, const ParseNode *nod
     function->source_path = context->source_path;
     function->source_text = context->source_text;
     function->is_library = context->is_library;
-    const Token *dll = (const Token *)node->alternate;
+    const Token *dll = (node->flags & ITEM_METHOD) != 0 ? NULL : (const Token *)node->alternate;
     if (dll != NULL) {
         function->extern_dll = copy_dll_name(dll->string_value, (size_t)node->value);
     } else {
@@ -142,7 +177,11 @@ void materialize_item(ItemContext *context, int index) {
     Program *program = context->program;
     switch (node->kind) {
         case PARSED_PROGRAM: program->is_window_program = node->flags != 0; break;
-        case PARSED_IMPORT: arena_list_push(&program->imports, materialize_import(context, node)); break;
+        case PARSED_IMPORT:
+            for (int id = index; id != 0; id = context->nodes[id].next) {
+                arena_list_push(&program->imports, materialize_import(context, &context->nodes[id]));
+            }
+            break;
         case PARSED_RECORD: arena_list_push(&program->structs, materialize_record(context, node)); break;
         case PARSED_ENUM: arena_list_push(&program->enums, materialize_enum(context, node)); break;
         case PARSED_GLOBAL: arena_list_push(&program->globals, materialize_global(context, node)); break;

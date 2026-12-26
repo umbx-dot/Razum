@@ -1,26 +1,20 @@
-void arm64_multiply_two_over_pi(ulong significand, ulong product[]) {
-    ulong digits[19] = {0x56033046fc7b6bab, 0x6bfb5fb11f8d5d08, 0x3d0739f78a5292ea,
-                        0x7527bac7ebe5f17b, 0x4f463f669e5fea2d, 0x6d367ecf27cb09b7,
-                        0xef2f118b5a0a6d1f, 0x1ff897ffde05980f, 0x9c845f8bbdf9283b,
-                        0x3991d639835339f4, 0xe99c7026b45f7e41, 0xe88235f52ebb4484,
-                        0xfe1deb1cb129a73e, 0x06492eea09d1921c, 0xb7246e3a424dd2e0,
-                        0xfe5163abdebbc561, 0xdb6295993c439041, 0xfc2757d1f534ddc0,
-                        0xa2f9836e4e441529}
-    const ulong mask = 0xffffffff
-    ulong left_low = significand & mask
-    ulong left_high = significand >> 32
-    ulong carry = 0
-    for (int i = 0; i < digits.length; i++) {
-        ulong right_low = digits[i] & mask
-        ulong right_high = digits[i] >> 32
-        ulong low_product = left_low * right_low
-        ulong middle = left_high * right_low + (low_product >> 32)
-        ulong high = left_high * right_high + (middle >> 32)
+func arm64_multiply_two_over_pi(significand u64, product []u64) {
+    var digits [19]u64 = {6197850593633725355, 7780917995555872008, 4397547296490951402, 8441921394348257659, 5712322887342352941, 7869616827067468215, 17235013589178936607, 2303758334597371919, 11278244420634880059, 4148332274289687028, 16833452818741296705, 16754012890938950788, 18311050168422213438, 452944820249399836, 13196794004601950944, 18325537948574664033, 15808362127397457985, 18169587780923219392, 11743562013128004905}
+    const mask u64 = 4294967295
+    var left_low u64 = significand & mask
+    var left_high u64 = significand >> 32
+    var carry u64 = 0
+    for i := i32(0); i < digits.length; i++ {
+        var right_low u64 = digits[i] & mask
+        var right_high u64 = digits[i] >> 32
+        var low_product u64 = left_low * right_low
+        var middle u64 = left_high * right_low + (low_product >> 32)
+        var high u64 = left_high * right_high + (middle >> 32)
         middle = left_low * right_high + (middle & mask)
         high += middle >> 32
-        ulong low = (middle << 32) | (low_product & mask)
+        var low u64 = middle << 32 | low_product & mask
         product[i] = low + carry
-        carry = high + (product[i] < low ? (ulong)1 : (ulong)0)
+        carry = high + (product[i] < low ? u64(1) : u64(0))
     }
     product[digits.length] = carry
 }

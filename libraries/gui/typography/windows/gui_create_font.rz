@@ -1,31 +1,32 @@
-import gui.state;
+import (
+    gui.state
+    windows
+)
 
-import windows;
-
-bool gui_create_font(int slot, string family_name, double size) {
-    int start = gui.text_used;
-    gui_wide(family_name, -1);
-    long family = 0;
-    int status = GdipCreateFontFamilyFromName(&gui.text[start], 0, &family);
-    gui.text_used = start;
-    int style = 0;
-    if (status != 0) {
-        if (GdipGetGenericFontFamilySansSerif(&family) != 0) {
-            return false;
+func gui_create_font(slot i32, family_name string, size float) bool {
+    var start i32 = gui.text_used
+    gui_wide(family_name, -1)
+    var family int = 0
+    var status i32 = GdipCreateFontFamilyFromName(&gui.text[start], 0, &family)
+    gui.text_used = start
+    var style i32 = 0
+    if status != 0 {
+        if GdipGetGenericFontFamilySansSerif(&family) != 0 {
+            return false
         }
-        int bold = 0;
-        if ((slot == GUI_STRONG || slot == GUI_HEADING) && GdipIsStyleAvailable(family, 1, &bold) == 0 && bold != 0) {
-            style = 1;
+        var bold i32 = 0
+        if (slot == GUI_STRONG || slot == GUI_HEADING) && GdipIsStyleAvailable(family, 1, &bold) == 0 && bold != 0 {
+            style = 1
         }
     }
-    status = GdipCreateFont(family, (float)size, style, 2, &gui.fonts[slot]);
-    GdipDeleteFontFamily(family);
-    if (status != 0) {
-        return false;
+    status = GdipCreateFont(family, f32(size), style, 2, &gui.fonts[slot])
+    GdipDeleteFontFamily(family)
+    if status != 0 {
+        return false
     }
-    int length = gui_wide("Ag", -1);
-    gui_measure(slot, start, length, 0);
-    gui.text_used = start;
-    gui.line_heights[slot] = gui.measured_height;
-    return true;
+    var length i32 = gui_wide("Ag", -1)
+    gui_measure(slot, start, length, 0)
+    gui.text_used = start
+    gui.line_heights[slot] = gui.measured_height
+    return true
 }

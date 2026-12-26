@@ -1,3 +1,5 @@
-import model
+import (
+    model
+)
 
-const int RZ_HOST_ARCH = RZ_X64
+const RZ_HOST_ARCH i32 = RZ_X64

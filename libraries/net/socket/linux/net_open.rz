@@ -1,12 +1,14 @@
-import net.address.family;
-import net.types;
-import linux;
+import (
+    net.address.family
+    net.types
+    linux
+)
 
-long net_open(int family, int kind, int protocol) {
-    int native = net_native_family(family);
-    if (native < 0) {
-        return native;
+func net_open(family i32, kind i32, protocol i32) int {
+    var native i32 = net_native_family(family)
+    if native < 0 {
+        return native
     }
-    long native_kind = kind == NET_STREAM ? SOCK_STREAM : (kind == NET_DATAGRAM ? SOCK_DGRAM : (long)kind);
-    return system_call(SYS_SOCKET, native, native_kind | SOCK_CLOEXEC, protocol, 0);
+    var native_kind int = kind == NET_STREAM ? SOCK_STREAM : kind == NET_DATAGRAM ? SOCK_DGRAM : int(kind)
+    return system_call(SYS_SOCKET, native, native_kind | SOCK_CLOEXEC, protocol, 0)
 }

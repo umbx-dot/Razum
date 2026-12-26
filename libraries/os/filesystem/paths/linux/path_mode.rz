@@ -1,0 +1,11 @@
+import (
+    linux
+)
+
+func path_mode(path string) int {
+    var status LinuxFileStatus
+    if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(path), int(&status), 0) < 0 {
+        return -1
+    }
+    return status.mode & S_IFMT
+}

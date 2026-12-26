@@ -1,0 +1,14 @@
+import (
+    windows
+)
+
+func flush(file File) bool {
+    if !file.writing || file.used == 0 {
+        return !file.failed
+    }
+    var written [1]u32
+    var complete bool = WriteFile(file.handle, file.buffer, u32(file.used), written, 0) != 0 && written[0] == file.used
+    file.used = 0
+    file.failed = file.failed || !complete
+    return !file.failed
+}

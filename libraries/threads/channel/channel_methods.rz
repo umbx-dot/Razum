@@ -1,0 +1,13 @@
+func (channel *Channel) send(value int) bool {
+    return channel_send(channel, value)
+}
+
+func (channel *Channel) receive() (int, bool) {
+    var value int = 0
+    var ok bool = channel_receive(channel, &value)
+    return value, ok
+}
+
+func (channel *Channel) close() {
+    channel_close(channel)
+}

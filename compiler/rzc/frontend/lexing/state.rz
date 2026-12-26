@@ -1,50 +1,49 @@
-const int LEX_NAME = 0;
-const int LEX_KEYWORD = 1;
-const int LEX_INT = 2;
-const int LEX_DOUBLE = 3;
-const int LEX_STRING = 4;
-const int LEX_FORMAT = 5;
-const int LEX_CHAR = 6;
-const int LEX_OPERATOR = 7;
-const int LEX_ASM = 8;
-const int LEX_END = 9;
-const int LEX_FORMAT_TEXT = 10;
-const int LEX_FORMAT_VALUE = 11;
+const LEX_NAME i32 = 0
+const LEX_KEYWORD i32 = 1
+const LEX_INT i32 = 2
+const LEX_DOUBLE i32 = 3
+const LEX_STRING i32 = 4
+const LEX_FORMAT i32 = 5
+const LEX_CHAR i32 = 6
+const LEX_OPERATOR i32 = 7
+const LEX_ASM i32 = 8
+const LEX_END i32 = 9
+const LEX_FORMAT_TEXT i32 = 10
+const LEX_FORMAT_VALUE i32 = 11
+const LEX_ERROR_UNKNOWN_ESCAPE i32 = 1
+const LEX_ERROR_NUMBER_SUFFIX i32 = 2
+const LEX_ERROR_INT_OVERFLOW i32 = 3
+const LEX_ERROR_DOUBLE_OVERFLOW i32 = 4
+const LEX_ERROR_OPERATOR i32 = 5
+const LEX_ERROR_CAPACITY i32 = 6
 
-const int LEX_ERROR_UNKNOWN_ESCAPE = 1;
-const int LEX_ERROR_NUMBER_SUFFIX = 2;
-const int LEX_ERROR_INT_OVERFLOW = 3;
-const int LEX_ERROR_DOUBLE_OVERFLOW = 4;
-const int LEX_ERROR_OPERATOR = 5;
-const int LEX_ERROR_CAPACITY = 6;
-
-struct LexToken {
-    ulong integer;
-    int start;
-    int size;
-    int line;
-    int column;
-    int kind;
-    int next;
-    int value;
-    int value_size;
+type LexToken struct {
+    integer u64
+    start i32
+    size i32
+    line i32
+    column i32
+    kind i32
+    next i32
+    value i32
+    value_size i32
 }
 
-struct LexCursor {
-    byte *source;
-    int length;
-    int position;
-    int line;
-    int column;
-    LexToken *items;
-    int count;
-    int capacity;
-    byte *text;
-    int text_size;
-    string error;
-    int error_kind;
-    int error_line;
-    int error_column;
-    int error_start;
-    int error_size;
+type LexCursor struct {
+    source *byte
+    length i32
+    position i32
+    line i32
+    column i32
+    items *LexToken
+    count i32
+    capacity i32
+    text *byte
+    text_size i32
+    error string
+    error_kind i32
+    error_line i32
+    error_column i32
+    error_start i32
+    error_size i32
 }

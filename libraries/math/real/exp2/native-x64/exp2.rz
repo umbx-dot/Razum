@@ -1,9 +1,9 @@
-double exp2(double value) {
-    if (value > 1.7976931348623157e308) {
-        return value;
+func exp2(value float) float {
+    if value > 1.7976931348623157e+308 {
+        return value
     }
-    if (value < -1.7976931348623157e308) {
-        return 0.0;
+    if value < -1.7976931348623157e+308 {
+        return 0.0
     }
     asm {
         fld qword [rsp + .value]

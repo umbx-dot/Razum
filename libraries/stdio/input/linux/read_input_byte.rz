@@ -1,6 +1,6 @@
-int read_input_byte(InputReader reader) {
-    long result = 0
-    byte value = 0
+func read_input_byte(reader InputReader) i32 {
+    var result int = 0
+    var value byte = 0
     asm {
         push rsi
         push rdi
@@ -17,5 +17,5 @@ int read_input_byte(InputReader reader) {
         pop rdi
         pop rsi
     }
-    return result == 1 ? (int)value : result == 0 ? -1 : -2
+    return result == 1 ? i32(value) : result == 0 ? -1 : -2
 }

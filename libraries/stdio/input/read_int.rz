@@ -1,7 +1,5 @@
-checked int read_int() {
-    unsafe {
-        asm {
+func read_int() i32 {
+    asm {
             call rz@read_int
         }
-    }
 }

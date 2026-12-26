@@ -1,0 +1,10 @@
+import (
+    text
+    windows
+)
+
+func copy_file(from string, to string) bool {
+    var wide_from [1024]u16
+    var wide_to [1024]u16
+    return to_utf16(wide_from, from) >= 0 && to_utf16(wide_to, to) >= 0 && CopyFileW(wide_from, wide_to, 0) != 0
+}

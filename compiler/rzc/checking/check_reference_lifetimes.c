@@ -55,6 +55,9 @@ void check_reference_lifetimes(const Program *program) {
     bool has_free = false;
     for (int index = 0; index < program->functions.count; index++) {
         Function *function = LIST_AT(program->functions, Function, index);
+        if (!function->body_checked) {
+            continue;
+        }
         has_free |= function->uses_free;
         if (function->body != NULL && function->extern_dll == NULL &&
             needs_summary(function) && !contains_asm(function->body)) {
@@ -94,7 +97,7 @@ void check_reference_lifetimes(const Program *program) {
     free(queue.items);
     for (int index = 0; index < program->functions.count; index++) {
         const Function *function = LIST_AT(program->functions, Function, index);
-        if (function->body != NULL && function->extern_dll == NULL) {
+        if (function->body != NULL && function->body_checked && function->extern_dll == NULL) {
             diagnostic_source_path = function->source_path;
             bool call_releases = has_releases && (function->reference_summary == NULL ||
                                                   function->reference_summary->calls_release);

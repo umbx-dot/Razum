@@ -1,27 +1,28 @@
-import bridge.instruction
+import (
+    bridge.instruction
+)
 
-int riscv64_relax(EncoderInstruction instructions[], int labels[], byte widths[]) {
-    int upper = 0
-    int saved = 0
-    for (long index = 0; index < instructions.length; index++) {
-        EncoderInstruction *instruction = &instructions[index]
-        int size = (int)widths[index]
-        int width = size
-        if (instruction.operation == EncoderOperation.LABEL) {
+func riscv64_relax(instructions []EncoderInstruction, labels []i32, widths []byte) i32 {
+    var upper i32 = 0
+    var saved i32 = 0
+    for index := 0; index < instructions.length; index++ {
+        var instruction *EncoderInstruction = &instructions[index]
+        var size i32 = i32(widths[index])
+        var width i32 = size
+        if instruction.operation == EncoderOperation.LABEL {
             labels[instruction.first] = upper - saved + 1
-        } else if (instruction.operation == EncoderOperation.CALL || instruction.operation == EncoderOperation.JUMP ||
-                   instruction.operation == EncoderOperation.JUMP_IF) {
-            int label = instruction.first
-            if (label < 0 || label >= labels.length || labels[label] == 0) {
+        } else if instruction.operation == EncoderOperation.CALL || instruction.operation == EncoderOperation.JUMP || instruction.operation == EncoderOperation.JUMP_IF {
+            var label i32 = instruction.first
+            if label < 0 || label >= labels.length || labels[label] == 0 {
                 return -1
             }
-            long offset = ((long)labels[label] - 1 - upper) * 4
-            int limit = instruction.operation == EncoderOperation.JUMP_IF ? 4096 : 1048576
-            if (offset >= -limit && offset < limit) {
+            var offset int = (int(labels[label]) - 1 - upper) * 4
+            var limit i32 = instruction.operation == EncoderOperation.JUMP_IF ? 4096 : 1048576
+            if offset >= -limit && offset < limit {
                 width = 1
             }
         }
-        widths[index] = (byte)width
+        widths[index] = byte(width)
         saved += size - width
         upper += size
     }

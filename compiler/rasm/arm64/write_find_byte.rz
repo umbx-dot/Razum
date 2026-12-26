@@ -1,16 +1,12 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_FIND_BYTE_SIZE = 104;
+const ARM64_FIND_BYTE_SIZE i32 = 104
 
-void arm64_write_find_byte(byte image[], int at) {
-    uint code[] = {0x2a0203e3, 0xaa0103e2, 0xd2800004, 0xf100405f,
-                   0x54000163, 0x4e010c60, 0x3ce46801, 0x6e208c21,
-                   0x6e30a821, 0x0e013c29, 0x350000a9, 0x91004084,
-                   0xd1004042, 0xf100405f, 0x54ffff02, 0xb4000122,
-                   0x38646809, 0x6b03013f, 0x54000080, 0x91000484,
-                   0xd1000442, 0x17fffffa, 0xaa0403e0, 0xd65f03c0,
-                   0x92800000, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_find_byte(image []byte, at i32) {
+    var code []u32 = {704775139, 2852193250, 3531603972, 4043325535, 1409286499, 1308691552, 1021601793, 1847626785, 1848682529, 234961961, 889192617, 2432712836, 3506454594, 4043325535, 1426063106, 3019899170, 946104329, 1795359039, 1409286272, 2432697476, 3506439234, 402653178, 2852389856, 3596551104, 2457862144, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

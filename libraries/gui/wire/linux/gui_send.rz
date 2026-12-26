@@ -1,18 +1,20 @@
-import gui.state;
-import linux;
+import (
+    gui.state
+    linux
+)
 
-bool gui_send(long data, long size) {
-    while (size > 0) {
-        long sent = system_call6(SYS_SENDTO, gui_desktop.socket, data, size, MSG_NOSIGNAL, 0, 0);
-        if (sent == EINTR) {
-            continue;
+func gui_send(data int, size int) bool {
+    for size > 0 {
+        var sent int = system_call6(SYS_SENDTO, gui_desktop.socket, data, size, MSG_NOSIGNAL, 0, 0)
+        if sent == EINTR {
+            continue
         }
-        if (sent <= 0) {
-            gui.quit = true;
-            return false;
+        if sent <= 0 {
+            gui.quit = true
+            return false
         }
-        size -= sent;
-        data += sent;
+        size -= sent
+        data += sent
     }
-    return true;
+    return true
 }

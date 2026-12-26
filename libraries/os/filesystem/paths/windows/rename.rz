@@ -1,0 +1,10 @@
+import (
+    text
+    windows
+)
+
+func rename(from string, to string) bool {
+    var wide_from [1024]u16
+    var wide_to [1024]u16
+    return to_utf16(wide_from, from) >= 0 && to_utf16(wide_to, to) >= 0 && MoveFileExW(wide_from, wide_to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) != 0
+}

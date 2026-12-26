@@ -1,41 +1,46 @@
-import parsing.nodes
+import (
+    parsing.nodes
+    parsing.statement_end
+)
 
-int parse_enum_member(Parser *parser, ulong *next) {
-    ParserToken *name = parse_expect_identifier(parser, "an enum member name")
-    int index = parse_node(parser, P_ENUM_MEMBER, name)
-    parser->nodes[index].token = name
-    if (parse_accept_op(parser, "=")) {
-        bool negative = parse_accept_op(parser, "-")
-        ParserToken *value = parse_peek(parser, 0)
-        if (value->kind != P_INT || value->integer > (ulong)2147483648) {
-            parse_token_error(parser, P_FOUND, value, "an enum value must be a whole number that fits an int, such as 4 or -1, found")
+func parse_enum_member(parser *Parser, next *u64) i32 {
+    var name *ParserToken = parse_expect_identifier(parser, "an enum member name")
+    var index i32 = parse_node(parser, P_ENUM_MEMBER, name)
+    parser.nodes[index].token = name
+    if parse_accept_op(parser, "=") {
+        var negative bool = parse_accept_op(parser, "-")
+        var value *ParserToken = parse_peek(parser, 0)
+        if value.kind != P_INT || value.integer > u64(2147483648) {
+            parse_token_error(parser, P_FOUND, value, "an enum value must be a whole number that fits an i32, such as 4 or -1, found")
             return 0
         }
         parse_take(parser)
-        *next = negative ? (ulong)0 - value->integer : value->integer
+        *next = negative ? u64(0) - value.integer : value.integer
     }
-    parser->nodes[index].value = *next;
-    *next = *next + (ulong)1
+    parser.nodes[index].value = *next
+    *next = *next + u64(1)
     return index
 }
 
-int parse_enum_node(Parser *parser, ParserToken *start) {
-    int index = parse_node(parser, P_ENUMERATION, start)
-    ParseNode *enumeration = &parser->nodes[index]
-    enumeration->token = parse_expect_identifier(parser, "an enum name")
+func parse_enum_node(parser *Parser, start *ParserToken, name *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_ENUMERATION, start)
+    var enumeration *ParseNode = &parser.nodes[index]
+    enumeration.token = name
     parse_expect_op(parser, "{")
-    ulong next = 0
-    int tail = 0
-    while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {
-        parse_link(parser, &enumeration->first, &tail, parse_enum_member(parser, &next))
-        if (!parse_accept_op(parser, ",")) {
-            parse_expect_op(parser, "}")
-            break
+    var next u64 = 0
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
+        parse_link(parser, &enumeration.first, &tail, parse_enum_member(parser, &next))
+        if !parse_accept_op(parser, ",") && !parse_accept_op(parser, ";") {
+            if !parse_op(parser, 0, "}") && !parse_at_statement_end(parser, 0) {
+                parse_expect_op(parser, "}")
+                break
+            }
         }
     }
-    if (parser->result->code == P_NO_ERROR && enumeration->first == 0) {
-        parse_error(parser, P_NO_MEMBERS, start->line, start->column, "enum")
-        parser->result->token = enumeration->token
+    if parser.result.code == P_NO_ERROR && enumeration.first == 0 {
+        parse_error(parser, P_NO_MEMBERS, start.line, start.column, "enum")
+        parser.result.token = enumeration.token
     }
     parse_accept_op(parser, ";")
     return index

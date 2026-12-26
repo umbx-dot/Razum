@@ -1,46 +1,46 @@
-ulong sf_sqrt64(ulong a) {
-    ulong abs_a = a & (ulong)0x7fffffffffffffff
-    ulong inf = (ulong)0x7ff0000000000000
-    ulong qnan = (ulong)0x7ff8000000000000
-    if (abs_a > inf) {
+func sf_sqrt64(a u64) u64 {
+    var abs_a u64 = a & u64(9223372036854775807)
+    var inf u64 = u64(9218868437227405312)
+    var qnan u64 = u64(9221120237041090560)
+    if abs_a > inf {
         return qnan
     }
-    if (abs_a == 0) {
+    if abs_a == 0 {
         return a
     }
-    if ((a >> 63) != 0) {
+    if a >> 63 != 0 {
         return qnan
     }
-    if (abs_a == inf) {
+    if abs_a == inf {
         return inf
     }
-    int exp = (int)(abs_a >> 52)
-    ulong sig = abs_a & (((ulong)1 << 52) - 1)
-    if (exp == 0) {
-        int shift = sf_clz64(sig) - 11
+    var exp i32 = i32(abs_a >> 52)
+    var sig u64 = abs_a & (u64(1) << 52) - 1
+    if exp == 0 {
+        var shift i32 = sf_clz64(sig) - 11
         sig <<= shift
         exp = 1 - shift
     } else {
-        sig |= ((ulong)1 << 52)
+        sig |= u64(1) << 52
     }
-    int uexp = exp - 1023
-    if ((uexp & 1) != 0) {
+    var uexp i32 = exp - 1023
+    if (uexp & 1) != 0 {
         sig <<= 1
         uexp--
     }
-    int res_exp = (uexp >> 1) + 1023
-    ulong q = 0
-    ulong rem = 0
-    for (int i = 54; i >= 0; i--) {
-        ulong bits = i >= 28 ? ((sig >> ((i - 28) * 2)) & 3) : 0
-        rem = (rem << 2) | bits
-        ulong cand = (q << 2) | 1
+    var res_exp i32 = (uexp >> 1) + 1023
+    var q u64 = 0
+    var rem u64 = 0
+    for i := i32(54); i >= 0; i-- {
+        var bits u64 = i >= 28 ? sig >> (i - 28) * 2 & 3 : 0
+        rem = rem << 2 | bits
+        var cand u64 = q << 2 | 1
         q <<= 1
-        if (rem >= cand) {
+        if rem >= cand {
             rem -= cand
             q |= 1
         }
     }
-    ulong packed = (q << 1) | (rem != 0 ? (ulong)1 : (ulong)0)
+    var packed u64 = q << 1 | (rem != 0 ? u64(1) : u64(0))
     return sf_pack64(0, res_exp, packed)
 }

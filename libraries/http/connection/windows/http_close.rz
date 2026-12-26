@@ -1,19 +1,21 @@
-import http.state;
-import http.tls;
-import windows;
-import winsock;
+import (
+    http.state
+    http.tls
+    windows
+    winsock
+)
 
-void http_close(HttpConnection *connection) {
-    http_untrack(connection.server, connection);
-    closesocket(connection.socket);
-    if (connection.pending != null) {
-        free(connection.pending);
+func http_close(connection *HttpConnection) {
+    http_untrack(connection.server, connection)
+    closesocket(connection.socket)
+    if connection.pending != nil {
+        free(connection.pending)
     }
-    if (connection.outgoing != null) {
-        free(connection.outgoing);
+    if connection.outgoing != nil {
+        free(connection.outgoing)
     }
-    if (connection.tls != null) {
-        http_tls_close(connection);
+    if connection.tls != nil {
+        http_tls_close(connection)
     }
-    free(connection);
+    free(connection)
 }

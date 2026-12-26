@@ -1,59 +1,59 @@
-ulong sf_mul64(ulong a, ulong b) {
-    ulong sign = (a ^ b) >> 63
-    ulong abs_a = a & (ulong)0x7fffffffffffffff
-    ulong abs_b = b & (ulong)0x7fffffffffffffff
-    ulong inf = (ulong)0x7ff0000000000000
-    ulong qnan = (ulong)0x7ff8000000000000
-    if (abs_a > inf || abs_b > inf) {
+func sf_mul64(a u64, b u64) u64 {
+    var sign u64 = (a ^ b) >> 63
+    var abs_a u64 = a & u64(9223372036854775807)
+    var abs_b u64 = b & u64(9223372036854775807)
+    var inf u64 = u64(9218868437227405312)
+    var qnan u64 = u64(9221120237041090560)
+    if abs_a > inf || abs_b > inf {
         return qnan
     }
-    if (abs_a == inf) {
-        return abs_b == 0 ? qnan : ((sign << 63) | inf)
+    if abs_a == inf {
+        return abs_b == 0 ? qnan : sign << 63 | inf
     }
-    if (abs_b == inf) {
-        return abs_a == 0 ? qnan : ((sign << 63) | inf)
+    if abs_b == inf {
+        return abs_a == 0 ? qnan : sign << 63 | inf
     }
-    if (abs_a == 0 || abs_b == 0) {
+    if abs_a == 0 || abs_b == 0 {
         return sign << 63
     }
-    int exp_a = (int)(abs_a >> 52)
-    int exp_b = (int)(abs_b >> 52)
-    ulong sig_a = abs_a & (((ulong)1 << 52) - 1)
-    ulong sig_b = abs_b & (((ulong)1 << 52) - 1)
-    if (exp_a == 0) {
-        int shift = sf_clz64(sig_a) - 11
+    var exp_a i32 = i32(abs_a >> 52)
+    var exp_b i32 = i32(abs_b >> 52)
+    var sig_a u64 = abs_a & (u64(1) << 52) - 1
+    var sig_b u64 = abs_b & (u64(1) << 52) - 1
+    if exp_a == 0 {
+        var shift i32 = sf_clz64(sig_a) - 11
         sig_a <<= shift
         exp_a = 1 - shift
     } else {
-        sig_a |= ((ulong)1 << 52)
+        sig_a |= u64(1) << 52
     }
-    if (exp_b == 0) {
-        int shift = sf_clz64(sig_b) - 11
+    if exp_b == 0 {
+        var shift i32 = sf_clz64(sig_b) - 11
         sig_b <<= shift
         exp_b = 1 - shift
     } else {
-        sig_b |= ((ulong)1 << 52)
+        sig_b |= u64(1) << 52
     }
-    ulong a0 = sig_a & (ulong)0xffffffff
-    ulong a1 = sig_a >> 32
-    ulong b0 = sig_b & (ulong)0xffffffff
-    ulong b1 = sig_b >> 32
-    ulong p00 = a0 * b0
-    ulong p01 = a0 * b1
-    ulong p10 = a1 * b0
-    ulong p11 = a1 * b1
-    ulong mid = (p00 >> 32) + (p01 & (ulong)0xffffffff) + (p10 & (ulong)0xffffffff)
-    ulong lo = (p00 & (ulong)0xffffffff) | (mid << 32)
-    ulong hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32)
-    int exp = exp_a + exp_b - 1023
-    ulong sig = 0
-    if ((hi >> 41) != 0) {
-        ulong sticky = (lo & (((ulong)1 << 50) - 1)) != 0 ? (ulong)1 : (ulong)0
-        sig = (hi << 14) | (lo >> 50) | sticky
+    var a0 u64 = sig_a & u64(4294967295)
+    var a1 u64 = sig_a >> 32
+    var b0 u64 = sig_b & u64(4294967295)
+    var b1 u64 = sig_b >> 32
+    var p00 u64 = a0 * b0
+    var p01 u64 = a0 * b1
+    var p10 u64 = a1 * b0
+    var p11 u64 = a1 * b1
+    var mid u64 = (p00 >> 32) + (p01 & u64(4294967295)) + (p10 & u64(4294967295))
+    var lo u64 = p00 & u64(4294967295) | mid << 32
+    var hi u64 = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32)
+    var exp i32 = exp_a + exp_b - 1023
+    var sig u64 = 0
+    if hi >> 41 != 0 {
+        var sticky u64 = (lo & (u64(1) << 50) - 1) != 0 ? u64(1) : u64(0)
+        sig = hi << 14 | lo >> 50 | sticky
         exp++
     } else {
-        ulong sticky = (lo & (((ulong)1 << 49) - 1)) != 0 ? (ulong)1 : (ulong)0
-        sig = (hi << 15) | (lo >> 49) | sticky
+        var sticky u64 = (lo & (u64(1) << 49) - 1) != 0 ? u64(1) : u64(0)
+        sig = hi << 15 | lo >> 49 | sticky
     }
     return sf_pack64(sign, exp, sig)
 }

@@ -1,4 +1,4 @@
-bool atomic_compare_exchange(long *target, long expected, long desired) {
+func atomic_compare_exchange(target *int, expected int, desired int) bool {
     asm {
         mov rcx, qword [rsp + .target]
         mov rax, qword [rsp + .expected]

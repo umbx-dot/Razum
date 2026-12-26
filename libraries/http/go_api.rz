@@ -1,0 +1,78 @@
+import (
+    http.client
+    http.routing
+    http.server
+    http.state
+    net
+)
+
+var __http_default_server *HttpServer = nil
+
+func (response *HttpClientResponse) Close() {
+    if response == nil {
+        return
+    }
+    http_client_free(response)
+    free(response)
+}
+
+func http__Get(url string) (*HttpClientResponse, error) {
+    var response *HttpClientResponse = new(HttpClientResponse)
+    if response == nil {
+        return nil, "out of memory"
+    }
+    var status i32 = http_get(response, url, 15000, 4194304)
+    if status != 0 {
+        free(response)
+        return nil, "http get failed"
+    }
+    return response, nil
+}
+
+func http__Post(url string, content_type string, body string) (*HttpClientResponse, error) {
+    var response *HttpClientResponse = new(HttpClientResponse)
+    if response == nil {
+        return nil, "out of memory"
+    }
+    var status i32 = http_post(response, url, content_type, body, 15000, 4194304)
+    if status != 0 {
+        free(response)
+        return nil, "http post failed"
+    }
+    return response, nil
+}
+
+func http__HandleFunc(pattern string, handler func(*HttpRequest, *HttpResponse)) {
+    if __http_default_server == nil {
+        __http_default_server = http_new()
+    }
+    if __http_default_server != nil {
+        http_route(__http_default_server, "*", pattern, handler)
+    }
+}
+
+func http__ListenAndServe(addr string, handler func(*HttpRequest, *HttpResponse)) error {
+    var host_buf [256]char
+    var port i32 = 0
+    if !net_split_host_port(addr, host_buf, &port) {
+        return "invalid address (expected host:port or :port)"
+    }
+    var host string = host_buf[0] == "\0" ? "0.0.0.0" : string(&host_buf[0])
+    var server *HttpServer = __http_default_server
+    if server == nil {
+        server = http_new()
+        if server == nil {
+            return "cannot create http server"
+        }
+    }
+    if handler != nil {
+        http_route(server, "*", "/", handler)
+    }
+    if !http_listen(server, host, port) {
+        return "http listen failed"
+    }
+    if !http_run(server) {
+        return "http serve failed"
+    }
+    return nil
+}

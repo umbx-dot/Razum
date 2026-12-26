@@ -1,9 +1,9 @@
-const uint AES_NI = 1 << 25;
-const uint GHASH_SIMD = (1 << 9) | (1 << 1);
-const uint AES_GCM_VAES = (uint)1 << 30;
-const uint AES_GCM_BULK = (uint)1 << 31;
+const AES_NI u32 = 1 << 25
+const GHASH_SIMD u32 = 1 << 9 | 1 << 1
+const AES_GCM_VAES u32 = u32(1) << 30
+const AES_GCM_BULK u32 = u32(1) << 31
 
-uint aes_cpu_features() {
+func aes_cpu_features() u32 {
     asm {
         mov r11, rbx
         xor eax, eax

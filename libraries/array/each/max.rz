@@ -1,12 +1,12 @@
-T array_max_T(T values[]) {
-    if (values.length == 0) {
-        return (T)0;
+func array_max_T(values []T) T {
+    if values.length == 0 {
+        return T(0)
     }
-    T largest = values[0];
-    for (long i = 1; i < values.length; i++) {
-        if (values[i] > largest) {
-            largest = values[i];
+    var largest T = values[0]
+    for i := 1; i < values.length; i++ {
+        if values[i] > largest {
+            largest = values[i]
         }
     }
-    return largest;
+    return largest
 }

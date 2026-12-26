@@ -1,5 +1,6 @@
 #include "parsing/parsing.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,13 +10,26 @@
 #include "parsing/native_parser.h"
 
 #ifndef RAZUM_NATIVE_FRONTEND
-static Import *parse_import(TokenStream *stream, const char *source_path) {
-    const Token *start = stream_advance(stream);
+static Import *parse_import_path(TokenStream *stream, const Token *start, const char *source_path) {
     TextBuffer name = {0};
-    text_append(&name, stream_expect_name(stream, "a library or module name")->text);
-    while (stream_accept_operator(stream, ".")) {
-        text_append(&name, ".");
-        text_append(&name, stream_expect_name(stream, "a folder name after '.'")->text);
+    if (stream_current(stream)->kind == TOKEN_STRING) {
+        const Token *text_token = stream_advance(stream);
+        if (text_token->string_length == 0) {
+            compile_error(text_token->line, text_token->column, "an import path cannot be empty");
+        }
+        for (size_t i = 0; i < text_token->string_length; i++) {
+            char ch = text_token->string_value[i];
+            if (ch == '/') {
+                ch = '.';
+            }
+            text_append_bytes(&name, &ch, 1);
+        }
+    } else {
+        text_append(&name, stream_expect_name(stream, "a library or module name")->text);
+        while (stream_accept_operator(stream, ".")) {
+            text_append(&name, ".");
+            text_append(&name, stream_expect_name(stream, "a folder name after '.'")->text);
+        }
     }
     stream_end_statement(stream);
     Import *import = arena_alloc(sizeof *import);
@@ -27,65 +41,185 @@ static Import *parse_import(TokenStream *stream, const char *source_path) {
     return import;
 }
 
-static Parameter *parse_parameter(TokenStream *stream, bool allow_sized) {
-    const Token *start = stream_current(stream);
-    if (!starts_declaration(stream)) {
-        compile_error(start->line, start->column, "expected a parameter type such as int, found %s", describe_token(start));
+static void parse_import_group(TokenStream *stream, Program *program, const char *source_path) {
+    stream_advance(stream);
+    if (!stream_accept_operator(stream, "(")) {
+        const Token *found = stream_current(stream);
+        compile_error(found->line, found->column, "imports must use parentheses, as in import ( \"fmt\" )");
     }
-    Parameter *parameter = arena_alloc(sizeof *parameter);
-    Shape *base = parse_shape(stream);
-    parameter->name = stream_expect_name(stream, "a parameter name")->text;
-    parameter->shape = parse_array_suffix(stream, base);
-    parameter->type = parameter->shape->kind;
-    parameter->line = start->line;
-    parameter->column = start->column;
-    if (parameter->type == TYPE_ARRAY && parameter->shape->count > 0 && !allow_sized) {
-        compile_error(start->line, start->column, "write an array parameter without its size, as in %s %s[]; its .length comes with it",
-                      describe_shape(parameter->shape->element), parameter->name);
+    while (!stream_accept_operator(stream, ")")) {
+        const Token *entry_start = stream_current(stream);
+        arena_list_push(&program->imports, parse_import_path(stream, entry_start, source_path));
     }
-    return parameter;
+    stream_accept_operator(stream, ";");
 }
 
-static Function *parse_function(TokenStream *stream, const Token *start, const Shape *shape, const Token *name, const char *extern_dll) {
+static Shape *clone_parameter_shape(const Shape *source) {
+    Shape *copy = arena_alloc(sizeof *copy);
+    *copy = *source;
+    return copy;
+}
+
+static void parse_parameter_group(TokenStream *stream, PointerList *parameters, bool allow_sized, bool allow_untyped) {
+    PointerList names = {0};
+    do {
+        arena_list_push(&names, (void *)stream_expect_name(stream, "a parameter name"));
+    } while (stream_accept_operator(stream, ","));
+    Shape *shape = NULL;
+    if (allow_untyped && stream_is_operator(stream, ")", 0)) {
+        const Token *first = LIST_AT(names, Token, 0);
+        shape = new_shape(TYPE_UNKNOWN, first->line, first->column);
+    } else {
+        shape = parse_shape(stream);
+        if (shape->kind == TYPE_ARRAY && shape->count > 0 && !allow_sized) {
+            const Token *first = LIST_AT(names, Token, 0);
+            compile_error(first->line, first->column, "write a slice parameter without its size, as in %s []%s; its .length comes with it",
+                          first->text, describe_shape(shape->element));
+        }
+    }
+    for (int index = 0; index < names.count; index++) {
+        const Token *name = LIST_AT(names, Token, index);
+        Parameter *parameter = arena_alloc(sizeof *parameter);
+        parameter->name = name->text;
+        parameter->shape = index == 0 ? shape : clone_parameter_shape(shape);
+        parameter->type = parameter->shape->kind;
+        parameter->line = name->line;
+        parameter->column = name->column;
+        arena_list_push(parameters, parameter);
+    }
+}
+
+static bool statement_returns_value(const Statement *statement) {
+    if (statement == NULL) {
+        return false;
+    }
+    switch (statement->kind) {
+        case STATEMENT_RETURN:
+            return statement->return_value != NULL;
+        case STATEMENT_BLOCK:
+            for (int index = 0; index < statement->block.count; index++) {
+                if (statement_returns_value(LIST_AT(statement->block, Statement, index))) {
+                    return true;
+                }
+            }
+            return false;
+        case STATEMENT_IF:
+            return statement_returns_value(statement->if_statement.then_branch) ||
+                   statement_returns_value(statement->if_statement.else_branch);
+        case STATEMENT_WHILE:
+        case STATEMENT_DO:
+            return statement_returns_value(statement->while_statement.body);
+        case STATEMENT_FOR:
+            return statement_returns_value(statement->for_statement.body);
+        case STATEMENT_SWITCH:
+            for (int index = 0; index < statement->switch_statement.cases.count; index++) {
+                if (statement_returns_value(LIST_AT(statement->switch_statement.cases, SwitchCase, index)->body)) {
+                    return true;
+                }
+            }
+            return false;
+        default:
+            return false;
+    }
+}
+
+static Function *parse_function(TokenStream *stream, const Token *start, const char *extern_dll, bool is_exported) {
     Function *function = arena_alloc(sizeof *function);
-    function->return_type = shape->kind;
-    function->return_shape = (Shape *)shape;
-    function->name = name->text;
     function->line = start->line;
     function->column = start->column;
+    function->extern_dll = extern_dll;
+    function->is_exported = is_exported;
+    const char *receiver_struct = NULL;
+    if (extern_dll == NULL && stream_accept_operator(stream, "(")) {
+        const Token *recv_name = stream_expect_name(stream, "a receiver name");
+        Shape *recv_shape = parse_shape(stream);
+        stream_expect_operator(stream, ")");
+        const Shape *base = recv_shape->kind == TYPE_POINTER ? recv_shape->element : recv_shape;
+        if (base == NULL || base->kind != TYPE_STRUCT || base->struct_name == NULL) {
+            compile_error(recv_shape->line, recv_shape->column, "a method receiver must be a struct or pointer to struct");
+        }
+        receiver_struct = base->struct_name;
+        Parameter *receiver = arena_alloc(sizeof *receiver);
+        receiver->name = recv_name->text;
+        receiver->shape = recv_shape;
+        receiver->type = recv_shape->kind;
+        receiver->line = recv_name->line;
+        receiver->column = recv_name->column;
+        arena_list_push(&function->parameters, receiver);
+    }
+    const Token *name = stream_expect_name(stream, "a function name");
+    if (receiver_struct != NULL) {
+        size_t size = strlen(receiver_struct) + strlen(name->text) + 3;
+        char *mangled = arena_alloc(size);
+        snprintf(mangled, size, "%s__%s", receiver_struct, name->text);
+        function->name = mangled;
+    } else {
+        function->name = name->text;
+    }
     stream_expect_operator(stream, "(");
     if (!stream_is_operator(stream, ")", 0)) {
         do {
-            arena_list_push(&function->parameters, parse_parameter(stream, extern_dll != NULL));
+            parse_parameter_group(stream, &function->parameters, extern_dll != NULL, extern_dll == NULL && !is_exported);
         } while (stream_accept_operator(stream, ","));
     }
     stream_expect_operator(stream, ")");
-    const Token *origin = stream_current(stream);
-    if (origin->kind == TOKEN_NAME && strcmp(origin->text, "from") == 0) {
-        stream_advance(stream);
-        const Token *source = stream_expect_name(stream, "a borrowed return's source parameter");
-        if (shape->kind != TYPE_ARRAY || pointer_mode(shape) != POINTER_SHARED) {
-            compile_error(origin->line, origin->column, "'from' requires a shared slice return type");
-        }
-        for (int index = 0; index < function->parameters.count; index++) {
-            const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-            if (strcmp(parameter->name, source->text) == 0 && pointer_mode(parameter->shape) == POINTER_SHARED) {
-                function->borrow_source = index + 1;
-                break;
-            }
-        }
-        if (function->borrow_source == 0) {
-            compile_error(source->line, source->column, "'%s' must name a shared borrow parameter", source->text);
+    for (int index = 0; index < function->parameters.count; index++) {
+        if (LIST_AT(function->parameters, Parameter, index)->type == TYPE_UNKNOWN) {
+            function->is_generic = true;
+            break;
         }
     }
-    function->extern_dll = extern_dll;
+    bool has_return = !stream_at_statement_end(stream, 0) && !stream_is_operator(stream, "{", 0);
+    if (has_return && stream_accept_operator(stream, "(")) {
+        function->return_shape = parse_shape(stream);
+        function->return_type = function->return_shape->kind;
+        function->result = RESULT_EXPLICIT;
+        while (stream_accept_operator(stream, ",")) {
+            Shape *extra = parse_shape(stream);
+            Shape *pointer = new_shape(TYPE_POINTER, extra->line, extra->column);
+            pointer->element = extra;
+            char name_buf[32];
+            snprintf(name_buf, sizeof name_buf, "@ret_%d", function->extra_returns + 1);
+            Parameter *out_param = arena_alloc(sizeof *out_param);
+            out_param->name = arena_copy_text(name_buf, strlen(name_buf));
+            out_param->shape = pointer;
+            out_param->type = TYPE_POINTER;
+            out_param->line = extra->line;
+            out_param->column = extra->column;
+            arena_list_push(&function->parameters, out_param);
+            function->extra_returns++;
+        }
+        stream_expect_operator(stream, ")");
+    } else if (has_return) {
+        function->return_shape = parse_shape(stream);
+        function->return_type = function->return_shape->kind;
+        function->result = RESULT_EXPLICIT;
+    } else if (extern_dll != NULL || is_exported || !stream_is_operator(stream, "{", 0)) {
+        function->return_shape = new_shape(TYPE_VOID, start->line, start->column);
+        function->return_type = TYPE_VOID;
+        function->result = RESULT_EXPLICIT;
+    } else if (strcmp(name->text, "main") == 0) {
+        function->return_shape = new_shape(TYPE_INT, start->line, start->column);
+        function->return_type = TYPE_INT;
+        function->result = RESULT_MAIN;
+    } else {
+        function->return_shape = new_shape(TYPE_VOID, start->line, start->column);
+        function->return_type = TYPE_VOID;
+        function->result = RESULT_EXPLICIT;
+    }
     if (extern_dll != NULL) {
         stream_end_statement(stream);
-    } else if (stream_accept_operator(stream, ";")) {
-        function->is_prototype = true;
-    } else {
+    } else if (stream_is_operator(stream, "{", 0)) {
         function->body = parse_block(stream);
         function->end_line = stream_peek(stream, -1)->line;
+        if (!has_return && !is_exported && function->result != RESULT_MAIN && statement_returns_value(function->body)) {
+            function->return_shape->kind = TYPE_UNKNOWN;
+            function->return_type = TYPE_UNKNOWN;
+            function->result = RESULT_PENDING;
+        }
+    } else {
+        stream_end_statement(stream);
+        function->is_prototype = true;
     }
     return function;
 }
@@ -105,16 +239,10 @@ static bool ends_with_dll(const char *text, size_t length) {
     return true;
 }
 
-static bool checked_prefix(const TokenStream *stream) {
-    const Token *token = stream_peek(stream, 0);
-    return token->kind == TOKEN_NAME && strcmp(token->text, "checked") == 0 &&
-           (stream_is_type(stream, 1) || stream_peek(stream, 1)->kind == TOKEN_NAME);
-}
-
 static const char *parse_dll_name(TokenStream *stream) {
     const Token *token = stream_current(stream);
     if (token->kind != TOKEN_STRING || token->string_length == 0) {
-        compile_error(token->line, token->column, "extern needs a DLL name in quotes, as in extern \"user32\" int MessageBoxA(...);");
+        compile_error(token->line, token->column, "extern needs a DLL name in quotes, as in extern \"user32\" func MessageBoxA(...) i32");
     }
     stream_advance(stream);
     size_t length = token->string_length;
@@ -136,18 +264,25 @@ static const char *parse_dll_name(TokenStream *stream) {
     return dll;
 }
 
-static GlobalVariable *parse_global(TokenStream *stream, const Token *start, Shape *base, const Token *name) {
-    if (pointer_mode(base) != POINTER_RAW) {
-        compile_error(start->line, start->column, "managed pointers cannot be stored in globals");
-    }
+static GlobalVariable *parse_global(TokenStream *stream, const Token *start, bool is_const, bool is_exported) {
+    const Token *name = stream_expect_name(stream, is_const ? "a constant name" : "a global variable name");
     GlobalVariable *variable = arena_alloc(sizeof *variable);
-    variable->shape = parse_array_suffix(stream, base);
-    variable->type = variable->shape->kind;
     variable->name = name->text;
     variable->line = start->line;
     variable->column = start->column;
+    variable->is_const = is_const;
+    variable->is_exported = is_exported;
+    if (stream_is_operator(stream, "=", 0)) {
+        variable->shape = new_shape(TYPE_UNKNOWN, start->line, start->column);
+    } else {
+        variable->shape = parse_shape(stream);
+    }
+    variable->type = variable->shape->kind;
     if (stream_accept_operator(stream, "=")) {
         variable->initial = parse_initializer(stream);
+    }
+    if (is_const && variable->initial == NULL) {
+        compile_error(start->line, start->column, "const '%s' needs a value, as in const %s = 10", name->text, name->text);
     }
     stream_end_statement(stream);
     return variable;
@@ -159,7 +294,6 @@ typedef struct {
     const char *source_path;
     const char *source_text;
     bool is_library;
-    bool checked_by_default;
 } ItemContext;
 
 static void parse_item(void *data) {
@@ -179,91 +313,78 @@ static void parse_item(void *data) {
     if (declares_program) {
         const Token *kind = stream_peek(stream, 1);
         if (strcmp(kind->text, "gui") != 0 && strcmp(kind->text, "console") != 0) {
-            compile_error(kind->line, kind->column, "a program is 'gui' (a window, no console) or 'console', as in program gui;");
+            compile_error(kind->line, kind->column, "a program is 'gui' (a window, no console) or 'console', as in program gui");
         }
         program->is_window_program = strcmp(kind->text, "gui") == 0;
         stream_advance(stream);
         stream_advance(stream);
         stream_end_statement(stream);
     } else if (stream_is_keyword(stream, "import")) {
-        arena_list_push(&program->imports, parse_import(stream, source_path));
-    } else if (stream_is_keyword(stream, "struct")) {
-        StructType *structure = parse_struct(stream);
-        structure->source_path = source_path;
-        arena_list_push(&program->structs, structure);
-    } else if (stream_is_keyword(stream, "enum")) {
-        EnumType *enumeration = parse_enum(stream);
-        enumeration->source_path = source_path;
-        arena_list_push(&program->enums, enumeration);
-    } else if (stream_accept_keyword(stream, "const")) {
-        Shape *base = parse_shape(stream);
-        const Token *name = stream_expect_name(stream, "a constant name");
-        GlobalVariable *variable = parse_global(stream, start, base, name);
-        if (variable->initial == NULL) {
-            compile_error(start->line, start->column, "const '%s' needs a value, as in const int %s = 10;", name->text, name->text);
+        parse_import_group(stream, program, source_path);
+    } else if (start->kind == TOKEN_NAME && strcmp(start->text, "type") == 0) {
+        stream_advance(stream);
+        const Token *name = stream_expect_name(stream, "a type name");
+        if (stream_accept_keyword(stream, "struct")) {
+            StructType *structure = parse_struct(stream, start, name);
+            structure->source_path = source_path;
+            arena_list_push(&program->structs, structure);
+        } else if (stream_accept_keyword(stream, "enum")) {
+            EnumType *enumeration = parse_enum(stream, start, name);
+            enumeration->source_path = source_path;
+            arena_list_push(&program->enums, enumeration);
+        } else {
+            const Token *found = stream_current(stream);
+            compile_error(found->line, found->column, "expected 'struct' or 'enum' after 'type %s', found %s",
+                          name->text, describe_token(found));
         }
-        variable->is_const = true;
+    } else if (stream_accept_keyword(stream, "const")) {
+        GlobalVariable *variable = parse_global(stream, start, true, false);
+        variable->source_path = source_path;
+        variable->is_library = is_library;
+        arena_list_push(&program->globals, variable);
+    } else if (stream_accept_keyword(stream, "var")) {
+        GlobalVariable *variable = parse_global(stream, start, false, false);
         variable->source_path = source_path;
         variable->is_library = is_library;
         arena_list_push(&program->globals, variable);
     } else if (stream_accept_keyword(stream, "extern")) {
         const char *dll = parse_dll_name(stream);
-        Shape *base = parse_shape(stream);
-        const Token *name = stream_expect_name(stream, "a function name");
-        if (!stream_is_operator(stream, "(", 0)) {
-            compile_error(name->line, name->column, "extern declares a function, as in extern \"%s\" int %s(...);", dll, name->text);
+        if (!stream_accept_keyword(stream, "func")) {
+            const Token *found = stream_current(stream);
+            compile_error(found->line, found->column, "expected 'func' after extern \"%s\", found %s", dll, describe_token(found));
         }
-        Function *function = parse_function(stream, start, base, name, dll);
+        Function *function = parse_function(stream, start, dll, false);
         function->source_path = source_path;
         function->source_text = source_text;
         function->is_library = is_library;
         arena_list_push(&program->functions, function);
-    } else if (stream_is_keyword(stream, "export") || checked_prefix(stream) || starts_declaration(stream)) {
-        bool is_exported = stream_accept_keyword(stream, "export");
-        bool checked_memory = checked_prefix(stream);
-        if (checked_memory) {
-            stream_advance(stream);
-        }
-        bool infer_result = stream_current(stream)->kind == TOKEN_NAME &&
-                            strcmp(stream_current(stream)->text, "local") == 0 &&
-                            stream_peek(stream, 1)->kind == TOKEN_NAME && stream_is_operator(stream, "(", 2);
-        Shape *base = infer_result ? new_shape(TYPE_UNKNOWN, start->line, start->column) : parse_shape(stream);
-        if (infer_result) {
-            stream_advance(stream);
-        }
-        const Token *name = stream_expect_name(stream, "a function or variable name");
-        if (stream_is_operator(stream, "(", 0)) {
-            Function *function = parse_function(stream, start, base, name, NULL);
-            if (infer_result) {
-                if (is_exported || function->is_prototype) {
-                    compile_error(start->line, start->column, "exported functions and forward declarations need an explicit return type");
-                }
-                function->result = strcmp(name->text, "main") == 0 ? RESULT_MAIN : RESULT_PENDING;
-                if (function->result == RESULT_MAIN) {
-                    function->return_type = TYPE_INT;
-                    base->kind = TYPE_INT;
-                }
-            }
-            function->is_exported = is_exported;
-            function->checked_memory = checked_memory || context->checked_by_default;
+    } else if (stream_accept_keyword(stream, "export")) {
+        if (stream_accept_keyword(stream, "func")) {
+            Function *function = parse_function(stream, start, NULL, true);
             function->source_path = source_path;
             function->source_text = source_text;
             function->is_library = is_library;
             arena_list_push(&program->functions, function);
-        } else {
-            if (checked_memory) {
-                compile_error(start->line, start->column, "checked belongs before a function declaration");
-            }
-            GlobalVariable *variable = parse_global(stream, start, base, name);
-            variable->is_exported = is_exported;
+        } else if (stream_accept_keyword(stream, "var")) {
+            GlobalVariable *variable = parse_global(stream, start, false, true);
             variable->source_path = source_path;
             variable->is_library = is_library;
             arena_list_push(&program->globals, variable);
+        } else {
+            const Token *found = stream_current(stream);
+            compile_error(found->line, found->column, "expected 'func' or 'var' after 'export', found %s", describe_token(found));
         }
+    } else if (stream_accept_keyword(stream, "func")) {
+        Function *function = parse_function(stream, start, NULL, false);
+        function->source_path = source_path;
+        function->source_text = source_text;
+        function->is_library = is_library;
+        arena_list_push(&program->functions, function);
     } else if (start->kind == TOKEN_ASM) {
         compile_error(start->line, start->column, "asm blocks belong inside a function");
     } else {
-        compile_error(start->line, start->column, "expected 'import', 'struct', 'enum', 'const', 'extern', a function or a global variable, found %s", describe_token(start));
+        compile_error(start->line, start->column, "expected 'import', 'type', 'const', 'var', 'func', 'extern' or 'export', found %s",
+                      describe_token(start));
     }
 }
 #endif
@@ -312,19 +433,12 @@ static void skip_to_next_item(TokenStream *stream, int item_start) {
 
 void parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library) {
     TokenStream stream = {tokens, 0};
-    const Token *first = stream_current(&stream);
-    bool checked_by_default = first->kind == TOKEN_NAME && strcmp(first->text, "checked") == 0 &&
-                              stream_is_operator(&stream, ";", 1);
-    if (checked_by_default) {
-        stream_advance(&stream);
-        stream_advance(&stream);
-    }
 #ifdef RAZUM_NATIVE_FRONTEND
     ParseNode initial[48];
 #endif
     ItemContext context = {
         .stream = &stream, .program = program, .source_path = source_path, .source_text = source_text,
-        .is_library = is_library, .checked_by_default = checked_by_default,
+        .is_library = is_library,
 #ifdef RAZUM_NATIVE_FRONTEND
         .nodes = initial, .initial_nodes = initial, .capacity = (int)(sizeof initial / sizeof initial[0]),
 #endif

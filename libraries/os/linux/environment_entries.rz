@@ -1,0 +1,5 @@
+func environment_entries() *int {
+    asm {
+        mov rax, [rz@environment]
+    }
+}

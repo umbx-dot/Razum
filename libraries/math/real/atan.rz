@@ -1,5 +1,7 @@
-import math.real.atan2;
+import (
+    math.real.atan2
+)
 
-double atan(double value) {
-    return atan2(value, 1.0);
+func atan(value float) float {
+    return atan2(value, 1.0)
 }

@@ -7,20 +7,26 @@ import threading
 
 
 Path("client.rz").write_text(
-    """import http.client
-import stdio
-import text
+    """import (
+    "fmt"
+    "http.client"
+    "os"
+    "text"
+)
 
-int main(string args[]) {
-    HttpClientResponse response
-    int result = http_https_get_ca(&response, args[1], 3000, 4096, args[2])
-    bool ok = result == 0 && response.status == 200 &&
-        equals((string)response.body, "Hello over TLS")
-    if (!ok) {
-        print(f"HTTPS error {result}, status {response.status}")
+func main() int {
+    var response HttpClientResponse
+    result := http_https_get_ca(&response, os.Args[1], 3000, 4096, os.Args[2])
+    ok := result == 0 && response.status == 200 &&
+        equals(string(response.body), "Hello over TLS")
+    if !ok {
+        fmt.Println(f"HTTPS error {result}, status {response.status}")
     }
     http_client_free(&response)
-    return ok ? 0 : 1
+    if ok {
+        return 0
+    }
+    return 1
 }
 """,
     encoding="utf-8",

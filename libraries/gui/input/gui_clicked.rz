@@ -1,8 +1,10 @@
-import gui.state;
+import (
+    gui.state
+)
 
-bool gui_clicked(int id, bool hovered) {
-    if (hovered && gui.pressed) {
-        gui.active = id;
+func gui_clicked(id i32, hovered bool) bool {
+    if hovered && gui.pressed {
+        gui.active = id
     }
-    return hovered && gui.released && gui.active == id;
+    return hovered && gui.released && gui.active == id
 }

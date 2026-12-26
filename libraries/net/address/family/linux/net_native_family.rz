@@ -1,15 +1,17 @@
-import net.types;
-import linux;
+import (
+    net.types
+    linux
+)
 
-int net_native_family(int family) {
-    if (family == NET_IPV4) {
-        return (int)AF_INET;
+func net_native_family(family i32) i32 {
+    if family == NET_IPV4 {
+        return i32(AF_INET)
     }
-    if (family == NET_IPV6) {
-        return (int)AF_INET6;
+    if family == NET_IPV6 {
+        return i32(AF_INET6)
     }
-    if (family == NET_ETHERNET) {
-        return 17;
+    if family == NET_ETHERNET {
+        return 17
     }
-    return NET_UNSUPPORTED;
+    return NET_UNSUPPORTED
 }

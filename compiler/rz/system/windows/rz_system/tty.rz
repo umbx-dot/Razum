@@ -1,0 +1,36 @@
+import (
+    windows
+    os
+    text.length
+)
+
+func rz_stdout_is_tty() bool {
+    var handle int = GetStdHandle(-11)
+    if handle == 0 || handle == -1 {
+        return false
+    }
+    var mode [1]u32
+    if GetConsoleMode(handle, mode) == 0 {
+        return false
+    }
+    SetConsoleMode(handle, mode[0] | u32(4))
+    return true
+}
+
+func rz_color_disabled() bool {
+    var nc string = os.Getenv("NO_COLOR")
+    return length(nc) > 0
+}
+
+func rz_ui_write_raw(text string) {
+    var size int = length(text)
+    if size <= 0 {
+        return
+    }
+    var handle int = GetStdHandle(-11)
+    if handle == 0 || handle == -1 {
+        return
+    }
+    var written [1]u32
+    WriteFile(handle, (*char)(text), u32(size), written, 0)
+}

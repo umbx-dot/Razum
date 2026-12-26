@@ -1,51 +1,56 @@
-import bridge.instruction
-import riscv64.immediate
-import riscv64.instruction
-import riscv64.ir_register
+import (
+    bridge.instruction
+    riscv64.immediate
+    riscv64.instruction
+    riscv64.ir_register
+)
 
-int riscv64_stack_offset(Riscv64Instruction words[], int at, int operation, int register, int offset) {
-    uint bits
-    bool store = false
-    bool address = false
-    switch (operation) {
+func riscv64_stack_offset(words []Riscv64Instruction, at i32, operation i32, register i32, offset i32) i32 {
+    var bits u32
+    var store bool = false
+    var address bool = false
+    switch operation {
     case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
-        if (operation == EncoderOperation.SUB_RSP) {
+        if operation == EncoderOperation.SUB_RSP {
             offset = -offset
         }
-        bits = 0x13
+        bits = 19
         address = true
     case EncoderOperation.ADDRESS_STACK:
-        bits = 0x13
+        bits = 19
         address = true
-    case EncoderOperation.LOAD_STACK32: bits = 0x2003
-    case EncoderOperation.RISCV64_LOAD_STACK64: bits = 0x3003
+    case EncoderOperation.LOAD_STACK32:
+        bits = 8195
+    case EncoderOperation.RISCV64_LOAD_STACK64:
+        bits = 12291
     case EncoderOperation.STORE_STACK32, EncoderOperation.STORE_STACK64:
-        bits = operation == EncoderOperation.STORE_STACK64 ? (uint)0x3023 : (uint)0x2023
+        bits = operation == EncoderOperation.STORE_STACK64 ? u32(12323) : u32(8227)
         store = true
-    default: return -1
+    default:
+        return -1
     }
-    if (!address && riscv64_ir_float(register)) {
+    if !address && riscv64_ir_float(register) {
         bits |= 4
     }
     register = operation == EncoderOperation.SUB_RSP || operation == EncoderOperation.ADD_RSP ? RISCV_SP : riscv64_ir_register(register)
-    int prefix = 0
-    int base = RISCV_SP
-    if (offset < -2048 || offset > 2047) {
-        prefix = riscv64_immediate(words, at, RISCV_ADDRESS, (long)offset)
-        if (at >= 0) {
-            int destination = address ? register : RISCV_ADDRESS
-            riscv64_set_instruction(&words[at + prefix], 0x33, destination, RISCV_SP, RISCV_ADDRESS, 0)
+    var prefix i32 = 0
+    var base i32 = RISCV_SP
+    if offset < -2048 || offset > 2047 {
+        prefix = riscv64_immediate(words, at, RISCV_ADDRESS, int(offset))
+        if at >= 0 {
+            var destination i32 = address ? register : RISCV_ADDRESS
+            riscv64_set_instruction(&words[at + prefix], 51, destination, RISCV_SP, RISCV_ADDRESS, 0)
         }
-        if (address) {
+        if address {
             return prefix + 1
         }
         prefix++
         base = RISCV_ADDRESS
         offset = 0
     }
-    if (at >= 0) {
-        int destination = store ? RISCV_ZERO : register
-        int value = store ? register : RISCV_ZERO
+    if at >= 0 {
+        var destination i32 = store ? RISCV_ZERO : register
+        var value i32 = store ? register : RISCV_ZERO
         riscv64_set_instruction(&words[at + prefix], bits, destination, base, value, offset)
     }
     return prefix + 1

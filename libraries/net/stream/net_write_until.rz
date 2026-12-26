@@ -1,29 +1,31 @@
-import net.socket;
-import net.types;
+import (
+    net.socket
+    net.types
+)
 
-int net_write_until(long socket, byte *data, int length, long deadline) {
-    int sent = 0;
-    while (sent < length) {
-        int remaining = net_stream_remaining(deadline);
-        if (remaining < -1) {
-            return remaining;
+func net_write_until(socket int, data *byte, length i32, deadline int) i32 {
+    var sent i32 = 0
+    for sent < length {
+        var remaining i32 = net_stream_remaining(deadline)
+        if remaining < -1 {
+            return remaining
         }
-        int count = net_send(socket, &data[sent], length - sent);
-        if (count > 0) {
-            sent += count;
-        } else if (count == 0) {
-            return NET_EOF;
-        } else if (net_would_block(count)) {
-            if (deadline == 0) {
-                return NET_WOULD_BLOCK;
+        var count i32 = net_send(socket, &data[sent], length - sent)
+        if count > 0 {
+            sent += count
+        } else if count == 0 {
+            return NET_EOF
+        } else if net_would_block(count) {
+            if deadline == 0 {
+                return NET_WOULD_BLOCK
             }
-            int waited = net_stream_wait(socket, NET_WRITE, deadline);
-            if (waited < 0) {
-                return waited;
+            var waited i32 = net_stream_wait(socket, NET_WRITE, deadline)
+            if waited < 0 {
+                return waited
             }
-        } else if (!net_was_interrupted(count)) {
-            return count;
+        } else if !net_was_interrupted(count) {
+            return count
         }
     }
-    return 0;
+    return 0
 }

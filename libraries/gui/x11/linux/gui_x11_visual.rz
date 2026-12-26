@@ -1,20 +1,19 @@
-bool gui_x11_visual(byte *setup, int size, int screen, uint wanted) {
-    int depths = (int)setup[screen + 39];
-    int position = screen + 40;
-    for (int depth = 0; depth < depths && size - position >= 8; depth++) {
-        int count = (int)setup[position + 2] | ((int)setup[position + 3] << 8);
-        position += 8;
-        if (count > (size - position) / 24) {
-            return false;
+func gui_x11_visual(setup *byte, size i32, screen i32, wanted u32) bool {
+    var depths i32 = i32(setup[screen + 39])
+    var position i32 = screen + 40
+    for depth := i32(0); depth < depths && size - position >= 8; depth++ {
+        var count i32 = i32(setup[position + 2]) | i32(setup[position + 3]) << 8
+        position += 8
+        if count > (size - position) / 24 {
+            return false
         }
-        for (int index = 0; index < count; index++) {
-            uint *visual = (uint *)&setup[position];
-            if (visual[0] == wanted) {
-                return setup[position + 4] == 4 && visual[2] == 0xFF0000 &&
-                       visual[3] == 0x00FF00 && visual[4] == 0x0000FF;
+        for index := i32(0); index < count; index++ {
+            var visual *u32 = (*u32)(&setup[position])
+            if visual[0] == wanted {
+                return setup[position + 4] == 4 && visual[2] == 16711680 && visual[3] == 65280 && visual[4] == 255
             }
-            position += 24;
+            position += 24
         }
     }
-    return false;
+    return false
 }

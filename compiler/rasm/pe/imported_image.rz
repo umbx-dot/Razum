@@ -1,83 +1,77 @@
-import bridge.instruction;
-import bridge.layout;
-import bytes.write_le;
-import pe.fix_import_references;
-import pe.dll_directories;
-import pe.image_header;
-import pe.import_layout;
-import pe.import_records;
-import pe.layout;
-import pe.section;
-import pe.write_imports;
+import (
+    bridge.instruction
+    bridge.layout
+    bytes.write_le
+    pe.fix_import_references
+    pe.dll_directories
+    pe.image_header
+    pe.import_layout
+    pe.import_records
+    pe.layout
+    pe.section
+    pe.write_imports
+)
 
-int pe64_imported_image(byte image[], int end, EncoderInstruction instructions[], EncoderPeLibrary libraries[],
-                             EncoderPeImport imports[], byte names[], EncoderLayout *code, PeDllDirectories *directories) {
-    if (end > 0x7fff0000 || imports.length == 0 || imports.length > 0x1000000 ||
-        libraries.length == 0 || libraries.length > imports.length) {
-        return -1;
+func pe64_imported_image(image []byte, end i32, instructions []EncoderInstruction, libraries []EncoderPeLibrary, imports []EncoderPeImport, names []byte, code *EncoderLayout, directories *PeDllDirectories) i32 {
+    if end > 2147418112 || imports.length == 0 || imports.length > 16777216 || libraries.length == 0 || libraries.length > imports.length {
+        return -1
     }
-    int data_size = end - code.data_offset;
-    int readonly_raw = code.readonly_size == 0 ? 0 : code.data_offset - code.readonly_offset;
-    int code_raw = code.data_offset - code.code_offset - readonly_raw;
-    int data_raw = (data_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
-    int loaded_data = (data_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT;
-    if ((long)code.data_rva + loaded_data > 0x7fff0000) {
-        return -1;
+    var data_size i32 = end - code.data_offset
+    var readonly_raw i32 = code.readonly_size == 0 ? 0 : code.data_offset - code.readonly_offset
+    var code_raw i32 = code.data_offset - code.code_offset - readonly_raw
+    var data_raw i32 = data_size + PE64_FILE_ALIGNMENT - 1 & -PE64_FILE_ALIGNMENT
+    var loaded_data i32 = data_size + PE64_PAGE_ALIGNMENT - 1 & -PE64_PAGE_ALIGNMENT
+    if int(code.data_rva) + loaded_data > 2147418112 {
+        return -1
     }
-    PeImportLayout layout;
-    layout.start = code.data_offset + data_raw;
-    layout.rva = code.data_rva + loaded_data;
-    layout.descriptors = (int)(libraries.length + 1) * 20;
-    long iat = (long)layout.start + ((layout.descriptors + 7) & -8);
-    int slots = (int)(imports.length + libraries.length);
-    long lookup = iat + slots * 8;
-    long strings = lookup + slots * 8;
-    long limit = strings + names.length + imports.length * 3;
-    long total = (limit + PE64_FILE_ALIGNMENT - 1) & -(long)PE64_FILE_ALIGNMENT;
-    if (total > image.length || total > 0x7fff0000 ||
-        (long)layout.rva + total - layout.start > 0x7fff0000) {
-        return -1;
+    var layout PeImportLayout
+    layout.start = code.data_offset + data_raw
+    layout.rva = code.data_rva + loaded_data
+    layout.descriptors = i32(libraries.length + 1) * 20
+    var iat int = int(layout.start) + (layout.descriptors + 7 & -8)
+    var slots i32 = i32(imports.length + libraries.length)
+    var lookup int = iat + slots * 8
+    var strings int = lookup + slots * 8
+    var limit int = strings + names.length + imports.length * 3
+    var total int = limit + PE64_FILE_ALIGNMENT - 1 & -int(PE64_FILE_ALIGNMENT)
+    if total > image.length || total > 2147418112 || int(layout.rva) + total - layout.start > 2147418112 {
+        return -1
     }
-    layout.iat = (int)iat;
-    layout.lookup = (int)lookup;
-    layout.strings = (int)strings;
-    layout.end = (int)limit;
-    for (int index = 0; index < code.code_offset; index++) {
-        image[index] = 0;
+    layout.iat = i32(iat)
+    layout.lookup = i32(lookup)
+    layout.strings = i32(strings)
+    layout.end = i32(limit)
+    for index := i32(0); index < code.code_offset; index++ {
+        image[index] = 0
     }
-    for (int index = end; index < total; index++) {
-        image[index] = 0;
+    for index := i32(end); index < total; index++ {
+        image[index] = 0
     }
-    if (!pe64_write_imports(image, libraries, imports, names, &layout) ||
-        !pe64_fix_import_references(image, instructions, imports, code, &layout)) {
-        return -1;
+    if !pe64_write_imports(image, libraries, imports, names, &layout) || !pe64_fix_import_references(image, instructions, imports, code, &layout) {
+        return -1
     }
-    int import_size = layout.end - layout.start;
-    int import_raw = (import_size + PE64_FILE_ALIGNMENT - 1) & -PE64_FILE_ALIGNMENT;
-    int image_size = layout.rva + ((import_size + PE64_PAGE_ALIGNMENT - 1) & -PE64_PAGE_ALIGNMENT);
-    int sections = pe64_image_header(image, code.code_rva, code_raw, readonly_raw + data_raw + import_raw, code.bss_size, image_size,
-                                     directories != null, data_size > 0, readonly_raw != 0, code.window_program);
-    if (directories != null) {
-        pe64_write_dll_directories(image, directories);
+    var import_size i32 = layout.end - layout.start
+    var import_raw i32 = import_size + PE64_FILE_ALIGNMENT - 1 & -PE64_FILE_ALIGNMENT
+    var image_size i32 = layout.rva + (import_size + PE64_PAGE_ALIGNMENT - 1 & -PE64_PAGE_ALIGNMENT)
+    var sections i32 = pe64_image_header(image, code.code_rva, code_raw, readonly_raw + data_raw + import_raw, code.bss_size, image_size, directories != nil, data_size > 0, readonly_raw != 0, code.window_program)
+    if directories != nil {
+        pe64_write_dll_directories(image, directories)
     }
-    const int optional = PE64_OPTIONAL_OFFSET;
-    encoder_write_le(image, optional + 120, (uint)layout.rva, 4);
-    encoder_write_le(image, optional + 124, (uint)layout.descriptors, 4);
-    encoder_write_le(image, optional + 208, (uint)(layout.rva + layout.iat - layout.start), 4);
-    encoder_write_le(image, optional + 212, (uint)(slots * 8), 4);
-    pe64_section(image, sections, ".text", (uint)(code.code_end - code.code_offset),
-                 (uint)code.code_rva, (uint)code_raw, (uint)code.code_offset, 0x60000020);
-    int section = pe64_readonly_section(image, sections + 40, code);
-    if (code.bss_size > 0) {
-        pe64_section(image, section, ".bss", (uint)code.bss_size, (uint)code.bss_rva, 0, 0, 0xc0000080);
-        section += 40;
+    const optional i32 = PE64_OPTIONAL_OFFSET
+    encoder_write_le(image, optional + 120, u32(layout.rva), 4)
+    encoder_write_le(image, optional + 124, u32(layout.descriptors), 4)
+    encoder_write_le(image, optional + 208, u32(layout.rva + layout.iat - layout.start), 4)
+    encoder_write_le(image, optional + 212, u32(slots * 8), 4)
+    pe64_section(image, sections, ".text", u32(code.code_end - code.code_offset), u32(code.code_rva), u32(code_raw), u32(code.code_offset), 1610612768)
+    var section i32 = pe64_readonly_section(image, sections + 40, code)
+    if code.bss_size > 0 {
+        pe64_section(image, section, ".bss", u32(code.bss_size), u32(code.bss_rva), 0, 0, 3221225600)
+        section += 40
     }
-    if (data_size > 0) {
-        pe64_section(image, section, ".data", (uint)data_size, (uint)code.data_rva,
-                     (uint)data_raw, (uint)code.data_offset, 0xc0000040);
-        section += 40;
+    if data_size > 0 {
+        pe64_section(image, section, ".data", u32(data_size), u32(code.data_rva), u32(data_raw), u32(code.data_offset), 3221225536)
+        section += 40
     }
-    pe64_section(image, section, ".idata", (uint)import_size, (uint)layout.rva,
-                 (uint)import_raw, (uint)layout.start, 0xc0000040);
-    return layout.start + import_raw;
+    pe64_section(image, section, ".idata", u32(import_size), u32(layout.rva), u32(import_raw), u32(layout.start), 3221225536)
+    return layout.start + import_raw
 }

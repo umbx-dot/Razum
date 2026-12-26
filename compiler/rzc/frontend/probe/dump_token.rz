@@ -1,41 +1,45 @@
-import stdio
-import lexing.state
+import (
+    stdio
+    lexing.state
+)
 
-void lex_dump_bytes(byte *bytes, int size) {
-    string digits = "0123456789abcdef"
-    for (int i = 0; i < size; i++) {
-        int value = (int)bytes[i]
+func lex_dump_bytes(bytes *byte, size i32) {
+    var digits string = "0123456789abcdef"
+    for i := i32(0); i < size; i++ {
+        var value i32 = i32(bytes[i])
         write_char(digits[value >> 4])
         write_char(digits[value & 15])
     }
 }
 
-void lex_dump_range(LexCursor *cursor, int first, int end) {
-    for (int index = first; index < end; index = cursor->items[index].next) {
-        LexToken *token = &cursor->items[index]
-        write_long(token->kind)
+func lex_dump_range(cursor *LexCursor, first i32, end i32) {
+    for index := i32(first); index < end; index = cursor.items[index].next {
+        var token *LexToken = &cursor.items[index]
+        write_long(token.kind)
         write_char("\t")
-        write_long(token->line)
+        write_long(token.line)
         write_char("\t")
-        write_long(token->column)
+        write_long(token.column)
         write_char("\t")
-        if (token->kind == LEX_FORMAT_TEXT) {
-            lex_dump_bytes(&cursor->text[token->value], token->value_size)
-        } else if (token->kind != LEX_FORMAT_VALUE) {
-            int length = 0
-            while (length < token->size && cursor->source[token->start + length] != 0) { length++; }
-            lex_dump_bytes(&cursor->source[token->start], length)
-            if (token->kind == LEX_INT || token->kind == LEX_CHAR) {
+        if token.kind == LEX_FORMAT_TEXT {
+            lex_dump_bytes(&cursor.text[token.value], token.value_size)
+        } else if token.kind != LEX_FORMAT_VALUE {
+            var length i32 = 0
+            for length < token.size && cursor.source[token.start + length] != 0 {
+                length++
+            }
+            lex_dump_bytes(&cursor.source[token.start], length)
+            if token.kind == LEX_INT || token.kind == LEX_CHAR {
                 write_char("\t")
-                write_ulong(token->integer)
-            } else if (token->kind == LEX_STRING) {
+                write_ulong(token.integer)
+            } else if token.kind == LEX_STRING {
                 write_char("\t")
-                lex_dump_bytes(&cursor->text[token->value], token->value_size)
+                lex_dump_bytes(&cursor.text[token.value], token.value_size)
             }
         }
         print("")
-        if (token->kind == LEX_FORMAT || token->kind == LEX_FORMAT_VALUE) {
-            lex_dump_range(cursor, index + 1, token->next)
+        if token.kind == LEX_FORMAT || token.kind == LEX_FORMAT_VALUE {
+            lex_dump_range(cursor, index + 1, token.next)
             print(")")
         }
     }

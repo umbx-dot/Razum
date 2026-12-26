@@ -1,0 +1,7 @@
+func (buffer *FileBuffer) read(path []char) FileBufferStatus {
+    return file_buffer_read(buffer, path)
+}
+
+func (buffer *FileBuffer) view() []byte {
+    return slice(buffer.bytes, 0, buffer.used)
+}

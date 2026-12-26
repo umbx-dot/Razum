@@ -1,52 +1,111 @@
-import manifest.target
+import (
+    manifest.target
+)
 
-void rz_visit_target(RzProject *project, RzTarget *target, RzList *order) {
-    if (target->visiting == 1) {
-        rz_fail(rz_three("target dependency cycle at '", target->name, "'"))
+func rz_visit_target(project *RzProject, target *RzTarget, order *RzList) {
+    if target.visiting == 1 {
+        rz_fail(rz_three("target dependency cycle at '", target.name, "'"))
     }
-    if (target->visiting == 2) { return; }
-    if (order != null && (target->platforms & project->platform) == 0) {
-        string parts[] = {"target '", target->name, "' is unavailable on ", rz_platform(project->platform, project->architecture)}
+    if target.visiting == 2 {
+        return
+    }
+    var bit int = rz_target_bit(project.platform, project.architecture)
+    if order != nil && (target.platforms & bit) == 0 {
+        var parts []string = {"target '", target.name, "' is unavailable on ", rz_platform(project.platform, project.architecture)}
         rz_fail(rz_concat(parts))
     }
-    if (order != null && project->architecture != RZ_X64 && project->architecture != RZ_RISCV64 && target->kind == RZ_CMAKE) {
-        string parts[] = {"target '", target->name, "': CMake targets are unavailable for ", rz_platform(project->platform, project->architecture)}
+    if order != nil && project.architecture != RZ_X64 && project.architecture != RZ_RISCV64 && target.kind == RZ_CMAKE {
+        var parts []string = {"target '", target.name, "': CMake targets are unavailable for ", rz_platform(project.platform, project.architecture)}
         rz_fail(rz_concat(parts))
     }
-    target->visiting = 1
-    for (int i = 0; i < target->needs.count; i++) {
-        string name = (string)(char *)target->needs.items[i]
-        RzTarget *need = rz_find_target(project, name)
-        if (need == null) {
-            string parts[] = {"target '", target->name, "' depends on missing target '", name, "'"}
+    target.visiting = 1
+    for i := i32(0); i < target.needs.count; i++ {
+        var name string = string((*char)(target.needs.items[i]))
+        var need *RzTarget = rz_find_target(project, name)
+        if need == nil {
+            var parts []string = {"target '", target.name, "' depends on missing target '", name, "'"}
             rz_fail(rz_concat(parts))
         }
         rz_visit_target(project, need, order)
     }
-    target->visiting = 2
-    if (order != null) { rz_push(order, (long)target); }
+    target.visiting = 2
+    if order != nil {
+        rz_push(order, int(target))
+    }
 }
 
-void rz_build_order(RzProject *project, string requested, RzList *order) {
-    for (int i = 0; i < project->targets.count; i++) {
-        RzTarget *target = (RzTarget *)project->targets.items[i]
-        rz_visit_target(project, target, null)
+func rz_validate_targets(project *RzProject) {
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        target.visiting = 0
     }
-    for (int i = 0; i < project->targets.count; i++) {
-        RzTarget *target = (RzTarget *)project->targets.items[i]
-        target->visiting = 0
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        rz_visit_target(project, target, nil)
     }
-    if ((long)requested != 0) {
-        RzTarget *target = rz_find_target(project, requested)
-        if (target == null) { rz_fail(rz_three("unknown target '", requested, "'")); }
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        target.visiting = 0
+    }
+}
+
+func rz_project_build_mask(project *RzProject, options *RzOptions) int {
+    if options.platform_mask != 0 {
+        return options.platform_mask
+    }
+    if int(options.target) != 0 {
+        var target *RzTarget = rz_find_target(project, options.target)
+        if target != nil && target.explicit_platforms != 0 {
+            return target.explicit_platforms
+        }
+        if project.platforms != 0 {
+            return project.platforms
+        }
+        return rz_target_bit(RZ_HOST, RZ_HOST_ARCH)
+    }
+    if project.platforms != 0 {
+        return project.platforms
+    }
+    var mask int = 0
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        mask |= target.explicit_platforms
+    }
+    if mask != 0 {
+        return mask
+    }
+    return rz_target_bit(RZ_HOST, RZ_HOST_ARCH)
+}
+
+func rz_build_order(project *RzProject, requested string, order *RzList, allow_empty bool) bool {
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        target.visiting = 0
+        target.dirty = false
+    }
+    var bit int = rz_target_bit(project.platform, project.architecture)
+    if int(requested) != 0 {
+        var target *RzTarget = rz_find_target(project, requested)
+        if target == nil {
+            rz_fail(rz_three("unknown target '", requested, "'"))
+        }
+        if allow_empty && (target.platforms & bit) == 0 {
+            return false
+        }
         rz_visit_target(project, target, order)
     } else {
-        for (int i = 0; i < project->targets.count; i++) {
-            RzTarget *target = (RzTarget *)project->targets.items[i]
-            if ((target->platforms & project->platform) != 0) { rz_visit_target(project, target, order); }
+        for i := i32(0); i < project.targets.count; i++ {
+            var target *RzTarget = (*RzTarget)(project.targets.items[i])
+            if (target.platforms & bit) != 0 {
+                rz_visit_target(project, target, order)
+            }
         }
     }
-    if (order->count == 0) {
-        rz_fail(rz_pair("no build targets available for ", rz_platform(project->platform, project->architecture)))
+    if order.count == 0 {
+        if allow_empty {
+            return false
+        }
+        rz_fail(rz_pair("no build targets available for ", rz_platform(project.platform, project.architecture)))
     }
+    return true
 }

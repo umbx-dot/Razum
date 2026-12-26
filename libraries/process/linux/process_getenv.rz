@@ -1,23 +1,33 @@
-import linux;
-import text;
+import (
+    linux
+    text
+)
 
-bool process_getenv(string key, char output[]) {
-    if (output.length == 0) { return false; }
-    output[0] = "\0";
-    char **entries = (char **)process_environment();
-    long key_size = length(key);
-    if (entries == null || key_size == 0) { return false; }
-    for (long index = 0; entries[index] != null; index++) {
-        string value = (string)entries[index];
-        long position = 0;
-        while (position < key_size && value[position] != "\0" && value[position] == key[position]) { position++; }
-        if (position == key_size && value[position] == "=") {
-            string found = (string)&value[position + 1];
-            long size = length(found);
-            if (size <= 0 || size >= output.length) { return false; }
-            copy(output, found);
-            return true;
+func process_getenv(key string, output []char) bool {
+    if output.length == 0 {
+        return false
+    }
+    output[0] = "\0"
+    var entries **char = (**char)(process_environment())
+    var key_size int = length(key)
+    if entries == nil || key_size == 0 {
+        return false
+    }
+    for index := 0; entries[index] != nil; index++ {
+        var value string = string(entries[index])
+        var position int = 0
+        for position < key_size && value[position] != "\0" && value[position] == key[position] {
+            position++
+        }
+        if position == key_size && value[position] == "=" {
+            var found string = string(&value[position + 1])
+            var size int = length(found)
+            if size <= 0 || size >= output.length {
+                return false
+            }
+            copy(output, found)
+            return true
         }
     }
-    return false;
+    return false
 }

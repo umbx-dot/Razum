@@ -1,13 +1,13 @@
-bool is_utf8(string text) {
-    long index = 0;
-    while (text[index] != "\0") {
-        int size = 0;
-        int value = utf8_decode(text, index, &size);
-        bool replacement_written = text[index] == (char)0xEF && text[index + 1] == (char)0xBF && text[index + 2] == (char)0xBD;
-        if (value == 0xFFFD && !replacement_written) {
-            return false;
+func is_utf8(text string) bool {
+    var index int = 0
+    for text[index] != "\0" {
+        var size i32 = 0
+        var value i32 = utf8_decode(text, index, &size)
+        var replacement_written bool = text[index] == char(239) && text[index + 1] == char(191) && text[index + 2] == char(189)
+        if value == 65533 && !replacement_written {
+            return false
         }
-        index += size;
+        index += size
     }
-    return true;
+    return true
 }

@@ -1,23 +1,24 @@
-import gui.state;
-import gui.typography;
+import (
+    gui.state
+    gui.typography
+    text
+)
 
-import text;
-
-int gui_caret_at(char text[], double x) {
-    int size = (int)length(text);
-    int best = 0;
-    double best_distance = x < 0 ? -x : x;
-    int index = 0;
-    while (index < size) {
-        index = gui_step(text, index, 1);
-        double distance = gui_prefix_width(text, index) - x;
-        if (distance < 0) {
-            distance = -distance;
+func gui_caret_at(text []char, x float) i32 {
+    var size i32 = i32(length(text))
+    var best i32 = 0
+    var best_distance float = x < 0 ? -x : x
+    var index i32 = 0
+    for index < size {
+        index = gui_step(text, index, 1)
+        var distance float = gui_prefix_width(text, index) - x
+        if distance < 0 {
+            distance = -distance
         }
-        if (distance < best_distance) {
-            best = index;
-            best_distance = distance;
+        if distance < best_distance {
+            best = index
+            best_distance = distance
         }
     }
-    return best;
+    return best
 }

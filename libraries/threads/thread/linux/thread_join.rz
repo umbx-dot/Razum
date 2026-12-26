@@ -1,12 +1,14 @@
-import linux;
-import threads.system;
+import (
+    linux
+    threads.system
+)
 
-void thread_join(long thread) {
-    ThreadControl *control = (ThreadControl *)thread;
-    int id = futex_load(&control.id);
-    while (id != 0) {
-        futex(&control.id, FUTEX_WAIT, (long)id, 0);
-        id = futex_load(&control.id);
+func thread_join(thread int) {
+    var control *ThreadControl = (*ThreadControl)(thread)
+    var id i32 = futex_load(&control.id)
+    for id != 0 {
+        futex(&control.id, FUTEX_WAIT, int(id), 0)
+        id = futex_load(&control.id)
     }
-    thread_release(control);
+    thread_release(control)
 }

@@ -1,10 +1,10 @@
-struct EncoderPeLibrary {
-    int name;
-    int count;
-    int first_slot;
+type EncoderPeLibrary struct {
+    name i32
+    count i32
+    first_slot i32
 }
 
-struct EncoderPeImport {
-    int name;
-    int slot;
+type EncoderPeImport struct {
+    name i32
+    slot i32
 }

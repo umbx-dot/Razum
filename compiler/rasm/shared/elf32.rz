@@ -1,215 +1,228 @@
-import bytes.write_ordered;
-import elf.abi32;
-import elf.header32;
-import object.elf32;
-import object.symbol;
+import (
+    bytes.write_ordered
+    elf.abi32
+    elf.header32
+    object.elf32
+    object.symbol
+)
 
-const int ELF32_SHARED_CODE = 192;
-const int ELF32_DYN_SIZE = 96;
+const ELF32_SHARED_CODE i32 = 192
+const ELF32_DYN_SIZE i32 = 96
 
-void elf32_phdr(byte image[], int at, bool big, uint kind, uint offset, uint vaddr, uint filesz, uint memsz, uint flags, uint align) {
-    encoder_write_ordered(image, at, kind, 4, big);
-    encoder_write_ordered(image, at + 4, offset, 4, big);
-    encoder_write_ordered(image, at + 8, vaddr, 4, big);
-    encoder_write_ordered(image, at + 12, vaddr, 4, big);
-    encoder_write_ordered(image, at + 16, filesz, 4, big);
-    encoder_write_ordered(image, at + 20, memsz, 4, big);
-    encoder_write_ordered(image, at + 24, flags, 4, big);
-    encoder_write_ordered(image, at + 28, align, 4, big);
+func elf32_phdr(image []byte, at i32, big bool, kind u32, offset u32, vaddr u32, filesz u32, memsz u32, flags u32, align u32) {
+    encoder_write_ordered(image, at, kind, 4, big)
+    encoder_write_ordered(image, at + 4, offset, 4, big)
+    encoder_write_ordered(image, at + 8, vaddr, 4, big)
+    encoder_write_ordered(image, at + 12, vaddr, 4, big)
+    encoder_write_ordered(image, at + 16, filesz, 4, big)
+    encoder_write_ordered(image, at + 20, memsz, 4, big)
+    encoder_write_ordered(image, at + 24, flags, 4, big)
+    encoder_write_ordered(image, at + 28, align, 4, big)
 }
 
-bool elf32_shared_hash(byte image[], int at, bool big, int buckets, EncoderObjectSymbol symbols[], byte names[]) {
-    int bucket_table = at + 8;
-    int chains = bucket_table + buckets * 4;
-    encoder_write_ordered(image, at, (uint)buckets, 4, big);
-    encoder_write_ordered(image, at + 4, (uint)(symbols.length + 1), 4, big);
-    for (int index = 0; index < symbols.length; index++) {
-        int position = symbols[index].name;
-        if (position < 0 || position >= names.length) {
-            return false;
+func elf32_shared_hash(image []byte, at i32, big bool, buckets i32, symbols []EncoderObjectSymbol, names []byte) bool {
+    var bucket_table i32 = at + 8
+    var chains i32 = bucket_table + buckets * 4
+    encoder_write_ordered(image, at, u32(buckets), 4, big)
+    encoder_write_ordered(image, at + 4, u32(symbols.length + 1), 4, big)
+    for index := i32(0); index < symbols.length; index++ {
+        var position i32 = symbols[index].name
+        if position < 0 || position >= names.length {
+            return false
         }
-        uint hash = 0;
-        while (position < names.length && names[position] != 0) {
-            hash = (hash << 4) + (uint)names[position];
-            uint high = hash & 0xf0000000;
-            hash ^= high >> 24;
-            hash &= ~high;
-            position++;
+        var hash u32 = 0
+        for position < names.length && names[position] != 0 {
+            hash = (hash << 4) + u32(names[position])
+            var high u32 = hash & 4026531840
+            hash ^= high >> 24
+            hash &= ~high
+            position++
         }
-        if (position == names.length) {
-            return false;
+        if position == names.length {
+            return false
         }
-        int cell = bucket_table + (int)(hash % (uint)buckets) * 4;
-        int chain = chains + (index + 1) * 4;
-        for (int byte_index = 0; byte_index < 4; byte_index++) {
-            image[chain + byte_index] = image[cell + byte_index];
+        var cell i32 = bucket_table + i32(hash % u32(buckets)) * 4
+        var chain i32 = chains + (index + 1) * 4
+        for byte_index := i32(0); byte_index < 4; byte_index++ {
+            image[chain + byte_index] = image[cell + byte_index]
         }
-        encoder_write_ordered(image, cell, (uint)(index + 1), 4, big);
+        encoder_write_ordered(image, cell, u32(index + 1), 4, big)
     }
-    return true;
+    return true
 }
 
-int elf32_shared_layout_rw(int text_end, Elf32Abi abi, int fixup_count, int symbol_count, int names_len, int soname_len) {
-    bool rela = elf32_uses_rela(abi);
-    int rel_offset = (text_end + 3) & ~3;
-    int rel_size = fixup_count * (rela ? 12 : 8);
-    int dynsym_offset = rel_offset + rel_size;
-    int dynsym_size = (symbol_count + 1) * 16;
-    int dynstr_offset = dynsym_offset + dynsym_size;
-    int dynstr_size = 1 + names_len + soname_len;
-    int hash_offset = (dynstr_offset + dynstr_size + 3) & ~3;
-    int buckets = symbol_count + 1;
-    int hash_size = 8 + 4 * (buckets + symbol_count + 1);
-    return (hash_offset + hash_size + 15) & ~15;
+func elf32_shared_layout_rw(text_end i32, abi Elf32Abi, fixup_count i32, symbol_count i32, names_len i32, soname_len i32) i32 {
+    var rela bool = elf32_uses_rela(abi)
+    var rel_offset i32 = text_end + 3 & ~3
+    var rel_size i32 = fixup_count * (rela ? 12 : 8)
+    var dynsym_offset i32 = rel_offset + rel_size
+    var dynsym_size i32 = (symbol_count + 1) * 16
+    var dynstr_offset i32 = dynsym_offset + dynsym_size
+    var dynstr_size i32 = 1 + names_len + soname_len
+    var hash_offset i32 = dynstr_offset + dynstr_size + 3 & ~3
+    var buckets i32 = symbol_count + 1
+    var hash_size i32 = 8 + 4 * (buckets + symbol_count + 1)
+    return hash_offset + hash_size + 15 & ~15
 }
 
-int elf32_shared(byte image[], Elf32Abi abi, int text_end, int literal_offset, int data_size, int zero_fill,
-                 int labels[], EncoderObjectSymbol symbols[], byte names[], byte soname[], ulong fixups[]) {
-    if (soname.length < 2 || soname[soname.length - 1] != 0) { return -1; }
-    bool big = elf32_big_endian(abi);
-    bool rela = elf32_uses_rela(abi);
-    bool has_bss = zero_fill > 0;
-    int rel_offset = (text_end + 3) & ~3;
-    int rel_ent = rela ? 12 : 8;
-    int rel_size = (int)fixups.length * rel_ent;
-    int dynsym_offset = rel_offset + rel_size;
-    int dynsym_size = ((int)symbols.length + 1) * 16;
-    int dynstr_offset = dynsym_offset + dynsym_size;
-    int dynstr_size = 1 + (int)names.length + (int)soname.length;
-    int hash_offset = (dynstr_offset + dynstr_size + 3) & ~3;
-    int buckets = (int)symbols.length + 1;
-    int hash_size = 8 + 4 * (buckets + (int)symbols.length + 1);
-    int rx_end = hash_offset + hash_size;
-    int rw_offset = (rx_end + 15) & ~15;
-    uint rw_vaddr = (uint)(rw_offset + ELF32_PAGE);
-    int data_offset = rw_offset + ELF32_DYN_SIZE;
-    uint data_vaddr = rw_vaddr + (uint)ELF32_DYN_SIZE;
-    uint bss_vaddr = data_vaddr + (uint)((data_size + 15) & ~15);
-    int rw_filesz = ELF32_DYN_SIZE + data_size;
-    int rw_memsz = has_bss ? (int)(bss_vaddr + (uint)zero_fill - rw_vaddr) : rw_filesz;
-    int shstr_offset = data_offset + data_size;
-    string shstr = rela ? "\0.text\0.data\0.rela.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab\0.bss\0"
-                        : "\0.text\0.data\0.rel.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab\0.bss\0";
-    int base_shstr = rela ? 64 : 63;
-    int shstr_size = has_bss ? base_shstr + 5 : base_shstr;
-    int section_table = (shstr_offset + shstr_size + 3) & ~3;
-    int section_count = has_bss ? 10 : 9;
-    int total = section_table + section_count * 40;
-    if (total > image.length) { return -1; }
-    for (int index = 0; index < ELF32_SHARED_CODE; index++) {
-        image[index] = 0;
+func elf32_shared(image []byte, abi Elf32Abi, text_end i32, literal_offset i32, data_size i32, zero_fill i32, labels []i32, symbols []EncoderObjectSymbol, names []byte, soname []byte, fixups []u64) i32 {
+    if soname.length < 2 || soname[soname.length - 1] != 0 {
+        return -1
     }
-    for (int index = text_end; index < data_offset; index++) {
-        image[index] = 0;
+    var big bool = elf32_big_endian(abi)
+    var rela bool = elf32_uses_rela(abi)
+    var has_bss bool = zero_fill > 0
+    var rel_offset i32 = text_end + 3 & ~3
+    var rel_ent i32 = rela ? 12 : 8
+    var rel_size i32 = i32(fixups.length) * rel_ent
+    var dynsym_offset i32 = rel_offset + rel_size
+    var dynsym_size i32 = (i32(symbols.length) + 1) * 16
+    var dynstr_offset i32 = dynsym_offset + dynsym_size
+    var dynstr_size i32 = 1 + i32(names.length) + i32(soname.length)
+    var hash_offset i32 = dynstr_offset + dynstr_size + 3 & ~3
+    var buckets i32 = i32(symbols.length) + 1
+    var hash_size i32 = 8 + 4 * (buckets + i32(symbols.length) + 1)
+    var rx_end i32 = hash_offset + hash_size
+    var rw_offset i32 = rx_end + 15 & ~15
+    var rw_vaddr u32 = u32(rw_offset + ELF32_PAGE)
+    var data_offset i32 = rw_offset + ELF32_DYN_SIZE
+    var data_vaddr u32 = rw_vaddr + u32(ELF32_DYN_SIZE)
+    var bss_vaddr u32 = data_vaddr + u32(data_size + 15 & ~15)
+    var rw_filesz i32 = ELF32_DYN_SIZE + data_size
+    var rw_memsz i32 = has_bss ? i32(bss_vaddr + u32(zero_fill) - rw_vaddr) : rw_filesz
+    var shstr_offset i32 = data_offset + data_size
+    var shstr string = rela ? "\0.text\0.data\0.rela.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab\0.bss\0" : "\0.text\0.data\0.rel.dyn\0.dynsym\0.dynstr\0.hash\0.dynamic\0.shstrtab\0.bss\0"
+    var base_shstr i32 = rela ? 64 : 63
+    var shstr_size i32 = has_bss ? base_shstr + 5 : base_shstr
+    var section_table i32 = shstr_offset + shstr_size + 3 & ~3
+    var section_count i32 = has_bss ? 10 : 9
+    var total i32 = section_table + section_count * 40
+    if total > image.length {
+        return -1
     }
-    for (int index = shstr_offset; index < total; index++) {
-        image[index] = 0;
+    for index := i32(0); index < ELF32_SHARED_CODE; index++ {
+        image[index] = 0
     }
-    uint flags = elf32_flags(abi);
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        flags |= 6;
+    for index := i32(text_end); index < data_offset; index++ {
+        image[index] = 0
     }
-    encoder_write_le(image, 0, 0x464c457f, 4);
-    image[4] = 1;
-    image[5] = (byte)(big ? 2 : 1);
-    image[6] = 1;
-    encoder_write_ordered(image, 16, 3, 2, big);
-    encoder_write_ordered(image, 18, (uint)elf32_machine(abi), 2, big);
-    encoder_write_ordered(image, 20, 1, 4, big);
-    encoder_write_ordered(image, 28, 52, 4, big);
-    encoder_write_ordered(image, 32, (uint)section_table, 4, big);
-    encoder_write_ordered(image, 36, flags, 4, big);
-    encoder_write_ordered(image, 40, 52, 2, big);
-    encoder_write_ordered(image, 42, 32, 2, big);
-    encoder_write_ordered(image, 44, 4, 2, big);
-    encoder_write_ordered(image, 46, 40, 2, big);
-    encoder_write_ordered(image, 48, (uint)section_count, 2, big);
-    encoder_write_ordered(image, 50, 8, 2, big);
-
-    elf32_phdr(image, 52, big, 1, 0, 0, (uint)rx_end, (uint)rx_end, 5, ELF32_PAGE);
-    elf32_phdr(image, 84, big, 1, (uint)rw_offset, rw_vaddr, (uint)rw_filesz, (uint)rw_memsz, 6, ELF32_PAGE);
-    elf32_phdr(image, 116, big, 2, (uint)rw_offset, rw_vaddr, ELF32_DYN_SIZE, ELF32_DYN_SIZE, 6, 4);
-    elf32_phdr(image, 148, big, 0x6474e551, 0, 0, 0, 0, 6, 16);
-
-    int at = rel_offset;
-    uint rel_kind = elf32_reloc_relative(abi);
-    for fixup in fixups {
-        uint site = (uint)(fixup & 0xffffffff);
-        uint target_id = (uint)(fixup >> 32);
-        if (site > (uint)data_size - 4) { return -1; }
-        uint target_vaddr = 0;
-        if ((target_id & 0x80000000) != 0) {
-            int label = (int)(target_id & 0x7fffffff);
-            if (label < 0 || label >= labels.length || labels[label] < ELF32_SHARED_CODE) { return -1; }
-            target_vaddr = (uint)labels[label];
+    for index := i32(shstr_offset); index < total; index++ {
+        image[index] = 0
+    }
+    var flags u32 = elf32_flags(abi)
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        flags |= 6
+    }
+    encoder_write_le(image, 0, 1179403647, 4)
+    image[4] = 1
+    image[5] = byte(big ? 2 : 1)
+    image[6] = 1
+    encoder_write_ordered(image, 16, 3, 2, big)
+    encoder_write_ordered(image, 18, u32(elf32_machine(abi)), 2, big)
+    encoder_write_ordered(image, 20, 1, 4, big)
+    encoder_write_ordered(image, 28, 52, 4, big)
+    encoder_write_ordered(image, 32, u32(section_table), 4, big)
+    encoder_write_ordered(image, 36, flags, 4, big)
+    encoder_write_ordered(image, 40, 52, 2, big)
+    encoder_write_ordered(image, 42, 32, 2, big)
+    encoder_write_ordered(image, 44, 4, 2, big)
+    encoder_write_ordered(image, 46, 40, 2, big)
+    encoder_write_ordered(image, 48, u32(section_count), 2, big)
+    encoder_write_ordered(image, 50, 8, 2, big)
+    elf32_phdr(image, 52, big, 1, 0, 0, u32(rx_end), u32(rx_end), 5, ELF32_PAGE)
+    elf32_phdr(image, 84, big, 1, u32(rw_offset), rw_vaddr, u32(rw_filesz), u32(rw_memsz), 6, ELF32_PAGE)
+    elf32_phdr(image, 116, big, 2, u32(rw_offset), rw_vaddr, ELF32_DYN_SIZE, ELF32_DYN_SIZE, 6, 4)
+    elf32_phdr(image, 148, big, 1685382481, 0, 0, 0, 0, 6, 16)
+    var at i32 = rel_offset
+    var rel_kind u32 = elf32_reloc_relative(abi)
+    for _, fixup := range fixups {
+        var site u32 = u32(fixup & 4294967295)
+        var target_id u32 = u32(fixup >> 32)
+        if site > u32(data_size) - 4 {
+            return -1
+        }
+        var target_vaddr u32 = 0
+        if (target_id & 2147483648) != 0 {
+            var label i32 = i32(target_id & 2147483647)
+            if label < 0 || label >= labels.length || labels[label] < ELF32_SHARED_CODE {
+                return -1
+            }
+            target_vaddr = u32(labels[label])
         } else {
-            target_vaddr = (uint)literal_offset + target_id;
+            target_vaddr = u32(literal_offset) + target_id
         }
-        if (!rela) {
-            encoder_write_ordered(image, data_offset + (int)site, target_vaddr, 4, big);
+        if !rela {
+            encoder_write_ordered(image, data_offset + i32(site), target_vaddr, 4, big)
         }
-        at = elf32_write_reloc(image, at, big, rela, data_vaddr + site, 0, rel_kind, target_vaddr);
-        if (at < 0) { return -1; }
+        at = elf32_write_reloc(image, at, big, rela, data_vaddr + site, 0, rel_kind, target_vaddr)
+        if at < 0 {
+            return -1
+        }
     }
-    for (int index = 0; index < symbols.length; index++) {
-        EncoderObjectSymbol symbol = symbols[index];
-        if (symbol.name < 0 || symbol.name >= names.length) { return -1; }
-        bool function = symbol.section == 1;
-        uint value = 0;
-        if (function) {
-            if (symbol.label < 0 || symbol.label >= labels.length || labels[symbol.label] < ELF32_SHARED_CODE) { return -1; }
-            value = (uint)labels[symbol.label];
-        } else if (symbol.section == 2) {
-            value = data_vaddr + (uint)symbol.label;
+    for index := i32(0); index < symbols.length; index++ {
+        var symbol EncoderObjectSymbol = symbols[index]
+        if symbol.name < 0 || symbol.name >= names.length {
+            return -1
+        }
+        var function bool = symbol.section == 1
+        var value u32 = 0
+        if function {
+            if symbol.label < 0 || symbol.label >= labels.length || labels[symbol.label] < ELF32_SHARED_CODE {
+                return -1
+            }
+            value = u32(labels[symbol.label])
+        } else if symbol.section == 2 {
+            value = data_vaddr + u32(symbol.label)
         } else {
-            value = bss_vaddr + (uint)symbol.label;
+            value = bss_vaddr + u32(symbol.label)
         }
-        elf32_symbol_entry(image, dynsym_offset + (index + 1) * 16, big, symbol.name + 1, value,
-                           (uint)symbol.size, function ? 0x12 : 0x11, 0, symbol.section);
+        elf32_symbol_entry(image, dynsym_offset + (index + 1) * 16, big, symbol.name + 1, value, u32(symbol.size), function ? 18 : 17, 0, symbol.section)
     }
-    for (int index = 0; index < names.length; index++) {
-        image[dynstr_offset + 1 + index] = names[index];
+    for index := i32(0); index < names.length; index++ {
+        image[dynstr_offset + 1 + index] = names[index]
     }
-    for (int index = 0; index < soname.length; index++) {
-        image[dynstr_offset + 1 + (int)names.length + index] = soname[index];
+    for index := i32(0); index < soname.length; index++ {
+        image[dynstr_offset + 1 + i32(names.length) + index] = soname[index]
     }
-    if (!elf32_shared_hash(image, hash_offset, big, buckets, symbols, names)) { return -1; }
-    int dyn_at = rw_offset;
-    uint tags[] = {4, 6, 5, 10, 11, 14};
-    uint vals[] = {(uint)hash_offset, (uint)dynsym_offset, (uint)dynstr_offset, (uint)dynstr_size, 16, (uint)names.length + 1};
-    for (int index = 0; index < tags.length; index++) {
-        encoder_write_ordered(image, dyn_at, tags[index], 4, big);
-        encoder_write_ordered(image, dyn_at + 4, vals[index], 4, big);
-        dyn_at += 8;
+    if !elf32_shared_hash(image, hash_offset, big, buckets, symbols, names) {
+        return -1
     }
-    if (rel_size > 0) {
-        encoder_write_ordered(image, dyn_at, (uint)(rela ? 7 : 17), 4, big);
-        encoder_write_ordered(image, dyn_at + 4, (uint)rel_offset, 4, big);
-        encoder_write_ordered(image, dyn_at + 8, (uint)(rela ? 8 : 18), 4, big);
-        encoder_write_ordered(image, dyn_at + 12, (uint)rel_size, 4, big);
-        encoder_write_ordered(image, dyn_at + 16, (uint)(rela ? 9 : 19), 4, big);
-        encoder_write_ordered(image, dyn_at + 20, (uint)rel_ent, 4, big);
-        encoder_write_ordered(image, dyn_at + 24, (uint)(rela ? 0x6ffffff9 : 0x6ffffffa), 4, big);
-        encoder_write_ordered(image, dyn_at + 28, (uint)fixups.length, 4, big);
+    var dyn_at i32 = rw_offset
+    var tags []u32 = {4, 6, 5, 10, 11, 14}
+    var vals []u32 = {u32(hash_offset), u32(dynsym_offset), u32(dynstr_offset), u32(dynstr_size), 16, u32(names.length) + 1}
+    for index := i32(0); index < tags.length; index++ {
+        encoder_write_ordered(image, dyn_at, tags[index], 4, big)
+        encoder_write_ordered(image, dyn_at + 4, vals[index], 4, big)
+        dyn_at += 8
     }
-    for (int index = 0; index < shstr_size; index++) {
-        image[shstr_offset + index] = (byte)shstr[index];
+    if rel_size > 0 {
+        encoder_write_ordered(image, dyn_at, u32(rela ? 7 : 17), 4, big)
+        encoder_write_ordered(image, dyn_at + 4, u32(rel_offset), 4, big)
+        encoder_write_ordered(image, dyn_at + 8, u32(rela ? 8 : 18), 4, big)
+        encoder_write_ordered(image, dyn_at + 12, u32(rel_size), 4, big)
+        encoder_write_ordered(image, dyn_at + 16, u32(rela ? 9 : 19), 4, big)
+        encoder_write_ordered(image, dyn_at + 20, u32(rel_ent), 4, big)
+        encoder_write_ordered(image, dyn_at + 24, u32(rela ? 1879048185 : 1879048186), 4, big)
+        encoder_write_ordered(image, dyn_at + 28, u32(fixups.length), 4, big)
     }
-    int sh_dynsym = rela ? 23 : 22;
-    int sh_dynstr = rela ? 31 : 30;
-    int sh_hash = rela ? 39 : 38;
-    int sh_dynamic = rela ? 45 : 44;
-    int sh_shstrtab = rela ? 54 : 53;
-    elf32_section_header(image, section_table + 40, big, 1, 1, 6, ELF32_SHARED_CODE, ELF32_SHARED_CODE, text_end - ELF32_SHARED_CODE, 0, 0, 16, 0);
-    elf32_section_header(image, section_table + 80, big, 7, 1, 3, data_vaddr, data_offset, data_size, 0, 0, 16, 0);
-    elf32_section_header(image, section_table + 120, big, 13, rela ? 4 : 9, 2, (uint)rel_offset, rel_offset, rel_size, 4, 0, 4, rel_ent);
-    elf32_section_header(image, section_table + 160, big, sh_dynsym, 11, 2, (uint)dynsym_offset, dynsym_offset, dynsym_size, 5, 1, 4, 16);
-    elf32_section_header(image, section_table + 200, big, sh_dynstr, 3, 2, (uint)dynstr_offset, dynstr_offset, dynstr_size, 0, 0, 1, 0);
-    elf32_section_header(image, section_table + 240, big, sh_hash, 5, 2, (uint)hash_offset, hash_offset, hash_size, 4, 0, 4, 4);
-    elf32_section_header(image, section_table + 280, big, sh_dynamic, 6, 3, rw_vaddr, rw_offset, ELF32_DYN_SIZE, 5, 0, 4, 8);
-    elf32_section_header(image, section_table + 320, big, sh_shstrtab, 3, 0, 0, shstr_offset, shstr_size, 0, 0, 1, 0);
-    if (has_bss) {
-        elf32_section_header(image, section_table + 360, big, base_shstr, 8, 3, bss_vaddr, shstr_offset, zero_fill, 0, 0, 16, 0);
+    for index := i32(0); index < shstr_size; index++ {
+        image[shstr_offset + index] = byte(shstr[index])
     }
-    return total;
+    var sh_dynsym i32 = rela ? 23 : 22
+    var sh_dynstr i32 = rela ? 31 : 30
+    var sh_hash i32 = rela ? 39 : 38
+    var sh_dynamic i32 = rela ? 45 : 44
+    var sh_shstrtab i32 = rela ? 54 : 53
+    elf32_section_header(image, section_table + 40, big, 1, 1, 6, ELF32_SHARED_CODE, ELF32_SHARED_CODE, text_end - ELF32_SHARED_CODE, 0, 0, 16, 0)
+    elf32_section_header(image, section_table + 80, big, 7, 1, 3, data_vaddr, data_offset, data_size, 0, 0, 16, 0)
+    elf32_section_header(image, section_table + 120, big, 13, rela ? 4 : 9, 2, u32(rel_offset), rel_offset, rel_size, 4, 0, 4, rel_ent)
+    elf32_section_header(image, section_table + 160, big, sh_dynsym, 11, 2, u32(dynsym_offset), dynsym_offset, dynsym_size, 5, 1, 4, 16)
+    elf32_section_header(image, section_table + 200, big, sh_dynstr, 3, 2, u32(dynstr_offset), dynstr_offset, dynstr_size, 0, 0, 1, 0)
+    elf32_section_header(image, section_table + 240, big, sh_hash, 5, 2, u32(hash_offset), hash_offset, hash_size, 4, 0, 4, 4)
+    elf32_section_header(image, section_table + 280, big, sh_dynamic, 6, 3, rw_vaddr, rw_offset, ELF32_DYN_SIZE, 5, 0, 4, 8)
+    elf32_section_header(image, section_table + 320, big, sh_shstrtab, 3, 0, 0, shstr_offset, shstr_size, 0, 0, 1, 0)
+    if has_bss {
+        elf32_section_header(image, section_table + 360, big, base_shstr, 8, 3, bss_vaddr, shstr_offset, zero_fill, 0, 0, 16, 0)
+    }
+    return total
 }

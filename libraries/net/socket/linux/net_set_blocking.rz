@@ -1,6 +1,8 @@
-import linux;
+import (
+    linux
+)
 
-int net_set_blocking(long socket, bool blocking) {
-    int nonblocking = blocking ? 0 : 1;
-    return (int)system_call(SYS_IOCTL, socket, FIONBIO, (long)&nonblocking, 0);
+func net_set_blocking(socket int, blocking bool) i32 {
+    var nonblocking i32 = blocking ? 0 : 1
+    return i32(system_call(SYS_IOCTL, socket, FIONBIO, int(&nonblocking), 0))
 }

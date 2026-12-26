@@ -1,4 +1,4 @@
-void print_char(char value) {
+func print_char(value char) {
     asm {
         call rz@lock_output
         lea rcx, [rsp + .value]

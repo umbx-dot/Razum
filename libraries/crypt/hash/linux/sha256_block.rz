@@ -1,50 +1,49 @@
-void sha256_block(Hasher hasher, byte *block) {
-    if (hasher.sha_ni) {
-        sha256_blocks_hardware(&hasher.state[0], block, 1, &sha256_constants[0]);
-        return;
+func sha256_block(hasher Hasher, block *byte) {
+    if hasher.sha_ni {
+        sha256_blocks_hardware(&hasher.state[0], block, 1, &sha256_constants[0])
+        return
     }
-    uint words[64];
-    for (int index = 0; index < 16; index++) {
-        words[index] = ((uint)block[4 * index] << 24) | ((uint)block[4 * index + 1] << 16) | ((uint)block[4 * index + 2] << 8) |
-                       (uint)block[4 * index + 3];
+    var words [64]u32
+    for index := i32(0); index < 16; index++ {
+        words[index] = u32(block[4 * index]) << 24 | u32(block[4 * index + 1]) << 16 | u32(block[4 * index + 2]) << 8 | u32(block[4 * index + 3])
     }
-    for (int index = 16; index < 64; index++) {
-        uint early = words[index - 15];
-        uint late = words[index - 2];
-        uint small0 = ((early >> 7) | (early << 25)) ^ ((early >> 18) | (early << 14)) ^ (early >> 3);
-        uint small1 = ((late >> 17) | (late << 15)) ^ ((late >> 19) | (late << 13)) ^ (late >> 10);
-        words[index] = words[index - 16] + small0 + words[index - 7] + small1;
+    for index := i32(16); index < 64; index++ {
+        var early u32 = words[index - 15]
+        var late u32 = words[index - 2]
+        var small0 u32 = (early >> 7 | early << 25) ^ (early >> 18 | early << 14) ^ early >> 3
+        var small1 u32 = (late >> 17 | late << 15) ^ (late >> 19 | late << 13) ^ late >> 10
+        words[index] = words[index - 16] + small0 + words[index - 7] + small1
     }
-    uint a = (uint)hasher.state[0];
-    uint b = (uint)hasher.state[1];
-    uint c = (uint)hasher.state[2];
-    uint d = (uint)hasher.state[3];
-    uint e = (uint)hasher.state[4];
-    uint f = (uint)hasher.state[5];
-    uint g = (uint)hasher.state[6];
-    uint h = (uint)hasher.state[7];
-    for (int round = 0; round < 64; round++) {
-        uint big1 = ((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7));
-        uint choose = (e & f) ^ (~e & g);
-        uint first = h + big1 + choose + sha256_constants[round] + words[round];
-        uint big0 = ((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10));
-        uint majority = (a & b) ^ (a & c) ^ (b & c);
-        uint second = big0 + majority;
-        h = g;
-        g = f;
-        f = e;
-        e = d + first;
-        d = c;
-        c = b;
-        b = a;
-        a = first + second;
+    var a u32 = u32(hasher.state[0])
+    var b u32 = u32(hasher.state[1])
+    var c u32 = u32(hasher.state[2])
+    var d u32 = u32(hasher.state[3])
+    var e u32 = u32(hasher.state[4])
+    var f u32 = u32(hasher.state[5])
+    var g u32 = u32(hasher.state[6])
+    var h u32 = u32(hasher.state[7])
+    for round := i32(0); round < 64; round++ {
+        var big1 u32 = (e >> 6 | e << 26) ^ (e >> 11 | e << 21) ^ (e >> 25 | e << 7)
+        var choose u32 = e & f ^ ~e & g
+        var first u32 = h + big1 + choose + sha256_constants[round] + words[round]
+        var big0 u32 = (a >> 2 | a << 30) ^ (a >> 13 | a << 19) ^ (a >> 22 | a << 10)
+        var majority u32 = a & b ^ a & c ^ b & c
+        var second u32 = big0 + majority
+        h = g
+        g = f
+        f = e
+        e = d + first
+        d = c
+        c = b
+        b = a
+        a = first + second
     }
-    hasher.state[0] = (uint)(hasher.state[0] + a);
-    hasher.state[1] = (uint)(hasher.state[1] + b);
-    hasher.state[2] = (uint)(hasher.state[2] + c);
-    hasher.state[3] = (uint)(hasher.state[3] + d);
-    hasher.state[4] = (uint)(hasher.state[4] + e);
-    hasher.state[5] = (uint)(hasher.state[5] + f);
-    hasher.state[6] = (uint)(hasher.state[6] + g);
-    hasher.state[7] = (uint)(hasher.state[7] + h);
+    hasher.state[0] = u32(hasher.state[0] + a)
+    hasher.state[1] = u32(hasher.state[1] + b)
+    hasher.state[2] = u32(hasher.state[2] + c)
+    hasher.state[3] = u32(hasher.state[3] + d)
+    hasher.state[4] = u32(hasher.state[4] + e)
+    hasher.state[5] = u32(hasher.state[5] + f)
+    hasher.state[6] = u32(hasher.state[6] + g)
+    hasher.state[7] = u32(hasher.state[7] + h)
 }

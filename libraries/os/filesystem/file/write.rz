@@ -1,0 +1,14 @@
+import (
+    text
+)
+
+func write(file File, text string) {
+    var count int = length(text)
+    for index := 0; index < count; index++ {
+        if file.used == file.buffer.length {
+            flush(file)
+        }
+        file.buffer[file.used] = text[index]
+        file.used++
+    }
+}

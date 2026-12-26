@@ -1,7 +1,7 @@
-struct NetPollState {
-    long socket;
-    short requested;
-    short returned;
+type NetPollState struct {
+    socket int
+    requested i16
+    returned i16
 }
 
-extern "ws2_32" int WSAPoll(NetPollState *descriptors, uint count, int timeout_ms);
+extern "ws2_32" func WSAPoll(descriptors *NetPollState, count u32, timeout_ms i32) i32

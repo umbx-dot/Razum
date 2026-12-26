@@ -1,0 +1,141 @@
+import (
+    bridge.instruction
+    linux32.load
+)
+
+func riscv32_instruction(image []byte, at i32, instruction EncoderInstruction) i32 {
+    var dest u32 = instruction.first == 30 ? u32(1) : u32(instruction.first) + 10
+    var second u32 = instruction.second
+    var src u32 = second + 10
+    var word u32 = 0
+    switch EncoderOperation(instruction.operation) {
+    case EncoderOperation.PUSH:
+        encoder_write_le(image, at, 4286644499, 4)
+        at += 4
+        word = dest << 20 | 73763
+        break
+    case EncoderOperation.POP:
+        encoder_write_le(image, at, 73731 | dest << 7, 4)
+        at += 4
+        word = 8454419
+        break
+    case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+        var sub bool = instruction.operation == i32(EncoderOperation.SUB_RSP)
+        if second <= 2047 {
+            var imm u32 = sub ? 4096 - second & 4095 : second
+            word = imm << 20 | 65811
+        } else {
+            at = linux32_load(image, at, Elf32Abi.RISCV32, 5, second)
+            if at < 0 {
+                return -1
+            }
+            word = u32(sub ? 1079050547 : 5308723)
+        }
+        break
+    case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+        var load bool = instruction.operation == i32(EncoderOperation.LOAD_STACK32)
+        if second <= 2047 {
+            word = load ? second << 20 | 73731 | dest << 7 : (second >> 5) << 25 | dest << 20 | 73763 | (second & 31) << 7
+        } else {
+            at = linux32_load(image, at, Elf32Abi.RISCV32, 5, second)
+            if at < 0 {
+                return -1
+            }
+            encoder_write_le(image, at, 5309107, 4)
+            at += 4
+            word = load ? 172035 | dest << 7 : dest << 20 | 172067
+        }
+        break
+    case EncoderOperation.MOV_REG32:
+        word = src << 15 | dest << 7 | 19
+        break
+    case EncoderOperation.ADD_REG32:
+        word = src << 20 | dest << 15 | dest << 7 | 51
+        break
+    case EncoderOperation.SUB_REG32:
+        word = 1073741824 | src << 20 | dest << 15 | dest << 7 | 51
+        break
+    case EncoderOperation.MUL_REG32:
+        word = 33554432 | src << 20 | dest << 15 | dest << 7 | 51
+        break
+    case EncoderOperation.CMP_REG32:
+        return at
+    case EncoderOperation.TEST_REG32:
+        word = 1427
+        break
+    case EncoderOperation.CALL_REG:
+        if instruction.first != 0 {
+            return -1
+        }
+        word = 327911
+        break
+    case EncoderOperation.RET:
+        word = 32871
+        break
+    default:
+        return -1
+    }
+    encoder_write_le(image, at, word, 4)
+    return at + 4
+}
+
+func riscv32_branch(image []byte, at i32, target i32, link bool, condition i32) i32 {
+    if condition >= 0 {
+        var rs1 u32 = 11
+        var rs2 u32 = 10
+        var funct3 u32 = 0
+        switch condition {
+        case 4:
+            funct3 = 1
+            break
+        case 5:
+            funct3 = 0
+            break
+        case 2:
+            funct3 = 7
+            break
+        case 3:
+            funct3 = 6
+            break
+        case 6:
+            rs1 = 10
+            rs2 = 11
+            funct3 = 6
+            break
+        case 7:
+            rs1 = 10
+            rs2 = 11
+            funct3 = 7
+            break
+        case 12:
+            funct3 = 5
+            break
+        case 13:
+            funct3 = 4
+            break
+        case 14:
+            rs1 = 10
+            rs2 = 11
+            funct3 = 4
+            break
+        case 15:
+            rs1 = 10
+            rs2 = 11
+            funct3 = 5
+            break
+        default:
+            return -1
+        }
+        encoder_write_le(image, at, rs2 << 20 | rs1 << 15 | funct3 << 12 | 1123, 4)
+        at += 4
+    }
+    var delta i32 = target - at
+    if delta < -1048576 || delta >= 1048576 || (delta & 1) != 0 {
+        return -1
+    }
+    var d u32 = u32(delta)
+    var rd u32 = u32(link ? 1 : 0)
+    var word u32 = (d >> 20 & 1) << 31 | (d >> 1 & 1023) << 21 | (d >> 11 & 1) << 20 | (d >> 12 & 255) << 12 | rd << 7 | 111
+    encoder_write_le(image, at, word, 4)
+    return at + 4
+}

@@ -1,37 +1,38 @@
-import gui.state;
-import gui.font;
+import (
+    gui.state
+    gui.font
+)
 
-double gui_text_layout(int font, int start, int length, double max_width, int x, int y, uint color, bool draw) {
-    if (gui_font_cache != null) {
-        return gui_loaded_text_layout(font, start, length, max_width, x, y, color, draw);
+func gui_text_layout(font i32, start i32, length i32, max_width float, x i32, y i32, color u32, draw bool) float {
+    if gui_font_cache != nil {
+        return gui_loaded_text_layout(font, start, length, max_width, x, y, color, draw)
     }
-    int advance = font == GUI_HEADING ? 17 : 9;
-    int line_height = (int)gui.line_heights[font];
-    int columns = max_width > 0 ? (int)max_width / advance : 65536;
-    columns = columns > 0 ? columns : 1;
-    int widest = 0;
-    int column = 0;
-    int row = 0;
-    for (int i = 0; i < length; i++) {
-        ushort character = gui.text[start + i];
-        if (character == 10 || column == columns) {
-            widest = column > widest ? column : widest;
-            column = 0;
-            row++;
-            if (character == 10 || character == 32) {
-                continue;
+    var advance i32 = font == GUI_HEADING ? 17 : 9
+    var line_height i32 = i32(gui.line_heights[font])
+    var columns i32 = max_width > 0 ? i32(max_width) / advance : 65536
+    columns = columns > 0 ? columns : 1
+    var widest i32 = 0
+    var column i32 = 0
+    var row i32 = 0
+    for i := i32(0); i < length; i++ {
+        var character u16 = gui.text[start + i]
+        if character == 10 || column == columns {
+            widest = column > widest ? column : widest
+            column = 0
+            row++
+            if character == 10 || character == 32 {
+                continue
             }
         }
-        if (character >= 0xD800 && character <= 0xDBFF && i + 1 < length &&
-            gui.text[start + i + 1] >= 0xDC00 && gui.text[start + i + 1] <= 0xDFFF) {
-            i++;
+        if character >= 55296 && character <= 56319 && i + 1 < length && gui.text[start + i + 1] >= 56320 && gui.text[start + i + 1] <= 57343 {
+            i++
         }
-        if (draw && character != 32) {
-            gui_glyph(x + column * advance, y + row * line_height + 1, character, font, color);
+        if draw && character != 32 {
+            gui_glyph(x + column * advance, y + row * line_height + 1, character, font, color)
         }
-        column++;
+        column++
     }
-    widest = column > widest ? column : widest;
-    gui.measured_height = (row + 1) * line_height;
-    return (double)(widest * advance);
+    widest = column > widest ? column : widest
+    gui.measured_height = (row + 1) * line_height
+    return float(widest * advance)
 }

@@ -1,25 +1,27 @@
-import model
-import base.fail
+import (
+    model
+    base.fail
+)
 
-void rz_push(RzList *list, long value) {
-    if (list->count == list->capacity) {
-        if (list->capacity >= 536870912) {
+func rz_push(list *RzList, value int) {
+    if list.count == list.capacity {
+        if list.capacity >= 536870912 {
             rz_fail("too many entries")
         }
-        int capacity = list->capacity == 0 ? 8 : list->capacity * 2
-        long *items = new long[capacity]
-        if (items == null) {
+        var capacity i32 = list.capacity == 0 ? 8 : list.capacity * 2
+        var items *int = new(int, capacity)
+        if items == nil {
             rz_fail("out of memory")
         }
-        for (int i = 0; i < list->count; i++) {
-            items[i] = list->items[i]
+        for i := i32(0); i < list.count; i++ {
+            items[i] = list.items[i]
         }
-        if (list->items != null) {
-            free(list->items)
+        if list.items != nil {
+            free(list.items)
         }
-        list->items = items
-        list->capacity = capacity
+        list.items = items
+        list.capacity = capacity
     }
-    list->items[list->count] = value
-    list->count++
+    list.items[list.count] = value
+    list.count++
 }

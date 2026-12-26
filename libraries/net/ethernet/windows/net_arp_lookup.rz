@@ -1,14 +1,16 @@
-import net.address;
-import net.types;
+import (
+    net.address
+    net.types
+)
 
-extern "iphlpapi" uint SendARP(uint destination, uint source, byte *mac, uint *length);
+extern "iphlpapi" func SendARP(destination u32, source u32, mac *byte, length *u32) u32
 
-int net_arp_lookup(NetAddress *target, byte mac[]) {
-    if (mac.length < 6 || net_address_family(target) != NET_IPV4) {
-        return NET_INVALID;
+func net_arp_lookup(target *NetAddress, mac []byte) i32 {
+    if mac.length < 6 || net_address_family(target) != NET_IPV4 {
+        return NET_INVALID
     }
-    uint size = (uint)mac.length;
-    uint *destination = (uint *)&target.bytes[4];
-    uint result = SendARP(*destination, 0, mac, &size);
-    return result != 0 ? -(int)result : (int)size;
+    var size u32 = u32(mac.length)
+    var destination *u32 = (*u32)(&target.bytes[4])
+    var result u32 = SendARP(*destination, 0, mac, &size)
+    return result != 0 ? -i32(result) : i32(size)
 }

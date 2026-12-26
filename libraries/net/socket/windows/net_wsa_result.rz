@@ -1,5 +1,7 @@
-import winsock;
+import (
+    winsock
+)
 
-int net_wsa_result(int result) {
-    return result < 0 ? -WSAGetLastError() : result;
+func net_wsa_result(result i32) i32 {
+    return result < 0 ? -WSAGetLastError() : result
 }

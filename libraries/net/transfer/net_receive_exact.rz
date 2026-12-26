@@ -1,20 +1,22 @@
-import net.socket;
-import net.types;
+import (
+    net.socket
+    net.types
+)
 
-int net_receive_exact(long socket, byte *data, int length) {
-    if (length < 0 || (length > 0 && data == null)) {
-        return NET_INVALID;
+func net_receive_exact(socket int, data *byte, length i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
     }
-    int used = 0;
-    while (used < length) {
-        int count = net_receive(socket, &data[used], length - used);
-        if (count < 0) {
-            return count;
+    var used i32 = 0
+    for used < length {
+        var count i32 = net_receive(socket, &data[used], length - used)
+        if count < 0 {
+            return count
         }
-        if (count == 0) {
-            return used;
+        if count == 0 {
+            return used
         }
-        used += count;
+        used += count
     }
-    return used;
+    return used
 }

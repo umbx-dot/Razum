@@ -1,23 +1,29 @@
-import filesystem.file
-import filesystem.paths
-import lexing.state
+import (
+    filesystem.file
+    filesystem.paths
+    lexing.state
+)
 
-bool frontend_read_source(LexCursor *cursor, string path) {
-    long size = file_size(path)
-    if (size < 0 || size >= 2147483647) { return false; }
-    File file
-    if (!open(file, path, "r")) { return false; }
-    cursor->source = new byte[size + 1]
-    cursor->text = new byte[size + 1]
-    if (cursor->source == null || cursor->text == null) {
+func frontend_read_source(cursor *LexCursor, path string) bool {
+    var size int = file_size(path)
+    if size < 0 || size >= 2147483647 {
+        return false
+    }
+    var file File
+    if !open(file, path, "r") {
+        return false
+    }
+    cursor.source = new(byte, size + 1)
+    cursor.text = new(byte, size + 1)
+    if cursor.source == nil || cursor.text == nil {
         close(file)
         return false
     }
-    cursor->length = (int)size
-    int offset = 0
-    while (offset < size) {
-        int count = file_read_buffer(file, &cursor->source[offset], (int)size - offset)
-        if (count <= 0) {
+    cursor.length = i32(size)
+    var offset i32 = 0
+    for offset < size {
+        var count i32 = file_read_buffer(file, &cursor.source[offset], i32(size) - offset)
+        if count <= 0 {
             close(file)
             return false
         }
@@ -27,12 +33,18 @@ bool frontend_read_source(LexCursor *cursor, string path) {
     return true
 }
 
-void frontend_close_source(LexCursor *cursor) {
-    if (cursor->source != null) { free(cursor->source); }
-    if (cursor->text != null) { free(cursor->text); }
-    if (cursor->items != null) { free(cursor->items); }
-    cursor->source = null
-    cursor->text = null
-    cursor->items = null
-    cursor->capacity = 0
+func frontend_close_source(cursor *LexCursor) {
+    if cursor.source != nil {
+        free(cursor.source)
+    }
+    if cursor.text != nil {
+        free(cursor.text)
+    }
+    if cursor.items != nil {
+        free(cursor.items)
+    }
+    cursor.source = nil
+    cursor.text = nil
+    cursor.items = nil
+    cursor.capacity = 0
 }

@@ -1,4 +1,4 @@
-long atomic_add(long *target, long delta) {
+func atomic_add(target *int, delta int) int {
     asm {
         mov rcx, qword [rsp + .target]
         mov rdx, qword [rsp + .delta]

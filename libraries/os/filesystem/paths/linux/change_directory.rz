@@ -1,0 +1,7 @@
+import (
+    linux
+)
+
+func change_directory(path string) bool {
+    return system_call(SYS_CHDIR, int(path), 0, 0, 0) == 0
+}

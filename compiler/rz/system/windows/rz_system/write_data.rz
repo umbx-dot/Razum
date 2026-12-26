@@ -1,13 +1,15 @@
-import windows
+import (
+    windows
+)
 
-bool rz_write_data(long handle, byte *data, int size) {
-    int written = 0
-    while (written < size) {
-        uint count[1]
-        if (WriteFile(handle, (char *)&data[written], (uint)(size - written), count, 0) == 0 || count[0] == 0) {
+func rz_write_data(handle int, data *byte, size i32) bool {
+    var written i32 = 0
+    for written < size {
+        var count [1]u32
+        if WriteFile(handle, (*char)(&data[written]), u32(size - written), count, 0) == 0 || count[0] == 0 {
             return false
         }
-        written += (int)count[0]
+        written += i32(count[0])
     }
     return true
 }

@@ -1,14 +1,14 @@
-long find(string text, string part) {
-    long text_length = length(text);
-    long part_length = length(part);
-    for (long start = 0; start + part_length <= text_length; start++) {
-        long matched = 0;
-        while (matched < part_length && text[start + matched] == part[matched]) {
-            matched++;
+func find(text string, part string) int {
+    var text_length int = length(text)
+    var part_length int = length(part)
+    for start := 0; start + part_length <= text_length; start++ {
+        var matched int = 0
+        for matched < part_length && text[start + matched] == part[matched] {
+            matched++
         }
-        if (matched == part_length) {
-            return start;
+        if matched == part_length {
+            return start
         }
     }
-    return -1;
+    return -1
 }

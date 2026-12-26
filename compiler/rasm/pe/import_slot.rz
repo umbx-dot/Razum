@@ -1,5 +1,7 @@
-import pe.layout;
+import (
+    pe.layout
+)
 
-export int rzc_pe_import_slot(int index) {
-    return PE64_EXIT_PROCESS + 8 * index;
+export func rzc_pe_import_slot(index i32) i32 {
+    return PE64_EXIT_PROCESS + 8 * index
 }

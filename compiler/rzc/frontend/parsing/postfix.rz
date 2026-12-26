@@ -1,27 +1,32 @@
-import parsing.sequence
+import (
+    parsing.sequence
+)
 
-int parse_postfix_node(Parser *parser, int base) {
-    while (parser->result->code == P_NO_ERROR) {
-        ParserToken *token = parse_peek(parser, 0)
-        if (token->kind != P_OPERATOR) { break; }
-        char lead = token->text[0]
-        if (lead == "(") {
-            int call = parse_node(parser, P_CALL, token)
-            parser->nodes[call].first = base
-            parse_call_arguments(parser, &parser->nodes[call])
+func parse_postfix_node(parser *Parser, base i32) i32 {
+    for parser.result.code == P_NO_ERROR {
+        var token *ParserToken = parse_peek(parser, 0)
+        if token.kind != P_OPERATOR {
+            break
+        }
+        var same_line bool = parser.input.index > 0 && token.line == parse_peek(parser, -1).line
+        var lead char = token.text[0]
+        if same_line && lead == "(" {
+            var call i32 = parse_node(parser, P_CALL, token)
+            parser.nodes[call].first = base
+            parse_call_arguments(parser, &parser.nodes[call])
             base = call
-        } else if (lead == "[") {
+        } else if same_line && lead == "[" {
             parse_take(parser)
-            int index = parse_node(parser, P_INDEX, token)
-            parser->nodes[index].first = base
-            parser->nodes[index].second = parse_expression_node(parser)
+            var index i32 = parse_node(parser, P_INDEX, token)
+            parser.nodes[index].first = base
+            parser.nodes[index].second = parse_expression_node(parser)
             parse_expect_op(parser, "]")
             base = index
-        } else if (lead == "." || (lead == "-" && token->text[1] == ">")) {
+        } else if lead == "." {
             parse_take(parser)
-            int field = parse_node(parser, P_FIELD, token)
-            parser->nodes[field].first = base
-            parser->nodes[field].token = parse_expect_identifier(parser, "a field name after '.'")
+            var field i32 = parse_node(parser, P_FIELD, token)
+            parser.nodes[field].first = base
+            parser.nodes[field].token = parse_expect_identifier(parser, "a field name after '.'")
             base = field
         } else {
             break

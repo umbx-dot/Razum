@@ -1,0 +1,78 @@
+type SecHandle struct {
+    lower u64
+    upper u64
+}
+
+type SecBuffer struct {
+    size u32
+    type u32
+    buffer *char
+}
+
+type SecBufferDesc struct {
+    version u32
+    count u32
+    buffers *SecBuffer
+}
+
+type SCH_CREDENTIALS struct {
+    version u32
+    credential_format u32
+    certificate_count u32
+    certificates int
+    root_store int
+    mapper_count u32
+    mappers int
+    session_lifespan u32
+    flags u32
+    tls_parameter_count u32
+    tls_parameters int
+}
+
+type SecPkgContext_StreamSizes struct {
+    header u32
+    trailer u32
+    maximum_message u32
+    buffers u32
+    block_size u32
+}
+
+extern "secur32" func AcquireCredentialsHandleW(principal int, package *u16, use u32, logon_id int, data SCH_CREDENTIALS, get_key int, get_key_argument int, credential SecHandle, expiry *int) u32
+
+extern "secur32" func FreeCredentialsHandle(credential SecHandle) u32
+
+extern "secur32" func AcceptSecurityContext(credential *SecHandle, context *SecHandle, input *SecBufferDesc, request u32, representation u32, new_context *SecHandle, output *SecBufferDesc, attributes *u32, expiry *int) u32
+
+extern "secur32" func QueryContextAttributesW(context *SecHandle, attribute u32, buffer *byte) u32
+
+extern "secur32" func EncryptMessage(context *SecHandle, quality u32, message *SecBufferDesc, sequence u32) u32
+
+extern "secur32" func DecryptMessage(context *SecHandle, message *SecBufferDesc, sequence u32, quality int) u32
+
+extern "secur32" func ApplyControlToken(context *SecHandle, input *SecBufferDesc) u32
+
+extern "secur32" func DeleteSecurityContext(context *SecHandle) u32
+
+extern "secur32" func FreeContextBuffer(buffer int) u32
+
+const SEC_E_OK u32 = 0
+const SEC_I_CONTINUE_NEEDED u32 = 590610
+const SEC_I_CONTEXT_EXPIRED u32 = 590615
+const SEC_I_RENEGOTIATE u32 = 590625
+const SEC_E_INCOMPLETE_MESSAGE u32 = 2148074264
+const SECBUFFER_EMPTY u32 = 0
+const SECBUFFER_DATA u32 = 1
+const SECBUFFER_TOKEN u32 = 2
+const SECBUFFER_EXTRA u32 = 5
+const SECBUFFER_STREAM_TRAILER u32 = 6
+const SECBUFFER_STREAM_HEADER u32 = 7
+const SECPKG_CRED_INBOUND u32 = 1
+const SECPKG_ATTR_STREAM_SIZES u32 = 4
+const SCH_CREDENTIALS_VERSION u32 = 5
+const SCH_USE_STRONG_CRYPTO u32 = 4194304
+const ASC_REQ_REPLAY_DETECT u32 = 4
+const ASC_REQ_SEQUENCE_DETECT u32 = 8
+const ASC_REQ_CONFIDENTIALITY u32 = 16
+const ASC_REQ_ALLOCATE_MEMORY u32 = 256
+const ASC_REQ_EXTENDED_ERROR u32 = 32768
+const ASC_REQ_STREAM u32 = 65536

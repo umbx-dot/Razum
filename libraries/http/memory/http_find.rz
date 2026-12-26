@@ -1,4 +1,4 @@
-long http_find(char *data, long length, char wanted) {
+func http_find(data *char, length int, wanted char) int {
     asm {
         mov rcx, qword [rsp + .data]
         mov rdx, qword [rsp + .length]

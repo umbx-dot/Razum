@@ -1,8 +1,10 @@
-import windows;
+import (
+    windows
+)
 
-void aes_gcm_key_close(AesGcmKey key) {
-    if (key.handle != 0) {
-        BCryptDestroyKey(key.handle);
-        key.handle = 0;
+func aes_gcm_key_close(key AesGcmKey) {
+    if key.handle != 0 {
+        BCryptDestroyKey(key.handle)
+        key.handle = 0
     }
 }

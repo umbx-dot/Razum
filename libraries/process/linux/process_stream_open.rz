@@ -1,50 +1,52 @@
-import linux;
+import (
+    linux
+)
 
-bool process_stream_open(ProcessStream stream, string command) {
-    if (stream.child != 0) {
-        return false;
+func process_stream_open(stream ProcessStream, command string) bool {
+    if stream.child != 0 {
+        return false
     }
-    int output[2];
-    int report[2];
-    long input = system_call(SYS_OPENAT, AT_FDCWD, (long)"/dev/null", O_RDONLY | O_CLOEXEC, 0);
-    if (input < 0) {
-        return false;
+    var output [2]i32
+    var report [2]i32
+    var input int = system_call(SYS_OPENAT, AT_FDCWD, int("/dev/null"), O_RDONLY | O_CLOEXEC, 0)
+    if input < 0 {
+        return false
     }
-    if (system_call(SYS_PIPE2, (long)&output[0], O_CLOEXEC, 0, 0) != 0) {
-        system_call(SYS_CLOSE, input, 0, 0, 0);
-        return false;
+    if system_call(SYS_PIPE2, int(&output[0]), O_CLOEXEC, 0, 0) != 0 {
+        system_call(SYS_CLOSE, input, 0, 0, 0)
+        return false
     }
-    if (system_call(SYS_PIPE2, (long)&report[0], O_CLOEXEC, 0, 0) != 0) {
-        system_call(SYS_CLOSE, input, 0, 0, 0);
-        system_call(SYS_CLOSE, output[0], 0, 0, 0);
-        system_call(SYS_CLOSE, output[1], 0, 0, 0);
-        return false;
+    if system_call(SYS_PIPE2, int(&report[0]), O_CLOEXEC, 0, 0) != 0 {
+        system_call(SYS_CLOSE, input, 0, 0, 0)
+        system_call(SYS_CLOSE, output[0], 0, 0, 0)
+        system_call(SYS_CLOSE, output[1], 0, 0, 0)
+        return false
     }
-    long child = linux_fork();
-    if (child == 0) {
-        ProcessLimits limits;
-        process_child(command, "", limits, (int)input, output[1], report[1], 0, -1);
+    var child int = linux_fork()
+    if child == 0 {
+        var limits ProcessLimits
+        process_child(command, "", limits, i32(input), output[1], report[1], 0, -1)
     }
-    system_call(SYS_CLOSE, input, 0, 0, 0);
-    system_call(SYS_CLOSE, output[1], 0, 0, 0);
-    system_call(SYS_CLOSE, report[1], 0, 0, 0);
-    int failure = 0;
-    long status = EINTR;
-    while (status == EINTR) {
-        status = child > 0 ? system_call(SYS_READ, report[0], (long)&failure, 4, 0) : 1;
+    system_call(SYS_CLOSE, input, 0, 0, 0)
+    system_call(SYS_CLOSE, output[1], 0, 0, 0)
+    system_call(SYS_CLOSE, report[1], 0, 0, 0)
+    var failure i32 = 0
+    var status int = EINTR
+    for status == EINTR {
+        status = child > 0 ? system_call(SYS_READ, report[0], int(&failure), 4, 0) : 1
     }
-    system_call(SYS_CLOSE, report[0], 0, 0, 0);
-    if (child > 0) {
-        stream.child = child;
-        stream.output = output[0];
-        if (status == 0 && system_call(SYS_FCNTL, output[0], 4, O_NONBLOCK, 0) >= 0) {
-            const long SET_PIPE_SIZE = 1031;
-            system_call(SYS_FCNTL, output[0], SET_PIPE_SIZE, 262144, 0);
-            return true;
+    system_call(SYS_CLOSE, report[0], 0, 0, 0)
+    if child > 0 {
+        stream.child = child
+        stream.output = output[0]
+        if status == 0 && system_call(SYS_FCNTL, output[0], 4, O_NONBLOCK, 0) >= 0 {
+            const SET_PIPE_SIZE int = 1031
+            system_call(SYS_FCNTL, output[0], SET_PIPE_SIZE, 262144, 0)
+            return true
         }
-        process_stream_close(stream);
+        process_stream_close(stream)
     } else {
-        system_call(SYS_CLOSE, output[0], 0, 0, 0);
+        system_call(SYS_CLOSE, output[0], 0, 0, 0)
     }
-    return false;
+    return false
 }

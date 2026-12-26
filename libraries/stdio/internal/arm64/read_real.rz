@@ -1,7 +1,9 @@
-import stdio.input.read_input
+import (
+    stdio.input.read_input
+)
 
-double arm64_read_real() {
-    char line[256]
+func arm64_read_real() float {
+    var line [256]char
     read_input(line)
     return arm64_parse_real(line)
 }

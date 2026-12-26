@@ -1,4 +1,4 @@
-void gui_fill_pixels(uint *pixels, int size, uint color) {
+func gui_fill_pixels(pixels *u32, size i32, color u32) {
     asm {
         push rdi
         mov rdi, [rsp + 8 + .pixels]

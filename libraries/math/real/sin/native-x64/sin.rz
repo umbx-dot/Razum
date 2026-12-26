@@ -1,4 +1,4 @@
-double sin(double value) {
+func sin(value float) float {
     asm {
         fld qword [rsp + .value]
         fsin

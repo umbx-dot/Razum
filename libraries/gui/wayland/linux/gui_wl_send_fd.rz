@@ -1,4 +1,4 @@
-bool gui_wl_send_fd(uint object, uint pool, int size, long fd) {
-    uint words[4] = {object, 0x00100000, pool, (uint)size};
-    return gui_wl_send_rights((long)&words[0], 16, fd);
+func gui_wl_send_fd(object u32, pool u32, size i32, fd int) bool {
+    var words [4]u32 = {object, 1048576, pool, u32(size)}
+    return gui_wl_send_rights(int(&words[0]), 16, fd)
 }

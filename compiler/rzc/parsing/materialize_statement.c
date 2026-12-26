@@ -21,7 +21,7 @@ static void materialize_for(Statement *statement, const ParseNode *nodes, const 
     if (node->token != NULL) {
         const Token *element = (const Token *)node->token;
         const Token *index = (const Token *)node->alternate;
-        statement->for_statement.element_name = element->text;
+        statement->for_statement.element_name = node->flags != 0 ? "_" : element->text;
         if (index != NULL) {
             statement->for_statement.index_name = index->text;
         }
@@ -39,7 +39,11 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
     }
     const ParseNode *node = &nodes[index];
     const Token *token = (const Token *)node->token;
-    Statement *statement = new_statement((StatementKind)(node->kind - PARSE_STATEMENT_BASE), node->line, node->column);
+    StatementKind kind = node->kind == 47 ? STATEMENT_DEFER :
+                         node->kind == 57 ? STATEMENT_MULTI_BIND :
+                         node->kind == 58 ? STATEMENT_GO :
+                         (StatementKind)(node->kind - PARSE_STATEMENT_BASE);
+    Statement *statement = new_statement(kind, node->line, node->column);
     switch (statement->kind) {
         case STATEMENT_BLOCK:
             statement->is_unsafe = node->flags != 0;
@@ -85,6 +89,9 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
             break;
         case STATEMENT_RETURN:
             statement->return_value = materialize_expression(nodes, node->first);
+            for (int extra = node->second; extra != 0; extra = nodes[extra].next) {
+                arena_list_push(&statement->extra_return_values, materialize_expression(nodes, extra));
+            }
             break;
         case STATEMENT_CALL:
             statement->call = materialize_expression(nodes, node->first);
@@ -100,6 +107,38 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
             break;
         case STATEMENT_BREAK:
         case STATEMENT_CONTINUE:
+            break;
+        case STATEMENT_DEFER:
+            statement->defer_body = materialize_statement(nodes, node->first);
+            break;
+        case STATEMENT_MULTI_BIND:
+            statement->multi_bind.is_declare = node->flags != 0;
+            for (int target = node->first; target != 0; target = nodes[target].next) {
+                const Token *name = (const Token *)nodes[target].token;
+                arena_list_push(&statement->multi_bind.targets, (void *)name->text);
+            }
+            statement->multi_bind.call = materialize_expression(nodes, node->second);
+            break;
+        case STATEMENT_GO:
+            if (node->flags == 0) {
+                statement->go_statement.call = materialize_expression(nodes, node->first);
+            } else {
+                for (int id = node->first; id != 0; id = nodes[id].next) {
+                    const ParseNode *child = &nodes[id];
+                    const Token *name = (const Token *)child->token;
+                    Parameter *param = arena_alloc(sizeof *param);
+                    param->name = name->text;
+                    param->shape = materialize_shape(nodes, child->first);
+                    param->type = param->shape->kind;
+                    param->line = child->line;
+                    param->column = child->column;
+                    arena_list_push(&statement->go_statement.parameters, param);
+                }
+                statement->go_statement.body = materialize_statement(nodes, node->second);
+                for (int id = node->third; id != 0; id = nodes[id].next) {
+                    arena_list_push(&statement->go_statement.arguments, materialize_expression(nodes, id));
+                }
+            }
             break;
     }
     return statement;

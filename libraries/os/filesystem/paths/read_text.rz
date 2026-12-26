@@ -1,0 +1,23 @@
+import (
+    filesystem.file
+)
+
+func read_text(path string, target []char) int {
+    var file File
+    target[0] = "\0"
+    if !open(file, path, "r") {
+        return -1
+    }
+    var count int = 0
+    for count < target.length - 1 {
+        if file.position == file.used && !file_fill(file) {
+            break
+        }
+        target[count] = file.buffer[file.position]
+        file.position++
+        count++
+    }
+    target[count] = "\0"
+    close(file)
+    return count
+}

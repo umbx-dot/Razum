@@ -1,3 +1,0 @@
-const long SYS_RENAMEAT = 38;
-const long O_DIRECTORY = 16384;
-const long O_NOFOLLOW = 32768;

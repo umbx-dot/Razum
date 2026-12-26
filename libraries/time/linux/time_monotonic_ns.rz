@@ -1,5 +1,7 @@
-import time_linux_ticks
+import (
+    time_linux_ticks
+)
 
-long time_monotonic_ns() {
+func time_monotonic_ns() int {
     return time_linux_ticks(1, true)
 }

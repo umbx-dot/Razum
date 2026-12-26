@@ -1,7 +1,9 @@
-import net.socket;
-import net.types;
+import (
+    net.socket
+    net.types
+)
 
-int net_tcp_nodelay(long socket, bool enabled) {
-    int option = enabled ? 1 : 0;
-    return net_set_option(socket, NET_TCP, 1, (byte *)&option, sizeof(int));
+func net_tcp_nodelay(socket int, enabled bool) i32 {
+    var option i32 = enabled ? 1 : 0
+    return net_set_option(socket, NET_TCP, 1, (*byte)(&option), sizeof(i32))
 }

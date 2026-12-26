@@ -1,165 +1,165 @@
-struct Modulus {
-    long value[16];
-    long inverse;
-    long squared[16];
+type Modulus struct {
+    value [16]int
+    inverse int
+    squared [16]int
 }
 
-void number_from_bytes(long target[], byte *bytes) {
-    for (int index = 0; index < 16; index++) {
-        target[index] = (long)bytes[31 - 2 * index] | ((long)bytes[30 - 2 * index] << 8);
+func number_from_bytes(target []int, bytes *byte) {
+    for index := i32(0); index < 16; index++ {
+        target[index] = int(bytes[31 - 2 * index]) | int(bytes[30 - 2 * index]) << 8
     }
 }
 
-void number_to_bytes(byte *bytes, long value[]) {
-    for (int index = 0; index < 16; index++) {
-        bytes[31 - 2 * index] = (byte)value[index];
-        bytes[30 - 2 * index] = (byte)(value[index] >> 8);
+func number_to_bytes(bytes *byte, value []int) {
+    for index := i32(0); index < 16; index++ {
+        bytes[31 - 2 * index] = byte(value[index])
+        bytes[30 - 2 * index] = byte(value[index] >> 8)
     }
 }
 
-void number_set(long target[], long small) {
-    for (int index = 0; index < 16; index++) {
-        target[index] = 0;
+func number_set(target []int, small int) {
+    for index := i32(0); index < 16; index++ {
+        target[index] = 0
     }
-    target[0] = small;
+    target[0] = small
 }
 
-void number_copy(long target[], long value[]) {
-    for (int index = 0; index < 16; index++) {
-        target[index] = value[index];
+func number_copy(target []int, value []int) {
+    for index := i32(0); index < 16; index++ {
+        target[index] = value[index]
     }
 }
 
-bool number_is_zero(long value[]) {
-    long any = 0;
-    for (int index = 0; index < 16; index++) {
-        any = any | value[index];
+func number_is_zero(value []int) bool {
+    var any int = 0
+    for index := i32(0); index < 16; index++ {
+        any = any | value[index]
     }
-    return any == 0;
+    return any == 0
 }
 
-int number_compare(long left[], long right[]) {
-    for (int index = 15; index >= 0; index--) {
-        if (left[index] != right[index]) {
-            return left[index] < right[index] ? -1 : 1;
+func number_compare(left []int, right []int) i32 {
+    for index := i32(15); index >= 0; index-- {
+        if left[index] != right[index] {
+            return left[index] < right[index] ? -1 : 1
         }
     }
-    return 0;
+    return 0
 }
 
-long number_subtract(long target[], long left[], long right[]) {
-    long borrow = 0;
-    for (int index = 0; index < 16; index++) {
-        long difference = left[index] - right[index] - borrow;
-        borrow = difference < 0 ? 1 : 0;
-        target[index] = difference & 0xFFFF;
+func number_subtract(target []int, left []int, right []int) int {
+    var borrow int = 0
+    for index := i32(0); index < 16; index++ {
+        var difference int = left[index] - right[index] - borrow
+        borrow = difference < 0 ? 1 : 0
+        target[index] = difference & 65535
     }
-    return borrow;
+    return borrow
 }
 
-void modular_add(long target[], long left[], long right[], Modulus modulus) {
-    long carry = 0;
-    for (int index = 0; index < 16; index++) {
-        long sum = left[index] + right[index] + carry;
-        target[index] = sum & 0xFFFF;
-        carry = sum >> 16;
+func modular_add(target []int, left []int, right []int, modulus Modulus) {
+    var carry int = 0
+    for index := i32(0); index < 16; index++ {
+        var sum int = left[index] + right[index] + carry
+        target[index] = sum & 65535
+        carry = sum >> 16
     }
-    if (carry != 0 || number_compare(target, modulus.value) >= 0) {
-        number_subtract(target, target, modulus.value);
+    if carry != 0 || number_compare(target, modulus.value) >= 0 {
+        number_subtract(target, target, modulus.value)
     }
 }
 
-void modular_subtract(long target[], long left[], long right[], Modulus modulus) {
-    if (number_subtract(target, left, right) != 0) {
-        long carry = 0;
-        for (int index = 0; index < 16; index++) {
-            long sum = target[index] + modulus.value[index] + carry;
-            target[index] = sum & 0xFFFF;
-            carry = sum >> 16;
+func modular_subtract(target []int, left []int, right []int, modulus Modulus) {
+    if number_subtract(target, left, right) != 0 {
+        var carry int = 0
+        for index := i32(0); index < 16; index++ {
+            var sum int = target[index] + modulus.value[index] + carry
+            target[index] = sum & 65535
+            carry = sum >> 16
         }
     }
 }
 
-void modular_multiply(long target[], long left[], long right[], Modulus modulus) {
-    long work[18];
-    for (int index = 0; index < 18; index++) {
-        work[index] = 0;
+func modular_multiply(target []int, left []int, right []int, modulus Modulus) {
+    var work [18]int
+    for index := i32(0); index < 18; index++ {
+        work[index] = 0
     }
-    for (int i = 0; i < 16; i++) {
-        long carry = 0;
-        for (int j = 0; j < 16; j++) {
-            long sum = work[j] + left[j] * right[i] + carry;
-            work[j] = sum & 0xFFFF;
-            carry = sum >> 16;
+    for i := i32(0); i < 16; i++ {
+        var carry int = 0
+        for j := i32(0); j < 16; j++ {
+            var sum int = work[j] + left[j] * right[i] + carry
+            work[j] = sum & 65535
+            carry = sum >> 16
         }
-        long top = work[16] + carry;
-        work[16] = top & 0xFFFF;
-        work[17] = top >> 16;
-        long factor = (work[0] * modulus.inverse) & 0xFFFF;
-        long sum = work[0] + factor * modulus.value[0];
-        carry = sum >> 16;
-        for (int j = 1; j < 16; j++) {
-            sum = work[j] + factor * modulus.value[j] + carry;
-            work[j - 1] = sum & 0xFFFF;
-            carry = sum >> 16;
+        var top int = work[16] + carry
+        work[16] = top & 65535
+        work[17] = top >> 16
+        var factor int = work[0] * modulus.inverse & 65535
+        var sum int = work[0] + factor * modulus.value[0]
+        carry = sum >> 16
+        for j := i32(1); j < 16; j++ {
+            sum = work[j] + factor * modulus.value[j] + carry
+            work[j - 1] = sum & 65535
+            carry = sum >> 16
         }
-        sum = work[16] + carry;
-        work[15] = sum & 0xFFFF;
-        work[16] = work[17] + (sum >> 16);
+        sum = work[16] + carry
+        work[15] = sum & 65535
+        work[16] = work[17] + (sum >> 16)
     }
-    long result[16];
-    for (int index = 0; index < 16; index++) {
-        result[index] = work[index];
+    var result [16]int
+    for index := i32(0); index < 16; index++ {
+        result[index] = work[index]
     }
-    if (work[16] != 0 || number_compare(result, modulus.value) >= 0) {
-        number_subtract(result, result, modulus.value);
+    if work[16] != 0 || number_compare(result, modulus.value) >= 0 {
+        number_subtract(result, result, modulus.value)
     }
-    number_copy(target, result);
+    number_copy(target, result)
 }
 
-void modulus_prepare(Modulus modulus, string hex) {
-    byte bytes[32];
-    hex_decode(bytes, hex);
-    number_from_bytes(modulus.value, &bytes[0]);
-    long inverse = 1;
-    for (int round = 0; round < 5; round++) {
-        inverse = (inverse * (2 - modulus.value[0] * inverse)) & 0xFFFF;
+func modulus_prepare(modulus Modulus, hex string) {
+    var bytes [32]byte
+    hex_decode(bytes, hex)
+    number_from_bytes(modulus.value, &bytes[0])
+    var inverse int = 1
+    for round := i32(0); round < 5; round++ {
+        inverse = inverse * (2 - modulus.value[0] * inverse) & 65535
     }
-    modulus.inverse = (65536 - inverse) & 0xFFFF;
-    number_set(modulus.squared, 1);
-    for (int round = 0; round < 512; round++) {
-        modular_add(modulus.squared, modulus.squared, modulus.squared, modulus);
+    modulus.inverse = 65536 - inverse & 65535
+    number_set(modulus.squared, 1)
+    for round := i32(0); round < 512; round++ {
+        modular_add(modulus.squared, modulus.squared, modulus.squared, modulus)
     }
 }
 
-void modular_enter(long target[], long value[], Modulus modulus) {
-    modular_multiply(target, value, modulus.squared, modulus);
+func modular_enter(target []int, value []int, modulus Modulus) {
+    modular_multiply(target, value, modulus.squared, modulus)
 }
 
-void modular_leave(long target[], long value[], Modulus modulus) {
-    long one[16];
-    number_set(one, 1);
-    modular_multiply(target, value, one, modulus);
+func modular_leave(target []int, value []int, modulus Modulus) {
+    var one [16]int
+    number_set(one, 1)
+    modular_multiply(target, value, one, modulus)
 }
 
-void modular_power(long target[], long base[], long exponent[], Modulus modulus) {
-    long result[16];
-    long one[16];
-    number_set(one, 1);
-    modular_enter(result, one, modulus);
-    for (int bit = 255; bit >= 0; bit--) {
-        modular_multiply(result, result, result, modulus);
-        if (((exponent[bit / 16] >> (bit % 16)) & 1) != 0) {
-            modular_multiply(result, result, base, modulus);
+func modular_power(target []int, base []int, exponent []int, modulus Modulus) {
+    var result [16]int
+    var one [16]int
+    number_set(one, 1)
+    modular_enter(result, one, modulus)
+    for bit := i32(255); bit >= 0; bit-- {
+        modular_multiply(result, result, result, modulus)
+        if (exponent[bit / 16] >> bit % 16 & 1) != 0 {
+            modular_multiply(result, result, base, modulus)
         }
     }
-    number_copy(target, result);
+    number_copy(target, result)
 }
 
-void modular_invert(long target[], long value[], Modulus modulus) {
-    long exponent[16];
-    long two[16];
-    number_set(two, 2);
-    number_subtract(exponent, modulus.value, two);
-    modular_power(target, value, exponent, modulus);
+func modular_invert(target []int, value []int, modulus Modulus) {
+    var exponent [16]int
+    var two [16]int
+    number_set(two, 2)
+    number_subtract(exponent, modulus.value, two)
+    modular_power(target, value, exponent, modulus)
 }

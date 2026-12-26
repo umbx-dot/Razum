@@ -16,6 +16,8 @@ static const char *listing_cpu_name(TargetCPU cpu) {
         case TARGET_CPU_SH4: return "SH-4";
         case TARGET_CPU_SPARC: return "SPARC32";
         case TARGET_CPU_ARC700: return "ARC700";
+        case TARGET_CPU_RISCV32: return "RISC-V32";
+        case TARGET_CPU_LOONG32: return "LoongArch32";
         default: return "Linux32";
     }
 }

@@ -1,16 +1,16 @@
-struct ProcessResult {
-    char *output;
-    long output_length;
-    int exit_code;
-    bool started;
-    bool timed_out;
-    bool truncated;
-    long milliseconds;
+type ProcessResult struct {
+    output *char
+    output_length int
+    exit_code i32
+    started bool
+    timed_out bool
+    truncated bool
+    milliseconds int
 }
 
-struct ProcessLimits {
-    uint timeout_milliseconds;
-    long max_output;
-    long max_memory;
-    int max_processes;
+type ProcessLimits struct {
+    timeout_milliseconds u32
+    max_output int
+    max_memory int
+    max_processes i32
 }

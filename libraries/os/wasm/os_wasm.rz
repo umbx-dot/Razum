@@ -1,0 +1,67 @@
+func os__Exit(code int) {
+    return
+}
+
+func os__Getenv(name string) string {
+    return ""
+}
+
+func os__Getpid() int {
+    return 1
+}
+
+func os__Remove(path string) error {
+    return "unsupported on wasip1"
+}
+
+func os__Mkdir(path string) error {
+    return "unsupported on wasip1"
+}
+
+func os__ReadFile(path string) (string, error) {
+    return "", "unsupported on wasip1"
+}
+
+func os__WriteFile(path string, content string) error {
+    return "unsupported on wasip1"
+}
+
+func os__AppendFile(path string, content string) error {
+    return "unsupported on wasip1"
+}
+
+func os__Exists(path string) bool {
+    return false
+}
+
+func os__IsDir(path string) bool {
+    return false
+}
+
+func os__IsFile(path string) bool {
+    return false
+}
+
+func os__FileSize(path string) (int, error) {
+    return -1, "unsupported on wasip1"
+}
+
+func os__Rename(old_path string, new_path string) error {
+    return "unsupported on wasip1"
+}
+
+func os__RemoveDir(path string) error {
+    return "unsupported on wasip1"
+}
+
+func os__MkdirAll(path string) error {
+    return "unsupported on wasip1"
+}
+
+func os__Getwd() (string, error) {
+    return "/", nil
+}
+
+func os__Chdir(path string) error {
+    return "unsupported on wasip1"
+}

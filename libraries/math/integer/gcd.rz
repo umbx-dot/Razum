@@ -1,10 +1,10 @@
-checked long gcd(long a, long b) {
-    a = abs(a);
-    b = abs(b);
-    while (b != 0) {
-        long remainder = a % b;
-        a = b;
-        b = remainder;
+func gcd(a int, b int) int {
+    a = abs(a)
+    b = abs(b)
+    for b != 0 {
+        var remainder int = a % b
+        a = b
+        b = remainder
     }
-    return a;
+    return a
 }

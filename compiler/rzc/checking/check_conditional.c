@@ -60,6 +60,10 @@ ValueType check_conditional(Checker *checker, Expression *expression) {
         return left;
     }
 #endif
+    if ((left == TYPE_STRING && right == TYPE_POINTER && when_false->shape == NULL) ||
+        (right == TYPE_STRING && left == TYPE_POINTER && when_true->shape == NULL)) {
+        return TYPE_STRING;
+    }
     if (is_address_value(left) && is_address_value(right)) {
         incompatible_addresses(expression, when_true, when_false);
     }

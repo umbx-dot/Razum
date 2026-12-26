@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gui_slider (gui) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/" class="active">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/gui/">gui</a> / gui_slider</div>
+    
+<h1><code>gui_slider</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/gui/"><code>gui</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func gui_slider(value *float, minimum float, maximum float) bool</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;gui&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>*float</code></td></tr><tr><td><code>minimum</code></td><td><code>float</code></td></tr><tr><td><code>maximum</code></td><td><code>float</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func gui_slider(value *float, minimum float, maximum float) bool {
+    var id i32 = gui_next_id()
+    gui_allocate(0, 20)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var width float = gui.slot_width
+    var knob float = 16
+    var track_x float = x + knob / 2
+    var track_width float = width - knob
+    var hovered bool = gui_hovered(id, x, y - 4, width, 28)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    gui_clicked(id, hovered)
+    var changed bool = false
+    var range float = maximum - minimum
+    if gui.active == id &amp;&amp; range &gt; 0 &amp;&amp; track_width &gt; 0 {
+        var t float = (gui.mouse_x - track_x) / track_width
+        if t &lt; 0 {
+            t = 0
+        }
+        if t &gt; 1 {
+            t = 1
+        }
+        var next float = minimum + t * range
+        if next != *value {
+            *value = next
+            changed = true
+        }
+    }
+    var position float = range &gt; 0 ? (*value - minimum) / range : 0.0
+    if position &lt; 0 {
+        position = 0
+    }
+    if position &gt; 1 {
+        position = 1
+    }
+    var grab float = gui_animate(gui.hover, id, hovered || gui.active == id ? 1.0 : 0.0)
+    var center_y float = y + 10
+    var knob_x float = track_x + position * track_width
+    gui_fill(track_x, center_y - 2, track_width, 4, 2, gui.theme.track)
+    if knob_x - track_x &gt;= 1 {
+        gui_fill(track_x, center_y - 2, knob_x - track_x, 4, 2, gui.theme.accent)
+    }
+    var halo float = knob + 10 * grab
+    if grab &gt; 0.01 {
+        gui_circle(knob_x - halo / 2, center_y - halo / 2, halo, gui_fade(gui.theme.accent, 0.20000000000000001 * grab))
+    }
+    gui_circle(knob_x - knob / 2, center_y - knob / 2 + 1, knob, gui_fade(gui.theme.shadow, 0.59999999999999998))
+    gui_circle(knob_x - knob / 2, center_y - knob / 2, knob, gui.theme.accent)
+    var inner float = knob - 6
+    gui_circle(knob_x - inner / 2, center_y - inner / 2, inner, gui.theme.knob)
+    return changed
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/gui/widgets/gui_slider.rz#L11" target="_blank" rel="noopener">libraries/gui/widgets/gui_slider.rz:11</a></p>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

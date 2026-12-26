@@ -1,7 +1,9 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_status(HttpResponse *response, int status) {
-    if (status >= 100 && status <= 999) {
-        response.status = status;
+func http_status(response *HttpResponse, status i32) {
+    if status >= 100 && status <= 999 {
+        response.status = status
     }
 }

@@ -8,6 +8,8 @@
 #include "common/files.h"
 #include "common/version_option.h"
 #include "driver/driver.h"
+#include "format/format.h"
+#include "migrate/migrate.h"
 #include "platform/filesystem.h"
 #include "platform/process.h"
 #include "project/batch_format.h"
@@ -93,6 +95,31 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     }
     size_t length = 0;
     const char *source = read_source(&options, &length);
+    if (options.format_only) {
+        char *formatted = format_razum_source(source, length);
+        if (options.output_path != NULL) {
+            write_output(options.output_path, formatted);
+        } else if (options.format_write && !options.read_stdin) {
+            write_output(options.source_path, formatted);
+        } else {
+            fputs(formatted, stdout);
+        }
+        free(formatted);
+        return 0;
+    }
+    if (options.migrate_v4) {
+        char *migrated = migrate_v4_source(options.source_path, source, length);
+        if (migrated == NULL) {
+            return 1;
+        }
+        if (options.output_path != NULL) {
+            write_output(options.output_path, migrated);
+        } else {
+            fputs(migrated, stdout);
+        }
+        free(migrated);
+        return 0;
+    }
     if (options.symbols) {
         print_symbols(analyze_source(options.source_path, source, length, options.target, options.cpu).program);
         return diagnostic_count > 0 ? 1 : 0;
@@ -106,7 +133,11 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     }
     bool shared_elf = options.shared && !windows;
     bool object_code = options.object || shared_elf;
-    const char *extension = options.dll ? ".dll" : shared_elf ? ".so" : options.object ? (windows ? ".obj" : ".o") : (windows ? ".exe" : "");
+    const char *extension = options.cpu == TARGET_CPU_WASM32 ? ".wasm"
+                          : options.dll ? ".dll"
+                          : shared_elf ? ".so"
+                          : options.object ? (windows ? ".obj" : ".o")
+                          : (windows ? ".exe" : "");
     const char *output_path = options.output_path != NULL ? options.output_path
                                                           : replace_extension(options.source_path, extension);
     bool use_encoder = !options.asm_only;

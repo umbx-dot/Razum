@@ -1,0 +1,12 @@
+func __rz_clone_string(text string) string {
+    var count i32 = __rz_string_length(text)
+    var buffer []char = make([]char, count + 1)
+    var cursor *char = (*char)(text)
+    if cursor != nil {
+        for i := i32(0); i < count; i++ {
+            buffer[i] = cursor[i]
+        }
+    }
+    buffer[count] = char(0)
+    return shrink_string(buffer, count)
+}

@@ -1,76 +1,73 @@
-import bridge.instruction
-import bytes.write_le
-import elf.header
-import riscv64.executable
-import riscv64.instruction
-import riscv64.lower
+import (
+    bridge.instruction
+    bytes.write_le
+    elf.header
+    riscv64.executable
+    riscv64.instruction
+    riscv64.lower
+)
 
-export int rzc_encode_linux_riscv64(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
-                                    Riscv64Instruction words[], byte widths[], byte globals[], int zero_length,
-                                    ulong pointer_fixups[]) {
-    if (zero_length < 0 || data.length < 0 || globals.length < 0 || globals.length > 2147483647 - 16) {
+export func rzc_encode_linux_riscv64(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, words []Riscv64Instruction, widths []byte, globals []byte, zero_length i32, pointer_fixups []u64) i32 {
+    if zero_length < 0 || data.length < 0 || globals.length < 0 || globals.length > 2147483647 - 16 {
         return -1
     }
-    bool writable = globals.length > 0 || zero_length > 0
-    int code_offset = ELF64_CODE_OFFSET + (writable ? 56 : 0)
-    int lowered = riscv64_lower(instructions, labels, words, widths, (int)data.length, code_offset, (int)globals.length, zero_length)
-    if (lowered <= 0 || data.length > 2147483647 - code_offset - 15 ||
-        lowered > (2147483647 - code_offset - 15 - (int)data.length) / 4) {
+    var writable bool = globals.length > 0 || zero_length > 0
+    var code_offset i32 = ELF64_CODE_OFFSET + (writable ? 56 : 0)
+    var lowered i32 = riscv64_lower(instructions, labels, words, widths, i32(data.length), code_offset, i32(globals.length), zero_length)
+    if lowered <= 0 || data.length > 2147483647 - code_offset - 15 || lowered > (2147483647 - code_offset - 15 - i32(data.length)) / 4 {
         return -1
     }
-    int code_size = lowered * 4
-    int text_end = code_offset + code_size
-    int code_end = text_end + (int)data.length
-    int data_offset = writable ? (code_end + 15) & -16 : 0
-    int data_rva = writable ? (int)((((long)data_offset + ELF64_PAGE_ALIGNMENT - 1) & -ELF64_PAGE_ALIGNMENT) +
-                                    (data_offset & (ELF64_PAGE_ALIGNMENT - 1))) : 0
-    int zero_offset = (int)(((long)globals.length + 15) & -16)
-    if (writable && zero_length > 2147483647 - zero_offset) {
+    var code_size i32 = lowered * 4
+    var text_end i32 = code_offset + code_size
+    var code_end i32 = text_end + i32(data.length)
+    var data_offset i32 = writable ? code_end + 15 & -16 : 0
+    var data_rva i32 = writable ? i32((int(data_offset) + ELF64_PAGE_ALIGNMENT - 1 & -ELF64_PAGE_ALIGNMENT) + (data_offset & ELF64_PAGE_ALIGNMENT - 1)) : 0
+    var zero_offset i32 = i32(int(globals.length) + 15 & -16)
+    if writable && zero_length > 2147483647 - zero_offset {
         return -1
     }
-    int writable_size = zero_length == 0 ? (int)globals.length : zero_offset + zero_length
-    if (writable && (data_offset > image.length || (int)globals.length > image.length - data_offset)) {
+    var writable_size i32 = zero_length == 0 ? i32(globals.length) : zero_offset + zero_length
+    if writable && (data_offset > image.length || i32(globals.length) > image.length - data_offset) {
         return -1
     }
-    int length = elf64_header(image, ELF64_MACHINE_RISCV, code_offset, code_size + (int)data.length, 0,
-                              data_offset, data_rva, (int)globals.length, writable_size, 0, 0, 0)
-    if (length < 0) {
+    var length i32 = elf64_header(image, ELF64_MACHINE_RISCV, code_offset, code_size + i32(data.length), 0, data_offset, data_rva, i32(globals.length), writable_size, 0, 0, 0)
+    if length < 0 {
         return -1
     }
     encoder_write_le(image, 48, ELF_RISCV_FLOAT_ABI_DOUBLE, 4)
-    for (int index = 0; index < lowered; index++) {
-        long word = riscv64_instruction_word(&words[index])
-        if (word < 0) {
+    for index := i32(0); index < lowered; index++ {
+        var word int = riscv64_instruction_word(&words[index])
+        if word < 0 {
             return -1
         }
-        encoder_write_le(image, code_offset + index * 4, (ulong)word, 4)
+        encoder_write_le(image, code_offset + index * 4, u64(word), 4)
     }
-    for (int index = 0; index < data.length; index++) {
+    for index := i32(0); index < data.length; index++ {
         image[text_end + index] = data[index]
     }
-    if (writable) {
-        for (int index = code_end; index < data_offset; index++) {
+    if writable {
+        for index := i32(code_end); index < data_offset; index++ {
             image[index] = 0
         }
-        for (int index = 0; index < globals.length; index++) {
+        for index := i32(0); index < globals.length; index++ {
             image[data_offset + index] = globals[index]
         }
-        for fixup in pointer_fixups {
-            uint site = (uint)fixup
-            uint target = (uint)(fixup >> 32)
-            int rva = -1
-            if ((target & 0x80000000) != 0) {
-                uint label = target & 0x7fffffff
-                if (label < labels.length && labels[label] > 0) {
+        for _, fixup := range pointer_fixups {
+            var site u32 = u32(fixup)
+            var target u32 = u32(fixup >> 32)
+            var rva i32 = -1
+            if (target & 2147483648) != 0 {
+                var label u32 = target & 2147483647
+                if label < labels.length && labels[label] > 0 {
                     rva = code_offset + (labels[label] - 1) * 4
                 }
-            } else if (target < (uint)data.length) {
-                rva = text_end + (int)target
+            } else if target < u32(data.length) {
+                rva = text_end + i32(target)
             }
-            if (globals.length < 8 || site > globals.length - 8 || rva < 0) {
+            if globals.length < 8 || site > globals.length - 8 || rva < 0 {
                 return -1
             }
-            encoder_write_le(image, data_offset + (int)site, (ulong)ELF64_BASE + (uint)rva, 8)
+            encoder_write_le(image, data_offset + i32(site), u64(ELF64_BASE) + u32(rva), 8)
         }
     }
     return length

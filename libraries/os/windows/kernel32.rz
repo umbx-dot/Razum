@@ -1,0 +1,253 @@
+extern "kernel32" func ExitProcess(code u32)
+
+extern "kernel32" func GetLastError() u32
+
+extern "kernel32" func SetLastError(code u32)
+
+extern "kernel32" func Sleep(milliseconds u32)
+
+extern "kernel32" func GetTickCount() u32
+
+extern "kernel32" func GetTickCount64() u64
+
+extern "kernel32" func QueryPerformanceCounter(counter *int) i32
+
+extern "kernel32" func QueryPerformanceFrequency(frequency *int) i32
+
+extern "kernel32" func GetLocalTime(time SYSTEMTIME)
+
+extern "kernel32" func GetSystemTime(time SYSTEMTIME)
+
+extern "kernel32" func GetCurrentProcessId() u32
+
+extern "kernel32" func GetCurrentThreadId() u32
+
+extern "kernel32" func GetCommandLineA() string
+
+extern "kernel32" func GetEnvironmentVariableA(name string, buffer *char, size u32) u32
+
+extern "kernel32" func SetEnvironmentVariableA(name string, value string) i32
+
+extern "kernel32" func GetModuleFileNameA(module int, buffer *char, size u32) u32
+
+extern "kernel32" func GetModuleHandleA(name int) int
+
+extern "kernel32" func LoadLibraryA(name string) int
+
+extern "kernel32" func GetProcAddress(module int, name string) int
+
+extern "kernel32" func FreeLibrary(module int) i32
+
+extern "kernel32" func GetComputerNameA(buffer *char, size *u32) i32
+
+extern "kernel32" func OutputDebugStringA(text string)
+
+extern "kernel32" func Beep(frequency u32, duration u32) i32
+
+extern "kernel32" func GetStdHandle(which i32) int
+
+extern "kernel32" func SetConsoleTitleA(title string) i32
+
+extern "kernel32" func SetConsoleTextAttribute(console int, attributes u16) i32
+
+extern "kernel32" func SetConsoleOutputCP(codepage u32) i32
+
+extern "kernel32" func WriteConsoleA(console int, text string, count u32, written *u32, reserved int) i32
+
+extern "kernel32" func CreateFileA(path string, access u32, share u32, security int, creation u32, flags u32, template int) int
+
+extern "kernel32" func ReadFile(file int, buffer *char, count u32, read *u32, overlapped int) i32
+
+extern "kernel32" func WriteFile(file int, buffer *char, count u32, written *u32, overlapped int) i32
+
+extern "kernel32" func FlushFileBuffers(file int) i32
+
+extern "kernel32" func CloseHandle(handle int) i32
+
+extern "kernel32" func GetFileSizeEx(file int, size *int) i32
+
+extern "kernel32" func SetFilePointerEx(file int, distance int, position *int, method u32) i32
+
+extern "kernel32" func SetEndOfFile(file int) i32
+
+extern "kernel32" func GetFileAttributesA(path string) u32
+
+extern "kernel32" func SetFileAttributesA(path string, attributes u32) i32
+
+extern "kernel32" func DeleteFileA(path string) i32
+
+extern "kernel32" func CopyFileA(from string, to string, fail_if_exists i32) i32
+
+extern "kernel32" func MoveFileExA(from string, to string, flags u32) i32
+
+extern "kernel32" func CreateDirectoryA(path string, security int) i32
+
+extern "kernel32" func RemoveDirectoryA(path string) i32
+
+extern "kernel32" func GetCurrentDirectoryA(size u32, buffer *char) u32
+
+extern "kernel32" func SetCurrentDirectoryA(path string) i32
+
+extern "kernel32" func GetTempPathA(size u32, buffer *char) u32
+
+extern "kernel32" func GetFullPathNameA(path string, size u32, buffer *char, file_part int) u32
+
+extern "kernel32" func FindFirstFileA(pattern string, data WIN32_FIND_DATAA) int
+
+extern "kernel32" func FindNextFileA(find int, data WIN32_FIND_DATAA) i32
+
+extern "kernel32" func FindClose(find int) i32
+
+extern "kernel32" func CreateProcessA(application int, command_line *char, process_security int, thread_security int, inherit_handles i32, flags u32, environment int, directory int, startup STARTUPINFOA, information PROCESS_INFORMATION) i32
+
+extern "kernel32" func WaitForSingleObject(handle int, milliseconds u32) u32
+
+extern "kernel32" func GetExitCodeProcess(process int, code *u32) i32
+
+extern "kernel32" func TerminateProcess(process int, code u32) i32
+
+extern "kernel32" func VirtualAlloc(address int, size u64, type u32, protection u32) int
+
+extern "kernel32" func VirtualFree(address int, size u64, type u32) i32
+
+extern "kernel32" func GetProcessHeap() int
+
+extern "kernel32" func HeapAlloc(heap int, flags u32, size u64) int
+
+extern "kernel32" func HeapFree(heap int, flags u32, memory int) i32
+
+extern "kernel32" func GlobalAlloc(flags u32, size u64) int
+
+extern "kernel32" func GlobalSize(memory int) u64
+
+extern "kernel32" func GlobalLock(memory int) int
+
+extern "kernel32" func GlobalUnlock(memory int) i32
+
+extern "kernel32" func GlobalFree(memory int) int
+
+extern "kernel32" func CreateThread(security int, stack_size u64, start func(int) u32, parameter int, flags u32, thread_id *u32) int
+
+extern "kernel32" func ExitThread(code u32)
+
+extern "kernel32" func MultiByteToWideChar(code_page u32, flags u32, text string, length i32, wide *u16, capacity i32) i32
+
+extern "kernel32" func WideCharToMultiByte(code_page u32, flags u32, wide *u16, length i32, text *char, capacity i32, default_char int, used_default int) i32
+
+extern "kernel32" func SwitchToThread() i32
+
+extern "kernel32" func GetCurrentThread() int
+
+extern "kernel32" func SetThreadAffinityMask(thread int, mask u64) u64
+
+extern "kernel32" func SetThreadPriority(thread int, priority i32) i32
+
+extern "kernel32" func GetActiveProcessorCount(group u16) u32
+
+extern "kernel32" func WaitForMultipleObjects(count u32, handles *int, wait_all i32, milliseconds u32) u32
+
+extern "kernel32" func InitializeSRWLock(lock *int)
+
+extern "kernel32" func AcquireSRWLockExclusive(lock *int)
+
+extern "kernel32" func ReleaseSRWLockExclusive(lock *int)
+
+extern "kernel32" func TryAcquireSRWLockExclusive(lock *int) byte
+
+extern "kernel32" func AcquireSRWLockShared(lock *int)
+
+extern "kernel32" func ReleaseSRWLockShared(lock *int)
+
+extern "kernel32" func InitializeConditionVariable(condition *int)
+
+extern "kernel32" func SleepConditionVariableSRW(condition *int, lock *int, milliseconds u32, flags u32) i32
+
+extern "kernel32" func WakeConditionVariable(condition *int)
+
+extern "kernel32" func WakeAllConditionVariable(condition *int)
+
+extern "kernel32" func CreateIoCompletionPort(file int, port int, key u64, threads u32) int
+
+extern "kernel32" func GetQueuedCompletionStatus(port int, bytes *u32, key *u64, overlapped *int, milliseconds u32) i32
+
+extern "kernel32" func GetQueuedCompletionStatusEx(port int, entries *OVERLAPPED_ENTRY, count u32, removed *u32, milliseconds u32, alertable i32) i32
+
+extern "kernel32" func PostQueuedCompletionStatus(port int, bytes u32, key u64, overlapped int) i32
+
+extern "kernel32" func SetFileCompletionNotificationModes(file int, flags byte) i32
+
+extern "kernel32" func CancelIoEx(file int, overlapped int) i32
+
+extern "kernel32" func GetSystemTimeAsFileTime(time FILETIME)
+
+extern "kernel32" func SetConsoleCtrlHandler(handler func(u32) i32, add i32) i32
+
+extern "kernel32" func CreateFileW(path *u16, access u32, share u32, security int, creation u32, flags u32, template int) int
+
+extern "kernel32" func CopyFileW(from *u16, to *u16, fail_if_exists i32) i32
+
+extern "kernel32" func CreateDirectoryW(path *u16, security int) i32
+
+extern "kernel32" func DeleteFileW(path *u16) i32
+
+extern "kernel32" func RemoveDirectoryW(path *u16) i32
+
+extern "kernel32" func MoveFileExW(from *u16, to *u16, flags u32) i32
+
+extern "kernel32" func GetFileAttributesW(path *u16) u32
+
+extern "kernel32" func SetCurrentDirectoryW(path *u16) i32
+
+extern "kernel32" func GetCurrentDirectoryW(size u32, buffer *u16) u32
+
+extern "kernel32" func GetFullPathNameW(path *u16, size u32, buffer *u16, file_part int) u32
+
+extern "kernel32" func GetTempPathW(size u32, buffer *u16) u32
+
+extern "kernel32" func GetModuleFileNameW(module int, buffer *u16, size u32) u32
+
+extern "kernel32" func FindFirstFileW(pattern *u16, data WIN32_FIND_DATAW) int
+
+extern "kernel32" func FindNextFileW(find int, data WIN32_FIND_DATAW) i32
+
+extern "kernel32" func GetCommandLineW() int
+
+extern "kernel32" func SetConsoleTitleW(title *u16) i32
+
+extern "kernel32" func GetConsoleMode(console int, mode *u32) i32
+
+extern "kernel32" func SetConsoleMode(console int, mode u32) i32
+
+extern "kernel32" func WriteConsoleW(console int, text *u16, count u32, written *u32, reserved int) i32
+
+extern "kernel32" func ReadConsoleW(console int, buffer *u16, count u32, read *u32, control int) i32
+
+extern "kernel32" func AllocConsole() i32
+
+extern "kernel32" func FreeConsole() i32
+
+extern "kernel32" func GetConsoleWindow() int
+
+extern "kernel32" func SetStdHandle(which i32, handle int) i32
+
+extern "kernel32" func ReadConsoleOutputCharacterW(console int, text *u16, count u32, position u32, read *u32) i32
+
+extern "kernel32" func WriteConsoleInputW(console int, records *CONSOLE_KEY_INPUT, count u32, written *u32) i32
+
+extern "kernel32" func CreatePipe(read *int, write *int, attributes SECURITY_ATTRIBUTES, size u32) i32
+
+extern "kernel32" func SetHandleInformation(handle int, mask u32, flags u32) i32
+
+extern "kernel32" func PeekNamedPipe(pipe int, buffer int, size u32, read *u32, available *u32, left *u32) i32
+
+extern "kernel32" func CreateProcessW(application int, command_line *u16, process_security int, thread_security int, inherit_handles i32, flags u32, environment int, directory *u16, startup STARTUPINFOA, information PROCESS_INFORMATION) i32
+
+extern "kernel32" func ResumeThread(thread int) u32
+
+extern "kernel32" func CreateJobObjectW(security int, name int) int
+
+extern "kernel32" func SetInformationJobObject(job int, kind i32, information JOBOBJECT_EXTENDED_LIMIT_INFORMATION, size u32) i32
+
+extern "kernel32" func AssignProcessToJobObject(job int, process int) i32
+
+extern "kernel32" func TerminateJobObject(job int, code u32) i32

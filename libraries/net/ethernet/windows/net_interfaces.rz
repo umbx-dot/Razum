@@ -1,0 +1,15 @@
+import (
+    net.types
+)
+
+func net_ioctl(socket int, request int, argument *byte) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_interface_info(name string, out *NetInterface) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_list_interfaces(interfaces []NetInterface) i32 {
+    return NET_UNSUPPORTED
+}

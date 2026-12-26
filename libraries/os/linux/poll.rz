@@ -1,0 +1,23 @@
+import (
+    constants
+    clock_stamp
+    system_call
+    system_call6
+)
+
+type LinuxPollDescriptor struct {
+    descriptor i32
+    events i16
+    returned i16
+}
+
+func linux_poll(descriptors int, count int, milliseconds int) int {
+    if SYS_POLL >= 0 {
+        return system_call(SYS_POLL, descriptors, count, milliseconds, 0)
+    }
+    if milliseconds < 0 {
+        return system_call6(SYS_PPOLL, descriptors, count, 0, 0, 0, 0)
+    }
+    var interval LinuxClockStamp = {milliseconds / 1000, milliseconds % 1000 * 1000000}
+    return system_call6(SYS_PPOLL, descriptors, count, int(&interval), 0, 0, 0)
+}

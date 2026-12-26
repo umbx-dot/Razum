@@ -1,4 +1,4 @@
-void print_long(long value) {
+func print_long(value int) {
     asm {
         call rz@lock_output
         mov rcx, qword [rsp + .value]

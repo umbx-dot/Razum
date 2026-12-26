@@ -1,70 +1,71 @@
-import threads.system;
-import threads.atomic;
+import (
+    threads.system
+    threads.atomic
+)
 
-ChannelResult channel_receive_timeout(Channel *channel, long *value, uint milliseconds) {
-    if (channel.ring) {
-        ChannelResult result = channel_ring_try_receive(channel, value, false);
-        if (result != ChannelResult.EMPTY || milliseconds == 0) {
-            return result;
+func channel_receive_timeout(channel *Channel, value *int, milliseconds u32) ChannelResult {
+    if channel.ring {
+        var result ChannelResult = channel_ring_try_receive(channel, value, false)
+        if result != ChannelResult.EMPTY || milliseconds == 0 {
+            return result
         }
-        for (int spin = 0; spin < 2048; spin++) {
-            atomic_pause();
-            result = channel_ring_try_receive(channel, value, false);
-            if (result != ChannelResult.EMPTY) {
-                return result;
+        for spin := i32(0); spin < 2048; spin++ {
+            atomic_pause()
+            result = channel_ring_try_receive(channel, value, false)
+            if result != ChannelResult.EMPTY {
+                return result
             }
         }
-        ulong deadline = milliseconds == INFINITE ? 0 : GetTickCount64() + milliseconds;
-        AcquireSRWLockExclusive(&channel.lock);
-        atomic_add(&channel.recv_waiters, 1);
-        atomic_store(&channel.recv_notified, 0);
-        result = channel_ring_try_receive(channel, value, true);
-        while (result == ChannelResult.EMPTY) {
-            uint wait = INFINITE;
-            if (milliseconds != INFINITE) {
-                ulong now = GetTickCount64();
-                if (now >= deadline) {
-                    atomic_add(&channel.recv_waiters, -1);
-                    ReleaseSRWLockExclusive(&channel.lock);
-                    return ChannelResult.TIMED_OUT;
+        var deadline u64 = milliseconds == INFINITE ? 0 : GetTickCount64() + milliseconds
+        AcquireSRWLockExclusive(&channel.lock)
+        atomic_add(&channel.recv_waiters, 1)
+        atomic_store(&channel.recv_notified, 0)
+        result = channel_ring_try_receive(channel, value, true)
+        for result == ChannelResult.EMPTY {
+            var wait u32 = INFINITE
+            if milliseconds != INFINITE {
+                var now u64 = GetTickCount64()
+                if now >= deadline {
+                    atomic_add(&channel.recv_waiters, -1)
+                    ReleaseSRWLockExclusive(&channel.lock)
+                    return ChannelResult.TIMED_OUT
                 }
-                wait = (uint)(deadline - now);
+                wait = u32(deadline - now)
             }
-            SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0);
-            atomic_store(&channel.recv_notified, 0);
-            result = channel_ring_try_receive(channel, value, true);
+            SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
+            atomic_store(&channel.recv_notified, 0)
+            result = channel_ring_try_receive(channel, value, true)
         }
-        long remaining = atomic_add(&channel.recv_waiters, -1);
-        if (remaining > 0 && (atomic_load(&channel.closed_flag) != 0 ||
-            atomic_load(&channel.dequeue_pos) < atomic_load(&channel.enqueue_pos))) {
-            WakeConditionVariable(&channel.readable);
+        var remaining int = atomic_add(&channel.recv_waiters, -1)
+        if remaining > 0 && (atomic_load(&channel.closed_flag) != 0 || atomic_load(&channel.dequeue_pos) < atomic_load(&channel.enqueue_pos)) {
+            WakeConditionVariable(&channel.readable)
         }
-        ReleaseSRWLockExclusive(&channel.lock);
-        return result;
+        ReleaseSRWLockExclusive(&channel.lock)
+        return result
     }
-    ulong deadline = milliseconds != INFINITE && milliseconds != 0 ? GetTickCount64() + milliseconds : 0;
-    AcquireSRWLockExclusive(&channel.lock);
-    while (channel.count == 0 && !channel.closed) {
-        if (milliseconds == 0) {
-            ReleaseSRWLockExclusive(&channel.lock);
-            return ChannelResult.EMPTY;
+    var deadline u64 = milliseconds != INFINITE && milliseconds != 0 ? GetTickCount64() + milliseconds : 0
+    AcquireSRWLockExclusive(&channel.lock)
+    for channel.count == 0 && !channel.closed {
+        if milliseconds == 0 {
+            ReleaseSRWLockExclusive(&channel.lock)
+            return ChannelResult.EMPTY
         }
-        uint wait = INFINITE;
-        if (milliseconds != INFINITE) {
-            ulong now = GetTickCount64();
-            if (now >= deadline) {
-                ReleaseSRWLockExclusive(&channel.lock);
-                return ChannelResult.TIMED_OUT;
+        var wait u32 = INFINITE
+        if milliseconds != INFINITE {
+            var now u64 = GetTickCount64()
+            if now >= deadline {
+                ReleaseSRWLockExclusive(&channel.lock)
+                return ChannelResult.TIMED_OUT
             }
-            wait = (uint)(deadline - now);
+            wait = u32(deadline - now)
         }
-        SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0);
+        SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
     }
-    if (channel.count == 0) {
-        ReleaseSRWLockExclusive(&channel.lock);
-        return ChannelResult.CLOSED;
+    if channel.count == 0 {
+        ReleaseSRWLockExclusive(&channel.lock)
+        return ChannelResult.CLOSED
     }
-    *value = channel_take(channel);
-    ReleaseSRWLockExclusive(&channel.lock);
-    return ChannelResult.RECEIVED;
+    *value = channel_take(channel)
+    ReleaseSRWLockExclusive(&channel.lock)
+    return ChannelResult.RECEIVED
 }

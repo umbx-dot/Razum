@@ -1,5 +1,7 @@
-import windows;
+import (
+    windows
+)
 
-void thread_yield() {
-    SwitchToThread();
+func thread_yield() {
+    SwitchToThread()
 }

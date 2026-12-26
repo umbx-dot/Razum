@@ -1,0 +1,16 @@
+import (
+    text
+    windows
+)
+
+func full_path(target []char, path string) int {
+    var wide_path [1024]u16
+    var wide [1024]u16
+    var needed u32 = to_utf16(wide_path, path) < 0 ? 0 : GetFullPathNameW(wide_path, u32(wide.length), wide, 0)
+    if needed == 0 || needed >= wide.length {
+        target[0] = "\0"
+        return 0
+    }
+    var size int = from_utf16(target, wide)
+    return size < 0 ? 0 : size
+}

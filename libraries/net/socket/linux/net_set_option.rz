@@ -1,9 +1,11 @@
-import net.types;
-import linux;
+import (
+    net.types
+    linux
+)
 
-int net_set_option(long socket, int level, int option, byte *data, int length) {
-    if (length < 0 || (length > 0 && data == null)) {
-        return NET_INVALID;
+func net_set_option(socket int, level i32, option i32, data *byte, length i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
     }
-    return (int)system_call6(SYS_SETSOCKOPT, socket, level, option, (long)data, length, 0);
+    return i32(system_call6(SYS_SETSOCKOPT, socket, level, option, int(data), length, 0))
 }

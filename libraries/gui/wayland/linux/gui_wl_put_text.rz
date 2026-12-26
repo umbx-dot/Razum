@@ -1,16 +1,18 @@
-import text;
+import (
+    text
+)
 
-int gui_wl_put_text(byte *bytes, int at, string value) {
-    int count = (int)length(value) + 1;
-    uint *header = (uint *)&bytes[at];
-    header[0] = (uint)count;
-    for (int index = 0; index < count - 1; index++) {
-        bytes[at + 4 + index] = (byte)value[index];
+func gui_wl_put_text(bytes *byte, at i32, value string) i32 {
+    var count i32 = i32(length(value)) + 1
+    var header *u32 = (*u32)(&bytes[at])
+    header[0] = u32(count)
+    for index := i32(0); index < count - 1; index++ {
+        bytes[at + 4 + index] = byte(value[index])
     }
-    bytes[at + 4 + count - 1] = 0;
-    int padded = (count + 3) & ~3;
-    for (int index = count; index < padded; index++) {
-        bytes[at + 4 + index] = 0;
+    bytes[at + 4 + count - 1] = 0
+    var padded i32 = count + 3 & ~3
+    for index := i32(count); index < padded; index++ {
+        bytes[at + 4 + index] = 0
     }
-    return at + 4 + padded;
+    return at + 4 + padded
 }

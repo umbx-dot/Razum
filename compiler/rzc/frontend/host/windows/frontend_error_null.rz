@@ -1,7 +1,9 @@
-import windows
+import (
+    windows
+)
 
-void frontend_error_null() {
-    char zero = "\0"
-    uint written = 0
+func frontend_error_null() {
+    var zero char = "\0"
+    var written u32 = 0
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), &zero, 1, &written, 0)
 }

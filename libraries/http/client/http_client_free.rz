@@ -1,12 +1,12 @@
-void http_client_free(HttpClientResponse *response) {
-    if (response != null) {
-        if (response.body != null) {
-            free(response.body);
+func http_client_free(response *HttpClientResponse) {
+    if response != nil {
+        if response.body != nil {
+            free(response.body)
         }
-        response.body = null;
-        free(response.headers);
-        response.headers = null;
-        response.length = 0;
-        response.status = 0;
+        response.body = nil
+        free(response.headers)
+        response.headers = nil
+        response.length = 0
+        response.status = 0
     }
 }

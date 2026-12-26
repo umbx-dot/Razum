@@ -1,0 +1,3 @@
+extern "shell32" func ShellExecuteA(window int, operation string, file string, parameters int, directory int, show i32) int
+
+extern "shell32" func IsUserAnAdmin() i32

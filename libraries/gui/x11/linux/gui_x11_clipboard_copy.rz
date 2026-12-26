@@ -1,14 +1,16 @@
-import gui.state;
-import gui.wire;
+import (
+    gui.state
+    gui.wire
+)
 
-void gui_x11_clipboard_copy(char *data, int length) {
-    if (gui_desktop.x_clipboard == 0 || length > gui_desktop.x_clipboard_data.length) {
-        return;
+func gui_x11_clipboard_copy(data *char, length i32) {
+    if gui_desktop.x_clipboard == 0 || length > gui_desktop.x_clipboard_data.length {
+        return
     }
-    for (int i = 0; i < length; i++) {
-        gui_desktop.x_clipboard_data[i] = data[i];
+    for i := i32(0); i < length; i++ {
+        gui_desktop.x_clipboard_data[i] = data[i]
     }
-    gui_desktop.x_clipboard_length = length;
-    uint request[4] = {0x00040016, gui_desktop.x_window, gui_desktop.x_clipboard, gui_desktop.x_key_time};
-    gui_send((long)&request[0], 16);
+    gui_desktop.x_clipboard_length = length
+    var request [4]u32 = {262166, gui_desktop.x_window, gui_desktop.x_clipboard, gui_desktop.x_key_time}
+    gui_send(int(&request[0]), 16)
 }

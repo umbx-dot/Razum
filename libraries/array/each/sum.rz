@@ -1,7 +1,7 @@
-T_SUM array_sum_T(T values[]) {
-    T_SUM total = 0;
-    for (long i = 0; i < values.length; i++) {
-        total += values[i];
+func array_sum_T(values []T) T_SUM {
+    var total T_SUM = 0
+    for i := 0; i < values.length; i++ {
+        total += values[i]
     }
-    return total;
+    return total
 }

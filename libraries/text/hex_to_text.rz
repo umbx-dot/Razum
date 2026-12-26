@@ -1,18 +1,21 @@
-long hex_to_text(char target[], ulong value) {
-    char digits[16];
-    int count = 0;
-    do {
-        int nibble = (int)(value & 15);
-        digits[count] = nibble < 10 ? (char)("0" + nibble) : (char)("a" + nibble - 10);
-        count++;
-        value >>= 4;
-    } while (value != 0);
-    long written = 0;
-    while (count > 0 && written < target.length - 1) {
-        count--;
-        target[written] = digits[count];
-        written++;
+func hex_to_text(target []char, value u64) int {
+    var digits [16]char
+    var count i32 = 0
+    for {
+        var nibble i32 = i32(value & 15)
+        digits[count] = nibble < 10 ? char("0" + nibble) : char("a" + nibble - 10)
+        count++
+        value >>= 4
+        if !(value != 0) {
+            break
+        }
     }
-    target[written] = "\0";
-    return written;
+    var written int = 0
+    for count > 0 && written < target.length - 1 {
+        count--
+        target[written] = digits[count]
+        written++
+    }
+    target[written] = "\0"
+    return written
 }

@@ -1,6 +1,6 @@
-struct AesGcmKey {
-    AesKey expanded;
-    ulong hash_key[2];
-    byte h_table[256];
-    bool ready;
+type AesGcmKey struct {
+    expanded AesKey
+    hash_key [2]u64
+    h_table [256]byte
+    ready bool
 }

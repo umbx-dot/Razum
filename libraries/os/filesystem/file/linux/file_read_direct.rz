@@ -1,0 +1,11 @@
+import (
+    linux
+)
+
+func file_read_direct(file File, data *byte, count int) int {
+    var got int = EINTR
+    for got == EINTR {
+        got = system_call(SYS_READ, file.handle, int(data), count, 0)
+    }
+    return got > 0 ? got : 0
+}

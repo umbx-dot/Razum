@@ -1,12 +1,12 @@
-double arm64_sin_kernel(double value) {
-    double square = value * value
-    double series = 2.8114572543455206e-15
-    series = -7.647163731819816e-13 + square * series
+func arm64_sin_kernel(value float) float {
+    var square float = value * value
+    var series float = 2.8114572543455206e-15
+    series = -7.6471637318198164e-13 + square * series
     series = 1.6059043836821613e-10 + square * series
-    series = -2.505210838544172e-8 + square * series
-    series = 2.7557319223985893e-6 + square * series
-    series = -0.0001984126984126984 + square * series
-    series = 0.008333333333333333 + square * series
+    series = -2.505210838544172e-08 + square * series
+    series = 2.7557319223985893e-06 + square * series
+    series = -0.00019841269841269841 + square * series
+    series = 0.0083333333333333332 + square * series
     series = -0.16666666666666666 + square * series
-    return value + (value * square) * series
+    return value + value * square * series
 }

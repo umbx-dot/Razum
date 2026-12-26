@@ -1,34 +1,41 @@
-int json_read_escape(string source, int size, int *position) {
-    if (*position >= size) {
-        return -1;
+func json_read_escape(source string, size i32, position *i32) i32 {
+    if *position >= size {
+        return -1
     }
-    char current = source[*position];
-    *position += 1;
-    switch (current) {
-        case "\"", "\\", "/": return (int)current;
-        case "b": return 8;
-        case "f": return 12;
-        case "n": return 10;
-        case "r": return 13;
-        case "t": return 9;
-        case "u":
-            int value = json_hex_quad(source, size, *position);
-            if (value < 0 || (value >= 0xDC00 && value <= 0xDFFF)) {
-                return -1;
-            }
-            *position += 4;
-            if (value < 0xD800 || value > 0xDBFF) {
-                return value;
-            }
-            if (size - *position < 6 || source[*position] != "\\" || source[*position + 1] != "u") {
-                return -1;
-            }
-            int low = json_hex_quad(source, size, *position + 2);
-            if (low < 0xDC00 || low > 0xDFFF) {
-                return -1;
-            }
-            *position += 6;
-            return 0x10000 + ((value - 0xD800) << 10) + low - 0xDC00;
-        default: return -1;
+    var current char = source[*position]
+    *position += 1
+    switch current {
+    case "\"", "\\", "/":
+        return i32(current)
+    case "b":
+        return 8
+    case "f":
+        return 12
+    case "n":
+        return 10
+    case "r":
+        return 13
+    case "t":
+        return 9
+    case "u":
+        var value i32 = json_hex_quad(source, size, *position)
+        if value < 0 || value >= 56320 && value <= 57343 {
+            return -1
+        }
+        *position += 4
+        if value < 55296 || value > 56319 {
+            return value
+        }
+        if size - *position < 6 || source[*position] != "\\" || source[*position + 1] != "u" {
+            return -1
+        }
+        var low i32 = json_hex_quad(source, size, *position + 2)
+        if low < 56320 || low > 57343 {
+            return -1
+        }
+        *position += 6
+        return 65536 + (value - 55296 << 10) + low - 56320
+    default:
+        return -1
     }
 }

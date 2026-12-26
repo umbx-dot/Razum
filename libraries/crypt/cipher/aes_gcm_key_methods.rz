@@ -1,0 +1,15 @@
+func (key AesGcmKey) init(bytes *byte, length int) bool {
+    return aes_gcm_key_init(key, bytes, length)
+}
+
+func (key AesGcmKey) encrypt(target []byte, nonce *byte, aad *byte, aad_length int, data *byte, length int) int {
+    return aes_gcm_key_encrypt(target, key, nonce, aad, aad_length, data, length)
+}
+
+func (key AesGcmKey) decrypt(target []byte, nonce *byte, aad *byte, aad_length int, data *byte, length int) int {
+    return aes_gcm_key_decrypt(target, key, nonce, aad, aad_length, data, length)
+}
+
+func (key AesGcmKey) close() {
+    aes_gcm_key_close(key)
+}

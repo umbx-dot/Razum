@@ -1,19 +1,34 @@
-import arm64.write_thread_primitive;
+import (
+    arm64.write_thread_primitive
+)
 
-int arm64_thread_primitive_size(Arm64ThreadPrimitive operation) {
-    switch (operation) {
-        case Arm64ThreadPrimitive.ATOMIC_LOAD: return 8;
-        case Arm64ThreadPrimitive.ATOMIC_STORE: return 8;
-        case Arm64ThreadPrimitive.ATOMIC_ADD: return 24;
-        case Arm64ThreadPrimitive.ATOMIC_EXCHANGE: return 20;
-        case Arm64ThreadPrimitive.ATOMIC_COMPARE_EXCHANGE: return 40;
-        case Arm64ThreadPrimitive.FUTEX_LOAD: return 12;
-        case Arm64ThreadPrimitive.FUTEX_EXCHANGE: return 20;
-        case Arm64ThreadPrimitive.FUTEX_COMPARE_EXCHANGE: return 40;
-        case Arm64ThreadPrimitive.FUTEX_BEGIN_WAIT: return 28;
-        case Arm64ThreadPrimitive.FUTEX_END_WAIT: return 24;
-        case Arm64ThreadPrimitive.FUTEX_ADVANCE_IF_WAITING: return 48;
-        case Arm64ThreadPrimitive.THREAD_CLONE: return 72;
-        default: return 0;
+func arm64_thread_primitive_size(operation Arm64ThreadPrimitive) i32 {
+    switch operation {
+    case Arm64ThreadPrimitive.ATOMIC_LOAD:
+        return 8
+    case Arm64ThreadPrimitive.ATOMIC_STORE:
+        return 8
+    case Arm64ThreadPrimitive.ATOMIC_ADD:
+        return 24
+    case Arm64ThreadPrimitive.ATOMIC_EXCHANGE:
+        return 20
+    case Arm64ThreadPrimitive.ATOMIC_COMPARE_EXCHANGE:
+        return 40
+    case Arm64ThreadPrimitive.FUTEX_LOAD:
+        return 12
+    case Arm64ThreadPrimitive.FUTEX_EXCHANGE:
+        return 20
+    case Arm64ThreadPrimitive.FUTEX_COMPARE_EXCHANGE:
+        return 40
+    case Arm64ThreadPrimitive.FUTEX_BEGIN_WAIT:
+        return 28
+    case Arm64ThreadPrimitive.FUTEX_END_WAIT:
+        return 24
+    case Arm64ThreadPrimitive.FUTEX_ADVANCE_IF_WAITING:
+        return 48
+    case Arm64ThreadPrimitive.THREAD_CLONE:
+        return 72
+    default:
+        return 0
     }
 }

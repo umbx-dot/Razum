@@ -1,0 +1,23 @@
+import (
+    windows
+)
+
+func __rz_panic(message string) {
+    var handle int = GetStdHandle(STD_ERROR_HANDLE)
+    var written u32 = 0
+    WriteFile(handle, (*char)("panic: "), 7, &written, 0)
+    var cursor *char = (*char)(message)
+    if cursor != nil {
+        var count u32 = 0
+        for cursor[count] != char(0) {
+            count++
+        }
+        if count > 0 {
+            WriteFile(handle, cursor, count, &written, 0)
+        }
+    } else {
+        WriteFile(handle, (*char)("nil"), 3, &written, 0)
+    }
+    WriteFile(handle, (*char)("\n"), 1, &written, 0)
+    ExitProcess(2)
+}

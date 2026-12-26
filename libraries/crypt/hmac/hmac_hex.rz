@@ -1,12 +1,14 @@
-import crypt.hash;
-import crypt.encoding;
+import (
+    crypt.hash
+    crypt.encoding
+)
 
-long hmac_hex(Hash kind, char target[], byte *key, long key_length, byte *data, long length) {
-    byte mac[64];
-    long size = hmac(kind, mac, key, key_length, data, length);
-    if (size < 0) {
-        target[0] = "\0";
-        return -1;
+func hmac_hex(kind Hash, target []char, key *byte, key_length int, data *byte, length int) int {
+    var mac [64]byte
+    var size int = hmac(kind, mac, key, key_length, data, length)
+    if size < 0 {
+        target[0] = "\0"
+        return -1
     }
-    return hex_encode(target, mac, size);
+    return hex_encode(target, mac, size)
 }

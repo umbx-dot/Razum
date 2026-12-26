@@ -1,16 +1,18 @@
-import threads.system;
-import threads.atomic;
+import (
+    threads.system
+    threads.atomic
+)
 
-int channel_length(Channel *channel) {
-    if (channel.ring) {
-        long used = atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos);
-        if (used < 0) {
-            return 0;
+func channel_length(channel *Channel) i32 {
+    if channel.ring {
+        var used int = atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos)
+        if used < 0 {
+            return 0
         }
-        return used > channel.capacity ? channel.capacity : (int)used;
+        return used > channel.capacity ? channel.capacity : i32(used)
     }
-    AcquireSRWLockExclusive(&channel.lock);
-    int count = channel.count;
-    ReleaseSRWLockExclusive(&channel.lock);
-    return count;
+    AcquireSRWLockExclusive(&channel.lock)
+    var count i32 = channel.count
+    ReleaseSRWLockExclusive(&channel.lock)
+    return count
 }

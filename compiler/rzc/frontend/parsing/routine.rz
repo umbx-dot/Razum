@@ -1,54 +1,129 @@
-import parsing.parameter
-import parsing.block
-import parsing.dll_name
+import (
+    parsing.parameter
+    parsing.block
+    parsing.dll_name
+)
 
-void parse_return_borrow(Parser *parser, ParseNode *routine) {
-    ParserToken *origin = parse_peek(parser, 0)
-    if (!parse_accept(parser, P_NAME, "from")) { return; }
-    ParserToken *source = parse_expect_identifier(parser, "a borrowed return's source parameter")
-    ParseNode *result = &parser->nodes[routine->first]
-    if (result->detail != P_ARRAY || result->flags != 2) {
-        parse_token_error(parser, P_MESSAGE, origin, "'from' requires a shared slice return type")
-        return
+func parse_node_returns_value(parser *Parser, index i32) bool {
+    if index == 0 {
+        return false
     }
-    int number = 1
-    for (int id = routine->second; id != 0; id = parser->nodes[id].next) {
-        ParseNode *parameter = &parser->nodes[id]
-        if (parse_words_equal(parameter->token->text, source->text) && parser->nodes[parameter->first].flags == 2) {
-            routine->fourth = number
-            return
+    var node *ParseNode = &parser.nodes[index]
+    if node.kind == P_RETURN {
+        return node.first != 0
+    }
+    if node.kind == P_BLOCK {
+        for var child i32 = node.first; child != 0; child = parser.nodes[child].next {
+            if parse_node_returns_value(parser, child) {
+                return true
+            }
         }
-        number++
+        return false
     }
-    parse_token_error(parser, P_BORROW_PARAMETER, source, "")
+    if node.kind == P_IF {
+        return parse_node_returns_value(parser, node.second) || parse_node_returns_value(parser, node.third)
+    }
+    if node.kind == P_WHILE || node.kind == P_DO {
+        return parse_node_returns_value(parser, node.second)
+    }
+    if node.kind == P_FOR {
+        return parse_node_returns_value(parser, node.fourth)
+    }
+    if node.kind == P_SWITCH {
+        for var branch i32 = node.second; branch != 0; branch = parser.nodes[branch].next {
+            if parse_node_returns_value(parser, parser.nodes[branch].second) {
+                return true
+            }
+        }
+        return false
+    }
+    return false
 }
 
-int parse_routine_node(Parser *parser, ParserToken *start, int shape, ParserToken *name, ParserToken *dll, int flags) {
-    if (parser->result->code != P_NO_ERROR) { return 0; }
-    int index = parse_node(parser, P_ROUTINE, start)
-    ParseNode *routine = &parser->nodes[index]
-    routine->first = shape
-    routine->token = name
-    routine->alternate = dll
-    routine->flags = flags
-    if (dll != null) { routine->value = (ulong)parse_dll_length(dll); }
+func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, flags i32) i32 {
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    var index i32 = parse_node(parser, P_ROUTINE, start)
+    var routine *ParseNode = &parser.nodes[index]
+    var tail i32 = 0
+    if dll == nil && parse_accept_op(parser, "(") {
+        var recv_name *ParserToken = parse_expect_identifier(parser, "a receiver name")
+        var recv_shape i32 = parse_shape_node(parser)
+        parse_expect_op(parser, ")")
+        if parser.result.code != P_NO_ERROR {
+            return 0
+        }
+        var base i32 = parser.nodes[recv_shape].detail == P_POINTER ? parser.nodes[recv_shape].first : recv_shape
+        if base == 0 || parser.nodes[base].detail != P_STRUCT || parser.nodes[base].token == nil {
+            parse_token_error(parser, P_MESSAGE, recv_name, "a method receiver must be a struct or pointer to struct")
+            return 0
+        }
+        var receiver i32 = parse_node(parser, P_PARAMETER, recv_name)
+        parser.nodes[receiver].token = recv_name
+        parser.nodes[receiver].first = recv_shape
+        parse_link(parser, &routine.second, &tail, receiver)
+        routine.alternate = parser.nodes[base].token
+        flags |= P_ITEM_METHOD
+    } else {
+        routine.alternate = dll
+    }
+    var name *ParserToken = parse_expect_identifier(parser, "a function name")
+    routine.token = name
+    routine.flags = flags
+    if dll != nil {
+        routine.value = u64(parse_dll_length(dll))
+    }
     parse_expect_op(parser, "(")
-    int tail = 0
-    if (!parse_op(parser, 0, ")")) {
-        do {
-            parse_link(parser, &routine->second, &tail, parse_parameter_node(parser, dll != null))
-        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+    if !parse_op(parser, 0, ")") {
+        for {
+            parse_parameter_group(parser, routine, &tail, dll != nil)
+            if !(parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",")) {
+                break
+            }
+        }
     }
     parse_expect_op(parser, ")")
-    if (parser->result->code != P_NO_ERROR) { return 0; }
-    parse_return_borrow(parser, routine)
-    if (dll != null) {
-        parse_end_statement(parser)
-    } else if (parse_accept_op(parser, ";")) {
-        routine->flags |= P_ITEM_PROTOTYPE
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    var has_return bool = !parse_at_statement_end(parser, 0) && !parse_op(parser, 0, "{")
+    var exported bool = (flags & P_ITEM_EXPORT) != 0
+    if has_return && parse_accept_op(parser, "(") {
+        routine.first = parse_shape_node(parser)
+        for parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",") {
+            var extra_token *ParserToken = parse_peek(parser, 0)
+            var extra_shape i32 = parse_shape_node(parser)
+            var out_param i32 = parse_node(parser, P_PARAMETER, extra_token)
+            parser.nodes[out_param].first = extra_shape
+            parse_link(parser, &routine.second, &tail, out_param)
+        }
+        parse_expect_op(parser, ")")
+    } else if has_return {
+        routine.first = parse_shape_node(parser)
+    } else if dll != nil || exported || !parse_op(parser, 0, "{") {
+        routine.first = parse_new_shape(parser, P_VOID, start)
+    } else if parse_words_equal(name.text, "main") {
+        routine.first = parse_new_shape(parser, P_SIGNED_INT, start)
+        routine.detail = 4
     } else {
-        routine->third = parse_block_node(parser)
-        routine->value = (ulong)parse_peek(parser, -1)->line
+        routine.first = parse_new_shape(parser, P_VOID, start)
+    }
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    if dll != nil {
+        parse_end_statement(parser)
+    } else if parse_op(parser, 0, "{") {
+        routine.third = parse_block_node(parser)
+        routine.value = u64(parse_peek(parser, -1).line)
+        if !has_return && !exported && routine.detail != 4 && parse_node_returns_value(parser, routine.third) {
+            parser.nodes[routine.first].detail = P_UNKNOWN
+            routine.detail = 1
+        }
+    } else {
+        parse_end_statement(parser)
+        routine.flags |= P_ITEM_PROTOTYPE
     }
     return index
 }

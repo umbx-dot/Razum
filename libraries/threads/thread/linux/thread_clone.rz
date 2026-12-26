@@ -1,4 +1,4 @@
-long thread_clone(long stack_top, ThreadControl *control, fn(long argument) entry) {
+func thread_clone(stack_top int, control *ThreadControl, entry func(int)) int {
     asm {
         mov rcx, qword [rsp + .stack_top]
         mov rdx, qword [rsp + .control]

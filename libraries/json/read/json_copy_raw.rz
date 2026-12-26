@@ -1,13 +1,15 @@
-import json.types;
+import (
+    json.types
+)
 
-int json_copy_raw(string source, JsonToken token, char target[]) {
-    int count = token.end - token.start;
-    if (count >= target.length) {
-        return JSON_CAPACITY;
+func json_copy_raw(source string, token JsonToken, target []char) i32 {
+    var count i32 = token.end - token.start
+    if count >= target.length {
+        return JSON_CAPACITY
     }
-    for (int i = 0; i < count; i++) {
-        target[i] = source[token.start + i];
+    for i := i32(0); i < count; i++ {
+        target[i] = source[token.start + i]
     }
-    target[count] = "\0";
-    return count;
+    target[count] = "\0"
+    return count
 }

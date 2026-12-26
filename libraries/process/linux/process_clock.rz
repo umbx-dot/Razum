@@ -1,7 +1,9 @@
-import linux;
+import (
+    linux
+)
 
-long process_clock() {
-    long time[2];
-    system_call(SYS_CLOCK_GETTIME, CLOCK_MONOTONIC, (long)&time[0], 0, 0);
-    return time[0] * 1000 + time[1] / 1000000;
+func process_clock() int {
+    var time [2]int
+    system_call(SYS_CLOCK_GETTIME, CLOCK_MONOTONIC, int(&time[0]), 0, 0)
+    return time[0] * 1000 + time[1] / 1000000
 }

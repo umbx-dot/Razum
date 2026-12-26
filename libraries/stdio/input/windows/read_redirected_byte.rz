@@ -1,7 +1,7 @@
-int read_redirected_byte(long handle) {
-    char value = (char)0
-    uint count = 0
-    uint error = 0
+func read_redirected_byte(handle int) i32 {
+    var value char = char(0)
+    var count u32 = 0
+    var error u32 = 0
     asm {
         sub rsp, 48
         mov rcx, qword [rsp + 48 + .handle]
@@ -17,8 +17,8 @@ int read_redirected_byte(long handle) {
     .done:
         add rsp, 48
     }
-    if (count == 1) {
-        return (int)value
+    if count == 1 {
+        return i32(value)
     }
     return error == 0 || error == 38 || error == 109 ? -1 : -2
 }

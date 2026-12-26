@@ -47,71 +47,51 @@ int shape_alignment(const Shape *shape) {
 
 static void describe_into(const Shape *shape, char *text, size_t size) {
     if (owned_string(shape)) {
-        snprintf(text, size, "owned string");
+        snprintf(text, size, "string");
         return;
     }
     if (shape->map_keys != NULL) {
         char values[112];
         describe_into(shape->element, values, sizeof values);
-        snprintf(text, size, "map<string, %s>", values);
+        snprintf(text, size, "map[string]%s", values);
         return;
     }
-    const Shape *base = shape;
-    while (base->kind == TYPE_ARRAY) {
-        base = base->element;
+    if (shape->kind == TYPE_POINTER) {
+        char target[224];
+        describe_into(shape->element, target, sizeof target);
+        snprintf(text, size, "%s*%s", shape->nullable ? "?" : "", target);
+        return;
     }
-    if (base->kind == TYPE_POINTER) {
-        describe_into(base->element, text, size);
-        size_t used = strlen(text);
-        snprintf(text + used, size - used, "*");
-        if (base->pointer_mode != POINTER_RAW) {
-            const char *prefix = base->pointer_mode == POINTER_OWNED ? "owned " :
-                                 base->pointer_mode == POINTER_SHARED ? "borrow " : "borrow_mut ";
-            size_t length = strlen(prefix);
-            used = strlen(text);
-            if (used + length < size) {
-                memmove(text + length, text, used + 1);
-                memcpy(text, prefix, length);
-            }
+    if (shape->kind == TYPE_ARRAY) {
+        char element[224];
+        describe_into(shape->element, element, sizeof element);
+        if (shape->count < 0) {
+            snprintf(text, size, "[]%s", element);
+        } else {
+            snprintf(text, size, "[%d]%s", shape->count, element);
         }
-    } else if (base->kind == TYPE_FUNCTION) {
-        snprintf(text, size, "fn(");
-        for (int index = 0; index < base->parameters.count; index++) {
+        return;
+    }
+    if (shape->kind == TYPE_FUNCTION) {
+        snprintf(text, size, "func(");
+        for (int index = 0; index < shape->parameters.count; index++) {
             size_t used = strlen(text);
             snprintf(text + used, size - used, "%s", index > 0 ? ", " : "");
             used = strlen(text);
-            describe_into(LIST_AT(base->parameters, Shape, index), text + used, size - used);
+            describe_into(LIST_AT(shape->parameters, Shape, index), text + used, size - used);
         }
         size_t used = strlen(text);
         snprintf(text + used, size - used, ")");
-        if (base->result->kind != TYPE_VOID) {
+        if (shape->result != NULL && shape->result->kind != TYPE_VOID) {
             used = strlen(text);
-            snprintf(text + used, size - used, " -> ");
+            snprintf(text + used, size - used, " ");
             used = strlen(text);
-            describe_into(base->result, text + used, size - used);
+            describe_into(shape->result, text + used, size - used);
         }
-    } else {
-        const char *name = base->enumeration != NULL ? base->enumeration->name : type_name(base->kind);
-        snprintf(text, size, "%s", base->kind == TYPE_STRUCT ? base->struct_name : name);
+        return;
     }
-    if (managed_array(shape)) {
-        const char *prefix = shape->pointer_mode == POINTER_OWNED ? "owned " :
-                             shape->pointer_mode == POINTER_SHARED ? "borrow " : "borrow_mut ";
-        size_t length = strlen(prefix);
-        size_t used = strlen(text);
-        if (used + length < size) {
-            memmove(text + length, text, used + 1);
-            memcpy(text, prefix, length);
-        }
-    }
-    for (const Shape *level = shape; level->kind == TYPE_ARRAY; level = level->element) {
-        size_t used = strlen(text);
-        if (level->count < 0) {
-            snprintf(text + used, size - used, "[]");
-        } else {
-            snprintf(text + used, size - used, "[%d]", level->count);
-        }
-    }
+    const char *name = shape->enumeration != NULL ? shape->enumeration->name : type_name(shape->kind);
+    snprintf(text, size, "%s", shape->kind == TYPE_STRUCT ? shape->struct_name : name);
 }
 
 const char *describe_shape(const Shape *shape) {

@@ -1,10 +1,12 @@
-import http.state;
-import linux;
+import (
+    http.state
+    linux
+)
 
-bool http_epoll_set(long events, long operation, long socket, long interest, long data) {
-    LinuxEpollEvent event;
-    event.flags = (uint)interest;
-    event.data_low = (uint)data;
-    event.data_high = (uint)((ulong)data >> 32);
-    return system_call(SYS_EPOLL_CTL, events, operation, socket, (long)&event) == 0;
+func http_epoll_set(events int, operation int, socket int, interest int, data int) bool {
+    var event LinuxEpollEvent
+    event.flags = u32(interest)
+    event.data_low = u32(data)
+    event.data_high = u32(u64(data) >> 32)
+    return system_call(SYS_EPOLL_CTL, events, operation, socket, int(&event)) == 0
 }

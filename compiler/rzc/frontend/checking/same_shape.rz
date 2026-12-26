@@ -1,27 +1,28 @@
-import checking.type_shape
-import checking.same_keys
+import (
+    checking.type_shape
+    checking.same_keys
+)
 
-export bool rzc_same_shape(CheckTypeShape *left, CheckTypeShape *right) {
-    if (left == right) {
-        return left != null
+export func rzc_same_shape(left *CheckTypeShape, right *CheckTypeShape) bool {
+    if left == right {
+        return left != nil
     }
-    if (left == null || right == null || left.kind != right.kind) {
+    if left == nil || right == nil || left.kind != right.kind {
         return false
     }
-    switch (left.kind) {
+    switch left.kind {
     case CHECK_SHAPE_ARRAY:
-        return left.mode == right.mode && left.count == right.count &&
-               checker_same_keys(left.keys, right.keys) && rzc_same_shape(left.element, right.element)
+        return left.mode == right.mode && left.count == right.count && checker_same_keys(left.keys, right.keys) && rzc_same_shape(left.element, right.element)
     case CHECK_SHAPE_RECORD:
         return left.record == right.record
     case CHECK_SHAPE_POINTER:
         return left.mode == right.mode && rzc_same_shape(left.element, right.element)
     case CHECK_SHAPE_FUNCTION:
-        if (left.parameters.count != right.parameters.count || !rzc_same_shape(left.result, right.result)) {
+        if left.parameters.count != right.parameters.count || !rzc_same_shape(left.result, right.result) {
             return false
         }
-        for (int index = 0; index < left.parameters.count; index++) {
-            if (!rzc_same_shape(left.parameters.items[index], right.parameters.items[index])) {
+        for index := i32(0); index < left.parameters.count; index++ {
+            if !rzc_same_shape(left.parameters.items[index], right.parameters.items[index]) {
                 return false
             }
         }

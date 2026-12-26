@@ -1,95 +1,117 @@
-import linux32.syscall;
+import (
+    linux32.syscall
+)
 
-int linux32_syscall6(byte code[], int at, Elf32Abi abi) {
-    if (at < 0 || at > code.length - 64) { return -1; }
-    bool big = elf32_big_endian(abi);
-    if (abi == Elf32Abi.I386) {
-        for (int slot = 0; slot < 7; slot++) {
-            int reg = linux32_register(abi, slot);
-            code[at] = 0x8b;
-            if (slot == 0) {
-                code[at + 1] = (byte)(4 | (reg << 3));
-                code[at + 2] = 0x24;
-                at += 3;
+func linux32_syscall6(code []byte, at i32, abi Elf32Abi) i32 {
+    if at < 0 || at > code.length - 64 {
+        return -1
+    }
+    var big bool = elf32_big_endian(abi)
+    if abi == Elf32Abi.I386 {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg i32 = linux32_register(abi, slot)
+            code[at] = 139
+            if slot == 0 {
+                code[at + 1] = byte(4 | reg << 3)
+                code[at + 2] = 36
+                at += 3
             } else {
-                code[at + 1] = (byte)(0x44 | (reg << 3));
-                code[at + 2] = 0x24;
-                code[at + 3] = (byte)(slot * 4);
-                at += 4;
+                code[at + 1] = byte(68 | reg << 3)
+                code[at + 2] = 36
+                code[at + 3] = byte(slot * 4)
+                at += 4
             }
         }
-        encoder_write_le(code, at, 0x80cd, 2);
-        return at + 2;
+        encoder_write_le(code, at, 32973, 2)
+        return at + 2
     }
-    if (abi == Elf32Abi.ARM_EABI) {
-        for (int slot = 0; slot < 7; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_le(code, at, 0xe59d0000 | (reg << 12) | (uint)(slot * 4), 4);
-            at += 4;
+    if abi == Elf32Abi.ARM_EABI {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_le(code, at, 3852271616 | reg << 12 | u32(slot * 4), 4)
+            at += 4
         }
-        encoder_write_le(code, at, 0xef000000, 4);
-        return at + 4;
+        encoder_write_le(code, at, 4009754624, 4)
+        return at + 4
     }
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        encoder_write_ordered(code, at, 0x8fa80014, 4, big);
-        encoder_write_ordered(code, at + 4, 0x8fa90018, 4, big);
-        encoder_write_ordered(code, at + 8, 0x27bdffe8, 4, big);
-        encoder_write_ordered(code, at + 12, 0xafa80010, 4, big);
-        encoder_write_ordered(code, at + 16, 0xafa90014, 4, big);
-        at += 20;
-        for (int slot = 0; slot < 5; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_ordered(code, at, 0x8fa00000 | (reg << 16) | (uint)(24 + slot * 4), 4, big);
-            at += 4;
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        encoder_write_ordered(code, at, 2410151956, 4, big)
+        encoder_write_ordered(code, at + 4, 2410217496, 4, big)
+        encoder_write_ordered(code, at + 8, 666763240, 4, big)
+        encoder_write_ordered(code, at + 12, 2947022864, 4, big)
+        encoder_write_ordered(code, at + 16, 2947088404, 4, big)
+        at += 20
+        for slot := i32(0); slot < 5; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_ordered(code, at, 2409627648 | reg << 16 | u32(24 + slot * 4), 4, big)
+            at += 4
         }
-        encoder_write_ordered(code, at, 12, 4, big);
-        encoder_write_ordered(code, at + 4, 0x27bd0018, 4, big);
-        return linux32_syscall_result(code, at + 8, abi);
+        encoder_write_ordered(code, at, 12, 4, big)
+        encoder_write_ordered(code, at + 4, 666697752, 4, big)
+        return linux32_syscall_result(code, at + 8, abi)
     }
-    if (abi == Elf32Abi.POWERPC) {
-        for (int slot = 0; slot < 7; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_ordered(code, at, 0x80010000 | (reg << 21) | (uint)(slot * 4), 4, true);
-            at += 4;
+    if abi == Elf32Abi.POWERPC {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_ordered(code, at, 2147549184 | reg << 21 | u32(slot * 4), 4, true)
+            at += 4
         }
-        encoder_write_ordered(code, at, 0x44000002, 4, true);
-        return linux32_syscall_result(code, at + 4, abi);
+        encoder_write_ordered(code, at, 1140850690, 4, true)
+        return linux32_syscall_result(code, at + 4, abi)
     }
-    if (abi == Elf32Abi.M68K) {
-        for (int slot = 0; slot < 6; slot++) {
-            encoder_write_ordered(code, at, 0x202f0000 | ((uint)slot << 25) | (uint)(slot * 4), 4, true);
-            at += 4;
+    if abi == Elf32Abi.M68K {
+        for slot := i32(0); slot < 6; slot++ {
+            encoder_write_ordered(code, at, 539951104 | u32(slot) << 25 | u32(slot * 4), 4, true)
+            at += 4
         }
-        encoder_write_ordered(code, at, 0x206f0018, 4, true);
-        encoder_write_ordered(code, at + 4, 0x4e40, 2, true);
-        return at + 6;
+        encoder_write_ordered(code, at, 544145432, 4, true)
+        encoder_write_ordered(code, at + 4, 20032, 2, true)
+        return at + 6
     }
-    if (abi == Elf32Abi.SH4) {
-        for (int slot = 0; slot < 7; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_le(code, at, 0x50f0 | (reg << 8) | (uint)slot, 2);
-            at += 2;
+    if abi == Elf32Abi.SH4 {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_le(code, at, 20720 | reg << 8 | u32(slot), 2)
+            at += 2
         }
-        encoder_write_le(code, at, 0xc316, 2);
-        return at + 2;
+        encoder_write_le(code, at, 49942, 2)
+        return at + 2
     }
-    if (abi == Elf32Abi.SPARC) {
-        for (int slot = 0; slot < 7; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_ordered(code, at, 0xc003a000 | (reg << 25) | (uint)(slot * 4), 4, true);
-            at += 4;
+    if abi == Elf32Abi.SPARC {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_ordered(code, at, 3221463040 | reg << 25 | u32(slot * 4), 4, true)
+            at += 4
         }
-        encoder_write_ordered(code, at, 0x91d02010, 4, true);
-        return linux32_syscall_result(code, at + 4, abi);
+        encoder_write_ordered(code, at, 2446336016, 4, true)
+        return linux32_syscall_result(code, at + 4, abi)
     }
-    if (abi == Elf32Abi.ARC700) {
-        for (int slot = 0; slot < 7; slot++) {
-            uint reg = (uint)linux32_register(abi, slot);
-            encoder_write_le(code, at, 0x30001400 | (reg << 16) | (uint)(slot * 4), 4);
-            at += 4;
+    if abi == Elf32Abi.ARC700 {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_le(code, at, 805311488 | reg << 16 | u32(slot * 4), 4)
+            at += 4
         }
-        encoder_write_le(code, at, 0x003f226f, 4);
-        return at + 4;
+        encoder_write_le(code, at, 4137583, 4)
+        return at + 4
     }
-    return -1;
+    if abi == Elf32Abi.RISCV32 {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_le(code, at, u32(slot * 4) << 20 | 73731 | reg << 7, 4)
+            at += 4
+        }
+        encoder_write_le(code, at, 115, 4)
+        return at + 4
+    }
+    if abi == Elf32Abi.LOONG32 {
+        for slot := i32(0); slot < 7; slot++ {
+            var reg u32 = u32(linux32_register(abi, slot))
+            encoder_write_le(code, at, 679477344 | u32(slot * 4) << 10 | reg, 4)
+            at += 4
+        }
+        encoder_write_le(code, at, 2818048, 4)
+        return at + 4
+    }
+    return -1
 }

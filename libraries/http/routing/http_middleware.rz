@@ -1,0 +1,33 @@
+import (
+    http.state
+    text
+)
+
+func http_use(server *HttpServer, middleware func(*HttpRequest, *HttpResponse) bool) bool {
+    if server == nil || middleware == nil || server.middleware_count == i32(server.middleware.length) || server.running {
+        return false
+    }
+    server.middleware[server.middleware_count] = middleware
+    server.middleware_count++
+    return true
+}
+
+func http_not_found(server *HttpServer, handler func(*HttpRequest, *HttpResponse)) bool {
+    if server == nil || server.running {
+        return false
+    }
+    server.not_found_handler = handler
+    return true
+}
+
+func http_param(request *HttpRequest, name string) string {
+    if request == nil {
+        return ""
+    }
+    for index := i32(0); index < request.param_count; index++ {
+        if equals(request.params[index].name, name) {
+            return request.params[index].value
+        }
+    }
+    return ""
+}

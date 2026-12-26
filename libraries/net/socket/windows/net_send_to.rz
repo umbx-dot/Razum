@@ -1,10 +1,12 @@
-import net.address;
-import net.types;
-import winsock;
+import (
+    net.address
+    net.types
+    winsock
+)
 
-int net_send_to(long socket, byte *data, int length, NetAddress *address) {
-    if (length < 0 || (length > 0 && data == null) || !net_valid_address(address)) {
-        return NET_INVALID;
+func net_send_to(socket int, data *byte, length i32, address *NetAddress) i32 {
+    if length < 0 || length > 0 && data == nil || !net_valid_address(address) {
+        return NET_INVALID
     }
-    return net_wsa_result(sendto(socket, (char *)data, length, 0, &address.bytes[0], address.length));
+    return net_wsa_result(sendto(socket, (*char)(data), length, 0, &address.bytes[0], address.length))
 }

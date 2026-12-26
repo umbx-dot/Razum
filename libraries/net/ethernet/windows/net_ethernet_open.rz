@@ -1,5 +1,7 @@
-import net.types;
+import (
+    net.types
+)
 
-long net_ethernet_open(int interface_index, int ethertype) {
-    return NET_UNSUPPORTED;
+func net_ethernet_open(interface_index i32, ethertype i32) int {
+    return NET_UNSUPPORTED
 }

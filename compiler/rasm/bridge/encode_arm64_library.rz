@@ -1,24 +1,26 @@
-import bridge.encode_arm64_payload;
-import elf.header;
-import object.elf;
-import shared.elf;
+import (
+    bridge.encode_arm64_payload
+    elf.header
+    object.elf
+    shared.elf
+)
 
-export int rzc_encode_arm64_library(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
-                                  EncoderObjectSymbol symbols[], byte names[], byte soname[], byte globals[],
-                                  int zero_length, ulong pointer_fixups[]) {
-    bool shared = soname.length != 0;
-    EncoderLayout layout;
-    layout.code_offset = shared ? ELF64_SHARED_CODE + (zero_length != 0 ? 56 : 0) : 64;
-    layout.code_rva = layout.code_offset;
-    layout.page_alignment = ELF64_ARM64_PAGE_ALIGNMENT;
-    layout.relocatable = !shared;
-    layout.page_aligned_bss = shared;
-    layout.arm64_pointer_count = (int)pointer_fixups.length;
-    layout.arm64_pointer_fixups = pointer_fixups.length == 0 ? (ulong *)0 : &pointer_fixups[0];
-    int end = arm64_encode_payload(image, instructions, data, labels, globals, zero_length, &layout);
-    if (end < layout.code_offset) { return -1; }
-    if (shared) {
-        return elf64_shared(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, soname, &layout);
+export func rzc_encode_arm64_library(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, symbols []EncoderObjectSymbol, names []byte, soname []byte, globals []byte, zero_length i32, pointer_fixups []u64) i32 {
+    var shared bool = soname.length != 0
+    var layout EncoderLayout
+    layout.code_offset = shared ? ELF64_SHARED_CODE + (zero_length != 0 ? 56 : 0) : 64
+    layout.code_rva = layout.code_offset
+    layout.page_alignment = ELF64_ARM64_PAGE_ALIGNMENT
+    layout.relocatable = !shared
+    layout.page_aligned_bss = shared
+    layout.arm64_pointer_count = i32(pointer_fixups.length)
+    layout.arm64_pointer_fixups = pointer_fixups.length == 0 ? (*u64)(0) : &pointer_fixups[0]
+    var end i32 = arm64_encode_payload(image, instructions, data, labels, globals, zero_length, &layout)
+    if end < layout.code_offset {
+        return -1
     }
-    return elf64_object(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, names, &layout);
+    if shared {
+        return elf64_shared(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, soname, &layout)
+    }
+    return elf64_object(image, ELF64_MACHINE_ARM64, end, instructions, labels, symbols, names, names, &layout)
 }

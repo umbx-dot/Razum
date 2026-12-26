@@ -1,4 +1,4 @@
-void flush_output() {
+func flush_output() {
     asm {
         call rz@lock_output
         call rz@flush

@@ -1,3 +1,3 @@
-long base16_encode(char target[], byte *data, long length) {
-    return hex_encode_with(target, data, length, "0123456789ABCDEF");
+func base16_encode(target []char, data *byte, length int) int {
+    return hex_encode_with(target, data, length, "0123456789ABCDEF")
 }

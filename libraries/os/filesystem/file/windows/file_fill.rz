@@ -1,0 +1,14 @@
+import (
+    windows
+)
+
+func file_fill(file File) bool {
+    var got [1]u32
+    file.position = 0
+    file.used = 0
+    if ReadFile(file.handle, file.buffer, u32(file.buffer.length), got, 0) == 0 {
+        return false
+    }
+    file.used = got[0]
+    return got[0] > 0
+}

@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-bool net_was_interrupted(int result) {
-    return result == EINTR;
+func net_was_interrupted(result i32) bool {
+    return result == EINTR
 }

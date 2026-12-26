@@ -1,38 +1,40 @@
-import http.state;
-import crypt.certificate;
-import linux;
+import (
+    http.state
+    crypt.certificate
+    linux
+)
 
-bool http_listen_tls(HttpServer *server, string host, int port, string certificate_file, string password) {
-    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)certificate_file, O_RDONLY | O_CLOEXEC, 0);
-    if (file < 0) {
-        http_last_error = (uint)(-file);
-        return false;
+func http_listen_tls(server *HttpServer, host string, port i32, certificate_file string, password string) bool {
+    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(certificate_file), O_RDONLY | O_CLOEXEC, 0)
+    if file < 0 {
+        http_last_error = u32(-file)
+        return false
     }
-    byte data[65536];
-    long size = 0;
-    while (size < data.length) {
-        long got = system_call(SYS_READ, file, (long)&data[size], data.length - size, 0);
-        if (got == EINTR) {
-            continue;
+    var data [65536]byte
+    var size int = 0
+    for size < data.length {
+        var got int = system_call(SYS_READ, file, int(&data[size]), data.length - size, 0)
+        if got == EINTR {
+            continue
         }
-        if (got <= 0) {
-            break;
+        if got <= 0 {
+            break
         }
-        size += got;
+        size += got
     }
-    system_call(SYS_CLOSE, file, 0, 0, 0);
-    Pfx *certificate = new Pfx;
-    if (size == data.length || !pfx_parse(certificate, &data[0], size, password)) {
-        http_last_error = 1;
-        free(certificate.certificates);
-        free(certificate);
-        return false;
+    system_call(SYS_CLOSE, file, 0, 0, 0)
+    var certificate *Pfx = new(Pfx)
+    if size == data.length || !pfx_parse(certificate, &data[0], size, password) {
+        http_last_error = 1
+        free(certificate.certificates)
+        free(certificate)
+        return false
     }
-    if (!http_open_listener(server, host, port, true)) {
-        free(certificate.certificates);
-        free(certificate);
-        return false;
+    if !http_open_listener(server, host, port, true) {
+        free(certificate.certificates)
+        free(certificate)
+        return false
     }
-    server.listeners[server.listener_count - 1].certificate = certificate;
-    return true;
+    server.listeners[server.listener_count - 1].certificate = certificate
+    return true
 }

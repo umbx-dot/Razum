@@ -1,0 +1,42 @@
+import (
+    net.address
+    net.types
+    linux
+)
+
+func net_receive_flags(socket int, data *byte, capacity i32, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil {
+        return NET_INVALID
+    }
+    return i32(system_call6(SYS_RECVFROM, socket, int(data), capacity, flags, 0, 0))
+}
+
+func net_peek(socket int, data *byte, capacity i32) i32 {
+    return net_receive_flags(socket, data, capacity, i32(MSG_PEEK))
+}
+
+func net_receive_from_flags(socket int, data *byte, capacity i32, source *NetAddress, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil || source == nil {
+        return NET_INVALID
+    }
+    source.length = i32(source.bytes.length)
+    var count int = system_call6(SYS_RECVFROM, socket, int(data), capacity, flags, int(&source.bytes[0]), int(&source.length))
+    if count < 0 {
+        source.length = 0
+    }
+    return i32(count)
+}
+
+func net_send_flags(socket int, data *byte, length i32, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
+    }
+    return i32(system_call6(SYS_SENDTO, socket, int(data), length, flags | i32(MSG_NOSIGNAL), 0, 0))
+}
+
+func net_send_to_flags(socket int, data *byte, length i32, address *NetAddress, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil || !net_valid_address(address) {
+        return NET_INVALID
+    }
+    return i32(system_call6(SYS_SENDTO, socket, int(data), length, flags | i32(MSG_NOSIGNAL), int(&address.bytes[0]), address.length))
+}

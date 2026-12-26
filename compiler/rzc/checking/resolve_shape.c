@@ -1,6 +1,7 @@
 #include "checking/checking.h"
 
 #include "common/diagnostics.h"
+#include "common/suggest.h"
 
 void resolve_count_here(const Program *program, Shape *shape) {
     if (shape->count_expression == NULL) {
@@ -43,9 +44,33 @@ static void resolve_pending(const Program *program, CheckResolution *state, int 
         case NEEDS_LAYOUT:
             layout_struct(program, shape->structure);
             return;
-        case UNKNOWN_NAME:
-            compile_error(shape->line, shape->column, "unknown type '%s'; declare it with struct %s { ... } or enum %s { ... }",
+        case UNKNOWN_NAME: {
+            const char *hint = v3_syntax_hint(shape->struct_name);
+            if (hint != NULL) {
+                compile_error(shape->line, shape->column, "unknown type '%s'; %s", shape->struct_name, hint);
+            }
+            Suggestion suggest;
+            suggest_init(&suggest, shape->struct_name);
+            static const char *const SCALARS[] = {
+                "int", "float", "string", "bool", "byte", "char", "error",
+                "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "void",
+            };
+            for (size_t i = 0; i < sizeof SCALARS / sizeof SCALARS[0]; i++) {
+                suggest_consider(&suggest, shape->struct_name, SCALARS[i]);
+            }
+            for (int i = 0; i < program->structs.count; i++) {
+                suggest_consider(&suggest, shape->struct_name, LIST_AT(program->structs, StructType, i)->name);
+            }
+            for (int i = 0; i < program->enums.count; i++) {
+                suggest_consider(&suggest, shape->struct_name, LIST_AT(program->enums, EnumType, i)->name);
+            }
+            if (suggest.best != NULL) {
+                compile_error(shape->line, shape->column, "unknown type '%s'; did you mean '%s'?",
+                              shape->struct_name, suggest.best);
+            }
+            compile_error(shape->line, shape->column, "unknown type '%s'; declare it with type %s struct { ... } or enum %s { ... }",
                           shape->struct_name, shape->struct_name, shape->struct_name);
+        }
         case SIZED_PARAMETER:
             compile_error(shape->line, shape->column, "an array parameter in a function type has no size; write %s[]",
                           describe_shape(shape->element));

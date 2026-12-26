@@ -1,31 +1,33 @@
-import text;
+import (
+    text
+)
 
-long base85_decode(byte target[], string encoded) {
-    long size = length(encoded);
-    if (size % 5 == 1 || size / 5 * 4 + (size % 5 == 0 ? 0 : size % 5 - 1) > target.length) {
-        return -1;
+func base85_decode(target []byte, encoded string) int {
+    var size int = length(encoded)
+    if size % 5 == 1 || size / 5 * 4 + (size % 5 == 0 ? 0 : size % 5 - 1) > target.length {
+        return -1
     }
-    long out = 0;
-    for (long i = 0; i < size; i += 5) {
-        ulong value = 0;
-        for (long k = i; k < i + 5; k++) {
-            int digit = 84;
-            if (k < size) {
-                digit = base85_value(encoded[k]);
+    var out int = 0
+    for i := 0; i < size; i += 5 {
+        var value u64 = 0
+        for k := int(i); k < i + 5; k++ {
+            var digit i32 = 84
+            if k < size {
+                digit = base85_value(encoded[k])
             }
-            if (digit < 0) {
-                return -1;
+            if digit < 0 {
+                return -1
             }
-            value = value * 85 + (ulong)digit;
+            value = value * 85 + u64(digit)
         }
-        if (value > 0xFFFFFFFF) {
-            return -1;
+        if value > 4294967295 {
+            return -1
         }
-        long used = size - i < 5 ? size - i - 1 : 4;
-        for (int k = 0; k < used; k++) {
-            target[out] = (byte)(value >> (24 - 8 * k));
-            out++;
+        var used int = size - i < 5 ? size - i - 1 : 4
+        for k := i32(0); k < used; k++ {
+            target[out] = byte(value >> 24 - 8 * k)
+            out++
         }
     }
-    return out;
+    return out
 }

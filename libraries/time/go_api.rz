@@ -1,0 +1,7 @@
+func time__NowUnixMs() int {
+    return time_unix_us() / 1000
+}
+
+func time__NowMonotonicNs() int {
+    return time_monotonic_ns()
+}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>android package | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/" class="active">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / android</div>
+    <h1>Package <code>android</code></h1>
+<p class="lead">Android JNI C-ABI definitions and direct /dev/socket/logdw Logcat logging.</p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/libraries/android" target="_blank" rel="noopener">libraries/android/</a></p>
+<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Import</a></li><li><a href="#types">Types (1)</a></li><li><a href="#functions">Functions (7)</a></li><li><a href="#constants">Constants (23)</a></li><li><a href="#example">Example</a></li></ul></div>
+<h2 id="import">Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;android&quot;
+)</code></pre>
+<h2 id="types">Types</h2>
+<div class="table-wrap"><table><thead><tr><th>Struct</th><th>Fields</th><th>Source</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/android/JniMethod/"><code>JniMethod</code></a></td><td>3 fields</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/android/jni.rz#L29" target="_blank" rel="noopener">jni.rz</a></td></tr></tbody></table></div>
+<h2 id="functions">Functions</h2>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/android/android.Log/"><code>android.Log</code></a></td><td><code>(priority i32, tag string, message string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/android/android.LogDebug/"><code>android.LogDebug</code></a></td><td><code>(tag string, message string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/android/android.LogError/"><code>android.LogError</code></a></td><td><code>(tag string, message string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/android/android.LogInfo/"><code>android.LogInfo</code></a></td><td><code>(tag string, message string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/android/android.LogWarn/"><code>android.LogWarn</code></a></td><td><code>(tag string, message string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/android/android_level_char/"><code>android_level_char</code></a></td><td><code>(priority i32)</code></td><td><code>byte</code></td></tr><tr><td><a href="/docs/stdlib/android/android_write_stderr/"><code>android_write_stderr</code></a></td><td><code>(priority i32, tag string, message string)</code></td><td><code>void</code></td></tr></tbody></table></div>
+<h2 id="constants">Constants</h2>
+<div class="table-wrap"><table><thead><tr><th>Constant</th><th>Type</th><th>Value</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_DEBUG/"><code>ANDROID_LOG_DEBUG</code></a></td><td><code>i32</code></td><td><code>3</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_DEFAULT/"><code>ANDROID_LOG_DEFAULT</code></a></td><td><code>i32</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_ERROR/"><code>ANDROID_LOG_ERROR</code></a></td><td><code>i32</code></td><td><code>6</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_FATAL/"><code>ANDROID_LOG_FATAL</code></a></td><td><code>i32</code></td><td><code>7</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_INFO/"><code>ANDROID_LOG_INFO</code></a></td><td><code>i32</code></td><td><code>4</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_SILENT/"><code>ANDROID_LOG_SILENT</code></a></td><td><code>i32</code></td><td><code>8</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_UNKNOWN/"><code>ANDROID_LOG_UNKNOWN</code></a></td><td><code>i32</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_VERBOSE/"><code>ANDROID_LOG_VERBOSE</code></a></td><td><code>i32</code></td><td><code>2</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_WARN/"><code>ANDROID_LOG_WARN</code></a></td><td><code>i32</code></td><td><code>5</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ABORT/"><code>JNI_ABORT</code></a></td><td><code>i32</code></td><td><code>2</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_COMMIT/"><code>JNI_COMMIT</code></a></td><td><code>i32</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EDETACHED/"><code>JNI_EDETACHED</code></a></td><td><code>i32</code></td><td><code>-2</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EEXIST/"><code>JNI_EEXIST</code></a></td><td><code>i32</code></td><td><code>-5</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EINVAL/"><code>JNI_EINVAL</code></a></td><td><code>i32</code></td><td><code>-6</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ENOMEM/"><code>JNI_ENOMEM</code></a></td><td><code>i32</code></td><td><code>-4</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ERR/"><code>JNI_ERR</code></a></td><td><code>i32</code></td><td><code>-1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EVERSION/"><code>JNI_EVERSION</code></a></td><td><code>i32</code></td><td><code>-3</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_FALSE/"><code>JNI_FALSE</code></a></td><td><code>byte</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_OK/"><code>JNI_OK</code></a></td><td><code>i32</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_TRUE/"><code>JNI_TRUE</code></a></td><td><code>byte</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_2/"><code>JNI_VERSION_1_2</code></a></td><td><code>i32</code></td><td><code>65538</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_4/"><code>JNI_VERSION_1_4</code></a></td><td><code>i32</code></td><td><code>65540</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_6/"><code>JNI_VERSION_1_6</code></a></td><td><code>i32</code></td><td><code>65542</code></td></tr></tbody></table></div>
+<h2 id="example">Example</h2>
+<pre><code class="lang-razum">import (
+    &quot;android&quot;
+)
+
+export func Java_com_example_App_add(env *byte, cls *byte, a i32, b i32) i32 {
+    android_log(ANDROID_LOG_INFO, &quot;Razum&quot;, &quot;add&quot;)
+    return a + b
+}</code></pre>
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

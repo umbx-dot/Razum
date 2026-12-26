@@ -1,59 +1,59 @@
-ulong sf_div64(ulong a, ulong b) {
-    ulong sign = (a ^ b) >> 63
-    ulong abs_a = a & (ulong)0x7fffffffffffffff
-    ulong abs_b = b & (ulong)0x7fffffffffffffff
-    ulong inf = (ulong)0x7ff0000000000000
-    ulong qnan = (ulong)0x7ff8000000000000
-    if (abs_a > inf || abs_b > inf) {
+func sf_div64(a u64, b u64) u64 {
+    var sign u64 = (a ^ b) >> 63
+    var abs_a u64 = a & u64(9223372036854775807)
+    var abs_b u64 = b & u64(9223372036854775807)
+    var inf u64 = u64(9218868437227405312)
+    var qnan u64 = u64(9221120237041090560)
+    if abs_a > inf || abs_b > inf {
         return qnan
     }
-    if (abs_a == inf) {
-        return abs_b == inf ? qnan : ((sign << 63) | inf)
+    if abs_a == inf {
+        return abs_b == inf ? qnan : sign << 63 | inf
     }
-    if (abs_b == inf) {
+    if abs_b == inf {
         return sign << 63
     }
-    if (abs_b == 0) {
-        return abs_a == 0 ? qnan : ((sign << 63) | inf)
+    if abs_b == 0 {
+        return abs_a == 0 ? qnan : sign << 63 | inf
     }
-    if (abs_a == 0) {
+    if abs_a == 0 {
         return sign << 63
     }
-    int exp_a = (int)(abs_a >> 52)
-    int exp_b = (int)(abs_b >> 52)
-    ulong sig_a = abs_a & (((ulong)1 << 52) - 1)
-    ulong sig_b = abs_b & (((ulong)1 << 52) - 1)
-    if (exp_a == 0) {
-        int shift = sf_clz64(sig_a) - 11
+    var exp_a i32 = i32(abs_a >> 52)
+    var exp_b i32 = i32(abs_b >> 52)
+    var sig_a u64 = abs_a & (u64(1) << 52) - 1
+    var sig_b u64 = abs_b & (u64(1) << 52) - 1
+    if exp_a == 0 {
+        var shift i32 = sf_clz64(sig_a) - 11
         sig_a <<= shift
         exp_a = 1 - shift
     } else {
-        sig_a |= ((ulong)1 << 52)
+        sig_a |= u64(1) << 52
     }
-    if (exp_b == 0) {
-        int shift = sf_clz64(sig_b) - 11
+    if exp_b == 0 {
+        var shift i32 = sf_clz64(sig_b) - 11
         sig_b <<= shift
         exp_b = 1 - shift
     } else {
-        sig_b |= ((ulong)1 << 52)
+        sig_b |= u64(1) << 52
     }
-    int exp = exp_a - exp_b + 1023
-    if (sig_a < sig_b) {
+    var exp i32 = exp_a - exp_b + 1023
+    if sig_a < sig_b {
         sig_a <<= 1
         exp--
     }
-    ulong q = 0
-    ulong rem = sig_a
-    for (int i = 0; i < 55; i++) {
+    var q u64 = 0
+    var rem u64 = sig_a
+    for i := i32(0); i < 55; i++ {
         q <<= 1
-        if (rem >= sig_b) {
+        if rem >= sig_b {
             rem -= sig_b
             q |= 1
         }
         rem <<= 1
     }
     q <<= 1
-    if (rem != 0) {
+    if rem != 0 {
         q |= 1
     }
     return sf_pack64(sign, exp, q)

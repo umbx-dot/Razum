@@ -1,7 +1,7 @@
-void channel_free(Channel *channel) {
-    if (channel.sequences != null) {
-        free(channel.sequences);
+func channel_free(channel *Channel) {
+    if channel.sequences != nil {
+        free(channel.sequences)
     }
-    free(channel.items);
-    free(channel);
+    free(channel.items)
+    free(channel)
 }

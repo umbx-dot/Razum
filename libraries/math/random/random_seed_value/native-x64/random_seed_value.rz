@@ -1,4 +1,4 @@
-ulong random_seed_value() {
+func random_seed_value() u64 {
     asm {
         rdtsc
         shl rdx, 32

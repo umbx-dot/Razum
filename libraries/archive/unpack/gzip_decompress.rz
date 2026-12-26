@@ -1,5 +1,7 @@
-import archive.unpack.entry;
+import (
+    archive.unpack.entry
+)
 
-int gzip_decompress(string source, string destination, long limit) {
-    return archive_unpack(source, "", destination, limit, true);
+func gzip_decompress(source string, destination string, limit int) i32 {
+    return archive_unpack(source, "", destination, limit, true)
 }

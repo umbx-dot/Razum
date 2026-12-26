@@ -1,10 +1,12 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void coff64_object_symbol(byte image[], int at, ulong name, int value, int section, int type, int storage) {
-    encoder_write_le(image, at, name, 8);
-    encoder_write_le(image, at + 8, (uint)value, 4);
-    encoder_write_le(image, at + 12, (uint)section, 2);
-    encoder_write_le(image, at + 14, (uint)type, 2);
-    image[at + 16] = (byte)storage;
-    image[at + 17] = 0;
+func coff64_object_symbol(image []byte, at i32, name u64, value i32, section i32, type i32, storage i32) {
+    encoder_write_le(image, at, name, 8)
+    encoder_write_le(image, at + 8, u32(value), 4)
+    encoder_write_le(image, at + 12, u32(section), 2)
+    encoder_write_le(image, at + 14, u32(type), 2)
+    image[at + 16] = byte(storage)
+    image[at + 17] = 0
 }

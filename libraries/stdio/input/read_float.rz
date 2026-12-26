@@ -1,0 +1,3 @@
+func read_float() float {
+    return read_double()
+}

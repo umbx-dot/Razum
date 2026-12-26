@@ -1,17 +1,48 @@
-import parsing.statement_end
-import parsing.nodes
+import (
+    parsing.statement_end
+    parsing.nodes
+)
 
-int parse_import_node(Parser *parser, ParserToken *start) {
-    int index = parse_node(parser, P_IMPORT, start)
-    ParserToken *name = parse_expect_identifier(parser, "a library or module name")
-    int tail = 0
-    while (parser->result->code == P_NO_ERROR) {
-        int component = parse_node(parser, P_IDENTIFIER, name)
-        parser->nodes[component].token = name
-        parse_link(parser, &parser->nodes[index].first, &tail, component)
-        if (!parse_accept_op(parser, ".")) { break; }
+func parse_import_path(parser *Parser, start *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_IMPORT, start)
+    if parse_peek(parser, 0).kind == P_STRING {
+        var text *ParserToken = parse_take(parser)
+        if text.length == 0 {
+            parse_token_error(parser, P_MESSAGE, text, "an import path cannot be empty")
+            return 0
+        }
+        var component i32 = parse_node(parser, P_TEXT, text)
+        parser.nodes[component].token = text
+        parser.nodes[index].first = component
+        parse_end_statement(parser)
+        return index
+    }
+    var name *ParserToken = parse_expect_identifier(parser, "a library or module name")
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR {
+        var component i32 = parse_node(parser, P_IDENTIFIER, name)
+        parser.nodes[component].token = name
+        parse_link(parser, &parser.nodes[index].first, &tail, component)
+        if !parse_accept_op(parser, ".") {
+            break
+        }
         name = parse_expect_identifier(parser, "a folder name after '.'")
     }
     parse_end_statement(parser)
     return index
+}
+
+func parse_import_node(parser *Parser, start *ParserToken) i32 {
+    if !parse_accept_op(parser, "(") {
+        parse_token_error(parser, P_MESSAGE, parse_peek(parser, 0), "imports must use parentheses, as in import ( \"fmt\" )")
+        return 0
+    }
+    var head i32 = 0
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, ")") {
+        var entry *ParserToken = parse_peek(parser, 0)
+        parse_link(parser, &head, &tail, parse_import_path(parser, entry))
+    }
+    parse_accept_op(parser, ";")
+    return head
 }

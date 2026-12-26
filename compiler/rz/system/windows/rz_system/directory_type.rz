@@ -1,6 +1,8 @@
-import filesystem.directory
+import (
+    filesystem.directory
+)
 
-int rz_directory_type(Directory folder) {
-    uint attributes = folder.entry.attributes
+func rz_directory_type(folder Directory) i32 {
+    var attributes u32 = folder.entry.attributes
     return (attributes & 1024) != 0 ? PATH_OTHER : (attributes & 16) != 0 ? PATH_DIRECTORY : PATH_FILE
 }

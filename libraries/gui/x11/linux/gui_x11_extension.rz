@@ -1,20 +1,21 @@
-import gui.wire;
-import text;
+import (
+    gui.wire
+    text
+)
 
-uint gui_x11_extension(string name) {
-    int length = (int)length(name);
-    int bytes = (length + 3) & ~3;
-    uint words[8];
-    words[0] = (uint)(98 | ((2 + bytes / 4) << 16));
-    words[1] = (uint)length;
-    byte *data = (byte *)&words[2];
-    for (int i = 0; i < length; i++) {
-        data[i] = (byte)name[i];
+func gui_x11_extension(name string) u32 {
+    var length i32 = i32(length(name))
+    var bytes i32 = length + 3 & ~3
+    var words [8]u32
+    words[0] = u32(98 | 2 + bytes / 4 << 16)
+    words[1] = u32(length)
+    var data *byte = (*byte)(&words[2])
+    for i := i32(0); i < length; i++ {
+        data[i] = byte(name[i])
     }
-    uint reply[8];
-    if (!gui_send((long)&words[0], bytes + 8) || !gui_receive((long)&reply[0], 32) ||
-        (reply[0] & 255) != 1 || (reply[2] & 255) == 0) {
-        return 0;
+    var reply [8]u32
+    if !gui_send(int(&words[0]), bytes + 8) || !gui_receive(int(&reply[0]), 32) || (reply[0] & 255) != 1 || (reply[2] & 255) == 0 {
+        return 0
     }
-    return (reply[2] >> 8) & 255;
+    return reply[2] >> 8 & 255
 }

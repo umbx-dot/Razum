@@ -1,26 +1,24 @@
-checked;
-
-bool __rz_text_equals(string left, string right) {
-    unsafe {
-        char *a = (char *)left
-        char *b = (char *)right
-        if (a == b) {
+func __rz_text_equals(left string, right string) bool {
+    {
+        var a *char = (*char)(left)
+        var b *char = (*char)(right)
+        if a == b {
             return true
         }
-        if (a == null) {
-            return b[0] == (char)0
+        if a == nil {
+            return b[0] == char(0)
         }
-        if (b == null) {
-            return a[0] == (char)0
+        if b == nil {
+            return a[0] == char(0)
         }
-        int index = 0
-        while (true) {
-            char ca = a[index]
-            char cb = b[index]
-            if (ca != cb) {
+        var index i32 = 0
+        for {
+            var ca char = a[index]
+            var cb char = b[index]
+            if ca != cb {
                 return false
             }
-            if (ca == (char)0) {
+            if ca == char(0) {
                 return true
             }
             index++
@@ -28,46 +26,46 @@ bool __rz_text_equals(string left, string right) {
     }
 }
 
-bool __rz_chars_equals(borrow char[] left, borrow char[] right) {
-    if (left.length != right.length) {
+func __rz_chars_equals(left []char, right []char) bool {
+    if left.length != right.length {
         return false
     }
-    for (int i = 0; i < left.length; i++) {
-        if (left[i] != right[i]) {
+    for i := i32(0); i < left.length; i++ {
+        if left[i] != right[i] {
             return false
         }
     }
     return true
 }
 
-bool __rz_chars_equals_string(borrow char[] left, string right) {
-    unsafe {
-        char *text = (char *)right
-        if (text == null) {
+func __rz_chars_equals_string(left []char, right string) bool {
+    {
+        var text *char = (*char)(right)
+        if text == nil {
             return left.length == 0
         }
-        for (int i = 0; i < left.length; i++) {
-            char c = text[i]
-            if (c == (char)0 || c != left[i]) {
+        for i := i32(0); i < left.length; i++ {
+            var c char = text[i]
+            if c == char(0) || c != left[i] {
                 return false
             }
         }
-        return text[left.length] == (char)0
+        return text[left.length] == char(0)
     }
 }
 
-bool __rz_string_equals_chars(string left, borrow char[] right) {
+func __rz_string_equals_chars(left string, right []char) bool {
     return __rz_chars_equals_string(right, left)
 }
 
-int __rz_string_length(string text) {
-    unsafe {
-        char *cursor = (char *)text
-        if (cursor == null) {
+func __rz_string_length(text string) i32 {
+    {
+        var cursor *char = (*char)(text)
+        if cursor == nil {
             return 0
         }
-        int count = 0
-        while (cursor[count] != (char)0) {
+        var count i32 = 0
+        for cursor[count] != char(0) {
             count++
         }
         return count

@@ -1,9 +1,15 @@
-extern "gdiplus" int GdipGetGenericFontFamilySansSerif(long *family);
-extern "gdiplus" int GdipNewPrivateFontCollection(long *collection);
-extern "gdiplus" int GdipDeletePrivateFontCollection(long *collection);
-extern "gdiplus" int GdipPrivateAddFontFile(long collection, ushort *path);
-extern "gdiplus" int GdipGetFontCollectionFamilyList(long collection, int count, long *families, int *found);
-extern "gdiplus" int GdipIsStyleAvailable(long family, int style, int *available);
-extern "gdiplus" int GdipGetFontHeight(long font, long graphics, float *height);
+extern "gdiplus" func GdipGetGenericFontFamilySansSerif(family *int) i32
 
-long gui_private_fonts;
+extern "gdiplus" func GdipNewPrivateFontCollection(collection *int) i32
+
+extern "gdiplus" func GdipDeletePrivateFontCollection(collection *int) i32
+
+extern "gdiplus" func GdipPrivateAddFontFile(collection int, path *u16) i32
+
+extern "gdiplus" func GdipGetFontCollectionFamilyList(collection int, count i32, families *int, found *i32) i32
+
+extern "gdiplus" func GdipIsStyleAvailable(family int, style i32, available *i32) i32
+
+extern "gdiplus" func GdipGetFontHeight(font int, graphics int, height *f32) i32
+
+var gui_private_fonts int

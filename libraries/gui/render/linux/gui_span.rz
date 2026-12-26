@@ -1,42 +1,44 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_span(int left, int right, int y, uint color) {
-    if (y < gui_clip.top || y >= gui_clip.bottom) {
-        return;
+func gui_span(left i32, right i32, y i32, color u32) {
+    if y < gui_clip.top || y >= gui_clip.bottom {
+        return
     }
-    left = left > gui_clip.left ? left : gui_clip.left;
-    right = right < gui_clip.right ? right : gui_clip.right;
-    uint alpha = color >> 24;
-    if (right <= left || alpha == 0) {
-        return;
+    left = left > gui_clip.left ? left : gui_clip.left
+    right = right < gui_clip.right ? right : gui_clip.right
+    var alpha u32 = color >> 24
+    if right <= left || alpha == 0 {
+        return
     }
-    uint *pixels = (uint *)gui.pixels;
-    int start = y * gui.buffer_width + left;
-    if (alpha == 255) {
-        gui_fill_pixels(&pixels[start], right - left, color);
-        return;
+    var pixels *u32 = (*u32)(gui.pixels)
+    var start i32 = y * gui.buffer_width + left
+    if alpha == 255 {
+        gui_fill_pixels(&pixels[start], right - left, color)
+        return
     }
-    uint keep = 255 - alpha;
-    uint rb = (color & 0xFF00FF) * alpha;
-    if (gui.transparent) {
-        uint source_green = ((color >> 8) & 255) * alpha;
-        for (int i = start; i < start + right - left; i++) {
-            uint old = pixels[i];
-            uint mixed_rb = rb + (old & 0xFF00FF) * keep + 0x800080;
-            uint mixed_green = source_green + ((old >> 8) & 255) * keep + 128;
-            uint coverage = (old >> 24) * keep + 128;
-            uint opacity = alpha + ((coverage + (coverage >> 8)) >> 8);
-            mixed_rb = ((mixed_rb + ((mixed_rb >> 8) & 0xFF00FF)) >> 8) & 0xFF00FF;
-            mixed_green = ((mixed_green + (mixed_green >> 8)) >> 8) << 8;
-            pixels[i] = (opacity << 24) | mixed_rb | mixed_green;
+    var keep u32 = 255 - alpha
+    var rb u32 = (color & 16711935) * alpha
+    if gui.transparent {
+        var source_green u32 = (color >> 8 & 255) * alpha
+        for i := i32(start); i < start + right - left; i++ {
+            var old u32 = pixels[i]
+            var mixed_rb u32 = rb + (old & 16711935) * keep + 8388736
+            var mixed_green u32 = source_green + (old >> 8 & 255) * keep + 128
+            var coverage u32 = (old >> 24) * keep + 128
+            var opacity u32 = alpha + (coverage + (coverage >> 8) >> 8)
+            mixed_rb = mixed_rb + (mixed_rb >> 8 & 16711935) >> 8 & 16711935
+            mixed_green = mixed_green + (mixed_green >> 8) >> 8 << 8
+            pixels[i] = opacity << 24 | mixed_rb | mixed_green
         }
-        return;
+        return
     }
-    uint green = (color & 0x00FF00) * alpha;
-    for (int i = start; i < start + right - left; i++) {
-        uint old = pixels[i];
-        uint mixed_rb = (rb + (old & 0xFF00FF) * keep + 0x800080) >> 8;
-        uint mixed_green = (green + (old & 0x00FF00) * keep + 0x008000) >> 8;
-        pixels[i] = 0xFF000000 | (mixed_rb & 0xFF00FF) | (mixed_green & 0x00FF00);
+    var green u32 = (color & 65280) * alpha
+    for i := i32(start); i < start + right - left; i++ {
+        var old u32 = pixels[i]
+        var mixed_rb u32 = rb + (old & 16711935) * keep + 8388736 >> 8
+        var mixed_green u32 = green + (old & 65280) * keep + 32768 >> 8
+        pixels[i] = 4278190080 | mixed_rb & 16711935 | mixed_green & 65280
     }
 }

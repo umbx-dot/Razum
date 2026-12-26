@@ -1,11 +1,13 @@
-import stdio;
-import windows;
+import (
+    stdio
+    windows
+)
 
-ulong secure_ulong() {
-    ulong value = 0;
-    if (!secure_bytes((byte *)&value, 8)) {
-        print_error("crypt: the system random number generator failed");
-        ExitProcess(3);
+func secure_ulong() u64 {
+    var value u64 = 0
+    if !secure_bytes((*byte)(&value), 8) {
+        print_error("crypt: the system random number generator failed")
+        ExitProcess(3)
     }
-    return value;
+    return value
 }

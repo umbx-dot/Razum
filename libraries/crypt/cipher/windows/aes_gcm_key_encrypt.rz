@@ -1,14 +1,14 @@
-import windows;
+import (
+    windows
+)
 
-long aes_gcm_key_encrypt(byte target[], AesGcmKey key, byte *nonce, byte *aad, long aad_length,
-                         byte *data, long length) {
-    if (key.handle == 0 || length < 0 || length > 0xFFFFFFFF || aad_length < 0 || aad_length > 0xFFFFFFFF
-        || target.length < length + AES_GCM_TAG_SIZE) {
-        return -1;
+func aes_gcm_key_encrypt(target []byte, key AesGcmKey, nonce *byte, aad *byte, aad_length int, data *byte, length int) int {
+    if key.handle == 0 || length < 0 || length > 4294967295 || aad_length < 0 || aad_length > 4294967295 || target.length < length + AES_GCM_TAG_SIZE {
+        return -1
     }
-    BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO info;
-    aes_gcm_info(info, nonce, aad, aad_length, &target[length]);
-    uint written = 0;
-    int status = BCryptEncrypt(key.handle, data, (uint)length, &info, null, 0, target, (uint)length, &written, 0);
-    return status == STATUS_SUCCESS ? length + AES_GCM_TAG_SIZE : -1;
+    var info BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO
+    aes_gcm_info(info, nonce, aad, aad_length, &target[length])
+    var written u32 = 0
+    var status i32 = BCryptEncrypt(key.handle, data, u32(length), &info, nil, 0, target, u32(length), &written, 0)
+    return status == STATUS_SUCCESS ? length + AES_GCM_TAG_SIZE : -1
 }

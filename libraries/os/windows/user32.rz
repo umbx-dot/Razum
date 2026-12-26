@@ -1,0 +1,129 @@
+extern "user32" func MessageBoxA(window int, text string, caption string, type u32) i32
+
+extern "user32" func MessageBeep(type u32) i32
+
+extern "user32" func EnumWindows(callback func(int, int) i32, data int) i32
+
+extern "user32" func GetSystemMetrics(index i32) i32
+
+extern "user32" func MonitorFromRect(rectangle RECT, flags u32) int
+
+extern "user32" func GetMonitorInfoW(monitor int, information MONITORINFO) i32
+
+extern "user32" func GetCursorPos(point POINT) i32
+
+extern "user32" func SetCursorPos(x i32, y i32) i32
+
+extern "user32" func GetAsyncKeyState(key i32) i16
+
+extern "user32" func GetKeyState(key i32) i16
+
+extern "user32" func GetForegroundWindow() int
+
+extern "user32" func GetDesktopWindow() int
+
+extern "user32" func FindWindowA(class_name int, title string) int
+
+extern "user32" func GetWindowTextA(window int, buffer *char, size i32) i32
+
+extern "user32" func SetWindowTextA(window int, text string) i32
+
+extern "user32" func ShowWindow(window int, command i32) i32
+
+extern "user32" func GetWindowRect(window int, rect RECT) i32
+
+extern "user32" func GetClientRect(window int, rect RECT) i32
+
+extern "user32" func MoveWindow(window int, x i32, y i32, width i32, height i32, repaint i32) i32
+
+extern "user32" func SetForegroundWindow(window int) i32
+
+extern "user32" func GetDC(window int) int
+
+extern "user32" func ReleaseDC(window int, dc int) i32
+
+extern "user32" func FillRect(dc int, rect RECT, brush int) i32
+
+extern "user32" func InvalidateRect(window int, rect int, erase i32) i32
+
+extern "user32" func OpenClipboard(window int) i32
+
+extern "user32" func CloseClipboard() i32
+
+extern "user32" func EmptyClipboard() i32
+
+extern "user32" func GetClipboardData(format u32) int
+
+extern "user32" func SetClipboardData(format u32, memory int) int
+
+extern "user32" func RegisterClassExA(window_class WNDCLASSEXA) u16
+
+extern "user32" func CreateWindowExA(extended_style u32, class_name string, title string, style u32, x i32, y i32, width i32, height i32, parent int, menu int, instance int, parameter int) int
+
+extern "user32" func DefWindowProcA(window int, message u32, wparam u64, lparam int) int
+
+extern "user32" func PeekMessageA(message MSG, window int, first u32, last u32, remove u32) i32
+
+extern "user32" func GetMessageA(message MSG, window int, first u32, last u32) i32
+
+extern "user32" func TranslateMessage(message MSG) i32
+
+extern "user32" func DispatchMessageA(message MSG) int
+
+extern "user32" func PostQuitMessage(code i32)
+
+extern "user32" func DestroyWindow(window int) i32
+
+extern "user32" func BeginPaint(window int, paint PAINTSTRUCT) int
+
+extern "user32" func EndPaint(window int, paint PAINTSTRUCT) i32
+
+extern "user32" func LoadCursorA(instance int, name int) int
+
+extern "user32" func AdjustWindowRectEx(rect RECT, style u32, menu i32, extended_style u32) i32
+
+extern "user32" func UpdateWindow(window int) i32
+
+extern "user32" func ScreenToClient(window int, point POINT) i32
+
+extern "user32" func SetCapture(window int) int
+
+extern "user32" func ReleaseCapture() i32
+
+extern "user32" func SetProcessDpiAwarenessContext(context int) i32
+
+extern "user32" func GetDpiForSystem() u32
+
+extern "user32" func GetDpiForWindow(window int) u32
+
+extern "user32" func RegisterClassExW(window_class WNDCLASSEXW) u16
+
+extern "user32" func CreateWindowExW(extended_style u32, class_name *u16, title *u16, style u32, x i32, y i32, width i32, height i32, parent int, menu int, instance int, parameter int) int
+
+extern "user32" func DefWindowProcW(window int, message u32, wparam u64, lparam int) int
+
+extern "user32" func PeekMessageW(message MSG, window int, first u32, last u32, remove u32) i32
+
+extern "user32" func DispatchMessageW(message MSG) int
+
+extern "user32" func SetWindowTextW(window int, text *u16) i32
+
+extern "user32" func SetCursor(cursor int) int
+
+extern "user32" func SetWindowPos(window int, after int, x i32, y i32, width i32, height i32, flags u32) i32
+
+extern "user32" func RegisterHotKey(window int, id i32, modifiers u32, key u32) i32
+
+extern "user32" func UnregisterHotKey(window int, id i32) i32
+
+extern "user32" func SetLayeredWindowAttributes(window int, color u32, alpha byte, flags u32) i32
+
+extern "user32" func UpdateLayeredWindow(window int, screen int, position *POINT, size *SIZE, source int, origin *POINT, color_key u32, blend *u32, flags u32) i32
+
+extern "user32" func TrackMouseEvent(track TRACKMOUSEEVENT) i32
+
+extern "user32" func WaitMessage() i32
+
+extern "user32" func MsgWaitForMultipleObjects(count u32, handles int, wait_all i32, milliseconds u32, wake_mask u32) u32
+
+extern "user32" func MessageBoxW(window int, text *u16, caption *u16, type u32) i32

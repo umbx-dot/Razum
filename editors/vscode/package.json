@@ -1,8 +1,8 @@
 {
     "name": "razum",
     "displayName": "Razum",
-    "description": "Razum (.rz) language support: highlighting, every error while you type, hover, go to definition, run and show-asm commands.",
-    "version": "0.2.11",
+    "description": "Razum (.rz) language support: syntax highlighting, diagnostics on save, hover, go to definition, run, build, and show-asm commands.",
+    "version": "0.4.0",
     "publisher": "idom",
     "license": "MIT",
     "engines": {
@@ -81,6 +81,16 @@
                     "type": "string",
                     "default": "",
                     "description": "Path of the Razum compiler. Leave empty to use the compiler bundled with this extension."
+                },
+                "razum.checkOnType": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Check files for errors while typing. When disabled (default), diagnostics update on open and save so incomplete code does not flash red."
+                },
+                "razum.checkDelayMs": {
+                    "type": "number",
+                    "default": 1200,
+                    "description": "Delay in milliseconds after typing stops before checking when razum.checkOnType is enabled."
                 }
             }
         }

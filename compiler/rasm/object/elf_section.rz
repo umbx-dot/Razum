@@ -1,14 +1,15 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void elf64_object_section(byte image[], int at, int name, int type, int flags, int offset,
-                          int size, int link, int info, int alignment, int entry_size) {
-    encoder_write_le(image, at, (uint)name, 4);
-    encoder_write_le(image, at + 4, (uint)type, 4);
-    encoder_write_le(image, at + 8, (uint)flags, 8);
-    encoder_write_le(image, at + 24, (uint)offset, 8);
-    encoder_write_le(image, at + 32, (uint)size, 8);
-    encoder_write_le(image, at + 40, (uint)link, 4);
-    encoder_write_le(image, at + 44, (uint)info, 4);
-    encoder_write_le(image, at + 48, (uint)alignment, 8);
-    encoder_write_le(image, at + 56, (uint)entry_size, 8);
+func elf64_object_section(image []byte, at i32, name i32, type i32, flags i32, offset i32, size i32, link i32, info i32, alignment i32, entry_size i32) {
+    encoder_write_le(image, at, u32(name), 4)
+    encoder_write_le(image, at + 4, u32(type), 4)
+    encoder_write_le(image, at + 8, u32(flags), 8)
+    encoder_write_le(image, at + 24, u32(offset), 8)
+    encoder_write_le(image, at + 32, u32(size), 8)
+    encoder_write_le(image, at + 40, u32(link), 4)
+    encoder_write_le(image, at + 44, u32(info), 4)
+    encoder_write_le(image, at + 48, u32(alignment), 8)
+    encoder_write_le(image, at + 56, u32(entry_size), 8)
 }

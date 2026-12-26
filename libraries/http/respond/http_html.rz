@@ -1,7 +1,9 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_html(HttpResponse *response, string html) {
-    response.content_type = "text/html; charset=utf-8";
-    response.body_length = 0;
-    http_write(response, html);
+func http_html(response *HttpResponse, html string) {
+    response.content_type = "text/html; charset=utf-8"
+    response.body_length = 0
+    http_write(response, html)
 }

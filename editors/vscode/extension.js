@@ -5,7 +5,7 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 const { createProjectImports, driverPath, findManifest } = require("./project");
 
-const CHECK_DELAY_MS = 250;
+const DEFAULT_CHECK_DELAY_MS = 1200;
 const IMPORT_RETRY_MS = 2000;
 const ERROR_LINE = /^(.*?):(\d+):(\d+): error: (.*)$/;
 const LIBRARY_PREFIX = "<rzc>/";
@@ -186,6 +186,21 @@ function definitionProvider(context, projects) {
     };
 }
 
+function formattingProvider(context) {
+    return {
+        async provideDocumentFormattingEdits(document) {
+            const text = document.getText();
+            const result = await runCompiler(context, ["--fmt", "--stdin", document.fileName], text);
+            if (result.code !== 0 || result.output === text) {
+                return [];
+            }
+            const lastLine = document.lineAt(document.lineCount - 1);
+            const fullRange = new vscode.Range(new vscode.Position(0, 0), lastLine.range.end);
+            return [vscode.TextEdit.replace(fullRange, result.output)];
+        },
+    };
+}
+
 function libraryContentProvider(context) {
     return {
         async provideTextDocumentContent(uri) {
@@ -258,10 +273,34 @@ async function showAsm(context, projects) {
     await vscode.window.showTextDocument(asmDocument, vscode.ViewColumn.Beside, true);
 }
 
+function checkOnTypeEnabled() {
+    return Boolean(vscode.workspace.getConfiguration("razum").get("checkOnType", false));
+}
+
+function checkDelayMs() {
+    const value = Number(vscode.workspace.getConfiguration("razum").get("checkDelayMs", DEFAULT_CHECK_DELAY_MS));
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_CHECK_DELAY_MS;
+}
+
+function clearEditedLineDiagnostics(diagnostics, event) {
+    const existing = diagnostics.get(event.document.uri);
+    if (!existing || existing.length === 0 || event.contentChanges.length === 0) {
+        return;
+    }
+    const remaining = existing.filter((item) => !event.contentChanges.some((change) => {
+        const startLine = change.range.start.line;
+        const endLine = change.range.end.line + (change.text.split("\n").length - 1);
+        return item.range.start.line <= endLine && item.range.end.line >= startLine;
+    }));
+    if (remaining.length !== existing.length) {
+        diagnostics.set(event.document.uri, remaining);
+    }
+}
+
 function activate(context) {
     const diagnostics = vscode.languages.createDiagnosticCollection("razum");
     const timers = new Map();
-    const schedule = (document, delay = CHECK_DELAY_MS) => {
+    const schedule = (document, delay = 0) => {
         if (document.languageId !== "razum" || document.uri.scheme !== "file") { return; }
         const key = document.uri.toString();
         clearTimeout(timers.get(key));
@@ -270,7 +309,7 @@ function activate(context) {
             const retry = await checkDocument(context, projects, diagnostics, document, current);
             if (current()) {
                 timers.delete(key);
-                if (retry && vscode.window.visibleTextEditors.some((editor) => editor.document === document)) {
+                if (retry && !document.isDirty && vscode.window.visibleTextEditors.some((editor) => editor.document === document)) {
                     schedule(document, IMPORT_RETRY_MS);
                 }
             }
@@ -279,6 +318,7 @@ function activate(context) {
     };
     const projects = createProjectImports(context, (folder) => {
         for (const document of vscode.workspace.textDocuments) {
+            if (document.isDirty && !checkOnTypeEnabled()) { continue; }
             const relative = path.relative(folder, document.fileName);
             if (!path.isAbsolute(relative) && !relative.split(path.sep).includes("..")) { schedule(document); }
         }
@@ -288,8 +328,21 @@ function activate(context) {
         diagnostics,
         projects,
         { dispose: () => { for (const timer of timers.values()) { clearTimeout(timer); } timers.clear(); } },
-        vscode.workspace.onDidOpenTextDocument(schedule),
-        vscode.workspace.onDidChangeTextDocument((event) => schedule(event.document)),
+        vscode.workspace.onDidOpenTextDocument((document) => schedule(document, 0)),
+        vscode.workspace.onDidSaveTextDocument((document) => schedule(document, 0)),
+        vscode.workspace.onDidChangeTextDocument((event) => {
+            if (event.document.languageId !== "razum" || event.document.uri.scheme !== "file") {
+                return;
+            }
+            if (checkOnTypeEnabled()) {
+                schedule(event.document, checkDelayMs());
+            } else {
+                const key = event.document.uri.toString();
+                clearTimeout(timers.get(key));
+                timers.delete(key);
+                clearEditedLineDiagnostics(diagnostics, event);
+            }
+        }),
         vscode.workspace.onDidCloseTextDocument((document) => {
             const key = document.uri.toString();
             clearTimeout(timers.get(key));
@@ -297,15 +350,24 @@ function activate(context) {
             diagnostics.delete(document.uri);
             symbolCache.delete(key);
         }),
-        vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(({ document }) => schedule(document))),
+        vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(({ document }) => {
+            if (!document.isDirty || checkOnTypeEnabled()) {
+                schedule(document, 0);
+            }
+        })),
         vscode.languages.registerHoverProvider(selector, hoverProvider(context, projects)),
         vscode.languages.registerDefinitionProvider(selector, definitionProvider(context, projects)),
+        vscode.languages.registerDocumentFormattingEditProvider("razum", formattingProvider(context)),
         vscode.workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, libraryContentProvider(context)),
         vscode.commands.registerCommand("razum.run", () => runFile(context, projects)),
         vscode.commands.registerCommand("razum.buildProject", () => buildProject(context)),
         vscode.commands.registerCommand("razum.showAsm", () => showAsm(context, projects)),
     );
-    vscode.workspace.textDocuments.forEach((document) => schedule(document));
+    vscode.workspace.textDocuments.forEach((document) => {
+        if (!document.isDirty || checkOnTypeEnabled()) {
+            schedule(document, 0);
+        }
+    });
 }
 
 function deactivate() {}

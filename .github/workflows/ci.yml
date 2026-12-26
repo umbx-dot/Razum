@@ -188,7 +188,7 @@ jobs:
               $version = rz.exe --version
               if ($LASTEXITCODE -ne 0 -or $version -notmatch '^rz [0-9]+\.[0-9]+\.[0-9]+$') { throw 'Installed rz failed to report its version' }
               $program = Join-Path $scratch 'hello.rz'
-              Set-Content -Path $program -Encoding Ascii -Value 'import stdio', 'local main() { print("Hello from Razum") }'
+              Set-Content -Path $program -Encoding Ascii -Value 'import (', '    "fmt"', ')', 'func main() { fmt.Print("Hello from Razum") }'
               rzc.exe $program -o "$scratch\hello.exe"
               if ($LASTEXITCODE -ne 0) { throw 'Installed rzc failed to compile' }
               if ((& "$scratch\hello.exe") -ne 'Hello from Razum' -or $LASTEXITCODE -ne 0) {

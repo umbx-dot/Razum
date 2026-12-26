@@ -1,55 +1,72 @@
-int sf_clz64(ulong x) {
-    int count = 0
-    if ((x >> 32) == 0) { count += 32; x <<= 32 }
-    if ((x >> 48) == 0) { count += 16; x <<= 16 }
-    if ((x >> 56) == 0) { count += 8; x <<= 8 }
-    if ((x >> 60) == 0) { count += 4; x <<= 4 }
-    if ((x >> 62) == 0) { count += 2; x <<= 2 }
-    if ((x >> 63) == 0) { count += 1 }
+func sf_clz64(x u64) i32 {
+    var count i32 = 0
+    if x >> 32 == 0 {
+        count += 32
+        x <<= 32
+    }
+    if x >> 48 == 0 {
+        count += 16
+        x <<= 16
+    }
+    if x >> 56 == 0 {
+        count += 8
+        x <<= 8
+    }
+    if x >> 60 == 0 {
+        count += 4
+        x <<= 4
+    }
+    if x >> 62 == 0 {
+        count += 2
+        x <<= 2
+    }
+    if x >> 63 == 0 {
+        count += 1
+    }
     return count
 }
 
-ulong sf_shift_right_sticky(ulong value, int shift) {
-    if (shift <= 0) {
+func sf_shift_right_sticky(value u64, shift i32) u64 {
+    if shift <= 0 {
         return value
     }
-    if (shift >= 64) {
-        return value != 0 ? (ulong)1 : (ulong)0
+    if shift >= 64 {
+        return value != 0 ? u64(1) : u64(0)
     }
-    ulong mask = ((ulong)1 << shift) - 1
-    ulong sticky = (value & mask) != 0 ? (ulong)1 : (ulong)0
-    return (value >> shift) | sticky
+    var mask u64 = (u64(1) << shift) - 1
+    var sticky u64 = (value & mask) != 0 ? u64(1) : u64(0)
+    return value >> shift | sticky
 }
 
-ulong sf_pack64(ulong sign, int exp, ulong sig) {
-    ulong sign_bit = sign << 63
-    if (sig == 0) {
+func sf_pack64(sign u64, exp i32, sig u64) u64 {
+    var sign_bit u64 = sign << 63
+    if sig == 0 {
         return sign_bit
     }
-    if (exp <= 0) {
+    if exp <= 0 {
         sig = sf_shift_right_sticky(sig, 1 - exp)
         exp = 0
     }
-    ulong guard = (sig >> 2) & 1
-    ulong low = sig & 3
-    ulong lsb = (sig >> 3) & 1
-    ulong mant = sig >> 3
-    if (guard != 0 && (low != 0 || lsb != 0)) {
+    var guard u64 = sig >> 2 & 1
+    var low u64 = sig & 3
+    var lsb u64 = sig >> 3 & 1
+    var mant u64 = sig >> 3
+    if guard != 0 && (low != 0 || lsb != 0) {
         mant++
     }
-    if (exp == 0) {
-        if (mant >= ((ulong)1 << 52)) {
+    if exp == 0 {
+        if mant >= u64(1) << 52 {
             exp = 1
-            mant &= (((ulong)1 << 52) - 1)
+            mant &= (u64(1) << 52) - 1
         }
-        return sign_bit | ((ulong)exp << 52) | mant
+        return sign_bit | u64(exp) << 52 | mant
     }
-    if (mant >= ((ulong)1 << 53)) {
+    if mant >= u64(1) << 53 {
         mant >>= 1
         exp++
     }
-    if (exp >= 2047) {
-        return sign_bit | (ulong)0x7ff0000000000000
+    if exp >= 2047 {
+        return sign_bit | u64(9218868437227405312)
     }
-    return sign_bit | ((ulong)exp << 52) | (mant & (((ulong)1 << 52) - 1))
+    return sign_bit | u64(exp) << 52 | mant & (u64(1) << 52) - 1
 }

@@ -1,4 +1,4 @@
-void atomic_store(long *target, long value) {
+func atomic_store(target *int, value int) {
     asm {
         mov rcx, qword [rsp + .target]
         mov rax, qword [rsp + .value]

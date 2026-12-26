@@ -1,3 +1,3 @@
-void print_line() {
-    write_string("\r\n");
+func print_line() {
+    write_string("\r\n")
 }

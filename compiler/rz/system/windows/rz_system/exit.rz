@@ -1,9 +1,11 @@
-import windows
-import model
+import (
+    windows
+    model
+)
 
-const int RZ_HOST = 1;
-const int RZ_HOST_ARCH = RZ_X64;
+const RZ_HOST i32 = 1
+const RZ_HOST_ARCH i32 = RZ_X64
 
-void rz_exit(int code) {
-    ExitProcess((uint)code)
+func rz_exit(code i32) {
+    ExitProcess(u32(code))
 }

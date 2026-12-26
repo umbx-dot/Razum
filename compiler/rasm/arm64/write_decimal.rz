@@ -1,17 +1,14 @@
-import arm64.branch;
-import bytes.write_le;
+import (
+    arm64.branch
+    bytes.write_le
+)
 
-const int ARM64_DECIMAL_SIZE = 108;
+const ARM64_DECIMAL_SIZE i32 = 108
 
-bool arm64_write_decimal(byte image[], int at, int output) {
-    uint code[] = {0xd10083ff, 0xf90003fe, 0xaa0003e3, 0x52800004,
-                   0x34000081, 0xf100007f, 0x1a9f57e4, 0xda835463,
-                   0x910083e1, 0x52800145, 0x34000042, 0x381ffc25,
-                   0x9ac50866, 0x9b058cc7, 0x1100c0e7, 0x381ffc27, 0xaa0603e3, 0xb5ffff63,
-                   0x34000064, 0x528005a7, 0x381ffc27,
-                   0x910083e2, 0xcb010042, 0x94000000, 0xf94003fe, 0x910083ff, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_decimal(image []byte, at i32, output i32) bool {
+    var code []u32 = {3506471935, 4177527806, 2852127715, 1384120324, 872415361, 4043309183, 446650340, 3666039907, 2432730081, 1384120645, 872415298, 941620261, 2596604006, 2600832199, 285262055, 941620263, 2852520931, 3053453155, 872415332, 1384121767, 941620263, 2432730082, 3405840450, 2483027968, 4181722110, 2432730111, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
-    return arm64_branch(image, at + 92, output, true, -1);
+    return arm64_branch(image, at + 92, output, true, -1)
 }

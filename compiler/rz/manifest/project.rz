@@ -1,42 +1,80 @@
-import manifest.target
-import packages.spec
+import (
+    manifest.target
+    packages.spec
+    rz_system
+)
 
-RzProject *rz_load_project(string path, string profile, int platform, int architecture) {
-    string keys[] = {"manifest_version", "project", "profile", "target", "dependencies"}
-    string metadata_keys[] = {"name", "version"}
-    RzProject *project = new RzProject
-    if (project == null) { rz_fail("out of memory"); }
-    project->platform = platform
-    project->architecture = architecture
-    project->file = path
-    project->root = rz_parent(path)
-    RzDocument *parsed = rz_read_document(path, &project->manifest_text)
-    RzTomlNode *root = parsed->root
+func rz_project_platforms(table *RzTomlNode) int {
+    var array *RzTomlNode = rz_field(table, "platforms", TOML_ARRAY, false)
+    if array == nil {
+        return 0
+    }
+    var mask int = 0
+    for var node *RzTomlNode = array.first; node != nil; node = node.next {
+        var name string = rz_string(node, "platforms")
+        var spec int = rz_parse_target_name(name)
+        if spec == 0 {
+            if equals(name, "windows") {
+                spec = RZ_TARGETS_WINDOWS
+            } else if equals(name, "linux") {
+                spec = RZ_HOST == RZ_LINUX ? rz_target_bit(RZ_LINUX, RZ_HOST_ARCH) : RZ_TARGET_LINUX_X64
+            }
+        }
+        if spec == 0 || (mask & spec) != 0 {
+            rz_fail(rz_at_line(array.line, rz_three("invalid or duplicate platform '", name, "'")))
+        }
+        mask |= spec
+    }
+    if mask == 0 {
+        rz_fail(rz_at_line(array.line, "platforms cannot be empty"))
+    }
+    return mask
+}
+
+func rz_load_project(path string, profile string, profile_set bool, platform i32, architecture i32) *RzProject {
+    var keys []string = {"manifest_version", "project", "profile", "target", "dependencies"}
+    var metadata_keys []string = {"name", "version", "platforms", "profile", "optimize", "keep_asm", "cpu"}
+    var project *RzProject = new(RzProject)
+    if project == nil {
+        rz_fail("out of memory")
+    }
+    project.platform = platform
+    project.architecture = architecture
+    project.file = path
+    project.root = rz_parent(path)
+    var parsed *RzDocument = rz_read_document(path, &project.manifest_text)
+    var root *RzTomlNode = parsed.root
     rz_keys(root, keys)
-    RzTomlNode *version = rz_field(root, "manifest_version", TOML_INT64, true)
-    if (version->number != 1) {
+    var version *RzTomlNode = rz_field(root, "manifest_version", TOML_INT64, true)
+    if version.number != 1 {
         rz_fail(rz_pair(path, ": unsupported manifest_version"))
     }
-    RzTomlNode *metadata = rz_field(root, "project", TOML_TABLE, true)
+    var metadata *RzTomlNode = rz_field(root, "project", TOML_TABLE, true)
     rz_keys(metadata, metadata_keys)
-    project->name = rz_read_string_field(metadata, "name", true)
-    if (!rz_name(project->name)) {
-        rz_fail(rz_three("invalid project name '", project->name, "'"))
+    project.name = rz_read_string_field(metadata, "name", true)
+    if !rz_name(project.name) {
+        rz_fail(rz_three("invalid project name '", project.name, "'"))
     }
     rz_read_string_field(metadata, "version", false)
-    rz_select_profile(rz_field(root, "profile", TOML_TABLE, false), profile, &project->flags)
-    RzTomlNode *targets = rz_field(root, "target", TOML_ARRAY, false)
-    rz_index_open(&project->target_index, targets == null ? 0 : targets->size, false)
-    for (RzTomlNode *node = rz_first(targets); node != null; node = node->next) {
-        RzTarget *target = rz_load_target(node, platform)
-        if (!rz_index_add(&project->target_index, target->name, (long)target)) {
-            rz_fail(rz_three("duplicate target '", target->name, "'"))
-        }
-        rz_push(&project->targets, (long)target)
+    project.platforms = rz_project_platforms(metadata)
+    var default_profile string = rz_read_string_field(metadata, "profile", false)
+    if int(default_profile) != 0 && !rz_name(default_profile) {
+        rz_fail(rz_three("invalid project profile '", default_profile, "'"))
     }
-    RzTomlNode *packages = rz_field(root, "dependencies", TOML_TABLE, false)
-    for (RzTomlNode *node = rz_first(packages); node != null; node = node->next) {
-        rz_push(&project->packages, (long)rz_parse_package((string)node->key, node, false))
+    project.profile = !profile_set && int(default_profile) != 0 ? default_profile : profile
+    rz_select_profile(rz_field(root, "profile", TOML_TABLE, false), metadata, project.profile, &project.flags)
+    var targets *RzTomlNode = rz_field(root, "target", TOML_ARRAY, false)
+    rz_index_open(&project.target_index, targets == nil ? 0 : targets.size, false)
+    for var node *RzTomlNode = rz_first(targets); node != nil; node = node.next {
+        var target *RzTarget = rz_load_target(node)
+        if !rz_index_add(&project.target_index, target.name, int(target)) {
+            rz_fail(rz_three("duplicate target '", target.name, "'"))
+        }
+        rz_push(&project.targets, int(target))
+    }
+    var packages *RzTomlNode = rz_field(root, "dependencies", TOML_TABLE, false)
+    for var node *RzTomlNode = rz_first(packages); node != nil; node = node.next {
+        rz_push(&project.packages, int(rz_parse_package(string(node.key), node, false)))
     }
     rz_free_document(parsed)
     return project

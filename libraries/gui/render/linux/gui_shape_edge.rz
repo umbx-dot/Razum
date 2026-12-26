@@ -1,21 +1,22 @@
-import gui.state;
-import gui.theme;
+import (
+    gui.state
+    gui.theme
+)
 
-void gui_shape_edge(int left, int right, int row, double center, double outer[], double inner[], uint color) {
-    for (int x = left; x < right; x++) {
-        double coverage = 0;
-        double start = x - center;
-        for (int sample = 0; sample < outer.length; sample++) {
-            double stop = start + 1;
-            double out_left = start > -outer[sample] ? start : -outer[sample];
-            double out_right = stop < outer[sample] ? stop : outer[sample];
-            double in_left = start > -inner[sample] ? start : -inner[sample];
-            double in_right = stop < inner[sample] ? stop : inner[sample];
-            coverage += (out_right > out_left ? out_right - out_left : 0.0) -
-                        (in_right > in_left ? in_right - in_left : 0.0);
+func gui_shape_edge(left i32, right i32, row i32, center float, outer []float, inner []float, color u32) {
+    for x := i32(left); x < right; x++ {
+        var coverage float = 0
+        var start float = x - center
+        for sample := i32(0); sample < outer.length; sample++ {
+            var stop float = start + 1
+            var out_left float = start > -outer[sample] ? start : -outer[sample]
+            var out_right float = stop < outer[sample] ? stop : outer[sample]
+            var in_left float = start > -inner[sample] ? start : -inner[sample]
+            var in_right float = stop < inner[sample] ? stop : inner[sample]
+            coverage += (out_right > out_left ? out_right - out_left : 0.0) - (in_right > in_left ? in_right - in_left : 0.0)
         }
-        if (coverage > 0) {
-            gui_span(x, x + 1, row, gui_fade(color, coverage / outer.length));
+        if coverage > 0 {
+            gui_span(x, x + 1, row, gui_fade(color, coverage / outer.length))
         }
     }
 }

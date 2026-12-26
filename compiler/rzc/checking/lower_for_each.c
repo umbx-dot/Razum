@@ -11,6 +11,42 @@ void lower_for_each(Checker *checker, Statement *statement) {
         lower_range(checker, statement);
         return;
     }
+    if (iterable->kind == EXPRESSION_FIELD && iterable->field.base != NULL &&
+        iterable->field.base->kind == EXPRESSION_NAME &&
+        strcmp(iterable->field.base->name.name, "os") == 0 &&
+        strcmp(iterable->field.name, "Args") == 0 &&
+        scopes_find(&checker->scopes, "os") == NULL &&
+        find_global(checker->program, "__os_args_len") != NULL) {
+        checker->program->uses_os_args = true;
+        Statement *loop = new_statement(STATEMENT_FOR, statement->line, statement->column);
+        Statement *body = new_statement(STATEMENT_BLOCK, statement->line, statement->column);
+        Shape *integer = new_shape(TYPE_LONG, statement->line, statement->column);
+        Shape *text_shape = new_shape(TYPE_STRING, statement->line, statement->column);
+        const char *counter = "@foreach_index";
+        loop->for_statement.initial = loop_binding(statement, counter, integer,
+            new_expression(EXPRESSION_INT, statement->line, statement->column));
+        Expression *condition = new_expression(EXPRESSION_BINARY, statement->line, statement->column);
+        condition->binary.operator = OP_LESS;
+        condition->binary.left = loop_name(statement, counter);
+        condition->binary.right = loop_name(statement, "__os_args_len");
+        loop->for_statement.condition = condition;
+        Statement *step = new_statement(STATEMENT_INCREMENT, statement->line, statement->column);
+        step->increment.target = loop_name(statement, counter);
+        step->increment.is_increment = true;
+        loop->for_statement.step = step;
+        loop->for_statement.body = body;
+        if (statement->for_statement.index_name != NULL) {
+            arena_list_push(&body->block, loop_binding(statement, statement->for_statement.index_name, integer, loop_name(statement, counter)));
+        }
+        Expression *element = new_expression(EXPRESSION_INDEX, statement->line, statement->column);
+        element->index.base = loop_name(statement, "__os_args_data");
+        element->index.index = loop_name(statement, counter);
+        arena_list_push(&body->block, loop_binding(statement, statement->for_statement.element_name, text_shape, element));
+        arena_list_push(&body->block, statement->for_statement.body);
+        *statement = *loop;
+        check_statement(checker, statement);
+        return;
+    }
     ValueType iterable_type = check_expression(checker, iterable);
     if (iterable_type == TYPE_STRING) {
         Statement *loop = new_statement(STATEMENT_FOR, statement->line, statement->column);
@@ -59,13 +95,21 @@ void lower_for_each(Checker *checker, Statement *statement) {
         scopes_pop(&checker->scopes);
         return;
     }
+    if (is_integer(iterable_type)) {
+        Expression *call = new_expression(EXPRESSION_CALL, iterable->line, iterable->column);
+        call->call.name = "range";
+        arena_list_push(&call->call.arguments, iterable);
+        statement->for_statement.iterable = call;
+        lower_range(checker, statement);
+        return;
+    }
     if (iterable_type != TYPE_ARRAY) {
-        compile_error(iterable->line, iterable->column, "for ... in needs an array or slice");
+        compile_error(iterable->line, iterable->column, "for ... range needs an integer, string, array, or slice");
     }
 
     Statement *loop = new_statement(STATEMENT_FOR, statement->line, statement->column);
     Statement *body = new_statement(STATEMENT_BLOCK, statement->line, statement->column);
-    Shape *integer = new_shape(TYPE_INT, statement->line, statement->column);
+    Shape *integer = new_shape(TYPE_LONG, statement->line, statement->column);
     Shape *view = new_shape(TYPE_ARRAY, statement->line, statement->column);
     view->count = -1;
     view->element = iterable->shape->element;

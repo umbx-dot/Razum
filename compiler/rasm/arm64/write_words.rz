@@ -1,7 +1,9 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void arm64_write_words(byte image[], int at, uint words[]) {
-    for (int index = 0; index < words.length; index++) {
-        encoder_write_le(image, at + index * 4, words[index], 4);
+func arm64_write_words(image []byte, at i32, words []u32) {
+    for index := i32(0); index < words.length; index++ {
+        encoder_write_le(image, at + index * 4, words[index], 4)
     }
 }

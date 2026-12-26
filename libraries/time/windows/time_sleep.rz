@@ -1,0 +1,10 @@
+import (
+    windows
+)
+
+func time__Sleep(milliseconds int) {
+    if milliseconds <= 0 {
+        return
+    }
+    Sleep(u32(milliseconds))
+}

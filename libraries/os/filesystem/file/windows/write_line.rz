@@ -1,0 +1,4 @@
+func write_line(file File, text string) {
+    write(file, text)
+    write(file, "\r\n")
+}

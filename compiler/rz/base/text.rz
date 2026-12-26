@@ -1,60 +1,64 @@
-import text.length
-import text.int_to_text
-import base.bytes
+import (
+    text.length
+    text.int_to_text
+    base.bytes
+)
 
-void rz_append(RzBytes *bytes, string value) {
-    rz_append_bytes(bytes, (byte *)value, (int)length(value))
+func rz_append(bytes *RzBytes, value string) {
+    rz_append_bytes(bytes, (*byte)(value), i32(length(value)))
 }
 
-string rz_range(string value, int start, int count) {
-    if (start < 0 || count < 0 || count == 2147483647) {
+func rz_range(value string, start i32, count i32) string {
+    if start < 0 || count < 0 || count == 2147483647 {
         rz_fail("text range is too large")
     }
-    char *result = new char[count + 1]
-    if (result == null) {
+    var result *char = new(char, count + 1)
+    if result == nil {
         rz_fail("out of memory")
     }
-    for (int i = 0; i < count; i++) {
+    for i := i32(0); i < count; i++ {
         result[i] = value[start + i]
     }
     result[count] = "\0"
-    return (string)result
+    return string(result)
 }
 
-string rz_concat(string pieces[]) {
-    long size = 0
-    for (int i = 0; i < pieces.length; i++) {
+func rz_concat(pieces []string) string {
+    var size int = 0
+    for i := i32(0); i < pieces.length; i++ {
         size += length(pieces[i])
     }
-    if (size >= 2147483647) { rz_fail("text is too large"); }
-    char *result = new char[size + 1]
-    if (result == null) {
+    if size >= 2147483647 {
+        rz_fail("text is too large")
+    }
+    var result *char = new(char, size + 1)
+    if result == nil {
         rz_fail("out of memory")
     }
-    int at = 0
-    for (int i = 0; i < pieces.length; i++) {
-        string part = pieces[i]
-        for (int j = 0; part[j] != 0; j++) {
+    var at i32 = 0
+    for i := i32(0); i < pieces.length; i++ {
+        var part string = pieces[i]
+        for j := i32(0); part[j] != 0; j++ {
             result[at] = part[j]
             at++
         }
     }
     result[at] = "\0"
-    return (string)result
+    return string(result)
 }
 
-string rz_pair(string first, string last) {
-    string pieces[] = {first, last}
+func rz_pair(first string, last string) string {
+    var pieces []string = {first, last}
     return rz_concat(pieces)
 }
 
-string rz_three(string first, string middle, string last) {
-    string pieces[] = {first, middle, last}
+func rz_three(first string, middle string, last string) string {
+    var pieces []string = {first, middle, last}
     return rz_concat(pieces)
 }
 
-string rz_decimal(long value) {
-    char result[24]
-    int size = (int)int_to_text(result, value)
-    return rz_range((string)&result[0], 0, size)
+func rz_decimal(value int) string {
+    var result [24]char
+    var size i32 = i32(int_to_text(result, value))
+    return rz_range(string(&result[0]), 0, size)
 }

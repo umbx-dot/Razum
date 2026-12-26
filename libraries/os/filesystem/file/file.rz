@@ -1,0 +1,8 @@
+type File struct {
+    handle int
+    used int
+    position int
+    writing bool
+    failed bool
+    buffer [4096]char
+}

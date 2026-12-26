@@ -1,10 +1,12 @@
-import gui.state;
-import gui.typography;
+import (
+    gui.state
+    gui.typography
+)
 
-int gui_step(char text[], int index, int direction) {
-    index += direction;
-    while (index > 0 && index < text.length && ((int)text[index] & 0xC0) == 0x80) {
-        index += direction;
+func gui_step(text []char, index i32, direction i32) i32 {
+    index += direction
+    for index > 0 && index < text.length && (i32(text[index]) & 192) == 128 {
+        index += direction
     }
-    return index;
+    return index
 }

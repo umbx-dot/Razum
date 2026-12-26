@@ -1,78 +1,97 @@
-import linux32.load;
+import (
+    linux32.load
+)
 
-int linux32_index(byte image[], int at, Elf32Abi abi, uint offset, bool store) {
-    if (at < 0 || at > image.length - 20 || offset > 2044 || (offset & 3) != 0) { return -1; }
-    uint word = 0;
-    bool big = elf32_big_endian(abi);
-    switch (abi) {
-        case Elf32Abi.I386:
-            image[at] = (byte)(store ? 0x89 : 0x8b);
-            image[at + 1] = (byte)((store ? 8 : 0) | (offset == 0 ? 4 : (offset < 128 ? 0x44 : 0x84)));
-            image[at + 2] = 0x84;
-            int width = offset == 0 ? 0 : (offset < 128 ? 1 : 4);
-            encoder_write_le(image, at + 3, offset, width);
-            return at + 3 + width;
-        case Elf32Abi.ARM_EABI:
-            if (offset >= 1024) {
-                encoder_write_le(image, at, 0xe2800c01, 4);
-                at += 4;
-                offset -= 1024;
-            }
-            if (offset != 0) {
-                encoder_write_le(image, at, 0xe2800000 | (offset >> 2), 4);
-                at += 4;
-            }
-            word = (uint)(store ? 0xe78d1100 : 0xe79d0100);
-            break;
-        case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
-            encoder_write_ordered(image, at, 0x00021080, 4, big);
-            encoder_write_ordered(image, at + 4, 0x005d1021, 4, big);
-            at += 8;
-            word = (uint)(store ? 0xac430000 : 0x8c420000) | offset;
-            break;
-        case Elf32Abi.POWERPC:
-            encoder_write_ordered(image, at, 0x5463103a, 4, big);
-            encoder_write_ordered(image, at + 4, 0x7c630a14, 4, big);
-            at += 8;
-            word = (uint)(store ? 0x90830000 : 0x80630000) | offset;
-            break;
-        case Elf32Abi.M68K:
-            encoder_write_ordered(image, at, (uint)(store ? 0x2f81 : 0x2037), 2, big);
-            if (offset < 128) {
-                encoder_write_ordered(image, at + 2, 0x0c00 | offset, 2, big);
-                return at + 4;
-            }
-            encoder_write_ordered(image, at + 2, 0x0d200000 | offset, 4, big);
-            return at + 6;
-        case Elf32Abi.SH4:
-            encoder_write_le(image, at, 0x4008, 2);
-            at += 2;
-            if (offset != 0) {
-                at = linux32_load(image, at, abi, 2, offset);
-                if (at < 0) { return -1; }
-                encoder_write_le(image, at, 0x302c, 2);
-                at += 2;
-            }
-            encoder_write_le(image, at, (uint)(store ? 0x0f16 : 0x00fe), 2);
-            return at + 2;
-        case Elf32Abi.SPARC:
-            encoder_write_ordered(image, at, 0x912a2002, 4, big);
-            encoder_write_ordered(image, at + 4, 0x9002000e, 4, big);
-            at += 8;
-            word = (uint)(store ? 0xd2222000 : 0xd0022000) | offset;
-            break;
-        case Elf32Abi.ARC700:
-            encoder_write_le(image, at, 0x00802840, 4);
-            encoder_write_le(image, at + 4, 0x07002000, 4);
-            at += 8;
-            if (offset != 0) {
-                encoder_write_le(image, at, 0x2080 | ((offset & 63) << 22) | ((offset >> 6) << 16), 4);
-                at += 4;
-            }
-            word = (uint)(store ? 0x00401800 : 0x1000);
-            break;
-        default: return -1;
+func linux32_index(image []byte, at i32, abi Elf32Abi, offset u32, store bool) i32 {
+    if at < 0 || at > image.length - 20 || offset > 2044 || (offset & 3) != 0 {
+        return -1
     }
-    encoder_write_ordered(image, at, word, 4, big);
-    return at + 4;
+    var word u32 = 0
+    var big bool = elf32_big_endian(abi)
+    switch abi {
+    case Elf32Abi.I386:
+        image[at] = byte(store ? 137 : 139)
+        image[at + 1] = byte((store ? 8 : 0) | (offset == 0 ? 4 : offset < 128 ? 68 : 132))
+        image[at + 2] = 132
+        var width i32 = offset == 0 ? 0 : offset < 128 ? 1 : 4
+        encoder_write_le(image, at + 3, offset, width)
+        return at + 3 + width
+    case Elf32Abi.ARM_EABI:
+        if offset >= 1024 {
+            encoder_write_le(image, at, 3800042497, 4)
+            at += 4
+            offset -= 1024
+        }
+        if offset != 0 {
+            encoder_write_le(image, at, 3800039424 | offset >> 2, 4)
+            at += 4
+        }
+        word = u32(store ? 3884781824 : 3885826304)
+        break
+    case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
+        encoder_write_ordered(image, at, 135296, 4, big)
+        encoder_write_ordered(image, at + 4, 6098977, 4, big)
+        at += 8
+        word = u32(store ? 2890072064 : 2353135616) | offset
+        break
+    case Elf32Abi.POWERPC:
+        encoder_write_ordered(image, at, 1415778362, 4, big)
+        encoder_write_ordered(image, at + 4, 2086865428, 4, big)
+        at += 8
+        word = u32(store ? 2424504320 : 2153971712) | offset
+        break
+    case Elf32Abi.M68K:
+        encoder_write_ordered(image, at, u32(store ? 12161 : 8247), 2, big)
+        if offset < 128 {
+            encoder_write_ordered(image, at + 2, 3072 | offset, 2, big)
+            return at + 4
+        }
+        encoder_write_ordered(image, at + 2, 220200960 | offset, 4, big)
+        return at + 6
+    case Elf32Abi.SH4:
+        encoder_write_le(image, at, 16392, 2)
+        at += 2
+        if offset != 0 {
+            at = linux32_load(image, at, abi, 2, offset)
+            if at < 0 {
+                return -1
+            }
+            encoder_write_le(image, at, 12332, 2)
+            at += 2
+        }
+        encoder_write_le(image, at, u32(store ? 3862 : 254), 2)
+        return at + 2
+    case Elf32Abi.SPARC:
+        encoder_write_ordered(image, at, 2435457026, 4, big)
+        encoder_write_ordered(image, at + 4, 2416050190, 4, big)
+        at += 8
+        word = u32(store ? 3525451776 : 3489800192) | offset
+        break
+    case Elf32Abi.ARC700:
+        encoder_write_le(image, at, 8398912, 4)
+        encoder_write_le(image, at + 4, 117448704, 4)
+        at += 8
+        if offset != 0 {
+            encoder_write_le(image, at, 8320 | (offset & 63) << 22 | offset >> 6 << 16, 4)
+            at += 4
+        }
+        word = u32(store ? 4200448 : 4096)
+        break
+    case Elf32Abi.RISCV32:
+        encoder_write_le(image, at, 2462355, 4)
+        encoder_write_le(image, at + 4, 5309107, 4)
+        at += 8
+        word = store ? (offset >> 5) << 25 | 10657827 | (offset & 31) << 7 : offset << 20 | 173315
+        break
+    case Elf32Abi.LOONG32:
+        encoder_write_le(image, at, 4229292, 4)
+        encoder_write_le(image, at + 4, 1060972, 4)
+        at += 8
+        word = (store ? u32(696254852) : u32(679477636)) | offset << 10
+        break
+    default:
+        return -1
+    }
+    encoder_write_ordered(image, at, word, 4, big)
+    return at + 4
 }

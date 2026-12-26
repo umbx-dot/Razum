@@ -1,28 +1,40 @@
-import http.state;
-import http.respond;
+import (
+    http.state
+    http.respond
+)
 
-void http_dispatch(HttpWorker *worker) {
-    HttpServer *server = worker.server;
-    HttpRequest *request = &worker.request;
-    HttpResponse *response = &worker.response;
-    http_reset_response(response, request.keep_alive);
-    bool found = false;
-    for (int index = 0; index < server.route_count && !found; index++) {
-        HttpRoute *route = &server.routes[index];
-        if (http_route_matches(route, request)) {
-            found = true;
-            request.rest = (string)&((char *)request.path)[route.length];
-            if (route.handler == null) {
-                http_serve_file(route, request, response);
+func http_dispatch(worker *HttpWorker) {
+    var server *HttpServer = worker.server
+    var request *HttpRequest = &worker.request
+    var response *HttpResponse = &worker.response
+    request.param_count = 0
+    http_reset_response(response, request.keep_alive)
+    var allowed bool = true
+    for m := i32(0); m < server.middleware_count && allowed; m++ {
+        allowed = server.middleware[m](request, response)
+    }
+    if allowed {
+        var found bool = false
+        for index := i32(0); index < server.route_count && !found; index++ {
+            var route *HttpRoute = &server.routes[index]
+            if http_route_matches_with(route, request, response) {
+                found = true
+                if route.handler == nil {
+                    http_serve_file(route, request, response)
+                } else {
+                    route.handler(request, response)
+                }
+            }
+        }
+        if !found {
+            if server.not_found_handler != nil {
+                server.not_found_handler(request, response)
             } else {
-                route.handler(request, response);
+                response.status = 404
+                http_text(response, "Not Found")
             }
         }
     }
-    if (!found) {
-        response.status = 404;
-        http_text(response, "Not Found");
-    }
-    http_serialize(worker, request.head);
-    worker.requests++;
+    http_serialize(worker, request.head)
+    worker.requests++
 }

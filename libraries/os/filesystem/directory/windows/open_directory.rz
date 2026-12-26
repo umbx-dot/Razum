@@ -1,0 +1,18 @@
+import (
+    text
+    windows
+)
+
+func open_directory(directory Directory, path string) bool {
+    var pattern [264]char
+    copy(pattern, path)
+    var count int = length(pattern)
+    if count > 0 && pattern[count - 1] != "\\" && pattern[count - 1] != "/" {
+        concat(pattern, "\\")
+    }
+    concat(pattern, "*")
+    var wide [1024]u16
+    directory.handle = to_utf16(wide, pattern) < 0 ? INVALID_HANDLE_VALUE : FindFirstFileW(wide, directory.entry)
+    directory.pending = directory.handle != INVALID_HANDLE_VALUE
+    return directory.pending || GetLastError() == ERROR_FILE_NOT_FOUND
+}

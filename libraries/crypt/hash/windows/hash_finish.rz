@@ -1,15 +1,17 @@
-import windows;
+import (
+    windows
+)
 
-long hash_finish(Hasher hasher, byte digest[]) {
-    if (hasher.handle == 0) {
-        return -1;
+func hash_finish(hasher Hasher, digest []byte) int {
+    if hasher.handle == 0 {
+        return -1
     }
-    int size = hash_size(hasher.kind);
-    int status = -1;
-    if (digest.length >= size) {
-        status = BCryptFinishHash(hasher.handle, digest, (uint)size, 0);
+    var size i32 = hash_size(hasher.kind)
+    var status i32 = -1
+    if digest.length >= size {
+        status = BCryptFinishHash(hasher.handle, digest, u32(size), 0)
     }
-    BCryptDestroyHash(hasher.handle);
-    hasher.handle = 0;
-    return status == STATUS_SUCCESS ? size : -1;
+    BCryptDestroyHash(hasher.handle)
+    hasher.handle = 0
+    return status == STATUS_SUCCESS ? size : -1
 }

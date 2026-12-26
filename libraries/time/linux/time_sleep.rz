@@ -1,0 +1,22 @@
+import (
+    linux
+)
+
+func time__Sleep(milliseconds int) {
+    if milliseconds <= 0 {
+        return
+    }
+    if LINUX_32BIT {
+        var ts32 [2]i32
+        ts32[0] = i32(milliseconds / 1000)
+        ts32[1] = i32(milliseconds % 1000) * 1000000
+        for system_call(SYS_NANOSLEEP, int(&ts32[0]), int(&ts32[0]), 0, 0) == EINTR {
+        }
+        return
+    }
+    var ts [2]int
+    ts[0] = milliseconds / 1000
+    ts[1] = (milliseconds % 1000) * 1000000
+    for system_call(SYS_NANOSLEEP, int(&ts[0]), int(&ts[0]), 0, 0) == EINTR {
+    }
+}

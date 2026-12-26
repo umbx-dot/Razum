@@ -1,6 +1,5 @@
-int text_find_byte(borrow char[] text, char needle) {
-    unsafe {
-        asm {
+func text_find_byte(text []char, needle char) i32 {
+    asm {
             mov rdx, qword [rsp + .text]
             mov rcx, qword [rsp + .text@length]
             movzx r8d, byte [rsp + .needle]
@@ -37,5 +36,4 @@ int text_find_byte(borrow char[] text, char needle) {
             mov rax, -1
         .done:
         }
-    }
 }

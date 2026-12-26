@@ -1,4 +1,4 @@
-void print_error(string text) {
-    write_error(text);
-    write_error("\n");
+func print_error(text string) {
+    write_error(text)
+    write_error("\n")
 }

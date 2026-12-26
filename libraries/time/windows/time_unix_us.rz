@@ -1,5 +1,5 @@
-long time_unix_us() {
-    long ticks;
+func time_unix_us() int {
+    var ticks int
     asm {
         lea rcx, [rsp + .ticks]
         call [iat@kernel32@GetSystemTimePreciseAsFileTime]

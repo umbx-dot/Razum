@@ -1,10 +1,10 @@
-bool checker_same_name(string left, string right) {
-    if ((long)left == (long)right) {
+func checker_same_name(left string, right string) bool {
+    if int(left) == int(right) {
         return true
     }
-    long index = 0
-    while (left[index] == right[index]) {
-        if (left[index] == "\0") {
+    var index int = 0
+    for left[index] == right[index] {
+        if left[index] == "\0" {
             return true
         }
         index++

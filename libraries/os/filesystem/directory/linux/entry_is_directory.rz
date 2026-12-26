@@ -1,0 +1,15 @@
+import (
+    linux
+)
+
+func entry_is_directory(directory Directory) bool {
+    if directory.entry < 0 {
+        return false
+    }
+    var kind int = int(directory.buffer[directory.entry + 18])
+    if kind != DT_UNKNOWN {
+        return kind == DT_DIR
+    }
+    var status LinuxFileStatus
+    return entry_status(directory, status) == S_IFDIR
+}

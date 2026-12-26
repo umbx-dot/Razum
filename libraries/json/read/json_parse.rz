@@ -1,23 +1,25 @@
-import json.types;
-import json.scan;
+import (
+    json.types
+    json.scan
+)
 
-int json_parse(string source, long size, JsonToken *tokens, int capacity) {
-    if (size <= 0 || size > 2147483647) {
-        return JSON_INVALID;
+func json_parse(source string, size int, tokens *JsonToken, capacity i32) i32 {
+    if size <= 0 || size > 2147483647 {
+        return JSON_INVALID
     }
-    if (tokens == null || capacity <= 0) {
-        return JSON_CAPACITY;
+    if tokens == nil || capacity <= 0 {
+        return JSON_CAPACITY
     }
-    JsonReader reader;
-    reader.source = source;
-    reader.size = (int)size;
-    reader.tokens = tokens;
-    reader.capacity = capacity;
-    json_skip_space(&reader);
-    int status = json_scan_value(&reader, 0);
-    if (status < 0) {
-        return status;
+    var reader JsonReader
+    reader.source = source
+    reader.size = i32(size)
+    reader.tokens = tokens
+    reader.capacity = capacity
+    json_skip_space(&reader)
+    var status i32 = json_scan_value(&reader, 0)
+    if status < 0 {
+        return status
     }
-    json_skip_space(&reader);
-    return reader.position == reader.size ? reader.used : JSON_INVALID;
+    json_skip_space(&reader)
+    return reader.position == reader.size ? reader.used : JSON_INVALID
 }

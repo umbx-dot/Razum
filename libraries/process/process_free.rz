@@ -1,7 +1,7 @@
-void process_free(ProcessResult result) {
-    if (result.output != null) {
-        free(result.output);
-        result.output = null;
+func process_free(result ProcessResult) {
+    if result.output != nil {
+        free(result.output)
+        result.output = nil
     }
-    result.output_length = 0;
+    result.output_length = 0
 }

@@ -1,5 +1,7 @@
-import time.linux.time_monotonic_ns
+import (
+    time
+)
 
-ulong random_seed_value() {
-    return (ulong)time_monotonic_ns()
+func random_seed_value() u64 {
+    return u64(time_monotonic_ns())
 }

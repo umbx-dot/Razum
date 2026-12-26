@@ -1,68 +1,69 @@
-import manifest.document
-import base.path_names
-import base.list_push
+import (
+    manifest.document
+    base.path_names
+    base.list_push
+)
 
-RzTomlNode *rz_first(RzTomlNode *node) {
-    return node == null ? null : node->first
+func rz_first(node *RzTomlNode) *RzTomlNode {
+    return node == nil ? nil : node.first
 }
 
-RzTomlNode *rz_lookup(RzTomlNode *table, string key) {
-    if (table != null && table->kind == TOML_TABLE) {
-        for (RzTomlNode *node = table->first; node != null; node = node->next) {
-            if (equals((string)node->key, key)) {
+func rz_lookup(table *RzTomlNode, key string) *RzTomlNode {
+    if table != nil && table.kind == TOML_TABLE {
+        for var node *RzTomlNode = table.first; node != nil; node = node.next {
+            if equals(string(node.key), key) {
                 return node
             }
         }
     }
-    return null
+    return nil
 }
 
-string rz_at_line(int line, string message) {
+func rz_at_line(line i32, message string) string {
     return rz_three(rz_pair("line ", rz_decimal(line)), ": ", message)
 }
 
-RzTomlNode *rz_field(RzTomlNode *table, string key, int kind, bool required) {
-    RzTomlNode *node = rz_lookup(table, key)
-    if (node == null ? required : node->kind != kind) {
-        int line = node != null ? node->line : table != null ? table->line : 1
+func rz_field(table *RzTomlNode, key string, kind i32, required bool) *RzTomlNode {
+    var node *RzTomlNode = rz_lookup(table, key)
+    if node == nil ? required : node.kind != kind {
+        var line i32 = node != nil ? node.line : table != nil ? table.line : 1
         rz_fail(rz_at_line(line, rz_three("missing or invalid '", key, "'")))
     }
     return node
 }
 
-string rz_string(RzTomlNode *node, string field) {
-    if (node == null || node->kind != TOML_STRING || node->size <= 0 ||
-        node->size != length((string)node->text)) {
-        rz_fail(rz_at_line(node == null ? 1 : node->line, rz_pair(field, " must be a nonempty string")))
+func rz_string(node *RzTomlNode, field string) string {
+    if node == nil || node.kind != TOML_STRING || node.size <= 0 || node.size != length(string(node.text)) {
+        rz_fail(rz_at_line(node == nil ? 1 : node.line, rz_pair(field, " must be a nonempty string")))
     }
-    return rz_range((string)node->text, 0, node->size)
+    return rz_range(string(node.text), 0, node.size)
 }
 
-string rz_read_string_field(RzTomlNode *table, string key, bool required) {
-    RzTomlNode *node = rz_field(table, key, TOML_STRING, required)
-    return node == null ? (string)(char *)null : rz_string(node, key)
+func rz_read_string_field(table *RzTomlNode, key string, required bool) string {
+    var node *RzTomlNode = rz_field(table, key, TOML_STRING, required)
+    return node == nil ? string((*char)(nil)) : rz_string(node, key)
 }
 
-void rz_keys(RzTomlNode *table, string keys[]) {
-    for (RzTomlNode *node = rz_first(table); node != null; node = node->next) {
-        string key = (string)node->key
-        int i = 0
-        while (i < keys.length && !equals(keys[i], key)) {
+func rz_keys(table *RzTomlNode, keys []string) {
+    for var node *RzTomlNode = rz_first(table); node != nil; node = node.next {
+        var key string = string(node.key)
+        var i i32 = 0
+        for i < keys.length && !equals(keys[i], key) {
             i++
         }
-        if (i == keys.length) {
-            rz_fail(rz_at_line(node->line, rz_three("unknown setting '", key, "'")))
+        if i == keys.length {
+            rz_fail(rz_at_line(node.line, rz_three("unknown setting '", key, "'")))
         }
     }
 }
 
-void rz_strings(RzTomlNode *array, RzList *items, string field, bool paths) {
-    for (RzTomlNode *node = rz_first(array); node != null; node = node->next) {
-        string value = rz_string(node, field)
-        if (!(paths ? rz_relative(value) : rz_name(value))) {
-            string parts[] = {"invalid ", field, " entry '", value, "'"}
-            rz_fail(rz_at_line(node->line, rz_concat(parts)))
+func rz_strings(array *RzTomlNode, items *RzList, field string, paths bool) {
+    for var node *RzTomlNode = rz_first(array); node != nil; node = node.next {
+        var value string = rz_string(node, field)
+        if !(paths ? rz_relative(value) : rz_name(value)) {
+            var parts []string = {"invalid ", field, " entry '", value, "'"}
+            rz_fail(rz_at_line(node.line, rz_concat(parts)))
         }
-        rz_push(items, (long)value)
+        rz_push(items, int(value))
     }
 }

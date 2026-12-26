@@ -1,35 +1,45 @@
-bool lex_space(int value) {
+func lex_space(value i32) bool {
     return value == " " || value == "\t" || value == "\r" || value == "\n"
 }
 
-bool lex_digit(int value) {
+func lex_digit(value i32) bool {
     return value >= "0" && value <= "9"
 }
 
-bool lex_word_start(int value) {
-    int lower = value | 32
-    return (lower >= "a" && lower <= "z") || value == "_"
+func lex_word_start(value i32) bool {
+    var lower i32 = value | 32
+    return lower >= "a" && lower <= "z" || value == "_"
 }
 
-bool lex_word_part(int value) {
+func lex_word_part(value i32) bool {
     return lex_word_start(value) || lex_digit(value)
 }
 
-int lex_digit_value(int value) {
-    if (lex_digit(value)) { return value - "0"; }
-    int lower = value | 32
+func lex_digit_value(value i32) i32 {
+    if lex_digit(value) {
+        return value - "0"
+    }
+    var lower i32 = value | 32
     return lower >= "a" && lower <= "f" ? lower - "a" + 10 : -1
 }
 
-int lex_escape(int value) {
-    switch (value) {
-        case "n": return 10
-        case "t": return 9
-        case "r": return 13
-        case "0": return 0
-        case "\\": return 92
-        case "\"": return 34
-        case "'": return 39
-        default: return -1
+func lex_escape(value i32) i32 {
+    switch value {
+    case "n":
+        return 10
+    case "t":
+        return 9
+    case "r":
+        return 13
+    case "0":
+        return 0
+    case "\\":
+        return 92
+    case "\"":
+        return 34
+    case "'":
+        return 39
+    default:
+        return -1
     }
 }

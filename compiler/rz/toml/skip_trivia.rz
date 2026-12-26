@@ -1,10 +1,15 @@
-import skip_space
-import skip_comment
-import newline
+import (
+    skip_space
+    skip_comment
+    newline
+)
 
-void toml_skip_trivia(TomlReader *reader) {
-    do {
+func toml_skip_trivia(reader *TomlReader) {
+    for {
         toml_skip_space(reader)
         toml_skip_comment(reader)
-    } while (reader->status == TOML_OK && toml_newline(reader))
+        if !(reader.status == TOML_OK && toml_newline(reader)) {
+            break
+        }
+    }
 }

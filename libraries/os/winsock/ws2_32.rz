@@ -1,0 +1,102 @@
+type WSABUF struct {
+    length u32
+    buffer *char
+}
+
+type GUID struct {
+    data1 u32
+    data2 u16
+    data3 u16
+    data4 [8]byte
+}
+
+extern "ws2_32" func WSAStartup(version u16, data *byte) i32
+
+extern "ws2_32" func WSACleanup() i32
+
+extern "ws2_32" func WSAGetLastError() i32
+
+extern "ws2_32" func WSASocketW(family i32, type i32, protocol i32, info int, group u32, flags u32) int
+
+extern "ws2_32" func bind(socket int, address *byte, length i32) i32
+
+extern "ws2_32" func accept(socket int, address *byte, length *i32) int
+
+extern "ws2_32" func listen(socket int, backlog i32) i32
+
+extern "ws2_32" func connect(socket int, address *byte, length i32) i32
+
+extern "ws2_32" func setsockopt(socket int, level i32, name i32, value *byte, length i32) i32
+
+extern "ws2_32" func getsockopt(socket int, level i32, name i32, value *byte, length *i32) i32
+
+extern "ws2_32" func getsockname(socket int, address *byte, length *i32) i32
+
+extern "ws2_32" func getpeername(socket int, address *byte, length *i32) i32
+
+extern "ws2_32" func closesocket(socket int) i32
+
+extern "ws2_32" func shutdown(socket int, how i32) i32
+
+extern "ws2_32" func recv(socket int, buffer *char, length i32, flags i32) i32
+
+extern "ws2_32" func send(socket int, buffer *char, length i32, flags i32) i32
+
+extern "ws2_32" func recvfrom(socket int, buffer *char, length i32, flags i32, source *byte, source_length *i32) i32
+
+extern "ws2_32" func sendto(socket int, buffer *char, length i32, flags i32, destination *byte, destination_length i32) i32
+
+extern "ws2_32" func ioctlsocket(socket int, command u32, argument *u32) i32
+
+extern "ws2_32" func WSAIoctl(socket int, code u32, input *byte, input_length u32, output *byte, output_length u32, returned *u32, overlapped int, routine int) i32
+
+extern "ws2_32" func WSARecv(socket int, buffers *WSABUF, count u32, received *u32, flags *u32, overlapped int, routine int) i32
+
+extern "ws2_32" func WSASend(socket int, buffers *WSABUF, count u32, sent *u32, flags u32, overlapped int, routine int) i32
+
+extern "ws2_32" func inet_pton(family i32, text string, address *byte) i32
+
+extern "ws2_32" func inet_ntop(family i32, address *byte, text *char, size u64) int
+
+const AF_INET i32 = 2
+const AF_INET6 i32 = 23
+const SOCK_STREAM i32 = 1
+const IPPROTO_TCP i32 = 6
+const IPPROTO_IPV6 i32 = 41
+const SOL_SOCKET i32 = 65535
+const SO_EXCLUSIVEADDRUSE i32 = -5
+const SO_UPDATE_ACCEPT_CONTEXT i32 = 28683
+const TCP_NODELAY i32 = 1
+const IPV6_V6ONLY i32 = 27
+const WSA_FLAG_OVERLAPPED u32 = 1
+const WSA_FLAG_NO_HANDLE_INHERIT u32 = 128
+const INVALID_SOCKET int = -1
+const SOCKET_ERROR i32 = -1
+const WSA_IO_PENDING i32 = 997
+const WSAEWOULDBLOCK i32 = 10035
+const FIONBIO u32 = 2147772030
+const SIO_GET_EXTENSION_FUNCTION_POINTER u32 = 3355443206
+const SD_SEND i32 = 1
+const SD_BOTH i32 = 2
+const IPPROTO_IP i32 = 0
+const SO_REUSEADDR i32 = 4
+const SO_KEEPALIVE i32 = 8
+const SO_BROADCAST i32 = 32
+const SO_SNDBUF i32 = 4097
+const SO_RCVBUF i32 = 4098
+const IP_TTL i32 = 4
+const IP_MULTICAST_IF i32 = 9
+const IP_MULTICAST_TTL i32 = 10
+const IP_MULTICAST_LOOP i32 = 11
+const IP_ADD_MEMBERSHIP i32 = 12
+const IP_DROP_MEMBERSHIP i32 = 13
+const IPV6_UNICAST_HOPS i32 = 4
+const IPV6_MULTICAST_IF i32 = 9
+const IPV6_MULTICAST_HOPS i32 = 10
+const IPV6_MULTICAST_LOOP i32 = 11
+const IPV6_ADD_MEMBERSHIP i32 = 12
+const IPV6_DROP_MEMBERSHIP i32 = 13
+const MSG_OOB i32 = 1
+const MSG_PEEK i32 = 2
+const MSG_DONTROUTE i32 = 4
+const MSG_WAITALL i32 = 8

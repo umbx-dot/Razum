@@ -1,4 +1,4 @@
-double atan2(double y, double x) {
+func atan2(y float, x float) float {
     asm {
         fld qword [rsp + .y]
         fld qword [rsp + .x]

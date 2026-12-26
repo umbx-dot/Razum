@@ -100,6 +100,7 @@ struct Shape {
     struct Expression *count_expression;
     int line;
     int column;
+    bool nullable;
 };
 
 enum { OWNED_STRING_COUNT = -2 };
@@ -195,6 +196,8 @@ typedef struct Symbol {
     int last_loan_use;
     bool is_reference;
     bool is_used;
+    bool is_multi_return;
+    bool is_dead;
     bool address_taken;
     bool reference_exposed;
     bool is_const;
@@ -241,6 +244,7 @@ struct Expression {
     ValueType type;
     const Shape *shape;
     bool is_format;
+    bool is_multi_out_arg;
     const PointerList *literal_keys;
     union {
         struct {
@@ -330,6 +334,9 @@ typedef enum {
     STATEMENT_ASM,
     STATEMENT_DO,
     STATEMENT_SWITCH,
+    STATEMENT_DEFER,
+    STATEMENT_MULTI_BIND,
+    STATEMENT_GO,
 } StatementKind;
 
 typedef struct {
@@ -355,6 +362,7 @@ struct Statement {
     bool replaces_owner;
     bool is_unsafe;
     const OwnerDrop *owner_drops;
+    PointerList extra_return_values;
     union {
         PointerList block;
         struct {
@@ -399,9 +407,21 @@ struct Statement {
             Expression *value;
             PointerList cases;
         } switch_statement;
+        struct {
+            PointerList targets;
+            Expression *call;
+            bool is_declare;
+        } multi_bind;
+        struct {
+            Expression *call;
+            PointerList parameters;
+            Statement *body;
+            PointerList arguments;
+        } go_statement;
         Expression *return_value;
         Expression *call;
         const char *asm_text;
+        Statement *defer_body;
     };
 };
 
@@ -441,6 +461,7 @@ struct Function {
     const char *source_text;
     bool is_library;
     bool is_used;
+    bool is_referenced;
     const char *extern_dll;
     bool is_exported;
     bool address_taken;
@@ -450,6 +471,10 @@ struct Function {
     bool checked_memory;
     bool managed_signature;
     bool has_managed_values;
+    bool is_generic;
+    bool body_checked;
+    bool check_queued;
+    int extra_returns;
 };
 
 typedef struct GlobalVariable {
@@ -474,6 +499,8 @@ typedef struct {
     int line;
     int column;
     const char *source_path;
+    const char *resolved_prefix;
+    bool is_used;
 } Import;
 
 struct DeclarationNames;
@@ -488,11 +515,19 @@ struct Program {
     PointerList constants;
     PointerList functions;
     PointerList prototypes;
+    PointerList pending_checks;
     const struct DeclarationNames *declaration_names;
     Program *text_helpers;
+    Program *panic_helpers;
+    Program *go_helpers;
+    PointerList helper_units;
+    int go_counter;
     const char *main_path;
     bool is_window_program;
     bool signatures_ready;
+    bool uses_os_args;
+    bool uses_fmt;
+    bool uses_stdio;
     bool optimize;
     bool zen3;
     bool native_stdio;

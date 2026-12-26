@@ -1,0 +1,3 @@
+const SYS_RENAMEAT int = 276
+const O_DIRECTORY int = 65536
+const O_NOFOLLOW int = 131072

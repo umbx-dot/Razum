@@ -1,4 +1,4 @@
-long atomic_exchange(long *target, long value) {
+func atomic_exchange(target *int, value int) int {
     asm {
         mov rcx, qword [rsp + .target]
         mov rax, qword [rsp + .value]

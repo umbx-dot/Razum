@@ -1,19 +1,21 @@
-import put
+import (
+    put
+)
 
-void toml_write_utf8(TomlReader *reader, uint value) {
-    if (value < 0x80) {
-        toml_put(reader, (int)value)
-    } else if (value < 0x800) {
-        toml_put(reader, 0xc0 | (int)(value >> 6))
-        toml_put(reader, 0x80 | (int)(value & 63))
-    } else if (value < 0x10000) {
-        toml_put(reader, 0xe0 | (int)(value >> 12))
-        toml_put(reader, 0x80 | (int)((value >> 6) & 63))
-        toml_put(reader, 0x80 | (int)(value & 63))
+func toml_write_utf8(reader *TomlReader, value u32) {
+    if value < 128 {
+        toml_put(reader, i32(value))
+    } else if value < 2048 {
+        toml_put(reader, 192 | i32(value >> 6))
+        toml_put(reader, 128 | i32(value & 63))
+    } else if value < 65536 {
+        toml_put(reader, 224 | i32(value >> 12))
+        toml_put(reader, 128 | i32(value >> 6 & 63))
+        toml_put(reader, 128 | i32(value & 63))
     } else {
-        toml_put(reader, 0xf0 | (int)(value >> 18))
-        toml_put(reader, 0x80 | (int)((value >> 12) & 63))
-        toml_put(reader, 0x80 | (int)((value >> 6) & 63))
-        toml_put(reader, 0x80 | (int)(value & 63))
+        toml_put(reader, 240 | i32(value >> 18))
+        toml_put(reader, 128 | i32(value >> 12 & 63))
+        toml_put(reader, 128 | i32(value >> 6 & 63))
+        toml_put(reader, 128 | i32(value & 63))
     }
 }

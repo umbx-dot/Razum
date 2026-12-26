@@ -1,54 +1,55 @@
-import threads.system;
-import threads.atomic;
+import (
+    threads.system
+    threads.atomic
+)
 
-bool channel_send(Channel *channel, long value) {
-    if (channel.ring) {
-        int state = channel_ring_try_send(channel, value, false);
-        if (state != 0) {
-            return state > 0;
+func channel_send(channel *Channel, value int) bool {
+    if channel.ring {
+        var state i32 = channel_ring_try_send(channel, value, false)
+        if state != 0 {
+            return state > 0
         }
-        for (int spin = 0; spin < 2048; spin++) {
-            atomic_pause();
-            state = channel_ring_try_send(channel, value, false);
-            if (state != 0) {
-                return state > 0;
+        for spin := i32(0); spin < 2048; spin++ {
+            atomic_pause()
+            state = channel_ring_try_send(channel, value, false)
+            if state != 0 {
+                return state > 0
             }
         }
-        AcquireSRWLockExclusive(&channel.lock);
-        atomic_add(&channel.send_waiters, 1);
-        atomic_store(&channel.send_notified, 0);
-        state = channel_ring_try_send(channel, value, true);
-        while (state == 0) {
-            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0);
-            atomic_store(&channel.send_notified, 0);
-            state = channel_ring_try_send(channel, value, true);
+        AcquireSRWLockExclusive(&channel.lock)
+        atomic_add(&channel.send_waiters, 1)
+        atomic_store(&channel.send_notified, 0)
+        state = channel_ring_try_send(channel, value, true)
+        for state == 0 {
+            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+            atomic_store(&channel.send_notified, 0)
+            state = channel_ring_try_send(channel, value, true)
         }
-        long remaining = atomic_add(&channel.send_waiters, -1);
-        if (remaining > 0 && (atomic_load(&channel.closed_flag) != 0 ||
-            atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos) < channel.capacity)) {
-            WakeConditionVariable(&channel.writable);
+        var remaining int = atomic_add(&channel.send_waiters, -1)
+        if remaining > 0 && (atomic_load(&channel.closed_flag) != 0 || atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos) < channel.capacity) {
+            WakeConditionVariable(&channel.writable)
         }
-        ReleaseSRWLockExclusive(&channel.lock);
-        return state > 0;
+        ReleaseSRWLockExclusive(&channel.lock)
+        return state > 0
     }
-    AcquireSRWLockExclusive(&channel.lock);
-    while (channel.count == channel.capacity && !channel.closed) {
-        SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0);
+    AcquireSRWLockExclusive(&channel.lock)
+    for channel.count == channel.capacity && !channel.closed {
+        SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
     }
-    if (channel.closed) {
-        ReleaseSRWLockExclusive(&channel.lock);
-        return false;
+    if channel.closed {
+        ReleaseSRWLockExclusive(&channel.lock)
+        return false
     }
-    channel_put(channel, value);
-    long ticket = channel.sent;
-    ReleaseSRWLockExclusive(&channel.lock);
-    channel_signal();
-    if (channel.unbuffered) {
-        AcquireSRWLockExclusive(&channel.lock);
-        while (channel.taken < ticket && !channel.closed) {
-            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0);
+    channel_put(channel, value)
+    var ticket int = channel.sent
+    ReleaseSRWLockExclusive(&channel.lock)
+    channel_signal()
+    if channel.unbuffered {
+        AcquireSRWLockExclusive(&channel.lock)
+        for channel.taken < ticket && !channel.closed {
+            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
         }
-        ReleaseSRWLockExclusive(&channel.lock);
+        ReleaseSRWLockExclusive(&channel.lock)
     }
-    return true;
+    return true
 }

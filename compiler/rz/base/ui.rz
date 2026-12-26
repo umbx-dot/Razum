@@ -1,0 +1,138 @@
+import (
+    stdio
+    base.text
+    rz_system
+)
+
+var rz_ui_checked bool
+var rz_ui_tty bool
+var rz_ui_color bool
+var rz_ui_bar_active bool
+
+func rz_ui_init() {
+    if rz_ui_checked {
+        return
+    }
+    rz_ui_checked = true
+    rz_ui_tty = rz_stdout_is_tty()
+    rz_ui_color = rz_ui_tty && !rz_color_disabled()
+}
+
+func rz_ui_is_tty() bool {
+    rz_ui_init()
+    return rz_ui_tty
+}
+
+func rz_ui_use_color() bool {
+    rz_ui_init()
+    return rz_ui_color
+}
+
+func rz_ui_clear_progress() {
+    rz_ui_init()
+    if rz_ui_bar_active && rz_ui_tty {
+        var clear [6]char
+        clear[0] = char(13)
+        clear[1] = char(27)
+        clear[2] = "["
+        clear[3] = "2"
+        clear[4] = "K"
+        clear[5] = "\0"
+        rz_ui_write_raw(string(&clear[0]))
+        rz_ui_bar_active = false
+    }
+}
+
+func rz_ui_ansi(code string) string {
+    var out [16]char
+    out[0] = char(27)
+    out[1] = "["
+    var at i32 = 2
+    for i := i32(0); code[i] != 0 && at < 14; i++ {
+        out[at] = code[i]
+        at++
+    }
+    out[at] = "m"
+    out[at + 1] = "\0"
+    return rz_range(string(&out[0]), 0, at + 1)
+}
+
+func rz_ui_pad_verb(verb string) string {
+    var size i32 = i32(length(verb))
+    var out [16]char
+    var pad i32 = 12 - size
+    if pad < 0 {
+        pad = 0
+    }
+    var at i32 = 0
+    for i := i32(0); i < pad && at < 15; i++ {
+        out[at] = " "
+        at++
+    }
+    for i := i32(0); i < size && at < 15; i++ {
+        out[at] = verb[i]
+        at++
+    }
+    out[at] = "\0"
+    return rz_range(string(&out[0]), 0, at)
+}
+
+func rz_ui_status(verb string, detail string, tone i32) {
+    rz_ui_clear_progress()
+    var padded string = rz_ui_pad_verb(verb)
+    if rz_ui_use_color() {
+        var code string = tone == 0 ? "1;32" : tone == 1 ? "1;36" : tone == 2 ? "1;33" : "1;31"
+        var parts []string = {rz_ui_ansi(code), padded, rz_ui_ansi("0"), " ", detail, "\n"}
+        rz_ui_write_raw(rz_concat(parts))
+        return
+    }
+    var parts []string = {padded, " ", detail, "\n"}
+    rz_ui_write_raw(rz_concat(parts))
+}
+
+func rz_ui_progress(done i32, total i32, label string) {
+    rz_ui_init()
+    if !rz_ui_tty || total <= 0 {
+        return
+    }
+    var width i32 = 24
+    var clamped i32 = done
+    if clamped < 0 {
+        clamped = 0
+    }
+    if clamped > total {
+        clamped = total
+    }
+    var filled i32 = (clamped * width) / total
+    var bar [32]char
+    bar[0] = "["
+    for i := i32(0); i < width; i++ {
+        if i < filled {
+            bar[i + 1] = "="
+        } else if i == filled && clamped < total {
+            bar[i + 1] = ">"
+        } else {
+            bar[i + 1] = " "
+        }
+    }
+    bar[width + 1] = "]"
+    bar[width + 2] = "\0"
+    var bar_text string = rz_range(string(&bar[0]), 0, width + 2)
+    var prefix [6]char
+    prefix[0] = char(13)
+    prefix[1] = char(27)
+    prefix[2] = "["
+    prefix[3] = "2"
+    prefix[4] = "K"
+    prefix[5] = "\0"
+    var clear_line string = rz_range(string(&prefix[0]), 0, 5)
+    var counter string = rz_three(rz_decimal(int(clamped)), "/", rz_decimal(int(total)))
+    if rz_ui_color {
+        var parts []string = {clear_line, rz_ui_ansi("1;36"), "    Building", rz_ui_ansi("0"), " ", bar_text, " ", counter, ": ", label}
+        rz_ui_write_raw(rz_concat(parts))
+    } else {
+        var parts []string = {clear_line, "    Building ", bar_text, " ", counter, ": ", label}
+        rz_ui_write_raw(rz_concat(parts))
+    }
+    rz_ui_bar_active = true
+}

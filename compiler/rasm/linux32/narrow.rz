@@ -1,74 +1,97 @@
-import elf.abi32;
-import bytes.write_ordered;
+import (
+    elf.abi32
+    bytes.write_ordered
+)
 
-int linux32_narrow(byte code[], int at, Elf32Abi abi, int sign, uint bytes) {
-    if (at < 0 || at > code.length - 8 || (bytes != 1 && bytes != 2)) { return -1; }
-    bool big = elf32_big_endian(abi);
-    bool signed_value = sign != 0;
-    bool byte_width = bytes == 1;
-    uint first = 0;
-    uint second = 0;
-    int width = 4;
-    int extra = 0;
-    switch (abi) {
-        case Elf32Abi.I386:
-            first = (uint)(byte_width ? (signed_value ? 0xc0be0f : 0xc0b60f) : (signed_value ? 0xc0bf0f : 0xc0b70f));
-            width = 3;
-            break;
-        case Elf32Abi.ARM_EABI:
-            if (byte_width && !signed_value) {
-                first = 0xe20000ff;
-            } else {
-                first = (uint)(byte_width ? 0xe1a00c00 : 0xe1a00800);
-                second = (uint)(byte_width ? 0xe1a00c40 : (signed_value ? 0xe1a00840 : 0xe1a00820));
-                extra = 4;
-            }
-            break;
-        case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
-            if (!signed_value) {
-                first = (uint)(byte_width ? 0x304200ff : 0x3042ffff);
-            } else {
-                first = (uint)(byte_width ? 0x00021600 : 0x00021400);
-                second = (uint)(byte_width ? 0x00021603 : 0x00021403);
-                extra = 4;
-            }
-            break;
-        case Elf32Abi.POWERPC:
-            first = (uint)(byte_width ? (signed_value ? 0x7c630774 : 0x5463063e) : (signed_value ? 0x7c630734 : 0x5463043e));
-            break;
-        case Elf32Abi.M68K:
-            width = 2;
-            if (signed_value) {
-                first = (uint)(byte_width ? 0x49c0 : 0x48c0);
-            } else {
-                first = 0x0280;
-                second = (uint)(byte_width ? 255 : 65535);
-                extra = 4;
-            }
-            break;
-        case Elf32Abi.SH4:
-            width = 2;
-            first = (uint)(byte_width ? (signed_value ? 0x600e : 0x600c) : (signed_value ? 0x600f : 0x600d));
-            break;
-        case Elf32Abi.SPARC:
-            if (byte_width && !signed_value) {
-                first = 0x900a20ff;
-            } else {
-                first = (uint)(byte_width ? 0x912a2018 : 0x912a2010);
-                second = (uint)(byte_width ? 0x913a2018 : (signed_value ? 0x913a2010 : 0x91322010));
-                extra = 4;
-            }
-            break;
-        case Elf32Abi.ARC700:
-            first = (uint)(byte_width ? (signed_value ? 0x0005202f : 0x0007202f) : (signed_value ? 0x0006202f : 0x0008202f));
-            break;
-        default: return -1;
+func linux32_narrow(code []byte, at i32, abi Elf32Abi, sign i32, bytes u32) i32 {
+    if at < 0 || at > code.length - 8 || bytes != 1 && bytes != 2 {
+        return -1
     }
-    encoder_write_ordered(code, at, first, width, big);
-    at += width;
-    if (extra != 0) {
-        encoder_write_ordered(code, at, second, extra, big);
-        at += extra;
+    var big bool = elf32_big_endian(abi)
+    var signed_value bool = sign != 0
+    var byte_width bool = bytes == 1
+    var first u32 = 0
+    var second u32 = 0
+    var width i32 = 4
+    var extra i32 = 0
+    switch abi {
+    case Elf32Abi.I386:
+        first = u32(byte_width ? (signed_value ? 12631567 : 12629519) : signed_value ? 12631823 : 12629775)
+        width = 3
+        break
+    case Elf32Abi.ARM_EABI:
+        if byte_width && !signed_value {
+            first = 3791651071
+        } else {
+            first = u32(byte_width ? 3785362432 : 3785361408)
+            second = u32(byte_width ? 3785362496 : signed_value ? 3785361472 : 3785361440)
+            extra = 4
+        }
+        break
+    case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
+        if !signed_value {
+            first = u32(byte_width ? 809631999 : 809697279)
+        } else {
+            first = u32(byte_width ? 136704 : 136192)
+            second = u32(byte_width ? 136707 : 136195)
+            extra = 4
+        }
+        break
+    case Elf32Abi.POWERPC:
+        first = u32(byte_width ? (signed_value ? 2086864756 : 1415775806) : signed_value ? 2086864692 : 1415775294)
+        break
+    case Elf32Abi.M68K:
+        width = 2
+        if signed_value {
+            first = u32(byte_width ? 18880 : 18624)
+        } else {
+            first = 640
+            second = u32(byte_width ? 255 : 65535)
+            extra = 4
+        }
+        break
+    case Elf32Abi.SH4:
+        width = 2
+        first = u32(byte_width ? (signed_value ? 24590 : 24588) : signed_value ? 24591 : 24589)
+        break
+    case Elf32Abi.SPARC:
+        if byte_width && !signed_value {
+            first = 2416582911
+        } else {
+            first = u32(byte_width ? 2435457048 : 2435457040)
+            second = u32(byte_width ? 2436505624 : signed_value ? 2436505616 : 2435981328)
+            extra = 4
+        }
+        break
+    case Elf32Abi.ARC700:
+        first = u32(byte_width ? (signed_value ? 335919 : 466991) : signed_value ? 401455 : 532527)
+        break
+    case Elf32Abi.RISCV32:
+        if byte_width && !signed_value {
+            first = 267744531
+        } else {
+            first = u32(byte_width ? 25498899 : 17110291)
+            second = u32(byte_width ? 1099257107 : signed_value ? 1090868499 : 17126675)
+            extra = 4
+        }
+        break
+    case Elf32Abi.LOONG32:
+        if byte_width && !signed_value {
+            first = 54787204
+        } else {
+            first = u32(byte_width ? 4251780 : 4243588)
+            second = u32(byte_width ? 4776068 : signed_value ? 4767876 : 4505732)
+            extra = 4
+        }
+        break
+    default:
+        return -1
     }
-    return at;
+    encoder_write_ordered(code, at, first, width, big)
+    at += width
+    if extra != 0 {
+        encoder_write_ordered(code, at, second, extra, big)
+        at += extra
+    }
+    return at
 }

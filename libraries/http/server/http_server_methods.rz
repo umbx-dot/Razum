@@ -1,0 +1,87 @@
+import (
+    http.state
+    http.routing
+)
+
+func (server *HttpServer) route(method string, path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, method, path, handler)
+}
+
+func (server *HttpServer) get(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "GET", path, handler)
+}
+
+func (server *HttpServer) post(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "POST", path, handler)
+}
+
+func (server *HttpServer) put(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "PUT", path, handler)
+}
+
+func (server *HttpServer) patch(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "PATCH", path, handler)
+}
+
+func (server *HttpServer) del(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "DELETE", path, handler)
+}
+
+func (server *HttpServer) any(path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, "*", path, handler)
+}
+
+func (server *HttpServer) static(prefix string, directory string) bool {
+    return http_files(server, prefix, directory)
+}
+
+func (server *HttpServer) use(middleware func(*HttpRequest, *HttpResponse) bool) bool {
+    return http_use(server, middleware)
+}
+
+func (server *HttpServer) not_found(handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_not_found(server, handler)
+}
+
+func (server *HttpServer) workers(count i32) {
+    http_workers(server, count)
+}
+
+func (server *HttpServer) max_body(limit int) {
+    http_max_body(server, limit)
+}
+
+func (server *HttpServer) timeouts(idle_ms i32, request_ms i32) {
+    http_timeouts(server, u32(idle_ms), u32(request_ms))
+}
+
+func (server *HttpServer) listen(host string, port i32) bool {
+    return http_listen(server, host, port)
+}
+
+func (server *HttpServer) listen_tls(host string, port i32, certificate_file string, password string) bool {
+    return http_listen_tls(server, host, port, certificate_file, password)
+}
+
+func (server *HttpServer) start() bool {
+    return http_start(server)
+}
+
+func (server *HttpServer) wait() {
+    http_wait(server)
+}
+
+func (server *HttpServer) stop() {
+    http_stop(server)
+}
+
+func (server *HttpServer) port() i32 {
+    return http_port(server, 0)
+}
+
+func (server *HttpServer) serve(host string, port i32) bool {
+    if !http_listen(server, host, port) {
+        return false
+    }
+    return http_run(server)
+}

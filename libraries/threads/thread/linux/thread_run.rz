@@ -1,5 +1,5 @@
-void thread_run(long parameter) {
-    ThreadControl *control = (ThreadControl *)parameter;
-    fn(long argument) work = control.work;
-    work(control.argument);
+func thread_run(parameter int) {
+    var control *ThreadControl = (*ThreadControl)(parameter)
+    var work func(int) = control.work
+    work(control.argument)
 }

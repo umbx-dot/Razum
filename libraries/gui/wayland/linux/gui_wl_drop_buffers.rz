@@ -1,19 +1,21 @@
-import gui.state;
-import linux;
+import (
+    gui.state
+    linux
+)
 
-void gui_wl_drop_buffers() {
-    if (gui_desktop.wl_bytes <= 0) {
-        return;
+func gui_wl_drop_buffers() {
+    if gui_desktop.wl_bytes <= 0 {
+        return
     }
-    uint destroy[2];
-    for (int i = 0; i < gui_desktop.wl_buffers.length; i++) {
-        if (!gui.quit && gui_desktop.wl_buffers[i].id != 0) {
-            gui_wl_request(gui_desktop.wl_buffers[i].id, 0, destroy);
+    var destroy [2]u32
+    for i := i32(0); i < gui_desktop.wl_buffers.length; i++ {
+        if !gui.quit && gui_desktop.wl_buffers[i].id != 0 {
+            gui_wl_request(gui_desktop.wl_buffers[i].id, 0, destroy)
         }
     }
-    system_call(SYS_MUNMAP, gui_desktop.wl_buffers[0].address, gui_desktop.wl_bytes, 0, 0);
-    gui_desktop.wl_bytes = 0;
-    GuiWaylandBuffer empty;
-    gui_desktop.wl_buffers[0] = empty;
-    gui_desktop.wl_buffers[1] = empty;
+    system_call(SYS_MUNMAP, gui_desktop.wl_buffers[0].address, gui_desktop.wl_bytes, 0, 0)
+    gui_desktop.wl_bytes = 0
+    var empty GuiWaylandBuffer
+    gui_desktop.wl_buffers[0] = empty
+    gui_desktop.wl_buffers[1] = empty
 }

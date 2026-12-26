@@ -1,27 +1,29 @@
-import windows;
+import (
+    windows
+)
 
-struct ThreadStart {
-    fn(long argument) work;
-    long argument;
+type ThreadStart struct {
+    work func(int)
+    argument int
 }
 
-uint thread_entry(long parameter) {
-    ThreadStart *start = (ThreadStart *)parameter;
-    fn(long argument) work = start.work;
-    long argument = start.argument;
-    free(start);
-    work(argument);
-    return 0;
+func thread_entry(parameter int) u32 {
+    var start *ThreadStart = (*ThreadStart)(parameter)
+    var work func(int) = start.work
+    var argument int = start.argument
+    free(start)
+    work(argument)
+    return 0
 }
 
-long thread_start(fn(long argument) work, long argument) {
-    ThreadStart *start = new ThreadStart;
-    start.work = work;
-    start.argument = argument;
-    uint id = 0;
-    long thread = CreateThread(0, 0, thread_entry, (long)start, 0, &id);
-    if (thread == 0) {
-        free(start);
+func thread_start(work func(int), argument int) int {
+    var start *ThreadStart = new(ThreadStart)
+    start.work = work
+    start.argument = argument
+    var id u32 = 0
+    var thread int = CreateThread(0, 0, thread_entry, int(start), 0, &id)
+    if thread == 0 {
+        free(start)
     }
-    return thread;
+    return thread
 }

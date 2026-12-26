@@ -1,37 +1,35 @@
-import gui.state;
-import gui.wayland;
-import gui.x11;
+import (
+    gui.state
+    gui.wayland
+    gui.x11
+)
 
-bool gui_set_overlay_input_regions(GuiInputRect rects[], int count) {
-    bool wayland = gui_desktop.wl_overlay_child != 0;
-    bool x11 = gui_desktop.x_overlay && gui_desktop.x_shape_opcode != 0;
-    if ((!wayland && !x11) || count < 0 || count > rects.length || count > gui_desktop.overlay_input_rects.length || gui.click_through) {
-        return false;
+func gui_set_overlay_input_regions(rects []GuiInputRect, count i32) bool {
+    var wayland bool = gui_desktop.wl_overlay_child != 0
+    var x11 bool = gui_desktop.x_overlay && gui_desktop.x_shape_opcode != 0
+    if !wayland && !x11 || count < 0 || count > rects.length || count > gui_desktop.overlay_input_rects.length || gui.click_through {
+        return false
     }
-    bool unchanged = gui_desktop.overlay_custom_input && gui_desktop.overlay_input_count == count;
-    for (int i = 0; i < count; i++) {
-        GuiInputRect rect = rects[i];
-        if (rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 ||
-            rect.x >= gui.width || rect.y >= gui.height ||
-            rect.width > gui.width - rect.x || rect.height > gui.height - rect.y) {
-            return false;
+    var unchanged bool = gui_desktop.overlay_custom_input && gui_desktop.overlay_input_count == count
+    for i := i32(0); i < count; i++ {
+        var rect GuiInputRect = rects[i]
+        if rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 || rect.x >= gui.width || rect.y >= gui.height || rect.width > gui.width - rect.x || rect.height > gui.height - rect.y {
+            return false
         }
-        GuiInputRect previous = gui_desktop.overlay_input_rects[i];
-        unchanged = unchanged && rect.x == previous.x && rect.y == previous.y &&
-                    rect.width == previous.width && rect.height == previous.height;
+        var previous GuiInputRect = gui_desktop.overlay_input_rects[i]
+        unchanged = unchanged && rect.x == previous.x && rect.y == previous.y && rect.width == previous.width && rect.height == previous.height
     }
-    if (!unchanged) {
-        for (int i = 0; i < count; i++) {
-            gui_desktop.overlay_input_rects[i] = rects[i];
+    if !unchanged {
+        for i := i32(0); i < count; i++ {
+            gui_desktop.overlay_input_rects[i] = rects[i]
         }
-        gui_desktop.overlay_custom_input = true;
-        gui_desktop.overlay_input_count = count;
-        bool applied = x11 ? gui_x11_apply_input() :
-                       !gui_desktop.wl_ready || gui_desktop.wl_drag || gui_wl_commit_panel(true);
-        if (!applied) {
-            gui.quit = true;
-            return false;
+        gui_desktop.overlay_custom_input = true
+        gui_desktop.overlay_input_count = count
+        var applied bool = x11 ? gui_x11_apply_input() : !gui_desktop.wl_ready || gui_desktop.wl_drag || gui_wl_commit_panel(true)
+        if !applied {
+            gui.quit = true
+            return false
         }
     }
-    return true;
+    return true
 }

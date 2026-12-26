@@ -1,58 +1,60 @@
-import http.state;
-import http.respond;
-import linux;
-import text;
+import (
+    http.state
+    http.respond
+    linux
+    text
+)
 
-void http_serve_file(HttpRoute *route, HttpRequest *request, HttpResponse *response) {
-    string rest = request.rest;
-    if (contains(rest, "..") || find_char(rest, "\\") >= 0 || find_char(rest, ":") >= 0) {
-        http_status(response, 403);
-        http_text(response, "Forbidden");
-        return;
+func http_serve_file(route *HttpRoute, request *HttpRequest, response *HttpResponse) {
+    var rest string = request.rest
+    if contains(rest, "..") || find_char(rest, "\\") >= 0 || find_char(rest, ":") >= 0 {
+        http_status(response, 403)
+        http_text(response, "Forbidden")
+        return
     }
-    char path[1024];
-    copy(path, route.directory);
-    if (!ends_with(path, "/")) {
-        concat(path, "/");
+    var path [1024]char
+    copy(path, route.directory)
+    if !ends_with(path, "/") {
+        concat(path, "/")
     }
-    long added = concat(path, rest);
-    long size = length(rest);
-    if (size == 0 || rest[size - 1] == "/") {
-        added = concat(path, "index.html");
+    var added int = concat(path, rest)
+    var size int = length(rest)
+    if size == 0 || rest[size - 1] == "/" {
+        added = concat(path, "index.html")
     }
-    if (added >= path.length - 1) {
-        http_status(response, 414);
-        http_text(response, "URI Too Long");
-        return;
+    if added >= path.length - 1 {
+        http_status(response, 414)
+        http_text(response, "URI Too Long")
+        return
     }
-    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)&path[0], O_RDONLY | O_CLOEXEC, 0);
-    LinuxFileStatus status;
-    if (file < 0 || system_call(SYS_FSTAT, file, (long)&status, 0, 0) != 0 || (status.mode & S_IFMT) != S_IFREG) {
-        if (file >= 0) {
-            system_call(SYS_CLOSE, file, 0, 0, 0);
+    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(&path[0]), O_RDONLY | O_CLOEXEC, 0)
+    var status LinuxFileStatus
+    if file < 0 || system_call(SYS_FSTAT, file, int(&status), 0, 0) != 0 || (status.mode & S_IFMT) != S_IFREG {
+        if file >= 0 {
+            system_call(SYS_CLOSE, file, 0, 0, 0)
         }
-        http_status(response, 404);
-        http_text(response, "Not Found");
-        return;
+        http_status(response, 404)
+        http_text(response, "Not Found")
+        return
     }
-    long file_size = status.size;
-    response.content_type = http_mime_type(path);
-    if (request.head) {
-        response.body_length = file_size;
-        system_call(SYS_CLOSE, file, 0, 0, 0);
-        return;
+    var file_size int = status.size
+    response.content_type = http_mime_type(path)
+    if request.head {
+        response.body_length = file_size
+        system_call(SYS_CLOSE, file, 0, 0, 0)
+        return
     }
-    response.body_length = 0;
-    char chunk[65536];
-    while (response.body_length < file_size) {
-        long read = system_call(SYS_READ, file, (long)&chunk[0], chunk.length, 0);
-        if (read == EINTR) {
-            continue;
+    response.body_length = 0
+    var chunk [65536]char
+    for response.body_length < file_size {
+        var read int = system_call(SYS_READ, file, int(&chunk[0]), chunk.length, 0)
+        if read == EINTR {
+            continue
         }
-        if (read <= 0) {
-            break;
+        if read <= 0 {
+            break
         }
-        http_write_bytes(response, chunk, read);
+        http_write_bytes(response, chunk, read)
     }
-    system_call(SYS_CLOSE, file, 0, 0, 0);
+    system_call(SYS_CLOSE, file, 0, 0, 0)
 }

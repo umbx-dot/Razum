@@ -1,0 +1,7 @@
+import (
+    linux
+)
+
+func create_directory(path string) bool {
+    return system_call(SYS_MKDIRAT, AT_FDCWD, int(path), 511, 0) == 0 || is_directory(path)
+}

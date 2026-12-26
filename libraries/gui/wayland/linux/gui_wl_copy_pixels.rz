@@ -1,4 +1,4 @@
-void gui_wl_copy_pixels(long target, long source, int count) {
+func gui_wl_copy_pixels(target int, source int, count i32) {
     asm {
         push rsi
         push rdi

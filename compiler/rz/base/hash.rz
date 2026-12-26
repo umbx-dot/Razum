@@ -1,26 +1,32 @@
-import text.length
+import (
+    text.length
+)
 
-const ulong RZ_HASH_SEED = 14695981039346656037;
-const ulong RZ_HASH_MULTIPLIER = 1099511628211;
+const RZ_HASH_SEED u64 = 14695981039346656037
+const RZ_HASH_MULTIPLIER u64 = 1099511628211
 
-ulong rz_hash_bytes(ulong hash, byte *bytes, int size) {
-    for (int i = 0; i < size; i++) {
-        hash = (hash ^ (ulong)bytes[i]) * RZ_HASH_MULTIPLIER
+func rz_hash_bytes(hash u64, bytes *byte, size i32) u64 {
+    for i := i32(0); i < size; i++ {
+        hash = (hash ^ u64(bytes[i])) * RZ_HASH_MULTIPLIER
     }
     return hash
 }
 
-ulong rz_hash_text(ulong hash, string text) {
-    return rz_hash_bytes(hash, (byte *)text, (int)length(text) + 1)
+func rz_hash_text(hash u64, text string) u64 {
+    return rz_hash_bytes(hash, (*byte)(text), i32(length(text)) + 1)
 }
 
-ulong rz_hash_name(string name, bool insensitive) {
-    if (!insensitive) { return rz_hash_text(RZ_HASH_SEED, name); }
-    ulong hash = RZ_HASH_SEED
-    for (int i = 0; name[i] != 0; i++) {
-        int next = (int)name[i]
-        if (next >= "A" && next <= "Z") { next |= 32; }
-        hash = (hash ^ (ulong)next) * RZ_HASH_MULTIPLIER
+func rz_hash_name(name string, insensitive bool) u64 {
+    if !insensitive {
+        return rz_hash_text(RZ_HASH_SEED, name)
+    }
+    var hash u64 = RZ_HASH_SEED
+    for i := i32(0); name[i] != 0; i++ {
+        var next i32 = i32(name[i])
+        if next >= "A" && next <= "Z" {
+            next |= 32
+        }
+        hash = (hash ^ u64(next)) * RZ_HASH_MULTIPLIER
     }
     return hash * RZ_HASH_MULTIPLIER
 }

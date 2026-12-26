@@ -1,27 +1,29 @@
-import http.state;
-import linux;
-import threads;
+import (
+    http.state
+    linux
+    threads
+)
 
-void http_close(HttpWorker *worker, HttpConnection *connection) {
-    if (connection.previous != null) {
-        connection.previous.next = connection.next;
+func http_close(worker *HttpWorker, connection *HttpConnection) {
+    if connection.previous != nil {
+        connection.previous.next = connection.next
     } else {
-        worker.connections = connection.next;
+        worker.connections = connection.next
     }
-    if (connection.next != null) {
-        connection.next.previous = connection.previous;
+    if connection.next != nil {
+        connection.next.previous = connection.previous
     }
-    system_call(SYS_CLOSE, connection.socket, 0, 0, 0);
-    if (connection.pending != null) {
-        free(connection.pending);
+    system_call(SYS_CLOSE, connection.socket, 0, 0, 0)
+    if connection.pending != nil {
+        free(connection.pending)
     }
-    if (connection.outgoing != null) {
-        free(connection.outgoing);
+    if connection.outgoing != nil {
+        free(connection.outgoing)
     }
-    if (connection.tls != null) {
-        free(connection.tls.raw);
-        free(connection.tls);
+    if connection.tls != nil {
+        free(connection.tls.raw)
+        free(connection.tls)
     }
-    atomic_add(&connection.server.connection_count, -1);
-    free(connection);
+    atomic_add(&connection.server.connection_count, -1)
+    free(connection)
 }

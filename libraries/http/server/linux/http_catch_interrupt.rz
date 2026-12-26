@@ -1,12 +1,14 @@
-import linux;
+import (
+    linux
+)
 
-fn(uint type) -> int http_interrupt_handler = http_console_stop;
+var http_interrupt_handler func(u32) i32 = http_console_stop
 
-void http_catch_interrupt() {
-    if (http_interrupt_handler == null) {
-        return;
+func http_catch_interrupt() {
+    if http_interrupt_handler == nil {
+        return
     }
-    LinuxSignalAction action;
-    http_signal_action(action, http_interrupt_handler);
-    system_call(SYS_RT_SIGACTION, SIGINT, (long)&action, 0, LINUX_SIGSET_SIZE);
+    var action LinuxSignalAction
+    http_signal_action(action, http_interrupt_handler)
+    system_call(SYS_RT_SIGACTION, SIGINT, int(&action), 0, LINUX_SIGSET_SIZE)
 }

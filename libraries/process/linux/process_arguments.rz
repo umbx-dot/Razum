@@ -1,56 +1,56 @@
-long process_arguments(string command, char storage[], char *pointers[]) {
-    long at = 0;
-    long used = 0;
-    long count = 0;
-    while (count < pointers.length - 1) {
-        while (command[at] == " " || command[at] == "\t") {
-            at++;
+func process_arguments(command string, storage []char, pointers []*char) int {
+    var at int = 0
+    var used int = 0
+    var count int = 0
+    for count < pointers.length - 1 {
+        for command[at] == " " || command[at] == "\t" {
+            at++
         }
-        if (command[at] == "\0") {
-            break;
+        if command[at] == "\0" {
+            break
         }
-        pointers[count] = &storage[used];
-        count++;
-        bool quoted = false;
-        while (command[at] != "\0" && (quoted || (command[at] != " " && command[at] != "\t"))) {
-            long slashes = 0;
-            while (command[at] == "\\") {
-                slashes++;
-                at++;
+        pointers[count] = &storage[used]
+        count++
+        var quoted bool = false
+        for command[at] != "\0" && (quoted || command[at] != " " && command[at] != "\t") {
+            var slashes int = 0
+            for command[at] == "\\" {
+                slashes++
+                at++
             }
-            if (command[at] == "\"") {
-                for (long index = 0; index < slashes / 2 && used < storage.length - 1; index++) {
-                    storage[used] = "\\";
-                    used++;
+            if command[at] == "\"" {
+                for index := 0; index < slashes / 2 && used < storage.length - 1; index++ {
+                    storage[used] = "\\"
+                    used++
                 }
-                if (slashes % 2 == 1) {
-                    if (used < storage.length - 1) {
-                        storage[used] = "\"";
-                        used++;
+                if slashes % 2 == 1 {
+                    if used < storage.length - 1 {
+                        storage[used] = "\""
+                        used++
                     }
                 } else {
-                    quoted = !quoted;
+                    quoted = !quoted
                 }
-                at++;
-                continue;
+                at++
+                continue
             }
-            for (long index = 0; index < slashes && used < storage.length - 1; index++) {
-                storage[used] = "\\";
-                used++;
+            for index := 0; index < slashes && used < storage.length - 1; index++ {
+                storage[used] = "\\"
+                used++
             }
-            if (command[at] != "\0" && (quoted || (command[at] != " " && command[at] != "\t"))) {
-                if (used < storage.length - 1) {
-                    storage[used] = command[at];
-                    used++;
+            if command[at] != "\0" && (quoted || command[at] != " " && command[at] != "\t") {
+                if used < storage.length - 1 {
+                    storage[used] = command[at]
+                    used++
                 }
-                at++;
+                at++
             }
         }
-        if (used < storage.length) {
-            storage[used] = "\0";
-            used++;
+        if used < storage.length {
+            storage[used] = "\0"
+            used++
         }
     }
-    pointers[count] = null;
-    return count;
+    pointers[count] = nil
+    return count
 }

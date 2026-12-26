@@ -1,30 +1,32 @@
-import gui.state;
-import gui.theme;
-import math.real;
+import (
+    gui.state
+    gui.theme
+    math.real
+)
 
-void gui_draw_segment(GuiCommand *command) {
-    double x = command.x;
-    double y = command.y;
-    double dx = command.width;
-    double dy = command.height;
-    double length_sq = dx * dx + dy * dy;
-    double extent = command.stroke / 2 + 0.5;
-    int top = (int)fmax((double)gui_clip.top, floor(fmin(y, y + dy) - extent));
-    int bottom = (int)fmin((double)gui_clip.bottom, ceil(fmax(y, y + dy) + extent));
-    for (int row = top; row < bottom; row++) {
-        double distance_y = row + 0.5 - y;
-        double first = dy == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_y - extent) / dy));
-        double last = dy == 0 ? 1 : fmax(0.0, fmin(1.0, (distance_y + extent) / dy));
-        int left = (int)fmax((double)gui_clip.left, floor(x + fmin(first * dx, last * dx) - extent));
-        int right = (int)fmin((double)gui_clip.right, ceil(x + fmax(first * dx, last * dx) + extent));
-        for (int column = left; column < right; column++) {
-            double distance_x = column + 0.5 - x;
-            double projection = length_sq == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_x * dx + distance_y * dy) / length_sq));
-            double px = distance_x - projection * dx;
-            double py = distance_y - projection * dy;
-            double coverage = extent - sqrt(px * px + py * py);
-            if (coverage > 0) {
-                gui_span(column, column + 1, row, gui_fade(command.color, fmin(1.0, coverage)));
+func gui_draw_segment(command *GuiCommand) {
+    var x float = command.x
+    var y float = command.y
+    var dx float = command.width
+    var dy float = command.height
+    var length_sq float = dx * dx + dy * dy
+    var extent float = command.stroke / 2 + 0.5
+    var top i32 = i32(fmax(float(gui_clip.top), floor(fmin(y, y + dy) - extent)))
+    var bottom i32 = i32(fmin(float(gui_clip.bottom), ceil(fmax(y, y + dy) + extent)))
+    for row := i32(top); row < bottom; row++ {
+        var distance_y float = row + 0.5 - y
+        var first float = dy == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_y - extent) / dy))
+        var last float = dy == 0 ? 1 : fmax(0.0, fmin(1.0, (distance_y + extent) / dy))
+        var left i32 = i32(fmax(float(gui_clip.left), floor(x + fmin(first * dx, last * dx) - extent)))
+        var right i32 = i32(fmin(float(gui_clip.right), ceil(x + fmax(first * dx, last * dx) + extent)))
+        for column := i32(left); column < right; column++ {
+            var distance_x float = column + 0.5 - x
+            var projection float = length_sq == 0 ? 0 : fmax(0.0, fmin(1.0, (distance_x * dx + distance_y * dy) / length_sq))
+            var px float = distance_x - projection * dx
+            var py float = distance_y - projection * dy
+            var coverage float = extent - sqrt(px * px + py * py)
+            if coverage > 0 {
+                gui_span(column, column + 1, row, gui_fade(command.color, fmin(1.0, coverage)))
             }
         }
     }

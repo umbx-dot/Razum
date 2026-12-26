@@ -1,9 +1,11 @@
-import threads.system;
+import (
+    threads.system
+)
 
-void wait_group_wait(WaitGroup group) {
-    AcquireSRWLockExclusive(&group.lock);
-    while (group.count > 0) {
-        SleepConditionVariableSRW(&group.finished, &group.lock, INFINITE, 0);
+func wait_group_wait(group WaitGroup) {
+    AcquireSRWLockExclusive(&group.lock)
+    for group.count > 0 {
+        SleepConditionVariableSRW(&group.finished, &group.lock, INFINITE, 0)
     }
-    ReleaseSRWLockExclusive(&group.lock);
+    ReleaseSRWLockExclusive(&group.lock)
 }

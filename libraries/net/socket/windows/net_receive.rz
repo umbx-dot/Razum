@@ -1,9 +1,11 @@
-import net.types;
-import winsock;
+import (
+    net.types
+    winsock
+)
 
-int net_receive(long socket, byte *data, int capacity) {
-    if (capacity < 0 || (capacity > 0 && data == null)) {
-        return NET_INVALID;
+func net_receive(socket int, data *byte, capacity i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil {
+        return NET_INVALID
     }
-    return net_wsa_result(recv(socket, (char *)data, capacity, 0));
+    return net_wsa_result(recv(socket, (*char)(data), capacity, 0))
 }

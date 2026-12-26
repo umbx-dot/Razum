@@ -1,18 +1,18 @@
-void arm64_extended_multiply(Arm64Extended left, Arm64Extended right) {
-    ulong a = left.significand
-    ulong b = right.significand
-    ulong low = (ulong)(uint)a * (ulong)(uint)b
-    ulong first = (a >> 32) * (ulong)(uint)b + (low >> 32)
-    ulong second = (ulong)(uint)first + (ulong)(uint)a * (b >> 32)
-    ulong high = (a >> 32) * (b >> 32) + (first >> 32) + (second >> 32)
-    low = (second << 32) | (ulong)(uint)low
-    bool normalized = (high >> 63) != 0
-    ulong significand = normalized ? high : (high << 1) | (low >> 63)
-    ulong trailing = normalized ? low : low << 1
-    int exponent = left.exponent + right.exponent + (normalized ? 1 : 0)
-    if (trailing > 9223372036854775808 || (trailing == 9223372036854775808 && (significand & 1) != 0)) {
+func arm64_extended_multiply(left Arm64Extended, right Arm64Extended) {
+    var a u64 = left.significand
+    var b u64 = right.significand
+    var low u64 = u64(u32(a)) * u64(u32(b))
+    var first u64 = (a >> 32) * u64(u32(b)) + (low >> 32)
+    var second u64 = u64(u32(first)) + u64(u32(a)) * (b >> 32)
+    var high u64 = (a >> 32) * (b >> 32) + (first >> 32) + (second >> 32)
+    low = second << 32 | u64(u32(low))
+    var normalized bool = high >> 63 != 0
+    var significand u64 = normalized ? high : high << 1 | low >> 63
+    var trailing u64 = normalized ? low : low << 1
+    var exponent i32 = left.exponent + right.exponent + (normalized ? 1 : 0)
+    if trailing > 9223372036854775808 || trailing == 9223372036854775808 && (significand & 1) != 0 {
         significand++
-        if (significand == 0) {
+        if significand == 0 {
             significand = 9223372036854775808
             exponent++
         }

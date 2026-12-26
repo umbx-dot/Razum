@@ -1,18 +1,20 @@
-import bridge.layout;
+import (
+    bridge.layout
+)
 
-int start_object_section(byte image[], int at, EncoderLayout *layout, int section) {
-    int alignment = layout.named_sections[section - 1].alignment;
-    if (alignment <= 0 || alignment > 8192 || (alignment & (alignment - 1)) != 0) {
-        return -1;
+func start_object_section(image []byte, at i32, layout *EncoderLayout, section i32) i32 {
+    var alignment i32 = layout.named_sections[section - 1].alignment
+    if alignment <= 0 || alignment > 8192 || (alignment & alignment - 1) != 0 {
+        return -1
     }
-    int padding = -at & (alignment - 1);
-    if (at > image.length - padding) {
-        return -1;
+    var padding i32 = -at & alignment - 1
+    if at > image.length - padding {
+        return -1
     }
-    int start = at + padding;
-    layout.named_sections[section - 1].offset = start;
-    for (; at < start; at++) {
-        image[at] = 0;
+    var start i32 = at + padding
+    layout.named_sections[section - 1].offset = start
+    for ; at < start; at++ {
+        image[at] = 0
     }
-    return start;
+    return start
 }

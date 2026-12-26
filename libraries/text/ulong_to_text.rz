@@ -1,4 +1,4 @@
-long ulong_to_text(char target[], ulong value) {
+func ulong_to_text(target []char, value u64) int {
     asm {
         mov rcx, qword [rsp + .target]
         mov rdx, qword [rsp + .target@length]

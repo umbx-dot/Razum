@@ -1,0 +1,143 @@
+import (
+    net.address
+    net.socket
+    net.stream
+    net.transfer
+    net.transport
+    net.types
+    text
+)
+
+type TcpConn struct {
+    socket int
+    open bool
+    peer NetAddress
+    stream NetStream
+}
+
+func (conn *TcpConn) attach(socket int) bool {
+    if socket < 0 {
+        conn.socket = -1
+        conn.open = false
+        return false
+    }
+    conn.socket = socket
+    conn.open = true
+    conn.stream.attached = false
+    net_peer_address(socket, &conn.peer)
+    return true
+}
+
+func (conn *TcpConn) connect(host string, port i32) bool {
+    var sock int = net_tcp_connect(host, port)
+    return conn.attach(sock)
+}
+
+func (conn *TcpConn) connect_timeout(host string, port i32, timeout_ms i32) bool {
+    var sock int = net_tcp_connect_for(host, port, timeout_ms)
+    return conn.attach(sock)
+}
+
+func (conn *TcpConn) send(data string) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    var size i32 = i32(length(data))
+    return net_send_all(conn.socket, (*byte)(data), size)
+}
+
+func (conn *TcpConn) send_bytes(data []byte) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if data.length == 0 {
+        return 0
+    }
+    return net_send_all(conn.socket, &data[0], i32(data.length))
+}
+
+func (conn *TcpConn) recv(buffer []byte) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if buffer.length == 0 {
+        return 0
+    }
+    return net_receive(conn.socket, &buffer[0], i32(buffer.length))
+}
+
+func (conn *TcpConn) recv_exact(buffer []byte) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if buffer.length == 0 {
+        return 0
+    }
+    return net_receive_exact(conn.socket, &buffer[0], i32(buffer.length))
+}
+
+func (conn *TcpConn) peek(buffer []byte) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if buffer.length == 0 {
+        return 0
+    }
+    return net_peek(conn.socket, &buffer[0], i32(buffer.length))
+}
+
+func (conn *TcpConn) read_line(line []char, timeout_ms i32) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if !conn.stream.attached {
+        net_stream_attach(&conn.stream, conn.socket)
+    }
+    return net_read_line(&conn.stream, line, timeout_ms)
+}
+
+func (conn *TcpConn) write_line(line string, timeout_ms i32) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    if !conn.stream.attached {
+        net_stream_attach(&conn.stream, conn.socket)
+    }
+    return net_write_line(&conn.stream, line, timeout_ms)
+}
+
+func (conn *TcpConn) set_timeout(timeout_ms i32) bool {
+    if !conn.open {
+        return false
+    }
+    return net_set_timeout(conn.socket, NET_READ, timeout_ms) == 0 && net_set_timeout(conn.socket, NET_WRITE, timeout_ms) == 0
+}
+
+func (conn *TcpConn) set_nodelay(enabled bool) bool {
+    if !conn.open {
+        return false
+    }
+    return net_tcp_nodelay(conn.socket, enabled) == 0
+}
+
+func (conn *TcpConn) set_keepalive(enabled bool) bool {
+    if !conn.open {
+        return false
+    }
+    return net_set_keepalive(conn.socket, enabled) == 0
+}
+
+func (conn *TcpConn) shutdown(how i32) i32 {
+    if !conn.open {
+        return NET_INVALID
+    }
+    return net_shutdown(conn.socket, how)
+}
+
+func (conn *TcpConn) close() {
+    if conn.open {
+        net_close(conn.socket)
+        conn.socket = -1
+        conn.open = false
+    }
+}

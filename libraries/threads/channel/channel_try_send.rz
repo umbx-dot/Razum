@@ -1,17 +1,19 @@
-import threads.system;
+import (
+    threads.system
+)
 
-bool channel_try_send(Channel *channel, long value) {
-    if (channel.ring) {
-        return channel_ring_try_send(channel, value, false) > 0;
+func channel_try_send(channel *Channel, value int) bool {
+    if channel.ring {
+        return channel_ring_try_send(channel, value, false) > 0
     }
-    AcquireSRWLockExclusive(&channel.lock);
-    bool sent = !channel.closed && channel.count < channel.capacity && (!channel.unbuffered || channel.count == 0);
-    if (sent) {
-        channel_put(channel, value);
+    AcquireSRWLockExclusive(&channel.lock)
+    var sent bool = !channel.closed && channel.count < channel.capacity && (!channel.unbuffered || channel.count == 0)
+    if sent {
+        channel_put(channel, value)
     }
-    ReleaseSRWLockExclusive(&channel.lock);
-    if (sent) {
-        channel_signal();
+    ReleaseSRWLockExclusive(&channel.lock)
+    if sent {
+        channel_signal()
     }
-    return sent;
+    return sent
 }

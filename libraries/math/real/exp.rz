@@ -1,5 +1,7 @@
-import math.real.exp2;
+import (
+    math.real.exp2
+)
 
-double exp(double value) {
-    return exp2(value * 1.4426950408889634);
+func exp(value float) float {
+    return exp2(value * 1.4426950408889634)
 }

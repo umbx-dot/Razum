@@ -1,18 +1,18 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_COPY_BYTES_SIZE = 72;
-const int ARM64_COPY_PIXELS_SIZE = ARM64_COPY_BYTES_SIZE + 8;
+const ARM64_COPY_BYTES_SIZE i32 = 72
+const ARM64_COPY_PIXELS_SIZE i32 = ARM64_COPY_BYTES_SIZE + 8
 
-void arm64_write_copy_bytes(byte image[], int at, bool pixels) {
-    if (pixels) {
-        encoder_write_le(image, at, 0x93407c42, 4);
-        encoder_write_le(image, at + 4, 0xd37ef442, 4);
-        at += 8;
+func arm64_write_copy_bytes(image []byte, at i32, pixels bool) {
+    if pixels {
+        encoder_write_le(image, at, 2470476866, 4)
+        encoder_write_le(image, at + 4, 3548312642, 4)
+        at += 8
     }
-    uint words[] = {0xeb01001f, 0x54000089, 0xcb010005, 0xeb0200bf, 0x540000e3, 0xf100405f,
-                    0x540000ab, 0xa8c11023, 0xa8811003, 0xd1004042, 0x17fffffb, 0xf100005f,
-                    0x540000ad, 0x38401423, 0x38001403, 0xf1000442, 0x54ffffa1, 0xd65f03c0};
-    for (int index = 0; index < words.length; index++) {
-        encoder_write_le(image, at + index * 4, words[index], 4);
+    var words []u32 = {3942711327, 1409286281, 3405840389, 3942777023, 1409286371, 4043325535, 1409286315, 2831224867, 2827030531, 3506454594, 402653179, 4043309151, 1409286317, 943723555, 939529219, 4043310146, 1426063265, 3596551104}
+    for index := i32(0); index < words.length; index++ {
+        encoder_write_le(image, at + index * 4, words[index], 4)
     }
 }

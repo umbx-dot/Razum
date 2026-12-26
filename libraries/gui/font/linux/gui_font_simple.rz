@@ -1,32 +1,32 @@
-bool gui_font_simple(GuiFontOutline *outline, byte *bytes, int start, int end, int contours, GuiFontTransform transform) {
-    if (contours == 0) {
-        return true;
+func gui_font_simple(outline *GuiFontOutline, bytes *byte, start i32, end i32, contours i32, transform GuiFontTransform) bool {
+    if contours == 0 {
+        return true
     }
-    if (contours > (end - start - 2) / 2) {
-        return false;
+    if contours > (end - start - 2) / 2 {
+        return false
     }
-    int last = gui_font_u16(bytes, start + (contours - 1) * 2);
-    int count = last + 1;
-    int instructions = start + contours * 2;
-    int skip = gui_font_u16(bytes, instructions);
-    int flags = instructions + 2 + skip;
-    if (count > outline.points.length || flags > end || !gui_font_points(outline, bytes, flags, end, count)) {
-        return false;
+    var last i32 = gui_font_u16(bytes, start + (contours - 1) * 2)
+    var count i32 = last + 1
+    var instructions i32 = start + contours * 2
+    var skip i32 = gui_font_u16(bytes, instructions)
+    var flags i32 = instructions + 2 + skip
+    if count > outline.points.length || flags > end || !gui_font_points(outline, bytes, flags, end, count) {
+        return false
     }
-    for (int i = 0; i < count; i++) {
-        double x = outline.points[i].x;
-        double y = outline.points[i].y;
-        outline.points[i].x = transform.xx * x + transform.xy * y + transform.dx;
-        outline.points[i].y = transform.yx * x + transform.yy * y + transform.dy;
+    for i := i32(0); i < count; i++ {
+        var x float = outline.points[i].x
+        var y float = outline.points[i].y
+        outline.points[i].x = transform.xx * x + transform.xy * y + transform.dx
+        outline.points[i].y = transform.yx * x + transform.yy * y + transform.dy
     }
-    int first = 0;
-    for (int i = 0; i < contours; i++) {
-        int stop = gui_font_u16(bytes, start + i * 2);
-        if (stop < first || stop >= count) {
-            return false;
+    var first i32 = 0
+    for i := i32(0); i < contours; i++ {
+        var stop i32 = gui_font_u16(bytes, start + i * 2)
+        if stop < first || stop >= count {
+            return false
         }
-        gui_font_contour(outline, first, stop);
-        first = stop + 1;
+        gui_font_contour(outline, first, stop)
+        first = stop + 1
     }
-    return outline.valid;
+    return outline.valid
 }

@@ -1,0 +1,59 @@
+import (
+    net.address
+    net.types
+    winsock
+)
+
+func net_win_msg_flags(flags i32) i32 {
+    var native i32 = 0
+    if (flags & NET_MSG_OOB) != 0 {
+        native |= MSG_OOB
+    }
+    if (flags & NET_MSG_PEEK) != 0 {
+        native |= MSG_PEEK
+    }
+    if (flags & NET_MSG_DONTROUTE) != 0 {
+        native |= MSG_DONTROUTE
+    }
+    if (flags & NET_MSG_WAITALL) != 0 {
+        native |= MSG_WAITALL
+    }
+    return native
+}
+
+func net_receive_flags(socket int, data *byte, capacity i32, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_wsa_result(recv(socket, (*char)(data), capacity, net_win_msg_flags(flags)))
+}
+
+func net_peek(socket int, data *byte, capacity i32) i32 {
+    return net_receive_flags(socket, data, capacity, NET_MSG_PEEK)
+}
+
+func net_receive_from_flags(socket int, data *byte, capacity i32, source *NetAddress, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil || source == nil {
+        return NET_INVALID
+    }
+    source.length = i32(source.bytes.length)
+    var count i32 = net_wsa_result(recvfrom(socket, (*char)(data), capacity, net_win_msg_flags(flags), &source.bytes[0], &source.length))
+    if count < 0 {
+        source.length = 0
+    }
+    return count
+}
+
+func net_send_flags(socket int, data *byte, length i32, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_wsa_result(send(socket, (*char)(data), length, net_win_msg_flags(flags)))
+}
+
+func net_send_to_flags(socket int, data *byte, length i32, address *NetAddress, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil || !net_valid_address(address) {
+        return NET_INVALID
+    }
+    return net_wsa_result(sendto(socket, (*char)(data), length, net_win_msg_flags(flags), &address.bytes[0], address.length))
+}

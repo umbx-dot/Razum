@@ -1,5 +1,7 @@
-import windows;
+import (
+    windows
+)
 
-void thread_detach(long thread) {
-    CloseHandle(thread);
+func thread_detach(thread int) {
+    CloseHandle(thread)
 }

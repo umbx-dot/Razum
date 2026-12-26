@@ -1,5 +1,7 @@
-import windows;
+import (
+    windows
+)
 
-void thread_sleep(uint milliseconds) {
-    Sleep(milliseconds);
+func thread_sleep(milliseconds u32) {
+    Sleep(milliseconds)
 }

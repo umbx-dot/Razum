@@ -1,6 +1,8 @@
-import gui.state;
-import gui.draw;
+import (
+    gui.state
+    gui.draw
+)
 
-void gui_begin_row() {
-    gui_begin_box(true, 0, 0, 12);
+func gui_begin_row() {
+    gui_begin_box(true, 0, 0, 12)
 }

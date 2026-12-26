@@ -1,0 +1,12 @@
+import (
+    linux
+    text
+)
+
+func current_directory(target []char) int {
+    if system_call(SYS_GETCWD, int(&target[0]), target.length, 0, 0) < 0 {
+        target[0] = "\0"
+        return 0
+    }
+    return length(target)
+}

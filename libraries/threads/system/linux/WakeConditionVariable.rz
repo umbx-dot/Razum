@@ -1,8 +1,10 @@
-import linux;
+import (
+    linux
+)
 
-void WakeConditionVariable(long *condition) {
-    if (futex_advance_if_waiting(condition)) {
-        long *wait_word = LINUX_BIG_ENDIAN ? (long *)((long)condition + 4) : condition;
-        futex(wait_word, FUTEX_WAKE_PRIVATE, 1, 0);
+func WakeConditionVariable(condition *int) {
+    if futex_advance_if_waiting(condition) {
+        var wait_word *int = LINUX_BIG_ENDIAN ? (*int)(int(condition) + 4) : condition
+        futex(wait_word, FUTEX_WAKE_PRIVATE, 1, 0)
     }
 }

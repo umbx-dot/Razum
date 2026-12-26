@@ -1,14 +1,16 @@
-import linux
+import (
+    linux
+)
 
-bool rz_write_data(long descriptor, byte *data, int size) {
-    int written = 0
-    while (written < size) {
-        long count = system_call(SYS_WRITE, descriptor, (long)&data[written], size - written, 0)
-        if (count != EINTR) {
-            if (count <= 0) {
+func rz_write_data(descriptor int, data *byte, size i32) bool {
+    var written i32 = 0
+    for written < size {
+        var count int = system_call(SYS_WRITE, descriptor, int(&data[written]), size - written, 0)
+        if count != EINTR {
+            if count <= 0 {
                 return false
             }
-            written += (int)count
+            written += i32(count)
         }
     }
     return true

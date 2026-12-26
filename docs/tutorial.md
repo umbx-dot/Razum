@@ -1,16 +1,18 @@
 # Learn Razum
 
-This guide starts with printing a line. To run the examples on your computer, [install Razum](install.md) and save your code in a file ending in `.rz`. To work in a browser, start the website with `./website/start.sh` on Linux or `.\website\start.ps1` on Windows and open **Learn**.
+This guide walks through Razum `0.4` from a first program to functions, error handling, concurrency, and networking. To run the examples locally, [install Razum](install.md) and save your code in a `.rz` file.
 
 ## Print a line
 
-Save this as `hello.rz`.
+Save this as `hello.rz`:
 
-```c
-import stdio
+```razum
+import (
+    "fmt"
+)
 
-local main() {
-    print("Hello, world!")
+func main() {
+    fmt.Println("Hello, world!")
 }
 ```
 
@@ -18,131 +20,235 @@ local main() {
 rzc hello.rz --run
 ```
 
-The program starts inside `main`. Its braces enclose the instructions. Double quotes mark text, and `print` writes it to the terminal. Change the words between the quotes, then run the command again.
+Every import uses `import ( ... )` (quotes are optional: both `import ( "fmt" )` and `import ( fmt )` work). Execution starts in `func main()`. `fmt.Println` prints any number of space-separated values followed by a newline.
 
-## Use a name for a value
+## Variables and constants
 
-Try these lines inside `main`.
+```razum
+import (
+    "fmt"
+)
 
-```c
-local apples = 3
-print(apples)
-apples = 5
-print(apples)
-```
+func main() {
+    apples := 3
+    fmt.Println(apples)
+    apples = 5
+    fmt.Println(apples)
 
-`local` creates a name and gives it a starting value. The next assignment can reuse the name. This prints 3, then 5.
-
-Write `localconst` if a value should stay fixed.
-
-## Calculate a value
-
-```c
-local bags = 3
-local apples_per_bag = 4
-local total = bags * apples_per_bag
-print(total)
-```
-
-This prints 12. Use `+` to add, `-` to subtract, `*` to multiply, and `/` to divide.
-
-## Put a value in a message
-
-Put `f` in front of the quotes and enclose a name in braces.
-
-```c
-local tickets = 12
-print(f"Tickets left: {tickets}")
-```
-
-This prints `Tickets left: 12`. The words outside the braces appear as written.
-
-## Read input
-
-```c
-local greet(string name) {
-    print(f"Hello, {name}!")
+    const limit = 100
+    fmt.Println("limit =", limit)
 }
+```
 
-local main() {
-    local name = input("Your name? ")
-    greet(name)
+`:=` declares a new variable and infers its type automatically (`int` for whole numbers, `float` for decimals, `string` for text, `bool` for `true`/`false`). Use `var name Type` when you want an explicit type or a zero-initialized value, and `const` for compile-time constants.
+
+## Formatting and combining strings
+
+Use `f"..."` to interpolate expressions, or `+` to join strings:
+
+```razum
+import (
+    "fmt"
+)
+
+func main() {
+    tickets := 12
+    user := "Ada"
+    msg := "Hello, " + user + "!"
+    fmt.Println(msg, f"Tickets left: {tickets}")
+}
+```
+
+Heap strings and slices are freed automatically at scope exit with zero garbage collector.
+
+## Reading input and command-line arguments
+
+Read interactive input with `stdio` (`input`, `read_int`, `read_float`), or read CLI arguments anywhere with `os.Args`:
+
+```razum
+import (
+    "fmt"
+    "os"
+    "stdio"
+)
+
+func main() {
+    if len(os.Args) > 1 {
+        fmt.Println("CLI arg:", os.Args[1])
+        os.Exit(0)
+    }
+    name := input("Your name? ")
     if name == "Ada" {
-        print("Welcome back!")
+        fmt.Println("Welcome back,", name)
+    } else {
+        fmt.Println("Hello,", name)
     }
 }
 ```
 
-Type a name and press Enter. `input()` reads the whole line as an `owned string` that passes straight to `string` functions and compares with `==` and `!=`. Use `read_int("Age? ")` (or `read_int()`) to read a whole number.
+## Decisions and `switch`
 
-## Make a decision
+```razum
+import (
+    "fmt"
+    "stdio"
+)
 
-```c
-local score = read_int()
-if score >= 50 {
-    print("pass")
-} else {
-    print("fail")
+func main() {
+    score := read_int("Score: ")
+    if score >= 50 {
+        fmt.Println("pass")
+    } else {
+        fmt.Println("fail")
+    }
+
+    switch score / 10 {
+    case 10, 9:
+        fmt.Println("grade A")
+    case 8:
+        fmt.Println("grade B")
+    default:
+        fmt.Println("keep practicing")
+    }
 }
 ```
 
-Try 49 and then 50. The `>=` comparison includes 50, so the second run prints `pass`. The braces mark which lines belong to each branch.
+`if` also supports Go-style init statements: `if n, err := conn.Read(buf); err == nil { ... }`. `switch` cases never fall through implicitly.
 
-## Repeat a step
+## Loops
 
-```c
-local count = 3
-while count > 0 {
-    print(count)
-    count = count - 1
+`for` is the only loop keyword in Razum:
+
+```razum
+import (
+    "fmt"
+)
+
+func main() {
+    for i := range 5 {
+        fmt.Println("count:", i)
+    }
+
+    for i := range(3, 0, -1) {
+        fmt.Println("countdown:", i)
+    }
+
+    scores := [8, 6, 9]
+    total := 0
+    for score := range scores {
+        total += score
+    }
+    fmt.Println("total =", total)
+
+    for i, score := range scores {
+        fmt.Println(f"[{i}] = {score}")
+    }
 }
 ```
 
-The loop prints 3, 2, and 1. It ends when the count reaches 0.
+Three-clause loops (`for i := 0; i < 10; i++`), condition-only loops (`for x > 0`), and infinite loops (`for { ... }`) all use `for`.
 
-If you already know the start and stop, write a range. This loop prints the same countdown. It starts at 3, moves down by 1 each time and stops before 0.
+## Functions, methods, and `defer`
 
-```rz
-for count in range(3, 0, -1) {
-    print(count)
+You can omit parameter and return types on everyday functions, or write explicit types and multiple return values:
+
+```razum
+import (
+    "fmt"
+)
+
+func double(x) {
+    return x * 2
+}
+
+type Point struct {
+    x, y float
+}
+
+func (p *Point) scale(k float) {
+    p.x *= k
+    p.y *= k
+}
+
+func divide(a, b int) (int, error) {
+    if b == 0 {
+        return 0, "division by zero"
+    }
+    return a / b, nil
+}
+
+func check(e error) {
+    if e != nil {
+        panic(e)
+    }
+}
+
+func main() {
+    defer fmt.Println("done")
+    fmt.Println("double(8) =", double(8))
+
+    var p = Point{3.0, 4.0}
+    p.scale(2.0)
+    fmt.Println(p.x, p.y)
+
+    q, err := divide(42, 6)
+    check(err)
+    fmt.Println("42 / 6 =", q)
 }
 ```
 
-To repeat a step five times, use `range(5)`. The numbers will be 0 through 4.
+## Concurrency with `go`
 
-## Work with a list
+Launch any function call or inline closure on a detached native OS thread with `go`:
 
-```c
-local scores = [8, 6, 9]
-local total = 0
+```razum
+import (
+    "fmt"
+    "time"
+)
 
-for score in scores {
-    total = total + score
+func worker(id int) {
+    fmt.Println("worker", id)
 }
 
-print(total)
-```
-
-The loop visits each score once. The last line prints 23.
-
-## Write a function
-
-Put the function before or after `main`, outside its braces.
-
-```c
-local double_score(int score) {
-    return score * 2
+func main() {
+    go worker(1)
+    msg := "from closure"
+    go func() {
+        fmt.Println(msg)
+    }()
+    time.Sleep(50)
 }
 ```
 
-Call it from `main` with `print(double_score(8))`. The argument 8 goes into `score`. The result comes back to `print`.
+## Networking
 
-## Read a compiler error
+Connect with `"host:port"` addresses just like Go:
 
-If you write `print(tikets)` after declaring `tickets`, the compiler points to the misspelled name. Open the reported line, fix the spelling, and run again.
+```razum
+import (
+    "fmt"
+    "net"
+)
 
-## Practice
+func check(e error) {
+    if e != nil {
+        panic(e)
+    }
+}
 
-Read a name on one line and a score on the next. Print a report such as `Ada: 91 pass`. Use a pass mark of 50. Try the cases 49, 50, and 91.
+func main() {
+    conn, err := net.Dial("udp", "127.0.0.1:9999")
+    check(err)
+    defer conn.Close()
+    n, err := conn.WriteString("hello")
+    check(err)
+    fmt.Println("sent bytes:", n)
+}
+```
 
-[Build a project](projects.md#build-a-project) · [Look up a language feature](language.md) · [Find a library function](libraries.md)
+## Compiler feedback
+
+When you misspell a variable, function, package call, struct field, type, or import, `rzc` prints the exact source line with a caret underline and a suggestion (such as `did you mean 'fmt.Println'?` or `did you forget 'import time'?`).
+
+[Build a project](projects.md#build-a-project) · [Language reference](language.md) · [Standard library](libraries.md)

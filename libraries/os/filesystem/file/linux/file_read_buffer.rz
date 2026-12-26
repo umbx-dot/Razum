@@ -1,0 +1,11 @@
+import (
+    linux
+)
+
+func file_read_buffer(file File, bytes *byte, capacity i32) i32 {
+    var count int = EINTR
+    for count == EINTR {
+        count = system_call(SYS_READ, file.handle, int(bytes), capacity, 0)
+    }
+    return count < 0 ? -1 : i32(count)
+}

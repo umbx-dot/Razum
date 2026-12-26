@@ -1,5 +1,7 @@
-import threads.system;
+import (
+    threads.system
+)
 
-void mutex_lock(Mutex mutex) {
-    AcquireSRWLockExclusive(&mutex.lock);
+func mutex_lock(mutex Mutex) {
+    AcquireSRWLockExclusive(&mutex.lock)
 }

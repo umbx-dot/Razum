@@ -1,35 +1,39 @@
-import windows
-import text.unicode
+import (
+    windows
+    text.unicode
+)
 
-struct RzFileIdentity {
-    uint attributes;
-    FILETIME creation;
-    FILETIME access;
-    FILETIME written;
-    uint volume;
-    uint size_high;
-    uint size_low;
-    uint links;
-    uint index_high;
-    uint index_low;
+type RzFileIdentity struct {
+    attributes u32
+    creation FILETIME
+    access FILETIME
+    written FILETIME
+    volume u32
+    size_high u32
+    size_low u32
+    links u32
+    index_high u32
+    index_low u32
 }
 
-extern "kernel32" int GetFileInformationByHandle(long file, RzFileIdentity *information);
+extern "kernel32" func GetFileInformationByHandle(file int, information *RzFileIdentity) i32
 
-bool rz_file_identity(string path, RzFileIdentity *identity) {
-    ushort wide[4096]
-    if (to_utf16(wide, path) < 0) { return false; }
-    long file = CreateFileW(wide, 128, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0,
-                           OPEN_EXISTING, 0x02000000, 0)
-    if (file == INVALID_HANDLE_VALUE) { return false; }
-    bool success = GetFileInformationByHandle(file, identity) != 0
+func rz_file_identity(path string, identity *RzFileIdentity) bool {
+    var wide [4096]u16
+    if to_utf16(wide, path) < 0 {
+        return false
+    }
+    var file int = CreateFileW(wide, 128, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 33554432, 0)
+    if file == INVALID_HANDLE_VALUE {
+        return false
+    }
+    var success bool = GetFileInformationByHandle(file, identity) != 0
     CloseHandle(file)
     return success
 }
 
-bool rz_same_file(string left, string right) {
-    RzFileIdentity first
-    RzFileIdentity second
-    return rz_file_identity(left, &first) && rz_file_identity(right, &second) && first.volume == second.volume &&
-           first.index_high == second.index_high && first.index_low == second.index_low
+func rz_same_file(left string, right string) bool {
+    var first RzFileIdentity
+    var second RzFileIdentity
+    return rz_file_identity(left, &first) && rz_file_identity(right, &second) && first.volume == second.volume && first.index_high == second.index_high && first.index_low == second.index_low
 }

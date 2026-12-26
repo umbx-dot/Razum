@@ -1,4 +1,4 @@
-void aes_encrypt_hardware(byte *round_keys, int rounds, byte *input, byte *output) {
+func aes_encrypt_hardware(round_keys *byte, rounds i32, input *byte, output *byte) {
     asm {
         mov rcx, [rsp + .round_keys]
         mov edx, dword [rsp + .rounds]

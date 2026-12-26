@@ -7,6 +7,7 @@ void check_function(Checker *checker, Function *function) {
     if (function->extern_dll != NULL) {
         return;
     }
+    function->body_checked = true;
     diagnostic_source_path = function->source_path;
     checker->function = function;
     checker->loop_depth = 0;
@@ -29,7 +30,10 @@ void check_function(Checker *checker, Function *function) {
         Statement *fallback = new_statement(STATEMENT_RETURN, function->end_line, 1);
         arena_list_push(&function->body->block, fallback);
     }
+    lower_multi_return(function);
+    lower_defer(function);
     check_block_statements(checker, function->body);
+    prune_unused_locals(function);
     if (function->return_type == TYPE_UNKNOWN && function->result == RESULT_INFERRED_BODY) {
         function->return_type = TYPE_VOID;
         function->return_shape->kind = TYPE_VOID;

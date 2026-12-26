@@ -1,10 +1,14 @@
-import math.real.trig
+import (
+    math.real.trig
+)
 
-double cos(double value) {
-    double magnitude = value < 0.0 ? -value : value
-    if (!(magnitude <= 1.7976931348623157e308)) { return value - value }
-    Arm64TrigAngle angle
+func cos(value float) float {
+    var magnitude float = value < 0.0 ? -value : value
+    if !(magnitude <= 1.7976931348623157e+308) {
+        return value - value
+    }
+    var angle Arm64TrigAngle
     arm64_reduce_angle(magnitude, angle)
-    double result = (angle.quadrant & 1) == 0 ? arm64_cos_kernel(angle.value) : arm64_sin_kernel(angle.value)
-    return ((angle.quadrant + 1) & 2) != 0 ? -result : result
+    var result float = (angle.quadrant & 1) == 0 ? arm64_cos_kernel(angle.value) : arm64_sin_kernel(angle.value)
+    return (angle.quadrant + 1 & 2) != 0 ? -result : result
 }

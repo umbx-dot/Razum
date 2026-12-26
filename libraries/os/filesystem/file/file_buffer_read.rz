@@ -1,0 +1,55 @@
+func file_buffer_read(buffer *FileBuffer, path []char) FileBufferStatus {
+    buffer.used = 0
+    var length i32 = path.length
+    if length > 0 && path[length - 1] == char(0) {
+        length--
+    }
+    if length == 0 || length == 2147483647 {
+        return FileBufferStatus.INVALID_PATH
+    }
+    var name []char = make([]char, length + 1)
+    for i := i32(0); i < length; i++ {
+        var character char = path[i]
+        if character == char(0) {
+            return FileBufferStatus.INVALID_PATH
+        }
+        name[i] = character
+    }
+    name[length] = char(0)
+    var file File
+    var opened bool = false
+    opened = open(file, string(&name[0]), "r")
+    if !opened {
+        return FileBufferStatus.OPEN_FAILED
+    }
+    var status FileBufferStatus = FileBufferStatus.OK
+    var capacity i32 = buffer.bytes.length
+    for buffer.used < capacity {
+        var remaining i32 = capacity - buffer.used
+        var count i32 = 0
+        count = file_read_buffer(file, &buffer.bytes[buffer.used], remaining)
+        if count < 0 || count > remaining {
+            status = FileBufferStatus.READ_FAILED
+            break
+        }
+        if count == 0 {
+            break
+        }
+        buffer.used += count
+    }
+    if status == FileBufferStatus.OK && buffer.used == capacity {
+        var extra byte = 0
+        var count i32 = 0
+        count = file_read_buffer(file, &extra, 1)
+        if count < 0 {
+            status = FileBufferStatus.READ_FAILED
+        } else if count > 0 {
+            status = FileBufferStatus.TOO_SMALL
+        }
+    }
+    close(file)
+    if status == FileBufferStatus.READ_FAILED {
+        buffer.used = 0
+    }
+    return status
+}

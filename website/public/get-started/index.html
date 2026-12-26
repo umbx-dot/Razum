@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get Started | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/" class="active">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/" class="active">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / Get Started</div>
+    
+<h1>Get Started</h1>
+<p class="lead">Install the Razum toolchain, initialize a project, build, format, and cross-compile.</p>
+
+<div class="toc-box">
+  <p class="toc-title">Contents</p>
+  <ul>
+    <li><a href="#install">1. Install</a></li>
+    <li><a href="#project">2. Create and build a project</a></li>
+    <li><a href="#program">3. Example program</a></li>
+    <li><a href="#cross">4. Cross-compiling</a></li>
+    <li><a href="#tools">5. Formatting and migration</a></li>
+  </ul>
+</div>
+
+<h2 id="install">1. Install</h2>
+<p>Download a release archive from <a href="/download/">Download</a> or build directly from source:</p>
+<pre><code class="lang-bash">git clone https://github.com/umbx-dot/Razum.git
+cd Razum
+./build.sh
+cmake --install build --prefix &quot;$HOME/.local/share/razum&quot;</code></pre>
+<p>Add <code>$HOME/.local/share/razum/bin</code> to your <code>PATH</code> and verify:</p>
+<pre><code class="lang-bash">rz -v
+rzc -v
+rz targets</code></pre>
+
+<h2 id="project">2. Create and build a project</h2>
+<pre><code class="lang-bash">rz init hello
+cd hello
+rz build
+./build/linux-x64/dev/hello</code></pre>
+
+<h2 id="program">3. Example program</h2>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;os&quot;
+)
+
+func main() {
+    name := &quot;World&quot;
+    if len(os.Args) &gt; 1 {
+        name = os.Args[1]
+    }
+    fmt.Println(f&quot;Hello, {name}!&quot;)
+
+    err := os.WriteFile(&quot;greeting.txt&quot;, f&quot;Hi {name}\n&quot;)
+    if err != nil {
+        panic(err)
+    }
+    text, rerr := os.ReadFile(&quot;greeting.txt&quot;)
+    if rerr != nil {
+        panic(rerr)
+    }
+    fmt.Print(&quot;Read back: &quot;, text)
+    _ = os.Remove(&quot;greeting.txt&quot;)
+}</code></pre>
+<p>Compile and run a single file directly:</p>
+<pre><code class="lang-bash">rzc src/main.rz --run -O</code></pre>
+
+<h2 id="cross">4. Cross-compiling</h2>
+<p>All 30 targets are built into <code>rzc</code> with no external cross-compiler or linker needed:</p>
+<pre><code class="lang-bash">rz build --platform windows-x64
+rz build --platform linux-arm64
+rz build --platform wasip1-wasm
+rz build --platform android-arm64
+rz build --platform all</code></pre>
+
+<h2 id="tools">5. Formatting and migration</h2>
+<pre><code class="lang-bash">rz fmt                  # format all .rz files in place
+rz fmt --check          # exit non-zero if formatting differs
+rz --convert-tov4 .     # convert Razum 0.3 source files to 0.4</code></pre>
+
+<div class="note-box">
+  Want to test code without installing? Use <a href="/try/">Try Razum</a> to compile and run Razum locally in your browser via WebAssembly.
+</div>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,4 +1,4 @@
-owned string input(string prompt) {
-    bool complete = false
+func input(prompt string) string {
+    var complete bool = false
     return try_input(prompt, &complete)
 }

@@ -1,0 +1,19 @@
+import (
+    linux
+)
+
+func file_write_direct(file File, data *byte, count int) bool {
+    var done int = 0
+    for done < count {
+        var wrote int = system_call(SYS_WRITE, file.handle, int(&data[done]), count - done, 0)
+        if wrote == EINTR {
+            continue
+        }
+        if wrote <= 0 {
+            file.failed = true
+            return false
+        }
+        done += wrote
+    }
+    return true
+}

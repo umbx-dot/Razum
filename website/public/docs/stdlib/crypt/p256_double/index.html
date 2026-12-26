@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>p256_double (crypt) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/" class="active">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/crypt/">crypt</a> / p256_double</div>
+    
+<h1><code>p256_double</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/crypt/"><code>crypt</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func p256_double(point P256Point)</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>point</code></td><td><code>P256Point</code></td></tr></tbody></table></div><h2>Returns</h2>
+<p><code>void</code> (no return value).</p><h2>Definition</h2>
+<pre><code class="lang-razum">func p256_double(point P256Point) {
+    if number_is_zero(point.z) {
+        return
+    }
+    var field Modulus = p256.field
+    var delta [16]int
+    var gamma [16]int
+    var beta [16]int
+    var alpha [16]int
+    var sum [16]int
+    var difference [16]int
+    var work [16]int
+    modular_multiply(delta, point.z, point.z, field)
+    modular_multiply(gamma, point.y, point.y, field)
+    modular_multiply(beta, point.x, gamma, field)
+    modular_subtract(difference, point.x, delta, field)
+    modular_add(sum, point.x, delta, field)
+    modular_multiply(alpha, difference, sum, field)
+    modular_add(work, alpha, alpha, field)
+    modular_add(alpha, work, alpha, field)
+    modular_add(work, point.y, point.z, field)
+    modular_multiply(work, work, work, field)
+    modular_subtract(work, work, gamma, field)
+    modular_subtract(point.z, work, delta, field)
+    var eight_beta [16]int
+    modular_add(eight_beta, beta, beta, field)
+    modular_add(eight_beta, eight_beta, eight_beta, field)
+    var four_beta [16]int
+    number_copy(four_beta, eight_beta)
+    modular_add(eight_beta, eight_beta, eight_beta, field)
+    modular_multiply(work, alpha, alpha, field)
+    modular_subtract(point.x, work, eight_beta, field)
+    modular_subtract(work, four_beta, point.x, field)
+    modular_multiply(work, alpha, work, field)
+    var gamma_squared [16]int
+    modular_multiply(gamma_squared, gamma, gamma, field)
+    modular_add(gamma_squared, gamma_squared, gamma_squared, field)
+    modular_add(gamma_squared, gamma_squared, gamma_squared, field)
+    modular_add(gamma_squared, gamma_squared, gamma_squared, field)
+    modular_subtract(point.y, work, gamma_squared, field)
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/crypt/sign/p256.rz#L39" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:39</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_add/">p256_add</a></li><li><a href="/docs/stdlib/crypt/p256_multiply/">p256_multiply</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

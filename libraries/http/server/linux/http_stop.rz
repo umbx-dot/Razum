@@ -1,9 +1,11 @@
-import http.state;
-import linux;
+import (
+    http.state
+    linux
+)
 
-void http_stop(HttpServer *server) {
-    if (server.stopping || !server.running) {
-        return;
+func http_stop(server *HttpServer) {
+    if server.stopping || !server.running {
+        return
     }
-    server.stopping = true;
+    server.stopping = true
 }

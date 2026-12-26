@@ -1,46 +1,52 @@
-import packages.spec
-import base.publish
+import (
+    packages.spec
+    base.publish
+)
 
-void rz_load_lock(string file, RzList *pins) {
-    if (rz_path_kind(file, true) == PATH_MISSING) { return; }
-    string keys[] = {"lock_version", "package"}
-    RzDocument *parsed = rz_read_document(file, null)
-    rz_keys(parsed->root, keys)
-    RzTomlNode *version = rz_field(parsed->root, "lock_version", TOML_INT64, true)
-    if (version->number != 1) {
+func rz_load_lock(file string, pins *RzList) {
+    if rz_path_kind(file, true) == PATH_MISSING {
+        return
+    }
+    var keys []string = {"lock_version", "package"}
+    var parsed *RzDocument = rz_read_document(file, nil)
+    rz_keys(parsed.root, keys)
+    var version *RzTomlNode = rz_field(parsed.root, "lock_version", TOML_INT64, true)
+    if version.number != 1 {
         rz_fail(rz_pair(file, ": unsupported lock_version"))
     }
-    RzTomlNode *packages = rz_field(parsed->root, "package", TOML_TABLE, true)
-    for (RzTomlNode *node = packages->first; node != null; node = node->next) {
-        rz_push(pins, (long)rz_parse_package((string)node->key, node, true))
+    var packages *RzTomlNode = rz_field(parsed.root, "package", TOML_TABLE, true)
+    for var node *RzTomlNode = packages.first; node != nil; node = node.next {
+        rz_push(pins, int(rz_parse_package(string(node.key), node, true)))
     }
     rz_free_document(parsed)
 }
 
-void rz_lock_contents(RzList *packages, RzBytes *text) {
+func rz_lock_contents(packages *RzList, text *RzBytes) {
     rz_append(text, "lock_version = 1\n[package]\n")
-    for (int i = 0; i < packages->count; i++) {
-        RzPackage *item = (RzPackage *)packages->items[i]
+    for i := i32(0); i < packages.count; i++ {
+        var item *RzPackage = (*RzPackage)(packages.items[i])
         rz_append(text, "\n[package.")
-        rz_append(text, item->alias)
+        rz_append(text, item.alias)
         rz_append(text, "]\ngit = \"")
-        rz_append(text, item->url)
+        rz_append(text, item.url)
         rz_append(text, "\"\ntag = \"")
-        rz_append(text, item->tag)
+        rz_append(text, item.tag)
         rz_append(text, "\"\ncommit = \"")
-        rz_append(text, item->revision)
+        rz_append(text, item.revision)
         rz_append(text, "\"\n")
     }
 }
 
-void rz_save_lock(string file, RzList *packages) {
-    RzBytes next
-    RzBytes previous
+func rz_save_lock(file string, packages *RzList) {
+    var next RzBytes
+    var previous RzBytes
     rz_lock_contents(packages, &next)
-    bool present = rz_read_file(file, &previous)
-    if (!present || previous.size != next.size || !rz_equal_bytes(previous.data, next.data, next.size)) {
+    var present bool = rz_read_file(file, &previous)
+    if !present || previous.size != next.size || !rz_equal_bytes(previous.data, next.data, next.size) {
         rz_save_file(file, next.data, next.size)
     }
-    if (present) { free(previous.data); }
+    if present {
+        free(previous.data)
+    }
     free(next.data)
 }

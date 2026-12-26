@@ -1,5 +1,7 @@
-import checking.scalar_types
+import (
+    checking.scalar_types
+)
 
-export int rzc_scalar_promotion(CheckScalarType types[], int type) {
+export func rzc_scalar_promotion(types []CheckScalarType, type i32) i32 {
     return types[type].kind == CHECK_KIND_INTEGER && types[type].size < 4 ? CHECK_SCALAR_INT : type
 }

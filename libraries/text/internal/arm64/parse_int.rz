@@ -1,17 +1,25 @@
-long arm64_text_parse_int(string text) {
-    if ((ulong)text == 0) { return 0 }
-    unsafe {
-        long at = 0
-        while (text[at] == " " || text[at] == "\t") { at++ }
-        bool negative = text[at] == "-"
-        if (negative || text[at] == "+") { at++ }
-        ulong magnitude = 0
-        while (true) {
-            int digit = (int)text[at] - 48
-            if (digit < 0 || digit > 9) { break }
-            magnitude = magnitude * 10 + (ulong)digit
+func arm64_text_parse_int(text string) int {
+    if u64(text) == 0 {
+        return 0
+    }
+    {
+        var at int = 0
+        for text[at] == " " || text[at] == "\t" {
             at++
         }
-        return (long)(negative ? (ulong)0 - magnitude : magnitude)
+        var negative bool = text[at] == "-"
+        if negative || text[at] == "+" {
+            at++
+        }
+        var magnitude u64 = 0
+        for {
+            var digit i32 = i32(text[at]) - 48
+            if digit < 0 || digit > 9 {
+                break
+            }
+            magnitude = magnitude * 10 + u64(digit)
+            at++
+        }
+        return int(negative ? u64(0) - magnitude : magnitude)
     }
 }

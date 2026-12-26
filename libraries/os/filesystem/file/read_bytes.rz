@@ -1,0 +1,36 @@
+func read_bytes(file File, data []byte) int {
+    if data.length == 1 {
+        if file.position >= file.used && !file_fill(file) {
+            return 0
+        }
+        data[0] = byte(file.buffer[file.position])
+        file.position++
+        return 1
+    }
+    var count int = 0
+    for count < data.length {
+        if file.position < file.used {
+            var available int = file.used - file.position
+            var remaining int = data.length - count
+            var chunk int = available < remaining ? available : remaining
+            file_copy_bytes((*char)(&data[count]), &file.buffer[file.position], chunk)
+            file.position += chunk
+            count += chunk
+            continue
+        }
+        if data.length - count >= file.buffer.length {
+            file.position = 0
+            file.used = 0
+            var got int = file_read_direct(file, &data[count], data.length - count)
+            if got <= 0 {
+                return count
+            }
+            count += got
+            continue
+        }
+        if !file_fill(file) {
+            return count
+        }
+    }
+    return count
+}

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HttpServer.route (http) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/" class="active">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/http/">http</a> / HttpServer.route</div>
+    
+<h1><code>HttpServer.route</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/http/"><code>http</code></a> | kind: <code>method</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func (server *HttpServer) route(method string, path string, handler func(*HttpRequest, *HttpResponse)) bool</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;http&quot;
+)</code></pre><h2>Receiver</h2>
+<p><code>(server *HttpServer)</code></p><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>method</code></td><td><code>string</code></td></tr><tr><td><code>path</code></td><td><code>string</code></td></tr><tr><td><code>handler</code></td><td><code>func(*HttpRequest, *HttpResponse</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>) bool</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func (server *HttpServer) route(method string, path string, handler func(*HttpRequest, *HttpResponse)) bool {
+    return http_route(server, method, path, handler)
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/http/server/http_server_methods.rz#L6" target="_blank" rel="noopener">libraries/http/server/http_server_methods.rz:6</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/http/HttpServer.get/">HttpServer.get</a></li><li><a href="/docs/stdlib/http/HttpServer.post/">HttpServer.post</a></li><li><a href="/docs/stdlib/http/HttpServer.put/">HttpServer.put</a></li><li><a href="/docs/stdlib/http/HttpServer.patch/">HttpServer.patch</a></li><li><a href="/docs/stdlib/http/HttpServer.del/">HttpServer.del</a></li><li><a href="/docs/stdlib/http/HttpServer.any/">HttpServer.any</a></li><li><a href="/docs/stdlib/http/HttpServer.static/">HttpServer.static</a></li><li><a href="/docs/stdlib/http/HttpServer.use/">HttpServer.use</a></li><li><a href="/docs/stdlib/http/HttpServer.not_found/">HttpServer.not_found</a></li><li><a href="/docs/stdlib/http/HttpServer.workers/">HttpServer.workers</a></li><li><a href="/docs/stdlib/http/HttpServer.max_body/">HttpServer.max_body</a></li><li><a href="/docs/stdlib/http/HttpServer.timeouts/">HttpServer.timeouts</a></li><li><a href="/docs/stdlib/http/HttpServer.listen/">HttpServer.listen</a></li><li><a href="/docs/stdlib/http/HttpServer.listen_tls/">HttpServer.listen_tls</a></li><li><a href="/docs/stdlib/http/HttpServer.start/">HttpServer.start</a></li><li><a href="/docs/stdlib/http/HttpServer.wait/">HttpServer.wait</a></li><li><a href="/docs/stdlib/http/HttpServer.stop/">HttpServer.stop</a></li><li><a href="/docs/stdlib/http/HttpServer.port/">HttpServer.port</a></li><li><a href="/docs/stdlib/http/HttpServer.serve/">HttpServer.serve</a></li></ul>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,29 +1,31 @@
-import gui.state;
-import text.unicode;
+import (
+    gui.state
+    text.unicode
+)
 
-void gui_type(ushort unit) {
-    if (unit < 32 || unit == 127) {
-        return;
+func gui_type(unit u16) {
+    if unit < 32 || unit == 127 {
+        return
     }
-    if (unit >= 0xD800 && unit < 0xDC00) {
-        gui.surrogate = unit;
-        return;
+    if unit >= 55296 && unit < 56320 {
+        gui.surrogate = unit
+        return
     }
-    ushort pair[3];
-    pair[0] = unit;
-    if (unit >= 0xDC00 && unit < 0xE000) {
-        if (gui.surrogate == 0) {
-            return;
+    var pair [3]u16
+    pair[0] = unit
+    if unit >= 56320 && unit < 57344 {
+        if gui.surrogate == 0 {
+            return
         }
-        pair[0] = gui.surrogate;
-        pair[1] = unit;
+        pair[0] = gui.surrogate
+        pair[1] = unit
     }
-    gui.surrogate = 0;
-    char bytes[5];
-    int size = (int)from_utf16(bytes, pair);
-    if (size <= gui.events.length - gui.event_count) {
-        for (int i = 0; i < size; i++) {
-            gui_push_event((int)bytes[i]);
+    gui.surrogate = 0
+    var bytes [5]char
+    var size i32 = i32(from_utf16(bytes, pair))
+    if size <= gui.events.length - gui.event_count {
+        for i := i32(0); i < size; i++ {
+            gui_push_event(i32(bytes[i]))
         }
     }
 }

@@ -1,11 +1,13 @@
-import gui.state;
-import gui.draw;
+import (
+    gui.state
+    gui.draw
+)
 
-double gui_available_width() {
-    GuiBox *box = &gui.boxes[gui.depth];
-    if (!box.row) {
-        return box.width;
+func gui_available_width() float {
+    var box *GuiBox = &gui.boxes[gui.depth]
+    if !box.row {
+        return box.width
     }
-    double gap = box.count > 0 ? box.gap : 0.0;
-    return box.width - box.cursor - gap;
+    var gap float = box.count > 0 ? box.gap : 0.0
+    return box.width - box.cursor - gap
 }

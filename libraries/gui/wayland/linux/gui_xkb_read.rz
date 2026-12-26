@@ -1,93 +1,93 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_xkb_read(char *text, long limit) {
-    uint names[256];
-    for (int i = 0; i < gui_desktop.keys.length; i++) {
-        gui_desktop.keys[i] = 0;
+func gui_xkb_read(text *char, limit int) {
+    var names [256]u32
+    for i := i32(0); i < gui_desktop.keys.length; i++ {
+        gui_desktop.keys[i] = 0
     }
-    for (long i = 0; i < limit && text[i] != "\0"; i++) {
-        if (text[i] != "<") {
-            continue;
+    for i := 0; i < limit && text[i] != "\0"; i++ {
+        if text[i] != "<" {
+            continue
         }
-        long end = i + 1;
-        while (end < limit && end - i <= 6 && text[end] != ">" && text[end] > " ") {
-            end++;
+        var end int = i + 1
+        for end < limit && end - i <= 6 && text[end] != ">" && text[end] > " " {
+            end++
         }
-        if (end >= limit || text[end] != ">") {
-            continue;
+        if end >= limit || text[end] != ">" {
+            continue
         }
-        long after = end + 1;
-        while (after < limit && (text[after] == " " || text[after] == "\t")) {
-            after++;
+        var after int = end + 1
+        for after < limit && (text[after] == " " || text[after] == "\t") {
+            after++
         }
-        if (after == limit) {
-            break;
+        if after == limit {
+            break
         }
-        uint name = gui_xkb_hash(&text[i + 1], (int)(end - i - 1));
-        if (text[after] == "=") {
-            after++;
-            while (after < limit && (text[after] == " " || text[after] == "\t")) {
-                after++;
+        var name u32 = gui_xkb_hash(&text[i + 1], i32(end - i - 1))
+        if text[after] == "=" {
+            after++
+            for after < limit && (text[after] == " " || text[after] == "\t") {
+                after++
             }
-            int code = 0;
-            while (after < limit && code < 256 && text[after] >= "0" && text[after] <= "9") {
-                code = code * 10 + (int)text[after] - 48;
-                after++;
+            var code i32 = 0
+            for after < limit && code < 256 && text[after] >= "0" && text[after] <= "9" {
+                code = code * 10 + i32(text[after]) - 48
+                after++
             }
-            if (code >= 8 && code < 256) {
-                names[code] = name;
+            if code >= 8 && code < 256 {
+                names[code] = name
             }
-        } else if (text[after] == "{") {
-            int code = 8;
-            while (code < 256 && names[code] != name) {
-                code++;
+        } else if text[after] == "{" {
+            var code i32 = 8
+            for code < 256 && names[code] != name {
+                code++
             }
-            if (code == 256) {
-                continue;
+            if code == 256 {
+                continue
             }
-            after++;
-            int group = 0;
-            while (after < limit && text[after] != "}" && text[after] != ";") {
-                if (text[after] != "[") {
-                    after++;
-                    continue;
+            after++
+            var group i32 = 0
+            for after < limit && text[after] != "}" && text[after] != ";" {
+                if text[after] != "[" {
+                    after++
+                    continue
                 }
-                if (limit - after >= 8 && text[after + 1] == "G" && text[after + 2] == "r" &&
-                    text[after + 3] == "o" && text[after + 4] == "u" && text[after + 5] == "p" &&
-                    text[after + 6] >= "1" && text[after + 6] <= "4" && text[after + 7] == "]") {
-                    group = (int)text[after + 6] - 49;
-                    after += 8;
-                    continue;
+                if limit - after >= 8 && text[after + 1] == "G" && text[after + 2] == "r" && text[after + 3] == "o" && text[after + 4] == "u" && text[after + 5] == "p" && text[after + 6] >= "1" && text[after + 6] <= "4" && text[after + 7] == "]" {
+                    group = i32(text[after + 6]) - 49
+                    after += 8
+                    continue
                 }
-                after++;
-                for (int level = 0; level < 4 && after < limit; level++) {
-                    while (after < limit && text[after] <= " " && text[after] != "\0") {
-                        after++;
+                after++
+                for level := i32(0); level < 4 && after < limit; level++ {
+                    for after < limit && text[after] <= " " && text[after] != "\0" {
+                        after++
                     }
-                    long start = after;
-                    while (after < limit && text[after] > " " && text[after] != "," && text[after] != "]" && text[after] != "}") {
-                        after++;
+                    var start int = after
+                    for after < limit && text[after] > " " && text[after] != "," && text[after] != "]" && text[after] != "}" {
+                        after++
                     }
-                    if (after == start) {
-                        break;
+                    if after == start {
+                        break
                     }
-                    gui_desktop.keys[code * 16 + group * 4 + level] = gui_xkb_symbol(&text[start], (int)(after - start));
-                    while (after < limit && (text[after] == " " || text[after] == "\t")) {
-                        after++;
+                    gui_desktop.keys[code * 16 + group * 4 + level] = gui_xkb_symbol(&text[start], i32(after - start))
+                    for after < limit && (text[after] == " " || text[after] == "\t") {
+                        after++
                     }
-                    if (after == limit || text[after] != ",") {
-                        break;
+                    if after == limit || text[after] != "," {
+                        break
                     }
-                    after++;
+                    after++
                 }
-                while (after < limit && text[after] != "]" && text[after] != "}" && text[after] != ";") {
-                    after++;
+                for after < limit && text[after] != "]" && text[after] != "}" && text[after] != ";" {
+                    after++
                 }
-                if (after < limit && text[after] == "]") {
-                    after++;
+                if after < limit && text[after] == "]" {
+                    after++
                 }
             }
         }
-        i = end;
+        i = end
     }
 }

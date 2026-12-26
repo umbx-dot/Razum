@@ -1,0 +1,3 @@
+func __rz_panic(message string) {
+    return
+}

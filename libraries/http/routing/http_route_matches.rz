@@ -1,17 +1,104 @@
-import http.state;
-import text;
+import (
+    http.state
+    http.respond
+    text
+)
 
-bool http_route_matches(HttpRoute *route, HttpRequest *request) {
-    bool any = equals(route.method, "*");
-    bool method = any || equals(route.method, request.method) || (request.head && equals(route.method, "GET"));
-    if (!method) {
-        return false;
+func http_keep_slice(response *HttpResponse, text string, start int, count int) string {
+    if response == nil || response.scratch == nil || count < 0 || response.scratch_used + count + 1 > HTTP_SCRATCH_SIZE {
+        return ""
     }
-    string path = request.path;
-    for (long index = 0; index < route.length; index++) {
-        if (path[index] != route.path[index]) {
-            return false;
+    var out *char = &response.scratch[response.scratch_used]
+    for i := 0; i < count; i++ {
+        out[i] = text[start + i]
+    }
+    out[count] = "\0"
+    response.scratch_used += count + 1
+    return string(out)
+}
+
+func http_route_match_params(route *HttpRoute, request *HttpRequest, response *HttpResponse) bool {
+    var pattern string = route.path
+    var path string = request.path
+    var pat_len int = route.length
+    var path_len int = length(path)
+    var pi int = 0
+    var si int = 0
+    var saved_params i32 = request.param_count
+    var saved_scratch int = response != nil ? response.scratch_used : 0
+    for pi < pat_len {
+        if pattern[pi] == ":" {
+            pi++
+            var name_start int = pi
+            for pi < pat_len && pattern[pi] != "/" {
+                pi++
+            }
+            var val_start int = si
+            for si < path_len && path[si] != "/" {
+                si++
+            }
+            if si == val_start || pi == name_start {
+                request.param_count = saved_params
+                if response != nil {
+                    response.scratch_used = saved_scratch
+                }
+                return false
+            }
+            if request.param_count < i32(request.params.length) {
+                var entry *HttpHeader = &request.params[request.param_count]
+                entry.name = http_keep_slice(response, pattern, name_start, pi - name_start)
+                entry.value = http_keep_slice(response, path, val_start, si - val_start)
+                request.param_count++
+            }
+        } else {
+            if si >= path_len || path[si] != pattern[pi] {
+                request.param_count = saved_params
+                if response != nil {
+                    response.scratch_used = saved_scratch
+                }
+                return false
+            }
+            pi++
+            si++
         }
     }
-    return route.prefix || path[route.length] == "\0";
+    if route.prefix {
+        request.rest = string(&(*char)(path)[si])
+        return true
+    }
+    if si != path_len {
+        request.param_count = saved_params
+        if response != nil {
+            response.scratch_used = saved_scratch
+        }
+        return false
+    }
+    request.rest = ""
+    return true
+}
+
+func http_route_matches_with(route *HttpRoute, request *HttpRequest, response *HttpResponse) bool {
+    var any bool = equals(route.method, "*")
+    var method bool = any || equals(route.method, request.method) || request.head && equals(route.method, "GET")
+    if !method {
+        return false
+    }
+    if route.has_params {
+        return http_route_match_params(route, request, response)
+    }
+    var path string = request.path
+    for index := 0; index < route.length; index++ {
+        if path[index] != route.path[index] {
+            return false
+        }
+    }
+    if route.prefix || path[route.length] == "\0" {
+        request.rest = string(&(*char)(request.path)[route.length])
+        return true
+    }
+    return false
+}
+
+func http_route_matches(route *HttpRoute, request *HttpRequest) bool {
+    return http_route_matches_with(route, request, nil)
 }

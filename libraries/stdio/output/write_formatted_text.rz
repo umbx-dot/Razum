@@ -1,4 +1,4 @@
-void write_formatted_text(string text) {
+func write_formatted_text(text string) {
     asm {
         mov rcx, [rsp + .text]
         test rcx, rcx

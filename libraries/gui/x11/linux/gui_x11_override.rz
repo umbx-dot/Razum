@@ -1,7 +1,9 @@
-import gui.state;
-import gui.wire;
+import (
+    gui.state
+    gui.wire
+)
 
-bool gui_x11_override() {
-    uint words[4] = {(uint)(2 | (4 << 16)), gui_desktop.x_window, 0x200, 1};
-    return gui_send((long)&words[0], 16);
+func gui_x11_override() bool {
+    var words [4]u32 = {u32(2 | 4 << 16), gui_desktop.x_window, 512, 1}
+    return gui_send(int(&words[0]), 16)
 }

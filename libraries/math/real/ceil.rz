@@ -1,4 +1,4 @@
-double ceil(double value) {
+func ceil(value float) float {
     asm {
         movsd xmm0, qword [rsp + .value]
         mov ecx, 2

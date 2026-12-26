@@ -1,29 +1,29 @@
-double arm64_atan_unit(double value) {
-    bool upper = value > 0.41421356237309504880
-    double reduced = upper ? (value - 1.0) / (value + 1.0) : value
-    double square = reduced * reduced
-    double series = 0.022222222222222223
+func arm64_atan_unit(value float) float {
+    var upper bool = value > 0.41421356237309503
+    var reduced float = upper ? (value - 1.0) / (value + 1.0) : value
+    var square float = reduced * reduced
+    var series float = 0.022222222222222223
     series = -0.023255813953488372 + square * series
     series = 0.024390243902439025 + square * series
     series = -0.02564102564102564 + square * series
-    series = 0.02702702702702703 + square * series
-    series = -0.02857142857142857 + square * series
+    series = 0.027027027027027029 + square * series
+    series = -0.028571428571428571 + square * series
     series = 0.030303030303030304 + square * series
-    series = -0.03225806451612903 + square * series
+    series = -0.032258064516129031 + square * series
     series = 0.034482758620689655 + square * series
     series = -0.037037037037037035 + square * series
-    series = 0.04 + square * series
+    series = 0.040000000000000001 + square * series
     series = -0.043478260869565216 + square * series
     series = 0.047619047619047616 + square * series
-    series = -0.05263157894736842 + square * series
+    series = -0.052631578947368418 + square * series
     series = 0.058823529411764705 + square * series
-    series = -0.06666666666666667 + square * series
-    series = 0.07692307692307693 + square * series
-    series = -0.09090909090909091 + square * series
+    series = -0.066666666666666666 + square * series
+    series = 0.076923076923076927 + square * series
+    series = -0.090909090909090912 + square * series
     series = 0.1111111111111111 + square * series
     series = -0.14285714285714285 + square * series
-    series = 0.2 + square * series
-    series = -0.3333333333333333 + square * series
-    double angle = reduced + (reduced * square) * series
-    return upper ? 0.78539816339744830962 + angle : angle
+    series = 0.20000000000000001 + square * series
+    series = -0.33333333333333331 + square * series
+    var angle float = reduced + reduced * square * series
+    return upper ? 0.78539816339744828 + angle : angle
 }

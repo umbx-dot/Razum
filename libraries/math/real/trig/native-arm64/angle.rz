@@ -1,4 +1,4 @@
-struct Arm64TrigAngle {
-    double value
-    int quadrant
+type Arm64TrigAngle struct {
+    value float
+    quadrant i32
 }

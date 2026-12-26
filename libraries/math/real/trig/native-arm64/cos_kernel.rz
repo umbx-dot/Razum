@@ -1,12 +1,12 @@
-double arm64_cos_kernel(double value) {
-    double square = value * value
-    double series = -1.5619206968586225e-16
-    series = 4.779477332387385e-14 + square * series
+func arm64_cos_kernel(value float) float {
+    var square float = value * value
+    var series float = -1.5619206968586225e-16
+    series = 4.7794773323873853e-14 + square * series
     series = -1.1470745597729725e-11 + square * series
-    series = 2.08767569878681e-9 + square * series
-    series = -2.755731922398589e-7 + square * series
-    series = 2.48015873015873e-5 + square * series
-    series = -0.001388888888888889 + square * series
+    series = 2.08767569878681e-09 + square * series
+    series = -2.7557319223985888e-07 + square * series
+    series = 2.4801587301587302e-05 + square * series
+    series = -0.0013888888888888889 + square * series
     series = 0.041666666666666664 + square * series
-    return (1.0 - square * 0.5) + square * square * series
+    return 1.0 - square * 0.5 + square * square * series
 }

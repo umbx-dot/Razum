@@ -1,112 +1,130 @@
-import linux
-import base.path_names
-import base.list_push
+import (
+    linux
+    base.path_names
+    base.list_push
+)
 
-int rz_finish_process(long process) {
-    if (process == 0) { return -1; }
-    int status = 0
-    long waited = EINTR
-    while (waited == EINTR) {
-        waited = system_call(SYS_WAIT4, process, (long)&status, 0, 0)
+func rz_finish_process(process int) i32 {
+    if process == 0 {
+        return -1
     }
-    if (waited < 0) { return -1; }
-    int signal_code = status & 127
-    return signal_code == 0 ? (status >> 8) & 255 : 128 + signal_code
+    var status i32 = 0
+    var waited int = EINTR
+    for waited == EINTR {
+        waited = system_call(SYS_WAIT4, process, int(&status), 0, 0)
+    }
+    if waited < 0 {
+        return -1
+    }
+    var signal_code i32 = status & 127
+    return signal_code == 0 ? status >> 8 & 255 : 128 + signal_code
 }
 
-long *rz_child_environment(string receipt) {
-    long *current = environment_entries()
-    int count = 0
-    while (current[count] != 0) { count++; }
-    long *entries = new long[count + 2]
-    if (entries == null) { rz_fail("out of memory"); }
-    int used = 0
-    for (int i = 0; i < count; i++) {
-        string item = (string)(char *)current[i]
-        if (!starts_with(item, "RZ_BUILD_INPUTS=")) {
+func rz_child_environment(receipt string) *int {
+    var current *int = environment_entries()
+    var count i32 = 0
+    for current[count] != 0 {
+        count++
+    }
+    var entries *int = new(int, count + 2)
+    if entries == nil {
+        rz_fail("out of memory")
+    }
+    var used i32 = 0
+    for i := i32(0); i < count; i++ {
+        var item string = string((*char)(current[i]))
+        if !starts_with(item, "RZ_BUILD_INPUTS=") {
             entries[used] = current[i]
             used++
         }
     }
-    if ((long)receipt != 0) {
-        entries[used] = (long)rz_pair("RZ_BUILD_INPUTS=", receipt)
+    if int(receipt) != 0 {
+        entries[used] = int(rz_pair("RZ_BUILD_INPUTS=", receipt))
         used++
     }
     entries[used] = 0
     return entries
 }
 
-bool rz_capture_stdout(string output) {
-    if ((long)output == 0) { return true; }
-    long file = system_call(SYS_OPENAT, AT_FDCWD, (long)output, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384)
-    if (file < 0) { return false; }
-    if (file == 1) { return system_call(SYS_FCNTL, file, 2, 0, 0) == 0; }
-    long result = linux_dup_to(file, 1)
+func rz_capture_stdout(output string) bool {
+    if int(output) == 0 {
+        return true
+    }
+    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(output), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384)
+    if file < 0 {
+        return false
+    }
+    if file == 1 {
+        return system_call(SYS_FCNTL, file, 2, 0, 0) == 0
+    }
+    var result int = linux_dup_to(file, 1)
     system_call(SYS_CLOSE, file, 0, 0, 0)
     return result >= 0
 }
 
-long rz_start_process(RzList *arguments, string directory, string output, string receipt) {
-    int report[2]
-    if (system_call(SYS_PIPE2, (long)&report[0], O_CLOEXEC, 0, 0) < 0) {
+func rz_start_process(arguments *RzList, directory string, output string, receipt string) int {
+    var report [2]i32
+    if system_call(SYS_PIPE2, int(&report[0]), O_CLOEXEC, 0, 0) < 0 {
         return 0
     }
     rz_push(arguments, 0)
-    arguments->count--
-    long *environment = rz_child_environment(receipt)
-    long child = linux_fork()
-    if (child == 0) {
+    arguments.count--
+    var environment *int = rz_child_environment(receipt)
+    var child int = linux_fork()
+    if child == 0 {
         system_call(SYS_CLOSE, report[0], 0, 0, 0)
-        if (rz_capture_stdout(output) && ((long)directory == 0 || system_call(SYS_CHDIR, (long)directory, 0, 0, 0) == 0)) {
-            system_call(SYS_EXECVE, arguments->items[0], (long)arguments->items, (long)environment, 0)
+        if rz_capture_stdout(output) && (int(directory) == 0 || system_call(SYS_CHDIR, int(directory), 0, 0, 0) == 0) {
+            system_call(SYS_EXECVE, arguments.items[0], int(arguments.items), int(environment), 0)
         }
-        int error = 1
-        system_call(SYS_WRITE, report[1], (long)&error, 4, 0)
+        var error i32 = 1
+        system_call(SYS_WRITE, report[1], int(&error), 4, 0)
         system_call(SYS_EXIT, 127, 0, 0, 0)
     }
     free(environment)
     system_call(SYS_CLOSE, report[1], 0, 0, 0)
-    long received = -1
-    if (child > 0) {
-        int error = 0
+    var received int = -1
+    if child > 0 {
+        var error i32 = 0
         received = EINTR
-        while (received == EINTR) {
-            received = system_call(SYS_READ, report[0], (long)&error, 4, 0)
+        for received == EINTR {
+            received = system_call(SYS_READ, report[0], int(&error), 4, 0)
         }
     }
     system_call(SYS_CLOSE, report[0], 0, 0, 0)
-    if (child <= 0 || received != 0) {
-        if (child > 0) { rz_finish_process(child); }
+    if child <= 0 || received != 0 {
+        if child > 0 {
+            rz_finish_process(child)
+        }
         return 0
     }
     return child
 }
 
-string rz_search_tool(string name) {
-    char search[16384]
-    if (environment_value("PATH", search) < 0) {
-        return (string)(char *)null
+func rz_search_tool(name string) string {
+    var search [16384]char
+    if environment_value("PATH", search) < 0 {
+        return string((*char)(nil))
     }
-    string paths = (string)&search[0]
-    int start = 0
-    for (int i = 0;; i++) {
-        if (paths[i] == ":" || paths[i] == 0) {
-            string folder = i == start ? "." : rz_range(paths, start, i - start)
-            string path = rz_join(folder, name)
-            if (system_call(SYS_FACCESSAT, AT_FDCWD, (long)path, 1, 0) == 0 && rz_path_kind(path, true) == PATH_FILE) {
+    var paths string = string(&search[0])
+    var start i32 = 0
+    for i := i32(0); ; i++ {
+        if paths[i] == ":" || paths[i] == 0 {
+            var folder string = i == start ? "." : rz_range(paths, start, i - start)
+            var path string = rz_join(folder, name)
+            if system_call(SYS_FACCESSAT, AT_FDCWD, int(path), 1, 0) == 0 && rz_path_kind(path, true) == PATH_FILE {
                 return rz_absolute(path)
             }
-            if (paths[i] == 0) { return (string)(char *)null; }
+            if paths[i] == 0 {
+                return string((*char)(nil))
+            }
             start = i + 1
         }
     }
-    return (string)(char *)null
+    return string((*char)(nil))
 }
 
-bool rz_same_file(string left, string right) {
-    LinuxFileStatus first
-    LinuxFileStatus second
-    return system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)left, (long)&first, 0) == 0 &&
-           system_call(SYS_NEWFSTATAT, AT_FDCWD, (long)right, (long)&second, 0) == 0 &&
-           first.device == second.device && first.inode == second.inode
+func rz_same_file(left string, right string) bool {
+    var first LinuxFileStatus
+    var second LinuxFileStatus
+    return system_call(SYS_NEWFSTATAT, AT_FDCWD, int(left), int(&first), 0) == 0 && system_call(SYS_NEWFSTATAT, AT_FDCWD, int(right), int(&second), 0) == 0 && first.device == second.device && first.inode == second.inode
 }

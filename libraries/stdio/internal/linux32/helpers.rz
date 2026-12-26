@@ -1,41 +1,41 @@
-int linux32_text_find_byte(borrow char[] text, char needle) {
-    for (int i = 0; i < text.length; i++) {
-        if (text[i] == needle) {
+func linux32_text_find_byte(text []char, needle char) i32 {
+    for i := i32(0); i < text.length; i++ {
+        if text[i] == needle {
             return i
         }
     }
     return -1
 }
 
-long linux32_http_find(char *data, long length, char wanted) {
-    for (long i = 0; i < length; i++) {
-        if (data[i] == wanted) {
+func linux32_http_find(data *char, length int, wanted char) int {
+    for i := 0; i < length; i++ {
+        if data[i] == wanted {
             return i
         }
     }
     return -1
 }
 
-void linux32_copy_bytes(char *target, char *source, long count) {
-    if (count <= 0 || target == source) {
+func linux32_copy_bytes(target *char, source *char, count int) {
+    if count <= 0 || target == source {
         return
     }
-    if ((ulong)target > (ulong)source && (ulong)target < (ulong)source + (ulong)count) {
-        for (long i = count - 1; i >= 0; i--) {
+    if u64(target) > u64(source) && u64(target) < u64(source) + u64(count) {
+        for i := int(count - 1); i >= 0; i-- {
             target[i] = source[i]
         }
         return
     }
-    for (long i = 0; i < count; i++) {
+    for i := 0; i < count; i++ {
         target[i] = source[i]
     }
 }
 
-int linux32_json_ascii_end(string source, int size, int position) {
-    int at = position
-    while (at < size) {
-        byte ch = (byte)source[at]
-        if (ch < 32 || ch >= 128 || ch == 34 || ch == 92) {
+func linux32_json_ascii_end(source string, size i32, position i32) i32 {
+    var at i32 = position
+    for at < size {
+        var ch byte = byte(source[at])
+        if ch < 32 || ch >= 128 || ch == 34 || ch == 92 {
             return at
         }
         at++

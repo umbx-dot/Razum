@@ -1,5 +1,5 @@
-void xor_bytes(byte *target, byte *left, byte *right, long length) {
-    for (long i = 0; i < length; i++) {
-        target[i] = (byte)(left[i] ^ right[i]);
+func xor_bytes(target *byte, left *byte, right *byte, length int) {
+    for i := 0; i < length; i++ {
+        target[i] = byte(left[i] ^ right[i])
     }
 }

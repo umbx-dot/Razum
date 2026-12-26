@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-int net_shutdown(long socket, int how) {
-    return (int)system_call(SYS_SHUTDOWN, socket, how, 0, 0);
+func net_shutdown(socket int, how i32) i32 {
+    return i32(system_call(SYS_SHUTDOWN, socket, how, 0, 0))
 }

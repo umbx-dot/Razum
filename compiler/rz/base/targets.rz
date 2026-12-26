@@ -1,0 +1,281 @@
+import (
+    base.path_names
+)
+
+func rz_target_bit(platform i32, architecture i32) int {
+    if platform == RZ_WINDOWS {
+        if architecture == RZ_I686 {
+            return RZ_TARGET_WIN_386
+        }
+        if architecture == RZ_ARM64 {
+            return RZ_TARGET_WIN_ARM64
+        }
+        return RZ_TARGET_WIN_X64
+    }
+    if platform == RZ_WASI {
+        return RZ_TARGET_WASI_WASM
+    }
+    if platform == RZ_ANDROID {
+        if architecture == RZ_ARM64 {
+            return int(1) << 20
+        }
+        if architecture == RZ_X64 {
+            return int(1) << 21
+        }
+        if architecture == RZ_ARMV7L {
+            return int(1) << 22
+        }
+        return int(1) << 23
+    }
+    if architecture == RZ_LOONG32 {
+        return RZ_TARGET_LINUX_LOONG32
+    }
+    if architecture == RZ_LOONG64 {
+        return RZ_TARGET_LINUX_LOONG64
+    }
+    if architecture == RZ_S390X {
+        return RZ_TARGET_LINUX_S390X
+    }
+    return int(1) << (architecture + 1)
+}
+
+func rz_target_index_platform(index i32) i32 {
+    if index == 0 || index == 25 || index == 26 {
+        return RZ_WINDOWS
+    }
+    if index >= 20 && index <= 23 {
+        return RZ_ANDROID
+    }
+    if index == 24 {
+        return RZ_WASI
+    }
+    return RZ_LINUX
+}
+
+func rz_target_index_architecture(index i32) i32 {
+    if index == 0 {
+        return RZ_X64
+    }
+    if index == 20 {
+        return RZ_ARM64
+    }
+    if index == 21 {
+        return RZ_X64
+    }
+    if index == 22 {
+        return RZ_ARMV7L
+    }
+    if index == 23 {
+        return RZ_I686
+    }
+    if index == 24 {
+        return RZ_WASM32
+    }
+    if index == 25 {
+        return RZ_I686
+    }
+    if index == 26 {
+        return RZ_ARM64
+    }
+    if index == 27 {
+        return RZ_LOONG32
+    }
+    if index == 28 {
+        return RZ_LOONG64
+    }
+    if index == 29 {
+        return RZ_S390X
+    }
+    return index - 1
+}
+
+func rz_parse_target_name(name string) int {
+    if equals(name, "windows-x64") || equals(name, "windows-amd64") {
+        return RZ_TARGET_WIN_X64
+    }
+    if equals(name, "windows-386") || equals(name, "windows-x86") || equals(name, "win32") {
+        return RZ_TARGET_WIN_386
+    }
+    if equals(name, "windows-arm64") {
+        return RZ_TARGET_WIN_ARM64
+    }
+    if equals(name, "windows-all") {
+        return RZ_TARGETS_WINDOWS
+    }
+    if equals(name, "linux-x64") || equals(name, "linux-amd64") {
+        return int(1) << (RZ_X64 + 1)
+    }
+    if equals(name, "linux-arm64") {
+        return int(1) << (RZ_ARM64 + 1)
+    }
+    if equals(name, "linux-riscv64") {
+        return int(1) << (RZ_RISCV64 + 1)
+    }
+    if equals(name, "linux-i486") {
+        return int(1) << (RZ_I486 + 1)
+    }
+    if equals(name, "linux-i586") {
+        return int(1) << (RZ_I586 + 1)
+    }
+    if equals(name, "linux-i686") || equals(name, "linux-386") || equals(name, "linux-x86") {
+        return int(1) << (RZ_I686 + 1)
+    }
+    if equals(name, "linux-armv4l") {
+        return int(1) << (RZ_ARMV4L + 1)
+    }
+    if equals(name, "linux-armv5l") {
+        return int(1) << (RZ_ARMV5L + 1)
+    }
+    if equals(name, "linux-armv6l") {
+        return int(1) << (RZ_ARMV6L + 1)
+    }
+    if equals(name, "linux-armv7l") || equals(name, "linux-armv7") || equals(name, "linux-arm") {
+        return int(1) << (RZ_ARMV7L + 1)
+    }
+    if equals(name, "linux-mips") {
+        return int(1) << (RZ_MIPS + 1)
+    }
+    if equals(name, "linux-mipsel") {
+        return int(1) << (RZ_MIPSEL + 1)
+    }
+    if equals(name, "linux-powerpc") {
+        return int(1) << (RZ_POWERPC + 1)
+    }
+    if equals(name, "linux-powerpc-440fp") {
+        return int(1) << (RZ_POWERPC_440FP + 1)
+    }
+    if equals(name, "linux-m68k") {
+        return int(1) << (RZ_M68K + 1)
+    }
+    if equals(name, "linux-sh4") {
+        return int(1) << (RZ_SH4 + 1)
+    }
+    if equals(name, "linux-sparc") {
+        return int(1) << (RZ_SPARC + 1)
+    }
+    if equals(name, "linux-arc700") {
+        return int(1) << (RZ_ARC700 + 1)
+    }
+    if equals(name, "linux-riscv32") {
+        return int(1) << (RZ_RISCV32 + 1)
+    }
+    if equals(name, "linux-loong32") || equals(name, "linux-loongarch32") {
+        return RZ_TARGET_LINUX_LOONG32
+    }
+    if equals(name, "linux-loong64") || equals(name, "linux-loongarch64") {
+        return RZ_TARGET_LINUX_LOONG64
+    }
+    if equals(name, "linux-s390x") {
+        return RZ_TARGET_LINUX_S390X
+    }
+    if equals(name, "android-arm64") {
+        return int(1) << 20
+    }
+    if equals(name, "android-x64") || equals(name, "android-amd64") {
+        return int(1) << 21
+    }
+    if equals(name, "android-armv7") || equals(name, "android-armv7l") || equals(name, "android-arm") {
+        return int(1) << 22
+    }
+    if equals(name, "android-x86") || equals(name, "android-386") || equals(name, "android-i686") {
+        return int(1) << 23
+    }
+    if equals(name, "wasip1-wasm") || equals(name, "wasm") || equals(name, "wasm32") || equals(name, "wasi") {
+        return RZ_TARGET_WASI_WASM
+    }
+    if equals(name, "all") {
+        return RZ_TARGETS_ALL
+    }
+    if equals(name, "linux-all") {
+        return RZ_TARGETS_LINUX
+    }
+    if equals(name, "linux32") {
+        return RZ_TARGETS_LINUX32
+    }
+    if equals(name, "android-all") || equals(name, "android") {
+        return RZ_TARGETS_ANDROID
+    }
+    if equals(name, "64bit") {
+        return RZ_TARGETS_64BIT
+    }
+    return 0
+}
+
+func rz_parse_platform_spec(name string, explicit *bool) int {
+    var mask int = rz_parse_target_name(name)
+    if mask != 0 {
+        *explicit = true
+        return mask
+    }
+    *explicit = false
+    if equals(name, "windows") {
+        return RZ_TARGETS_WINDOWS
+    }
+    if equals(name, "linux") {
+        return RZ_TARGETS_LINUX
+    }
+    return 0
+}
+
+func rz_parse_cli_platform_item(name string) int {
+    var mask int = rz_parse_target_name(name)
+    if mask != 0 {
+        return mask
+    }
+    if equals(name, "windows") {
+        return RZ_TARGET_WIN_X64
+    }
+    if equals(name, "linux") {
+        return RZ_TARGET_LINUX_X64
+    }
+    return 0
+}
+
+func rz_parse_cli_platform(spec string) int {
+    var total i32 = i32(length(spec))
+    if total == 0 {
+        return 0
+    }
+    var mask int = 0
+    var start i32 = 0
+    for i := i32(0); i <= total; i++ {
+        if i == total || spec[i] == "," {
+            if i == start {
+                return 0
+            }
+            var item string = rz_range(spec, start, i)
+            var bit int = rz_parse_cli_platform_item(item)
+            if bit == 0 || (mask & bit) != 0 {
+                return 0
+            }
+            mask |= bit
+            start = i + 1
+        }
+    }
+    return mask
+}
+
+func rz_single_target_index(mask int) i32 {
+    var found i32 = -1
+    for i := i32(0); i < RZ_TARGET_COUNT; i++ {
+        if (mask & (int(1) << i)) != 0 {
+            if found >= 0 {
+                return -1
+            }
+            found = i
+        }
+    }
+    return found
+}
+
+func rz_first_target_index(mask int, preferred int) i32 {
+    if (mask & preferred) != 0 {
+        return rz_single_target_index(preferred)
+    }
+    for i := i32(0); i < RZ_TARGET_COUNT; i++ {
+        if (mask & (int(1) << i)) != 0 {
+            return i
+        }
+    }
+    return -1
+}

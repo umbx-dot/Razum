@@ -1,56 +1,70 @@
-import manifest.project
-import rz_system
+import (
+    manifest.project
+    rz_system
+)
 
-string rz_target_filename(RzTarget *target, int platform) {
-    if (target->kind == RZ_CMAKE) {
-        string name = target->artifact
-        for (int i = 0; target->artifact[i] != 0; i++) {
-            if (target->artifact[i] == "/" || target->artifact[i] == "\\") {
-                name = (string)&target->artifact[i + 1]
+func rz_target_artifact(target *RzTarget, platform i32) string {
+    if int(target.artifact) != 0 {
+        return target.artifact
+    }
+    return rz_pair(int(target.cmake_target) == 0 ? target.name : target.cmake_target, rz_exe_suffix(platform))
+}
+
+func rz_target_filename(target *RzTarget, platform i32) string {
+    if target.kind == RZ_CMAKE {
+        var artifact string = rz_target_artifact(target, platform)
+        var name string = artifact
+        for i := i32(0); artifact[i] != 0; i++ {
+            if artifact[i] == "/" || artifact[i] == "\\" {
+                name = string(&artifact[i + 1])
             }
         }
         return name
     }
-    string suffix = rz_exe_suffix(platform)
-    if (target->kind == RZ_DLL || target->kind == RZ_SHARED) { suffix = platform == RZ_WINDOWS ? ".dll" : ".so"; }
-    if (target->kind == RZ_OBJECT) { suffix = platform == RZ_WINDOWS ? ".obj" : ".o"; }
-    return rz_pair(target->name, suffix)
+    var suffix string = rz_exe_suffix(platform)
+    if target.kind == RZ_DLL || target.kind == RZ_SHARED {
+        suffix = platform == RZ_WINDOWS ? ".dll" : ".so"
+    }
+    if target.kind == RZ_OBJECT {
+        suffix = platform == RZ_WINDOWS ? ".obj" : ".o"
+    }
+    return rz_pair(target.name, suffix)
 }
 
-void rz_add_arg(RzList *arguments, string value) {
-    rz_push(arguments, (long)value)
+func rz_add_arg(arguments *RzList, value string) {
+    rz_push(arguments, int(value))
 }
 
-void rz_platform_args(RzProject *project, RzList *arguments) {
-    if (project->platform != RZ_HOST || project->architecture != RZ_HOST_ARCH) {
+func rz_platform_args(project *RzProject, arguments *RzList) {
+    if project.platform != RZ_HOST || project.architecture != RZ_HOST_ARCH {
         rz_add_arg(arguments, "--target")
-        rz_add_arg(arguments, rz_platform_name(project->platform, project->architecture))
+        rz_add_arg(arguments, rz_platform_name(project.platform, project.architecture))
     }
 }
 
-void rz_compiler_args(RzProject *project, RzTarget *target, RzList *arguments) {
+func rz_compiler_args(project *RzProject, target *RzTarget, arguments *RzList) {
     rz_platform_args(project, arguments)
-    int optimize = target->flags.optimize >= 0 ? target->flags.optimize : project->flags.optimize
-    int assembly = target->flags.assembly >= 0 ? target->flags.assembly : project->flags.assembly
-    int cpu = target->flags.cpu != 0 ? target->flags.cpu : project->flags.cpu
-    if (cpu == 2 && optimize == 0) {
-        rz_fail(rz_three("target '", target->name, "': znver3 requires optimize = true"))
+    var optimize i32 = target.flags.optimize >= 0 ? target.flags.optimize : project.flags.optimize
+    var assembly i32 = target.flags.assembly >= 0 ? target.flags.assembly : project.flags.assembly
+    var cpu i32 = target.flags.cpu != 0 ? target.flags.cpu : project.flags.cpu
+    if cpu == 2 && optimize == 0 {
+        rz_fail(rz_three("target '", target.name, "': znver3 requires optimize = true"))
     }
-    if (cpu == 2) {
+    if cpu == 2 {
         rz_add_arg(arguments, "-march=znver3")
-    } else if (optimize != 0) {
+    } else if optimize != 0 {
         rz_add_arg(arguments, "-O")
     }
-    if (assembly != 0) {
+    if assembly != 0 {
         rz_add_arg(arguments, "--asm")
     }
-    if (target->subsystem != 0 && project->platform == RZ_WINDOWS) {
-        rz_add_arg(arguments, target->subsystem > 0 ? "--gui" : "--console")
+    if target.subsystem != 0 && project.platform == RZ_WINDOWS {
+        rz_add_arg(arguments, target.subsystem > 0 ? "--gui" : "--console")
     }
-    for (int i = 0; i < target->imports.count; i++) {
-        string path = rz_join(project->root, (string)(char *)target->imports.items[i])
-        if (rz_path_kind(path, true) != PATH_DIRECTORY) {
-            string parts[] = {"target '", target->name, "': import directory does not exist: ", path}
+    for i := i32(0); i < target.imports.count; i++ {
+        var path string = rz_join(project.root, string((*char)(target.imports.items[i])))
+        if rz_path_kind(path, true) != PATH_DIRECTORY {
+            var parts []string = {"target '", target.name, "': import directory does not exist: ", path}
             rz_fail(rz_concat(parts))
         }
         rz_add_arg(arguments, "-I")

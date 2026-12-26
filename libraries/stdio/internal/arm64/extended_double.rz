@@ -1,30 +1,35 @@
-double arm64_extended_double(Arm64Extended number) {
-    int exponent = number.exponent
-    if (exponent > 1023) {
-        double largest = 1.7976931348623157e308
+func arm64_extended_double(number Arm64Extended) float {
+    var exponent i32 = number.exponent
+    if exponent > 1023 {
+        var largest float = 1.7976931348623157e+308
         return largest * 2.0
     }
-    if (exponent < -1075) { return 0.0 }
-    int discarded = 11
-    if (exponent < -1022) {
+    if exponent < -1075 {
+        return 0.0
+    }
+    var discarded i32 = 11
+    if exponent < -1022 {
         discarded += -1022 - exponent
         exponent = -1022
     }
-    ulong halfway = (ulong)1 << (discarded - 1)
-    ulong lower = number.significand & ((halfway << 1) - 1)
-    ulong kept = discarded == 64 ? (ulong)0 : number.significand >> discarded
-    if (lower > halfway || (lower == halfway && (kept & 1) != 0)) { kept++ }
-
-    double value = (double)kept
-    int count = exponent - 52
-    while (count >= 32) {
+    var halfway u64 = u64(1) << discarded - 1
+    var lower u64 = number.significand & (halfway << 1) - 1
+    var kept u64 = discarded == 64 ? u64(0) : number.significand >> discarded
+    if lower > halfway || lower == halfway && (kept & 1) != 0 {
+        kept++
+    }
+    var value float = float(kept)
+    var count i32 = exponent - 52
+    for count >= 32 {
         value *= 4294967296.0
         count -= 32
     }
-    while (count <= -32) {
+    for count <= -32 {
         value /= 4294967296.0
         count += 32
     }
-    if (count < 0) { return value / (double)((ulong)1 << -count) }
-    return value * (double)((ulong)1 << count)
+    if count < 0 {
+        return value / float(u64(1) << -count)
+    }
+    return value * float(u64(1) << count)
 }

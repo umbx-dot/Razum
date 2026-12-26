@@ -100,7 +100,9 @@ bool can_store_shape(const Shape *target, const Expression *value) {
                (wanted_mode == POINTER_SHARED && value_mode == POINTER_EXCLUSIVE);
     }
     if (value_mode != POINTER_RAW) {
-        return target->kind == TYPE_STRING && owned_string(value->shape);
+        return target->kind == TYPE_STRING &&
+               (owned_string(value->shape) ||
+                (managed_array(value->shape) && value->shape->element != NULL && value->shape->element->kind == TYPE_CHAR));
     }
     if (target->enumeration != NULL) {
         return value->type == TYPE_INT && value->shape != NULL && value->shape->enumeration == target->enumeration;
@@ -122,7 +124,7 @@ bool can_store_shape(const Shape *target, const Expression *value) {
         return value->type == TYPE_STRING && target->element->kind == TYPE_CHAR;
     }
     if (target->kind == TYPE_STRING && value->type == TYPE_POINTER) {
-        return points_to(value->shape, TYPE_CHAR);
+        return value->shape == NULL || points_to(value->shape, TYPE_CHAR);
     }
     if (value->type == TYPE_POINTER) {
         return false;

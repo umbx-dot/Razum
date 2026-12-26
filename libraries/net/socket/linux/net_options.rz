@@ -1,0 +1,131 @@
+import (
+    net.address
+    net.types
+    linux
+)
+
+func net_set_bool_option(socket int, level int, option int, enabled bool) i32 {
+    var value i32 = enabled ? 1 : 0
+    return net_set_option(socket, i32(level), i32(option), (*byte)(&value), sizeof(i32))
+}
+
+func net_set_int_option(socket int, level int, option int, value i32) i32 {
+    return net_set_option(socket, i32(level), i32(option), (*byte)(&value), sizeof(i32))
+}
+
+func net_set_broadcast(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, SOL_SOCKET, SO_BROADCAST, enabled)
+}
+
+func net_set_reuse_address(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, SOL_SOCKET, SO_REUSEADDR, enabled)
+}
+
+func net_set_reuse_port(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, SOL_SOCKET, SO_REUSEPORT, enabled)
+}
+
+func net_set_keepalive(socket int, enabled bool) i32 {
+    return net_set_bool_option(socket, SOL_SOCKET, SO_KEEPALIVE, enabled)
+}
+
+func net_set_send_buffer(socket int, size i32) i32 {
+    if size <= 0 {
+        return NET_INVALID
+    }
+    return net_set_int_option(socket, SOL_SOCKET, SO_SNDBUF, size)
+}
+
+func net_set_receive_buffer(socket int, size i32) i32 {
+    if size <= 0 {
+        return NET_INVALID
+    }
+    return net_set_int_option(socket, SOL_SOCKET, SO_RCVBUF, size)
+}
+
+func net_set_ttl(socket int, family i32, ttl i32) i32 {
+    if ttl < 1 || ttl > 255 {
+        return NET_INVALID
+    }
+    if family == NET_IPV4 {
+        return net_set_int_option(socket, IPPROTO_IP, IP_TTL, ttl)
+    }
+    if family == NET_IPV6 {
+        return net_set_int_option(socket, IPPROTO_IPV6, IPV6_UNICAST_HOPS, ttl)
+    }
+    return NET_INVALID
+}
+
+func net_multicast_ttl(socket int, family i32, ttl i32) i32 {
+    if ttl < 0 || ttl > 255 {
+        return NET_INVALID
+    }
+    if family == NET_IPV4 {
+        return net_set_int_option(socket, IPPROTO_IP, IP_MULTICAST_TTL, ttl)
+    }
+    if family == NET_IPV6 {
+        return net_set_int_option(socket, IPPROTO_IPV6, IPV6_MULTICAST_HOPS, ttl)
+    }
+    return NET_INVALID
+}
+
+func net_multicast_loop(socket int, family i32, enabled bool) i32 {
+    if family == NET_IPV4 {
+        return net_set_bool_option(socket, IPPROTO_IP, IP_MULTICAST_LOOP, enabled)
+    }
+    if family == NET_IPV6 {
+        return net_set_bool_option(socket, IPPROTO_IPV6, IPV6_MULTICAST_LOOP, enabled)
+    }
+    return NET_INVALID
+}
+
+func net_multicast_interface(socket int, iface *NetAddress, interface_index i32) i32 {
+    if iface != nil && net_address_family(iface) == NET_IPV4 {
+        return net_set_option(socket, i32(IPPROTO_IP), i32(IP_MULTICAST_IF), &iface.bytes[4], 4)
+    }
+    if interface_index >= 0 {
+        return net_set_int_option(socket, IPPROTO_IPV6, IPV6_MULTICAST_IF, interface_index)
+    }
+    return NET_INVALID
+}
+
+func net_multicast_membership(socket int, group *NetAddress, iface *NetAddress, interface_index i32, join bool) i32 {
+    if group == nil {
+        return NET_INVALID
+    }
+    var family i32 = net_address_family(group)
+    if family == NET_IPV4 {
+        var mreq [8]byte
+        for i := i32(0); i < 4; i++ {
+            mreq[i] = group.bytes[4 + i]
+            mreq[4 + i] = iface != nil && net_address_family(iface) == NET_IPV4 ? iface.bytes[4 + i] : byte(0)
+        }
+        return net_set_option(socket, i32(IPPROTO_IP), i32(join ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP), &mreq[0], 8)
+    }
+    if family == NET_IPV6 {
+        var mreq6 [20]byte
+        for i := i32(0); i < 16; i++ {
+            mreq6[i] = group.bytes[8 + i]
+        }
+        var idx *i32 = (*i32)(&mreq6[16])
+        *idx = interface_index > 0 ? interface_index : 0
+        return net_set_option(socket, i32(IPPROTO_IPV6), i32(join ? IPV6_ADD_MEMBERSHIP : IPV6_DROP_MEMBERSHIP), &mreq6[0], 20)
+    }
+    return NET_INVALID
+}
+
+func net_multicast_join(socket int, group *NetAddress, iface *NetAddress) i32 {
+    return net_multicast_membership(socket, group, iface, 0, true)
+}
+
+func net_multicast_leave(socket int, group *NetAddress, iface *NetAddress) i32 {
+    return net_multicast_membership(socket, group, iface, 0, false)
+}
+
+func net_multicast_join_index(socket int, group *NetAddress, interface_index i32) i32 {
+    return net_multicast_membership(socket, group, nil, interface_index, true)
+}
+
+func net_multicast_leave_index(socket int, group *NetAddress, interface_index i32) i32 {
+    return net_multicast_membership(socket, group, nil, interface_index, false)
+}

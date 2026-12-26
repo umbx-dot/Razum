@@ -1,11 +1,13 @@
-import threads.system;
+import (
+    threads.system
+)
 
-void wait_group_add(WaitGroup group, long count) {
-    AcquireSRWLockExclusive(&group.lock);
-    group.count += count;
-    bool finished = group.count <= 0;
-    ReleaseSRWLockExclusive(&group.lock);
-    if (finished) {
-        WakeAllConditionVariable(&group.finished);
+func wait_group_add(group WaitGroup, count int) {
+    AcquireSRWLockExclusive(&group.lock)
+    group.count += count
+    var finished bool = group.count <= 0
+    ReleaseSRWLockExclusive(&group.lock)
+    if finished {
+        WakeAllConditionVariable(&group.finished)
     }
 }

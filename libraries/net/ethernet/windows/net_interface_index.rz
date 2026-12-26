@@ -1,8 +1,10 @@
-import net.types;
+import (
+    net.types
+)
 
-extern "iphlpapi" uint if_nametoindex(string name);
+extern "iphlpapi" func if_nametoindex(name string) u32
 
-int net_interface_index(string name) {
-    uint index = if_nametoindex(name);
-    return index == 0 ? NET_INVALID : (int)index;
+func net_interface_index(name string) i32 {
+    var index u32 = if_nametoindex(name)
+    return index == 0 ? NET_INVALID : i32(index)
 }

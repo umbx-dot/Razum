@@ -15,6 +15,9 @@ static void check_signature(void *data) {
     int index = work->index;
     {
         Function *function = LIST_AT(program->functions, Function, index);
+        if (function->is_generic) {
+            return;
+        }
         diagnostic_source_path = function->source_path;
         if (strcmp(function->name, "print") == 0 || strcmp(function->name, "free") == 0) {
             compile_error(function->line, function->column, "'%s' is built in and cannot be redefined", function->name);
@@ -79,7 +82,7 @@ void check_signatures(const Program *program, bool requires_main) {
     const Parameter *arguments = main->parameters.count == 1 ? LIST_AT(main->parameters, Parameter, 0) : NULL;
     bool takes_arguments = arguments != NULL && arguments->shape->kind == TYPE_ARRAY && arguments->shape->count < 0 &&
                            arguments->shape->element->kind == TYPE_STRING;
-    if (main->return_type != TYPE_INT || (main->parameters.count != 0 && !takes_arguments)) {
-        compile_error(main->line, main->column, "main must be declared as int main() or int main(string args[])");
+    if ((main->return_type != TYPE_INT && main->return_type != TYPE_LONG) || (main->parameters.count != 0 && !takes_arguments)) {
+        compile_error(main->line, main->column, "main must be declared as func main(), func main() int, or func main(args []string)");
     }
 }

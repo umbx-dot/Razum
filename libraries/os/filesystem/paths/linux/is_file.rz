@@ -1,0 +1,7 @@
+import (
+    linux
+)
+
+func is_file(path string) bool {
+    return path_mode(path) == S_IFREG
+}

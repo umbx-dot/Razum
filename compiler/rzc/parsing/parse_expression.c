@@ -57,7 +57,8 @@ static Expression *parse_binary(TokenStream *stream, int level) {
     }
     Expression *left = parse_binary(stream, level + 1);
     const BinaryOperator *found;
-    while ((found = match_operator(stream, level)) != NULL) {
+    while (stream->index > 0 && stream_current(stream)->line == stream_peek(stream, -1)->line &&
+           (found = match_operator(stream, level)) != NULL) {
         const Token *token = stream_advance(stream);
         Expression *binary = new_expression(EXPRESSION_BINARY, token->line, token->column);
         binary->binary.operator = found->operator;
@@ -71,7 +72,7 @@ static Expression *parse_binary(TokenStream *stream, int level) {
 static Expression *negate(const Token *token, Expression *operand) {
     if (operand->kind == EXPRESSION_INT && operand->int_literal.literal_type == TYPE_UNKNOWN) {
         if (operand->int_literal.too_large && (uint64_t)operand->int_literal.value != (uint64_t)INT64_MIN) {
-            compile_error(token->line, token->column, "-%" PRIu64 " does not fit in a long; the smallest long is -9223372036854775808",
+            compile_error(token->line, token->column, "-%" PRIu64 " does not fit in an int; the smallest int is -9223372036854775808",
                           (uint64_t)operand->int_literal.value);
         }
         operand->int_literal.value = operand->int_literal.too_large ? INT64_MIN : -operand->int_literal.value;
@@ -92,60 +93,49 @@ static Expression *negate(const Token *token, Expression *operand) {
     return unary;
 }
 
-static bool starts_cast(const TokenStream *stream) {
+static bool starts_parenthesized_cast(const TokenStream *stream) {
     if (!stream_is_operator(stream, "(", 0)) {
         return false;
     }
     const Token *next = stream_peek(stream, 1);
-    if (stream_is_type(stream, 1) || (next->kind == TOKEN_KEYWORD && strcmp(next->text, "fn") == 0)) {
-        return true;
-    }
-    if (next->kind == TOKEN_NAME && stream_is_operator(stream, ")", 2)) {
-        const Token *after = stream_peek(stream, 3);
-        bool is_value = after->kind == TOKEN_NAME || after->kind == TOKEN_INT || after->kind == TOKEN_DOUBLE ||
-                        after->kind == TOKEN_CHAR || after->kind == TOKEN_STRING || after->kind == TOKEN_KEYWORD;
-        return is_value || stream_is_operator(stream, "(", 3) || stream_is_operator(stream, "!", 3) || stream_is_operator(stream, "~", 3);
-    }
-    if (next->kind != TOKEN_NAME || !stream_is_operator(stream, "*", 2)) {
+    bool starts_complex = stream_is_operator(stream, "*", 1) ||
+                          stream_is_operator(stream, "[", 1) ||
+                          (next->kind == TOKEN_KEYWORD && strcmp(next->text, "func") == 0);
+    if (!starts_complex) {
         return false;
     }
-    int offset = 2;
-    while (stream_is_operator(stream, "*", offset)) {
-        offset++;
+    int depth = 1;
+    for (int offset = 1;; offset++) {
+        const Token *token = stream_peek(stream, offset);
+        if (token->kind == TOKEN_END) {
+            return false;
+        }
+        if (stream_is_operator(stream, "(", offset)) {
+            depth++;
+        } else if (stream_is_operator(stream, ")", offset)) {
+            if (--depth == 0) {
+                return stream_is_operator(stream, "(", offset + 1);
+            }
+        }
     }
-    return stream_is_operator(stream, ")", offset);
-}
-
-static Expression *parse_cast(TokenStream *stream) {
-    const Token *start = stream_advance(stream);
-    const Token *target = stream_current(stream);
-    Shape *shape = parse_shape(stream);
-    if (shape->kind == TYPE_VOID) {
-        compile_error(target->line, target->column, "a value cannot be converted to void");
-    }
-    stream_expect_operator(stream, ")");
-    Expression *cast = new_expression(EXPRESSION_CAST, start->line, start->column);
-    cast->cast.target = shape->kind;
-    cast->cast.shape = shape;
-    cast->cast.operand = parse_unary(stream);
-    return cast;
 }
 
 Expression *parse_postfix(TokenStream *stream, Expression *base) {
     for (;;) {
         const Token *token = stream_current(stream);
-        if (stream_is_operator(stream, "(", 0)) {
+        bool same_line = stream->index > 0 && token->line == stream_peek(stream, -1)->line;
+        if (same_line && stream_is_operator(stream, "(", 0)) {
             Expression *call = new_expression(EXPRESSION_CALL, token->line, token->column);
             call->call.callee = base;
             call->call.arguments = parse_arguments(stream);
             base = call;
-        } else if (stream_accept_operator(stream, "[")) {
+        } else if (same_line && stream_accept_operator(stream, "[")) {
             Expression *index = new_expression(EXPRESSION_INDEX, token->line, token->column);
             index->index.base = base;
             index->index.index = parse_expression(stream);
             stream_expect_operator(stream, "]");
             base = index;
-        } else if (stream_accept_operator(stream, ".") || stream_accept_operator(stream, "->")) {
+        } else if (stream_accept_operator(stream, ".")) {
             Expression *field = new_expression(EXPRESSION_FIELD, token->line, token->column);
             field->field.base = base;
             field->field.name = stream_expect_name(stream, "a field name after '.'")->text;
@@ -156,9 +146,32 @@ Expression *parse_postfix(TokenStream *stream, Expression *base) {
     }
 }
 
+static Expression *parse_type_conversion(TokenStream *stream, const Token *start, Shape *shape) {
+    if (shape->kind == TYPE_VOID) {
+        compile_error(start->line, start->column, "a value cannot be converted to void");
+    }
+    stream_expect_operator(stream, "(");
+    Expression *cast = new_expression(EXPRESSION_CAST, start->line, start->column);
+    cast->cast.target = shape->kind;
+    cast->cast.shape = shape;
+    cast->cast.operand = parse_expression(stream);
+    stream_expect_operator(stream, ")");
+    return parse_postfix(stream, cast);
+}
+
 static Expression *parse_primary(TokenStream *stream) {
     const Token *token = stream_current(stream);
     Expression *expression;
+    if (stream_is_type(stream, 0) && stream_is_operator(stream, "(", 1)) {
+        Shape *shape = parse_shape(stream);
+        return parse_type_conversion(stream, token, shape);
+    }
+    if (starts_parenthesized_cast(stream)) {
+        stream_advance(stream);
+        Shape *shape = parse_shape(stream);
+        stream_expect_operator(stream, ")");
+        return parse_type_conversion(stream, token, shape);
+    }
     switch (token->kind) {
         case TOKEN_INT:
             expression = new_expression(EXPRESSION_INT, token->line, token->column);
@@ -184,6 +197,40 @@ static Expression *parse_primary(TokenStream *stream) {
             stream_advance(stream);
             return parse_format(token);
         case TOKEN_NAME:
+            if (strcmp(token->text, "new") == 0 && stream_is_operator(stream, "(", 1)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                expression = new_expression(EXPRESSION_NEW, token->line, token->column);
+                expression->allocation.element = parse_shape(stream);
+                if (stream_accept_operator(stream, ",")) {
+                    expression->allocation.count = parse_expression(stream);
+                }
+                stream_expect_operator(stream, ")");
+                return expression;
+            }
+            if (strcmp(token->text, "make") == 0 && stream_is_operator(stream, "(", 1) && stream_is_operator(stream, "[", 2)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                Shape *slice = parse_shape(stream);
+                if (slice->kind != TYPE_ARRAY || slice->count >= 0) {
+                    compile_error(slice->line, slice->column, "make needs a slice type, as in make([]int, n)");
+                }
+                stream_expect_operator(stream, ",");
+                expression = new_expression(EXPRESSION_NEW, token->line, token->column);
+                expression->allocation.element = (Shape *)slice->element;
+                expression->allocation.count = parse_expression(stream);
+                expression->allocation.checked = true;
+                stream_expect_operator(stream, ")");
+                return expression;
+            }
+            if (strcmp(token->text, "sizeof") == 0 && stream_is_operator(stream, "(", 1)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                expression = new_expression(EXPRESSION_SIZEOF, token->line, token->column);
+                expression->size_of = parse_shape(stream);
+                stream_expect_operator(stream, ")");
+                return expression;
+            }
             stream_advance(stream);
             if (stream_is_operator(stream, "(", 0)) {
                 expression = new_expression(EXPRESSION_CALL, token->line, token->column);
@@ -200,25 +247,9 @@ static Expression *parse_primary(TokenStream *stream) {
             if (stream_is_operator(stream, "[", 0)) {
                 return parse_collection_literal(stream, "]", false);
             }
-            if (stream_accept_keyword(stream, "null")) {
+            if (stream_accept_keyword(stream, "nil")) {
                 expression = new_expression(EXPRESSION_INT, token->line, token->column);
                 expression->int_literal.literal_type = TYPE_POINTER;
-                return expression;
-            }
-            if (stream_accept_keyword(stream, "new")) {
-                expression = new_expression(EXPRESSION_NEW, token->line, token->column);
-                expression->allocation.element = parse_shape(stream);
-                if (stream_accept_operator(stream, "[")) {
-                    expression->allocation.count = parse_expression(stream);
-                    stream_expect_operator(stream, "]");
-                }
-                return expression;
-            }
-            if (stream_accept_keyword(stream, "sizeof")) {
-                expression = new_expression(EXPRESSION_SIZEOF, token->line, token->column);
-                stream_expect_operator(stream, "(");
-                expression->size_of = parse_array_suffix(stream, parse_shape(stream));
-                stream_expect_operator(stream, ")");
                 return expression;
             }
             if (stream_is_keyword(stream, "true") || stream_is_keyword(stream, "false")) {
@@ -255,9 +286,6 @@ static Expression *parse_unary(TokenStream *stream) {
         Expression *pointer = new_expression(token->text[0] == '&' ? EXPRESSION_ADDRESS : EXPRESSION_DEREF, token->line, token->column);
         pointer->unary.operand = parse_unary(stream);
         return pointer;
-    }
-    if (starts_cast(stream)) {
-        return parse_cast(stream);
     }
     return parse_primary(stream);
 }

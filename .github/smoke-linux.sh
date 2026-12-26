@@ -45,7 +45,7 @@ PATH="$work/download:$PATH" RAZUM_TEST_RELEASE="$work/assets" \
 bin="$work/install/bin"
 cmp "$build/rzc" "$bin/rzc"
 cmp "$build/rz" "$bin/rz"
-printf 'import stdio\nlocal main() { print("Hello from Razum") }\n' > hello.rz
+printf 'import (\n    "fmt"\n)\nfunc main() { fmt.Print("Hello from Razum") }\n' > hello.rz
 cat > razum.toml <<'TOML'
 manifest_version = 1
 project.name = "smoke"

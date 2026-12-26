@@ -1,0 +1,3 @@
+extern "dwmapi" func DwmFlush() i32
+
+extern "dwmapi" func DwmSetWindowAttribute(window int, attribute u32, value *i32, size u32) i32

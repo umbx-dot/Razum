@@ -1,4 +1,4 @@
-void write_error(string text) {
+func write_error(text string) {
     asm {
         call rz@lock_output
         mov rcx, qword [rsp + .text]

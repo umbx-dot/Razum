@@ -1,33 +1,35 @@
-import http.state;
-import http.connection;
-import linux;
-import threads;
+import (
+    http.state
+    http.connection
+    linux
+    threads
+)
 
-void http_worker_loop(long argument) {
-    HttpWorker *worker = (HttpWorker *)argument;
-    HttpServer *server = worker.server;
-    LinuxEpollEvent events[128];
-    while (!server.stopping) {
-        long count = linux_epoll_wait(worker.events, events, 250);
-        for (long index = 0; index < count; index++) {
-            uint flags = events[index].flags;
-            long data = (long)(((ulong)events[index].data_high << 32) | (ulong)events[index].data_low);
-            if (data < server.listeners.length) {
-                http_accept_all(worker, (int)data);
+func http_worker_loop(argument int) {
+    var worker *HttpWorker = (*HttpWorker)(argument)
+    var server *HttpServer = worker.server
+    var events [128]LinuxEpollEvent
+    for !server.stopping {
+        var count int = linux_epoll_wait(worker.events, events, 250)
+        for index := 0; index < count; index++ {
+            var flags u32 = events[index].flags
+            var data int = int(u64(events[index].data_high) << 32 | u64(events[index].data_low))
+            if data < server.listeners.length {
+                http_accept_all(worker, i32(data))
             } else {
-                http_on_event(worker, (HttpConnection *)data, flags);
+                http_on_event(worker, (*HttpConnection)(data), flags)
             }
         }
-        ulong now = GetTickCount64();
-        if (now - worker.last_sweep >= 250) {
-            worker.last_sweep = now;
-            if (worker == &server.workers[0]) {
-                http_update_date();
+        var now u64 = GetTickCount64()
+        if now - worker.last_sweep >= 250 {
+            worker.last_sweep = now
+            if worker == &server.workers[0] {
+                http_update_date()
             }
-            http_sweep_worker(worker, now);
+            http_sweep_worker(worker, now)
         }
     }
-    while (worker.connections != null) {
-        http_close(worker, worker.connections);
+    for worker.connections != nil {
+        http_close(worker, worker.connections)
     }
 }

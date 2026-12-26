@@ -1,40 +1,46 @@
-import checking.name_hash
-import checking.same_name
+import (
+    checking.name_hash
+    checking.same_name
+)
 
-struct CheckNameSlot {
-    string name
-    byte *declaration
-    uint hash
+type CheckNameSlot struct {
+    name string
+    declaration *byte
+    hash u32
 }
 
-struct CheckNameIndex {
-    CheckNameSlot *items
-    long capacity
+type CheckNameIndex struct {
+    items *CheckNameSlot
+    capacity int
 }
 
-export byte *rzc_declaration_name(CheckNameSlot table[], string name, byte *declaration) {
-    if (table.length == 0) { return null }
+export func rzc_declaration_name(table []CheckNameSlot, name string, declaration *byte) *byte {
+    if table.length == 0 {
+        return nil
+    }
     return checker_name_slot(&table[0], table.length, name, declaration)
 }
 
-byte *checker_name_slot(CheckNameSlot *table, long capacity, string name, byte *declaration) {
-    if (capacity == 0) { return null }
-    uint hash = checker_name_hash(name)
-    long mask = capacity - 1
-    long index = (long)hash & mask
-    for (long probe = 0; probe < capacity; probe++) {
-        if ((long)table[index].name == 0) {
-            if (declaration != null) {
+func checker_name_slot(table *CheckNameSlot, capacity int, name string, declaration *byte) *byte {
+    if capacity == 0 {
+        return nil
+    }
+    var hash u32 = checker_name_hash(name)
+    var mask int = capacity - 1
+    var index int = int(hash) & mask
+    for probe := 0; probe < capacity; probe++ {
+        if int(table[index].name) == 0 {
+            if declaration != nil {
                 table[index].name = name
                 table[index].declaration = declaration
                 table[index].hash = hash
             }
             return declaration
         }
-        if (table[index].hash == hash && checker_same_name(table[index].name, name)) {
+        if table[index].hash == hash && checker_same_name(table[index].name, name) {
             return table[index].declaration
         }
-        index = (index + 1) & mask
+        index = index + 1 & mask
     }
-    return null
+    return nil
 }

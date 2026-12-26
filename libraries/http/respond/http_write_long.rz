@@ -1,8 +1,10 @@
-import http.state;
-import text;
+import (
+    http.state
+    text
+)
 
-void http_write_long(HttpResponse *response, long value) {
-    char digits[24];
-    int_to_text(digits, value);
-    http_write(response, digits);
+func http_write_long(response *HttpResponse, value int) {
+    var digits [24]char
+    int_to_text(digits, value)
+    http_write(response, digits)
 }

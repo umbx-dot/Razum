@@ -7,7 +7,7 @@ static const Symbol *symbol_of(const Expression *expression) {
 }
 
 static bool valid_index(const Symbol *symbol) {
-    return symbol != NULL && (symbol->type == TYPE_INT || symbol->type == TYPE_LONG) && !symbol->is_reference;
+    return symbol != NULL && is_integer(symbol->type) && !symbol->is_reference;
 }
 
 static bool is_sqrt_call(const Expression *expression) {
@@ -98,12 +98,19 @@ static bool validate_expr(PairwiseDoubleLoop *loop, const Expression *expr) {
     }
 }
 
+static const Expression *unwrap_int_cast(const Expression *expr) {
+    while (expr != NULL && expr->kind == EXPRESSION_CAST && is_integer(expr->type)) {
+        expr = expr->cast.operand;
+    }
+    return expr;
+}
+
 static bool match_init_zero(const Statement *initial, const Symbol **out) {
     if (initial == NULL || initial->kind != STATEMENT_DECLARATION) {
         return false;
     }
     const Symbol *sym = initial->declaration.symbol;
-    const Expression *val = initial->declaration.initial;
+    const Expression *val = unwrap_int_cast(initial->declaration.initial);
     if (!valid_index(sym) || val == NULL || val->kind != EXPRESSION_INT || val->int_literal.too_large ||
         val->int_literal.value != 0) {
         return false;
@@ -117,7 +124,7 @@ static bool match_init_plus_one(const Statement *initial, const Symbol *outer, c
         return false;
     }
     const Symbol *sym = initial->declaration.symbol;
-    const Expression *val = initial->declaration.initial;
+    const Expression *val = unwrap_int_cast(initial->declaration.initial);
     if (!valid_index(sym) || sym == outer || val == NULL || val->kind != EXPRESSION_BINARY ||
         val->binary.operator != OP_ADD) {
         return false;

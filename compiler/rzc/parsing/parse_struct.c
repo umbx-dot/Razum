@@ -3,33 +3,41 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
-static Field *parse_field(TokenStream *stream) {
-    const Token *start = stream_current(stream);
-    if (!starts_declaration(stream)) {
-        compile_error(start->line, start->column, "expected a field such as int x; found %s", describe_token(start));
-    }
-    Field *field = arena_alloc(sizeof *field);
-    Shape *base = parse_shape(stream);
-    if (pointer_mode(base) == POINTER_SHARED || pointer_mode(base) == POINTER_EXCLUSIVE) {
-        compile_error(start->line, start->column, "borrows cannot be stored in struct fields");
-    }
-    field->name = stream_expect_name(stream, "a field name")->text;
-    field->shape = parse_array_suffix(stream, base);
-    field->line = start->line;
-    field->column = start->column;
-    stream_end_statement(stream);
-    return field;
+static Shape *clone_field_shape(const Shape *source) {
+    Shape *copy = arena_alloc(sizeof *copy);
+    *copy = *source;
+    return copy;
 }
 
-StructType *parse_struct(TokenStream *stream) {
-    const Token *start = stream_advance(stream);
+static void parse_field_group(TokenStream *stream, PointerList *fields) {
+    PointerList names = {0};
+    do {
+        arena_list_push(&names, (void *)stream_expect_name(stream, "a field name"));
+    } while (stream_accept_operator(stream, ","));
+    Shape *shape = parse_shape(stream);
+    if (shape->kind == TYPE_ARRAY && shape->count < 0) {
+        shape->pointer_mode = POINTER_OWNED;
+    }
+    stream_end_statement(stream);
+    for (int index = 0; index < names.count; index++) {
+        const Token *name = LIST_AT(names, Token, index);
+        Field *field = arena_alloc(sizeof *field);
+        field->name = name->text;
+        field->shape = index == 0 ? shape : clone_field_shape(shape);
+        field->line = name->line;
+        field->column = name->column;
+        arena_list_push(fields, field);
+    }
+}
+
+StructType *parse_struct(TokenStream *stream, const Token *start, const Token *name) {
     StructType *structure = arena_alloc(sizeof *structure);
-    structure->name = stream_expect_name(stream, "a struct name")->text;
+    structure->name = name->text;
     structure->line = start->line;
     structure->column = start->column;
     stream_expect_operator(stream, "{");
     while (!stream_accept_operator(stream, "}")) {
-        arena_list_push(&structure->fields, parse_field(stream));
+        parse_field_group(stream, &structure->fields);
     }
     if (structure->fields.count == 0) {
         compile_error(start->line, start->column, "struct '%s' needs at least one field", structure->name);

@@ -63,6 +63,18 @@ ValueType check_new(Checker *checker, Expression *expression) {
     if (count != NULL && !is_integer(check_expression(checker, count))) {
         compile_error(count->line, count->column, "the number of elements must be an integer, not %s", type_with_article(count->type));
     }
+    if (expression->allocation.checked && count != NULL) {
+        Shape *slice = new_shape(TYPE_ARRAY, expression->line, expression->column);
+        slice->element = element;
+        slice->count = -1;
+        slice->pointer_mode = POINTER_OWNED;
+        expression->shape = slice;
+        if (checker->function != NULL) {
+            checker->function->uses_new = true;
+            checker->function->has_managed_values = true;
+        }
+        return TYPE_ARRAY;
+    }
     expression->shape = pointer_to(element, expression->line, expression->column);
     if (checker->function != NULL) {
         checker->function->uses_new = true;

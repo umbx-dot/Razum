@@ -1,6 +1,8 @@
-import http.state;
-import text;
+import (
+    http.state
+    text
+)
 
-void http_write(HttpResponse *response, string text) {
-    http_write_bytes(response, (char *)text, length(text));
+func http_write(response *HttpResponse, text string) {
+    http_write_bytes(response, (*char)(text), length(text))
 }

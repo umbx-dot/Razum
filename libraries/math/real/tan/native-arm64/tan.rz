@@ -1,13 +1,19 @@
-import math.real.trig
+import (
+    math.real.trig
+)
 
-double tan(double value) {
-    if (value == 0.0) { return value }
-    double magnitude = value < 0.0 ? -value : value
-    if (!(magnitude <= 1.7976931348623157e308)) { return value - value }
-    Arm64TrigAngle angle
+func tan(value float) float {
+    if value == 0.0 {
+        return value
+    }
+    var magnitude float = value < 0.0 ? -value : value
+    if !(magnitude <= 1.7976931348623157e+308) {
+        return value - value
+    }
+    var angle Arm64TrigAngle
     arm64_reduce_angle(magnitude, angle)
-    double sine = arm64_sin_kernel(angle.value)
-    double cosine = arm64_cos_kernel(angle.value)
-    double result = (angle.quadrant & 1) == 0 ? sine / cosine : -cosine / sine
+    var sine float = arm64_sin_kernel(angle.value)
+    var cosine float = arm64_cos_kernel(angle.value)
+    var result float = (angle.quadrant & 1) == 0 ? sine / cosine : -cosine / sine
     return value < 0.0 ? -result : result
 }

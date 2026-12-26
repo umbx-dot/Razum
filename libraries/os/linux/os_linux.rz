@@ -1,0 +1,45 @@
+import (
+    linux
+    text
+)
+
+func os__Exit(code int) {
+    system_call(SYS_EXIT_GROUP, code, 0, 0, 0)
+}
+
+func os__Getenv(name string) string {
+    var entries *int = environment_entries()
+    if entries == nil {
+        return ""
+    }
+    var size int = length(name)
+    for index := 0; entries[index] != 0; index++ {
+        var entry *char = (*char)(entries[index])
+        var same bool = true
+        for at := 0; at < size && same; at++ {
+            same = entry[at] == name[at]
+        }
+        if same && entry[size] == "=" {
+            return string(&entry[size + 1])
+        }
+    }
+    return ""
+}
+
+func os__Getpid() int {
+    return system_call(SYS_GETPID, 0, 0, 0, 0)
+}
+
+func os__Remove(path string) error {
+    if system_call(SYS_UNLINKAT, AT_FDCWD, int((*char)(path)), 0, 0) < 0 {
+        return "cannot remove file"
+    }
+    return nil
+}
+
+func os__Mkdir(path string) error {
+    if system_call(SYS_MKDIRAT, AT_FDCWD, int((*char)(path)), 493, 0) < 0 {
+        return "cannot create directory"
+    }
+    return nil
+}

@@ -1,11 +1,11 @@
-struct ThreadControl {
-    long id;
-    long stack;
-    long stack_size;
-    fn(long argument) work;
-    long argument;
-    ThreadControl *next;
+type ThreadControl struct {
+    id int
+    stack int
+    stack_size int
+    work func(int)
+    argument int
+    next *ThreadControl
 }
 
-long thread_detached_lock;
-ThreadControl *thread_detached;
+var thread_detached_lock int
+var thread_detached *ThreadControl

@@ -1,3 +1,3 @@
-void arm64_unlock_output() {
+func arm64_unlock_output() {
     mutex_unlock(arm64_output_mutex)
 }

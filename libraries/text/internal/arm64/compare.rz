@@ -1,13 +1,21 @@
-int arm64_text_compare(string left, string right) {
-    if ((ulong)left == 0) { left = "" }
-    if ((ulong)right == 0) { right = "" }
-    unsafe {
-        long index = 0
-        while (true) {
-            byte a = (byte)left[index]
-            byte b = (byte)right[index]
-            if (a != b) { return a < b ? -1 : 1 }
-            if (a == 0) { return 0 }
+func arm64_text_compare(left string, right string) i32 {
+    if u64(left) == 0 {
+        left = ""
+    }
+    if u64(right) == 0 {
+        right = ""
+    }
+    {
+        var index int = 0
+        for {
+            var a byte = byte(left[index])
+            var b byte = byte(right[index])
+            if a != b {
+                return a < b ? -1 : 1
+            }
+            if a == 0 {
+                return 0
+            }
             index++
         }
     }

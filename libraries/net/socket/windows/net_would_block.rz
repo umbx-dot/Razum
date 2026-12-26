@@ -1,6 +1,8 @@
-import winsock;
-import net.types;
+import (
+    winsock
+    net.types
+)
 
-bool net_would_block(int result) {
-    return result == -WSAEWOULDBLOCK || result == NET_WOULD_BLOCK;
+func net_would_block(result i32) bool {
+    return result == -WSAEWOULDBLOCK || result == NET_WOULD_BLOCK
 }

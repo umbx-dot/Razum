@@ -1,0 +1,211 @@
+type POINT struct {
+    x i32
+    y i32
+}
+
+type SIZE struct {
+    width i32
+    height i32
+}
+
+type RECT struct {
+    left i32
+    top i32
+    right i32
+    bottom i32
+}
+
+type MONITORINFO struct {
+    size u32
+    monitor RECT
+    work RECT
+    flags u32
+}
+
+type FILETIME struct {
+    low u32
+    high u32
+}
+
+type SYSTEMTIME struct {
+    year u16
+    month u16
+    day_of_week u16
+    day u16
+    hour u16
+    minute u16
+    second u16
+    milliseconds u16
+}
+
+type WIN32_FIND_DATAA struct {
+    attributes u32
+    creation_time FILETIME
+    access_time FILETIME
+    write_time FILETIME
+    size_high u32
+    size_low u32
+    reserved0 u32
+    reserved1 u32
+    name [260]char
+    alternate_name [14]char
+}
+
+type STARTUPINFOA struct {
+    size u32
+    reserved int
+    desktop int
+    title int
+    x u32
+    y u32
+    width u32
+    height u32
+    columns u32
+    rows u32
+    fill u32
+    flags u32
+    show_window u16
+    reserved2_size u16
+    reserved2 int
+    input int
+    output int
+    error int
+}
+
+type PROCESS_INFORMATION struct {
+    process int
+    thread int
+    process_id u32
+    thread_id u32
+}
+
+type WNDCLASSEXA struct {
+    size u32
+    style u32
+    procedure func(int, u32, u64, int) int
+    class_extra i32
+    window_extra i32
+    instance int
+    icon int
+    cursor int
+    background int
+    menu_name int
+    class_name string
+    small_icon int
+}
+
+type MSG struct {
+    window int
+    message u32
+    wparam u64
+    lparam int
+    time u32
+    point POINT
+    private_data u32
+}
+
+type PAINTSTRUCT struct {
+    dc int
+    erase i32
+    area RECT
+    restore i32
+    incremental_update i32
+    reserved [32]byte
+}
+
+type BITMAPINFOHEADER struct {
+    size u32
+    width i32
+    height i32
+    planes u16
+    bit_count u16
+    compression u32
+    image_size u32
+    x_pixels_per_meter i32
+    y_pixels_per_meter i32
+    colors_used u32
+    colors_important u32
+}
+
+type WNDCLASSEXW struct {
+    size u32
+    style u32
+    procedure func(int, u32, u64, int) int
+    class_extra i32
+    window_extra i32
+    instance int
+    icon int
+    cursor int
+    background int
+    menu_name int
+    class_name *u16
+    small_icon int
+}
+
+type TRACKMOUSEEVENT struct {
+    size u32
+    flags u32
+    window int
+    hover_time u32
+}
+
+type OVERLAPPED struct {
+    internal u64
+    internal_high u64
+    offset u32
+    offset_high u32
+    event int
+}
+
+type OVERLAPPED_ENTRY struct {
+    key u64
+    overlapped int
+    internal u64
+    bytes u32
+}
+
+type WIN32_FIND_DATAW struct {
+    attributes u32
+    creation_time FILETIME
+    access_time FILETIME
+    write_time FILETIME
+    size_high u32
+    size_low u32
+    reserved0 u32
+    reserved1 u32
+    name [260]u16
+    alternate_name [14]u16
+}
+
+type CONSOLE_KEY_INPUT struct {
+    event_type u16
+    key_down i32
+    repeat_count u16
+    virtual_key u16
+    scan_code u16
+    character u16
+    control_state u32
+}
+
+type SECURITY_ATTRIBUTES struct {
+    length u32
+    descriptor int
+    inherit i32
+}
+
+type JOBOBJECT_EXTENDED_LIMIT_INFORMATION struct {
+    per_process_time int
+    per_job_time int
+    flags u32
+    minimum_working_set int
+    maximum_working_set int
+    active_process_limit u32
+    affinity int
+    priority_class u32
+    scheduling_class u32
+    io_counters [6]int
+    process_memory_limit int
+    job_memory_limit int
+    peak_process_memory int
+    peak_job_memory int
+}

@@ -1,9 +1,12 @@
 #include "checking/checking.h"
 #include "checking/reference_lifetime.h"
 
+#include <stdio.h>
 #include <string.h>
 
+#include "common/arena.h"
 #include "common/diagnostics.h"
+#include "common/suggest.h"
 
 static const char *print_function_name(ValueType type, bool line_end) {
     switch (type) {
@@ -19,8 +22,41 @@ static const char *print_function_name(ValueType type, bool line_end) {
 
 static ValueType check_print(Checker *checker, Expression *call, bool line_end, bool interpolated) {
     const char *name = call->call.name;
-    if (call->call.arguments.count != 1) {
-        compile_error(call->line, call->column, "%s takes exactly one argument, not %d", name, call->call.arguments.count);
+    if (call->call.arguments.count == 0) {
+        if (!line_end) {
+            call->call.is_print_sequence = true;
+            return TYPE_VOID;
+        }
+        Expression *empty = new_expression(EXPRESSION_STRING, call->line, call->column);
+        empty->string.bytes = "";
+        arena_list_push(&call->call.arguments, empty);
+    }
+    if (call->call.arguments.count > 1) {
+        if (interpolated) {
+            compile_error(call->line, call->column, "an interpolation needs a single value");
+        }
+        PointerList original = call->call.arguments;
+        call->call.arguments = (PointerList){0};
+        call->call.is_print_sequence = true;
+        for (int index = 0; index < original.count; index++) {
+            if (index > 0) {
+                Expression *space = new_expression(EXPRESSION_STRING, call->line, call->column);
+                space->string.bytes = " ";
+                space->string.length = 1;
+                Expression *sep = new_expression(EXPRESSION_CALL, call->line, call->column);
+                sep->call.name = name;
+                arena_list_push(&sep->call.arguments, space);
+                sep->type = check_print(checker, sep, false, true);
+                arena_list_push(&call->call.arguments, sep);
+            }
+            Expression *value = LIST_AT(original, Expression, index);
+            Expression *part = new_expression(EXPRESSION_CALL, value->line, value->column);
+            part->call.name = name;
+            arena_list_push(&part->call.arguments, value);
+            part->type = check_print(checker, part, line_end && index + 1 == original.count, false);
+            arena_list_push(&call->call.arguments, part);
+        }
+        return TYPE_VOID;
     }
     Expression *argument = LIST_AT(call->call.arguments, Expression, 0);
     if (argument->is_format) {
@@ -55,16 +91,17 @@ static ValueType check_print(Checker *checker, Expression *call, bool line_end, 
         if (argument->shape != NULL && argument->shape->element->kind == TYPE_CHAR) {
             type = TYPE_STRING;
         } else {
-            compile_error(argument->line, argument->column, "print a pointer's address as a number: %s((ulong)p)", name);
+            compile_error(argument->line, argument->column, "print a pointer's address as a number: %s(u64(p))", name);
         }
     }
     const char *output = checked_text ? (line_end ? "print_chars" : "write_chars") :
                          interpolated && type == TYPE_STRING && !line_end ? "write_string" : print_function_name(type, line_end);
     Function *target = find_function(checker->program, output);
     if (target == NULL) {
-        compile_error(call->line, call->column, "%s needs 'import stdio;' at the top of the file", name);
+        compile_error(call->line, call->column, "%s needs 'import stdio' at the top of the file", name);
     }
     call->call.target = target;
+    enqueue_library_check(checker->program, target);
     call->call.is_print = true;
     checker->program->native_stdio |= target->is_library &&
                                      (is_floating(type) || (!line_end && !interpolated && type == TYPE_STRING && !checked_text));
@@ -84,9 +121,10 @@ static void reject_readonly_borrow(const Expression *argument) {
 static void check_aggregate_argument(const Expression *argument, const Parameter *parameter, const Function *function, int index) {
     const Shape *wanted = parameter->shape;
     const Shape *given = argument->shape;
+    bool is_nil_slice = wanted->kind == TYPE_ARRAY && wanted->count < 0 && argument->type == TYPE_POINTER && given == NULL;
     bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX || argument->kind == EXPRESSION_FIELD;
     bool through_pointer = wanted->kind == TYPE_STRUCT && argument->type == TYPE_POINTER && given != NULL && same_shape(given->element, wanted);
-    bool fits = through_pointer ||
+    bool fits = is_nil_slice || through_pointer ||
                 (is_place && is_aggregate(argument->type) &&
                  (wanted->kind == TYPE_ARRAY ? given->kind == TYPE_ARRAY && same_shape(given->element, wanted->element)
                                              : same_shape(given, wanted)));
@@ -94,6 +132,37 @@ static void check_aggregate_argument(const Expression *argument, const Parameter
         compile_error(argument->line, argument->column, "argument %d of '%s' must be %s, not %s", index + 1, function->name,
                       describe_shape(wanted), is_aggregate(argument->type) ? describe_shape(given) : type_with_article(argument->type));
     }
+}
+
+static ValueType check_panic(Checker *checker, Expression *call) {
+    if (call->call.arguments.count > 1) {
+        compile_error(call->line, call->column, "panic takes at most one argument, not %d", call->call.arguments.count);
+    }
+    if (call->call.arguments.count == 0) {
+        Expression *fallback = new_expression(EXPRESSION_STRING, call->line, call->column);
+        fallback->string.bytes = "panic";
+        fallback->string.length = 5;
+        fallback->type = TYPE_STRING;
+        arena_list_push(&call->call.arguments, fallback);
+    } else {
+        Expression *argument = LIST_AT(call->call.arguments, Expression, 0);
+        ValueType type = check_expression(checker, argument);
+        if (managed_array(argument->shape) && argument->shape->element->kind == TYPE_CHAR) {
+            hoist_owned_temporary(checker, argument);
+            if (checker->function != NULL) {
+                checker->function->has_managed_values = true;
+            }
+        } else if (type != TYPE_STRING &&
+                   !(type == TYPE_POINTER && (argument->shape == NULL || argument->shape->element->kind == TYPE_CHAR)) &&
+                   !(type == TYPE_ARRAY && argument->shape != NULL && argument->shape->element->kind == TYPE_CHAR)) {
+            compile_error(argument->line, argument->column, "panic needs a string or error, not %s", type_with_article(type));
+        }
+    }
+    Function *target = panic_helper_function(checker->program, "__rz_panic");
+    call->call.name = target->name;
+    call->call.target = target;
+    call->shape = target->return_shape;
+    return TYPE_VOID;
 }
 
 static ValueType check_free(Checker *checker, Expression *call) {
@@ -138,9 +207,11 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
                                same_shape(argument->shape->element, parameter);
         bool by_reference = parameter->kind == TYPE_STRUCT && argument->type == TYPE_STRUCT && same_shape(argument->shape, parameter);
         bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX || argument->kind == EXPRESSION_FIELD;
-        bool by_array = parameter->kind == TYPE_ARRAY && is_place && argument->type == TYPE_ARRAY &&
-                        !managed_array(argument->shape) &&
-                        same_shape(argument->shape->element, parameter->element);
+        bool by_array = parameter->kind == TYPE_ARRAY &&
+                        ((parameter->count < 0 && argument->type == TYPE_POINTER && argument->shape == NULL) ||
+                         (is_place && argument->type == TYPE_ARRAY &&
+                          !managed_array(argument->shape) &&
+                          same_shape(argument->shape->element, parameter->element)));
         if (!through_pointer && !by_reference && !by_array && !can_store_shape(parameter, argument)) {
             compile_error(argument->line, argument->column, "argument %d must be %s, not %s", index + 1, describe_shape(parameter),
                           argument->shape != NULL && argument->type != TYPE_POINTER ? describe_shape(argument->shape) : type_with_article(argument->type));
@@ -152,6 +223,108 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
     }
     call->shape = signature->result;
     return signature->result->kind;
+}
+
+bool rewrite_package_call(Checker *checker, Expression *call) {
+    Expression *callee = call->call.callee;
+    if (callee == NULL || callee->kind != EXPRESSION_FIELD ||
+        callee->field.base == NULL || callee->field.base->kind != EXPRESSION_NAME) {
+        return false;
+    }
+    const char *pkg = callee->field.base->name.name;
+    const char *member = callee->field.name;
+    if (scopes_find(&checker->scopes, pkg) != NULL || find_enum(checker->program, pkg) != NULL) {
+        return false;
+    }
+    if (strcmp(pkg, "fmt") == 0 && (strcmp(member, "Println") == 0 || strcmp(member, "Print") == 0) &&
+        find_global(checker->program, "__fmt_loaded") != NULL) {
+        checker->program->uses_fmt = true;
+        call->call.callee = NULL;
+        call->call.name = strcmp(member, "Println") == 0 ? "print" : "printf";
+        return true;
+    }
+    size_t size = strlen(pkg) + strlen(member) + 3;
+    char *mangled = arena_alloc(size);
+    snprintf(mangled, size, "%s__%s", pkg, member);
+    if (find_function(checker->program, mangled) == NULL) {
+        if (strcmp(pkg, "fmt") == 0 && find_global(checker->program, "__fmt_loaded") != NULL) {
+            Suggestion suggest;
+            suggest_init(&suggest, member);
+            suggest_consider(&suggest, member, "Println");
+            suggest_consider(&suggest, member, "Print");
+            if (suggest.best != NULL) {
+                compile_error(call->line, call->column, "package 'fmt' has no function '%s'; did you mean 'fmt.%s'?",
+                              member, suggest.best);
+            }
+            compile_error(call->line, call->column, "package 'fmt' has no function '%s'", member);
+        }
+        size_t prefix_len = strlen(pkg) + 2;
+        char *prefix = arena_alloc(prefix_len + 1);
+        snprintf(prefix, prefix_len + 1, "%s__", pkg);
+        bool has_pkg = false;
+        Suggestion suggest;
+        suggest_init(&suggest, member);
+        for (int i = 0; i < checker->program->functions.count; i++) {
+            const char *fname = LIST_AT(checker->program->functions, Function, i)->name;
+            if (strncmp(fname, prefix, prefix_len) == 0) {
+                has_pkg = true;
+                suggest_consider(&suggest, member, fname + prefix_len);
+            }
+        }
+        if (has_pkg) {
+            if (suggest.best != NULL) {
+                compile_error(call->line, call->column, "package '%s' has no function '%s'; did you mean '%s.%s'?",
+                              pkg, member, pkg, suggest.best);
+            }
+            compile_error(call->line, call->column, "package '%s' has no function '%s'", pkg, member);
+        }
+        return false;
+    }
+    call->call.callee = NULL;
+    call->call.name = mangled;
+    return true;
+}
+
+bool rewrite_struct_method(Checker *checker, Expression *call) {
+    Expression *callee = call->call.callee;
+    if (callee == NULL || callee->kind != EXPRESSION_FIELD) {
+        return false;
+    }
+    Expression *base = callee->field.base;
+    ValueType base_type = check_expression(checker, base);
+    const StructType *structure = NULL;
+    if (base_type == TYPE_STRUCT && base->shape != NULL) {
+        structure = base->shape->structure;
+    } else if (base_type == TYPE_POINTER && base->shape != NULL && base->shape->element != NULL &&
+               base->shape->element->kind == TYPE_STRUCT) {
+        structure = base->shape->element->structure;
+    }
+    if (structure == NULL) {
+        return false;
+    }
+    size_t size = strlen(structure->name) + strlen(callee->field.name) + 3;
+    char *mangled = arena_alloc(size);
+    snprintf(mangled, size, "%s__%s", structure->name, callee->field.name);
+    Function *method = find_function(checker->program, mangled);
+    if (method == NULL || method->parameters.count == 0) {
+        return false;
+    }
+    const Parameter *receiver = LIST_AT(method->parameters, Parameter, 0);
+    Expression *receiver_arg = base;
+    if (receiver->type == TYPE_POINTER && base_type == TYPE_STRUCT) {
+        Expression *address = new_expression(EXPRESSION_ADDRESS, base->line, base->column);
+        address->unary.operand = base;
+        receiver_arg = address;
+    }
+    PointerList arguments = {0};
+    arena_list_push(&arguments, receiver_arg);
+    for (int i = 0; i < call->call.arguments.count; i++) {
+        arena_list_push(&arguments, call->call.arguments.items[i]);
+    }
+    call->call.callee = NULL;
+    call->call.name = method->name;
+    call->call.arguments = arguments;
+    return true;
 }
 
 ValueType check_call(Checker *checker, Expression *call) {
@@ -169,10 +342,20 @@ ValueType check_call(Checker *checker, Expression *call) {
             call->call.callee = callee;
         }
     }
-    if (call->call.callee != NULL && !rewrite_array_method(checker, call)) {
+    if (call->call.callee != NULL && !rewrite_package_call(checker, call) &&
+        !rewrite_array_method(checker, call) && !rewrite_struct_method(checker, call)) {
+        if (call->call.callee->kind == EXPRESSION_FIELD &&
+            call->call.callee->field.base->type == TYPE_STRING &&
+            strcmp(call->call.callee->field.name, "Error") == 0 &&
+            call->call.arguments.count == 0) {
+            Expression base_copy = *call->call.callee->field.base;
+            *call = base_copy;
+            return TYPE_STRING;
+        }
         return check_indirect_call(checker, call);
     }
     if (strcmp(call->call.name, "print") == 0) {
+        checker->program->uses_stdio = true;
         return check_print(checker, call, true, false);
     }
     if (strcmp(call->call.name, "free") == 0) {
@@ -189,6 +372,9 @@ ValueType check_call(Checker *checker, Expression *call) {
         if (strcmp(call->call.name, "shrink_string") == 0) {
             return check_shrink_string(checker, call);
         }
+        if (strcmp(call->call.name, "clone") == 0) {
+            return check_clone(checker, call);
+        }
         if (strcmp(call->call.name, "has_key") == 0) {
             return check_map_membership(checker, call);
         }
@@ -196,9 +382,70 @@ ValueType check_call(Checker *checker, Expression *call) {
             return check_slice(checker, call);
         }
         if (strcmp(call->call.name, "printf") == 0) {
+            checker->program->uses_stdio = true;
             return check_print(checker, call, false, false);
         }
+        if (strcmp(call->call.name, "panic") == 0) {
+            return check_panic(checker, call);
+        }
+        if (strcmp(call->call.name, "error") == 0 && call->call.arguments.count == 1) {
+            Expression *operand = LIST_AT(call->call.arguments, Expression, 0);
+            ValueType operand_type = check_expression(checker, operand);
+            if (operand_type != TYPE_STRING &&
+                !(operand_type == TYPE_POINTER && (operand->shape == NULL || operand->shape->element->kind == TYPE_CHAR))) {
+                compile_error(operand->line, operand->column, "error() needs a string or nil, not %s", type_with_article(operand_type));
+            }
+            Expression copy = *operand;
+            *call = copy;
+            call->type = TYPE_STRING;
+            call->shape = NULL;
+            return TYPE_STRING;
+        }
+        if (strcmp(call->call.name, "len") == 0) {
+            if (call->call.arguments.count != 1) {
+                compile_error(call->line, call->column, "len takes exactly one argument, not %d", call->call.arguments.count);
+            }
+            Expression *base = LIST_AT(call->call.arguments, Expression, 0);
+            call->kind = EXPRESSION_FIELD;
+            call->field.base = base;
+            call->field.name = "length";
+            call->field.field = NULL;
+            call->field.is_length = false;
+            return check_field(checker, call);
+        }
+        if (call->call.arguments.count == 1 && find_enum(checker->program, call->call.name) != NULL) {
+            Shape *enum_shape = new_shape(TYPE_STRUCT, call->line, call->column);
+            enum_shape->struct_name = call->call.name;
+            Expression *operand = LIST_AT(call->call.arguments, Expression, 0);
+            call->kind = EXPRESSION_CAST;
+            call->cast.shape = enum_shape;
+            call->cast.target = TYPE_STRUCT;
+            call->cast.operand = operand;
+            return check_expression(checker, call);
+        }
+        Suggestion suggest;
+        suggest_init(&suggest, call->call.name);
+        static const char *const BUILTINS[] = {
+            "print", "printf", "len", "panic", "clone", "slice", "free", "error", "has_key",
+        };
+        for (size_t i = 0; i < sizeof BUILTINS / sizeof BUILTINS[0]; i++) {
+            suggest_consider(&suggest, call->call.name, BUILTINS[i]);
+        }
+        for (int i = 0; i < checker->program->functions.count; i++) {
+            suggest_consider(&suggest, call->call.name, LIST_AT(checker->program->functions, Function, i)->name);
+        }
+        if (suggest.best != NULL) {
+            compile_error(call->line, call->column, "function '%s' is not declared; did you mean '%s'?",
+                          call->call.name, suggest.best);
+        }
         compile_error(call->line, call->column, "function '%s' is not declared", call->call.name);
+    }
+    if (function != NULL) {
+        function->is_referenced = true;
+    }
+    if (function->is_generic) {
+        function = specialize_generic_function(checker, function, call);
+        call->call.name = function->name;
     }
     if (strcmp(function->name, "input") == 0 && function->is_library && call->call.arguments.count == 0 &&
         function->parameters.count == 1) {
@@ -209,7 +456,7 @@ ValueType check_call(Checker *checker, Expression *call) {
     if (function->is_library && call->call.arguments.count == 1 && function->parameters.count == 0) {
         const char *prompted = strcmp(function->name, "read_int") == 0 ? "read_int_prompt" :
                                strcmp(function->name, "read_long") == 0 ? "read_long_prompt" :
-                               strcmp(function->name, "read_double") == 0 ? "read_double_prompt" : NULL;
+                               strcmp(function->name, "read_float") == 0 || strcmp(function->name, "read_double") == 0 ? "read_double_prompt" : NULL;
         Function *replacement = prompted != NULL ? find_function(checker->program, prompted) : NULL;
         if (replacement != NULL) {
             function = replacement;
@@ -234,7 +481,15 @@ ValueType check_call(Checker *checker, Expression *call) {
         }
         if (is_aggregate(parameter->type) && !managed_array(parameter->shape)) {
             if (managed_array(argument->shape)) {
-                compile_error(argument->line, argument->column, "a managed array needs a checked array parameter");
+                hoist_owned_temporary(checker, argument);
+                if (parameter->shape->kind != TYPE_ARRAY || !same_shape(argument->shape->element, parameter->shape->element)) {
+                    compile_error(argument->line, argument->column, "argument %d of '%s' must be %s, not %s", index + 1,
+                                  function->name, describe_shape(parameter->shape), describe_shape(argument->shape));
+                }
+                if (checker->function != NULL) {
+                    checker->function->has_managed_values = true;
+                }
+                continue;
             }
             reject_readonly_borrow(argument);
             check_aggregate_argument(argument, parameter, function, index);
@@ -258,6 +513,7 @@ ValueType check_call(Checker *checker, Expression *call) {
         }
     }
     call->call.target = function;
+    enqueue_library_check(checker->program, function);
     call->shape = function->return_shape;
     if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
 #ifdef RAZUM_LINUX32_ENCODER

@@ -1,15 +1,17 @@
-import json.types;
+import (
+    json.types
+)
 
-int json_at(JsonToken *tokens, int used, int array, int element) {
-    if (element < 0 || array < 0 || array >= used || tokens[array].kind != JSON_ARRAY) {
-        return -1;
+func json_at(tokens *JsonToken, used i32, array i32, element i32) i32 {
+    if element < 0 || array < 0 || array >= used || tokens[array].kind != JSON_ARRAY {
+        return -1
     }
-    int end = tokens[array].next;
-    for (int index = array + 1; index < end; index = tokens[index].next) {
-        if (element == 0) {
-            return index;
+    var end i32 = tokens[array].next
+    for index := i32(array + 1); index < end; index = tokens[index].next {
+        if element == 0 {
+            return index
         }
-        element--;
+        element--
     }
-    return -1;
+    return -1
 }

@@ -1,22 +1,26 @@
-struct HttpWinWsState {
-    long read_ready;
-    long closed;
-    long write_ready;
-    byte *data;
-    uint read_error;
-    uint write_error;
-    uint received;
-    uint kind;
-    int used;
-    bool pending;
-    bool callback;
+type HttpWinWsState struct {
+    read_ready int
+    closed int
+    write_ready int
+    data *byte
+    read_error u32
+    write_error u32
+    received u32
+    kind u32
+    used i32
+    pending bool
+    callback bool
 }
 
-const uint HTTP_WIN_UPGRADE_WEBSOCKET = 114;
-const uint HTTP_WIN_WRITE_COMPLETE = 0x00100000;
+const HTTP_WIN_UPGRADE_WEBSOCKET u32 = 114
+const HTTP_WIN_WRITE_COMPLETE u32 = 1048576
 
-extern "winhttp" int WinHttpSetTimeouts(long handle, int resolve_ms, int connect_ms, int send_ms, int receive_ms);
-extern "winhttp" long WinHttpWebSocketCompleteUpgrade(long request, long context);
-extern "winhttp" uint WinHttpWebSocketSend(long socket, uint kind, byte *data, uint size);
-extern "winhttp" uint WinHttpWebSocketReceive(long socket, byte *data, uint size, uint *read, uint *kind);
-extern "winhttp" uint WinHttpWebSocketQueryCloseStatus(long socket, ushort *status, void *reason, uint capacity, uint *received);
+extern "winhttp" func WinHttpSetTimeouts(handle int, resolve_ms i32, connect_ms i32, send_ms i32, receive_ms i32) i32
+
+extern "winhttp" func WinHttpWebSocketCompleteUpgrade(request int, context int) int
+
+extern "winhttp" func WinHttpWebSocketSend(socket int, kind u32, data *byte, size u32) u32
+
+extern "winhttp" func WinHttpWebSocketReceive(socket int, data *byte, size u32, read *u32, kind *u32) u32
+
+extern "winhttp" func WinHttpWebSocketQueryCloseStatus(socket int, status *u16, reason *void, capacity u32, received *u32) u32

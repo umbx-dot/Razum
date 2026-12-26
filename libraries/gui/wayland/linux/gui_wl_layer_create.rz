@@ -1,19 +1,21 @@
-import gui.state;
-import gui.wire;
-import text;
+import (
+    gui.state
+    gui.wire
+    text
+)
 
-bool gui_wl_layer_create() {
-    uint words[32];
-    words[0] = gui_desktop.wl_layer_shell;
-    words[2] = gui_desktop.wl_layer_surface;
-    words[3] = gui_desktop.wl_surface;
-    words[4] = 0;
-    words[5] = 3;
-    byte *bytes = (byte *)&words[0];
-    int at = gui_wl_put_text(bytes, 24, "razum-overlay");
-    if (at > 128) {
-        return false;
+func gui_wl_layer_create() bool {
+    var words [32]u32
+    words[0] = gui_desktop.wl_layer_shell
+    words[2] = gui_desktop.wl_layer_surface
+    words[3] = gui_desktop.wl_surface
+    words[4] = 0
+    words[5] = 3
+    var bytes *byte = (*byte)(&words[0])
+    var at i32 = gui_wl_put_text(bytes, 24, "razum-overlay")
+    if at > 128 {
+        return false
     }
-    words[1] = (uint)(at << 16);
-    return gui_send((long)&words[0], at);
+    words[1] = u32(at << 16)
+    return gui_send(int(&words[0]), at)
 }

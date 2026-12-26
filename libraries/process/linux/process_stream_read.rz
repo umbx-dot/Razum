@@ -1,12 +1,14 @@
-import linux;
+import (
+    linux
+)
 
-int process_stream_read(ProcessStream stream, byte *bytes, int capacity) {
-    if (stream.child <= 0 || bytes == null || capacity <= 0) {
-        return -1;
+func process_stream_read(stream ProcessStream, bytes *byte, capacity i32) i32 {
+    if stream.child <= 0 || bytes == nil || capacity <= 0 {
+        return -1
     }
-    long count = EINTR;
-    while (count == EINTR) {
-        count = system_call(SYS_READ, stream.output, (long)bytes, capacity, 0);
+    var count int = EINTR
+    for count == EINTR {
+        count = system_call(SYS_READ, stream.output, int(bytes), capacity, 0)
     }
-    return count == EAGAIN ? 0 : count > 0 ? (int)count : -1;
+    return count == EAGAIN ? 0 : count > 0 ? i32(count) : -1
 }

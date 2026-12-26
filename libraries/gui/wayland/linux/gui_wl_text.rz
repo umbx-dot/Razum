@@ -1,20 +1,22 @@
-import gui.wire;
-import text;
+import (
+    gui.wire
+    text
+)
 
-bool gui_wl_text(uint object, int opcode, string label) {
-    uint words[259];
-    long size = length(label);
-    if (size > 1023) {
-        return false;
+func gui_wl_text(object u32, opcode i32, label string) bool {
+    var words [259]u32
+    var size int = length(label)
+    if size > 1023 {
+        return false
     }
-    int count = (int)size + 1;
-    int bytes = 12 + ((count + 3) & ~3);
-    words[0] = object;
-    words[1] = (uint)((bytes << 16) | opcode);
-    words[2] = (uint)count;
-    byte *target = (byte *)&words[3];
-    for (int i = 0; i < count - 1; i++) {
-        target[i] = (byte)label[i];
+    var count i32 = i32(size) + 1
+    var bytes i32 = 12 + (count + 3 & ~3)
+    words[0] = object
+    words[1] = u32(bytes << 16 | opcode)
+    words[2] = u32(count)
+    var target *byte = (*byte)(&words[3])
+    for i := i32(0); i < count - 1; i++ {
+        target[i] = byte(label[i])
     }
-    return gui_send((long)&words[0], bytes);
+    return gui_send(int(&words[0]), bytes)
 }

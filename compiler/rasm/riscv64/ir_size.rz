@@ -1,45 +1,39 @@
-import bridge.instruction
-import riscv64.int_binary
-import riscv64.immediate
-import riscv64.instruction
-import riscv64.stack_offset
-import riscv64.thread_primitive
+import (
+    bridge.instruction
+    riscv64.int_binary
+    riscv64.immediate
+    riscv64.instruction
+    riscv64.stack_offset
+    riscv64.thread_primitive
+)
 
-int riscv64_ir_size(EncoderInstruction *instruction, Riscv64Instruction words[]) {
-    switch (instruction.operation) {
-    case EncoderOperation.LABEL, EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64,
-         EncoderOperation.CMP_REG32, EncoderOperation.CMP_REG64:
+func riscv64_ir_size(instruction *EncoderInstruction, words []Riscv64Instruction) i32 {
+    switch instruction.operation {
+    case EncoderOperation.LABEL, EncoderOperation.TEST_REG32, EncoderOperation.TEST_REG64, EncoderOperation.CMP_REG32, EncoderOperation.CMP_REG64:
         return 0
     case EncoderOperation.MOV_IMM:
-        return riscv64_immediate(words, -1, 0, (long)(int)instruction.second)
+        return riscv64_immediate(words, -1, 0, int(i32(instruction.second)))
     case EncoderOperation.MOV_LITERAL:
-        return riscv64_immediate(words, -1, 0, (long)(((ulong)instruction.extra << 32) | instruction.second))
-    case EncoderOperation.ADDRESS_STACK, EncoderOperation.ADD_RSP, EncoderOperation.SUB_RSP,
-         EncoderOperation.LOAD_STACK32, EncoderOperation.RISCV64_LOAD_STACK64, EncoderOperation.STORE_STACK32, EncoderOperation.STORE_STACK64:
-        return riscv64_stack_offset(words, -1, instruction.operation, 0, (int)instruction.second)
-    case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.DATA_ADDRESS, EncoderOperation.PUSH,
-         EncoderOperation.POP, EncoderOperation.LINUX_EXIT, EncoderOperation.RISCV64_EXTEND_UNSIGNED,
-         EncoderOperation.RISCV64_UNSIGNED_DIVMOD, EncoderOperation.RISCV64_NARROW, EncoderOperation.RISCV64_GLOBAL_ADDRESS,
-         EncoderOperation.RISCV64_CODE_ADDRESS:
+        return riscv64_immediate(words, -1, 0, int(u64(instruction.extra) << 32 | instruction.second))
+    case EncoderOperation.ADDRESS_STACK, EncoderOperation.ADD_RSP, EncoderOperation.SUB_RSP, EncoderOperation.LOAD_STACK32, EncoderOperation.RISCV64_LOAD_STACK64, EncoderOperation.STORE_STACK32, EncoderOperation.STORE_STACK64:
+        return riscv64_stack_offset(words, -1, instruction.operation, 0, i32(instruction.second))
+    case EncoderOperation.CALL, EncoderOperation.JUMP, EncoderOperation.DATA_ADDRESS, EncoderOperation.PUSH, EncoderOperation.POP, EncoderOperation.LINUX_EXIT, EncoderOperation.RISCV64_EXTEND_UNSIGNED, EncoderOperation.RISCV64_UNSIGNED_DIVMOD, EncoderOperation.RISCV64_NARROW, EncoderOperation.RISCV64_GLOBAL_ADDRESS, EncoderOperation.RISCV64_CODE_ADDRESS:
         return 2
     case EncoderOperation.JUMP_IF:
         return 3
     case EncoderOperation.RISCV64_EXTERNAL_BRANCH:
-        return instruction.second == (uint)EncoderOperation.JUMP_IF ? 3 : 2
+        return instruction.second == u32(EncoderOperation.JUMP_IF) ? 3 : 2
     case EncoderOperation.RISCV64_THREAD_PRIMITIVE:
         return riscv64_thread_primitive_size(instruction.first)
     case EncoderOperation.RISCV64_INT_BINARY:
-        switch (instruction.first) {
-        case Riscv64IntBinary.DIVIDE, Riscv64IntBinary.REMAINDER: return 3
-        case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL, Riscv64IntBinary.LESS_EQUAL, Riscv64IntBinary.GREATER_EQUAL: return 2
+        switch instruction.first {
+        case Riscv64IntBinary.DIVIDE, Riscv64IntBinary.REMAINDER:
+            return 3
+        case Riscv64IntBinary.EQUAL, Riscv64IntBinary.NOT_EQUAL, Riscv64IntBinary.LESS_EQUAL, Riscv64IntBinary.GREATER_EQUAL:
+            return 2
         }
         return 1
-    case EncoderOperation.MOV_REG32, EncoderOperation.MOV_REG64, EncoderOperation.ZERO_REG32, EncoderOperation.RET,
-         EncoderOperation.CALL_REG, EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8,
-         EncoderOperation.ADD_REG32, EncoderOperation.SUB_REG32, EncoderOperation.MUL_REG32, EncoderOperation.MUL_REG64,
-         EncoderOperation.RISCV64_LOAD_MEMORY, EncoderOperation.RISCV64_STORE_MEMORY, EncoderOperation.RISCV64_SCALE_INDEX,
-         EncoderOperation.TRAP, EncoderOperation.RISCV64_FP, EncoderOperation.RISCV64_ADD_IMM,
-         EncoderOperation.RISCV64_ASM_WORD:
+    case EncoderOperation.MOV_REG32, EncoderOperation.MOV_REG64, EncoderOperation.ZERO_REG32, EncoderOperation.RET, EncoderOperation.CALL_REG, EncoderOperation.SYSCALL, EncoderOperation.ADD_REG64, EncoderOperation.SUB_REG64, EncoderOperation.CMP_IMM8, EncoderOperation.ADD_REG32, EncoderOperation.SUB_REG32, EncoderOperation.MUL_REG32, EncoderOperation.MUL_REG64, EncoderOperation.RISCV64_LOAD_MEMORY, EncoderOperation.RISCV64_STORE_MEMORY, EncoderOperation.RISCV64_SCALE_INDEX, EncoderOperation.TRAP, EncoderOperation.RISCV64_FP, EncoderOperation.RISCV64_ADD_IMM, EncoderOperation.RISCV64_ASM_WORD:
         return 1
     }
     return -1

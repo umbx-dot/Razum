@@ -1,16 +1,18 @@
-import http.state;
-import http.connection;
+import (
+    http.state
+    http.connection
+)
 
-void http_sweep_worker(HttpWorker *worker, ulong now) {
-    HttpServer *server = worker.server;
-    HttpConnection *connection = worker.connections;
-    while (connection != null) {
-        HttpConnection *next = connection.next;
-        bool busy = connection.pending != null || connection.outgoing != null;
-        ulong limit = busy ? server.request_timeout : server.idle_timeout;
-        if (now - connection.last_active > limit) {
-            http_close(worker, connection);
+func http_sweep_worker(worker *HttpWorker, now u64) {
+    var server *HttpServer = worker.server
+    var connection *HttpConnection = worker.connections
+    for connection != nil {
+        var next *HttpConnection = connection.next
+        var busy bool = connection.pending != nil || connection.outgoing != nil
+        var limit u64 = busy ? server.request_timeout : server.idle_timeout
+        if now - connection.last_active > limit {
+            http_close(worker, connection)
         }
-        connection = next;
+        connection = next
     }
 }

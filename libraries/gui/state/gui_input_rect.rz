@@ -1,8 +1,8 @@
-struct GuiInputRect {
-    int x;
-    int y;
-    int width;
-    int height;
+type GuiInputRect struct {
+    x i32
+    y i32
+    width i32
+    height i32
 }
 
-const int GUI_INPUT_RECT_COUNT = 16;
+const GUI_INPUT_RECT_COUNT i32 = 16

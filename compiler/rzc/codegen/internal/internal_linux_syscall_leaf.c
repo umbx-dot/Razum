@@ -11,15 +11,15 @@ bool internal_linux_syscall_leaf(InternalProgram *program, const InternalFunctio
     bool riscv64 = program->cpu == TARGET_CPU_RISCV64;
     int number = riscv64 ? ENCODER_RISCV64_SYSCALL_NUMBER : ENCODER_ARM64_RESULT;
     EncoderOperation syscall_op = riscv64 ? ENCODER_SYSCALL : ENCODER_ARM64_SYSCALL;
-    if (strcmp(function->source_path, "<rzc>/libraries/linux/read_clock.rz") == 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/os/linux/read_clock.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, ENCODER_MOV_IMM, number, 113);
         internal_instruction(program, syscall_op, 0, 0);
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/linux/system_call.rz") != 0 &&
-        strcmp(function->source_path, "<rzc>/libraries/linux/system_call6.rz") != 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/os/linux/system_call.rz") != 0 &&
+        strcmp(function->source_path, "<rzc>/libraries/os/linux/system_call6.rz") != 0) {
         return false;
     }
     int arguments = function->parameters.count - 1;

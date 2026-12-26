@@ -1,64 +1,87 @@
-double arm64_parse_real(string line) {
-    if ((ulong)line == 0) { return 0.0 }
-    unsafe {
-        long at = 0
-        while (line[at] == " ") { at++ }
-        bool negative = line[at] == "-"
-        if (negative) { at++ }
-        ulong mantissa = 0
-        int scale = 0
-        bool has_digit = false
-        bool has_radix = false
-        while (true) {
-            int digit = (int)line[at] - 48
-            if (digit < 0 || digit > 9) { break }
-            has_digit = true
-            if (mantissa > 1844674407370955160) { scale++ }
-            else { mantissa = mantissa * 10 + (ulong)digit }
+func arm64_parse_real(line string) float {
+    if u64(line) == 0 {
+        return 0.0
+    }
+    {
+        var at int = 0
+        for line[at] == " " {
             at++
         }
-        if (line[at] == ".") {
+        var negative bool = line[at] == "-"
+        if negative {
+            at++
+        }
+        var mantissa u64 = 0
+        var scale i32 = 0
+        var has_digit bool = false
+        var has_radix bool = false
+        for {
+            var digit i32 = i32(line[at]) - 48
+            if digit < 0 || digit > 9 {
+                break
+            }
+            has_digit = true
+            if mantissa > 1844674407370955160 {
+                scale++
+            } else {
+                mantissa = mantissa * 10 + u64(digit)
+            }
+            at++
+        }
+        if line[at] == "." {
             has_radix = true
             at++
-            while (true) {
-                int digit = (int)line[at] - 48
-                if (digit < 0 || digit > 9) { break }
+            for {
+                var digit i32 = i32(line[at]) - 48
+                if digit < 0 || digit > 9 {
+                    break
+                }
                 has_digit = true
-                if (mantissa <= 1844674407370955160) {
-                    mantissa = mantissa * 10 + (ulong)digit
+                if mantissa <= 1844674407370955160 {
+                    mantissa = mantissa * 10 + u64(digit)
                     scale--
                 }
                 at++
             }
         }
-        if (!has_digit) { return 0.0 }
-        if (line[at] == "e" || line[at] == "E") {
+        if !has_digit {
+            return 0.0
+        }
+        if line[at] == "e" || line[at] == "E" {
             has_radix = true
             at++
-            bool exponent_negative = line[at] == "-"
-            if (exponent_negative || line[at] == "+") { at++ }
-            int digit = (int)line[at] - 48
-            if (digit < 0 || digit > 9) { return 0.0 }
-            int exponent = 0
-            while (digit >= 0 && digit <= 9) {
-                if (exponent < 100000) { exponent = exponent * 10 + digit }
+            var exponent_negative bool = line[at] == "-"
+            if exponent_negative || line[at] == "+" {
                 at++
-                digit = (int)line[at] - 48
+            }
+            var digit i32 = i32(line[at]) - 48
+            if digit < 0 || digit > 9 {
+                return 0.0
+            }
+            var exponent i32 = 0
+            for digit >= 0 && digit <= 9 {
+                if exponent < 100000 {
+                    exponent = exponent * 10 + digit
+                }
+                at++
+                digit = i32(line[at]) - 48
             }
             scale += exponent_negative ? -exponent : exponent
         }
-        bool single = line[at] == "f" || line[at] == "F"
-        if (!has_radix && !single) {
-            ulong limit = negative ? (ulong)9223372036854775808 : (ulong)9223372036854775807
-            if (scale != 0 || mantissa > limit) { return 0.0 }
-            return (double)(negative ? -(long)mantissa : (long)mantissa)
+        var single bool = line[at] == "f" || line[at] == "F"
+        if !has_radix && !single {
+            var limit u64 = negative ? u64(9223372036854775808) : u64(9223372036854775807)
+            if scale != 0 || mantissa > limit {
+                return 0.0
+            }
+            return float(negative ? -int(mantissa) : int(mantissa))
         }
-        if ((mantissa >> 63) != 0) {
+        if mantissa >> 63 != 0 {
             mantissa /= 10
             scale++
         }
-        double magnitude = arm64_scaled_decimal(mantissa, scale)
-        double value = negative ? -magnitude : magnitude
-        return single ? (double)(float)value : value
+        var magnitude float = arm64_scaled_decimal(mantissa, scale)
+        var value float = negative ? -magnitude : magnitude
+        return single ? float(f32(value)) : value
     }
 }

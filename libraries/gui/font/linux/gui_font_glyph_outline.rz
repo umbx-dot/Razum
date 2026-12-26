@@ -1,26 +1,26 @@
-bool gui_font_glyph_outline(GuiFontOutline *outline, int glyph, GuiFontTransform transform, int depth) {
-    if (glyph >= gui_font_face.glyph_count || depth > 8 || outline.glyphs >= 64) {
-        return false;
+func gui_font_glyph_outline(outline *GuiFontOutline, glyph i32, transform GuiFontTransform, depth i32) bool {
+    if glyph >= gui_font_face.glyph_count || depth > 8 || outline.glyphs >= 64 {
+        return false
     }
-    outline.glyphs++;
-    byte *bytes = gui_font_face.data;
-    int entry = gui_font_face.locations.offset + glyph * (gui_font_face.long_locations ? 4 : 2);
-    uint first = gui_font_face.long_locations ? gui_font_u32(bytes, entry) : (uint)gui_font_u16(bytes, entry) * 2;
-    uint last = gui_font_face.long_locations ? gui_font_u32(bytes, entry + 4) : (uint)gui_font_u16(bytes, entry + 2) * 2;
-    if (first > last || last > (uint)gui_font_face.glyphs.size) {
-        return false;
+    outline.glyphs++
+    var bytes *byte = gui_font_face.data
+    var entry i32 = gui_font_face.locations.offset + glyph * (gui_font_face.long_locations ? 4 : 2)
+    var first u32 = gui_font_face.long_locations ? gui_font_u32(bytes, entry) : u32(gui_font_u16(bytes, entry)) * 2
+    var last u32 = gui_font_face.long_locations ? gui_font_u32(bytes, entry + 4) : u32(gui_font_u16(bytes, entry + 2)) * 2
+    if first > last || last > u32(gui_font_face.glyphs.size) {
+        return false
     }
-    if (first == last) {
-        return true;
+    if first == last {
+        return true
     }
-    if (last - first < 10) {
-        return false;
+    if last - first < 10 {
+        return false
     }
-    int at = gui_font_face.glyphs.offset + (int)first;
-    int end = gui_font_face.glyphs.offset + (int)last;
-    int contours = gui_font_s16(bytes, at);
-    if (contours >= 0) {
-        return gui_font_simple(outline, bytes, at + 10, end, contours, transform);
+    var at i32 = gui_font_face.glyphs.offset + i32(first)
+    var end i32 = gui_font_face.glyphs.offset + i32(last)
+    var contours i32 = gui_font_s16(bytes, at)
+    if contours >= 0 {
+        return gui_font_simple(outline, bytes, at + 10, end, contours, transform)
     }
-    return gui_font_compound(outline, bytes, at + 10, end, transform, depth);
+    return gui_font_compound(outline, bytes, at + 10, end, transform, depth)
 }

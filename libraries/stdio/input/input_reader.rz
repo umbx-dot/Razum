@@ -1,8 +1,8 @@
-struct InputReader {
-    long handle
-    bool console
-    int pending
-    int position
-    int length
-    char bytes[4]
+type InputReader struct {
+    handle int
+    console bool
+    pending i32
+    position i32
+    length i32
+    bytes [4]char
 }

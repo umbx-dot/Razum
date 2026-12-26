@@ -1,4 +1,4 @@
-int futex_compare_exchange(long *word, int expected, int desired) {
+func futex_compare_exchange(word *int, expected i32, desired i32) i32 {
     asm {
         mov rcx, qword [rsp + .word]
         mov eax, dword [rsp + .expected]

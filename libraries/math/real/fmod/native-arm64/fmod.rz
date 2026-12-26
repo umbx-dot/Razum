@@ -1,56 +1,61 @@
-double fmod(double value, double divisor) {
-    const ulong sign_mask = 0x8000000000000000
-    const ulong fraction_mask = 0x000fffffffffffff
-    const ulong infinity = 0x7ff0000000000000
-    const ulong normal = 0x0010000000000000
-    ulong left_bits = 0
-    ulong right_bits = 0
-    unsafe {
-        left_bits = *(ulong *)&value
-        right_bits = *(ulong *)&divisor
+func fmod(value float, divisor float) float {
+    const sign_mask u64 = 9223372036854775808
+    const fraction_mask u64 = 4503599627370495
+    const infinity u64 = 9218868437227405312
+    const normal u64 = 4503599627370496
+    var left_bits u64 = 0
+    var right_bits u64 = 0
+    left_bits = *(*u64)(&value)
+    right_bits = *(*u64)(&divisor)
+    var left u64 = left_bits & ~sign_mask
+    var right u64 = right_bits & ~sign_mask
+    if left > infinity || right > infinity {
+        return value + divisor
     }
-    ulong left = left_bits & ~sign_mask
-    ulong right = right_bits & ~sign_mask
-    if (left > infinity || right > infinity) { return value + divisor }
-    if (left == infinity) { return value - value }
-    if (right == 0) { return divisor / divisor }
-    if (left < right) { return value }
-
-    int left_scale = (int)(left >> 52)
-    int right_scale = (int)(right >> 52)
-    left = (left & fraction_mask) | (left_scale == 0 ? (ulong)0 : normal)
-    right = (right & fraction_mask) | (right_scale == 0 ? (ulong)0 : normal)
+    if left == infinity {
+        return value - value
+    }
+    if right == 0 {
+        return divisor / divisor
+    }
+    if left < right {
+        return value
+    }
+    var left_scale i32 = i32(left >> 52)
+    var right_scale i32 = i32(right >> 52)
+    left = left & fraction_mask | (left_scale == 0 ? u64(0) : normal)
+    right = right & fraction_mask | (right_scale == 0 ? u64(0) : normal)
     left_scale = left_scale == 0 ? -1074 : left_scale - 1075
     right_scale = right_scale == 0 ? -1074 : right_scale - 1075
-    while (left < normal) {
+    for left < normal {
         left <<= 1
         left_scale--
     }
-    while (right < normal) {
+    for right < normal {
         right <<= 1
         right_scale--
     }
-    int shifts = left_scale - right_scale
-    while (shifts > 11 && left != 0) {
-        left = (left % right) << 11
+    var shifts i32 = left_scale - right_scale
+    for shifts > 11 && left != 0 {
+        left = left % right << 11
         shifts -= 11
     }
-    ulong remainder = left == 0 ? (ulong)0 : ((left % right) << shifts) % right
-    ulong bits = left_bits & sign_mask
-    if (remainder != 0) {
-        while (remainder < normal) {
+    var remainder u64 = left == 0 ? u64(0) : (left % right << shifts) % right
+    var bits u64 = left_bits & sign_mask
+    if remainder != 0 {
+        for remainder < normal {
             remainder <<= 1
             right_scale--
         }
-        if (right_scale < -1074) {
-            bits |= remainder >> (-1074 - right_scale)
+        if right_scale < -1074 {
+            bits |= remainder >> -1074 - right_scale
         } else {
-            bits |= ((ulong)(right_scale + 1075) << 52) | (remainder & fraction_mask)
+            bits |= u64(right_scale + 1075) << 52 | remainder & fraction_mask
         }
     }
-    double result
-    unsafe {
-        ulong *result_bits = (ulong *)&result;
+    var result float
+    {
+        var result_bits *u64 = (*u64)(&result)
         *result_bits = bits
     }
     return result

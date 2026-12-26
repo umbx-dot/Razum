@@ -1,36 +1,75 @@
-struct NetAddress {
-    int length;
-    byte bytes[128];
+type NetAddress struct {
+    length i32
+    bytes [128]byte
 }
 
-const int NET_IPV4 = 4;
-const int NET_IPV6 = 6;
-const int NET_ETHERNET = 17;
-const int NET_STREAM = 1;
-const int NET_DATAGRAM = 2;
-const int NET_RAW = 3;
-const int NET_ICMP = 1;
-const int NET_TCP = 6;
-const int NET_UDP = 17;
-const int NET_ICMPV6 = 58;
-const int NET_ETHERTYPE_IPV4 = 0x0800;
-const int NET_ETHERTYPE_ARP = 0x0806;
-const int NET_ETHERTYPE_IPV6 = 0x86DD;
-const int NET_READ = 1;
-const int NET_WRITE = 2;
-const int NET_HANGUP = 4;
-const int NET_POLL_ERROR = 8;
-const int NET_BAD_SOCKET = 16;
-const int NET_SHUT_READ = 0;
-const int NET_SHUT_WRITE = 1;
-const int NET_SHUT_BOTH = 2;
-const int NET_INVALID = -30000;
-const int NET_UNSUPPORTED = -30001;
-const int NET_NOT_FOUND = -30002;
-const int NET_DNS_REPLY = -30003;
-const int NET_DNS_TRUNCATED = -30004;
-const int NET_TIMEOUT = -30005;
-const int NET_EOF = -30006;
-const int NET_WOULD_BLOCK = -30007;
-const int NET_LINE_TOO_LONG = -30008;
-const int NET_CLOCK_ERROR = -30009;
+type NetIoVec struct {
+    data *byte
+    length int
+}
+
+type NetMessage struct {
+    address *NetAddress
+    buffers *NetIoVec
+    buffer_count i32
+    control *byte
+    control_length i32
+    flags i32
+}
+
+type NetInterface struct {
+    name [16]char
+    index i32
+    flags u32
+    mtu i32
+    has_ipv4 bool
+    ipv4 NetAddress
+    has_netmask bool
+    netmask NetAddress
+    has_mac bool
+    mac [6]byte
+}
+
+const NET_IPV4 i32 = 4
+const NET_IPV6 i32 = 6
+const NET_ETHERNET i32 = 17
+const NET_STREAM i32 = 1
+const NET_DATAGRAM i32 = 2
+const NET_RAW i32 = 3
+const NET_ICMP i32 = 1
+const NET_TCP i32 = 6
+const NET_UDP i32 = 17
+const NET_ICMPV6 i32 = 58
+const NET_ETHERTYPE_IPV4 i32 = 2048
+const NET_ETHERTYPE_ARP i32 = 2054
+const NET_ETHERTYPE_IPV6 i32 = 34525
+const NET_READ i32 = 1
+const NET_WRITE i32 = 2
+const NET_HANGUP i32 = 4
+const NET_POLL_ERROR i32 = 8
+const NET_BAD_SOCKET i32 = 16
+const NET_SHUT_READ i32 = 0
+const NET_SHUT_WRITE i32 = 1
+const NET_SHUT_BOTH i32 = 2
+const NET_INVALID i32 = -30000
+const NET_UNSUPPORTED i32 = -30001
+const NET_NOT_FOUND i32 = -30002
+const NET_DNS_REPLY i32 = -30003
+const NET_DNS_TRUNCATED i32 = -30004
+const NET_TIMEOUT i32 = -30005
+const NET_EOF i32 = -30006
+const NET_WOULD_BLOCK i32 = -30007
+const NET_LINE_TOO_LONG i32 = -30008
+const NET_CLOCK_ERROR i32 = -30009
+const NET_MSG_OOB i32 = 1
+const NET_MSG_PEEK i32 = 2
+const NET_MSG_DONTROUTE i32 = 4
+const NET_MSG_TRUNC i32 = 32
+const NET_MSG_DONTWAIT i32 = 64
+const NET_MSG_WAITALL i32 = 256
+const NET_IFF_UP u32 = 1
+const NET_IFF_BROADCAST u32 = 2
+const NET_IFF_LOOPBACK u32 = 8
+const NET_IFF_POINTOPOINT u32 = 16
+const NET_IFF_RUNNING u32 = 64
+const NET_IFF_MULTICAST u32 = 4096

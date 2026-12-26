@@ -4,11 +4,29 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "common/arena.h"
 #include "common/diagnostics.h"
+#include "common/suggest.h"
+
+static bool is_os_args(const Expression *expression) {
+    return expression != NULL && expression->kind == EXPRESSION_FIELD &&
+           expression->field.base != NULL && expression->field.base->kind == EXPRESSION_NAME &&
+           strcmp(expression->field.base->name.name, "os") == 0 &&
+           strcmp(expression->field.name, "Args") == 0;
+}
 
 ValueType check_index(Checker *checker, Expression *expression) {
     Expression *base = expression->index.base;
     Expression *index = expression->index.index;
+    if (is_os_args(base) && scopes_find(&checker->scopes, "os") == NULL &&
+        find_function(checker->program, "__os_arg_at") != NULL) {
+        checker->program->uses_os_args = true;
+        expression->kind = EXPRESSION_CALL;
+        memset(&expression->call, 0, sizeof expression->call);
+        expression->call.name = "__os_arg_at";
+        arena_list_push(&expression->call.arguments, index);
+        return check_call(checker, expression);
+    }
     ValueType base_type = check_any_expression(checker, base);
     if (base_type != TYPE_ARRAY && base_type != TYPE_STRING && (base_type != TYPE_POINTER || base->shape == NULL)) {
         compile_error(expression->line, expression->column, "[ ] needs an array, a pointer or a string, but this is %s", type_with_article(base->type));
@@ -71,16 +89,54 @@ static ValueType enum_member(Expression *expression, const EnumType *enumeration
         expression->shape = enumeration->shape;
         return TYPE_INT;
     }
+    Suggestion suggest;
+    suggest_init(&suggest, name);
+    for (int i = 0; i < enumeration->members.count; i++) {
+        suggest_consider(&suggest, name, LIST_AT(enumeration->members, EnumMember, i)->name);
+    }
+    if (suggest.best != NULL) {
+        compile_error(expression->line, expression->column, "enum '%s' has no member '%s'; did you mean '%s'?",
+                      enumeration->name, name, suggest.best);
+    }
     compile_error(expression->line, expression->column, "enum '%s' has no member '%s'", enumeration->name, name);
 }
 
 ValueType check_field(Checker *checker, Expression *expression) {
     Expression *base = expression->field.base;
     const char *name = expression->field.name;
+    if (strcmp(name, "length") == 0 && is_os_args(base) &&
+        scopes_find(&checker->scopes, "os") == NULL &&
+        find_global(checker->program, "__os_args_len") != NULL) {
+        checker->program->uses_os_args = true;
+        expression->kind = EXPRESSION_NAME;
+        expression->name.name = "__os_args_len";
+        expression->name.symbol = NULL;
+        expression->name.moves_owner = false;
+        return check_any_expression(checker, expression);
+    }
     if (base->kind == EXPRESSION_NAME && scopes_find(&checker->scopes, base->name.name) == NULL) {
         const EnumType *enumeration = find_enum(checker->program, base->name.name);
         if (enumeration != NULL) {
+            if (enumeration->source_path != NULL) {
+                for (int i = 0; i < checker->program->imports.count; i++) {
+                    Import *imp = LIST_AT(checker->program->imports, Import, i);
+                    if (imp->resolved_prefix != NULL &&
+                        strncmp(enumeration->source_path, imp->resolved_prefix, strlen(imp->resolved_prefix)) == 0) {
+                        imp->is_used = true;
+                    }
+                }
+            }
             return enum_member(expression, enumeration);
+        }
+        size_t size = strlen(base->name.name) + strlen(name) + 3;
+        char *mangled = arena_alloc(size);
+        snprintf(mangled, size, "%s__%s", base->name.name, name);
+        if (find_global(checker->program, mangled) != NULL) {
+            expression->kind = EXPRESSION_NAME;
+            expression->name.name = mangled;
+            expression->name.symbol = NULL;
+            expression->name.moves_owner = false;
+            return check_any_expression(checker, expression);
         }
     }
     ValueType base_type = check_any_expression(checker, base);
@@ -132,6 +188,15 @@ ValueType check_field(Checker *checker, Expression *expression) {
         expression->field.field = field;
         expression->shape = field->shape;
         return field->shape->kind;
+    }
+    Suggestion suggest;
+    suggest_init(&suggest, name);
+    for (int i = 0; i < structure->fields.count; i++) {
+        suggest_consider(&suggest, name, LIST_AT(structure->fields, Field, i)->name);
+    }
+    if (suggest.best != NULL) {
+        compile_error(expression->line, expression->column, "struct '%s' has no field '%s'; did you mean '%s'?",
+                      structure->name, name, suggest.best);
     }
     compile_error(expression->line, expression->column, "struct '%s' has no field '%s'", structure->name, name);
 }

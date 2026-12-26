@@ -1,54 +1,57 @@
-struct HttpHeader {
-    string name;
-    string value;
+type HttpHeader struct {
+    name string
+    value string
 }
 
-struct HttpRequest {
-    string method;
-    string path;
-    string query;
-    string rest;
-    int header_count;
-    HttpHeader headers[32];
-    char *body;
-    long body_length;
-    bool keep_alive;
-    bool head;
-    bool expects_continue;
+type HttpRequest struct {
+    method string
+    path string
+    query string
+    rest string
+    header_count i32
+    headers [32]HttpHeader
+    param_count i32
+    params [8]HttpHeader
+    body *char
+    body_length int
+    keep_alive bool
+    head bool
+    expects_continue bool
 }
 
-struct HttpResponse {
-    int status;
-    string content_type;
-    int header_count;
-    HttpHeader headers[16];
-    char *body;
-    long body_length;
-    long body_capacity;
-    char *scratch;
-    long scratch_used;
-    bool close;
+type HttpResponse struct {
+    status i32
+    content_type string
+    header_count i32
+    headers [16]HttpHeader
+    body *char
+    body_length int
+    body_capacity int
+    scratch *char
+    scratch_used int
+    close bool
 }
 
-struct HttpRoute {
-    string method;
-    string path;
-    long length;
-    bool prefix;
-    fn(HttpRequest *request, HttpResponse *response) handler;
-    string directory;
+type HttpRoute struct {
+    method string
+    path string
+    length int
+    prefix bool
+    has_params bool
+    handler func(*HttpRequest, *HttpResponse)
+    directory string
 }
 
-const int HTTP_CONNECTION = 1;
-const int HTTP_ACCEPT = 2;
-const int HTTP_WAITING = 1;
-const int HTTP_SENDING = 2;
-const long HTTP_INPUT_SIZE = 65536;
-const long HTTP_MAX_HEADER = 16384;
-const long HTTP_SCRATCH_SIZE = 8192;
-const int HTTP_DATE_LENGTH = 29;
-const long HTTP_TLS_RAW_SIZE = 33280;
+const HTTP_CONNECTION i32 = 1
+const HTTP_ACCEPT i32 = 2
+const HTTP_WAITING i32 = 1
+const HTTP_SENDING i32 = 2
+const HTTP_INPUT_SIZE int = 65536
+const HTTP_MAX_HEADER int = 16384
+const HTTP_SCRATCH_SIZE int = 8192
+const HTTP_DATE_LENGTH i32 = 29
+const HTTP_TLS_RAW_SIZE int = 33280
 
-char http_dates[2][32];
-long http_date_index;
-HttpServer *http_current_server;
+var http_dates [2][32]char
+var http_date_index int
+var http_current_server *HttpServer

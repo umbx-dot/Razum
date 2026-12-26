@@ -1,0 +1,3 @@
+func exists(path string) bool {
+    return path_mode(path) >= 0
+}

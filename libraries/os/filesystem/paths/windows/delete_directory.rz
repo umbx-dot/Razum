@@ -1,0 +1,9 @@
+import (
+    text
+    windows
+)
+
+func delete_directory(path string) bool {
+    var wide [1024]u16
+    return to_utf16(wide, path) >= 0 && RemoveDirectoryW(wide) != 0
+}

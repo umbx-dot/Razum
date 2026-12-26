@@ -1,0 +1,166 @@
+import (
+    linux
+    net.socket
+    net.types
+    text
+)
+
+type LinuxIfConf64 struct {
+    length i32
+    pad i32
+    buffer *byte
+}
+
+type LinuxIfConf32 struct {
+    length i32
+    buffer u32
+}
+
+func net_ioctl(socket int, request int, argument *byte) i32 {
+    return i32(system_call(SYS_IOCTL, socket, request, int(argument), 0))
+}
+
+func net_fill_interface_from_socket(socket int, name string, out *NetInterface) i32 {
+    if out == nil || length(name) == 0 || length(name) >= out.name.length {
+        return NET_INVALID
+    }
+    for i := i32(0); i < i32(out.name.length); i++ {
+        out.name[i] = "\0"
+    }
+    copy(out.name, name)
+    out.index = 0
+    out.flags = 0
+    out.mtu = 0
+    out.has_ipv4 = false
+    out.ipv4.length = 0
+    out.has_netmask = false
+    out.netmask.length = 0
+    out.has_mac = false
+    for i := i32(0); i < 6; i++ {
+        out.mac[i] = 0
+    }
+    var req [40]byte
+    for i := i32(0); i < 40; i++ {
+        req[i] = 0
+    }
+    for i := i32(0); i < 15 && name[i] != "\0"; i++ {
+        req[i] = byte(name[i])
+    }
+    var idx_res i32 = net_ioctl(socket, SIOCGIFINDEX, &req[0])
+    if idx_res < 0 {
+        return idx_res
+    }
+    out.index = *((*i32)(&req[16]))
+    for i := i32(16); i < 40; i++ {
+        req[i] = 0
+    }
+    if net_ioctl(socket, SIOCGIFFLAGS, &req[0]) == 0 {
+        out.flags = u32(*((*u16)(&req[16])))
+    }
+    for i := i32(16); i < 40; i++ {
+        req[i] = 0
+    }
+    if net_ioctl(socket, SIOCGIFMTU, &req[0]) == 0 {
+        out.mtu = *((*i32)(&req[16]))
+    }
+    for i := i32(16); i < 40; i++ {
+        req[i] = 0
+    }
+    if net_ioctl(socket, SIOCGIFADDR, &req[0]) == 0 {
+        out.has_ipv4 = true
+        out.ipv4.length = 16
+        for i := i32(0); i < 16; i++ {
+            out.ipv4.bytes[i] = req[16 + i]
+        }
+    }
+    for i := i32(16); i < 40; i++ {
+        req[i] = 0
+    }
+    if net_ioctl(socket, SIOCGIFNETMASK, &req[0]) == 0 {
+        out.has_netmask = true
+        out.netmask.length = 16
+        for i := i32(0); i < 16; i++ {
+            out.netmask.bytes[i] = req[16 + i]
+        }
+    }
+    for i := i32(16); i < 40; i++ {
+        req[i] = 0
+    }
+    if net_ioctl(socket, SIOCGIFHWADDR, &req[0]) == 0 {
+        out.has_mac = true
+        for i := i32(0); i < 6; i++ {
+            out.mac[i] = req[18 + i]
+        }
+    }
+    return 0
+}
+
+func net_interface_info(name string, out *NetInterface) i32 {
+    if out == nil || length(name) == 0 || length(name) >= out.name.length {
+        return NET_INVALID
+    }
+    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
+    if socket < 0 {
+        return i32(socket)
+    }
+    var result i32 = net_fill_interface_from_socket(socket, name, out)
+    net_close(socket)
+    return result
+}
+
+func net_list_interfaces(interfaces []NetInterface) i32 {
+    if interfaces.length <= 0 {
+        return 0
+    }
+    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
+    if socket < 0 {
+        return i32(socket)
+    }
+    var entry_size i32 = LINUX_32BIT ? 32 : 40
+    var buffer [8192]byte
+    var returned_len i32 = 0
+    var status i32 = 0
+    if LINUX_32BIT {
+        var conf32 LinuxIfConf32
+        conf32.length = i32(buffer.length)
+        conf32.buffer = u32(int(&buffer[0]))
+        status = net_ioctl(socket, SIOCGIFCONF, (*byte)(&conf32))
+        returned_len = conf32.length
+    } else {
+        var conf64 LinuxIfConf64
+        conf64.length = i32(buffer.length)
+        conf64.buffer = &buffer[0]
+        status = net_ioctl(socket, SIOCGIFCONF, (*byte)(&conf64))
+        returned_len = conf64.length
+    }
+    if status < 0 {
+        net_close(socket)
+        return status
+    }
+    var count i32 = 0
+    for offset := i32(0); offset + entry_size <= returned_len && count < i32(interfaces.length); offset += entry_size {
+        var name [16]char
+        for i := i32(0); i < 15; i++ {
+            name[i] = char(buffer[offset + i])
+            if name[i] == "\0" {
+                break
+            }
+        }
+        name[15] = "\0"
+        var duplicate bool = false
+        for prev := i32(0); prev < count; prev++ {
+            if equals(string(&interfaces[prev].name[0]), string(&name[0])) {
+                duplicate = true
+                break
+            }
+        }
+        if duplicate {
+            continue
+        }
+        if net_fill_interface_from_socket(socket, string(&name[0]), &interfaces[count]) == 0 {
+            count++
+        }
+    }
+    net_close(socket)
+    return count
+}

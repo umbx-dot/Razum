@@ -1,97 +1,101 @@
-import windows;
-import winsock;
-import threads.mutex;
+import (
+    windows
+    winsock
+    threads.mutex
+)
 
-struct HttpListener {
-    long socket;
-    int family;
-    int port;
-    bool tls;
-    SecHandle credential;
-    long certificate;
-    long store;
+type HttpListener struct {
+    socket int
+    family i32
+    port i32
+    tls bool
+    credential SecHandle
+    certificate int
+    store int
 }
 
-struct HttpTls {
-    SecHandle context;
-    bool started;
-    bool ready;
-    char *raw;
-    long raw_used;
-    long header;
-    long trailer;
-    long maximum_message;
+type HttpTls struct {
+    context SecHandle
+    started bool
+    ready bool
+    raw *char
+    raw_used int
+    header int
+    trailer int
+    maximum_message int
 }
 
-struct HttpWorker {
-    HttpServer *server;
-    long thread;
-    char *input;
-    long input_capacity;
-    char *head;
-    char *output;
-    long output_used;
-    long output_capacity;
-    char *sealed;
-    long sealed_used;
-    long sealed_capacity;
-    long requests;
-    HttpRequest request;
-    HttpResponse response;
+type HttpWorker struct {
+    server *HttpServer
+    thread int
+    input *char
+    input_capacity int
+    head *char
+    output *char
+    output_used int
+    output_capacity int
+    sealed *char
+    sealed_used int
+    sealed_capacity int
+    requests int
+    request HttpRequest
+    response HttpResponse
 }
 
-struct HttpServer {
-    long port;
-    HttpRoute routes[64];
-    int route_count;
-    HttpListener listeners[8];
-    int listener_count;
-    fn(long listener, long accepted, char *buffer, uint receive_length, uint local_length, uint remote_length,
-       uint *received, long overlapped) -> int accept_ex;
-    int worker_count;
-    HttpWorker *workers;
-    Mutex table_lock;
-    long *slots;
-    int *free_slots;
-    int slot_capacity;
-    int slot_used;
-    int free_count;
-    long connection_count;
-    uint idle_timeout;
-    uint request_timeout;
-    long max_body;
-    bool running;
-    bool stopping;
-    long sweeper;
-    int accepts_per_listener;
+type HttpServer struct {
+    port int
+    routes [64]HttpRoute
+    route_count i32
+    middleware [16]func(*HttpRequest, *HttpResponse) bool
+    middleware_count i32
+    not_found_handler func(*HttpRequest, *HttpResponse)
+    listeners [8]HttpListener
+    listener_count i32
+    accept_ex func(int, int, *char, u32, u32, u32, *u32, int) i32
+    worker_count i32
+    workers *HttpWorker
+    table_lock Mutex
+    slots *int
+    free_slots *i32
+    slot_capacity i32
+    slot_used i32
+    free_count i32
+    connection_count int
+    idle_timeout u32
+    request_timeout u32
+    max_body int
+    running bool
+    stopping bool
+    sweeper int
+    accepts_per_listener i32
 }
 
-struct HttpConnection {
-    OVERLAPPED overlapped;
-    int kind;
-    int operation;
-    long socket;
-    HttpServer *server;
-    int slot;
-    int listener;
-    char *pending;
-    long pending_used;
-    long pending_capacity;
-    long needed;
-    char *outgoing;
-    long outgoing_used;
-    long outgoing_sent;
-    ulong last_active;
-    bool close_after_send;
-    bool continue_sent;
-    HttpTls *tls;
+type HttpConnection struct {
+    overlapped OVERLAPPED
+    kind i32
+    operation i32
+    socket int
+    server *HttpServer
+    slot i32
+    listener i32
+    pending *char
+    pending_used int
+    pending_capacity int
+    needed int
+    outgoing *char
+    outgoing_used int
+    outgoing_sent int
+    last_active u64
+    close_after_send bool
+    continue_sent bool
+    tls *HttpTls
 }
 
-struct HttpAccept {
-    OVERLAPPED overlapped;
-    int kind;
-    int listener;
-    long socket;
-    HttpServer *server;
-    char addresses[96];
+type HttpAccept struct {
+    overlapped OVERLAPPED
+    kind i32
+    listener i32
+    socket int
+    server *HttpServer
+    addresses [96]char
 }

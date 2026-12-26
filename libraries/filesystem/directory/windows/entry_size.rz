@@ -1,3 +1,0 @@
-long entry_size(Directory directory) {
-    return ((long)directory.entry.size_high << 32) | directory.entry.size_low;
-}

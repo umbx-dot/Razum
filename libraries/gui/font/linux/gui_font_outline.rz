@@ -1,37 +1,37 @@
-struct GuiFontPoint {
-    double x;
-    double y;
-    int flags;
+type GuiFontPoint struct {
+    x float
+    y float
+    flags i32
 }
 
-struct GuiFontEdge {
-    double x1;
-    double y1;
-    double x2;
-    double y2;
+type GuiFontEdge struct {
+    x1 float
+    y1 float
+    x2 float
+    y2 float
 }
 
-struct GuiFontTransform {
-    double xx;
-    double xy;
-    double yx;
-    double yy;
-    double dx;
-    double dy;
+type GuiFontTransform struct {
+    xx float
+    xy float
+    yx float
+    yy float
+    dx float
+    dy float
 }
 
-struct GuiFontCrossing {
-    double x;
-    int step;
+type GuiFontCrossing struct {
+    x float
+    step i32
 }
 
-struct GuiFontOutline {
-    GuiFontPoint points[4096];
-    GuiFontEdge edges[8192];
-    GuiFontCrossing crossings[512];
-    int count;
-    int glyphs;
-    bool valid;
+type GuiFontOutline struct {
+    points [4096]GuiFontPoint
+    edges [8192]GuiFontEdge
+    crossings [512]GuiFontCrossing
+    count i32
+    glyphs i32
+    valid bool
 }
 
-GuiFontOutline *gui_font_outline;
+var gui_font_outline *GuiFontOutline

@@ -1,0 +1,22 @@
+func read_line(file File, line []char) bool {
+    var count int = 0
+    var found bool = false
+    for {
+        if file.position == file.used && !file_fill(file) {
+            line[count] = "\0"
+            return found
+        }
+        var next char = file.buffer[file.position]
+        file.position++
+        found = true
+        if next == "\n" {
+            line[count] = "\0"
+            return true
+        }
+        if next != "\r" && count < line.length - 1 {
+            line[count] = next
+            count++
+        }
+    }
+    return found
+}

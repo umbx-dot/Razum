@@ -1,29 +1,31 @@
-import net.types;
-import windows;
-import winsock;
+import (
+    net.types
+    windows
+    winsock
+)
 
-long net_accept(long socket, NetAddress *peer) {
-    byte *bytes = null;
-    int *length = null;
-    if (peer != null) {
-        peer.length = (int)peer.bytes.length;
-        bytes = &peer.bytes[0];
-        length = &peer.length;
+func net_accept(socket int, peer *NetAddress) int {
+    var bytes *byte = nil
+    var length *i32 = nil
+    if peer != nil {
+        peer.length = i32(peer.bytes.length)
+        bytes = &peer.bytes[0]
+        length = &peer.length
     }
-    long accepted = accept(socket, bytes, length);
-    if (accepted == INVALID_SOCKET) {
-        if (peer != null) {
-            peer.length = 0;
+    var accepted int = accept(socket, bytes, length)
+    if accepted == INVALID_SOCKET {
+        if peer != nil {
+            peer.length = 0
         }
-        return -WSAGetLastError();
+        return -WSAGetLastError()
     }
-    if (SetHandleInformation(accepted, HANDLE_FLAG_INHERIT, 0) == 0) {
-        uint error = GetLastError();
-        closesocket(accepted);
-        if (peer != null) {
-            peer.length = 0;
+    if SetHandleInformation(accepted, HANDLE_FLAG_INHERIT, 0) == 0 {
+        var error u32 = GetLastError()
+        closesocket(accepted)
+        if peer != nil {
+            peer.length = 0
         }
-        return -(long)error;
+        return -int(error)
     }
-    return accepted;
+    return accepted
 }

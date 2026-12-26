@@ -1,23 +1,30 @@
-import archive.types;
+import (
+    archive.types
+)
 
-int archive_decode_entries(char *data, long size, ArchiveEntry entries[]) {
-    long offset = 0;
-    int count = 0;
-    while (offset < size) {
-        if (size - offset < ARCHIVE_RECORD_SIZE || count >= entries.length) { return ARCHIVE_BACKEND; }
-        uint *width_field = (uint *)&data[offset];
-        uint width = *width_field;
-        int kind = (int)(byte)data[offset + 4];
-        long *size_field = (long *)&data[offset + 5];
-        offset += ARCHIVE_RECORD_SIZE;
-        if (width == 0 || width >= entries[count].name.length || width > size - offset ||
-            kind < ARCHIVE_FILE || kind > ARCHIVE_OTHER) { return ARCHIVE_BACKEND; }
-        entries[count].kind = kind;
-        entries[count].size = *size_field;
-        for (uint index = 0; index < width; index++) { entries[count].name[index] = data[offset + index]; }
-        entries[count].name[width] = "\0";
-        offset += width;
-        count++;
+func archive_decode_entries(data *char, size int, entries []ArchiveEntry) i32 {
+    var offset int = 0
+    var count i32 = 0
+    for offset < size {
+        if size - offset < ARCHIVE_RECORD_SIZE || count >= entries.length {
+            return ARCHIVE_BACKEND
+        }
+        var width_field *u32 = (*u32)(&data[offset])
+        var width u32 = *width_field
+        var kind i32 = i32(byte(data[offset + 4]))
+        var size_field *int = (*int)(&data[offset + 5])
+        offset += ARCHIVE_RECORD_SIZE
+        if width == 0 || width >= entries[count].name.length || width > size - offset || kind < ARCHIVE_FILE || kind > ARCHIVE_OTHER {
+            return ARCHIVE_BACKEND
+        }
+        entries[count].kind = kind
+        entries[count].size = *size_field
+        for index := u32(0); index < width; index++ {
+            entries[count].name[index] = data[offset + index]
+        }
+        entries[count].name[width] = "\0"
+        offset += width
+        count++
     }
-    return count;
+    return count
 }

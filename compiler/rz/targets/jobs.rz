@@ -1,112 +1,144 @@
-import targets.compiler_args
-import base.run_tools
-import base.staging
-import threads
+import (
+    base.ui
+    targets.compiler_args
+    base.run_tools
+    base.staging
+    threads
+)
 
-struct RzBuildTarget {
-    RzTarget *target;
-    RzList files;
-    string stamp;
-    string receipt;
+type RzBuildTarget struct {
+    target *RzTarget
+    files RzList
+    stamp string
+    receipt string
 }
 
-struct RzCompileJob {
-    string name;
-    string receipt;
-    RzList arguments;
+type RzCompileJob struct {
+    name string
+    receipt string
+    arguments RzList
 }
 
-struct RzWorker {
-    RzList *command;
-    string receipt;
-    string batch;
-    int first;
-    int count;
+type RzWorker struct {
+    command *RzList
+    receipt string
+    batch string
+    first i32
+    count i32
 }
 
-void rz_prepare_worker(RzWorker *worker, RzList *jobs, string stage, int first, int count) {
-    RzCompileJob *first_job = (RzCompileJob *)jobs->items[first]
-    worker->first = first
-    worker->count = count
-    if (count == 1) {
-        worker->command = &first_job->arguments
-        worker->receipt = first_job->receipt
+func rz_prepare_worker(worker *RzWorker, jobs *RzList, stage string, first i32, count i32) {
+    var first_job *RzCompileJob = (*RzCompileJob)(jobs.items[first])
+    worker.first = first
+    worker.count = count
+    if count == 1 {
+        worker.command = &first_job.arguments
+        worker.receipt = first_job.receipt
         return
     }
-    RzBytes contents
-    for (int i = first; i < first + count; i++) {
-        RzCompileJob *job = (RzCompileJob *)jobs->items[i]
-        string size = rz_decimal(job->arguments.count)
-        string receipt = (long)job->receipt == 0 ? "" : job->receipt
-        rz_append_bytes(&contents, (byte *)size, (int)length(size) + 1)
-        rz_append_bytes(&contents, (byte *)receipt, (int)length(receipt) + 1)
-        for (int arg = 0; arg < job->arguments.count; arg++) {
-            string value = (string)(char *)job->arguments.items[arg]
-            rz_append_bytes(&contents, (byte *)value, (int)length(value) + 1)
+    var contents RzBytes
+    for i := i32(first); i < first + count; i++ {
+        var job *RzCompileJob = (*RzCompileJob)(jobs.items[i])
+        var size string = rz_decimal(job.arguments.count)
+        var receipt string = int(job.receipt) == 0 ? "" : job.receipt
+        rz_append_bytes(&contents, (*byte)(size), i32(length(size)) + 1)
+        rz_append_bytes(&contents, (*byte)(receipt), i32(length(receipt)) + 1)
+        for arg := i32(0); arg < job.arguments.count; arg++ {
+            var value string = string((*char)(job.arguments.items[arg]))
+            rz_append_bytes(&contents, (*byte)(value), i32(length(value)) + 1)
         }
     }
-    worker->batch = rz_join(stage, rz_three(".compile-", rz_decimal(first), ".batch"))
-    if (!rz_write_file(worker->batch, contents.data, contents.size)) {
-        rz_fail(rz_pair("cannot write ", worker->batch))
+    worker.batch = rz_join(stage, rz_three(".compile-", rz_decimal(first), ".batch"))
+    if !rz_write_file(worker.batch, contents.data, contents.size) {
+        rz_fail(rz_pair("cannot write ", worker.batch))
     }
     free(contents.data)
-    worker->command = new RzList
-    if (worker->command == null) { rz_fail("out of memory"); }
-    rz_push(worker->command, first_job->arguments.items[0])
-    rz_add_arg(worker->command, "--project-batch-v1")
-    rz_add_arg(worker->command, worker->batch)
+    worker.command = new(RzList)
+    if worker.command == nil {
+        rz_fail("out of memory")
+    }
+    rz_push(worker.command, first_job.arguments.items[0])
+    rz_add_arg(worker.command, "--project-batch-v1")
+    rz_add_arg(worker.command, worker.batch)
 }
 
-void rz_compile_wave(RzList *jobs, string directory, string stage, int workers, bool batch) {
-    if (jobs->count == 0) { return; }
-    for (int i = 0; batch && i < jobs->count; i++) {
-        RzCompileJob *job = (RzCompileJob *)jobs->items[i]
-        batch = job->arguments.count <= 4096
+func rz_compile_wave(jobs *RzList, directory string, stage string, workers i32, batch bool, quiet bool) {
+    if jobs.count == 0 {
+        return
     }
-    double started = rz_milliseconds()
-    int per_worker = batch ? (jobs->count - 1) / workers + 1 : 1
-    if (per_worker > 8) { per_worker = 8; }
-    int worker_count = (jobs->count - 1) / per_worker + 1
-    RzWorker *tasks = new RzWorker[worker_count]
-    if (tasks == null) { rz_fail("out of memory"); }
-    for (int i = 0; i < worker_count; i++) {
-        int first = i * per_worker
-        int left = jobs->count - first
+    for i := i32(0); batch && i < jobs.count; i++ {
+        var job *RzCompileJob = (*RzCompileJob)(jobs.items[i])
+        batch = job.arguments.count <= 4096
+    }
+    var started float = rz_milliseconds()
+    var per_worker i32 = batch ? (jobs.count - 1) / workers + 1 : 1
+    if per_worker > 8 {
+        per_worker = 8
+    }
+    var worker_count i32 = (jobs.count - 1) / per_worker + 1
+    var tasks *RzWorker = new(RzWorker, worker_count)
+    if tasks == nil {
+        rz_fail("out of memory")
+    }
+    for i := i32(0); i < worker_count; i++ {
+        var first i32 = i * per_worker
+        var left i32 = jobs.count - first
         rz_prepare_worker(&tasks[i], jobs, stage, first, left < per_worker ? left : per_worker)
     }
-    long *running = new long[workers]
-    if (running == null) { rz_fail("out of memory"); }
-    int launched = 0
-    int reaped = 0
-    int failed = -1
-    int status = 0
-    while (reaped < launched || (failed < 0 && launched < worker_count)) {
-        while (failed < 0 && launched < worker_count && launched - reaped < workers) {
-            RzWorker *worker = &tasks[launched]
-            for (int i = worker->first; i < worker->first + worker->count; i++) {
-                RzCompileJob *job = (RzCompileJob *)jobs->items[i]
-                print(f"Compiling {job->name}")
+    var running *int = new(int, workers)
+    if running == nil {
+        rz_fail("out of memory")
+    }
+    var launched i32 = 0
+    var reaped i32 = 0
+    var completed_jobs i32 = 0
+    var failed i32 = -1
+    var status i32 = 0
+    for reaped < launched || failed < 0 && launched < worker_count {
+        for failed < 0 && launched < worker_count && launched - reaped < workers {
+            var worker *RzWorker = &tasks[launched]
+            if !quiet {
+                if rz_ui_is_tty() && jobs.count > 1 {
+                    var lead *RzCompileJob = (*RzCompileJob)(jobs.items[worker.first])
+                    rz_ui_progress(completed_jobs, jobs.count, lead.name)
+                } else {
+                    for i := i32(worker.first); i < worker.first + worker.count; i++ {
+                        var job *RzCompileJob = (*RzCompileJob)(jobs.items[i])
+                        rz_ui_status("Compiling", job.name, 0)
+                    }
+                }
             }
-            flush_output()
-            running[launched % workers] = rz_start_process(worker->command, directory, (string)(char *)null, worker->receipt)
+            running[launched % workers] = rz_start_process(worker.command, directory, string((*char)(nil)), worker.receipt)
             launched++
         }
-        int result = rz_finish_process(running[reaped % workers])
-        if (result != 0 && failed < 0) {
+        var result i32 = rz_finish_process(running[reaped % workers])
+        if result != 0 && failed < 0 {
             failed = reaped
             status = result
         }
+        completed_jobs += tasks[reaped].count
+        if !quiet && rz_ui_is_tty() && jobs.count > 1 {
+            var lead *RzCompileJob = (*RzCompileJob)(jobs.items[tasks[reaped].first])
+            rz_ui_progress(completed_jobs, jobs.count, lead.name)
+        }
         reaped++
     }
-    free(running)
-    for (int i = 0; i < worker_count; i++) {
-        if ((long)tasks[i].batch != 0) { delete_file(tasks[i].batch); }
+    if !quiet {
+        rz_ui_clear_progress()
     }
-    if (failed >= 0) {
-        RzCompileJob *job = (RzCompileJob *)jobs->items[tasks[failed].first]
-        string parts[] = {"compilation starting at target '", job->name, "' exited with status ", rz_decimal(status)}
+    free(running)
+    for i := i32(0); i < worker_count; i++ {
+        if int(tasks[i].batch) != 0 {
+            delete_file(tasks[i].batch)
+        }
+    }
+    if failed >= 0 {
+        var job *RzCompileJob = (*RzCompileJob)(jobs.items[tasks[failed].first])
+        var parts []string = {"compilation starting at target '", job.name, "' exited with status ", rz_decimal(status)}
         rz_fail(rz_concat(parts))
     }
-    print(f"  {jobs->count} Razum target(s) in {rz_duration(rz_milliseconds() - started)} ms")
-    jobs->count = 0
+    if !quiet && jobs.count > 1 {
+        rz_ui_status("Compiled", f"{jobs.count} targets in {rz_duration(rz_milliseconds() - started)} ms", 0)
+    }
+    jobs.count = 0
 }

@@ -31,7 +31,16 @@ function readImports(driver, manifest) {
                     return;
                 }
                 const args = output === "" ? [] : output.trimEnd().split(/\r?\n/);
-                const valid = args.length % 2 === 0 && args.every((arg, index) => index % 2 === 0 ? arg === "-I" : path.isAbsolute(arg));
+                let valid = args.length % 2 === 0;
+                for (let index = 0; valid && index < args.length; index += 2) {
+                    if (args[index] === "-I") {
+                        valid = path.isAbsolute(args[index + 1]);
+                    } else if (args[index] === "--target") {
+                        valid = /^[a-z0-9-]+$/.test(args[index + 1]);
+                    } else {
+                        valid = false;
+                    }
+                }
                 resolve(valid ? { args, retry: false } : EMPTY);
             });
     });

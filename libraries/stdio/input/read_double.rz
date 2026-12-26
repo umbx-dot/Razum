@@ -1,7 +1,5 @@
-checked double read_double() {
-    unsafe {
-        asm {
+func read_double() float {
+    asm {
             call rz@read_double
         }
-    }
 }

@@ -1,14 +1,16 @@
-import net.types;
-import linux;
+import (
+    net.types
+    linux
+)
 
-int net_peer_address(long socket, NetAddress *address) {
-    if (address == null) {
-        return NET_INVALID;
+func net_peer_address(socket int, address *NetAddress) i32 {
+    if address == nil {
+        return NET_INVALID
     }
-    address.length = (int)address.bytes.length;
-    long result = system_call(SYS_GETPEERNAME, socket, (long)&address.bytes[0], (long)&address.length, 0);
-    if (result < 0) {
-        address.length = 0;
+    address.length = i32(address.bytes.length)
+    var result int = system_call(SYS_GETPEERNAME, socket, int(&address.bytes[0]), int(&address.length), 0)
+    if result < 0 {
+        address.length = 0
     }
-    return (int)result;
+    return i32(result)
 }

@@ -1,0 +1,15 @@
+import (
+    text
+    windows
+)
+
+func current_directory(target []char) int {
+    var wide [1024]u16
+    var needed u32 = GetCurrentDirectoryW(u32(wide.length), wide)
+    if needed == 0 || needed >= wide.length {
+        target[0] = "\0"
+        return 0
+    }
+    var size int = from_utf16(target, wide)
+    return size < 0 ? 0 : size
+}

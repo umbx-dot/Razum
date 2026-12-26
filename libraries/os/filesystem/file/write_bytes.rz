@@ -1,0 +1,36 @@
+func write_bytes(file File, data []byte, count int) {
+    var limit int = count < data.length ? count : data.length
+    if limit <= 0 {
+        return
+    }
+    if !file.writing {
+        file.failed = true
+        return
+    }
+    if limit == 1 {
+        if file.used == file.buffer.length {
+            flush(file)
+        }
+        file.buffer[file.used] = char(data[0])
+        file.used++
+        return
+    }
+    var index int = 0
+    for index < limit {
+        if file.used == 0 && limit - index >= file.buffer.length {
+            var direct int = (limit - index) / file.buffer.length * file.buffer.length
+            file_write_direct(file, &data[index], direct)
+            index += direct
+            continue
+        }
+        if file.used == file.buffer.length {
+            flush(file)
+        }
+        var available int = file.buffer.length - file.used
+        var remaining int = limit - index
+        var chunk int = available < remaining ? available : remaining
+        file_copy_bytes(&file.buffer[file.used], (*char)(&data[index]), chunk)
+        file.used += chunk
+        index += chunk
+    }
+}

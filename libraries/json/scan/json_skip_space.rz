@@ -1,17 +1,19 @@
-import json.types;
+import (
+    json.types
+)
 
-void json_skip_space(JsonReader *reader) {
-    int position = reader.position;
-    int size = reader.size;
-    string source = reader.source;
-    while (position < size) {
-        char current = source[position];
-        if (current != " " && current != "\t" && current != "\r" && current != "\n") {
-            break;
+func json_skip_space(reader *JsonReader) {
+    var position i32 = reader.position
+    var size i32 = reader.size
+    var source string = reader.source
+    for position < size {
+        var current char = source[position]
+        if current != " " && current != "\t" && current != "\r" && current != "\n" {
+            break
         }
-        position++;
+        position++
     }
-    if (position != reader.position) {
-        reader.position = position;
+    if position != reader.position {
+        reader.position = position
     }
 }

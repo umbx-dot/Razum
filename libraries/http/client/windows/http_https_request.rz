@@ -1,45 +1,47 @@
-import text;
+import (
+    text
+)
 
-int http_https_request(HttpClientResponse *response, string url, int timeout_ms, int max_body, string ca_file) {
-    HttpClientCall call;
-    call.method = "GET";
-    call.url = url;
-    call.timeout_ms = timeout_ms;
-    call.max_body = max_body;
-    call.ca_file = ca_file;
-    return http_windows_request(response, &call, false);
+func http_https_request(response *HttpClientResponse, url string, timeout_ms i32, max_body i32, ca_file string) i32 {
+    var call HttpClientCall
+    call.method = "GET"
+    call.url = url
+    call.timeout_ms = timeout_ms
+    call.max_body = max_body
+    call.ca_file = ca_file
+    return http_windows_request(response, &call, false)
 }
 
-int http_win_open_handles(long session, string url, ushort *method, long *connected, long *opened) {
-    ushort wide[4097];
-    ushort host[1024];
-    HttpWinUrl parts;
-    parts.size = (uint)sizeof(HttpWinUrl);
-    parts.host = &host[0];
-    parts.host_length = (uint)host.length;
-    parts.path_length = 1;
-    if (to_utf16(wide, url) < 0 || WinHttpCrackUrl(wide, 0, HTTP_WIN_REJECT_CREDENTIALS, &parts) == 0 || parts.host_length == 0) {
-        return HTTP_CLIENT_INVALID;
+func http_win_open_handles(session int, url string, method *u16, connected *int, opened *int) i32 {
+    var wide [4097]u16
+    var host [1024]u16
+    var parts HttpWinUrl
+    parts.size = u32(sizeof(HttpWinUrl))
+    parts.host = &host[0]
+    parts.host_length = u32(host.length)
+    parts.path_length = 1
+    if to_utf16(wide, url) < 0 || WinHttpCrackUrl(wide, 0, HTTP_WIN_REJECT_CREDENTIALS, &parts) == 0 || parts.host_length == 0 {
+        return HTTP_CLIENT_INVALID
     }
-    ushort path[4098];
-    int at = 0;
-    if (parts.path_length == 0 || parts.path[0] != 47) {
-        path[0] = 47;
-        at++;
+    var path [4098]u16
+    var at i32 = 0
+    if parts.path_length == 0 || parts.path[0] != 47 {
+        path[0] = 47
+        at++
     }
-    for (uint index = 0; index < parts.path_length && parts.path[index] != 35; index++) {
-        path[at] = parts.path[index];
-        at++;
+    for index := u32(0); index < parts.path_length && parts.path[index] != 35; index++ {
+        path[at] = parts.path[index]
+        at++
     }
-    path[at] = 0;
-    uint protocols = HTTP_WIN_TLS_12 | HTTP_WIN_TLS_13;
-    if (WinHttpSetOption(session, HTTP_WIN_TLS_PROTOCOLS, (void *)&protocols, 4) == 0) {
-        protocols = HTTP_WIN_TLS_12;
-        if (WinHttpSetOption(session, HTTP_WIN_TLS_PROTOCOLS, (void *)&protocols, 4) == 0) {
-            return HTTP_CLIENT_BACKEND;
+    path[at] = 0
+    var protocols u32 = HTTP_WIN_TLS_12 | HTTP_WIN_TLS_13
+    if WinHttpSetOption(session, HTTP_WIN_TLS_PROTOCOLS, (*void)(&protocols), 4) == 0 {
+        protocols = HTTP_WIN_TLS_12
+        if WinHttpSetOption(session, HTTP_WIN_TLS_PROTOCOLS, (*void)(&protocols), 4) == 0 {
+            return HTTP_CLIENT_BACKEND
         }
     }
-    *connected = WinHttpConnect(session, host, parts.port, 0);
-    *opened = *connected != 0 ? WinHttpOpenRequest(*connected, method, path, 0, 0, 0, HTTP_WIN_SECURE) : 0;
-    return *opened != 0 ? 0 : HTTP_CLIENT_BACKEND;
+    *connected = WinHttpConnect(session, host, parts.port, 0)
+    *opened = *connected != 0 ? WinHttpOpenRequest(*connected, method, path, 0, 0, 0, HTTP_WIN_SECURE) : 0
+    return *opened != 0 ? 0 : HTTP_CLIENT_BACKEND
 }

@@ -1,11 +1,11 @@
-void array_reverse_T(T values[]) {
-    long low = 0;
-    long high = values.length - 1;
-    while (low < high) {
-        T kept = values[low];
-        values[low] = values[high];
-        values[high] = kept;
-        low++;
-        high--;
+func array_reverse_T(values []T) {
+    var low int = 0
+    var high int = values.length - 1
+    for low < high {
+        var kept T = values[low]
+        values[low] = values[high]
+        values[high] = kept
+        low++
+        high--
     }
 }

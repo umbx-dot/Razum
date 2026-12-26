@@ -1,25 +1,27 @@
-import linux;
-import net.socket;
-import net.types;
-import text;
+import (
+    linux
+    net.socket
+    net.types
+    text
+)
 
-struct NetInterfaceQuery {
-    char name[16];
-    int index;
-    byte remainder[20];
+type NetInterfaceQuery struct {
+    name [16]char
+    index i32
+    remainder [20]byte
 }
 
-int net_interface_index(string name) {
-    NetInterfaceQuery query;
-    if (length(name) == 0 || length(name) >= query.name.length) {
-        return NET_INVALID;
+func net_interface_index(name string) i32 {
+    var query NetInterfaceQuery
+    if length(name) == 0 || length(name) >= query.name.length {
+        return NET_INVALID
     }
-    copy(query.name, name);
-    long socket = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP);
-    if (socket < 0) {
-        return (int)socket;
+    copy(query.name, name)
+    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
+    if socket < 0 {
+        return i32(socket)
     }
-    long result = system_call(SYS_IOCTL, socket, 0x8933, (long)&query, 0);
-    net_close(socket);
-    return result < 0 ? (int)result : query.index;
+    var result int = system_call(SYS_IOCTL, socket, 35123, int(&query), 0)
+    net_close(socket)
+    return result < 0 ? i32(result) : query.index
 }

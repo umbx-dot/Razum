@@ -1,5 +1,0 @@
-import linux;
-
-bool delete_directory(string path) {
-    return system_call(SYS_UNLINKAT, AT_FDCWD, (long)path, AT_REMOVEDIR, 0) == 0;
-}

@@ -1,5 +1,7 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_close_after(HttpResponse *response) {
-    response.close = true;
+func http_close_after(response *HttpResponse) {
+    response.close = true
 }

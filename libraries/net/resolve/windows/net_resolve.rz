@@ -1,60 +1,63 @@
-import net.address;
-import net.address.family;
-import net.types;
-import text;
+import (
+    net.address
+    net.address.family
+    net.types
+    text
+)
 
-struct NetAddrInfo {
-    int flags;
-    int family;
-    int kind;
-    int protocol;
-    ulong size;
-    long canonname;
-    byte *address;
-    NetAddrInfo *next;
+type NetAddrInfo struct {
+    flags i32
+    family i32
+    kind i32
+    protocol i32
+    size u64
+    canonname int
+    address *byte
+    next *NetAddrInfo
 }
 
-extern "ws2_32" int getaddrinfo(string host, void *service, NetAddrInfo *hints, NetAddrInfo **result);
-extern "ws2_32" void freeaddrinfo(NetAddrInfo *result);
+extern "ws2_32" func getaddrinfo(host string, service *void, hints *NetAddrInfo, result **NetAddrInfo) i32
 
-int net_resolve(string host, int port, int family, NetAddress *result) {
-    if (result == null || port < 0 || port > 65535 || (family != NET_IPV4 && family != NET_IPV6)) {
-        return NET_INVALID;
+extern "ws2_32" func freeaddrinfo(result *NetAddrInfo)
+
+func net_resolve(host string, port i32, family i32, result *NetAddress) i32 {
+    if result == nil || port < 0 || port > 65535 || family != NET_IPV4 && family != NET_IPV6 {
+        return NET_INVALID
     }
-    if (family == NET_IPV6 && equals_ignore_case(host, "localhost")) {
-        net_ip(result, "::1", port);
-        return 0;
+    if family == NET_IPV6 && equals_ignore_case(host, "localhost") {
+        net_ip(result, "::1", port)
+        return 0
     }
-    if (net_ip(result, host, port)) {
-        if (net_address_family(result) == family) {
-            return 0;
+    if net_ip(result, host, port) {
+        if net_address_family(result) == family {
+            return 0
         }
-        result.length = 0;
-        return NET_NOT_FOUND;
+        result.length = 0
+        return NET_NOT_FOUND
     }
-    NetAddrInfo hints;
-    hints.family = net_native_family(family);
-    hints.kind = NET_STREAM;
-    NetAddrInfo *entries = null;
-    int error = getaddrinfo(host, null, &hints, &entries);
-    if (error != 0) {
-        return -error;
+    var hints NetAddrInfo
+    hints.family = net_native_family(family)
+    hints.kind = NET_STREAM
+    var entries *NetAddrInfo = nil
+    var error i32 = getaddrinfo(host, nil, &hints, &entries)
+    if error != 0 {
+        return -error
     }
-    int status = NET_NOT_FOUND;
-    NetAddrInfo *entry = entries;
-    while (entry != null) {
-        if (entry.family == hints.family && entry.size == (ulong)(family == NET_IPV4 ? 16 : 28)) {
-            result.length = (int)entry.size;
-            for (int index = 0; index < result.length; index++) {
-                result.bytes[index] = entry.address[index];
+    var status i32 = NET_NOT_FOUND
+    var entry *NetAddrInfo = entries
+    for entry != nil {
+        if entry.family == hints.family && entry.size == u64(family == NET_IPV4 ? 16 : 28) {
+            result.length = i32(entry.size)
+            for index := i32(0); index < result.length; index++ {
+                result.bytes[index] = entry.address[index]
             }
-            result.bytes[2] = (byte)(port >> 8);
-            result.bytes[3] = (byte)port;
-            status = 0;
-            break;
+            result.bytes[2] = byte(port >> 8)
+            result.bytes[3] = byte(port)
+            status = 0
+            break
         }
-        entry = entry.next;
+        entry = entry.next
     }
-    freeaddrinfo(entries);
-    return status;
+    freeaddrinfo(entries)
+    return status
 }

@@ -1,11 +1,13 @@
-import crypt.hash;
+import (
+    crypt.hash
+)
 
-long hmac(Hash kind, byte mac[], byte *key, long key_length, byte *data, long length) {
-    Hasher hasher;
-    if (!hmac_start(hasher, kind, key, key_length)) {
-        return -1;
+func hmac(kind Hash, mac []byte, key *byte, key_length int, data *byte, length int) int {
+    var hasher Hasher
+    if !hmac_start(hasher, kind, key, key_length) {
+        return -1
     }
-    bool fed = hash_update(hasher, data, length);
-    long size = hash_finish(hasher, mac);
-    return fed ? size : -1;
+    var fed bool = hash_update(hasher, data, length)
+    var size int = hash_finish(hasher, mac)
+    return fed ? size : -1
 }

@@ -1,7 +1,7 @@
-int read_console_unit(long handle) {
-    ushort unit = 0
-    uint count = 0
-    int available = 0
+func read_console_unit(handle int) i32 {
+    var unit u16 = 0
+    var count u32 = 0
+    var available i32 = 0
     asm {
         sub rsp, 48
         mov rcx, qword [rsp + 48 + .handle]
@@ -13,8 +13,8 @@ int read_console_unit(long handle) {
         add rsp, 48
         mov qword [rsp + .available], rax
     }
-    if (available == 0) {
+    if available == 0 {
         return -2
     }
-    return count == 0 || unit == 26 ? -1 : (int)unit
+    return count == 0 || unit == 26 ? -1 : i32(unit)
 }

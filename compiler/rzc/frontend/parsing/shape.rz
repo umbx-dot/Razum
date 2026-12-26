@@ -1,86 +1,109 @@
-import parsing.nodes
-import parsing.type_name
+import (
+    parsing.nodes
+    parsing.type_name
+    parsing.statement_end
+)
 
-int parse_array_node(Parser *parser, int base);
-int parse_shape_node(Parser *parser);
+func parse_expression_node(parser *Parser) i32
+func parse_shape_node(parser *Parser) i32
 
-int parse_new_shape(Parser *parser, int kind, ParserToken *token) {
-    int index = parse_node(parser, P_SHAPE, token)
-    parser->nodes[index].detail = kind
+func parse_starts_shape(parser *Parser, offset i32) bool {
+    var token *ParserToken = parse_peek(parser, offset)
+    return parser_type_name(token) != P_UNKNOWN ||
+           parse_op(parser, offset, "*") ||
+           parse_op(parser, offset, "?") ||
+           parse_op(parser, offset, "[") ||
+           parse_matches(parser, offset, P_KEYWORD, "func") ||
+           token.kind == P_NAME
+}
+
+func parse_new_shape(parser *Parser, kind i32, token *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_SHAPE, token)
+    parser.nodes[index].detail = kind
     return index
 }
 
-int parse_function_node(Parser *parser, ParserToken *start) {
-    int index = parse_new_shape(parser, P_FUNCTION, start)
-    ParseNode *shape = &parser->nodes[index]
+func parse_function_node(parser *Parser, start *ParserToken) i32 {
+    var index i32 = parse_new_shape(parser, P_FUNCTION, start)
+    var shape *ParseNode = &parser.nodes[index]
     parse_expect_op(parser, "(")
-    int tail = 0
-    if (!parse_op(parser, 0, ")")) {
-        do {
-            int parameter = parse_shape_node(parser)
-            if (parser->result->code != P_NO_ERROR) { return 0; }
-            ParseNode *node = &parser->nodes[parameter]
-            if (node->flags != 0) {
-                parse_error(parser, P_MESSAGE, node->line, node->column, "function values cannot take managed pointers")
+    var tail i32 = 0
+    if !parse_op(parser, 0, ")") {
+        for {
+            if parse_peek(parser, 0).kind == P_NAME &&
+               !parse_op(parser, 1, ",") && !parse_op(parser, 1, ")") &&
+               parse_starts_shape(parser, 1) {
+                parse_take(parser)
+            }
+            var parameter i32 = parse_shape_node(parser)
+            if parser.result.code != P_NO_ERROR {
                 return 0
             }
-            if (parse_peek(parser, 0)->kind == P_NAME) { parse_take(parser); }
-            parse_link(parser, &shape->second, &tail, parse_array_node(parser, parameter))
-        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+            parse_link(parser, &shape.second, &tail, parameter)
+            if !(parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",")) {
+                break
+            }
+        }
     }
     parse_expect_op(parser, ")")
-    shape->third = parse_accept_op(parser, "->") ? parse_shape_node(parser) : parse_new_shape(parser, P_VOID, start)
-    if (parser->nodes[shape->third].flags != 0) {
-        parse_token_error(parser, P_MESSAGE, start, "function values cannot return managed pointers")
-    }
+    var has_result bool = !parse_at_statement_end(parser, 0) &&
+                          !parse_op(parser, 0, ",") && !parse_op(parser, 0, ")") &&
+                          !parse_op(parser, 0, "{") && !parse_op(parser, 0, "=") &&
+                          parse_starts_shape(parser, 0)
+    shape.third = has_result ? parse_shape_node(parser) : parse_new_shape(parser, P_VOID, start)
     return index
 }
 
-int parse_shape_node(Parser *parser) {
-    if (parser->result->code != P_NO_ERROR) { return 0; }
-    ParserToken *token = parse_peek(parser, 0)
-    int mode = parse_pointer_prefix(parser)
-    if (mode != 0) {
-        parse_take(parser)
-        int index = parse_shape_node(parser)
-        ParseNode *base = &parser->nodes[index]
-        if (mode == 1 && base->flags == 0 && base->detail == P_TEXT_TYPE && !parse_op(parser, 0, "[")) {
-            int character = parse_new_shape(parser, P_CHARACTER, token)
-            parser->nodes[character].line = base->line
-            parser->nodes[character].column = base->column
-            int array = parse_new_shape(parser, P_ARRAY, token)
-            parser->nodes[array].first = character
-            parser->nodes[array].value = (ulong)(long)-2
-            parser->nodes[array].flags = 1
-            return array
-        }
-        if (base->flags != 0 || (base->detail != P_POINTER && !parse_op(parser, 0, "["))) {
-            parse_token_error(parser, P_POINTER_PREFIX, token, "")
+func parse_shape_node(parser *Parser) i32 {
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    var token *ParserToken = parse_peek(parser, 0)
+    if parse_accept_op(parser, "?") {
+        var inner i32 = parse_shape_node(parser)
+        if parser.result.code == P_NO_ERROR && parser.nodes[inner].detail != P_POINTER {
+            parse_token_error(parser, P_MESSAGE, token, "nullable '?' currently applies to pointer types, as in ?*int")
             return 0
         }
-        if (parse_accept_op(parser, "[")) {
-            parse_expect_op(parser, "]")
-            int array = parse_new_shape(parser, P_ARRAY, token)
-            parser->nodes[array].first = index
-            parser->nodes[array].value = (ulong)(long)-1
-            index = array
-        }
-        parser->nodes[index].flags = mode
-        return index
+        parser.nodes[inner].flags |= 16
+        return inner
     }
-    if (parse_accept(parser, P_KEYWORD, "fn")) { return parse_function_node(parser, token); }
-    int type = token->kind == P_NAME ? P_STRUCT : parser_type_name(token)
-    if (type == P_UNKNOWN) {
-        parse_token_error(parser, P_FOUND, token, "expected a type such as int, double, bool, char or string, found")
+    if parse_accept_op(parser, "*") {
+        var pointer i32 = parse_new_shape(parser, P_POINTER, token)
+        parser.nodes[pointer].first = parse_shape_node(parser)
+        return pointer
+    }
+    if parse_accept_op(parser, "[") {
+        var array i32 = parse_new_shape(parser, P_ARRAY, token)
+        parser.nodes[array].value = u64(-1)
+        var size *ParserToken = parse_peek(parser, 0)
+        if size.kind == P_INT && parse_op(parser, 1, "]") {
+            if size.integer == 0 || size.integer > u64(2147483647) {
+                parse_token_error(parser, P_ARRAY_SIZE, size, "")
+                return 0
+            }
+            parser.nodes[array].value = size.integer
+            parse_take(parser)
+        } else if !parse_op(parser, 0, "]") {
+            parser.nodes[array].second = parse_expression_node(parser)
+            parser.nodes[array].value = 0
+        }
+        parse_expect_op(parser, "]")
+        parser.nodes[array].first = parse_shape_node(parser)
+        return array
+    }
+    if parse_accept(parser, P_KEYWORD, "func") {
+        return parse_function_node(parser, token)
+    }
+    var type i32 = token.kind == P_NAME ? P_STRUCT : parser_type_name(token)
+    if type == P_UNKNOWN {
+        parse_token_error(parser, P_FOUND, token, "expected a type such as int, float, bool, byte or string, found")
         return 0
     }
     parse_take(parser)
-    int index = parse_new_shape(parser, type, token)
-    if (type == P_STRUCT) { parser->nodes[index].token = token; }
-    while (parser->result->code == P_NO_ERROR && parse_op(parser, 0, "*")) {
-        int pointer = parse_new_shape(parser, P_POINTER, parse_take(parser))
-        parser->nodes[pointer].first = index
-        index = pointer
+    var index i32 = parse_new_shape(parser, type, token)
+    if type == P_STRUCT {
+        parser.nodes[index].token = token
     }
     return index
 }

@@ -1,9 +1,9 @@
-long hash(Hash kind, byte digest[], byte *data, long length) {
-    Hasher hasher;
-    if (!hash_start(hasher, kind)) {
-        return -1;
+func hash(kind Hash, digest []byte, data *byte, length int) int {
+    var hasher Hasher
+    if !hash_start(hasher, kind) {
+        return -1
     }
-    bool fed = hash_update(hasher, data, length);
-    long size = hash_finish(hasher, digest);
-    return fed ? size : -1;
+    var fed bool = hash_update(hasher, data, length)
+    var size int = hash_finish(hasher, digest)
+    return fed ? size : -1
 }

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GuiDesktop (gui) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/" class="active">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/gui/">gui</a> / GuiDesktop</div>
+    
+<h1><code>GuiDesktop</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/gui/"><code>gui</code></a> | kind: <code>struct</code></p>
+<div class="sig-box"><pre><code class="lang-razum">type GuiDesktop struct</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;gui&quot;
+)</code></pre><h2>Fields</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>backend</code></td><td><code>i32</code></td></tr><tr><td><code>title</code></td><td><code>[1024]char</code></td></tr><tr><td><code>x_root</code></td><td><code>u32</code></td></tr><tr><td><code>x_window</code></td><td><code>u32</code></td></tr><tr><td><code>x_context</code></td><td><code>u32</code></td></tr><tr><td><code>x_argb_visual</code></td><td><code>u32</code></td></tr><tr><td><code>x_shape_opcode</code></td><td><code>u32</code></td></tr><tr><td><code>x_screen_width</code></td><td><code>i32</code></td></tr><tr><td><code>x_screen_height</code></td><td><code>i32</code></td></tr><tr><td><code>x_resource</code></td><td><code>u32</code></td></tr><tr><td><code>x_mask</code></td><td><code>u32</code></td></tr><tr><td><code>x_delete</code></td><td><code>u32</code></td></tr><tr><td><code>x_protocols</code></td><td><code>u32</code></td></tr><tr><td><code>x_net_state</code></td><td><code>u32</code></td></tr><tr><td><code>x_net_maximized_vert</code></td><td><code>u32</code></td></tr><tr><td><code>x_net_maximized_horz</code></td><td><code>u32</code></td></tr><tr><td><code>x_net_moveresize</code></td><td><code>u32</code></td></tr><tr><td><code>x_change_state</code></td><td><code>u32</code></td></tr><tr><td><code>x_motif</code></td><td><code>u32</code></td></tr><tr><td><code>x_clipboard</code></td><td><code>u32</code></td></tr><tr><td><code>x_targets</code></td><td><code>u32</code></td></tr><tr><td><code>x_utf8</code></td><td><code>u32</code></td></tr><tr><td><code>x_key_time</code></td><td><code>u32</code></td></tr><tr><td><code>x_paste_property</code></td><td><code>u32</code></td></tr><tr><td><code>x_paste_pending</code></td><td><code>bool</code></td></tr><tr><td><code>x_clipboard_length</code></td><td><code>i32</code></td></tr><tr><td><code>x_clipboard_data</code></td><td><code>[4096]char</code></td></tr><tr><td><code>x_titlebar</code></td><td><code>int</code></td></tr><tr><td><code>x_titlebar_width</code></td><td><code>i32</code></td></tr><tr><td><code>x_grab_key</code></td><td><code>i32</code></td></tr><tr><td><code>x_limit</code></td><td><code>i32</code></td></tr><tr><td><code>x_depth</code></td><td><code>i32</code></td></tr><tr><td><code>x_first_key</code></td><td><code>i32</code></td></tr><tr><td><code>x_key_count</code></td><td><code>i32</code></td></tr><tr><td><code>x_symbols_per_key</code></td><td><code>i32</code></td></tr><tr><td><code>x_keys</code></td><td><code>*u32</code></td></tr><tr><td><code>wl_next</code></td><td><code>u32</code></td></tr><tr><td><code>wl_registry</code></td><td><code>u32</code></td></tr><tr><td><code>wl_barrier</code></td><td><code>u32</code></td></tr><tr><td><code>wl_compositor</code></td><td><code>u32</code></td></tr><tr><td><code>wl_subcompositor</code></td><td><code>u32</code></td></tr><tr><td><code>wl_viewporter</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay_viewport</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay_child</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay_subsurface</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay_blank</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay_width</code></td><td><code>i32</code></td></tr><tr><td><code>wl_overlay_height</code></td><td><code>i32</code></td></tr><tr><td><code>wl_overlay_x</code></td><td><code>i32</code></td></tr><tr><td><code>wl_overlay_y</code></td><td><code>i32</code></td></tr><tr><td><code>wl_overlay_placed</code></td><td><code>bool</code></td></tr><tr><td><code>wl_overlay_moved</code></td><td><code>bool</code></td></tr><tr><td><code>overlay_custom_input</code></td><td><code>bool</code></td></tr><tr><td><code>overlay_input_count</code></td><td><code>i32</code></td></tr><tr><td><code>overlay_input_rects</code></td><td><code>[16]GuiInputRect</code></td></tr><tr><td><code>wl_output</code></td><td><code>u32</code></td></tr><tr><td><code>wl_shm</code></td><td><code>u32</code></td></tr><tr><td><code>wl_seat</code></td><td><code>u32</code></td></tr><tr><td><code>wl_shell</code></td><td><code>u32</code></td></tr><tr><td><code>wl_layer_shell</code></td><td><code>u32</code></td></tr><tr><td><code>wl_layer_version</code></td><td><code>u32</code></td></tr><tr><td><code>wl_layer_surface</code></td><td><code>u32</code></td></tr><tr><td><code>wl_shortcut_manager</code></td><td><code>u32</code></td></tr><tr><td><code>wl_shortcut</code></td><td><code>u32</code></td></tr><tr><td><code>wl_overlay</code></td><td><code>bool</code></td></tr><tr><td><code>wl_argb</code></td><td><code>bool</code></td></tr><tr><td><code>wl_drag</code></td><td><code>bool</code></td></tr><tr><td><code>wl_drag_x</code></td><td><code>float</code></td></tr><tr><td><code>wl_drag_y</code></td><td><code>float</code></td></tr><tr><td><code>wl_drag_offset_x</code></td><td><code>i32</code></td></tr><tr><td><code>wl_drag_offset_y</code></td><td><code>i32</code></td></tr><tr><td><code>wl_drag_start_top</code></td><td><code>i32</code></td></tr><tr><td><code>wl_drag_start_right</code></td><td><code>i32</code></td></tr><tr><td><code>wl_margin_top</code></td><td><code>i32</code></td></tr><tr><td><code>wl_margin_right</code></td><td><code>i32</code></td></tr><tr><td><code>wl_margin_bottom</code></td><td><code>i32</code></td></tr><tr><td><code>wl_margin_left</code></td><td><code>i32</code></td></tr><tr><td><code>x_overlay</code></td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">type GuiDesktop struct {
+    socket int
+    backend i32
+    title [1024]char
+    x_root u32
+    x_window u32
+    x_context u32
+    x_argb_visual u32
+    x_shape_opcode u32
+    x_screen_width i32
+    x_screen_height i32
+    x_resource u32
+    x_mask u32
+    x_delete u32
+    x_protocols u32
+    x_net_state u32
+    x_net_maximized_vert u32
+    x_net_maximized_horz u32
+    x_net_moveresize u32
+    x_change_state u32
+    x_motif u32
+    x_clipboard u32
+    x_targets u32
+    x_utf8 u32
+    x_key_time u32
+    x_paste_property u32
+    x_paste_pending bool
+    x_clipboard_length i32
+    x_clipboard_data [4096]char
+    x_titlebar int
+    x_titlebar_width i32
+    x_grab_key i32
+    x_limit i32
+    x_depth i32
+    x_first_key i32
+    x_key_count i32
+    x_symbols_per_key i32
+    x_keys *u32
+    wl_next u32
+    wl_registry u32
+    wl_barrier u32
+    wl_compositor u32
+    wl_subcompositor u32
+    wl_viewporter u32
+    wl_overlay_viewport u32
+    wl_overlay_child u32
+    wl_overlay_subsurface u32
+    wl_overlay_blank u32
+    wl_overlay_width i32
+    wl_overlay_height i32
+    wl_overlay_x i32
+    wl_overlay_y i32
+    wl_overlay_placed bool
+    wl_overlay_moved bool
+    overlay_custom_input bool
+    overlay_input_count i32
+    overlay_input_rects [16]GuiInputRect
+    wl_output u32
+    wl_shm u32
+    wl_seat u32
+    wl_shell u32
+    wl_layer_shell u32
+    wl_layer_version u32
+    wl_layer_surface u32
+    wl_shortcut_manager u32
+    wl_shortcut u32
+    wl_overlay bool
+    wl_argb bool
+    wl_drag bool
+    wl_drag_x float
+    wl_drag_y float
+    wl_drag_offset_x i32
+    wl_drag_offset_y i32
+    wl_drag_start_top i32
+    wl_drag_start_right i32
+    wl_margin_top i32
+    wl_margin_right i32
+    wl_margin_bottom i32
+    wl_margin_left i32
+    x_overlay bool</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/gui/state/linux/gui_desktop.rz#L13" target="_blank" rel="noopener">libraries/gui/state/linux/gui_desktop.rz:13</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/gui/GuiWaylandBuffer/">GuiWaylandBuffer</a></li><li><a href="/docs/stdlib/gui/GuiWaylandClipboard/">GuiWaylandClipboard</a></li><li><a href="/docs/stdlib/gui/GUI_X11/">GUI_X11</a></li><li><a href="/docs/stdlib/gui/GUI_WAYLAND/">GUI_WAYLAND</a></li><li><a href="/docs/stdlib/gui/GUI_MAX_EDGE/">GUI_MAX_EDGE</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_HEIGHT/">GUI_TITLE_HEIGHT</a></li></ul>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

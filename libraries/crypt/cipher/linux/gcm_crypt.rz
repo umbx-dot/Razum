@@ -1,29 +1,29 @@
-void gcm_crypt(AesKey key, byte *nonce, byte *input, byte *output, long length) {
-    long at = 0;
-    uint number = 2;
-    if ((key.features & AES_GCM_BULK) != 0 && length >= 16) {
-        long blocks = length / 16;
-        gcm_ctr_hardware(&key.rounds_keys[0], key.rounds, nonce, input, output, blocks);
-        at = blocks * 16;
-        number += (uint)blocks;
+func gcm_crypt(key AesKey, nonce *byte, input *byte, output *byte, length int) {
+    var at int = 0
+    var number u32 = 2
+    if (key.features & AES_GCM_BULK) != 0 && length >= 16 {
+        var blocks int = length / 16
+        gcm_ctr_hardware(&key.rounds_keys[0], key.rounds, nonce, input, output, blocks)
+        at = blocks * 16
+        number += u32(blocks)
     }
-    if (at >= length) {
-        return;
+    if at >= length {
+        return
     }
-    byte counter[16];
-    for (int i = 0; i < 12; i++) {
-        counter[i] = nonce[i];
+    var counter [16]byte
+    for i := i32(0); i < 12; i++ {
+        counter[i] = nonce[i]
     }
-    byte stream[16];
-    for (; at < length; at += 16) {
-        counter[12] = (byte)(number >> 24);
-        counter[13] = (byte)(number >> 16);
-        counter[14] = (byte)(number >> 8);
-        counter[15] = (byte)number;
-        aes_encrypt_block(key, &counter[0], &stream[0]);
-        for (int i = 0; i < 16 && at + i < length; i++) {
-            output[at + i] = (byte)(input[at + i] ^ stream[i]);
+    var stream [16]byte
+    for ; at < length; at += 16 {
+        counter[12] = byte(number >> 24)
+        counter[13] = byte(number >> 16)
+        counter[14] = byte(number >> 8)
+        counter[15] = byte(number)
+        aes_encrypt_block(key, &counter[0], &stream[0])
+        for i := i32(0); i < 16 && at + i < length; i++ {
+            output[at + i] = byte(input[at + i] ^ stream[i])
         }
-        number++;
+        number++
     }
 }

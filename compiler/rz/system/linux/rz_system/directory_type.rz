@@ -1,6 +1,8 @@
-import filesystem.directory
+import (
+    filesystem.directory
+)
 
-int rz_directory_type(Directory folder) {
-    int kind = (int)folder.buffer[folder.entry + 18]
+func rz_directory_type(folder Directory) i32 {
+    var kind i32 = i32(folder.buffer[folder.entry + 18])
     return kind == 8 ? PATH_FILE : kind == 4 ? PATH_DIRECTORY : kind == 0 ? PATH_MISSING : PATH_OTHER
 }

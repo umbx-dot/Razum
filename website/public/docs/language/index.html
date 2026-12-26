@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Language Reference | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/" class="active">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / Language Reference</div>
+    
+<h1>Language Reference</h1>
+<p class="lead">Core syntax, type system, memory model, error handling, concurrency, and compiler checks in Razum 0.4.</p>
+
+<div class="toc-box">
+  <p class="toc-title">Contents</p>
+  <ul>
+    <li><a href="#imports">Imports</a></li>
+    <li><a href="#types">Variables and types</a></li>
+    <li><a href="#functions">Functions, methods, and multi-return</a></li>
+    <li><a href="#control">Control flow</a></li>
+    <li><a href="#memory">Ownership and nil safety</a></li>
+    <li><a href="#concurrency">Concurrency (go)</a></li>
+    <li><a href="#warnings">Warnings and dead-code stripping</a></li>
+    <li><a href="#ffi">Inline assembly and C FFI</a></li>
+  </ul>
+</div>
+
+<h2 id="imports">Imports</h2>
+<p>Every standard library or local module dependency is declared in an explicit <code>import ( ... )</code> block. Both quoted and unquoted forms are accepted. Unused imports are stripped to 0 bytes and emit a warning.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;os&quot;
+    &quot;net&quot;
+)</code></pre>
+
+<h2 id="types">Variables and types</h2>
+<p>Use <code>:=</code> for inferred local variables, <code>var name Type</code> for explicit declarations, and <code>const</code> for compile-time constants.</p>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Representation</th><th>Notes</th></tr></thead><tbody><tr><td><code>int</code> / <code>i64</code></td><td>64-bit signed integer</td><td>Default integer type</td></tr><tr><td><code>i8</code>, <code>i16</code>, <code>i32</code></td><td>8, 16, 32-bit signed integer</td><td>Fixed-width signed integers</td></tr><tr><td><code>u8</code> / <code>byte</code>, <code>u16</code>, <code>u32</code>, <code>u64</code></td><td>8 to 64-bit unsigned integer</td><td>Fixed-width unsigned integers</td></tr><tr><td><code>float</code> / <code>f64</code>, <code>f32</code></td><td>64-bit / 32-bit IEEE-754</td><td>Hardware floating point</td></tr><tr><td><code>bool</code>, <code>char</code>, <code>string</code></td><td>1 B / 1 B / C-string pointer</td><td>Character literals use double quotes (e.g. <code>"A"</code>)</td></tr><tr><td><code>error</code></td><td>Nullable string</td><td><code>nil</code> indicates success</td></tr><tr><td><code>*T</code>, <code>?*T</code></td><td>Pointer / nullable pointer</td><td><code>?*T</code> requires a nil check before dereference</td></tr><tr><td><code>[N]T</code>, <code>[]T</code></td><td>Fixed array / slice</td><td>Slice is a fat pointer <code>(ptr, len)</code></td></tr></tbody></table></div>
+
+<h2 id="functions">Functions, methods, and multi-return</h2>
+<pre><code class="lang-razum">type Vec2 struct {
+    x float
+    y float
+}
+
+func (v Vec2) norm2() float {
+    return v.x * v.x + v.y * v.y
+}
+
+func divmod(a int, b int) (int, int, error) {
+    if b == 0 {
+        return 0, 0, &quot;divide by zero&quot;
+    }
+    return a / b, a % b, nil
+}</code></pre>
+<p>Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded. Use <code>_</code> to discard intentionally (for example <code>q, _, err := divmod(10, 3)</code> or <code>_ = os.Remove(path)</code>).</p>
+
+<h2 id="control">Control flow</h2>
+<p>Razum uses a single <code>for</code> keyword for C-style, while-style, infinite, and <code>range</code> loops, along with <code>if</code>/<code>else</code>, <code>switch</code>, and <code>defer</code>.</p>
+<pre><code class="lang-razum">for i := 0; i &lt; 10; i++ {
+    fmt.Println(i)
+}
+
+for active {
+    tick()
+}
+
+for i, arg := range os.Args {
+    fmt.Println(i, arg)
+}
+
+defer conn.Close()</code></pre>
+
+<h2 id="memory">Ownership and nil safety</h2>
+<ul>
+  <li><strong>Automatic RAII ownership:</strong> Heap allocations and owning records are released deterministically at scope exit without a garbage collector or manual borrow annotations.</li>
+  <li><strong>Aliasing vs cloning:</strong> <code>b := a</code> creates a non-owning alias valid inside scope; call <code>clone(a)</code> when an independent copy must escape.</li>
+  <li><strong>Nil safety:</strong> Dereferencing nullable pointers without checking against <code>nil</code> is rejected at compile time.</li>
+</ul>
+
+<h2 id="concurrency">Concurrency (<code>go</code>)</h2>
+<p>Prefix any function call, method call, or inline closure with <code>go</code> to spawn a detached native OS thread. Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;threads&quot;
+)
+
+func main() {
+    ch := channel_new(8)
+    go func() {
+        ch.put(42)
+    }()
+    fmt.Println(ch.take())
+    ch.free()
+}</code></pre>
+
+<h2 id="warnings">Warnings and dead-code stripping</h2>
+<ul>
+  <li>Unused multi-return bindings: keeps the call for remaining values, strips or discards unused bindings, and warns.</li>
+  <li>Unused local variables, private functions, private globals, and unused imports: stripped to 0 bytes with a warning.</li>
+  <li>Unreachable statements after <code>return</code>, <code>break</code>, or <code>continue</code>: stripped with a warning.</li>
+  <li>Self-assignments (<code>x = x</code>): stripped with a warning. Non-float self-comparisons (<code>x == x</code>): flagged with a warning.</li>
+</ul>
+
+<h2 id="ffi">Inline assembly and C FFI</h2>
+<p>Use <code>extern</code> to import C/OS functions, <code>export func</code> to export C-ABI functions into <code>.o</code>, <code>.so</code>, <code>.dll</code>, or <code>.wasm</code> outputs (with generated C headers), and <code>asm &#123; ... &#125;</code> for inline assembly.</p>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

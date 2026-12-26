@@ -1,7 +1,9 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_wake_after(int milliseconds) {
-    if (milliseconds > 0 && (gui.wake_delay == 0 || milliseconds < gui.wake_delay)) {
-        gui.wake_delay = milliseconds;
+func gui_wake_after(milliseconds i32) {
+    if milliseconds > 0 && (gui.wake_delay == 0 || milliseconds < gui.wake_delay) {
+        gui.wake_delay = milliseconds
     }
 }

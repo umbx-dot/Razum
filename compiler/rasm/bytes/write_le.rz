@@ -1,5 +1,5 @@
-void encoder_write_le(byte code[], int at, ulong value, int width) {
-    for (int index = 0; index < width; index++) {
-        code[at + index] = (byte)(value >> (8 * index));
+func encoder_write_le(code []byte, at i32, value u64, width i32) {
+    for index := i32(0); index < width; index++ {
+        code[at + index] = byte(value >> 8 * index)
     }
 }

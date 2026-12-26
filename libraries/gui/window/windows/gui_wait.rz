@@ -1,31 +1,32 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.render;
-import gui.input;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.render
+    gui.input
+    windows
+)
 
-import windows;
-
-void gui_wait() {
-    if (gui.offscreen) {
-        return;
+func gui_wait() {
+    if gui.offscreen {
+        return
     }
-    if (!gui.hidden && gui.animating) {
-        DwmFlush();
-    } else if (!gui.hidden && (gui.focus >= 0 || gui.wake_delay > 0)) {
-        int delay = gui.wake_delay;
-        if (gui.focus >= 0) {
-            long elapsed = (long)((gui.time - gui.caret_since) * 1000);
-            int caret_delay = (int)(530 - elapsed % 530);
-            delay = delay == 0 || caret_delay < delay ? caret_delay : delay;
+    if !gui.hidden && gui.animating {
+        DwmFlush()
+    } else if !gui.hidden && (gui.focus >= 0 || gui.wake_delay > 0) {
+        var delay i32 = gui.wake_delay
+        if gui.focus >= 0 {
+            var elapsed int = int((gui.time - gui.caret_since) * 1000)
+            var caret_delay i32 = i32(530 - elapsed % 530)
+            delay = delay == 0 || caret_delay < delay ? caret_delay : delay
         }
-        MsgWaitForMultipleObjects(0, 0, 0, (uint)delay, QS_ALLINPUT);
+        MsgWaitForMultipleObjects(0, 0, 0, u32(delay), QS_ALLINPUT)
     } else {
-        WaitMessage();
+        WaitMessage()
     }
-    MSG message;
-    while (PeekMessageW(message, 0, 0, 0, PM_REMOVE) != 0) {
-        TranslateMessage(message);
-        DispatchMessageW(message);
+    var message MSG
+    for PeekMessageW(message, 0, 0, 0, PM_REMOVE) != 0 {
+        TranslateMessage(message)
+        DispatchMessageW(message)
     }
 }

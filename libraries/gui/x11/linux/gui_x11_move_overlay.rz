@@ -1,7 +1,9 @@
-import gui.state;
-import gui.wire;
+import (
+    gui.state
+    gui.wire
+)
 
-void gui_x11_move_overlay(int x, int y) {
-    uint words[5] = {(uint)(12 | (5 << 16)), gui_desktop.x_window, 3, (uint)x, (uint)y};
-    gui_send((long)&words[0], 20);
+func gui_x11_move_overlay(x i32, y i32) {
+    var words [5]u32 = {u32(12 | 5 << 16), gui_desktop.x_window, 3, u32(x), u32(y)}
+    gui_send(int(&words[0]), 20)
 }

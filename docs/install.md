@@ -1,6 +1,6 @@
 # Install Razum
 
-Razum runs on x86-64 Windows 10 and 11 and on x86-64, ARM64 and RISC-V64 Linux. The installers include the compiler (`rzc`) and project builder (`rz`). [Download the latest release](https://github.com/umbx-dot/Razum/releases/latest)
+Razum `0.4.0` runs on x86-64 Windows 10 and 11 and on x86-64, ARM64 and RISC-V64 Linux, and cross-compiles to all 30 targets with zero external tools. The installers include the compiler (`rzc`) and project builder (`rz`). [Live docs & playground](https://razum-beta.vercel.app) · [Download v0.4.0](https://github.com/umbx-dot/Razum/releases/tag/v0.4.0) · [Latest release](https://github.com/umbx-dot/Razum/releases/latest)
 
 ## Windows
 
@@ -34,7 +34,7 @@ ARM64 installers are available from v0.3.5 and RISC-V64 installers from v0.3.6. 
 curl -fsSL https://raw.githubusercontent.com/umbx-dot/Razum/main/installer/linux/install.sh | sh
 ```
 
-Run it again to upgrade. To install a specific release, pass its tag as `RAZUM_INSTALL_VERSION` to `sh`. To uninstall, use `| sh -s -- --uninstall`. Tags through v0.3.3 contain only the glibc Linux package. See [building from source](development.md#build-from-source) for Alpine build commands.
+Run it again to upgrade. To install `v0.4.0` explicitly, pass `RAZUM_INSTALL_VERSION=v0.4.0` to `sh`. To uninstall, use `| sh -s -- --uninstall`. Tags through v0.3.3 contain only the glibc Linux package. See [building from source](development.md#build-from-source) for Alpine build commands.
 
 For an interactive install or to add the VS Code extension on x86-64 or ARM64, download the installer for your system and `SHA256SUMS`. Set `installer` to the filename in the table for your system.
 

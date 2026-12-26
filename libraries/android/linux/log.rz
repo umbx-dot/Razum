@@ -1,0 +1,130 @@
+import (
+    linux
+    text
+)
+
+func android_level_char(priority i32) byte {
+    if priority == ANDROID_LOG_VERBOSE {
+        return byte(86)
+    }
+    if priority == ANDROID_LOG_DEBUG {
+        return byte(68)
+    }
+    if priority == ANDROID_LOG_INFO {
+        return byte(73)
+    }
+    if priority == ANDROID_LOG_WARN {
+        return byte(87)
+    }
+    if priority == ANDROID_LOG_ERROR {
+        return byte(69)
+    }
+    if priority == ANDROID_LOG_FATAL {
+        return byte(70)
+    }
+    return byte(73)
+}
+
+func android_write_stderr(priority i32, tag string, message string) {
+    var buf [1024]byte
+    var n int = 0
+    buf[n] = byte(91)
+    n++
+    buf[n] = android_level_char(priority)
+    n++
+    buf[n] = byte(47)
+    n++
+    var tlen int = length(tag)
+    if tlen > 128 {
+        tlen = 128
+    }
+    for i := 0; i < tlen; i++ {
+        buf[n] = byte(tag[i])
+        n++
+    }
+    buf[n] = byte(93)
+    n++
+    buf[n] = byte(32)
+    n++
+    var mlen int = length(message)
+    if n + mlen + 1 > 1024 {
+        mlen = 1024 - n - 1
+    }
+    for i := 0; i < mlen; i++ {
+        buf[n] = byte(message[i])
+        n++
+    }
+    buf[n] = byte(10)
+    n++
+    system_call(SYS_WRITE, 2, int(&buf[0]), n, 0)
+}
+
+func android__Log(priority i32, tag string, message string) {
+    var sock int = system_call(SYS_SOCKET, 1, SOCK_DGRAM | SOCK_CLOEXEC, 0, 0)
+    if sock >= 0 {
+        var addr [110]byte
+        addr[0] = byte(1)
+        addr[1] = byte(0)
+        var path string = "/dev/socket/logdw"
+        var plen int = length(path)
+        for i := 0; i < plen; i++ {
+            addr[2 + i] = byte(path[i])
+        }
+        addr[2 + plen] = byte(0)
+        var connected int = system_call(SYS_CONNECT, sock, int(&addr[0]), 2 + plen + 1, 0)
+        if connected == 0 {
+            var packet [1024]byte
+            var tid int = system_call(SYS_GETPID, 0, 0, 0, 0)
+            packet[0] = byte(0)
+            packet[1] = byte(tid & 255)
+            packet[2] = byte(tid >> 8 & 255)
+            var p int = 11
+            packet[p] = byte(priority & 255)
+            p++
+            var tlen int = length(tag)
+            if tlen > 128 {
+                tlen = 128
+            }
+            for i := 0; i < tlen; i++ {
+                packet[p] = byte(tag[i])
+                p++
+            }
+            packet[p] = byte(0)
+            p++
+            var mlen int = length(message)
+            if p + mlen + 1 > 1024 {
+                mlen = 1024 - p - 1
+            }
+            for i := 0; i < mlen; i++ {
+                packet[p] = byte(message[i])
+                p++
+            }
+            packet[p] = byte(0)
+            p++
+            var sent int = system_call(SYS_WRITE, sock, int(&packet[0]), p, 0)
+            system_call(SYS_CLOSE, sock, 0, 0, 0)
+            if sent > 0 {
+                return
+            }
+        } else {
+            system_call(SYS_CLOSE, sock, 0, 0, 0)
+        }
+    }
+    android_write_stderr(priority, tag, message)
+}
+
+func android__LogDebug(tag string, message string) {
+    android__Log(ANDROID_LOG_DEBUG, tag, message)
+}
+
+func android__LogInfo(tag string, message string) {
+    android__Log(ANDROID_LOG_INFO, tag, message)
+}
+
+func android__LogWarn(tag string, message string) {
+    android__Log(ANDROID_LOG_WARN, tag, message)
+}
+
+func android__LogError(tag string, message string) {
+    android__Log(ANDROID_LOG_ERROR, tag, message)
+}

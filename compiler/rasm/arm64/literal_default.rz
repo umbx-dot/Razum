@@ -1,10 +1,14 @@
-uint arm64_literal_default(ulong value) {
-    int from_zero = 0;
-    int from_one = 0;
-    for (int shift = 0; shift < 64; shift += 16) {
-        uint piece = (uint)(value >> shift) & 65535;
-        if (piece != 0) { from_zero++; }
-        if (piece != 65535) { from_one++; }
+func arm64_literal_default(value u64) u32 {
+    var from_zero i32 = 0
+    var from_one i32 = 0
+    for shift := i32(0); shift < 64; shift += 16 {
+        var piece u32 = u32(value >> shift) & 65535
+        if piece != 0 {
+            from_zero++
+        }
+        if piece != 65535 {
+            from_one++
+        }
     }
-    return (uint)(from_one < from_zero ? 65535 : 0);
+    return u32(from_one < from_zero ? 65535 : 0)
 }

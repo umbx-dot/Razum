@@ -1,14 +1,18 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-bool arm64_scaled_add(byte image[], int at, uint scale) {
-    if (scale == 0) { return false; }
-    if (scale == 1 || scale == 2 || scale == 4 || scale == 8) {
-        uint shift = (uint)(scale == 1 ? 0 : scale == 2 ? 1 : scale == 4 ? 2 : 3);
-        encoder_write_le(image, at, 0x8b030000 | (shift << 10), 4);
-    } else {
-        encoder_write_le(image, at, 0x52800009 | ((scale & 65535) << 5), 4);
-        encoder_write_le(image, at + 4, 0x72a00009 | ((scale >> 16) << 5), 4);
-        encoder_write_le(image, at + 8, 0x9b090060, 4);
+func arm64_scaled_add(image []byte, at i32, scale u32) bool {
+    if scale == 0 {
+        return false
     }
-    return true;
+    if scale == 1 || scale == 2 || scale == 4 || scale == 8 {
+        var shift u32 = u32(scale == 1 ? 0 : scale == 2 ? 1 : scale == 4 ? 2 : 3)
+        encoder_write_le(image, at, 2332229632 | shift << 10, 4)
+    } else {
+        encoder_write_le(image, at, 1384120329 | (scale & 65535) << 5, 4)
+        encoder_write_le(image, at + 4, 1923088393 | scale >> 16 << 5, 4)
+        encoder_write_le(image, at + 8, 2601058400, 4)
+    }
+    return true
 }

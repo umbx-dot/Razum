@@ -1,47 +1,48 @@
-import bytes.write_le;
-import pe.copy_import_name;
-import pe.import_layout;
-import pe.import_records;
+import (
+    bytes.write_le
+    pe.copy_import_name
+    pe.import_layout
+    pe.import_records
+)
 
-bool pe64_write_imports(byte image[], EncoderPeLibrary libraries[], EncoderPeImport imports[], byte names[],
-                        PeImportLayout *layout) {
-    int start = layout.start;
-    int rva = layout.rva;
-    int cursor = layout.strings;
-    int slot_count = (layout.lookup - layout.iat) / 8;
-    int first_slot = 0;
-    for (int index = 0; index < libraries.length; index++) {
-        EncoderPeLibrary library = libraries[index];
-        if (library.first_slot != first_slot || library.count <= 0 || library.count >= slot_count - first_slot) {
-            return false;
+func pe64_write_imports(image []byte, libraries []EncoderPeLibrary, imports []EncoderPeImport, names []byte, layout *PeImportLayout) bool {
+    var start i32 = layout.start
+    var rva i32 = layout.rva
+    var cursor i32 = layout.strings
+    var slot_count i32 = (layout.lookup - layout.iat) / 8
+    var first_slot i32 = 0
+    for index := i32(0); index < libraries.length; index++ {
+        var library EncoderPeLibrary = libraries[index]
+        if library.first_slot != first_slot || library.count <= 0 || library.count >= slot_count - first_slot {
+            return false
         }
-        int descriptor = start + 20 * index;
-        encoder_write_le(image, descriptor, (uint)(rva + layout.lookup - start + 8 * first_slot), 4);
-        encoder_write_le(image, descriptor + 12, (uint)(rva + cursor - start), 4);
-        encoder_write_le(image, descriptor + 16, (uint)(rva + layout.iat - start + 8 * first_slot), 4);
-        cursor = pe64_copy_import_name(image, cursor, names, library.name, layout.end);
-        if (cursor < 0) {
-            return false;
+        var descriptor i32 = start + 20 * index
+        encoder_write_le(image, descriptor, u32(rva + layout.lookup - start + 8 * first_slot), 4)
+        encoder_write_le(image, descriptor + 12, u32(rva + cursor - start), 4)
+        encoder_write_le(image, descriptor + 16, u32(rva + layout.iat - start + 8 * first_slot), 4)
+        cursor = pe64_copy_import_name(image, cursor, names, library.name, layout.end)
+        if cursor < 0 {
+            return false
         }
-        first_slot += library.count + 1;
+        first_slot += library.count + 1
     }
-    if (first_slot != slot_count) {
-        return false;
+    if first_slot != slot_count {
+        return false
     }
-    for (int index = 0; index < imports.length; index++) {
-        EncoderPeImport entry = imports[index];
-        if (entry.slot < 0 || entry.slot >= slot_count) {
-            return false;
+    for index := i32(0); index < imports.length; index++ {
+        var entry EncoderPeImport = imports[index]
+        if entry.slot < 0 || entry.slot >= slot_count {
+            return false
         }
-        cursor = (cursor + 1) & -2;
-        uint target = (uint)(rva + cursor - start);
-        cursor = pe64_copy_import_name(image, cursor + 2, names, entry.name, layout.end);
-        if (cursor < 0) {
-            return false;
+        cursor = cursor + 1 & -2
+        var target u32 = u32(rva + cursor - start)
+        cursor = pe64_copy_import_name(image, cursor + 2, names, entry.name, layout.end)
+        if cursor < 0 {
+            return false
         }
-        encoder_write_le(image, layout.iat + 8 * entry.slot, target, 8);
-        encoder_write_le(image, layout.lookup + 8 * entry.slot, target, 8);
+        encoder_write_le(image, layout.iat + 8 * entry.slot, target, 8)
+        encoder_write_le(image, layout.lookup + 8 * entry.slot, target, 8)
     }
-    layout.end = cursor;
-    return true;
+    layout.end = cursor
+    return true
 }

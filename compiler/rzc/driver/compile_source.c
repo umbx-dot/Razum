@@ -6,7 +6,10 @@
 #include "analysis/analysis.h"
 #include "checking/checking.h"
 #include "codegen/codegen.h"
+#include "codegen/elf64/elf64_arch.h"
 #include "codegen/internal/internal.h"
+#include "codegen/wasm/wasm.h"
+#include "codegen/win32/win32.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
@@ -34,6 +37,19 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         exit(1);
     }
     check_program(loaded.program, !loaded.is_module && dll_name == NULL && !object);
+    for (int index = 0; index < loaded.program->helper_units.count; index++) {
+        const AsmUnit *unit = LIST_AT(loaded.program->helper_units, AsmUnit, index);
+        bool exists = false;
+        for (int existing = 0; existing < loaded.units.count; existing++) {
+            if (strcmp(LIST_AT(loaded.units, AsmUnit, existing)->origin, unit->origin) == 0) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            arena_list_push(&loaded.units, (void *)unit);
+        }
+    }
     if (diagnostic_count > 0) {
         exit(1);
     }
@@ -54,8 +70,67 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+    if (cpu == TARGET_CPU_WASM32) {
+        TextBuffer wasm = emit_wasm_program(loaded.program);
+        if (wasm.data == NULL) {
+            fatal_error("WebAssembly backend cannot lower this program");
+        }
+        result.binary = wasm.data;
+        result.binary_length = wasm.length;
+        return result;
+    }
+    if (cpu == TARGET_CPU_LOONG64) {
+        TextBuffer elf = emit_loong64_program(loaded.program, object && shared_name == NULL, shared_name);
+        if (elf.data == NULL) {
+            fatal_error("Linux LoongArch64 backend cannot lower this program");
+        }
+        result.binary = elf.data;
+        result.binary_length = elf.length;
+        if (object || shared_name != NULL) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+    if (cpu == TARGET_CPU_S390X) {
+        TextBuffer elf = emit_s390x_program(loaded.program, object && shared_name == NULL, shared_name);
+        if (elf.data == NULL) {
+            fatal_error("Linux s390x backend cannot lower this program");
+        }
+        result.binary = elf.data;
+        result.binary_length = elf.length;
+        if (object || shared_name != NULL) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+    if (target == TARGET_WINDOWS && cpu == TARGET_CPU_ARM64) {
+        TextBuffer pe = emit_winarm64_program(loaded.program, dll_name);
+        if (pe.data == NULL) {
+            fatal_error("Windows ARM64 backend cannot lower this program");
+        }
+        result.binary = pe.data;
+        result.binary_length = pe.length;
+        if (dll_name != NULL) {
+            result.definitions = emit_def_file(loaded.program, dll_name);
+            result.header = emit_c_header(loaded.program, true, cpu);
+        }
+        return result;
+    }
 #ifdef RAZUM_LINUX32_ENCODER
-    if (linux32_cpu(cpu)) {
+    if (target == TARGET_WINDOWS && cpu == TARGET_CPU_I386) {
+        TextBuffer pe = emit_win32_program(loaded.program, dll_name);
+        if (pe.data == NULL) {
+            fatal_error("Windows 32-bit (windows-386) backend cannot lower this program");
+        }
+        result.binary = pe.data;
+        result.binary_length = pe.length;
+        if (dll_name != NULL) {
+            result.definitions = emit_def_file(loaded.program, dll_name);
+            result.header = emit_c_header(loaded.program, true, cpu);
+        }
+        return result;
+    }
+    if (target == TARGET_LINUX && linux32_cpu(cpu)) {
         if (target != TARGET_LINUX || zen3 || dll_name != NULL ||
             loaded.program->is_window_program || loaded.units.count != 0) {
             fatal_error("Linux32 targets require native Linux output with default CPU tuning");

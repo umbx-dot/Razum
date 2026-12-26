@@ -1,19 +1,21 @@
-import net.address.family;
-import net.types;
+import (
+    net.address.family
+    net.types
+)
 
-int net_address_family(NetAddress *address) {
-    if (address != null) {
-        ushort *family_field = (ushort *)&address.bytes[0];
-        int family = (int)*family_field;
-        if (address.length == 16 && family == net_native_family(NET_IPV4)) {
-            return NET_IPV4;
+func net_address_family(address *NetAddress) i32 {
+    if address != nil {
+        var family_field *u16 = (*u16)(&address.bytes[0])
+        var family i32 = i32(*family_field)
+        if address.length == 16 && family == net_native_family(NET_IPV4) {
+            return NET_IPV4
         }
-        if (address.length == 28 && family == net_native_family(NET_IPV6)) {
-            return NET_IPV6;
+        if address.length == 28 && family == net_native_family(NET_IPV6) {
+            return NET_IPV6
         }
-        if (address.length == 20 && family == net_native_family(NET_ETHERNET)) {
-            return NET_ETHERNET;
+        if address.length == 20 && family == net_native_family(NET_ETHERNET) {
+            return NET_ETHERNET
         }
     }
-    return 0;
+    return 0
 }

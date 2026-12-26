@@ -1,0 +1,16 @@
+import (
+    windows
+)
+
+func seek(file File, offset int) bool {
+    if !flush(file) {
+        return false
+    }
+    var reached [1]int
+    if SetFilePointerEx(file.handle, offset, reached, FILE_BEGIN) == 0 {
+        return false
+    }
+    file.used = 0
+    file.position = 0
+    return true
+}

@@ -1,4 +1,4 @@
-long archive_image(long *size) {
+func archive_image(size *int) int {
     asm {
         mov rcx, qword [rsp + .size]
         sub rsp, 40

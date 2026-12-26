@@ -1,18 +1,20 @@
-import math.real.floor
+import (
+    math.real.floor
+)
 
-void arm64_reduce_angle(double value, Arm64TrigAngle angle) {
-    if (value <= 0.7853981633974483) {
+func arm64_reduce_angle(value float, angle Arm64TrigAngle) {
+    if value <= 0.78539816339744828 {
         angle.value = value
         angle.quadrant = 0
         return
     }
-    if (value >= 1048576.0) {
+    if value >= 1048576.0 {
         arm64_reduce_large_angle(value, angle)
         return
     }
-    double multiple = floor(value * 0.63661977236758134308 + 0.5)
-    double high = value - multiple * 1.57079632673412561417
-    double middle = high - multiple * 6.07710050630396597660e-11
-    angle.value = middle - multiple * 2.02226624879595063154e-21
-    angle.quadrant = (int)multiple & 3
+    var multiple float = floor(value * 0.63661977236758138 + 0.5)
+    var high float = value - multiple * 1.5707963267341256
+    var middle float = high - multiple * 6.077100506303966e-11
+    angle.value = middle - multiple * 2.0222662487959506e-21
+    angle.quadrant = i32(multiple) & 3
 }

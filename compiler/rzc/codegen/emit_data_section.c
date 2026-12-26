@@ -58,7 +58,7 @@ void emit_data_section(TextBuffer *output, ProgramContext *program, const Progra
     }
     for (int index = 0; index < source_program->globals.count; index++) {
         const GlobalVariable *variable = LIST_AT(source_program->globals, GlobalVariable, index);
-        if (variable->is_library && !variable->symbol->is_used) {
+        if (!variable->is_exported && !variable->symbol->is_used) {
             continue;
         }
         if (is_aggregate(variable->type)) {

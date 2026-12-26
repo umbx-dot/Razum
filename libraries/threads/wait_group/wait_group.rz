@@ -1,5 +1,5 @@
-struct WaitGroup {
-    long lock;
-    long finished;
-    long count;
+type WaitGroup struct {
+    lock int
+    finished int
+    count int
 }

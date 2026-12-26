@@ -1,0 +1,12 @@
+func file_copy_bytes(target *char, source *char, count int) {
+    asm {
+        push rdi
+        push rsi
+        mov rdi, qword [rsp + 16 + .target]
+        mov rsi, qword [rsp + 16 + .source]
+        mov rcx, qword [rsp + 16 + .count]
+        rep movsb
+        pop rsi
+        pop rdi
+    }
+}

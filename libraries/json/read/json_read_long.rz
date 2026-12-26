@@ -1,25 +1,26 @@
-import json.types;
+import (
+    json.types
+)
 
-bool json_read_long(string source, JsonToken token, long *value) {
-    if (token.kind != JSON_NUMBER) {
-        return false;
+func json_read_long(source string, token JsonToken, value *int) bool {
+    if token.kind != JSON_NUMBER {
+        return false
     }
-    int index = token.start;
-    bool negative = source[index] == "-";
-    if (negative) {
-        index++;
+    var index i32 = token.start
+    var negative bool = source[index] == "-"
+    if negative {
+        index++
     }
-    const ulong PREFIX_LIMIT = 922337203685477580;
-    int last_digit = negative ? 8 : 7;
-    ulong number = 0;
-    for (; index < token.end; index++) {
-        int digit = (int)source[index] - 48;
-        if (digit < 0 || digit > 9 || number > PREFIX_LIMIT ||
-            (number == PREFIX_LIMIT && digit > last_digit)) {
-            return false;
+    const PREFIX_LIMIT u64 = 922337203685477580
+    var last_digit i32 = negative ? 8 : 7
+    var number u64 = 0
+    for ; index < token.end; index++ {
+        var digit i32 = i32(source[index]) - 48
+        if digit < 0 || digit > 9 || number > PREFIX_LIMIT || number == PREFIX_LIMIT && digit > last_digit {
+            return false
         }
-        number = number * 10 + (ulong)digit;
+        number = number * 10 + u64(digit)
     }
-    *value = (long)(negative ? 0 - number : number);
-    return true;
+    *value = int(negative ? 0 - number : number)
+    return true
 }

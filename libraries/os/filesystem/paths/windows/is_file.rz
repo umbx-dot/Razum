@@ -1,0 +1,10 @@
+import (
+    text
+    windows
+)
+
+func is_file(path string) bool {
+    var wide [1024]u16
+    var attributes u32 = to_utf16(wide, path) < 0 ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(wide)
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+}

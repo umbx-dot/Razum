@@ -1,12 +1,14 @@
-import threads.system;
-import threads.atomic;
+import (
+    threads.system
+    threads.atomic
+)
 
-void channel_close(Channel *channel) {
-    AcquireSRWLockExclusive(&channel.lock);
-    channel.closed = true;
-    atomic_store(&channel.closed_flag, 1);
-    WakeAllConditionVariable(&channel.readable);
-    WakeAllConditionVariable(&channel.writable);
-    ReleaseSRWLockExclusive(&channel.lock);
-    channel_signal();
+func channel_close(channel *Channel) {
+    AcquireSRWLockExclusive(&channel.lock)
+    channel.closed = true
+    atomic_store(&channel.closed_flag, 1)
+    WakeAllConditionVariable(&channel.readable)
+    WakeAllConditionVariable(&channel.writable)
+    ReleaseSRWLockExclusive(&channel.lock)
+    channel_signal()
 }

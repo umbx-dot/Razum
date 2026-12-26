@@ -1,21 +1,47 @@
-import parsing.declaration
+import (
+    parsing.declaration
+)
 
-int parse_parameter_node(Parser *parser, bool allow_sized) {
-    ParserToken *start = parse_peek(parser, 0)
-    if (!parse_starts_declaration(parser)) {
-        parse_token_error(parser, P_FOUND, start, "expected a parameter type such as int, found")
-        return 0
+func parse_parameter_group(parser *Parser, routine *ParseNode, tail *i32, allow_sized bool) {
+    var first_id i32 = 0
+    var group_tail i32 = 0
+    for {
+        var name *ParserToken = parse_expect_identifier(parser, "a parameter name")
+        if parser.result.code != P_NO_ERROR {
+            return
+        }
+        var param i32 = parse_node(parser, P_PARAMETER, name)
+        parser.nodes[param].token = name
+        parse_link(parser, &first_id, &group_tail, param)
+        if !parse_accept_op(parser, ",") {
+            break
+        }
     }
-    int index = parse_node(parser, P_PARAMETER, start)
-    ParseNode *parameter = &parser->nodes[index]
-    int base = parse_shape_node(parser)
-    parameter->token = parse_expect_identifier(parser, "a parameter name")
-    parameter->first = parse_array_node(parser, base)
-    ParseNode *shape = &parser->nodes[parameter->first]
-    if (parser->result->code == P_NO_ERROR && shape->detail == P_ARRAY && (long)shape->value > 0 && !allow_sized) {
-        parse_error(parser, P_SIZED_PARAMETER, start->line, start->column, "")
-        parser->result->token = parameter->token
-        parser->result->value = (ulong)shape->first
+    var shape i32 = 0
+    if !allow_sized && (routine.flags & P_ITEM_EXPORT) == 0 && parse_op(parser, 0, ")") {
+        var first *ParseNode = &parser.nodes[first_id]
+        shape = parse_new_shape(parser, P_UNKNOWN, first.token)
+    } else {
+        shape = parse_shape_node(parser)
+        if parser.result.code != P_NO_ERROR {
+            return
+        }
+        var node *ParseNode = &parser.nodes[shape]
+        if node.detail == P_ARRAY && int(node.value) > 0 && !allow_sized {
+            var first *ParseNode = &parser.nodes[first_id]
+            parse_error(parser, P_SIZED_PARAMETER, first.line, first.column, "")
+            parser.result.token = first.token
+            parser.result.value = u64(node.first)
+            return
+        }
     }
-    return index
+    for var id i32 = first_id; id != 0; id = parser.nodes[id].next {
+        parser.nodes[id].first = shape
+    }
+    if routine.second == 0 {
+        routine.second = first_id
+    } else {
+        parser.nodes[*tail].next = first_id
+    }
+    *tail = group_tail
 }

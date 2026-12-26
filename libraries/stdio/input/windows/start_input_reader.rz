@@ -1,7 +1,7 @@
-void start_input_reader(InputReader reader) {
-    long handle = 0
-    uint mode = 0
-    int available = 0
+func start_input_reader(reader InputReader) {
+    var handle int = 0
+    var mode u32 = 0
+    var available i32 = 0
     asm {
         mov ecx, -10
         call [iat@GetStdHandle]

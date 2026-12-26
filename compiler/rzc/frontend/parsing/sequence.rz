@@ -1,47 +1,65 @@
-import parsing.precedence
+import (
+    parsing.precedence
+)
 
-int parse_initializer_node(Parser *parser);
+func parse_initializer_node(parser *Parser) i32
 
-void parse_call_arguments(Parser *parser, ParseNode *call) {
+func parse_call_arguments(parser *Parser, call *ParseNode) {
     parse_expect_op(parser, "(")
-    int tail = 0
-    if (!parse_op(parser, 0, ")")) {
-        do {
-            parse_link(parser, &call->second, &tail, parse_expression_node(parser))
-        } while (parser->result->code == P_NO_ERROR && parse_accept_op(parser, ","))
+    var tail i32 = 0
+    if !parse_op(parser, 0, ")") {
+        for {
+            parse_link(parser, &call.second, &tail, parse_expression_node(parser))
+            if !(parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",")) {
+                break
+            }
+        }
     }
     parse_expect_op(parser, ")")
 }
 
-int parse_collection_node(Parser *parser, string closing, bool mapping) {
-    int index = parse_node(parser, P_LIST, parse_take(parser))
-    ParseNode *list = &parser->nodes[index]
-    list->detail = mapping ? 1 : 0
-    int tail = 0
-    int key_tail = 0
-    while (parser->result->code == P_NO_ERROR && !parse_op(parser, 0, closing)) {
-        if (mapping) {
-            ParserToken *key = parse_peek(parser, 0)
-            if (key->kind != P_STRING) {
+func parse_collection_node(parser *Parser, closing string, mapping bool) i32 {
+    var index i32 = parse_node(parser, P_LIST, parse_take(parser))
+    var list *ParseNode = &parser.nodes[index]
+    list.detail = mapping ? 1 : 0
+    var tail i32 = 0
+    var key_tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_op(parser, 0, closing) {
+        if mapping {
+            var key *ParserToken = parse_peek(parser, 0)
+            if key.kind != P_STRING {
                 parse_token_error(parser, P_MESSAGE, key, "a map key needs quoted text")
                 return 0
             }
             parse_take(parser)
-            int entry = parse_node(parser, P_MAP_KEY, key)
-            parser->nodes[entry].token = key
-            parse_link(parser, &list->second, &key_tail, entry)
+            var entry i32 = parse_node(parser, P_MAP_KEY, key)
+            parser.nodes[entry].token = key
+            parse_link(parser, &list.second, &key_tail, entry)
             parse_expect_op(parser, ":")
         }
-        parse_link(parser, &list->first, &tail, parse_initializer_node(parser))
-        if (parser->result->code != P_NO_ERROR || !parse_accept_op(parser, ",")) { break; }
+        parse_link(parser, &list.first, &tail, parse_initializer_node(parser))
+        if parser.result.code != P_NO_ERROR || !parse_accept_op(parser, ",") {
+            break
+        }
     }
     parse_expect_op(parser, closing)
     return index
 }
 
-int parse_initializer_node(Parser *parser) {
-    if (parser->result->code != P_NO_ERROR) { return 0; }
-    if (!parse_op(parser, 0, "{")) { return parse_expression_node(parser); }
-    bool mapping = parse_peek(parser, 1)->kind == P_STRING && parse_op(parser, 2, ":")
+func parse_initializer_node(parser *Parser) i32 {
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    var first *ParserToken = parse_peek(parser, 0)
+    if first.kind == P_NAME && parse_op(parser, 1, "{") && parse_peek(parser, 1).line == first.line {
+        parse_take(parser)
+        var list i32 = parse_collection_node(parser, "}", false)
+        parser.nodes[list].token = first
+        return list
+    }
+    if !parse_op(parser, 0, "{") {
+        return parse_expression_node(parser)
+    }
+    var mapping bool = parse_peek(parser, 1).kind == P_STRING && parse_op(parser, 2, ":")
     return parse_collection_node(parser, "}", mapping)
 }

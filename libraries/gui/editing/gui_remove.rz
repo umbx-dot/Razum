@@ -1,13 +1,15 @@
-import gui.state;
-import gui.typography;
+import (
+    gui.state
+    gui.typography
+)
 
-void gui_remove(char text[], int from, int to) {
-    int i = 0;
-    while (to + i < text.length) {
-        text[from + i] = text[to + i];
-        if (text[to + i] == "\0") {
-            break;
+func gui_remove(text []char, from i32, to i32) {
+    var i i32 = 0
+    for to + i < text.length {
+        text[from + i] = text[to + i]
+        if text[to + i] == "\0" {
+            break
         }
-        i++;
+        i++
     }
 }

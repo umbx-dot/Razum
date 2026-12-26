@@ -1,280 +1,372 @@
-import bridge.instruction;
-import elf.abi32;
-import bytes.write_ordered;
-import linux32.branch;
-import linux32.load;
-import linux32.syscall;
+import (
+    bridge.instruction
+    elf.abi32
+    bytes.write_ordered
+    linux32.branch
+    linux32.load
+    linux32.syscall
+)
 
-int linux32_load_reloc(byte code[], int at, Elf32Abi abi, int reg, uint addend) {
-    if (at < 0 || at > code.length || reg < 0 || reg > 31 || at % elf32_instruction_alignment(abi) != 0) {
-        return -1;
+func linux32_load_reloc(code []byte, at i32, abi Elf32Abi, reg i32, addend u32) i32 {
+    if at < 0 || at > code.length || reg < 0 || reg > 31 || at % elf32_instruction_alignment(abi) != 0 {
+        return -1
     }
-    int space = code.length - at;
-    uint dest = (uint)reg;
-    bool big = elf32_big_endian(abi);
-    if (abi == Elf32Abi.I386) {
-        if (space < 12 || reg >= 8) { return -1; }
-        code[at] = 0xe8;
-        encoder_write_le(code, at + 1, 0, 4);
-        code[at + 5] = (byte)(0x58 + reg);
-        code[at + 6] = 0x81;
-        code[at + 7] = (byte)(0xc0 + reg);
-        encoder_write_le(code, at + 8, addend + 3, 4);
-        return at + 12;
-    }
-    if (abi == Elf32Abi.ARM_EABI) {
-        if (reg >= 15 || space < 16) { return -1; }
-        encoder_write_le(code, at, 0xe59f0004 | (dest << 12), 4);
-        encoder_write_le(code, at + 4, 0xe08f0000 | (dest << 12) | dest, 4);
-        encoder_write_le(code, at + 8, 0xea000000, 4);
-        encoder_write_le(code, at + 12, addend, 4);
-        return at + 16;
-    }
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        if (space < 8) { return -1; }
-        uint hi = ((addend + 0x8000) >> 16) & 65535;
-        uint lo = addend & 65535;
-        encoder_write_ordered(code, at, 0x3c000000 | (dest << 16) | hi, 4, big);
-        encoder_write_ordered(code, at + 4, 0x24000000 | (dest << 21) | (dest << 16) | lo, 4, big);
-        return at + 8;
-    }
-    if (abi == Elf32Abi.POWERPC) {
-        if (space < 24) { return -1; }
-        encoder_write_ordered(code, at, 0x7d6802a6, 4, true);
-        encoder_write_ordered(code, at + 4, 0x429f0005, 4, true);
-        encoder_write_ordered(code, at + 8, 0x7d8802a6, 4, true);
-        encoder_write_ordered(code, at + 12, 0x7d6803a6, 4, true);
-        encoder_write_ordered(code, at + 16, 0x3c0c0000 | (dest << 21), 4, true);
-        encoder_write_ordered(code, at + 20, 0x38000000 | (dest << 21) | (dest << 16), 4, true);
-        return at + 24;
-    }
-    if (abi == Elf32Abi.M68K) {
-        if (reg >= 8 || space < 12) { return -1; }
-        encoder_write_ordered(code, at, 0x41fa0000, 4, true);
-        encoder_write_ordered(code, at + 4, 0x2008 | (dest << 9), 2, true);
-        encoder_write_ordered(code, at + 6, 0x0680 | dest, 2, true);
-        encoder_write_ordered(code, at + 8, 0, 4, true);
-        return at + 12;
-    }
-    if (abi == Elf32Abi.SH4) {
-        int literal = (at & ~3) + 8;
-        if (reg >= 16 || space < 12 - (at & 2)) { return -1; }
-        encoder_write_le(code, at, 0xd001 | (dest << 8), 2);
-        encoder_write_le(code, at + 2, (uint)(0xa003 - ((at & 2) >> 1)), 2);
-        encoder_write_le(code, at + 4, 9, 2);
-        if (literal == at + 8) {
-            encoder_write_le(code, at + 6, 9, 2);
+    var space i32 = code.length - at
+    var dest u32 = u32(reg)
+    var big bool = elf32_big_endian(abi)
+    if abi == Elf32Abi.I386 {
+        if space < 12 || reg >= 8 {
+            return -1
         }
-        encoder_write_le(code, literal, 0, 4);
-        return literal + 4;
+        code[at] = 232
+        encoder_write_le(code, at + 1, 0, 4)
+        code[at + 5] = byte(88 + reg)
+        code[at + 6] = 129
+        code[at + 7] = byte(192 + reg)
+        encoder_write_le(code, at + 8, addend + 3, 4)
+        return at + 12
     }
-    if (abi == Elf32Abi.SPARC) {
-        if (space < 8) { return -1; }
-        encoder_write_ordered(code, at, 0x01000000 | (dest << 25), 4, true);
-        encoder_write_ordered(code, at + 4, 0x80102000 | (dest << 25) | (dest << 14), 4, true);
-        return at + 8;
+    if abi == Elf32Abi.ARM_EABI {
+        if reg >= 15 || space < 16 {
+            return -1
+        }
+        encoder_write_le(code, at, 3852402692 | dest << 12, 4)
+        encoder_write_le(code, at + 4, 3767468032 | dest << 12 | dest, 4)
+        encoder_write_le(code, at + 8, 3925868544, 4)
+        encoder_write_le(code, at + 12, addend, 4)
+        return at + 16
     }
-    if (abi == Elf32Abi.ARC700) {
-        if (space < 8) { return -1; }
-        uint first = 0x200a | ((dest & 7) << 8);
-        uint second = ((dest >> 3) << 12) | 0xf80;
-        encoder_write_le(code, at, first, 2);
-        encoder_write_le(code, at + 2, second, 2);
-        encoder_write_le(code, at + 4, 0, 4);
-        return at + 8;
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        if space < 8 {
+            return -1
+        }
+        var hi u32 = addend + 32768 >> 16 & 65535
+        var lo u32 = addend & 65535
+        encoder_write_ordered(code, at, 1006632960 | dest << 16 | hi, 4, big)
+        encoder_write_ordered(code, at + 4, 603979776 | dest << 21 | dest << 16 | lo, 4, big)
+        return at + 8
     }
-    return -1;
+    if abi == Elf32Abi.POWERPC {
+        if space < 24 {
+            return -1
+        }
+        encoder_write_ordered(code, at, 2103968422, 4, true)
+        encoder_write_ordered(code, at + 4, 1117716485, 4, true)
+        encoder_write_ordered(code, at + 8, 2106065574, 4, true)
+        encoder_write_ordered(code, at + 12, 2103968678, 4, true)
+        encoder_write_ordered(code, at + 16, 1007419392 | dest << 21, 4, true)
+        encoder_write_ordered(code, at + 20, 939524096 | dest << 21 | dest << 16, 4, true)
+        return at + 24
+    }
+    if abi == Elf32Abi.M68K {
+        if reg >= 8 || space < 12 {
+            return -1
+        }
+        encoder_write_ordered(code, at, 1106903040, 4, true)
+        encoder_write_ordered(code, at + 4, 8200 | dest << 9, 2, true)
+        encoder_write_ordered(code, at + 6, 1664 | dest, 2, true)
+        encoder_write_ordered(code, at + 8, 0, 4, true)
+        return at + 12
+    }
+    if abi == Elf32Abi.SH4 {
+        var literal i32 = (at & ~3) + 8
+        if reg >= 16 || space < 12 - (at & 2) {
+            return -1
+        }
+        encoder_write_le(code, at, 53249 | dest << 8, 2)
+        encoder_write_le(code, at + 2, u32(40963 - ((at & 2) >> 1)), 2)
+        encoder_write_le(code, at + 4, 9, 2)
+        if literal == at + 8 {
+            encoder_write_le(code, at + 6, 9, 2)
+        }
+        encoder_write_le(code, literal, 0, 4)
+        return literal + 4
+    }
+    if abi == Elf32Abi.SPARC {
+        if space < 8 {
+            return -1
+        }
+        encoder_write_ordered(code, at, 16777216 | dest << 25, 4, true)
+        encoder_write_ordered(code, at + 4, 2148540416 | dest << 25 | dest << 14, 4, true)
+        return at + 8
+    }
+    if abi == Elf32Abi.ARC700 {
+        if space < 8 {
+            return -1
+        }
+        var first u32 = 8202 | (dest & 7) << 8
+        var second u32 = dest >> 3 << 12 | 3968
+        encoder_write_le(code, at, first, 2)
+        encoder_write_le(code, at + 2, second, 2)
+        encoder_write_le(code, at + 4, 0, 4)
+        return at + 8
+    }
+    if abi == Elf32Abi.RISCV32 {
+        if space < 8 {
+            return -1
+        }
+        encoder_write_le(code, at, dest << 7 | 55, 4)
+        encoder_write_le(code, at + 4, dest << 15 | dest << 7 | 19, 4)
+        return at + 8
+    }
+    if abi == Elf32Abi.LOONG32 {
+        if space < 8 {
+            return -1
+        }
+        encoder_write_le(code, at, 436207616 | dest, 4)
+        encoder_write_le(code, at + 4, 41943040 | dest << 5 | dest, 4)
+        return at + 8
+    }
+    return -1
 }
 
-int linux32_load_pcrel(byte code[], int at, Elf32Abi abi, int reg, uint target_vaddr) {
-    if (at < 0 || at > code.length || reg < 0 || reg > 31 || at % elf32_instruction_alignment(abi) != 0) {
-        return -1;
+func linux32_load_pcrel(code []byte, at i32, abi Elf32Abi, reg i32, target_vaddr u32) i32 {
+    if at < 0 || at > code.length || reg < 0 || reg > 31 || at % elf32_instruction_alignment(abi) != 0 {
+        return -1
     }
-    int space = code.length - at;
-    uint dest = (uint)reg;
-    bool big = elf32_big_endian(abi);
-    if (abi == Elf32Abi.I386) {
-        if (space < 12 || reg >= 8) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 5);
-        code[at] = 0xe8;
-        encoder_write_le(code, at + 1, 0, 4);
-        code[at + 5] = (byte)(0x58 + reg);
-        code[at + 6] = 0x81;
-        code[at + 7] = (byte)(0xc0 + reg);
-        encoder_write_le(code, at + 8, delta, 4);
-        return at + 12;
-    }
-    if (abi == Elf32Abi.ARM_EABI) {
-        if (reg >= 15 || space < 16) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 12);
-        encoder_write_le(code, at, 0xe59f0004 | (dest << 12), 4);
-        encoder_write_le(code, at + 4, 0xe08f0000 | (dest << 12) | dest, 4);
-        encoder_write_le(code, at + 8, 0xea000000, 4);
-        encoder_write_le(code, at + 12, delta, 4);
-        return at + 16;
-    }
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        if (space < 28) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 12);
-        encoder_write_ordered(code, at, 0x03e04821, 4, big);
-        encoder_write_ordered(code, at + 4, 0x04110001, 4, big);
-        encoder_write_ordered(code, at + 8, 0, 4, big);
-        encoder_write_ordered(code, at + 12, 0x3c080000 | (delta >> 16), 4, big);
-        encoder_write_ordered(code, at + 16, 0x35080000 | (delta & 65535), 4, big);
-        encoder_write_ordered(code, at + 20, 0x03e80021 | (dest << 11), 4, big);
-        encoder_write_ordered(code, at + 24, 0x0120f821, 4, big);
-        return at + 28;
-    }
-    if (abi == Elf32Abi.POWERPC) {
-        if (space < 24) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 8);
-        uint hi = ((delta + 0x8000) >> 16) & 65535;
-        uint lo = delta & 65535;
-        encoder_write_ordered(code, at, 0x7d6802a6, 4, true);
-        encoder_write_ordered(code, at + 4, 0x429f0005, 4, true);
-        encoder_write_ordered(code, at + 8, 0x7d8802a6, 4, true);
-        encoder_write_ordered(code, at + 12, 0x7d6803a6, 4, true);
-        encoder_write_ordered(code, at + 16, 0x3c0c0000 | (dest << 21) | hi, 4, true);
-        encoder_write_ordered(code, at + 20, 0x38000000 | (dest << 21) | (dest << 16) | lo, 4, true);
-        return at + 24;
-    }
-    if (abi == Elf32Abi.M68K) {
-        if (reg >= 8 || space < 12) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 2);
-        encoder_write_ordered(code, at, 0x41fa0000, 4, true);
-        encoder_write_ordered(code, at + 4, 0x2008 | (dest << 9), 2, true);
-        encoder_write_ordered(code, at + 6, 0x0680 | dest, 2, true);
-        encoder_write_ordered(code, at + 8, delta, 4, true);
-        return at + 12;
-    }
-    if (abi == Elf32Abi.SH4) {
-        if (reg >= 16 || reg == 2 || space < 24) { return -1; }
-        encoder_write_le(code, at, 0x4f22, 2);
-        encoder_write_le(code, at + 2, 0xb000, 2);
-        encoder_write_le(code, at + 4, 9, 2);
-        encoder_write_le(code, at + 6, 0x002a | (dest << 8), 2);
-        encoder_write_le(code, at + 8, 0x4f26, 2);
-        int load_at = at + 10;
-        int literal = (load_at & ~3) + 8;
-        uint delta = target_vaddr - (uint)(at + 6);
-        encoder_write_le(code, load_at, 0xd201, 2);
-        encoder_write_le(code, load_at + 2, (uint)(0xa003 - ((load_at & 2) >> 1)), 2);
-        encoder_write_le(code, load_at + 4, 9, 2);
-        if (literal == load_at + 8) {
-            encoder_write_le(code, load_at + 6, 9, 2);
+    var space i32 = code.length - at
+    var dest u32 = u32(reg)
+    var big bool = elf32_big_endian(abi)
+    if abi == Elf32Abi.I386 {
+        if space < 12 || reg >= 8 {
+            return -1
         }
-        encoder_write_le(code, literal, delta, 4);
-        encoder_write_le(code, literal + 4, 0x302c | (dest << 8), 2);
-        return literal + 6;
+        var delta u32 = target_vaddr - u32(at + 5)
+        code[at] = 232
+        encoder_write_le(code, at + 1, 0, 4)
+        code[at + 5] = byte(88 + reg)
+        code[at + 6] = 129
+        code[at + 7] = byte(192 + reg)
+        encoder_write_le(code, at + 8, delta, 4)
+        return at + 12
     }
-    if (abi == Elf32Abi.SPARC) {
-        if (space < 28) { return -1; }
-        uint delta = target_vaddr - (uint)(at + 4);
-        encoder_write_ordered(code, at, 0x8410000f, 4, true);
-        encoder_write_ordered(code, at + 4, 0x40000002, 4, true);
-        encoder_write_ordered(code, at + 8, 0x01000000, 4, true);
-        encoder_write_ordered(code, at + 12, 0x07000000 | (delta >> 10), 4, true);
-        encoder_write_ordered(code, at + 16, 0x8610e000 | (delta & 1023), 4, true);
-        encoder_write_ordered(code, at + 20, 0x8003c003 | (dest << 25), 4, true);
-        encoder_write_ordered(code, at + 24, 0x9e100002, 4, true);
-        return at + 28;
+    if abi == Elf32Abi.ARM_EABI {
+        if reg >= 15 || space < 16 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at + 12)
+        encoder_write_le(code, at, 3852402692 | dest << 12, 4)
+        encoder_write_le(code, at + 4, 3767468032 | dest << 12 | dest, 4)
+        encoder_write_le(code, at + 8, 3925868544, 4)
+        encoder_write_le(code, at + 12, delta, 4)
+        return at + 16
     }
-    if (abi == Elf32Abi.ARC700) {
-        if (space < 8) { return -1; }
-        uint delta = target_vaddr - (uint)(at & ~3);
-        encoder_write_le(code, at, 0x2700, 2);
-        encoder_write_le(code, at + 2, 0x7f80 | dest, 2);
-        encoder_write_le(code, at + 4, delta >> 16, 2);
-        encoder_write_le(code, at + 6, delta, 2);
-        return at + 8;
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        if space < 28 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at + 12)
+        encoder_write_ordered(code, at, 65030177, 4, big)
+        encoder_write_ordered(code, at + 4, 68222977, 4, big)
+        encoder_write_ordered(code, at + 8, 0, 4, big)
+        encoder_write_ordered(code, at + 12, 1007157248 | delta >> 16, 4, big)
+        encoder_write_ordered(code, at + 16, 889716736 | delta & 65535, 4, big)
+        encoder_write_ordered(code, at + 20, 65536033 | dest << 11, 4, big)
+        encoder_write_ordered(code, at + 24, 18937889, 4, big)
+        return at + 28
     }
-    return -1;
+    if abi == Elf32Abi.POWERPC {
+        if space < 24 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at + 8)
+        var hi u32 = delta + 32768 >> 16 & 65535
+        var lo u32 = delta & 65535
+        encoder_write_ordered(code, at, 2103968422, 4, true)
+        encoder_write_ordered(code, at + 4, 1117716485, 4, true)
+        encoder_write_ordered(code, at + 8, 2106065574, 4, true)
+        encoder_write_ordered(code, at + 12, 2103968678, 4, true)
+        encoder_write_ordered(code, at + 16, 1007419392 | dest << 21 | hi, 4, true)
+        encoder_write_ordered(code, at + 20, 939524096 | dest << 21 | dest << 16 | lo, 4, true)
+        return at + 24
+    }
+    if abi == Elf32Abi.M68K {
+        if reg >= 8 || space < 12 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at + 2)
+        encoder_write_ordered(code, at, 1106903040, 4, true)
+        encoder_write_ordered(code, at + 4, 8200 | dest << 9, 2, true)
+        encoder_write_ordered(code, at + 6, 1664 | dest, 2, true)
+        encoder_write_ordered(code, at + 8, delta, 4, true)
+        return at + 12
+    }
+    if abi == Elf32Abi.SH4 {
+        if reg >= 16 || reg == 2 || space < 24 {
+            return -1
+        }
+        encoder_write_le(code, at, 20258, 2)
+        encoder_write_le(code, at + 2, 45056, 2)
+        encoder_write_le(code, at + 4, 9, 2)
+        encoder_write_le(code, at + 6, 42 | dest << 8, 2)
+        encoder_write_le(code, at + 8, 20262, 2)
+        var load_at i32 = at + 10
+        var literal i32 = (load_at & ~3) + 8
+        var delta u32 = target_vaddr - u32(at + 6)
+        encoder_write_le(code, load_at, 53761, 2)
+        encoder_write_le(code, load_at + 2, u32(40963 - ((load_at & 2) >> 1)), 2)
+        encoder_write_le(code, load_at + 4, 9, 2)
+        if literal == load_at + 8 {
+            encoder_write_le(code, load_at + 6, 9, 2)
+        }
+        encoder_write_le(code, literal, delta, 4)
+        encoder_write_le(code, literal + 4, 12332 | dest << 8, 2)
+        return literal + 6
+    }
+    if abi == Elf32Abi.SPARC {
+        if space < 28 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at + 4)
+        encoder_write_ordered(code, at, 2215641103, 4, true)
+        encoder_write_ordered(code, at + 4, 1073741826, 4, true)
+        encoder_write_ordered(code, at + 8, 16777216, 4, true)
+        encoder_write_ordered(code, at + 12, 117440512 | delta >> 10, 4, true)
+        encoder_write_ordered(code, at + 16, 2249252864 | delta & 1023, 4, true)
+        encoder_write_ordered(code, at + 20, 2147729411 | dest << 25, 4, true)
+        encoder_write_ordered(code, at + 24, 2651848706, 4, true)
+        return at + 28
+    }
+    if abi == Elf32Abi.ARC700 {
+        if space < 8 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at & ~3)
+        encoder_write_le(code, at, 9984, 2)
+        encoder_write_le(code, at + 2, 32640 | dest, 2)
+        encoder_write_le(code, at + 4, delta >> 16, 2)
+        encoder_write_le(code, at + 6, delta, 2)
+        return at + 8
+    }
+    if abi == Elf32Abi.RISCV32 {
+        if space < 8 {
+            return -1
+        }
+        var delta u32 = target_vaddr - u32(at)
+        var lo u32 = delta & 4095
+        var hi u32 = delta + 2048 >> 12
+        encoder_write_le(code, at, hi << 12 | dest << 7 | 23, 4)
+        encoder_write_le(code, at + 4, lo << 20 | dest << 15 | dest << 7 | 19, 4)
+        return at + 8
+    }
+    if abi == Elf32Abi.LOONG32 {
+        if space < 8 {
+            return -1
+        }
+        var page_delta u32 = (target_vaddr & ~u32(4095)) - (u32(at) & ~u32(4095))
+        var hi u32 = page_delta >> 12 & 1048575
+        var lo u32 = target_vaddr & 4095
+        encoder_write_le(code, at, 436207616 | hi << 5 | dest, 4)
+        encoder_write_le(code, at + 4, 58720256 | lo << 10 | dest << 5 | dest, 4)
+        return at + 8
+    }
+    return -1
 }
 
-int linux32_branch_pic(byte image[], int at, Elf32Abi abi, EncoderInstruction instruction, int target) {
-    bool conditional = instruction.operation == (int)EncoderOperation.JUMP_IF;
-    bool link = instruction.operation == (int)EncoderOperation.CALL;
-    int cc = conditional ? (int)instruction.second : -1;
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        bool big = elf32_big_endian(abi);
-        uint word = 0;
-        if (cc < 0) {
-            int delta = target - (at + 4);
-            if ((delta & 3) != 0 || delta < -131072 || delta > 131068) { return -1; }
-            word = (uint)(link ? 0x04110000 : 0x10000000) | (((uint)delta >> 2) & 65535);
+func linux32_branch_pic(image []byte, at i32, abi Elf32Abi, instruction EncoderInstruction, target i32) i32 {
+    var conditional bool = instruction.operation == i32(EncoderOperation.JUMP_IF)
+    var link bool = instruction.operation == i32(EncoderOperation.CALL)
+    var cc i32 = conditional ? i32(instruction.second) : -1
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        var big bool = elf32_big_endian(abi)
+        var word u32 = 0
+        if cc < 0 {
+            var delta i32 = target - (at + 4)
+            if (delta & 3) != 0 || delta < -131072 || delta > 131068 {
+                return -1
+            }
+            word = u32(link ? 68222976 : 268435456) | u32(delta) >> 2 & 65535
         } else {
-            if (cc == 4 || cc == 5) {
-                word = (uint)(cc == 4 ? 0x10620000 : 0x14620000);
-            } else if (cc == 2 || cc == 3 || cc == 6 || cc == 7) {
-                encoder_write_ordered(image, at, (uint)(cc < 4 ? 0x0062402b : 0x0043402b), 4, big);
-                at += 4;
-                word = (uint)(cc == 2 || cc == 7 ? 0x15000000 : 0x11000000);
-            } else if (cc >= 12 && cc <= 15) {
-                uint compare = (uint)(cc < 14 ? 0x0062402a : 0x0043402a);
-                encoder_write_ordered(image, at, compare, 4, big);
-                at += 4;
-                word = (uint)(cc == 12 || cc == 15 ? 0x15000000 : 0x11000000);
+            if cc == 4 || cc == 5 {
+                word = u32(cc == 4 ? 274857984 : 341966848)
+            } else if cc == 2 || cc == 3 || cc == 6 || cc == 7 {
+                encoder_write_ordered(image, at, u32(cc < 4 ? 6438955 : 4407339), 4, big)
+                at += 4
+                word = u32(cc == 2 || cc == 7 ? 352321536 : 285212672)
+            } else if cc >= 12 && cc <= 15 {
+                var compare u32 = u32(cc < 14 ? 6438954 : 4407338)
+                encoder_write_ordered(image, at, compare, 4, big)
+                at += 4
+                word = u32(cc == 12 || cc == 15 ? 352321536 : 285212672)
             } else {
-                return -1;
+                return -1
             }
-            encoder_write_ordered(image, at, (word ^ 0x04000000) | 3, 4, big);
-            encoder_write_ordered(image, at + 4, 0, 4, big);
-            at += 8;
-            int delta = target - (at + 4);
-            if ((delta & 3) != 0 || delta < -131072 || delta > 131068) { return -1; }
-            word = 0x10000000 | (((uint)delta >> 2) & 65535);
-        }
-        encoder_write_ordered(image, at, word, 4, big);
-        encoder_write_ordered(image, at + 4, 0, 4, big);
-        return at + 8;
-    }
-    if (abi == Elf32Abi.SH4) {
-        int start = at;
-        uint compare = 0;
-        bool jump_true = false;
-        if (cc >= 0) {
-            switch (cc) {
-                case 4, 5: compare = 0x3100; break;
-                case 2, 3: compare = 0x3102; break;
-                case 6, 7: compare = 0x3106; break;
-                case 12, 13: compare = 0x3103; break;
-                case 14, 15: compare = 0x3107; break;
-                default: return -1;
+            encoder_write_ordered(image, at, word ^ 67108864 | 3, 4, big)
+            encoder_write_ordered(image, at + 4, 0, 4, big)
+            at += 8
+            var delta i32 = target - (at + 4)
+            if (delta & 3) != 0 || delta < -131072 || delta > 131068 {
+                return -1
             }
-            jump_true = cc == 3 || cc == 4 || cc == 7 || cc == 13 || cc == 15;
-            at += 4;
+            word = 268435456 | u32(delta) >> 2 & 65535
         }
-        int literal = (at & ~3) + 8;
-        int branch_pc = literal + 4;
-        uint delta = (uint)(target - (branch_pc + 4));
-        if (branch_pc > image.length - 4) { return -1; }
-        encoder_write_le(image, at, 0xd201, 2);
-        encoder_write_le(image, at + 2, (uint)(0xa003 - ((at & 2) >> 1)), 2);
-        encoder_write_le(image, at + 4, 9, 2);
-        if (literal == at + 8) {
-            encoder_write_le(image, at + 6, 9, 2);
-        }
-        encoder_write_le(image, literal, delta, 4);
-        encoder_write_le(image, branch_pc, (uint)(link ? 0x0203 : 0x0223), 2);
-        encoder_write_le(image, branch_pc + 2, 9, 2);
-        at = branch_pc + 4;
-        if (cc >= 0) {
-            int skip = (at - start - 6) >> 1;
-            encoder_write_le(image, start, compare, 2);
-            encoder_write_le(image, start + 2, (uint)((jump_true ? 0x8b00 : 0x8900) | skip), 2);
-        }
-        return at;
+        encoder_write_ordered(image, at, word, 4, big)
+        encoder_write_ordered(image, at + 4, 0, 4, big)
+        return at + 8
     }
-    return linux32_branch(image, at, abi, instruction, target);
+    if abi == Elf32Abi.SH4 {
+        var start i32 = at
+        var compare u32 = 0
+        var jump_true bool = false
+        if cc >= 0 {
+            switch cc {
+            case 4, 5:
+                compare = 12544
+                break
+            case 2, 3:
+                compare = 12546
+                break
+            case 6, 7:
+                compare = 12550
+                break
+            case 12, 13:
+                compare = 12547
+                break
+            case 14, 15:
+                compare = 12551
+                break
+            default:
+                return -1
+            }
+            jump_true = cc == 3 || cc == 4 || cc == 7 || cc == 13 || cc == 15
+            at += 4
+        }
+        var literal i32 = (at & ~3) + 8
+        var branch_pc i32 = literal + 4
+        var delta u32 = u32(target - (branch_pc + 4))
+        if branch_pc > image.length - 4 {
+            return -1
+        }
+        encoder_write_le(image, at, 53761, 2)
+        encoder_write_le(image, at + 2, u32(40963 - ((at & 2) >> 1)), 2)
+        encoder_write_le(image, at + 4, 9, 2)
+        if literal == at + 8 {
+            encoder_write_le(image, at + 6, 9, 2)
+        }
+        encoder_write_le(image, literal, delta, 4)
+        encoder_write_le(image, branch_pc, u32(link ? 515 : 547), 2)
+        encoder_write_le(image, branch_pc + 2, 9, 2)
+        at = branch_pc + 4
+        if cc >= 0 {
+            var skip i32 = at - start - 6 >> 1
+            encoder_write_le(image, start, compare, 2)
+            encoder_write_le(image, start + 2, u32((jump_true ? 35584 : 35072) | skip), 2)
+        }
+        return at
+    }
+    return linux32_branch(image, at, abi, instruction, target)
 }
 
-int linux32_write_literal_lib(byte image[], int at, Elf32Abi abi, bool shared, uint target, uint length, int *addr_site) {
-    at = linux32_load(image, at, abi, linux32_register(abi, 1), 1);
-    if (at < 0) { return -1; }
-    *addr_site = at;
-    at = shared ? linux32_load_pcrel(image, at, abi, linux32_register(abi, 2), target)
-                : linux32_load_reloc(image, at, abi, linux32_register(abi, 2), target);
-    if (at < 0) { return -1; }
-    at = linux32_load(image, at, abi, linux32_register(abi, 3), length);
-    return linux32_syscall(image, at, abi, Linux32Call.WRITE);
+func linux32_write_literal_lib(image []byte, at i32, abi Elf32Abi, shared bool, target u32, length u32, addr_site *i32) i32 {
+    at = linux32_load(image, at, abi, linux32_register(abi, 1), 1)
+    if at < 0 {
+        return -1
+    }
+    *addr_site = at
+    at = shared ? linux32_load_pcrel(image, at, abi, linux32_register(abi, 2), target) : linux32_load_reloc(image, at, abi, linux32_register(abi, 2), target)
+    if at < 0 {
+        return -1
+    }
+    at = linux32_load(image, at, abi, linux32_register(abi, 3), length)
+    return linux32_syscall(image, at, abi, Linux32Call.WRITE)
 }

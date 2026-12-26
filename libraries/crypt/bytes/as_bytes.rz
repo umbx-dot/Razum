@@ -1,4 +1,4 @@
-byte *as_bytes(string message) {
-    char *characters = message;
-    return (byte *)characters;
+func as_bytes(message string) *byte {
+    var characters *char = message
+    return (*byte)(characters)
 }

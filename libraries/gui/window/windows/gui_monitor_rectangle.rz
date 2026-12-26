@@ -1,17 +1,19 @@
-import windows;
+import (
+    windows
+)
 
-bool gui_monitor_rectangle(RECT *bounds) {
-    POINT cursor;
-    if (GetCursorPos(cursor) == 0) {
-        return false;
+func gui_monitor_rectangle(bounds *RECT) bool {
+    var cursor POINT
+    if GetCursorPos(cursor) == 0 {
+        return false
     }
-    RECT target = {cursor.x, cursor.y, cursor.x + 1, cursor.y + 1};
-    long monitor = MonitorFromRect(target, 1);
-    MONITORINFO information;
-    information.size = 40;
-    if (monitor == 0 || GetMonitorInfoW(monitor, information) == 0) {
-        return false;
+    var target RECT = {cursor.x, cursor.y, cursor.x + 1, cursor.y + 1}
+    var monitor int = MonitorFromRect(target, 1)
+    var information MONITORINFO
+    information.size = 40
+    if monitor == 0 || GetMonitorInfoW(monitor, information) == 0 {
+        return false
     }
-    *bounds = information.monitor;
-    return bounds.right > bounds.left && bounds.bottom > bounds.top;
+    *bounds = information.monitor
+    return bounds.right > bounds.left && bounds.bottom > bounds.top
 }

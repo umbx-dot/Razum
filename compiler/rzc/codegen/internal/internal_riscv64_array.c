@@ -5,6 +5,11 @@ bool internal_riscv64_array(InternalProgram *program, const Expression *value) {
     if (value == NULL) {
         return false;
     }
+    if (value->type == TYPE_POINTER && value->shape == NULL) {
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RISCV64_LENGTH, 0);
+        return true;
+    }
     if (value->kind == EXPRESSION_NEW) {
         return internal_riscv64_allocate(program, value, true);
     }

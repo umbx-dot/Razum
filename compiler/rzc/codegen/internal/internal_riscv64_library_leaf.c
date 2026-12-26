@@ -58,7 +58,7 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
         internal_riscv64_find_byte(program, entry->label);
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/filesystem/file/file_copy_bytes.rz") == 0 ||
+    if (strcmp(function->source_path, "<rzc>/libraries/os/filesystem/file/file_copy_bytes.rz") == 0 ||
         strcmp(function->source_path, "<rzc>/libraries/http/memory/http_copy.rz") == 0) {
         internal_riscv64_copy_bytes(program, entry->label);
         return true;
@@ -110,7 +110,7 @@ bool internal_riscv64_library_leaf(InternalProgram *program, const InternalFunct
         internal_instruction(program, ENCODER_JUMP, program->riscv64_text_length_label, 0);
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") != 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/os/linux/environment_entries.rz") != 0) {
         return false;
     }
     internal_instruction(program, ENCODER_LABEL, entry->label, 0);

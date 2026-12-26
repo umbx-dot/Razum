@@ -1,11 +1,13 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.draw;
-import gui.input;
-import gui.layout;
-import gui.editing;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
 
-void gui_heading(string text) {
-    gui_label(text, GUI_HEADING, gui.theme.text);
+func gui_heading(text string) {
+    gui_label(text, GUI_HEADING, gui.theme.text)
 }

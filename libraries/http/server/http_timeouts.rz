@@ -1,6 +1,8 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_timeouts(HttpServer *server, uint idle_milliseconds, uint request_milliseconds) {
-    server.idle_timeout = idle_milliseconds;
-    server.request_timeout = request_milliseconds;
+func http_timeouts(server *HttpServer, idle_milliseconds u32, request_milliseconds u32) {
+    server.idle_timeout = idle_milliseconds
+    server.request_timeout = request_milliseconds
 }

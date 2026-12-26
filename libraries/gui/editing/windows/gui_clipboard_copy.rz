@@ -1,30 +1,32 @@
-import gui.state;
-import windows;
+import (
+    gui.state
+    windows
+)
 
-void gui_clipboard_copy(char *data, int length) {
-    if (gui.window == 0 || length <= 0) {
-        return;
+func gui_clipboard_copy(data *char, length i32) {
+    if gui.window == 0 || length <= 0 {
+        return
     }
-    int size = MultiByteToWideChar(CP_UTF8, 0, data, length, null, 0);
-    if (size <= 0) {
-        return;
+    var size i32 = MultiByteToWideChar(CP_UTF8, 0, data, length, nil, 0)
+    if size <= 0 {
+        return
     }
-    long storage = GlobalAlloc(2, (ulong)(size + 1) * 2);
-    if (storage == 0) {
-        return;
+    var storage int = GlobalAlloc(2, u64(size + 1) * 2)
+    if storage == 0 {
+        return
     }
-    ushort *buffer = (ushort *)GlobalLock(storage);
-    if (buffer != null) {
-        int converted = MultiByteToWideChar(CP_UTF8, 0, data, length, buffer, size);
-        buffer[size] = 0;
-        GlobalUnlock(storage);
-        if (converted == size && OpenClipboard(gui.window) != 0) {
-            bool transferred = EmptyClipboard() != 0 && SetClipboardData(13, storage) != 0;
-            CloseClipboard();
-            if (transferred) {
-                return;
+    var buffer *u16 = (*u16)(GlobalLock(storage))
+    if buffer != nil {
+        var converted i32 = MultiByteToWideChar(CP_UTF8, 0, data, length, buffer, size)
+        buffer[size] = 0
+        GlobalUnlock(storage)
+        if converted == size && OpenClipboard(gui.window) != 0 {
+            var transferred bool = EmptyClipboard() != 0 && SetClipboardData(13, storage) != 0
+            CloseClipboard()
+            if transferred {
+                return
             }
         }
     }
-    GlobalFree(storage);
+    GlobalFree(storage)
 }

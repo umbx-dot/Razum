@@ -1,5 +1,0 @@
-struct LinuxEpollEvent {
-    uint flags
-    uint data_low
-    uint data_high
-}

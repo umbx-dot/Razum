@@ -1,13 +1,15 @@
-import math.random.random_seed_value;
+import (
+    math.random.random_seed_value
+)
 
-ulong random_next() {
-    if (random_state == 0) {
-        seed_random(random_seed_value());
+func random_next() u64 {
+    if random_state == 0 {
+        seed_random(random_seed_value())
     }
-    ulong value = random_state;
-    value ^= value >> 12;
-    value ^= value << 25;
-    value ^= value >> 27;
-    random_state = value;
-    return value * 2685821657736338717;
+    var value u64 = random_state
+    value ^= value >> 12
+    value ^= value << 25
+    value ^= value >> 27
+    random_state = value
+    return value * 2685821657736338717
 }

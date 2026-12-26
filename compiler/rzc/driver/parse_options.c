@@ -4,45 +4,46 @@
 #include <string.h>
 
 static const char USAGE[] =
-    "usage: rzc <file.rz> [-o <file.exe>] [-S] [--asm] [--run] [--check] [--stdin] [--dll]\n"
-    "  -v, -version, --version  print the compiler version\n"
-    "  -o <path>  artifact to write (default: the source name with the target suffix)\n"
-#ifdef RAZUM_LINUX32_ENCODER
-    "  --target <target>  choose the output platform (default: the host)\n"
-    "             targets: linux-x64, windows-x64, linux-arm64, linux-riscv64,\n"
-    "             linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l,\n"
-    "             linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc,\n"
-    "             linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc, linux-arc700\n"
-#elif defined(RAZUM_RISCV64_ENCODER)
-    "  --target <linux-x64|windows-x64|linux-arm64|linux-riscv64>  choose the output platform (default: the host)\n"
-#elif defined(RAZUM_ARM64_ENCODER)
-    "  --target <linux-x64|windows-x64|linux-arm64>  choose the output platform (default: the host)\n"
-#else
-    "  --target <linux-x64|windows-x64>  choose the output platform (default: the host)\n"
-#endif
-    "  -S         write only the .asm file next to the executable path, do not assemble\n"
-    "  --asm      build the executable and keep the .asm file next to it\n"
-    "  --run      run the program after building and exit with its exit code\n"
-    "  --check    only report errors; write nothing\n"
-    "  --dll      build a Windows DLL with optional DllMain and export declarations;\n"
-    "             also writes <name>.def and <name>.h for C and C++\n"
-#ifdef RAZUM_INTERNAL_ENCODER
-    "  Built-in encoder enabled (Rasm, x86-64).\n"
-    "  Project compile batches v1 enabled.\n"
-#endif
-    "  --object   build a native object file and a C ABI header\n"
-    "  --shared   build a Windows DLL or Linux shared object and a C ABI header\n"
-    "  --stdin    read the source text from standard input; <file.rz> still names it\n"
-    "             for error messages and for finding imported modules\n"
-    "  -O         optimize: keep local variables in registers (see docs/optimizer.md)\n"
-    "  -march=znver3  optimize and allow Zen 3 instructions in generated code\n"
-    "  -I <folder>  also look for imported modules in this folder (after the importing file's\n"
-    "             folder and the main file's folder, before the built-in libraries)\n"
-    "  --gui      make a window program (no console window); the same as program gui; in the source\n"
-    "  --console  make a console program even if the source says program gui;\n"
-    "  --symbols  print every declaration (for editors): kind, name, detail, file, line,\n"
-    "             column, scope start and end line, separated by tabs; errors go to stderr\n"
-    "  --source <path>  print a built-in library file, such as <rzc>/libraries/stdio/output/print_long.rz\n";
+    "rzc — Razum 0.4 optimizing compiler\n"
+    "\n"
+    "Usage:\n"
+    "  rzc <file.rz> [options]\n"
+    "\n"
+    "Common options:\n"
+    "  -o <path>            Output file path\n"
+    "  --target <target>    Target platform (run 'rzc --targets' to list all 30)\n"
+    "  -O                   Optimize code and registers\n"
+    "  -march=znver3        Optimize with Zen 3 AVX2/FMA/VAES/SHA-NI\n"
+    "  --run                Build and run immediately (host target)\n"
+    "  --check              Type-check only; emit no output\n"
+    "  -I <dir>             Add module search directory\n"
+    "\n"
+    "Output modes:\n"
+    "  --object             Build native .o object file + C header\n"
+    "  --shared / --dll     Build .so or .dll shared library + C header\n"
+    "  -S / --asm           Emit assembly only / keep .asm alongside binary\n"
+    "  --gui / --console    Select Windows GUI or console subsystem\n"
+    "\n"
+    "Tools & info:\n"
+    "  --fmt [-w]           Format Razum source (use -w to edit in place)\n"
+    "  --migrate-v4         Migrate a Razum 0.3 file to 0.4 syntax\n"
+    "  --targets            List all supported target architectures\n"
+    "  --symbols / --stdin  Editor symbol dump / read source from stdin\n"
+    "  --source <path>      Print an embedded stdlib source file\n"
+    "  -h, -help, --help    Show this help message\n"
+    "  -v, --version        Print compiler version\n";
+
+static const char TARGETS_LIST[] =
+    "Supported Razum 0.4 targets (30 total):\n"
+    "\n"
+    "  Linux 64-bit:   linux-x64, linux-arm64, linux-riscv64, linux-loong64, linux-s390x\n"
+    "  Linux 32-bit:   linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l,\n"
+    "                  linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc,\n"
+    "                  linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc,\n"
+    "                  linux-arc700, linux-riscv32, linux-loong32\n"
+    "  Windows:        windows-x64, windows-386, windows-arm64\n"
+    "  Android:        android-arm64, android-x64, android-armv7, android-x86\n"
+    "  WebAssembly:    wasip1-wasm (aliases: wasm, wasm32, wasi)\n";
 
 static bool usage_error(const char *message, const char *detail) {
     fprintf(stderr, "rzc: %s%s\n%s", message, detail, USAGE);
@@ -64,17 +65,39 @@ bool parse_options(int argc, char **argv, Options *options) {
                 return usage_error("--target may be specified once", "");
             }
             const char *target = argument[8] == '=' ? argument + 9 : index + 1 < argc ? argv[++index] : "";
-            if (strcmp(target, "windows") == 0 || strcmp(target, "windows-x64") == 0) {
+            if (strcmp(target, "windows") == 0 || strcmp(target, "windows-x64") == 0 || strcmp(target, "windows-amd64") == 0) {
                 options->target = TARGET_WINDOWS;
                 options->cpu = TARGET_CPU_X64;
+            } else if (strcmp(target, "windows-arm64") == 0) {
+                options->target = TARGET_WINDOWS;
+                options->cpu = TARGET_CPU_ARM64;
+#ifdef RAZUM_LINUX32_ENCODER
+            } else if (strcmp(target, "windows-386") == 0 || strcmp(target, "windows-x86") == 0 ||
+                       strcmp(target, "windows-i386") == 0 || strcmp(target, "win32") == 0) {
+                options->target = TARGET_WINDOWS;
+                options->cpu = TARGET_CPU_I386;
+#endif
             } else if (strcmp(target, "linux") == 0) {
                 options->target = TARGET_LINUX;
                 options->cpu = TARGET_CPU_X64;
             } else if (strncmp(target, "linux-", 6) == 0 &&
                        (options->cpu = target_cpu_from_name(target + 6, strlen(target + 6))) != TARGET_CPU_COUNT) {
                 options->target = TARGET_LINUX;
+            } else if (strncmp(target, "android-", 8) == 0 &&
+                       (options->cpu = target_cpu_from_name(target + 8, strlen(target + 8))) != TARGET_CPU_COUNT &&
+                       (options->cpu == TARGET_CPU_ARM64 || options->cpu == TARGET_CPU_X64
+#ifdef RAZUM_LINUX32_ENCODER
+                        || options->cpu == TARGET_CPU_ARM32 || options->cpu == TARGET_CPU_I386
+#endif
+                       )) {
+                options->target = TARGET_LINUX;
+            } else if (strcmp(target, "wasip1-wasm") == 0 || strcmp(target, "wasm") == 0 ||
+                       strcmp(target, "wasm32") == 0 || strcmp(target, "wasi") == 0 ||
+                       strcmp(target, "wasip1/wasm") == 0) {
+                options->target = TARGET_LINUX;
+                options->cpu = TARGET_CPU_WASM32;
             } else {
-                return usage_error("--target needs windows or linux with an optional CPU suffix, got ", target);
+                return usage_error("--target needs windows, linux, android, or wasip1-wasm, got ", target);
             }
             target_selected = true;
         } else if (strcmp(argument, "-I") == 0) {
@@ -109,12 +132,23 @@ bool parse_options(int argc, char **argv, Options *options) {
             options->window_program = -1;
         } else if (strcmp(argument, "--symbols") == 0) {
             options->symbols = true;
+        } else if (strcmp(argument, "--migrate-v4") == 0 || strcmp(argument, "--convert-tov4") == 0) {
+            options->migrate_v4 = true;
+        } else if (strcmp(argument, "--fmt") == 0 || (index == 1 && strcmp(argument, "fmt") == 0)) {
+            options->format_only = true;
+        } else if (strcmp(argument, "-w") == 0) {
+            options->format_write = true;
         } else if (strcmp(argument, "--source") == 0) {
             if (index + 1 >= argc) {
                 return usage_error("--source needs a library path", "");
             }
             options->show_source = argv[++index];
-        } else if (strcmp(argument, "-h") == 0 || strcmp(argument, "--help") == 0) {
+        } else if (strcmp(argument, "--targets") == 0 || strcmp(argument, "--show-targets") == 0 ||
+                   strcmp(argument, "targets") == 0) {
+            fputs(TARGETS_LIST, stdout);
+            options->help = true;
+            return true;
+        } else if (strcmp(argument, "-h") == 0 || strcmp(argument, "-help") == 0 || strcmp(argument, "--help") == 0) {
             fputs(USAGE, stdout);
             options->help = true;
             return true;
@@ -132,10 +166,7 @@ bool parse_options(int argc, char **argv, Options *options) {
     if (options->run && (options->target != host_target() || options->cpu != host_cpu())) {
         return usage_error("--run requires the host target", "");
     }
-    if (options->cpu == TARGET_CPU_ARM64) {
-        if (options->target != TARGET_LINUX) {
-            return usage_error("ARM64 currently targets Linux", "");
-        }
+    if (options->cpu == TARGET_CPU_ARM64 && options->target == TARGET_LINUX) {
         if (options->dll || options->zen3 || options->window_program > 0) {
             return usage_error("linux-arm64 requires native Linux output with default CPU tuning", "");
         }

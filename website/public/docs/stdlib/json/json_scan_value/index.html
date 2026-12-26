@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>json_scan_value (json) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/" class="active">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/json/">json</a> / json_scan_value</div>
+    
+<h1><code>json_scan_value</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/json/"><code>json</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func json_scan_value(reader *JsonReader, depth i32) i32</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;json&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>reader</code></td><td><code>*JsonReader</code></td></tr><tr><td><code>depth</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func json_scan_value(reader *JsonReader, depth i32) i32 {
+    var start i32 = reader.position
+    if start == reader.size {
+        return JSON_INVALID
+    }
+    if reader.used == reader.capacity {
+        return JSON_CAPACITY
+    }
+    var source string = reader.source
+    var size i32 = reader.size
+    var current char = source[start]
+    var token *JsonToken = &amp;reader.tokens[reader.used]
+    reader.used++
+    token.start = start
+    var end i32 = -1
+    if current == &quot;{&quot; || current == &quot;[&quot; {
+        if depth == JSON_MAX_DEPTH {
+            return JSON_DEPTH
+        }
+        var object bool = current == &quot;{&quot;
+        var close char = object ? &#x27;}&#x27; : &#x27;]&#x27;
+        token.kind = object ? JSON_OBJECT : JSON_ARRAY
+        reader.position++
+        json_skip_space(reader)
+        if reader.position &lt; size &amp;&amp; source[reader.position] == close {
+            end = reader.position + 1
+        } else {
+            for {
+                if object {
+                    var key_start i32 = reader.position
+                    if key_start == size || source[key_start] != &quot;\&quot;&quot; {
+                        return JSON_INVALID
+                    }
+                    if reader.used == reader.capacity {
+                        return JSON_CAPACITY
+                    }
+                    var key_end i32 = json_scan_string(source, size, key_start)
+                    if key_end &lt; 0 {
+                        return JSON_INVALID
+                    }
+                    var key *JsonToken = &amp;reader.tokens[reader.used]
+                    reader.used++
+                    key.kind = JSON_STRING
+                    key.start = key_start
+                    key.end = key_end
+                    key.next = reader.used
+                    reader.position = key_end
+                    json_skip_space(reader)
+                    if reader.position == size || source[reader.position] != &quot;:&quot; {
+                        return JSON_INVALID
+                    }
+                    reader.position++
+                    json_skip_space(reader)
+                }
+                var status i32 = json_scan_value(reader, depth + 1)
+                if status &lt; 0 {
+                    return status
+                }
+                json_skip_space(reader)
+                if reader.position == size {</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/json/scan/json_scan_value.rz#L6" target="_blank" rel="noopener">libraries/json/scan/json_scan_value.rz:6</a></p>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

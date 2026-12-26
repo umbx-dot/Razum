@@ -1,0 +1,140 @@
+import (
+    bridge.instruction
+    linux32.load
+)
+
+func loong32_instruction(image []byte, at i32, instruction EncoderInstruction) i32 {
+    var dest u32 = instruction.first == 30 ? u32(1) : u32(instruction.first) + 4
+    var second u32 = instruction.second
+    var src u32 = second + 4
+    var word u32 = 0
+    switch EncoderOperation(instruction.operation) {
+    case EncoderOperation.PUSH:
+        encoder_write_le(image, at, 46129251, 4)
+        at += 4
+        word = 696254560 | dest
+        break
+    case EncoderOperation.POP:
+        encoder_write_le(image, at, 679477344 | dest, 4)
+        at += 4
+        word = 41951331
+        break
+    case EncoderOperation.SUB_RSP, EncoderOperation.ADD_RSP:
+        var sub bool = instruction.operation == i32(EncoderOperation.SUB_RSP)
+        if second <= 2047 {
+            var imm u32 = sub ? 4096 - second & 4095 : second
+            word = 41943139 | imm << 10
+        } else {
+            at = linux32_load(image, at, Elf32Abi.LOONG32, 12, second)
+            if at < 0 {
+                return -1
+            }
+            word = u32(sub ? 1126499 : 1060963)
+        }
+        break
+    case EncoderOperation.LOAD_STACK32, EncoderOperation.STORE_STACK32:
+        var load bool = instruction.operation == i32(EncoderOperation.LOAD_STACK32)
+        if second <= 2047 {
+            word = (load ? u32(679477344) : u32(696254560)) | second << 10 | dest
+        } else {
+            at = linux32_load(image, at, Elf32Abi.LOONG32, 12, second)
+            if at < 0 {
+                return -1
+            }
+            encoder_write_le(image, at, 1060972, 4)
+            at += 4
+            word = (load ? u32(679477632) : u32(696254848)) | dest
+        }
+        break
+    case EncoderOperation.MOV_REG32:
+        word = 1376256 | src << 5 | dest
+        break
+    case EncoderOperation.ADD_REG32:
+        word = 1048576 | src << 10 | dest << 5 | dest
+        break
+    case EncoderOperation.SUB_REG32:
+        word = 1114112 | src << 10 | dest << 5 | dest
+        break
+    case EncoderOperation.MUL_REG32:
+        word = 1835008 | src << 10 | dest << 5 | dest
+        break
+    case EncoderOperation.CMP_REG32:
+        return at
+    case EncoderOperation.TEST_REG32:
+        word = 58720261
+        break
+    case EncoderOperation.CALL_REG:
+        if instruction.first != 0 {
+            return -1
+        }
+        word = 1275068545
+        break
+    case EncoderOperation.RET:
+        word = 1275068448
+        break
+    default:
+        return -1
+    }
+    encoder_write_le(image, at, word, 4)
+    return at + 4
+}
+
+func loong32_branch(image []byte, at i32, target i32, link bool, condition i32) i32 {
+    if condition >= 0 {
+        var rj u32 = 5
+        var rd u32 = 4
+        var op u32 = 0
+        switch condition {
+        case 4:
+            op = 1543503872
+            break
+        case 5:
+            op = 1476395008
+            break
+        case 2:
+            op = 1811939328
+            break
+        case 3:
+            op = 1744830464
+            break
+        case 6:
+            rj = 4
+            rd = 5
+            op = 1744830464
+            break
+        case 7:
+            rj = 4
+            rd = 5
+            op = 1811939328
+            break
+        case 12:
+            op = 1677721600
+            break
+        case 13:
+            op = 1610612736
+            break
+        case 14:
+            rj = 4
+            rd = 5
+            op = 1610612736
+            break
+        case 15:
+            rj = 4
+            rd = 5
+            op = 1677721600
+            break
+        default:
+            return -1
+        }
+        encoder_write_le(image, at, op | 2048 | rj << 5 | rd, 4)
+        at += 4
+    }
+    var delta i32 = target - at
+    if delta < -134217728 || delta >= 134217728 || (delta & 3) != 0 {
+        return -1
+    }
+    var offs u32 = u32(delta >> 2)
+    var word u32 = (link ? u32(1409286144) : u32(1342177280)) | (offs & 65535) << 10 | (offs >> 16 & 1023)
+    encoder_write_le(image, at, word, 4)
+    return at + 4
+}

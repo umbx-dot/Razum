@@ -1,14 +1,30 @@
-int arm64_register(int reg) {
-    if (reg >= 48 && reg < 56) { return reg - 48; }
-    if (reg >= 32 && reg < 40) { return reg - 32; }
-    if (reg == 40) { return 9; }
-    if (reg == 41) { return 10; }
-    if (reg == 42) { return 8; }
-    if (reg == 43) { return 11; }
-    switch (reg) {
-        case 0, 2, 30: return reg;
-        case 1: return 3;
-        case 6: return 1;
-        default: return -1;
+func arm64_register(reg i32) i32 {
+    if reg >= 48 && reg < 56 {
+        return reg - 48
+    }
+    if reg >= 32 && reg < 40 {
+        return reg - 32
+    }
+    if reg == 40 {
+        return 9
+    }
+    if reg == 41 {
+        return 10
+    }
+    if reg == 42 {
+        return 8
+    }
+    if reg == 43 {
+        return 11
+    }
+    switch reg {
+    case 0, 2, 30:
+        return reg
+    case 1:
+        return 3
+    case 6:
+        return 1
+    default:
+        return -1
     }
 }

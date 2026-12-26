@@ -1,34 +1,31 @@
-const int ARCHIVE_OK = 0;
-const int ARCHIVE_INVALID = -1;
-const int ARCHIVE_IO = -2;
-const int ARCHIVE_FORMAT = -3;
-const int ARCHIVE_LIMIT = -4;
-const int ARCHIVE_MISSING = -5;
-const int ARCHIVE_EXISTS = -6;
-const int ARCHIVE_BACKEND = -7;
-const int ARCHIVE_UNSUPPORTED = -8;
+const ARCHIVE_OK i32 = 0
+const ARCHIVE_INVALID i32 = -1
+const ARCHIVE_IO i32 = -2
+const ARCHIVE_FORMAT i32 = -3
+const ARCHIVE_LIMIT i32 = -4
+const ARCHIVE_MISSING i32 = -5
+const ARCHIVE_EXISTS i32 = -6
+const ARCHIVE_BACKEND i32 = -7
+const ARCHIVE_UNSUPPORTED i32 = -8
+const ARCHIVE_ZIP i32 = 1
+const ARCHIVE_TAR i32 = 2
+const ARCHIVE_TAR_GZIP i32 = 3
+const ARCHIVE_7Z i32 = 4
+const ARCHIVE_GZIP i32 = 5
+const ARCHIVE_FILE i32 = 1
+const ARCHIVE_DIRECTORY i32 = 2
+const ARCHIVE_OTHER i32 = 3
+const ARCHIVE_REQUEST_SIZE int = 65537
+const ARCHIVE_MAX_FILES i32 = 1024
+const ARCHIVE_RECORD_SIZE i32 = 13
 
-const int ARCHIVE_ZIP = 1;
-const int ARCHIVE_TAR = 2;
-const int ARCHIVE_TAR_GZIP = 3;
-const int ARCHIVE_7Z = 4;
-const int ARCHIVE_GZIP = 5;
-
-const int ARCHIVE_FILE = 1;
-const int ARCHIVE_DIRECTORY = 2;
-const int ARCHIVE_OTHER = 3;
-
-const long ARCHIVE_REQUEST_SIZE = 65537;
-const int ARCHIVE_MAX_FILES = 1024;
-const int ARCHIVE_RECORD_SIZE = 13;
-
-struct ArchiveFile {
-    string source;
-    string name;
+type ArchiveFile struct {
+    source string
+    name string
 }
 
-struct ArchiveEntry {
-    long size;
-    int kind;
-    char name[1024];
+type ArchiveEntry struct {
+    size int
+    kind i32
+    name [1024]char
 }

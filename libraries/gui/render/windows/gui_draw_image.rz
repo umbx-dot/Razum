@@ -1,12 +1,14 @@
-import gui.state;
-import windows;
+import (
+    gui.state
+    windows
+)
 
-void gui_draw_image(GuiCommand *command) {
-    int width = (int)command.width;
-    int height = (int)command.height;
-    long bitmap = 0;
-    if (GdipCreateBitmapFromScan0(width, height, width * 4, 0x26200A, (long)command.image, &bitmap) == 0) {
-        GdipDrawImageI(gui.graphics, bitmap, (int)command.x, (int)command.y);
-        GdipDisposeImage(bitmap);
+func gui_draw_image(command *GuiCommand) {
+    var width i32 = i32(command.width)
+    var height i32 = i32(command.height)
+    var bitmap int = 0
+    if GdipCreateBitmapFromScan0(width, height, width * 4, 2498570, int(command.image), &bitmap) == 0 {
+        GdipDrawImageI(gui.graphics, bitmap, i32(command.x), i32(command.y))
+        GdipDisposeImage(bitmap)
     }
 }

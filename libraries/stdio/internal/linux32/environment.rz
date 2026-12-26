@@ -1,28 +1,28 @@
-long linux32_environment_value(uint *entries, string name, char target[]) {
-    if (target.length <= 0) {
+func linux32_environment_value(entries *u32, name string, target []char) int {
+    if target.length <= 0 {
         return -1
     }
-    target[0] = (char)0
-    if ((ulong)entries == 0 || (ulong)name == 0) {
+    target[0] = char(0)
+    if u64(entries) == 0 || u64(name) == 0 {
         return -1
     }
-    long size = 0
-    while (name[size] != (char)0) {
+    var size int = 0
+    for name[size] != char(0) {
         size++
     }
-    for (long index = 0; entries[index] != 0; index++) {
-        char *entry = (char *)(ulong)entries[index]
-        bool same = true
-        for (long at = 0; at < size && same; at++) {
+    for index := 0; entries[index] != 0; index++ {
+        var entry *char = (*char)(u64(entries[index]))
+        var same bool = true
+        for at := 0; at < size && same; at++ {
             same = entry[at] == name[at]
         }
-        if (same && entry[size] == "=") {
-            long count = 0
-            while (entry[size + 1 + count] != (char)0 && count < target.length - 1) {
+        if same && entry[size] == "=" {
+            var count int = 0
+            for entry[size + 1 + count] != char(0) && count < target.length - 1 {
                 target[count] = entry[size + 1 + count]
                 count++
             }
-            target[count] = (char)0
+            target[count] = char(0)
             return count
         }
     }

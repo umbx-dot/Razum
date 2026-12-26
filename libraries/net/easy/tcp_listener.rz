@@ -1,0 +1,62 @@
+import (
+    net.address
+    net.socket
+    net.types
+)
+
+type TcpListener struct {
+    socket int
+    open bool
+    address NetAddress
+}
+
+func (listener *TcpListener) listen(host string, port i32) bool {
+    listener.socket = -1
+    listener.open = false
+    var addr NetAddress
+    if !net_ip(&addr, host, port) {
+        return false
+    }
+    var sock int = net_open(net_address_family(&addr), NET_STREAM, NET_TCP)
+    if sock < 0 {
+        return false
+    }
+    net_set_reuse_address(sock, true)
+    if net_bind(sock, &addr) < 0 || net_listen(sock, 128) < 0 {
+        net_close(sock)
+        return false
+    }
+    listener.socket = sock
+    listener.open = true
+    net_local_address(sock, &listener.address)
+    return true
+}
+
+func (listener *TcpListener) accept(client *TcpConn) bool {
+    if !listener.open || client == nil {
+        return false
+    }
+    var peer NetAddress
+    var sock int = net_accept(listener.socket, &peer)
+    if sock < 0 {
+        return false
+    }
+    client.attach(sock)
+    client.peer = peer
+    return true
+}
+
+func (listener *TcpListener) port() i32 {
+    if !listener.open {
+        return NET_INVALID
+    }
+    return net_port(&listener.address)
+}
+
+func (listener *TcpListener) close() {
+    if listener.open {
+        net_close(listener.socket)
+        listener.socket = -1
+        listener.open = false
+    }
+}

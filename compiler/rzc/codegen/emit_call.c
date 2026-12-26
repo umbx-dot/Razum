@@ -187,10 +187,18 @@ void emit_call_with_record_slot(FunctionContext *context, Expression *call, cons
         Expression *argument = LIST_AT(call->call.arguments, Expression, index);
         Argument *slot = &arguments[positions++];
         slot->is_floating = is_floating(shape->kind);
-        if (managed_array(shape)) {
+        if (managed_array(shape) || (shape->kind == TYPE_ARRAY && managed_array(argument->shape))) {
             emit_array_value(context, argument);
             slot->operand = into_temp(context, "mov", "rax", &temps);
             arguments[positions++] = (Argument){into_temp(context, "mov", "rdx", &temps), false};
+        } else if (shape->kind == TYPE_ARRAY && argument->type == TYPE_POINTER && argument->shape == NULL) {
+            slot->operand = (Operand){.text = "0"};
+            const Parameter *parameter = target != NULL ? LIST_AT(target->parameters, Parameter, index) : NULL;
+            bool passes_length = parameter != NULL ? target->extern_dll == NULL && parameter->symbol->length_label != NULL
+                                                   : shape->count < 0;
+            if (passes_length) {
+                arguments[positions++] = (Argument){.operand = {.text = "0"}, .is_floating = false};
+            }
         } else if (is_aggregate(shape->kind) && argument->type == TYPE_POINTER) {
             slot->operand = scalar_operand(context, argument, TYPE_POINTER, &temps);
         } else if (is_aggregate(shape->kind)) {

@@ -1,8 +1,10 @@
-long arm64_text_length(string text) {
-    if ((ulong)text == 0) { return 0 }
-    long size = 0
-    unsafe {
-        while (text[size] != "\0") { size++ }
+func arm64_text_length(text string) int {
+    if u64(text) == 0 {
+        return 0
+    }
+    var size int = 0
+    for text[size] != "\0" {
+        size++
     }
     return size
 }

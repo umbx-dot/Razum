@@ -1,11 +1,11 @@
-struct Hasher {
-    Hash kind;
-    bool active;
-    bool keyed;
-    bool sha_ni;
-    ulong state[8];
-    byte block[128];
-    long used;
-    long total;
-    byte outer[128];
+type Hasher struct {
+    kind Hash
+    active bool
+    keyed bool
+    sha_ni bool
+    state [8]u64
+    block [128]byte
+    used int
+    total int
+    outer [128]byte
 }

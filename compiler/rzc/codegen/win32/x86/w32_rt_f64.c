@@ -1,0 +1,68 @@
+#include "codegen/win32/x86/w32_internal.h"
+
+void w32_emit_rt_f64(W32Ctx *ctx) {
+    TextBuffer *c = &ctx->code;
+    uint32_t scale_off = w32_add_rdata(ctx, &(double){1000000.0}, 8);
+    uint32_t half_off = w32_add_rdata(ctx, &(double){0.5}, 8);
+    uint32_t zero_off = w32_add_rdata(ctx, &(double){0.0}, 8);
+    uint32_t sign_off = w32_add_rdata(ctx, &(uint64_t){0x8000000000000000ULL}, 8);
+    uint32_t minus_off = w32_add_cstr(ctx, "-", 1);
+
+    w32_bind_label(ctx, ctx->rt_write_f64);
+    w32_b1(c, 0x55);
+    w32_b1(c, 0x89); w32_b1(c, 0xE5);
+    w32_b1(c, 0x53);
+    w32_b1(c, 0x57);
+    w32_sub_esp(c, 24);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x10); w32_b1(c, 0x45); w32_b1(c, 0x0C);
+    w32_mov_eax_rdata(ctx, zero_off);
+    w32_b1(c, 0x66); w32_b1(c, 0x0F); w32_b1(c, 0x2E); w32_b1(c, 0x00);
+    int f_pos = w32_new_label(ctx);
+    w32_jcc(ctx, 3, f_pos);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x11); w32_b1(c, 0x45); w32_b1(c, 0x0C);
+    w32_b1(c, 0x6A); w32_b1(c, 0x01);
+    w32_mov_eax_rdata(ctx, minus_off);
+    w32_b1(c, 0x50);
+    w32_b1(c, 0xFF); w32_b1(c, 0x75); w32_b1(c, 0x08);
+    w32_call_label(ctx, ctx->rt_write);
+    w32_add_esp(c, 12);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x10); w32_b1(c, 0x45); w32_b1(c, 0x0C);
+    w32_mov_eax_rdata(ctx, sign_off);
+    w32_b1(c, 0x66); w32_b1(c, 0x0F); w32_b1(c, 0x57); w32_b1(c, 0x00);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x11); w32_b1(c, 0x45); w32_b1(c, 0x0C);
+    w32_bind_label(ctx, f_pos);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x2C); w32_b1(c, 0xD8);
+    w32_b1(c, 0x53);
+    w32_b1(c, 0xFF); w32_b1(c, 0x75); w32_b1(c, 0x08);
+    w32_call_label(ctx, ctx->rt_write_i32);
+    w32_add_esp(c, 8);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x10); w32_b1(c, 0x45); w32_b1(c, 0x0C);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x2A); w32_b1(c, 0xCB);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x5C); w32_b1(c, 0xC1);
+    w32_mov_eax_rdata(ctx, scale_off);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x59); w32_b1(c, 0x00);
+    w32_mov_eax_rdata(ctx, half_off);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x58); w32_b1(c, 0x00);
+    w32_b1(c, 0xF2); w32_b1(c, 0x0F); w32_b1(c, 0x2C); w32_b1(c, 0xC0);
+    w32_lea_ebp(c, 7, -16);
+    w32_b1(c, 0xC6); w32_b1(c, 0x07); w32_b1(c, 0x2E);
+    w32_mov_reg_imm32(c, 1, 6);
+    w32_mov_reg_imm32(c, 3, 10);
+    int f_dig = w32_new_label(ctx);
+    w32_bind_label(ctx, f_dig);
+    w32_b1(c, 0x31); w32_b1(c, 0xD2);
+    w32_b1(c, 0xF7); w32_b1(c, 0xF3);
+    w32_b1(c, 0x80); w32_b1(c, 0xC2); w32_b1(c, 0x30);
+    w32_b1(c, 0x88); w32_b1(c, 0x14); w32_b1(c, 0x0F);
+    w32_b1(c, 0x49);
+    w32_jcc(ctx, 5, f_dig);
+    w32_b1(c, 0x6A); w32_b1(c, 0x07);
+    w32_b1(c, 0x57);
+    w32_b1(c, 0xFF); w32_b1(c, 0x75); w32_b1(c, 0x08);
+    w32_call_label(ctx, ctx->rt_write);
+    w32_add_esp(c, 36);
+    w32_b1(c, 0x5F);
+    w32_b1(c, 0x5B);
+    w32_b1(c, 0x5D);
+    w32_b1(c, 0xC3);
+}

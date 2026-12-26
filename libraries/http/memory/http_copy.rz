@@ -1,4 +1,4 @@
-void http_copy(char *target, char *source, long length) {
+func http_copy(target *char, source *char, length int) {
     asm {
         mov r8, qword [rsp + .target]
         mov r9, qword [rsp + .source]

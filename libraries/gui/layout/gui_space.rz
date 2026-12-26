@@ -1,6 +1,8 @@
-import gui.state;
-import gui.draw;
+import (
+    gui.state
+    gui.draw
+)
 
-void gui_space(double size) {
-    gui_allocate(size, size);
+func gui_space(size float) {
+    gui_allocate(size, size)
 }

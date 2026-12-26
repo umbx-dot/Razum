@@ -1,15 +1,13 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_READ_INPUT_BYTE_SIZE = 76;
-const uint ARM64_LINUX_READ = 63;
+const ARM64_READ_INPUT_BYTE_SIZE i32 = 76
+const ARM64_LINUX_READ u32 = 63
 
-void arm64_write_read_input_byte(byte image[], int at) {
-    uint code[] = {0xd10043ff, 0xf9400009, 0x910003e1, 0xd2800022,
-                   0x52800008 | (ARM64_LINUX_READ << 5), 0xaa0903e0, 0xd4000001, 0xb100101f,
-                   0x54ffffa0, 0xf100041f, 0x540000c0, 0xf100001f,
-                   0x9280000a, 0x92800029, 0x9a890140, 0x14000002,
-                   0x394003e0, 0x910043ff, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_read_input_byte(image []byte, at i32) {
+    var code []u32 = {3506455551, 4181721097, 2432697313, 3531604002, 1384120328 | ARM64_LINUX_READ << 5, 2852717536, 3556769793, 2969571359, 1426063264, 4043310111, 1409286336, 4043309087, 2457862154, 2457862185, 2592670016, 335544322, 960496608, 2432713727, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
 }

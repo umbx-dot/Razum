@@ -1,5 +1,5 @@
-void array_fill_T(T values[], T value) {
-    for (long i = 0; i < values.length; i++) {
-        values[i] = value;
+func array_fill_T(values []T, value T) {
+    for i := 0; i < values.length; i++ {
+        values[i] = value
     }
 }

@@ -1,53 +1,55 @@
-import bridge.instruction;
-import bytes.write_le;
-import pe.layout;
+import (
+    bridge.instruction
+    bytes.write_le
+    pe.layout
+)
 
-int pe64_dll_relocations(byte image[], int at, EncoderInstruction instructions[], int code_rva, int data_rva) {
-    int cursor = at;
-    int page = -1;
-    int block = at;
-    for (int index = 0; index < instructions.length; index++) {
-        EncoderInstruction instruction = instructions[index];
-        if (instruction.operation != (int)EncoderOperation.DATA_POINTER) {
-            continue;
+func pe64_dll_relocations(image []byte, at i32, instructions []EncoderInstruction, code_rva i32, data_rva i32) i32 {
+    var cursor i32 = at
+    var page i32 = -1
+    var block i32 = at
+    for index := i32(0); index < instructions.length; index++ {
+        var instruction EncoderInstruction = instructions[index]
+        if instruction.operation != i32(EncoderOperation.DATA_POINTER) {
+            continue
         }
-        int address = data_rva + (int)instruction.second;
-        int target_page = address & -PE64_PAGE_ALIGNMENT;
-        if (target_page != page) {
-            if (page >= 0) {
-                if ((cursor & 3) != 0) {
-                    encoder_write_le(image, cursor, 0, 2);
-                    cursor += 2;
+        var address i32 = data_rva + i32(instruction.second)
+        var target_page i32 = address & -PE64_PAGE_ALIGNMENT
+        if target_page != page {
+            if page >= 0 {
+                if (cursor & 3) != 0 {
+                    encoder_write_le(image, cursor, 0, 2)
+                    cursor += 2
                 }
-                encoder_write_le(image, block + 4, (uint)(cursor - block), 4);
+                encoder_write_le(image, block + 4, u32(cursor - block), 4)
             }
-            if (cursor > image.length - 12) {
-                return -1;
+            if cursor > image.length - 12 {
+                return -1
             }
-            page = target_page;
-            block = cursor;
-            encoder_write_le(image, block, (uint)page, 4);
-            cursor += 8;
+            page = target_page
+            block = cursor
+            encoder_write_le(image, block, u32(page), 4)
+            cursor += 8
         }
-        if (cursor > image.length - 4) {
-            return -1;
+        if cursor > image.length - 4 {
+            return -1
         }
-        encoder_write_le(image, cursor, (uint)(0xa000 | (address - page)), 2);
-        cursor += 2;
+        encoder_write_le(image, cursor, u32(40960 | address - page), 2)
+        cursor += 2
     }
-    if (page < 0) {
-        if (at > image.length - 12) {
-            return -1;
+    if page < 0 {
+        if at > image.length - 12 {
+            return -1
         }
-        encoder_write_le(image, at, (uint)code_rva, 4);
-        encoder_write_le(image, at + 4, 12, 4);
-        encoder_write_le(image, at + 8, 0, 4);
-        return at + 12;
+        encoder_write_le(image, at, u32(code_rva), 4)
+        encoder_write_le(image, at + 4, 12, 4)
+        encoder_write_le(image, at + 8, 0, 4)
+        return at + 12
     }
-    if ((cursor & 3) != 0) {
-        encoder_write_le(image, cursor, 0, 2);
-        cursor += 2;
+    if (cursor & 3) != 0 {
+        encoder_write_le(image, cursor, 0, 2)
+        cursor += 2
     }
-    encoder_write_le(image, block + 4, (uint)(cursor - block), 4);
-    return cursor;
+    encoder_write_le(image, block + 4, u32(cursor - block), 4)
+    return cursor
 }

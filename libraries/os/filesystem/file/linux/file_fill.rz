@@ -1,0 +1,17 @@
+import (
+    linux
+)
+
+func file_fill(file File) bool {
+    file.position = 0
+    file.used = 0
+    var got int = EINTR
+    for got == EINTR {
+        got = system_call(SYS_READ, file.handle, int(&file.buffer[0]), file.buffer.length, 0)
+    }
+    if got <= 0 {
+        return false
+    }
+    file.used = got
+    return true
+}

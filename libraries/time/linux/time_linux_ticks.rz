@@ -1,15 +1,23 @@
-import linux.read_clock
+import (
+    linux.read_clock
+)
 
-long time_linux_ticks(long clock, bool nanoseconds) {
-    LinuxClockStamp stamp
-    if (linux_read_clock(clock, stamp) != 0) { return -1 }
-    const long maximum = 9223372036854775807
-    const long minimum = -9223372036854775808
-    long highest = nanoseconds ? maximum / 1000000000 : maximum / 1000000
-    long lowest = nanoseconds ? minimum / 1000000000 : minimum / 1000000
-    if (stamp.seconds < lowest || stamp.seconds > highest) { return -1 }
-    long whole = stamp.seconds * (nanoseconds ? 1000000000 : 1000000)
-    long fraction = nanoseconds ? stamp.nanoseconds : stamp.nanoseconds / 1000
-    if (whole > maximum - fraction) { return -1 }
+func time_linux_ticks(clock int, nanoseconds bool) int {
+    var stamp LinuxClockStamp
+    if linux_read_clock(clock, stamp) != 0 {
+        return -1
+    }
+    const maximum int = 9223372036854775807
+    const minimum int = -9223372036854775808
+    var highest int = nanoseconds ? maximum / 1000000000 : maximum / 1000000
+    var lowest int = nanoseconds ? minimum / 1000000000 : minimum / 1000000
+    if stamp.seconds < lowest || stamp.seconds > highest {
+        return -1
+    }
+    var whole int = stamp.seconds * (nanoseconds ? 1000000000 : 1000000)
+    var fraction int = nanoseconds ? stamp.nanoseconds : stamp.nanoseconds / 1000
+    if whole > maximum - fraction {
+        return -1
+    }
     return whole + fraction
 }

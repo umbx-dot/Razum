@@ -1,16 +1,18 @@
-import arm64.condition;
-import bytes.write_le;
+import (
+    arm64.condition
+    bytes.write_le
+)
 
-bool arm64_branch(byte image[], int at, int target, bool link, int condition) {
-    if (condition >= 0) {
-        encoder_write_le(image, at, 0x54000040 | (uint)(condition ^ 1), 4);
-        at += 4;
+func arm64_branch(image []byte, at i32, target i32, link bool, condition i32) bool {
+    if condition >= 0 {
+        encoder_write_le(image, at, 1409286208 | u32(condition ^ 1), 4)
+        at += 4
     }
-    int delta = target - at;
-    if ((delta & 3) != 0 || delta < -134217728 || delta > 134217724) {
-        return false;
+    var delta i32 = target - at
+    if (delta & 3) != 0 || delta < -134217728 || delta > 134217724 {
+        return false
     }
-    uint opcode = (uint)(link ? 0x94000000 : 0x14000000);
-    encoder_write_le(image, at, opcode | ((uint)(delta >> 2) & 0x03ffffff), 4);
-    return true;
+    var opcode u32 = u32(link ? 2483027968 : 335544320)
+    encoder_write_le(image, at, opcode | u32(delta >> 2) & 67108863, 4)
+    return true
 }

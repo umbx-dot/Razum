@@ -1,6 +1,6 @@
-double fmin(double a, double b) {
-    if (a < b) {
-        return a;
+func fmin(a float, b float) float {
+    if a < b {
+        return a
     }
-    return b;
+    return b
 }

@@ -1,0 +1,10 @@
+import (
+    threads
+)
+
+func __rz_go_spawn(work func(int), argument int) {
+    var handle int = thread_start(work, argument)
+    if handle != 0 {
+        thread_detach(handle)
+    }
+}

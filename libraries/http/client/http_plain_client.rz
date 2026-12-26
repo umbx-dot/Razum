@@ -1,0 +1,334 @@
+import (
+    http.memory
+    net.socket
+    net.transfer
+    net.transport
+    net.types
+    text
+)
+
+func http_client_append_text(buffer *byte, used *int, capacity int, value string) bool {
+    var count int = length(value)
+    if *used + count > capacity {
+        return false
+    }
+    for i := 0; i < count; i++ {
+        buffer[*used + i] = byte(value[i])
+    }
+    *used += count
+    return true
+}
+
+func http_client_append_int(buffer *byte, used *int, capacity int, value int) bool {
+    var digits [24]char
+    var count int = 0
+    if value == 0 {
+        digits[0] = "0"
+        count = 1
+    } else {
+        for value > 0 {
+            digits[count] = char("0" + value % 10)
+            count++
+            value = value / 10
+        }
+    }
+    if *used + count > capacity {
+        return false
+    }
+    for i := 0; i < count; i++ {
+        buffer[*used + i] = byte(digits[count - 1 - i])
+    }
+    *used += count
+    return true
+}
+
+func http_client_find_crlfcrlf(data *byte, size int) int {
+    for i := 0; i + 3 < size; i++ {
+        if data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10 {
+            return i
+        }
+    }
+    return -1
+}
+
+func http_client_parse_status(data *byte, head_end int) i32 {
+    var pos int = 0
+    for pos < head_end && data[pos] != 32 && data[pos] != 13 && data[pos] != 10 {
+        pos++
+    }
+    for pos < head_end && data[pos] == 32 {
+        pos++
+    }
+    if pos + 3 > head_end {
+        return -1
+    }
+    var code i32 = 0
+    for i := 0; i < 3; i++ {
+        var ch byte = data[pos + i]
+        if ch < 48 || ch > 57 {
+            return -1
+        }
+        code = code * 10 + i32(ch - 48)
+    }
+    return code
+}
+
+func http_client_decode_chunked(source *byte, size int, max_body int, out_len *int) *byte {
+    var out *byte = new(byte, max_body + 1)
+    if out == nil {
+        return nil
+    }
+    var pos int = 0
+    var written int = 0
+    for pos < size {
+        var chunk_size int = 0
+        var has_digit bool = false
+        for pos < size && source[pos] != 13 && source[pos] != 10 && source[pos] != 59 {
+            var ch byte = source[pos]
+            var digit int = -1
+            if ch >= 48 && ch <= 57 {
+                digit = int(ch - 48)
+            } else if ch >= 65 && ch <= 70 {
+                digit = int(ch - 55)
+            } else if ch >= 97 && ch <= 102 {
+                digit = int(ch - 87)
+            } else {
+                free(out)
+                return nil
+            }
+            chunk_size = chunk_size * 16 + digit
+            has_digit = true
+            pos++
+        }
+        if !has_digit {
+            free(out)
+            return nil
+        }
+        for pos < size && source[pos] != 10 {
+            pos++
+        }
+        if pos >= size {
+            free(out)
+            return nil
+        }
+        pos++
+        if chunk_size == 0 {
+            out[written] = 0
+            *out_len = written
+            return out
+        }
+        if written + chunk_size > max_body || pos + chunk_size > size {
+            free(out)
+            return nil
+        }
+        for i := 0; i < chunk_size; i++ {
+            out[written + i] = source[pos + i]
+        }
+        written += chunk_size
+        pos += chunk_size
+        if pos + 1 < size && source[pos] == 13 && source[pos + 1] == 10 {
+            pos += 2
+        } else if pos < size && source[pos] == 10 {
+            pos++
+        }
+    }
+    out[written] = 0
+    *out_len = written
+    return out
+}
+
+func http_plain_call(response *HttpClientResponse, call *HttpClientCall, parsed *HttpUrl) i32 {
+    if response == nil || call == nil || parsed == nil {
+        return HTTP_CLIENT_INVALID
+    }
+    response.body = nil
+    response.length = 0
+    response.status = 0
+    response.headers = nil
+    var method string = length(call.method) > 0 ? call.method : "GET"
+    var timeout i32 = call.timeout_ms > 0 ? call.timeout_ms : 15000
+    var max_body i32 = call.max_body > 0 ? call.max_body : 1048576
+    var socket int = net_tcp_connect_for(string(&parsed.host[0]), parsed.port, timeout)
+    if socket < 0 {
+        return socket == NET_TIMEOUT ? HTTP_CLIENT_TIMEOUT : HTTP_CLIENT_TRANSFER
+    }
+    net_set_timeout(socket, NET_READ, timeout)
+    net_set_timeout(socket, NET_WRITE, timeout)
+    var req_cap int = 4096 + length(call.headers)
+    var req *byte = new(byte, req_cap)
+    if req == nil {
+        net_close(socket)
+        return HTTP_CLIENT_TRANSFER
+    }
+    var used int = 0
+    var ok bool = http_client_append_text(req, &used, req_cap, method) &&
+                  http_client_append_text(req, &used, req_cap, " ") &&
+                  http_client_append_text(req, &used, req_cap, string(&parsed.path[0])) &&
+                  http_client_append_text(req, &used, req_cap, " HTTP/1.1\r\nHost: ") &&
+                  http_client_append_text(req, &used, req_cap, string(&parsed.host[0]))
+    if ok && parsed.port != 80 {
+        ok = http_client_append_text(req, &used, req_cap, ":") &&
+             http_client_append_int(req, &used, req_cap, int(parsed.port))
+    }
+    if ok {
+        ok = http_client_append_text(req, &used, req_cap, "\r\nConnection: close\r\n")
+    }
+    if ok && call.body_length > 0 {
+        ok = http_client_append_text(req, &used, req_cap, "Content-Length: ") &&
+             http_client_append_int(req, &used, req_cap, int(call.body_length)) &&
+             http_client_append_text(req, &used, req_cap, "\r\n")
+    }
+    if ok && length(call.headers) > 0 {
+        ok = http_client_append_text(req, &used, req_cap, call.headers)
+        if ok && call.headers[length(call.headers) - 1] != "\n" {
+            ok = http_client_append_text(req, &used, req_cap, "\r\n")
+        }
+    }
+    if ok {
+        ok = http_client_append_text(req, &used, req_cap, "\r\n")
+    }
+    if !ok {
+        free(req)
+        net_close(socket)
+        return HTTP_CLIENT_INVALID
+    }
+    var sent i32 = net_send_all(socket, req, i32(used))
+    free(req)
+    if sent < 0 {
+        net_close(socket)
+        return HTTP_CLIENT_TRANSFER
+    }
+    if call.body_length > 0 && call.body != nil {
+        if net_send_all(socket, call.body, call.body_length) < 0 {
+            net_close(socket)
+            return HTTP_CLIENT_TRANSFER
+        }
+    }
+    var cap int = int(max_body) + 16384
+    var raw *byte = new(byte, cap + 1)
+    if raw == nil {
+        net_close(socket)
+        return HTTP_CLIENT_TRANSFER
+    }
+    var total int = 0
+    for total < cap {
+        var got i32 = net_receive(socket, &raw[total], i32(cap - total))
+        if got == 0 {
+            break
+        }
+        if got < 0 {
+            free(raw)
+            net_close(socket)
+            return HTTP_CLIENT_TRANSFER
+        }
+        total += int(got)
+    }
+    net_close(socket)
+    var head_end int = http_client_find_crlfcrlf(raw, total)
+    if head_end < 0 {
+        free(raw)
+        return HTTP_CLIENT_PROTOCOL
+    }
+    var status i32 = http_client_parse_status(raw, head_end)
+    if status < 100 {
+        free(raw)
+        return HTTP_CLIENT_PROTOCOL
+    }
+    var first_nl int = 0
+    for first_nl < head_end && raw[first_nl] != 10 {
+        first_nl++
+    }
+    var header_start int = first_nl < head_end ? first_nl + 1 : head_end
+    var header_len int = head_end - header_start
+    var headers *char = new(char, header_len + 1)
+    if headers == nil {
+        free(raw)
+        return HTTP_CLIENT_TRANSFER
+    }
+    for i := 0; i < header_len; i++ {
+        headers[i] = char(raw[header_start + i])
+    }
+    headers[header_len] = "\0"
+    response.status = status
+    response.headers = headers
+    var body_start int = head_end + 4
+    var body_len int = total - body_start
+    var te [64]char
+    if http_client_header(response, "Transfer-Encoding", te) && equals_ignore_case(te, "chunked") {
+        var decoded_len int = 0
+        var decoded *byte = http_client_decode_chunked(&raw[body_start], body_len, int(max_body), &decoded_len)
+        free(raw)
+        if decoded == nil {
+            http_client_free(response)
+            return HTTP_CLIENT_PROTOCOL
+        }
+        response.body = decoded
+        response.length = decoded_len
+        return 0
+    }
+    if body_len > int(max_body) {
+        free(raw)
+        http_client_free(response)
+        return HTTP_CLIENT_LIMIT
+    }
+    var body *byte = new(byte, body_len + 1)
+    if body == nil {
+        free(raw)
+        http_client_free(response)
+        return HTTP_CLIENT_TRANSFER
+    }
+    for i := 0; i < body_len; i++ {
+        body[i] = raw[body_start + i]
+    }
+    body[body_len] = 0
+    free(raw)
+    response.body = body
+    response.length = body_len
+    return 0
+}
+
+func http_request(response *HttpClientResponse, call *HttpClientCall) i32 {
+    if response == nil || call == nil {
+        return HTTP_CLIENT_INVALID
+    }
+    var parsed HttpUrl
+    if !http_parse_url(call.url, &parsed) {
+        return HTTP_CLIENT_INVALID
+    }
+    if parsed.https {
+        return HTTP_CLIENT_UNSUPPORTED
+    }
+    return http_plain_call(response, call, &parsed)
+}
+
+func http_get(response *HttpClientResponse, url string, timeout_ms i32, max_body i32) i32 {
+    var call HttpClientCall
+    call.method = "GET"
+    call.url = url
+    call.headers = ""
+    call.timeout_ms = timeout_ms
+    call.max_body = max_body
+    call.ca_file = ""
+    return http_request(response, &call)
+}
+
+func http_post(response *HttpClientResponse, url string, content_type string, body string, timeout_ms i32, max_body i32) i32 {
+    var header_buf [256]char
+    var call HttpClientCall
+    call.method = "POST"
+    call.url = url
+    if length(content_type) > 0 && length(content_type) + 18 < header_buf.length {
+        copy(header_buf, "Content-Type: ")
+        concat(header_buf, content_type)
+        concat(header_buf, "\r\n")
+        call.headers = string(&header_buf[0])
+    } else {
+        call.headers = ""
+    }
+    call.body = (*byte)(body)
+    call.body_length = i32(length(body))
+    call.timeout_ms = timeout_ms
+    call.max_body = max_body
+    call.ca_file = ""
+    return http_request(response, &call)
+}

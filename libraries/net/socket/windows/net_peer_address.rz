@@ -1,14 +1,16 @@
-import net.types;
-import winsock;
+import (
+    net.types
+    winsock
+)
 
-int net_peer_address(long socket, NetAddress *address) {
-    if (address == null) {
-        return NET_INVALID;
+func net_peer_address(socket int, address *NetAddress) i32 {
+    if address == nil {
+        return NET_INVALID
     }
-    address.length = (int)address.bytes.length;
-    int result = net_wsa_result(getpeername(socket, &address.bytes[0], &address.length));
-    if (result < 0) {
-        address.length = 0;
+    address.length = i32(address.bytes.length)
+    var result i32 = net_wsa_result(getpeername(socket, &address.bytes[0], &address.length))
+    if result < 0 {
+        address.length = 0
     }
-    return (int)result;
+    return i32(result)
 }

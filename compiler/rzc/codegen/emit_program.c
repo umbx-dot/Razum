@@ -13,7 +13,7 @@
 static void reserve_global_strings(ProgramContext *context, const Program *program) {
     for (int index = 0; index < program->globals.count; index++) {
         GlobalVariable *variable = LIST_AT(program->globals, GlobalVariable, index);
-        if (variable->type == TYPE_STRING && (!variable->is_library || variable->symbol->is_used)) {
+        if (variable->type == TYPE_STRING && (variable->is_exported || variable->symbol->is_used)) {
             const Expression *initial = variable->initial;
             variable->string_index = initial != NULL
                 ? string_constant_index(context, initial->string.bytes, initial->string.length)
@@ -60,6 +60,9 @@ char *emit_program(const Program *program, const PointerList *units, const char 
         if (function->is_used && function->extern_dll == NULL) {
             emit_function(&context, function, &functions);
         }
+    }
+    if (program->optimize) {
+        peephole_x64_assembly(&functions);
     }
     TextBuffer expanded = {0};
     AssemblyResolution resolution = {.inputs = assembly_inputs};

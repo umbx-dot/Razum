@@ -1,18 +1,20 @@
-import http.state;
-import text;
+import (
+    http.state
+    text
+)
 
-bool http_files(HttpServer *server, string prefix, string directory) {
-    if (server.route_count == server.routes.length || server.running) {
-        return false;
+func http_files(server *HttpServer, prefix string, directory string) bool {
+    if server.route_count == server.routes.length || server.running {
+        return false
     }
-    HttpRoute *route = &server.routes[server.route_count];
-    long size = length(prefix);
-    route.method = "GET";
-    route.path = prefix;
-    route.prefix = true;
-    route.length = size > 0 && prefix[size - 1] == "*" ? size - 1 : size;
-    route.handler = null;
-    route.directory = directory;
-    server.route_count++;
-    return true;
+    var route *HttpRoute = &server.routes[server.route_count]
+    var size int = length(prefix)
+    route.method = "GET"
+    route.path = prefix
+    route.prefix = true
+    route.length = size > 0 && prefix[size - 1] == "*" ? size - 1 : size
+    route.handler = nil
+    route.directory = directory
+    server.route_count++
+    return true
 }

@@ -1,0 +1,31 @@
+func (file File) open(path string, mode string) bool {
+    return open(file, path, mode)
+}
+
+func (file File) write(text string) {
+    write(file, text)
+}
+
+func (file File) write_line(text string) {
+    write_line(file, text)
+}
+
+func (file File) read_line(line []char) bool {
+    return read_line(file, line)
+}
+
+func (file File) flush() bool {
+    return flush(file)
+}
+
+func (file File) close() {
+    close(file)
+}
+
+func (file File) seek(offset int) bool {
+    return seek(file, offset)
+}
+
+func (file File) tell() int {
+    return tell(file)
+}

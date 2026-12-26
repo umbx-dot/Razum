@@ -1,10 +1,14 @@
-import arm64.literal_default;
+import (
+    arm64.literal_default
+)
 
-int arm64_literal_size(ulong value) {
-    uint fill = arm64_literal_default(value);
-    int size = 0;
-    for (int shift = 0; shift < 64; shift += 16) {
-        if (((uint)(value >> shift) & 65535) != fill) { size += 4; }
+func arm64_literal_size(value u64) i32 {
+    var fill u32 = arm64_literal_default(value)
+    var size i32 = 0
+    for shift := i32(0); shift < 64; shift += 16 {
+        if (u32(value >> shift) & 65535) != fill {
+            size += 4
+        }
     }
-    return size == 0 ? 4 : size;
+    return size == 0 ? 4 : size
 }

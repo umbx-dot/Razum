@@ -1,17 +1,19 @@
-import linux;
+import (
+    linux
+)
 
-void thread_sleep(uint milliseconds) {
-    if (LINUX_32BIT) {
-        int time32[2];
-        time32[0] = (int)(milliseconds / 1000);
-        time32[1] = (int)(milliseconds % 1000) * 1000000;
-        while (system_call(SYS_NANOSLEEP, (long)&time32[0], (long)&time32[0], 0, 0) == EINTR) {
+func thread_sleep(milliseconds u32) {
+    if LINUX_32BIT {
+        var time32 [2]i32
+        time32[0] = i32(milliseconds / 1000)
+        time32[1] = i32(milliseconds % 1000) * 1000000
+        for system_call(SYS_NANOSLEEP, int(&time32[0]), int(&time32[0]), 0, 0) == EINTR {
         }
-        return;
+        return
     }
-    long time[2];
-    time[0] = (long)(milliseconds / 1000);
-    time[1] = (long)(milliseconds % 1000) * 1000000;
-    while (system_call(SYS_NANOSLEEP, (long)&time[0], (long)&time[0], 0, 0) == EINTR) {
+    var time [2]int
+    time[0] = int(milliseconds / 1000)
+    time[1] = int(milliseconds % 1000) * 1000000
+    for system_call(SYS_NANOSLEEP, int(&time[0]), int(&time[0]), 0, 0) == EINTR {
     }
 }

@@ -1,15 +1,19 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-bool arm64_write_stack_adjust(byte image[], int at, uint reg, uint amount, bool subtract) {
-    if (amount > 0xffffff) { return false; }
-    uint opcode = (uint)(subtract ? 0xd1000000 : 0x91000000);
-    uint low = amount & 4095;
-    uint high = amount >> 12;
-    if (high == 0) {
-        encoder_write_le(image, at, opcode | (low << 10) | ((uint)31 << 5) | reg, 4);
-    } else {
-        encoder_write_le(image, at, opcode | 0x00400000 | (high << 10) | ((uint)31 << 5) | reg, 4);
-        encoder_write_le(image, at + 4, opcode | (low << 10) | (reg << 5) | reg, 4);
+func arm64_write_stack_adjust(image []byte, at i32, reg u32, amount u32, subtract bool) bool {
+    if amount > 16777215 {
+        return false
     }
-    return true;
+    var opcode u32 = u32(subtract ? 3506438144 : 2432696320)
+    var low u32 = amount & 4095
+    var high u32 = amount >> 12
+    if high == 0 {
+        encoder_write_le(image, at, opcode | low << 10 | u32(31) << 5 | reg, 4)
+    } else {
+        encoder_write_le(image, at, opcode | 4194304 | high << 10 | u32(31) << 5 | reg, 4)
+        encoder_write_le(image, at + 4, opcode | low << 10 | reg << 5 | reg, 4)
+    }
+    return true
 }

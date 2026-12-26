@@ -1,101 +1,101 @@
-import gui.state;
-import gui.typography;
+import (
+    gui.state
+    gui.typography
+    text
+)
 
-import text;
-
-bool gui_edit(char text[]) {
-    int size = (int)length(text);
-    if (gui.caret > size) {
-        gui.caret = size;
+func gui_edit(text []char) bool {
+    var size i32 = i32(length(text))
+    if gui.caret > size {
+        gui.caret = size
     }
-    if (gui.focus < 0 || gui.selection_anchor > size) {
-        gui.selection_anchor = gui.caret;
+    if gui.focus < 0 || gui.selection_anchor > size {
+        gui.selection_anchor = gui.caret
     }
-    bool changed = false;
-    for (int i = 0; i < gui.event_count; i++) {
-        int event = gui.events[i];
-        int left = gui.caret < gui.selection_anchor ? gui.caret : gui.selection_anchor;
-        int right = gui.caret > gui.selection_anchor ? gui.caret : gui.selection_anchor;
-        if (event == -GUI_EDIT_SELECT_ALL) {
-            gui.selection_anchor = 0;
-            gui.caret = size;
-            continue;
+    var changed bool = false
+    for i := i32(0); i < gui.event_count; i++ {
+        var event i32 = gui.events[i]
+        var left i32 = gui.caret < gui.selection_anchor ? gui.caret : gui.selection_anchor
+        var right i32 = gui.caret > gui.selection_anchor ? gui.caret : gui.selection_anchor
+        if event == -GUI_EDIT_SELECT_ALL {
+            gui.selection_anchor = 0
+            gui.caret = size
+            continue
         }
-        if (event == -GUI_EDIT_COPY) {
-            if (right > left) {
-                gui_clipboard_copy(&text[left], right - left);
+        if event == -GUI_EDIT_COPY {
+            if right > left {
+                gui_clipboard_copy(&text[left], right - left)
             }
-            continue;
+            continue
         }
-        if (event == -GUI_EDIT_PASTE) {
-            gui.paste_focus = gui.focus;
-            gui_clipboard_paste();
-            continue;
+        if event == -GUI_EDIT_PASTE {
+            gui.paste_focus = gui.focus
+            gui_clipboard_paste()
+            continue
         }
-        if (event == -GUI_EDIT_PASTE_READY) {
-            if (gui.paste_focus == gui.focus && gui_insert_paste(text, size, left, right)) {
-                size = (int)length(text);
-                changed = true;
+        if event == -GUI_EDIT_PASTE_READY {
+            if gui.paste_focus == gui.focus && gui_insert_paste(text, size, left, right) {
+                size = i32(length(text))
+                changed = true
             }
-            gui.paste_length = 0;
-            continue;
+            gui.paste_length = 0
+            continue
         }
-        if (right > left && (event >= 0 || event == -GUI_KEY_BACKSPACE || event == -GUI_KEY_DELETE)) {
-            gui_remove(text, left, right);
-            gui.caret = left;
-            gui.selection_anchor = left;
-            size -= right - left;
-            changed = true;
-            if (event < 0) {
-                continue;
+        if right > left && (event >= 0 || event == -GUI_KEY_BACKSPACE || event == -GUI_KEY_DELETE) {
+            gui_remove(text, left, right)
+            gui.caret = left
+            gui.selection_anchor = left
+            size -= right - left
+            changed = true
+            if event < 0 {
+                continue
             }
         }
-        if (event >= 0) {
-            if (size + 1 < text.length) {
-                for (int j = size; j > gui.caret; j--) {
-                    text[j] = text[j - 1];
+        if event >= 0 {
+            if size + 1 < text.length {
+                for j := i32(size); j > gui.caret; j-- {
+                    text[j] = text[j - 1]
                 }
-                text[gui.caret] = (char)event;
-                size++;
-                text[size] = "\0";
-                gui.caret++;
-                changed = true;
+                text[gui.caret] = char(event)
+                size++
+                text[size] = "\0"
+                gui.caret++
+                changed = true
             }
-        } else if (event == -GUI_KEY_BACKSPACE && gui.caret > 0) {
-            int from = gui_step(text, gui.caret, -1);
-            gui_remove(text, from, gui.caret);
-            size -= gui.caret - from;
-            gui.caret = from;
-            changed = true;
-        } else if (event == -GUI_KEY_DELETE && gui.caret < size) {
-            int to = gui_step(text, gui.caret, 1);
-            gui_remove(text, gui.caret, to);
-            size -= to - gui.caret;
-            changed = true;
-        } else if (event == -GUI_KEY_LEFT) {
-            gui.caret = left != right ? left : gui.caret > 0 ? gui_step(text, gui.caret, -1) : 0;
-        } else if (event == -GUI_KEY_RIGHT) {
-            gui.caret = left != right ? right : gui.caret < size ? gui_step(text, gui.caret, 1) : size;
-        } else if (event == -GUI_KEY_HOME || event == -GUI_EDIT_EXTEND_HOME) {
-            gui.caret = 0;
-        } else if (event == -GUI_KEY_END || event == -GUI_EDIT_EXTEND_END) {
-            gui.caret = size;
-        } else if (event == -GUI_EDIT_EXTEND_LEFT || event == -GUI_EDIT_EXTEND_RIGHT) {
-            int direction = event == -GUI_EDIT_EXTEND_LEFT ? -1 : 1;
-            if ((direction < 0 && gui.caret > 0) || (direction > 0 && gui.caret < size)) {
-                gui.caret = gui_step(text, gui.caret, direction);
+        } else if event == -GUI_KEY_BACKSPACE && gui.caret > 0 {
+            var from i32 = gui_step(text, gui.caret, -1)
+            gui_remove(text, from, gui.caret)
+            size -= gui.caret - from
+            gui.caret = from
+            changed = true
+        } else if event == -GUI_KEY_DELETE && gui.caret < size {
+            var to i32 = gui_step(text, gui.caret, 1)
+            gui_remove(text, gui.caret, to)
+            size -= to - gui.caret
+            changed = true
+        } else if event == -GUI_KEY_LEFT {
+            gui.caret = left != right ? left : gui.caret > 0 ? gui_step(text, gui.caret, -1) : 0
+        } else if event == -GUI_KEY_RIGHT {
+            gui.caret = left != right ? right : gui.caret < size ? gui_step(text, gui.caret, 1) : size
+        } else if event == -GUI_KEY_HOME || event == -GUI_EDIT_EXTEND_HOME {
+            gui.caret = 0
+        } else if event == -GUI_KEY_END || event == -GUI_EDIT_EXTEND_END {
+            gui.caret = size
+        } else if event == -GUI_EDIT_EXTEND_LEFT || event == -GUI_EDIT_EXTEND_RIGHT {
+            var direction i32 = event == -GUI_EDIT_EXTEND_LEFT ? -1 : 1
+            if direction < 0 && gui.caret > 0 || direction > 0 && gui.caret < size {
+                gui.caret = gui_step(text, gui.caret, direction)
             }
-        } else if (event == -GUI_KEY_ENTER || event == -GUI_KEY_ESCAPE) {
-            gui.focus = -1;
+        } else if event == -GUI_KEY_ENTER || event == -GUI_KEY_ESCAPE {
+            gui.focus = -1
         }
-        if (event != -GUI_EDIT_EXTEND_HOME && event != -GUI_EDIT_EXTEND_END &&
-            event != -GUI_EDIT_EXTEND_LEFT && event != -GUI_EDIT_EXTEND_RIGHT) {
-            gui.selection_anchor = gui.caret;
+        if event != -GUI_EDIT_EXTEND_HOME && event != -GUI_EDIT_EXTEND_END && event != -GUI_EDIT_EXTEND_LEFT && event != -GUI_EDIT_EXTEND_RIGHT {
+            gui.selection_anchor = gui.caret
         }
     }
-    if (gui.event_count > 0) {
-        gui.caret_since = gui.time;
-        gui.text_click_count = 0;
+    if gui.event_count > 0 {
+        gui.caret_since = gui.time
+        gui.text_click_count = 0
     }
-    return changed;
+    return changed
 }

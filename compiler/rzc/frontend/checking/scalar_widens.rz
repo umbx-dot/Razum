@@ -1,16 +1,18 @@
-import checking.scalar_types
+import (
+    checking.scalar_types
+)
 
-export bool rzc_scalar_widens(CheckScalarType types[], int source, int target) {
-    if (source == target) {
+export func rzc_scalar_widens(types []CheckScalarType, source i32, target i32) bool {
+    if source == target {
         return true
     }
-    if (types[target].kind == CHECK_KIND_FLOATING) {
-        return types[source].kind == CHECK_KIND_INTEGER || (source == CHECK_SCALAR_FLOAT && target == CHECK_SCALAR_DOUBLE)
+    if types[target].kind == CHECK_KIND_FLOATING {
+        return types[source].kind == CHECK_KIND_INTEGER || source == CHECK_SCALAR_FLOAT && target == CHECK_SCALAR_DOUBLE
     }
-    if (types[source].kind != CHECK_KIND_INTEGER || types[target].kind != CHECK_KIND_INTEGER || target == CHECK_SCALAR_CHAR) {
+    if types[source].kind != CHECK_KIND_INTEGER || types[target].kind != CHECK_KIND_INTEGER || target == CHECK_SCALAR_CHAR {
         return false
     }
-    if (types[source].is_signed) {
+    if types[source].is_signed {
         return types[target].is_signed && types[target].size >= types[source].size
     }
     return types[target].is_signed ? types[target].size > types[source].size : types[target].size >= types[source].size

@@ -1,142 +1,174 @@
-import stdio
-import manifest.target
-import rz_system
+import (
+    stdio
+    base.ui
+    manifest.target
+    rz_system
+)
 
-void rz_usage() {
-    print("rz -v | -version | --version")
-    print("rz build [--manifest FILE] [--target NAME] [--platform TARGET] [--profile NAME] [--jobs N] [--offline|--locked]")
-    print("rz fetch [--manifest FILE] [--offline|--locked]")
-    print("rz add OWNER/REPO[@TAG] [--manifest FILE]")
-    print("rz update ALIAS[@TAG] [--manifest FILE]")
-    print("rz compiler-args [--target NAME] [--platform TARGET] [--profile NAME] [--manifest FILE] [--offline|--locked]")
-    print("platforms: windows-x64, linux-x64, linux-arm64, linux-riscv64, linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l, linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc, linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc, linux-arc700")
+func rz_is_help_flag(arg string) bool {
+    return equals(arg, "-h") || equals(arg, "-help") || equals(arg, "--help") || equals(arg, "help")
 }
 
-int rz_jobs(string value) {
-    int pos = 0
-    while (value[pos] == " " || value[pos] == "\t" || value[pos] == "\n" || value[pos] == "\r") { pos++; }
-    if (value[pos] == "+") { pos++; }
-    int count = 0
-    while (value[pos] >= "0" && value[pos] <= "9" && count <= 1024) {
+func rz_usage_heading(title string) {
+    if rz_ui_use_color() {
+        var parts []string = {rz_ui_ansi("1;32"), title, rz_ui_ansi("0")}
+        print(rz_concat(parts))
+    } else {
+        print(title)
+    }
+}
+
+func rz_usage() {
+    if rz_ui_use_color() {
+        var parts []string = {rz_ui_ansi("1"), "rz", rz_ui_ansi("0"), " — Razum project builder and toolchain driver"}
+        print(rz_concat(parts))
+    } else {
+        print("rz — Razum project builder and toolchain driver")
+    }
+    print("")
+    rz_usage_heading("Usage:")
+    print("  rz <command> [options]")
+    print("")
+    rz_usage_heading("Commands:")
+    print("  init [NAME] [--lib]        Create a new Razum 0.4 project")
+    print("  build [OPTIONS]            Build project targets (parallel & incremental)")
+    print("  fmt [PATH] [--check]       Format Razum source files")
+    print("  migrate [PATH] [--dry-run] Convert Razum 0.3 projects to 0.4 (--convert-tov4)")
+    print("  targets                    List all 30 target architectures & platform groups")
+    print("  fetch / add / update       Manage project dependencies")
+    print("  compiler-args [OPTIONS]    Print resolved rzc flags for a target")
+    print("")
+    rz_usage_heading("Options:")
+    print("  --platform TARGET          Target arch, comma list, or group (see 'rz targets')")
+    print("  --profile NAME             Build profile (dev, release, ...)")
+    print("  --target NAME              Build only the named manifest target")
+    print("  --jobs N                   Parallel worker count (1..1024, default: CPU cores)")
+    print("  --manifest FILE            Path to razum.toml")
+    print("  --offline / --locked       Disable network / require matching razum.lock")
+    print("  -h, -help, --help          Show this help message")
+    print("  -v, -version, --version    Print rz version")
+}
+
+func rz_show_targets() {
+    rz_usage_heading("Supported Targets (30 total):")
+    print("")
+    rz_usage_heading("  Linux 64-bit:")
+    print("    linux-x64, linux-arm64, linux-riscv64, linux-loong64, linux-s390x")
+    rz_usage_heading("  Linux 32-bit:")
+    print("    linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l,")
+    print("    linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc,")
+    print("    linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc,")
+    print("    linux-arc700, linux-riscv32, linux-loong32")
+    rz_usage_heading("  Windows:")
+    print("    windows-x64, windows-386, windows-arm64")
+    rz_usage_heading("  Android:")
+    print("    android-arm64, android-x64, android-armv7, android-x86")
+    rz_usage_heading("  WebAssembly:")
+    print("    wasip1-wasm  (aliases: wasm, wasm32, wasi)")
+    print("")
+    rz_usage_heading("Platform Groups:")
+    print("    all          All 30 targets")
+    print("    64bit        linux-x64, linux-arm64, linux-riscv64, linux-loong64, linux-s390x, windows-x64, windows-arm64")
+    print("    linux-all    All 22 Linux targets")
+    print("    linux32      All 17 Linux 32-bit targets")
+    print("    windows-all  windows-x64, windows-386, windows-arm64")
+    print("    android-all  android-arm64, android-x64, android-armv7, android-x86")
+}
+
+func rz_jobs(value string) i32 {
+    var pos i32 = 0
+    for value[pos] == " " || value[pos] == "\t" || value[pos] == "\n" || value[pos] == "\r" {
+        pos++
+    }
+    if value[pos] == "+" {
+        pos++
+    }
+    var count i32 = 0
+    for value[pos] >= "0" && value[pos] <= "9" && count <= 1024 {
         count = count * 10 + value[pos] - "0"
         pos++
     }
-    if (value[pos] != 0 || count == 0 || count > 1024) {
+    if value[pos] != 0 || count == 0 || count > 1024 {
         rz_fail("--jobs needs an integer from 1 to 1024")
     }
     return count
 }
 
-RzOptions *rz_options(string args[]) {
-    RzOptions *result = new RzOptions
-    if (result == null) { rz_fail("out of memory"); }
-    result->platform = RZ_HOST
-    result->architecture = RZ_HOST_ARCH
-    result->profile = "dev"
-    result->command = args[1]
-    bool platform_selected = false
-    bool add = equals(result->command, "add")
-    bool edit = add || equals(result->command, "update")
-    bool build = equals(result->command, "build")
-    bool flags = equals(result->command, "compiler-args")
-    if (!edit && !build && !flags && !equals(result->command, "fetch")) {
-        rz_fail(rz_three("unknown command '", result->command, "'; run rz --help"))
+func rz_options(args []string) *RzOptions {
+    var result *RzOptions = new(RzOptions)
+    if result == nil {
+        rz_fail("out of memory")
     }
-    for (int i = 2; i < args.length; i++) {
-        string arg = args[i]
-        if (equals(arg, "--offline") && !edit) {
-            result->offline = true
-            result->locked = true
-        } else if (equals(arg, "--locked") && !edit) {
-            result->locked = true
-        } else if (equals(arg, "--manifest") && i + 1 < args.length) {
+    result.platform = RZ_HOST
+    result.architecture = RZ_HOST_ARCH
+    result.profile = "dev"
+    result.command = args[1]
+    var platform_selected bool = false
+    var add bool = equals(result.command, "add")
+    var edit bool = add || equals(result.command, "update")
+    var init bool = equals(result.command, "init")
+    var migrate bool = equals(result.command, "migrate") || equals(result.command, "convert-v4") ||
+                       equals(result.command, "--convert-tov4") || equals(result.command, "--migrate-v4")
+    var fmt bool = equals(result.command, "fmt") || equals(result.command, "format")
+    var build bool = equals(result.command, "build")
+    var flags bool = equals(result.command, "compiler-args")
+    if !edit && !init && !migrate && !fmt && !build && !flags && !equals(result.command, "fetch") {
+        rz_fail(rz_three("unknown command '", result.command, "'; run rz --help"))
+    }
+    for i := i32(2); i < args.length; i++ {
+        var arg string = args[i]
+        if init && equals(arg, "--lib") {
+            result.library = true
+        } else if init && int(result.target) == 0 && arg[0] != "-" {
+            result.target = arg
+        } else if (migrate && equals(arg, "--dry-run")) || (fmt && (equals(arg, "--check") || equals(arg, "--dry-run"))) {
+            result.dry_run = true
+        } else if (migrate || fmt) && int(result.migrate_path) == 0 && arg[0] != "-" {
+            result.migrate_path = arg
+        } else if equals(arg, "--offline") && !edit && !init && !migrate && !fmt {
+            result.offline = true
+            result.locked = true
+        } else if equals(arg, "--locked") && !edit && !init && !migrate && !fmt {
+            result.locked = true
+        } else if equals(arg, "--manifest") && !init && !migrate && !fmt && i + 1 < args.length {
             i++
-            result->manifest = args[i]
-        } else if (build && equals(arg, "--jobs") && i + 1 < args.length) {
+            result.manifest = args[i]
+        } else if build && equals(arg, "--jobs") && i + 1 < args.length {
             i++
-            result->jobs = rz_jobs(args[i])
-        } else if ((build || flags) && equals(arg, "--profile") && i + 1 < args.length) {
+            result.jobs = rz_jobs(args[i])
+        } else if (build || flags) && equals(arg, "--profile") && i + 1 < args.length {
             i++
-            result->profile = args[i]
-        } else if ((build || flags) && equals(arg, "--target") && i + 1 < args.length) {
+            result.profile = args[i]
+            result.profile_set = true
+        } else if (build || flags) && equals(arg, "--target") && i + 1 < args.length {
             i++
-            result->target = args[i]
-        } else if ((build || flags) && equals(arg, "--platform") && i + 1 < args.length) {
-            if (platform_selected) { rz_fail("--platform may be specified once"); }
+            result.target = args[i]
+        } else if (build || flags) && equals(arg, "--platform") && i + 1 < args.length {
+            if platform_selected {
+                rz_fail("--platform may be specified once")
+            }
             i++
-            result->architecture = RZ_X64
-            if (equals(args[i], "linux-arm64")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARM64
-            } else if (equals(args[i], "linux-riscv64")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_RISCV64
-            } else if (equals(args[i], "linux-i486")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_I486
-            } else if (equals(args[i], "linux-i586")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_I586
-            } else if (equals(args[i], "linux-i686")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_I686
-            } else if (equals(args[i], "linux-armv4l")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARMV4L
-            } else if (equals(args[i], "linux-armv5l")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARMV5L
-            } else if (equals(args[i], "linux-armv6l")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARMV6L
-            } else if (equals(args[i], "linux-armv7l")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARMV7L
-            } else if (equals(args[i], "linux-mips")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_MIPS
-            } else if (equals(args[i], "linux-mipsel")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_MIPSEL
-            } else if (equals(args[i], "linux-powerpc")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_POWERPC
-            } else if (equals(args[i], "linux-powerpc-440fp")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_POWERPC_440FP
-            } else if (equals(args[i], "linux-m68k")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_M68K
-            } else if (equals(args[i], "linux-sh4")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_SH4
-            } else if (equals(args[i], "linux-sparc")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_SPARC
-            } else if (equals(args[i], "linux-arc700")) {
-                result->platform = RZ_LINUX
-                result->architecture = RZ_ARC700
-            } else if (equals(args[i], "linux-x64")) {
-                result->platform = RZ_LINUX
-            } else if (equals(args[i], "windows-x64")) {
-                result->platform = RZ_WINDOWS
-            } else {
-                result->platform = rz_parse_platform(args[i])
-                if (result->platform == 0) {
-                    rz_fail(rz_three("--platform needs windows or linux with an optional CPU suffix, got '", args[i], "'"))
-                }
+            var mask int = rz_parse_cli_platform(args[i])
+            if mask == 0 {
+                rz_fail(rz_three("--platform needs a valid target, comma-separated list, or group (all, linux-all, linux32, android-all, 64bit), got '", args[i], "'"))
+            }
+            result.platform_mask = mask
+            var single i32 = rz_single_target_index(mask)
+            if single >= 0 {
+                result.platform = rz_target_index_platform(single)
+                result.architecture = rz_target_index_architecture(single)
             }
             platform_selected = true
-        } else if (edit && (long)result->package_name == 0 && arg[0] != "-") {
-            result->package_name = arg
+        } else if edit && int(result.package_name) == 0 && arg[0] != "-" {
+            result.package_name = arg
         } else {
             rz_fail(rz_three("unexpected argument '", arg, "'; run rz --help"))
         }
     }
-    if (!rz_name(result->profile) || ((long)result->target != 0 && !rz_name(result->target))) {
+    if !rz_name(result.profile) || int(result.target) != 0 && !rz_name(result.target) {
         rz_fail("invalid profile or target name")
     }
-    if (edit && (long)result->package_name == 0) {
+    if edit && int(result.package_name) == 0 {
         rz_fail(add ? "specify OWNER/REPO[@TAG]" : "specify ALIAS[@TAG]")
     }
     return result

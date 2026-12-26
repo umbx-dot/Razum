@@ -1,30 +1,32 @@
-import net.types;
-import text;
+import (
+    net.types
+    text
+)
 
-int net_write_line(NetStream *stream, string value, int timeout_ms) {
-    if (stream == null || !stream.attached) {
-        return NET_INVALID;
+func net_write_line(stream *NetStream, value string, timeout_ms i32) i32 {
+    if stream == nil || !stream.attached {
+        return NET_INVALID
     }
-    long deadline = net_stream_deadline(timeout_ms);
-    if (deadline < -1) {
-        return (int)deadline;
+    var deadline int = net_stream_deadline(timeout_ms)
+    if deadline < -1 {
+        return i32(deadline)
     }
-    long size = length(value);
-    if (size > 2147483647) {
-        return NET_INVALID;
+    var size int = length(value)
+    if size > 2147483647 {
+        return NET_INVALID
     }
-    byte tail[1024];
-    int prefix = size >= tail.length ? (int)(size - tail.length + 1) : 0;
-    if (prefix != 0) {
-        int result = net_write_until(stream.socket, (byte *)value, prefix, deadline);
-        if (result != 0) {
-            return result;
+    var tail [1024]byte
+    var prefix i32 = size >= tail.length ? i32(size - tail.length + 1) : 0
+    if prefix != 0 {
+        var result i32 = net_write_until(stream.socket, (*byte)(value), prefix, deadline)
+        if result != 0 {
+            return result
         }
     }
-    int left = (int)size - prefix;
-    for (int index = 0; index < left; index++) {
-        tail[index] = (byte)value[prefix + index];
+    var left i32 = i32(size) - prefix
+    for index := i32(0); index < left; index++ {
+        tail[index] = byte(value[prefix + index])
     }
-    tail[left] = 10;
-    return net_write_until(stream.socket, tail, left + 1, deadline);
+    tail[left] = 10
+    return net_write_until(stream.socket, tail, left + 1, deadline)
 }

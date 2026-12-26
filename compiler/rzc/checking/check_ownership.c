@@ -77,7 +77,7 @@ static void check_managed_function(void *data) {
 void check_ownership(Program *program) {
     for (int index = 0; index < program->functions.count; index++) {
         Function *function = LIST_AT(program->functions, Function, index);
-        if (function->body != NULL && (function->checked_memory || function->has_managed_values)) {
+        if (function->body != NULL && function->body_checked && (function->checked_memory || function->has_managed_values)) {
             diagnostic_try(check_managed_function, function);
         }
     }

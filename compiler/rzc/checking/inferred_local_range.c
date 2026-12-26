@@ -54,13 +54,13 @@ static void scan_assignment(LocalScan *scan, const Statement *statement, LocalLo
 
 static void scan_loop(LocalScan *scan, const Statement *statement, bool visible, LocalLoopRange *outer) {
     bool counted = statement->kind == STATEMENT_FOR;
-    bool body_visible = visible;
+    bool shadowed = false;
     if (counted && statement->for_statement.iterable != NULL) {
         scan_expression(scan, statement->for_statement.iterable, visible);
         const char *name = scan->declaration->declaration.name;
         const char *index = statement->for_statement.index_name;
-        body_visible &= strcmp(statement->for_statement.element_name, name) != 0 &&
-                        (index == NULL || strcmp(index, name) != 0);
+        shadowed = strcmp(statement->for_statement.element_name, name) == 0 ||
+                   (index != NULL && strcmp(index, name) == 0);
     }
     if (counted) {
         visible = scan_statement(scan, statement->for_statement.initial, visible, outer);
@@ -70,7 +70,7 @@ static void scan_loop(LocalScan *scan, const Statement *statement, bool visible,
         .do_first = statement->kind == STATEMENT_DO,
     };
     scan_expression(scan, loop.condition, visible);
-    scan_statement(scan, counted ? statement->for_statement.body : statement->while_statement.body, body_visible && visible, &loop);
+    scan_statement(scan, counted ? statement->for_statement.body : statement->while_statement.body, !shadowed && visible, &loop);
     if (counted) {
         scan_statement(scan, statement->for_statement.step, visible, &loop);
     }
@@ -140,6 +140,19 @@ static bool scan_statement(LocalScan *scan, const Statement *statement, bool vis
             break;
         case STATEMENT_ASM:
             scan->range.unknown |= visible;
+            break;
+        case STATEMENT_MULTI_BIND:
+            scan_expression(scan, statement->multi_bind.call, visible);
+            if (visible) {
+                for (int i = 0; i < statement->multi_bind.targets.count; i++) {
+                    if (strcmp(LIST_AT(statement->multi_bind.targets, char, i), name) == 0) {
+                        if (statement->multi_bind.is_declare) {
+                            return false;
+                        }
+                        scan->range.unknown = true;
+                    }
+                }
+            }
             break;
         default:
             break;

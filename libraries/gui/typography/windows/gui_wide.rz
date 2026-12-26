@@ -1,16 +1,17 @@
-import gui.state;
+import (
+    gui.state
+    windows
+)
 
-import windows;
-
-int gui_wide(string text, int bytes) {
-    int room = 65536 - gui.text_used;
-    int count = MultiByteToWideChar(CP_UTF8, 0, text, bytes, &gui.text[gui.text_used], room);
-    if (count <= 0) {
-        return 0;
+func gui_wide(text string, bytes i32) i32 {
+    var room i32 = 65536 - gui.text_used
+    var count i32 = MultiByteToWideChar(CP_UTF8, 0, text, bytes, &gui.text[gui.text_used], room)
+    if count <= 0 {
+        return 0
     }
-    if (bytes < 0) {
-        count--;
+    if bytes < 0 {
+        count--
     }
-    gui.text_used += count;
-    return count;
+    gui.text_used += count
+    return count
 }

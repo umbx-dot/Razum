@@ -1,17 +1,19 @@
-import windows;
+import (
+    windows
+)
 
-int process_stream_read(ProcessStream stream, byte *data, int capacity) {
-    if (stream.child == 0 || data == null || capacity <= 0) {
-        return -1;
+func process_stream_read(stream ProcessStream, data *byte, capacity i32) i32 {
+    if stream.child == 0 || data == nil || capacity <= 0 {
+        return -1
     }
-    uint available = 0;
-    if (PeekNamedPipe(stream.output, 0, 0, null, &available, null) == 0) {
-        return -1;
+    var available u32 = 0
+    if PeekNamedPipe(stream.output, 0, 0, nil, &available, nil) == 0 {
+        return -1
     }
-    if (available == 0) {
-        return WaitForSingleObject(stream.child, 0) == WAIT_TIMEOUT ? 0 : -1;
+    if available == 0 {
+        return WaitForSingleObject(stream.child, 0) == WAIT_TIMEOUT ? 0 : -1
     }
-    uint read = 0;
-    uint amount = available < (uint)capacity ? available : (uint)capacity;
-    return ReadFile(stream.output, (char *)data, amount, &read, 0) != 0 && read > 0 ? (int)read : -1;
+    var read u32 = 0
+    var amount u32 = available < u32(capacity) ? available : u32(capacity)
+    return ReadFile(stream.output, (*char)(data), amount, &read, 0) != 0 && read > 0 ? i32(read) : -1
 }

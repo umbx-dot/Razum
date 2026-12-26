@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/" class="active">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb">Docs</div>
+    
+<h1>Documentation</h1>
+<p class="lead">Language reference, compiler and linker architecture, and per-symbol standard library documentation.</p>
+
+<h2>Guides &amp; Reference</h2>
+<div class="table-wrap"><table><thead><tr><th>Page</th><th>Topics</th></tr></thead><tbody><tr><td><a href="/get-started/">Get Started</a></td><td>Installation, <code>rz init</code>, building, formatting, cross-compiling, and migrating from 0.3</td></tr><tr><td><a href="/docs/language/">Language Reference</a></td><td>Imports, scalar and composite types, functions, multi-return errors, control flow, ownership, nil safety, <code>go</code> concurrency, warnings, and C FFI</td></tr><tr><td><a href="/download/">Download</a></td><td>Prebuilt releases, CMake bootstrap, VS Code extension, and <code>rzc.wasm</code></td></tr><tr><td><a href="/try/">Try Razum</a></td><td>Client-side WebAssembly compiler and runner</td></tr></tbody></table></div>
+
+<h2>Compiler &amp; Toolchain Architecture</h2>
+<div class="table-wrap"><table><thead><tr><th>Component</th><th>Summary</th><th>Source</th></tr></thead><tbody><tr><td><a href="/docs/internals/rzc/">rzc Compiler</a></td><td>Self-hosted frontend, demand-driven checking, nil/ownership analysis, warnings, DCE</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rzc" target="_blank" rel="noopener">compiler/rzc/</a></td></tr><tr><td><a href="/docs/internals/rz/">rz Build Driver</a></td><td>Zero-dependency TOML manifests, incremental receipts, 1,024-worker parallel DAG</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rz" target="_blank" rel="noopener">compiler/rz/</a></td></tr><tr><td><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></td><td>Native ELF64/ELF32, PE32/PE32+, pure-PIC .so/.dll, Wasm, and all 30 target architectures</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/compiler/rasm" target="_blank" rel="noopener">compiler/rasm/</a></td></tr><tr><td><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></td><td>Register allocation, x86-64 peephole passes, Zen 3 SIMD/crypto lowering, benchmark methodology and data</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/compiler/rzc/codegen/peephole_x64.c" target="_blank" rel="noopener">peephole_x64.c</a></td></tr></tbody></table></div>
+
+<h2>Standard Library</h2>
+<div class="table-wrap"><table><thead><tr><th>Package</th><th>Symbols</th><th>Description</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/os/"><code>os</code></a></td><td>916</td><td>Operating system interface: process arguments, environment, exit, file and directory operations, and platform syscall bindings (os/linux, os/windows, os/winsock, os/filesystem).</td></tr><tr><td><a href="/docs/stdlib/fmt/"><code>fmt</code></a></td><td>2</td><td>Formatted console printing (fmt.Println, fmt.Print) with format string interpolation.</td></tr><tr><td><a href="/docs/stdlib/net/"><code>net</code></a></td><td>259</td><td>Networking: high-level net.Dial and net.Listen, typed TCP/UDP sockets, DNS resolution, multicast, vectored I/O, and raw packet construction.</td></tr><tr><td><a href="/docs/stdlib/http/"><code>http</code></a></td><td>266</td><td>HTTP/1.1 and HTTPS client and concurrent HTTP server with route registration and header handling.</td></tr><tr><td><a href="/docs/stdlib/threads/"><code>threads</code></a></td><td>64</td><td>OS threads, bounded lock-free channels, mutexes, waitgroups, futexes, and hardware atomic operations.</td></tr><tr><td><a href="/docs/stdlib/crypt/"><code>crypt</code></a></td><td>168</td><td>Cryptographic primitives: SHA-256, HMAC, HKDF, AES-GCM, X25519, P-256, CRC32, Adler-32, and OS CSPRNG.</td></tr><tr><td><a href="/docs/stdlib/json/"><code>json</code></a></td><td>37</td><td>JSON scanner, parser, object/array lookup, UTF-8 string decoder, and encoder.</td></tr><tr><td><a href="/docs/stdlib/math/"><code>math</code></a></td><td>47</td><td>Integer math helpers, IEEE-754 floating-point math functions, and pseudo-random number generation.</td></tr><tr><td><a href="/docs/stdlib/text/"><code>text</code></a></td><td>41</td><td>String inspection, comparison, slicing, growable text buffers, ASCII character helpers, and number formatting.</td></tr><tr><td><a href="/docs/stdlib/time/"><code>time</code></a></td><td>9</td><td>Monotonic and Unix wall-clock timestamps, sleep, ticks, and UTC date/time formatting.</td></tr><tr><td><a href="/docs/stdlib/array/"><code>array</code></a></td><td>17</td><td>Generic array and slice algorithms: sorting, searching, min/max/sum reductions, fill, and reverse.</td></tr><tr><td><a href="/docs/stdlib/archive/"><code>archive</code></a></td><td>35</td><td>Tar and Gzip archive creation, inspection, extraction, and byte-slice compression.</td></tr><tr><td><a href="/docs/stdlib/process/"><code>process</code></a></td><td>18</td><td>Child process spawning, working directory execution, stdout capture, streaming pipes, and CPU count.</td></tr><tr><td><a href="/docs/stdlib/gui/"><code>gui</code></a></td><td>346</td><td>Native 2D windowing, drawing primitives, text rendering, and input editing for Linux (Wayland/X11) and Windows (GDI/DWM).</td></tr><tr><td><a href="/docs/stdlib/android/"><code>android</code></a></td><td>31</td><td>Android JNI C-ABI definitions and direct /dev/socket/logdw Logcat logging.</td></tr><tr><td><a href="/docs/stdlib/stdio/"><code>stdio</code></a></td><td>49</td><td>Buffered console stdout/stderr writers, stdin line and numeric readers, and terminal color control.</td></tr><tr><td><a href="/docs/stdlib/program/"><code>program</code></a></td><td>0</td><td>Low-level process runtime hooks for heap allocation and startup arguments.</td></tr></tbody></table></div>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

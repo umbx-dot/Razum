@@ -1,8 +1,8 @@
-int arm64_pointer_target(ulong fixup, int labels[], int literal_at, int literal_length) {
-    uint target = (uint)(fixup >> 32);
-    if ((target & 0x80000000) != 0) {
-        uint label = target & 0x7fffffff;
-        return label < labels.length && labels[label] != 0 ? labels[label] - 1 : -1;
+func arm64_pointer_target(fixup u64, labels []i32, literal_at i32, literal_length i32) i32 {
+    var target u32 = u32(fixup >> 32)
+    if (target & 2147483648) != 0 {
+        var label u32 = target & 2147483647
+        return label < labels.length && labels[label] != 0 ? labels[label] - 1 : -1
     }
-    return target < (uint)literal_length ? literal_at + (int)target : -1;
+    return target < u32(literal_length) ? literal_at + i32(target) : -1
 }

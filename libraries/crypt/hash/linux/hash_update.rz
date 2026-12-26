@@ -1,35 +1,35 @@
-bool hash_update(Hasher hasher, byte *data, long length) {
-    if (!hasher.active || length < 0) {
-        return false;
+func hash_update(hasher Hasher, data *byte, length int) bool {
+    if !hasher.active || length < 0 {
+        return false
     }
-    long size = hash_block_size(hasher.kind);
-    long at = 0;
-    hasher.total += length;
-    if (hasher.used > 0) {
-        while (at < length && hasher.used < size) {
-            hasher.block[hasher.used] = data[at];
-            hasher.used++;
-            at++;
+    var size int = hash_block_size(hasher.kind)
+    var at int = 0
+    hasher.total += length
+    if hasher.used > 0 {
+        for at < length && hasher.used < size {
+            hasher.block[hasher.used] = data[at]
+            hasher.used++
+            at++
         }
-        if (hasher.used < size) {
-            return true;
+        if hasher.used < size {
+            return true
         }
-        hash_compress(hasher, &hasher.block[0]);
-        hasher.used = 0;
+        hash_compress(hasher, &hasher.block[0])
+        hasher.used = 0
     }
-    if (hasher.kind == Hash.SHA256 && hasher.sha_ni && length - at >= 64) {
-        long blocks = (length - at) / 64;
-        sha256_blocks_hardware(&hasher.state[0], &data[at], blocks, &sha256_constants[0]);
-        at += blocks * 64;
+    if hasher.kind == Hash.SHA256 && hasher.sha_ni && length - at >= 64 {
+        var blocks int = (length - at) / 64
+        sha256_blocks_hardware(&hasher.state[0], &data[at], blocks, &sha256_constants[0])
+        at += blocks * 64
     }
-    while (length - at >= size) {
-        hash_compress(hasher, &data[at]);
-        at += size;
+    for length - at >= size {
+        hash_compress(hasher, &data[at])
+        at += size
     }
-    while (at < length) {
-        hasher.block[hasher.used] = data[at];
-        hasher.used++;
-        at++;
+    for at < length {
+        hasher.block[hasher.used] = data[at]
+        hasher.used++
+        at++
     }
-    return true;
+    return true
 }

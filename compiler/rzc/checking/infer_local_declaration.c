@@ -1,7 +1,120 @@
 #include "checking/inferred_local.h"
 
+#include <string.h>
+
 #include "analysis/analysis.h"
 #include "common/diagnostics.h"
+
+static bool expr_uses_name(const Expression *expr, const char *name) {
+    if (expr == NULL) {
+        return false;
+    }
+    switch (expr->kind) {
+        case EXPRESSION_NAME:
+            return strcmp(expr->name.name, name) == 0;
+        case EXPRESSION_CALL:
+            if (expr_uses_name(expr->call.callee, name)) {
+                return true;
+            }
+            for (int i = 0; i < expr->call.arguments.count; i++) {
+                if (expr_uses_name(LIST_AT(expr->call.arguments, Expression, i), name)) {
+                    return true;
+                }
+            }
+            return false;
+        case EXPRESSION_UNARY:
+        case EXPRESSION_DEREF:
+        case EXPRESSION_ADDRESS:
+            return expr_uses_name(expr->unary.operand, name);
+        case EXPRESSION_CAST:
+            return expr_uses_name(expr->cast.operand, name);
+        case EXPRESSION_BINARY:
+            return expr_uses_name(expr->binary.left, name) || expr_uses_name(expr->binary.right, name);
+        case EXPRESSION_INDEX:
+            return expr_uses_name(expr->index.base, name) || expr_uses_name(expr->index.index, name);
+        case EXPRESSION_FIELD:
+            return expr_uses_name(expr->field.base, name);
+        case EXPRESSION_CONDITIONAL:
+            return expr_uses_name(expr->conditional.condition, name) ||
+                   expr_uses_name(expr->conditional.when_true, name) ||
+                   expr_uses_name(expr->conditional.when_false, name);
+        case EXPRESSION_LIST:
+            for (int i = 0; i < expr->list.count; i++) {
+                if (expr_uses_name(LIST_AT(expr->list, Expression, i), name)) {
+                    return true;
+                }
+            }
+            return false;
+        case EXPRESSION_NEW:
+            return expr_uses_name(expr->allocation.count, name);
+        default:
+            return false;
+    }
+}
+
+static bool stmt_uses_name_after(const Statement *stmt, const Statement *target, const char *name, bool *seen) {
+    if (stmt == NULL) {
+        return false;
+    }
+    if (stmt == target) {
+        *seen = true;
+        return false;
+    }
+    switch (stmt->kind) {
+        case STATEMENT_BLOCK:
+            for (int i = 0; i < stmt->block.count; i++) {
+                if (stmt_uses_name_after(LIST_AT(stmt->block, Statement, i), target, name, seen)) {
+                    return true;
+                }
+            }
+            return false;
+        case STATEMENT_DECLARATION:
+            return *seen && expr_uses_name(stmt->declaration.initial, name);
+        case STATEMENT_ASSIGNMENT:
+            return *seen && (expr_uses_name(stmt->assignment.target, name) || expr_uses_name(stmt->assignment.value, name));
+        case STATEMENT_INCREMENT:
+            return *seen && expr_uses_name(stmt->increment.target, name);
+        case STATEMENT_IF:
+            if (*seen && expr_uses_name(stmt->if_statement.condition, name)) {
+                return true;
+            }
+            return stmt_uses_name_after(stmt->if_statement.then_branch, target, name, seen) ||
+                   stmt_uses_name_after(stmt->if_statement.else_branch, target, name, seen);
+        case STATEMENT_WHILE:
+        case STATEMENT_DO:
+            if (*seen && expr_uses_name(stmt->while_statement.condition, name)) {
+                return true;
+            }
+            return stmt_uses_name_after(stmt->while_statement.body, target, name, seen);
+        case STATEMENT_FOR:
+            if (stmt_uses_name_after(stmt->for_statement.initial, target, name, seen)) {
+                return true;
+            }
+            if (*seen && (expr_uses_name(stmt->for_statement.condition, name) || expr_uses_name(stmt->for_statement.iterable, name))) {
+                return true;
+            }
+            return stmt_uses_name_after(stmt->for_statement.body, target, name, seen) ||
+                   stmt_uses_name_after(stmt->for_statement.step, target, name, seen);
+        case STATEMENT_SWITCH:
+            if (*seen && expr_uses_name(stmt->switch_statement.value, name)) {
+                return true;
+            }
+            for (int i = 0; i < stmt->switch_statement.cases.count; i++) {
+                if (stmt_uses_name_after(LIST_AT(stmt->switch_statement.cases, SwitchCase, i)->body, target, name, seen)) {
+                    return true;
+                }
+            }
+            return false;
+        case STATEMENT_RETURN:
+            return *seen && expr_uses_name(stmt->return_value, name);
+        case STATEMENT_CALL:
+            return *seen && expr_uses_name(stmt->call, name);
+        case STATEMENT_MULTI_BIND:
+            return *seen && expr_uses_name(stmt->multi_bind.call, name);
+        default:
+            return false;
+    }
+}
 
 static ValueType width_of(LocalRange range) {
     if (range.floating) {
@@ -44,7 +157,14 @@ static LocalRange integer_type_range(ValueType type) {
 void infer_local_declaration(Checker *checker, Statement *statement) {
     Expression *value = statement->declaration.initial;
     if (value->kind == EXPRESSION_LIST && !value->is_format) {
-        Shape *shape = infer_collection_shape(checker, value);
+        Shape *shape = NULL;
+        if (value->shape != NULL && value->shape->kind == TYPE_STRUCT) {
+            shape = (Shape *)value->shape;
+            resolve_shape(checker->program, shape);
+            check_initial_value(checker, shape, value, statement->declaration.name);
+        } else {
+            shape = infer_collection_shape(checker, value);
+        }
         statement->declaration.shape = shape;
         statement->declaration.type = shape->kind;
         statement->declaration.symbol = scopes_declare(&checker->scopes, statement->declaration.name, shape, SYMBOL_LOCAL,
@@ -95,6 +215,13 @@ void infer_local_declaration(Checker *checker, Statement *statement) {
     Shape *shape = new_shape(type, statement->line, statement->column);
     if (type == value->type && value->shape != NULL) {
         *shape = *value->shape;
+        if (value->kind == EXPRESSION_NAME && managed_array(shape) && shape->pointer_mode == POINTER_OWNED) {
+            bool seen = false;
+            if (stmt_uses_name_after(checker->function->body, statement, value->name.name, &seen)) {
+                shape->pointer_mode = POINTER_SHARED;
+                shape->count = -1;
+            }
+        }
     }
     if (!is_aggregate(type) && !can_store_shape(shape, value)) {
         compile_error(value->line, value->column, "initializer does not fit inferred type %s", describe_shape(shape));

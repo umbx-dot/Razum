@@ -1,4 +1,4 @@
-void sha256_blocks_hardware(ulong *state, byte *data, long blocks, uint *constants) {
+func sha256_blocks_hardware(state *u64, data *byte, blocks int, constants *u32) {
     asm {
         mov r8, [rsp + .state]
         mov r9, [rsp + .data]

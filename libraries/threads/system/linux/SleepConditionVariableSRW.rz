@@ -1,14 +1,16 @@
-import linux;
+import (
+    linux
+)
 
-int SleepConditionVariableSRW(long *condition, long *lock, uint milliseconds, uint flags) {
-    int sequence = futex_begin_wait(condition);
-    ReleaseSRWLockExclusive(lock);
-    long time[2];
-    time[0] = (long)(milliseconds / 1000);
-    time[1] = (long)(milliseconds % 1000) * 1000000;
-    long *wait_word = LINUX_BIG_ENDIAN ? (long *)((long)condition + 4) : condition;
-    long result = futex(wait_word, FUTEX_WAIT_PRIVATE, (long)sequence, milliseconds == INFINITE ? 0 : (long)&time[0]);
-    futex_end_wait(condition);
-    AcquireSRWLockExclusive(lock);
-    return result == ETIMEDOUT ? 0 : 1;
+func SleepConditionVariableSRW(condition *int, lock *int, milliseconds u32, flags u32) i32 {
+    var sequence i32 = futex_begin_wait(condition)
+    ReleaseSRWLockExclusive(lock)
+    var time [2]int
+    time[0] = int(milliseconds / 1000)
+    time[1] = int(milliseconds % 1000) * 1000000
+    var wait_word *int = LINUX_BIG_ENDIAN ? (*int)(int(condition) + 4) : condition
+    var result int = futex(wait_word, FUTEX_WAIT_PRIVATE, int(sequence), milliseconds == INFINITE ? 0 : int(&time[0]))
+    futex_end_wait(condition)
+    AcquireSRWLockExclusive(lock)
+    return result == ETIMEDOUT ? 0 : 1
 }

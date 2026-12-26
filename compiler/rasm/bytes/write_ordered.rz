@@ -1,11 +1,13 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void encoder_write_ordered(byte image[], int at, uint value, int width, bool big) {
-    if (!big) {
-        encoder_write_le(image, at, value, width);
-        return;
+func encoder_write_ordered(image []byte, at i32, value u32, width i32, big bool) {
+    if !big {
+        encoder_write_le(image, at, value, width)
+        return
     }
-    for (int index = 0; index < width; index++) {
-        image[at + width - 1 - index] = (byte)(value >> (8 * index));
+    for index := i32(0); index < width; index++ {
+        image[at + width - 1 - index] = byte(value >> 8 * index)
     }
 }

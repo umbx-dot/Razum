@@ -1,42 +1,42 @@
-ulong sf_trunc64(ulong a) {
-    ulong mag = a & (ulong)0x7fffffffffffffff
-    int exp = (int)((mag >> 52) & 2047) - 1023
-    if (exp >= 52 || mag == 0) {
+func sf_trunc64(a u64) u64 {
+    var mag u64 = a & u64(9223372036854775807)
+    var exp i32 = i32(mag >> 52 & 2047) - 1023
+    if exp >= 52 || mag == 0 {
         return a
     }
-    if (exp < 0) {
-        return a & ((ulong)1 << 63)
+    if exp < 0 {
+        return a & u64(1) << 63
     }
-    ulong mask = ((ulong)1 << (52 - exp)) - 1
+    var mask u64 = (u64(1) << 52 - exp) - 1
     return a & ~mask
 }
 
-ulong sf_floor64(ulong a) {
-    ulong mag = a & (ulong)0x7fffffffffffffff
-    int exp = (int)((mag >> 52) & 2047) - 1023
-    if (exp >= 52 || mag == 0) {
+func sf_floor64(a u64) u64 {
+    var mag u64 = a & u64(9223372036854775807)
+    var exp i32 = i32(mag >> 52 & 2047) - 1023
+    if exp >= 52 || mag == 0 {
         return a
     }
-    if (exp < 0) {
-        return (a >> 63) != 0 ? (ulong)0xbff0000000000000 : 0
+    if exp < 0 {
+        return a >> 63 != 0 ? u64(13830554455654793216) : 0
     }
-    ulong step = (ulong)1 << (52 - exp)
-    ulong mask = step - 1
-    ulong truncated = a & ~mask
-    return (a & mask) != 0 && (a >> 63) != 0 ? truncated + step : truncated
+    var step u64 = u64(1) << 52 - exp
+    var mask u64 = step - 1
+    var truncated u64 = a & ~mask
+    return (a & mask) != 0 && a >> 63 != 0 ? truncated + step : truncated
 }
 
-ulong sf_ceil64(ulong a) {
-    ulong mag = a & (ulong)0x7fffffffffffffff
-    int exp = (int)((mag >> 52) & 2047) - 1023
-    if (exp >= 52 || mag == 0) {
+func sf_ceil64(a u64) u64 {
+    var mag u64 = a & u64(9223372036854775807)
+    var exp i32 = i32(mag >> 52 & 2047) - 1023
+    if exp >= 52 || mag == 0 {
         return a
     }
-    if (exp < 0) {
-        return (a >> 63) != 0 ? ((ulong)1 << 63) : (ulong)0x3ff0000000000000
+    if exp < 0 {
+        return a >> 63 != 0 ? u64(1) << 63 : u64(4607182418800017408)
     }
-    ulong step = (ulong)1 << (52 - exp)
-    ulong mask = step - 1
-    ulong truncated = a & ~mask
-    return (a & mask) != 0 && (a >> 63) == 0 ? truncated + step : truncated
+    var step u64 = u64(1) << 52 - exp
+    var mask u64 = step - 1
+    var truncated u64 = a & ~mask
+    return (a & mask) != 0 && a >> 63 == 0 ? truncated + step : truncated
 }

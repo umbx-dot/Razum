@@ -7,6 +7,7 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 #include "common/files.h"
+#include "common/suggest.h"
 #include "common/text_buffer.h"
 #include "embedded/embedded_files.h"
 #include "lexing/lexing.h"
@@ -22,6 +23,8 @@ typedef struct {
     PointerList *units;
     PointerList folders;
     TextBuffer *inputs;
+    const char **loaded_buckets;
+    int loaded_capacity;
 } Loader;
 
 PointerList import_folders = {0};
@@ -71,19 +74,64 @@ static bool same_path(const char *left, const char *right) {
 #endif
 }
 
+static uint32_t hash_path(const char *path) {
+    path = without_dot_slash(path);
+    uint32_t hash = 2166136261u;
+    for (const unsigned char *cursor = (const unsigned char *)path; *cursor != '\0'; cursor++) {
+        unsigned char c = *cursor;
+#ifdef _WIN32
+        c = (unsigned char)path_character((char)c);
+#endif
+        hash = (hash ^ c) * 16777619u;
+    }
+    return hash;
+}
+
 static bool was_loaded(const Loader *loader, const char *key) {
-    for (int index = 0; index < loader->loaded.count; index++) {
-        if (same_path(LIST_AT(loader->loaded, const char, index), key)) {
+    if (loader->loaded_capacity == 0) {
+        return false;
+    }
+    uint32_t mask = (uint32_t)(loader->loaded_capacity - 1);
+    uint32_t slot = hash_path(key) & mask;
+    while (loader->loaded_buckets[slot] != NULL) {
+        if (same_path(loader->loaded_buckets[slot], key)) {
             return true;
         }
+        slot = (slot + 1) & mask;
     }
     return false;
+}
+
+static void insert_loaded_key(Loader *loader, const char *key) {
+    if (loader->loaded_capacity == 0 || loader->loaded.count * 2 >= loader->loaded_capacity) {
+        int next = loader->loaded_capacity == 0 ? 128 : loader->loaded_capacity * 2;
+        const char **buckets = arena_alloc((size_t)next * sizeof *buckets);
+        memset(buckets, 0, (size_t)next * sizeof *buckets);
+        uint32_t mask = (uint32_t)(next - 1);
+        for (int i = 0; i < loader->loaded.count; i++) {
+            const char *existing = LIST_AT(loader->loaded, const char, i);
+            uint32_t slot = hash_path(existing) & mask;
+            while (buckets[slot] != NULL) {
+                slot = (slot + 1) & mask;
+            }
+            buckets[slot] = existing;
+        }
+        loader->loaded_buckets = buckets;
+        loader->loaded_capacity = next;
+    }
+    uint32_t mask = (uint32_t)(loader->loaded_capacity - 1);
+    uint32_t slot = hash_path(key) & mask;
+    while (loader->loaded_buckets[slot] != NULL) {
+        slot = (slot + 1) & mask;
+    }
+    loader->loaded_buckets[slot] = key;
 }
 
 static bool is_loaded(Loader *loader, const char *key) {
     if (was_loaded(loader, key)) {
         return true;
     }
+    insert_loaded_key(loader, key);
     arena_list_push(&loader->loaded, (void *)key);
     return false;
 }
@@ -121,6 +169,7 @@ static void parse_source(Loader *loader, const char *path, const char *text, siz
         return;
     }
     diagnostic_source_path = path;
+    register_diagnostic_source(path, text);
     TemplateSet set = template_set(path);
     if (set == NOT_A_TEMPLATE) {
         parse_file(is_library ? tokenize_module(text, length) : tokenize(text, length), loader->program, path, text, is_library);
@@ -216,6 +265,20 @@ static int fits_linux32_folder(const char *name, size_t length, TargetCPU cpu) {
         return 0;
 #endif
     }
+    if (segment_is(name, length, "riscv32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_RISCV32;
+#else
+        return 0;
+#endif
+    }
+    if (segment_is(name, length, "loong32")) {
+#ifdef RAZUM_LINUX32_ENCODER
+        return cpu == TARGET_CPU_LOONG32;
+#else
+        return 0;
+#endif
+    }
     return -1;
 }
 
@@ -224,7 +287,7 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
         size_t length = strcspn(segment, "/\\");
         static const char generic64[] = "native-asm-generic64";
         if (length == sizeof generic64 - 1 && memcmp(segment, generic64, length) == 0) {
-            if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64) {
+            if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64 && cpu != TARGET_CPU_LOONG64 && cpu != TARGET_CPU_S390X) {
                 return false;
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
@@ -235,7 +298,8 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
             if (linux32_match < 0) {
                 TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
                 bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
-                                   (cpu == TARGET_CPU_RISCV64
+                                   (cpu == TARGET_CPU_RISCV64 || cpu == TARGET_CPU_WASM32 ||
+                                    cpu == TARGET_CPU_LOONG64 || cpu == TARGET_CPU_S390X
 #ifdef RAZUM_LINUX32_ENCODER
                                     || linux32_cpu(cpu)
 #endif
@@ -250,19 +314,36 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
     return true;
 }
 
+static bool path_has_segment(const char *path, const char *name) {
+    size_t length = strlen(name);
+    for (const char *segment = path; segment != NULL; segment = strchr(segment, '/')) {
+        segment += *segment == '/';
+        if (strncmp(segment, name, length) == 0 && (segment[length] == '/' || segment[length] == '.' || segment[length] == '\0')) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
     if (!fits_cpu(path, cpu)) {
         return false;
     }
-    const char *other = target == TARGET_WINDOWS ? "linux" : "windows";
-    size_t length = strlen(other);
-    for (const char *segment = path; segment != NULL; segment = strchr(segment, '/')) {
-        segment += *segment == '/';
-        if (strncmp(segment, other, length) == 0 && (segment[length] == '/' || segment[length] == '.' || segment[length] == '\0')) {
+    if (cpu == TARGET_CPU_WASM32) {
+        if (path_has_segment(path, "linux") || path_has_segment(path, "windows") ||
+            path_has_segment(path, "winsock") || path_has_segment(path, "filesystem") ||
+            path_has_segment(path, "os_fs")) {
             return false;
         }
+        return true;
     }
-    return true;
+    if (path_has_segment(path, "wasm")) {
+        return false;
+    }
+    if (target == TARGET_WINDOWS) {
+        return !path_has_segment(path, "linux");
+    }
+    return !path_has_segment(path, "windows") && !path_has_segment(path, "winsock");
 }
 
 static const char *const WINDOWS_ONLY_LIBRARIES[] = {"windows", "winsock"};
@@ -276,21 +357,77 @@ static bool is_windows_only_library(const char *name, size_t length) {
     return false;
 }
 
+typedef struct {
+    const char *name;
+    size_t length;
+    int start;
+    int end;
+} EmbeddedTopRange;
+
+static EmbeddedTopRange embedded_ranges[64];
+static int embedded_range_count = 0;
+static bool embedded_ranges_ready = false;
+
+static void init_embedded_ranges(void) {
+    if (embedded_ranges_ready) {
+        return;
+    }
+    embedded_ranges_ready = true;
+    for (int i = 0; i < EMBEDDED_FILE_COUNT; i++) {
+        const char *path = EMBEDDED_FILES[i].path;
+        size_t len = strcspn(path, "/.");
+        if (embedded_range_count > 0 && embedded_ranges[embedded_range_count - 1].length == len &&
+            memcmp(embedded_ranges[embedded_range_count - 1].name, path, len) == 0) {
+            embedded_ranges[embedded_range_count - 1].end = i + 1;
+        } else if (embedded_range_count < 64) {
+            embedded_ranges[embedded_range_count++] = (EmbeddedTopRange){path, len, i, i + 1};
+        }
+    }
+}
+
+static const char *canonical_embedded_relative(const char *relative) {
+    static const char *const OS_SUBMODULES[] = {"linux", "windows", "winsock", "filesystem"};
+    for (size_t i = 0; i < sizeof OS_SUBMODULES / sizeof OS_SUBMODULES[0]; i++) {
+        size_t len = strlen(OS_SUBMODULES[i]);
+        if (strncmp(relative, OS_SUBMODULES[i], len) == 0 &&
+            (relative[len] == '\0' || relative[len] == '/')) {
+            return joined("os/", relative, "");
+        }
+    }
+    return relative;
+}
+
 static bool load_embedded(Loader *loader, const char *relative) {
+    relative = canonical_embedded_relative(relative);
     static const char PRIVATE_STDIO[] = "stdio/internal/";
     static const char PRIVATE_TEXT[] = "text/internal/";
     static const char PRIVATE_MATH[] = "math/internal/";
     static const char STDIO_INPUT[] = "stdio/input/";
+    init_embedded_ranges();
     char *file = joined(relative, ".rz", "");
     char *folder = joined(relative, "/", "");
+    size_t folder_length = strlen(folder);
+    size_t top_len = strcspn(relative, "/.");
+    int scan_start = 0;
+    int scan_end = 0;
+    for (int r = 0; r < embedded_range_count; r++) {
+        if (embedded_ranges[r].length == top_len && memcmp(embedded_ranges[r].name, relative, top_len) == 0) {
+            scan_start = embedded_ranges[r].start;
+            scan_end = embedded_ranges[r].end;
+            break;
+        }
+    }
+    if (scan_start == scan_end) {
+        return false;
+    }
     bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool includes_private_text = strncmp(folder, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) == 0;
     bool includes_private_math = strncmp(folder, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) == 0;
     bool found = false;
     bool riscv64_input = false;
-    for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
+    for (int index = scan_start; index < scan_end; index++) {
         const EmbeddedFile *embedded = &EMBEDDED_FILES[index];
-        bool in_folder = strncmp(embedded->path, folder, strlen(folder)) == 0 && has_suffix(embedded->path, ".rz");
+        bool in_folder = strncmp(embedded->path, folder, folder_length) == 0 && has_suffix(embedded->path, ".rz");
         if ((strcmp(embedded->path, file) == 0 || in_folder) &&
             (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
             (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
@@ -387,7 +524,7 @@ static const char *library_names(Target target, TargetCPU cpu) {
     return names.data != NULL ? names.data : "none";
 }
 
-static void load_import(Loader *loader, const Import *import) {
+static void load_import(Loader *loader, Import *import) {
     char *relative = arena_copy_text(import->name, strlen(import->name));
     for (char *cursor = relative; *cursor != '\0'; cursor++) {
         if (*cursor == '.') {
@@ -410,8 +547,27 @@ static void load_import(Loader *loader, const Import *import) {
         compile_error(import->line, import->column, "the %.*s library uses Windows and is not available in Linux programs yet (see docs/platforms.md)",
                       (int)strcspn(relative, "/"), relative);
     }
-    if (!found && !load_embedded(loader, relative)) {
+    if (!found && load_embedded(loader, relative)) {
+        import->resolved_prefix = joined(EMBEDDED_PREFIX, canonical_embedded_relative(relative), "");
+        return;
+    }
+    if (!found) {
         diagnostic_source_path = import->source_path;
+        Suggestion suggest;
+        suggest_init(&suggest, import->name);
+        for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
+            const char *path = EMBEDDED_FILES[index].path;
+            size_t len = strcspn(path, "/.");
+            if (has_suffix(path, ".rz") && fits_target(path, loader->program->target, loader->program->cpu) &&
+                !(loader->program->target == TARGET_LINUX && is_windows_only_library(path, len))) {
+                suggest_consider(&suggest, import->name, arena_copy_text(path, len));
+            }
+        }
+        if (suggest.best != NULL) {
+            compile_error(import->line, import->column,
+                          "unknown library or module '%s'; did you mean '%s'? (built in: %s)",
+                          import->name, suggest.best, library_names(loader->program->target, loader->program->cpu));
+        }
         compile_error(import->line, import->column,
                       "unknown library or module '%s': no %s.rz file or %s folder next to this file, the main file or an -I folder, and no built-in library of that name (built in: %s)",
                       import->name, relative, relative, library_names(loader->program->target, loader->program->cpu));
@@ -505,7 +661,7 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     result.program->main_path = main_path;
     result.program->target = target;
     result.program->cpu = cpu;
-    Loader loader = {result.program, {0}, &result.units, {0}, inputs};
+    Loader loader = {.program = result.program, .units = &result.units, .inputs = inputs};
     arena_list_push(&loader.folders, directory_of(main_path));
     for (int index = 0; index < import_folders.count; index++) {
         const char *folder = LIST_AT(import_folders, const char, index);

@@ -1,0 +1,18 @@
+func (response *HttpClientResponse) header(key string, output []char) bool {
+    return http_client_header(response, key, output)
+}
+
+func (response *HttpClientResponse) body_text() string {
+    if response == nil || response.body == nil {
+        return ""
+    }
+    return string((*char)(response.body))
+}
+
+func (response *HttpClientResponse) text() string {
+    return response.body_text()
+}
+
+func (response *HttpClientResponse) free() {
+    http_client_free(response)
+}

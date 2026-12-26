@@ -1,57 +1,78 @@
-import linux32.syscall;
+import (
+    linux32.syscall
+)
 
-int linux32_mapping(byte code[], int at, Elf32Abi abi, bool allocate) {
-    if (at < 0 || at > code.length - 80) { return -1; }
-    bool mips = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32;
-    bool big = elf32_big_endian(abi);
-    if (mips) {
-        if (allocate) {
-            encoder_write_ordered(code, at, 0x00402821, 4, big);
-            encoder_write_ordered(code, at + 4, 0x27bdffe8, 4, big);
-            encoder_write_ordered(code, at + 8, 0x2408ffff, 4, big);
-            encoder_write_ordered(code, at + 12, 0xafa80010, 4, big);
-            encoder_write_ordered(code, at + 16, 0xafa00014, 4, big);
-            at += 20;
+func linux32_mapping(code []byte, at i32, abi Elf32Abi, allocate bool) i32 {
+    if at < 0 || at > code.length - 80 {
+        return -1
+    }
+    var mips bool = abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32
+    var big bool = elf32_big_endian(abi)
+    if mips {
+        if allocate {
+            encoder_write_ordered(code, at, 4204577, 4, big)
+            encoder_write_ordered(code, at + 4, 666763240, 4, big)
+            encoder_write_ordered(code, at + 8, 604569599, 4, big)
+            encoder_write_ordered(code, at + 12, 2947022864, 4, big)
+            encoder_write_ordered(code, at + 16, 2946498580, 4, big)
+            at += 20
         } else {
-            encoder_write_ordered(code, at, 0x00402021, 4, big);
-            encoder_write_ordered(code, at + 4, 0x00602821, 4, big);
-            at += 8;
+            encoder_write_ordered(code, at, 4202529, 4, big)
+            encoder_write_ordered(code, at + 4, 6301729, 4, big)
+            at += 8
         }
-    } else if (abi == Elf32Abi.M68K) {
-        encoder_write_ordered(code, at, (uint)(allocate ? 0x240091c8 : 0x24012200), 4, true);
-        at += 4;
-    } else if (abi == Elf32Abi.SH4) {
-        encoder_write_le(code, at, (uint)(allocate ? 0x6503 : 0x65136403), allocate ? 2 : 4);
-        at += allocate ? 2 : 4;
-    } else if (abi == Elf32Abi.I386) {
-        encoder_write_le(code, at, (uint)(allocate ? 0xc189 : 0xc389), 2);
-        at += 2;
-    } else if (allocate) {
-        uint copy = 0;
-        switch (abi) {
-            case Elf32Abi.ARM_EABI: copy = 0xe1a01000; break;
-            case Elf32Abi.POWERPC: copy = 0x7c641b78; break;
-            case Elf32Abi.SPARC: copy = 0x92100008; break;
-            case Elf32Abi.ARC700: copy = 0x210a; break;
-            default: return -1;
+    } else if abi == Elf32Abi.M68K {
+        encoder_write_ordered(code, at, u32(allocate ? 604017096 : 604054016), 4, true)
+        at += 4
+    } else if abi == Elf32Abi.SH4 {
+        encoder_write_le(code, at, u32(allocate ? 25859 : 1695769603), allocate ? 2 : 4)
+        at += allocate ? 2 : 4
+    } else if abi == Elf32Abi.I386 {
+        encoder_write_le(code, at, u32(allocate ? 49545 : 50057), 2)
+        at += 2
+    } else if allocate {
+        var copy u32 = 0
+        switch abi {
+        case Elf32Abi.ARM_EABI:
+            copy = 3785363456
+            break
+        case Elf32Abi.POWERPC:
+            copy = 2086935416
+            break
+        case Elf32Abi.SPARC:
+            copy = 2450522120
+            break
+        case Elf32Abi.ARC700:
+            copy = 8458
+            break
+        case Elf32Abi.RISCV32:
+            copy = 329107
+            break
+        case Elf32Abi.LOONG32:
+            copy = 1376389
+            break
+        default:
+            return -1
         }
-        encoder_write_ordered(code, at, copy, 4, big);
-        at += 4;
+        encoder_write_ordered(code, at, copy, 4, big)
+        at += 4
     }
-    if (!allocate) { return linux32_syscall(code, at, abi, Linux32Call.UNMAP); }
-    at = linux32_load(code, at, abi, linux32_register(abi, 1), 0);
-    at = linux32_load(code, at, abi, linux32_register(abi, 3), 3);
-    at = linux32_load(code, at, abi, linux32_register(abi, 4), (uint)(mips ? 0x802 : 34));
-    if (!mips) {
-        at = linux32_load(code, at, abi, linux32_register(abi, 5), 0xffffffff);
-        if (abi != Elf32Abi.M68K) {
-            at = linux32_load(code, at, abi, linux32_register(abi, 6), 0);
+    if !allocate {
+        return linux32_syscall(code, at, abi, Linux32Call.UNMAP)
+    }
+    at = linux32_load(code, at, abi, linux32_register(abi, 1), 0)
+    at = linux32_load(code, at, abi, linux32_register(abi, 3), 3)
+    at = linux32_load(code, at, abi, linux32_register(abi, 4), u32(mips ? 2050 : 34))
+    if !mips {
+        at = linux32_load(code, at, abi, linux32_register(abi, 5), 4294967295)
+        if abi != Elf32Abi.M68K {
+            at = linux32_load(code, at, abi, linux32_register(abi, 6), 0)
         }
     }
-    at = linux32_syscall(code, at, abi, Linux32Call.MAP);
-    if (at >= 0 && mips) {
-        encoder_write_ordered(code, at, 0x27bd0018, 4, big);
-        at += 4;
+    at = linux32_syscall(code, at, abi, Linux32Call.MAP)
+    if at >= 0 && mips {
+        encoder_write_ordered(code, at, 666697752, 4, big)
+        at += 4
     }
-    return at;
+    return at
 }

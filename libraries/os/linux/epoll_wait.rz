@@ -1,0 +1,15 @@
+import (
+    constants
+    system_call
+    system_call6
+)
+
+func linux_epoll_wait(descriptor int, events []LinuxEpollEvent, milliseconds int) int {
+    if events.length <= 0 {
+        return -22
+    }
+    if SYS_EPOLL_WAIT >= 0 {
+        return system_call(SYS_EPOLL_WAIT, descriptor, int(&events[0]), events.length, milliseconds)
+    }
+    return system_call6(SYS_EPOLL_PWAIT, descriptor, int(&events[0]), events.length, milliseconds, 0, 0)
+}

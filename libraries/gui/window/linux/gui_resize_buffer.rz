@@ -1,28 +1,30 @@
-import gui.state;
-import gui.render;
+import (
+    gui.state
+    gui.render
+)
 
-bool gui_resize_buffer() {
-    int width = gui.width;
-    int height = gui.height;
-    if (width <= 0 || width > GUI_MAX_EDGE || height <= 0 || height > GUI_MAX_EDGE) {
-        return false;
+func gui_resize_buffer() bool {
+    var width i32 = gui.width
+    var height i32 = gui.height
+    if width <= 0 || width > GUI_MAX_EDGE || height <= 0 || height > GUI_MAX_EDGE {
+        return false
     }
-    if ((gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0 && gui_desktop.backend == GUI_WAYLAND) {
-        gui.pixels = 0;
-        gui.buffer_width = width;
-        gui.buffer_height = height;
-        return true;
+    if (gui.window_flags & GUI_WINDOW_SCREEN_CANVAS) != 0 && gui_desktop.backend == GUI_WAYLAND {
+        gui.pixels = 0
+        gui.buffer_width = width
+        gui.buffer_height = height
+        return true
     }
-    uint *pixels = new uint[(long)width * height];
-    if (pixels == null) {
-        return false;
+    var pixels *u32 = new(u32, int(width) * height)
+    if pixels == nil {
+        return false
     }
-    if (gui_desktop.backend == GUI_X11 && !gui.transparent) {
-        gui_fill_pixels(pixels, width * height, gui.theme.background);
+    if gui_desktop.backend == GUI_X11 && !gui.transparent {
+        gui_fill_pixels(pixels, width * height, gui.theme.background)
     }
-    free((uint *)gui.pixels);
-    gui.pixels = (long)pixels;
-    gui.buffer_width = width;
-    gui.buffer_height = height;
-    return true;
+    free((*u32)(gui.pixels))
+    gui.pixels = int(pixels)
+    gui.buffer_width = width
+    gui.buffer_height = height
+    return true
 }

@@ -33,7 +33,7 @@ static Expression *bound(Checker *checker, Statement *block, Shape *integer, boo
         return value;
     }
     Statement *saved = loop_binding(block, name, integer, value);
-    saved->declaration.type = TYPE_INT;
+    saved->declaration.type = TYPE_LONG;
     saved->declaration.symbol = scopes_declare(&checker->scopes, name, integer, SYMBOL_LOCAL, value->line, value->column, 0);
     arena_list_push(&block->block, saved);
     return loop_name(block, name);
@@ -67,7 +67,7 @@ void lower_range(Checker *checker, Statement *statement) {
     int stride = args.count == 3 ? range_step(checker, LIST_AT(args, Expression, 2)) : 1;
     bool wide = stride != 1 && stride != -1;
     const char *cursor = wide ? "@range_cursor" : value;
-    Shape *integer = new_shape(TYPE_INT, statement->line, statement->column);
+    Shape *integer = new_shape(TYPE_LONG, statement->line, statement->column);
     Shape *large = wide || index != NULL ? new_shape(TYPE_LONG, statement->line, statement->column) : NULL;
     Statement *original = statement->for_statement.body;
     statement->kind = STATEMENT_BLOCK;

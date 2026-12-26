@@ -1,4 +1,4 @@
-struct Arm64Extended {
-    ulong significand
-    int exponent
+type Arm64Extended struct {
+    significand u64
+    exponent i32
 }

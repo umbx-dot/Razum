@@ -66,6 +66,24 @@ static ValueType rewrite_text_equality(Checker *checker, Expression *expression,
     return TYPE_BOOL;
 }
 
+static ValueType rewrite_text_concat(Checker *checker, Expression *expression, Expression *left, Expression *right) {
+    hoist_owned_temporary(checker, left);
+    hoist_owned_temporary(checker, right);
+    Function *target = text_helper_function(checker->program, "__rz_text_concat");
+    if (checker->function != NULL) {
+        checker->function->has_managed_values = true;
+    }
+    expression->kind = EXPRESSION_CALL;
+    expression->type = target->return_type;
+    expression->shape = target->return_shape;
+    memset(&expression->call, 0, sizeof expression->call);
+    expression->call.name = target->name;
+    expression->call.target = target;
+    arena_list_push(&expression->call.arguments, left);
+    arena_list_push(&expression->call.arguments, right);
+    return target->return_type;
+}
+
 static ValueType check_binary(Checker *checker, Expression *expression) {
     Operator operator = expression->binary.operator;
     Expression *left = expression->binary.left;
@@ -85,6 +103,12 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     check_expression(checker, right);
     char_beside_integer(left, right);
     char_beside_integer(right, left);
+    bool left_nil = left->type == TYPE_POINTER && left->shape == NULL;
+    bool right_nil = right->type == TYPE_POINTER && right->shape == NULL;
+    if (is_equality && ((left->type == TYPE_STRING && right_nil) || (right->type == TYPE_STRING && left_nil))) {
+        expression->binary.operation = TYPE_ULONG;
+        return TYPE_BOOL;
+    }
     if (is_address_value(left->type) || is_address_value(right->type)) {
         if (!is_equality || !pointers_compatible(left, right)) {
             compile_error(expression->line, expression->column, "%s on pointers needs == or != and two pointers to the same type, or null", context);
@@ -98,6 +122,9 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     }
     if (is_equality && is_text_operand(left) && is_text_operand(right)) {
         return rewrite_text_equality(checker, expression, left, right, operator == OP_NOT_EQUAL);
+    }
+    if (operator == OP_ADD && is_text_operand(left) && is_text_operand(right)) {
+        return rewrite_text_concat(checker, expression, left, right);
     }
     bool is_bitwise = operator == OP_BIT_AND || operator == OP_BIT_OR || operator == OP_BIT_XOR;
     if (is_bitwise && left->type == TYPE_BOOL && right->type == TYPE_BOOL) {
@@ -192,6 +219,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             break;
         case EXPRESSION_NAME: {
             Symbol *symbol = scopes_find(&checker->scopes, expression->name.name);
+            if (symbol != NULL && symbol->kind == SYMBOL_GLOBAL) {
+                symbol->is_used = true;
+            }
             if (symbol != NULL && symbol->is_const) {
                 if (symbol->constant == NULL) {
                     resolve_global_constant(checker->program, symbol->global);
@@ -222,6 +252,8 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 expression->kind = EXPRESSION_FUNCTION;
                 expression->function_value = function;
                 function->address_taken = true;
+                function->is_referenced = true;
+                enqueue_library_check(checker->program, function);
                 if ((checker->program->cpu == TARGET_CPU_ARM64 || checker->program->cpu == TARGET_CPU_RISCV64
 #ifdef RAZUM_LINUX32_ENCODER
                      || linux32_cpu(checker->program->cpu)

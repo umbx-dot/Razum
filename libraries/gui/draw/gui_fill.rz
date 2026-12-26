@@ -1,7 +1,9 @@
-import gui.state;
+import (
+    gui.state
+)
 
-int gui_fill(double x, double y, double width, double height, double radius, uint color) {
-    int index = gui_push(GUI_FILL, x, y, width, height, color);
-    gui.commands[index].radius = radius;
-    return index;
+func gui_fill(x float, y float, width float, height float, radius float, color u32) i32 {
+    var index i32 = gui_push(GUI_FILL, x, y, width, height, color)
+    gui.commands[index].radius = radius
+    return index
 }

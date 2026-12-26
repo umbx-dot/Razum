@@ -1,4 +1,4 @@
-uint sha256_cpu_features() {
+func sha256_cpu_features() u32 {
     asm {
         mov r11, rbx
         xor eax, eax

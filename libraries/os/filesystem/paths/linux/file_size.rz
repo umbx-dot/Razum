@@ -1,0 +1,11 @@
+import (
+    linux
+)
+
+func file_size(path string) int {
+    var status LinuxFileStatus
+    if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(path), int(&status), 0) < 0 || (status.mode & S_IFMT) != S_IFREG {
+        return -1
+    }
+    return status.size
+}

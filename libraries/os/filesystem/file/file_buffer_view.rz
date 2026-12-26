@@ -1,0 +1,3 @@
+func file_buffer_view(buffer *FileBuffer) []byte {
+    return slice(buffer.bytes, 0, buffer.used)
+}

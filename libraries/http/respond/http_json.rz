@@ -1,7 +1,9 @@
-import http.state;
+import (
+    http.state
+)
 
-void http_json(HttpResponse *response, string json) {
-    response.content_type = "application/json";
-    response.body_length = 0;
-    http_write(response, json);
+func http_json(response *HttpResponse, json string) {
+    response.content_type = "application/json"
+    response.body_length = 0
+    http_write(response, json)
 }

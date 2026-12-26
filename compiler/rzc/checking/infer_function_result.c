@@ -9,6 +9,9 @@ static void check_inferred_body(void *data) {
 
 void infer_function_result(Program *program, Function *function, int line, int column) {
     if (function->result == RESULT_INFERRED_BODY) {
+        if (function->return_type != TYPE_UNKNOWN) {
+            return;
+        }
         compile_error(line, column, "recursive return inference for '%s' needs an explicit return type", function->name);
     }
     if (function->result != RESULT_PENDING) {

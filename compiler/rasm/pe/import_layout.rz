@@ -1,9 +1,9 @@
-struct PeImportLayout {
-    int start;
-    int rva;
-    int end;
-    int descriptors;
-    int iat;
-    int lookup;
-    int strings;
+type PeImportLayout struct {
+    start i32
+    rva i32
+    end i32
+    descriptors i32
+    iat i32
+    lookup i32
+    strings i32
 }

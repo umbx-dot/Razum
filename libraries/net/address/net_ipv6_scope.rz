@@ -1,10 +1,12 @@
-import net.types;
+import (
+    net.types
+)
 
-bool net_ipv6_scope(NetAddress *address, uint interface_index) {
-    if (net_address_family(address) != NET_IPV6) {
-        return false;
+func net_ipv6_scope(address *NetAddress, interface_index u32) bool {
+    if net_address_family(address) != NET_IPV6 {
+        return false
     }
-    uint *scope = (uint *)&address.bytes[24];
-    *scope = interface_index;
-    return true;
+    var scope *u32 = (*u32)(&address.bytes[24])
+    *scope = interface_index
+    return true
 }

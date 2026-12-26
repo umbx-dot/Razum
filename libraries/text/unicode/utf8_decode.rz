@@ -1,38 +1,38 @@
-int utf8_decode(string text, long index, int *size) {
-    int lead = (int)text[index];
-    int count = 0;
-    int value = 0;
-    int minimum = 0;
-    if (lead < 0x80) {
-        *size = 1;
-        return lead;
-    } else if (lead >= 0xC2 && lead <= 0xDF) {
-        count = 1;
-        value = lead & 0x1F;
-        minimum = 0x80;
-    } else if (lead >= 0xE0 && lead <= 0xEF) {
-        count = 2;
-        value = lead & 0x0F;
-        minimum = 0x800;
-    } else if (lead >= 0xF0 && lead <= 0xF4) {
-        count = 3;
-        value = lead & 0x07;
-        minimum = 0x10000;
+func utf8_decode(text string, index int, size *i32) i32 {
+    var lead i32 = i32(text[index])
+    var count i32 = 0
+    var value i32 = 0
+    var minimum i32 = 0
+    if lead < 128 {
+        *size = 1
+        return lead
+    } else if lead >= 194 && lead <= 223 {
+        count = 1
+        value = lead & 31
+        minimum = 128
+    } else if lead >= 224 && lead <= 239 {
+        count = 2
+        value = lead & 15
+        minimum = 2048
+    } else if lead >= 240 && lead <= 244 {
+        count = 3
+        value = lead & 7
+        minimum = 65536
     } else {
-        *size = 1;
-        return 0xFFFD;
+        *size = 1
+        return 65533
     }
-    for (int step = 1; step <= count; step++) {
-        int next = (int)text[index + step];
-        if ((next & 0xC0) != 0x80) {
-            *size = step;
-            return 0xFFFD;
+    for step := i32(1); step <= count; step++ {
+        var next i32 = i32(text[index + step])
+        if (next & 192) != 128 {
+            *size = step
+            return 65533
         }
-        value = (value << 6) | (next & 0x3F);
+        value = value << 6 | next & 63
     }
-    *size = count + 1;
-    if (value < minimum || value > 0x10FFFF || (value >= 0xD800 && value <= 0xDFFF)) {
-        return 0xFFFD;
+    *size = count + 1
+    if value < minimum || value > 1114111 || value >= 55296 && value <= 57343 {
+        return 65533
     }
-    return value;
+    return value
 }

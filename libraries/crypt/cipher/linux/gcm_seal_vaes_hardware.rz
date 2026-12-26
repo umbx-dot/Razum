@@ -1,5 +1,4 @@
-void gcm_seal_vaes_hardware(byte *round_keys, int rounds, byte *nonce, byte *h_table, ulong *hash,
-                            byte *input, byte *output, long blocks) {
+func gcm_seal_vaes_hardware(round_keys *byte, rounds i32, nonce *byte, h_table *byte, hash *u64, input *byte, output *byte, blocks int) {
     asm {
         mov r11, [rsp + .blocks]
         test r11, r11

@@ -1,3 +1,0 @@
-bool copy_file(string from, string to) {
-    return copy_regular_file(from, to, false);
-}

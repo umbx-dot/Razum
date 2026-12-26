@@ -1,66 +1,64 @@
-import bytes.write_ordered;
-import elf.abi32;
+import (
+    bytes.write_ordered
+    elf.abi32
+)
 
-const int ELF32_BASE = 0x400000;
-const int ELF32_PAGE = 65536;
+const ELF32_BASE i32 = 4194304
+const ELF32_PAGE i32 = 65536
 
-int elf32_code_offset(int data_memory) {
-    return data_memory > 0 ? 160 : 128;
+func elf32_code_offset(data_memory i32) i32 {
+    return data_memory > 0 ? 160 : 128
 }
 
-void elf32_segment(byte image[], int at, bool big, int offset, int address, int size, int memory, uint flags) {
-    encoder_write_ordered(image, at, 1, 4, big);
-    encoder_write_ordered(image, at + 4, (uint)offset, 4, big);
-    encoder_write_ordered(image, at + 8, (uint)address, 4, big);
-    encoder_write_ordered(image, at + 12, (uint)address, 4, big);
-    encoder_write_ordered(image, at + 16, (uint)size, 4, big);
-    encoder_write_ordered(image, at + 20, (uint)memory, 4, big);
-    encoder_write_ordered(image, at + 24, flags, 4, big);
-    encoder_write_ordered(image, at + 28, ELF32_PAGE, 4, big);
+func elf32_segment(image []byte, at i32, big bool, offset i32, address i32, size i32, memory i32, flags u32) {
+    encoder_write_ordered(image, at, 1, 4, big)
+    encoder_write_ordered(image, at + 4, u32(offset), 4, big)
+    encoder_write_ordered(image, at + 8, u32(address), 4, big)
+    encoder_write_ordered(image, at + 12, u32(address), 4, big)
+    encoder_write_ordered(image, at + 16, u32(size), 4, big)
+    encoder_write_ordered(image, at + 20, u32(memory), 4, big)
+    encoder_write_ordered(image, at + 24, flags, 4, big)
+    encoder_write_ordered(image, at + 28, ELF32_PAGE, 4, big)
 }
 
-int elf32_header(byte image[], Elf32Abi abi, int size, int entry, int data_offset, int data_size, int data_memory) {
-    int machine = elf32_machine(abi);
-    int code = elf32_code_offset(data_memory);
-    int alignment = elf32_instruction_alignment(abi);
-    if (!machine || size <= 0 || size > image.length - code || entry < 0 || entry > size - alignment ||
-        entry % alignment != 0 || data_size < 0 || data_memory < data_size) {
-        return -1;
+func elf32_header(image []byte, abi Elf32Abi, size i32, entry i32, data_offset i32, data_size i32, data_memory i32) i32 {
+    var machine i32 = elf32_machine(abi)
+    var code i32 = elf32_code_offset(data_memory)
+    var alignment i32 = elf32_instruction_alignment(abi)
+    if !machine || size <= 0 || size > image.length - code || entry < 0 || entry > size - alignment || entry % alignment != 0 || data_size < 0 || data_memory < data_size {
+        return -1
     }
-    int end = code + size;
-    if ((long)ELF32_BASE + end > 0x7fffffff ||
-        (data_memory == 0 && data_offset != 0) ||
-        (data_memory > 0 && (data_offset < end || data_offset > image.length - data_size ||
-            (long)ELF32_BASE + ELF32_PAGE + data_offset + data_memory > 0x7fffffff))) {
-        return -1;
+    var end i32 = code + size
+    if int(ELF32_BASE) + end > 2147483647 || data_memory == 0 && data_offset != 0 || data_memory > 0 && (data_offset < end || data_offset > image.length - data_size || int(ELF32_BASE) + ELF32_PAGE + data_offset + data_memory > 2147483647) {
+        return -1
     }
-    bool big = elf32_big_endian(abi);
-    for (int index = 0; index < code; index++) {
-        image[index] = 0;
+    var big bool = elf32_big_endian(abi)
+    for index := i32(0); index < code; index++ {
+        image[index] = 0
     }
-    encoder_write_le(image, 0, 0x464c457f, 4);
-    image[4] = 1;
-    image[5] = (byte)(big ? 2 : 1);
-    image[6] = 1;
-    encoder_write_ordered(image, 16, 2, 2, big);
-    encoder_write_ordered(image, 18, (uint)machine, 2, big);
-    encoder_write_ordered(image, 20, 1, 4, big);
-    encoder_write_ordered(image, 24, (uint)(ELF32_BASE + code + entry), 4, big);
-    encoder_write_ordered(image, 28, 52, 4, big);
-    encoder_write_ordered(image, 36, elf32_flags(abi), 4, big);
-    encoder_write_ordered(image, 40, 52, 2, big);
-    encoder_write_ordered(image, 42, 32, 2, big);
-    encoder_write_ordered(image, 44, (uint)(data_memory > 0 ? 3 : 2), 2, big);
-    encoder_write_ordered(image, 46, 40, 2, big);
-    elf32_segment(image, 52, big, 0, ELF32_BASE, end, end, 5);
-    int stack = 84;
-    if (data_memory > 0) {
-        elf32_segment(image, stack, big, data_offset, ELF32_BASE + ELF32_PAGE + data_offset, data_size, data_memory, 6);
-        stack += 32;
-        end = data_offset + data_size;
+    encoder_write_le(image, 0, 1179403647, 4)
+    image[4] = 1
+    image[5] = byte(big ? 2 : 1)
+    image[6] = 1
+    encoder_write_ordered(image, 16, 2, 2, big)
+    encoder_write_ordered(image, 18, u32(machine), 2, big)
+    encoder_write_ordered(image, 20, 1, 4, big)
+    encoder_write_ordered(image, 24, u32(ELF32_BASE + code + entry), 4, big)
+    encoder_write_ordered(image, 28, 52, 4, big)
+    encoder_write_ordered(image, 36, elf32_flags(abi), 4, big)
+    encoder_write_ordered(image, 40, 52, 2, big)
+    encoder_write_ordered(image, 42, 32, 2, big)
+    encoder_write_ordered(image, 44, u32(data_memory > 0 ? 3 : 2), 2, big)
+    encoder_write_ordered(image, 46, 40, 2, big)
+    elf32_segment(image, 52, big, 0, ELF32_BASE, end, end, 5)
+    var stack i32 = 84
+    if data_memory > 0 {
+        elf32_segment(image, stack, big, data_offset, ELF32_BASE + ELF32_PAGE + data_offset, data_size, data_memory, 6)
+        stack += 32
+        end = data_offset + data_size
     }
-    encoder_write_ordered(image, stack, 0x6474e551, 4, big);
-    encoder_write_ordered(image, stack + 24, 6, 4, big);
-    encoder_write_ordered(image, stack + 28, 16, 4, big);
-    return end;
+    encoder_write_ordered(image, stack, 1685382481, 4, big)
+    encoder_write_ordered(image, stack + 24, 6, 4, big)
+    encoder_write_ordered(image, stack + 28, 16, 4, big)
+    return end
 }

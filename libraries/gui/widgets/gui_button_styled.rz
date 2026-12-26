@@ -1,41 +1,42 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.draw;
-import gui.input;
-import gui.layout;
-import gui.editing;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
 
-
-bool gui_button_styled(string label, bool primary) {
-    int id = gui_next_id();
-    int start = gui.text_used;
-    int length = gui_wide(label, -1);
-    double text_width = gui_measure(GUI_STRONG, start, length, 0);
-    gui_allocate(text_width + 32, 36);
-    double x = gui.slot_x;
-    double y = gui.slot_y;
-    double width = gui.slot_width;
-    double height = gui.slot_height;
-    bool hovered = gui_hovered(id, x, y, width, height);
-    bool clicked = gui_clicked(id, hovered);
-    if (hovered) {
-        gui.cursor = GUI_CURSOR_HAND;
+func gui_button_styled(label string, primary bool) bool {
+    var id i32 = gui_next_id()
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(label, -1)
+    var text_width float = gui_measure(GUI_STRONG, start, length, 0)
+    gui_allocate(text_width + 32, 36)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var width float = gui.slot_width
+    var height float = gui.slot_height
+    var hovered bool = gui_hovered(id, x, y, width, height)
+    var clicked bool = gui_clicked(id, hovered)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
     }
-    double hover = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0);
-    double press = gui_animate(gui.motion, id, gui.active == id && hovered ? 1.0 : 0.0);
-    uint base = primary ? gui.theme.accent : gui.theme.surface;
-    uint lit = primary ? gui_mix(base, 0xFFFFFFFF, 0.12) : gui.theme.raised;
-    uint color = gui_mix(gui_mix(base, lit, hover), 0xFF000000, 0.12 * press);
-    double inset = press;
-    if (primary) {
-        gui_shadow(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, 6, gui_fade(gui.theme.shadow, 0.5 + 0.5 * hover));
+    var hover float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    var press float = gui_animate(gui.motion, id, gui.active == id && hovered ? 1.0 : 0.0)
+    var base u32 = primary ? gui.theme.accent : gui.theme.surface
+    var lit u32 = primary ? gui_mix(base, 4294967295, 0.12) : gui.theme.raised
+    var color u32 = gui_mix(gui_mix(base, lit, hover), 4278190080, 0.12 * press)
+    var inset float = press
+    if primary {
+        gui_shadow(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, 6, gui_fade(gui.theme.shadow, 0.5 + 0.5 * hover))
     }
-    gui_fill(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, color);
-    if (!primary) {
-        gui_stroke(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, 1, gui.theme.border);
+    gui_fill(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, color)
+    if !primary {
+        gui_stroke(x + inset, y + inset, width - 2 * inset, height - 2 * inset, 8, 1, gui.theme.border)
     }
-    uint text_color = primary ? gui.theme.accent_text : gui.theme.text;
-    gui_text_at(x + 16, y + (height - gui.line_heights[GUI_STRONG]) / 2, GUI_STRONG, start, length, text_color);
-    return clicked;
+    var text_color u32 = primary ? gui.theme.accent_text : gui.theme.text
+    gui_text_at(x + 16, y + (height - gui.line_heights[GUI_STRONG]) / 2, GUI_STRONG, start, length, text_color)
+    return clicked
 }

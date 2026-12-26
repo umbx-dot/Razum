@@ -1,57 +1,71 @@
-import bridge.instruction;
-import elf.abi32;
-import arm64.condition;
-import bytes.write_le;
-import linux32.mips;
-import linux32.powerpc;
-import linux32.m68k;
-import linux32.sh4;
-import linux32.sparc;
-import linux32.arc700;
+import (
+    bridge.instruction
+    elf.abi32
+    arm64.condition
+    bytes.write_le
+    linux32.mips
+    linux32.powerpc
+    linux32.m68k
+    linux32.sh4
+    linux32.sparc
+    linux32.arc700
+    linux32.riscv32
+    linux32.loong32
+)
 
-int linux32_branch(byte image[], int at, Elf32Abi abi, EncoderInstruction instruction, int target) {
-    bool conditional = instruction.operation == (int)EncoderOperation.JUMP_IF;
-    bool link = instruction.operation == (int)EncoderOperation.CALL;
-    int cc = conditional ? (int)instruction.second : -1;
-    if (abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32) {
-        return mips32_branch(image, at, elf32_big_endian(abi), target, link, cc);
+func linux32_branch(image []byte, at i32, abi Elf32Abi, instruction EncoderInstruction, target i32) i32 {
+    var conditional bool = instruction.operation == i32(EncoderOperation.JUMP_IF)
+    var link bool = instruction.operation == i32(EncoderOperation.CALL)
+    var cc i32 = conditional ? i32(instruction.second) : -1
+    if abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.MIPSEL_O32 {
+        return mips32_branch(image, at, elf32_big_endian(abi), target, link, cc)
     }
-    if (abi == Elf32Abi.POWERPC) {
-        return ppc32_branch(image, at, target, link, cc);
+    if abi == Elf32Abi.POWERPC {
+        return ppc32_branch(image, at, target, link, cc)
     }
-    if (abi == Elf32Abi.M68K) {
-        return m68k_branch(image, at, target, link, cc);
+    if abi == Elf32Abi.M68K {
+        return m68k_branch(image, at, target, link, cc)
     }
-    if (abi == Elf32Abi.SH4) {
-        return sh4_branch(image, at, target, link, cc);
+    if abi == Elf32Abi.SH4 {
+        return sh4_branch(image, at, target, link, cc)
     }
-    if (abi == Elf32Abi.SPARC) {
-        return sparc32_branch(image, at, target, link, cc);
+    if abi == Elf32Abi.SPARC {
+        return sparc32_branch(image, at, target, link, cc)
     }
-    if (abi == Elf32Abi.ARC700) {
-        return arc700_branch(image, at, target, link, cc);
+    if abi == Elf32Abi.ARC700 {
+        return arc700_branch(image, at, target, link, cc)
     }
-    if (abi == Elf32Abi.I386) {
-        if (conditional) {
-            if (instruction.second > 15) { return -1; }
-            image[at] = 0x0f;
-            image[at + 1] = (byte)(0x80 | instruction.second);
-            at += 2;
+    if abi == Elf32Abi.RISCV32 {
+        return riscv32_branch(image, at, target, link, cc)
+    }
+    if abi == Elf32Abi.LOONG32 {
+        return loong32_branch(image, at, target, link, cc)
+    }
+    if abi == Elf32Abi.I386 {
+        if conditional {
+            if instruction.second > 15 {
+                return -1
+            }
+            image[at] = 15
+            image[at + 1] = byte(128 | instruction.second)
+            at += 2
         } else {
-            image[at] = (byte)(link ? 0xe8 : 0xe9);
-            at++;
+            image[at] = byte(link ? 232 : 233)
+            at++
         }
-        encoder_write_le(image, at, (uint)(target - at - 4), 4);
-        return at + 4;
+        encoder_write_le(image, at, u32(target - at - 4), 4)
+        return at + 4
     }
-    if (abi == Elf32Abi.ARM_EABI) {
-        int condition = conditional ? arm64_condition(instruction.second) : 14;
-        int delta = target - at - 8;
-        if (condition < 0 || (delta & 3) != 0 || delta < -33554432 || delta > 33554428) { return -1; }
-        uint word = (uint)(link ? 0x0b000000 : 0x0a000000);
-        word |= ((uint)condition << 28) | (((uint)delta >> 2) & 0x00ffffff);
-        encoder_write_le(image, at, word, 4);
-        return at + 4;
+    if abi == Elf32Abi.ARM_EABI {
+        var condition i32 = conditional ? arm64_condition(instruction.second) : 14
+        var delta i32 = target - at - 8
+        if condition < 0 || (delta & 3) != 0 || delta < -33554432 || delta > 33554428 {
+            return -1
+        }
+        var word u32 = u32(link ? 184549376 : 167772160)
+        word |= u32(condition) << 28 | u32(delta) >> 2 & 16777215
+        encoder_write_le(image, at, word, 4)
+        return at + 4
     }
-    return -1;
+    return -1
 }

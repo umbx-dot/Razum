@@ -1,19 +1,35 @@
-import text;
-import process;
+import (
+    text
+    process
+)
 
-int http_wss_open_platform(HttpWebSocket *socket, string url, int timeout_ms, string ca_file) {
-    long child = 0;
-    long channel = http_backend_start("--websocket", &child);
-    if (channel < 0) { return (int)channel; }
-    int sizes[4] = {(int)length(url), (int)length(ca_file), timeout_ms, socket.max_message};
-    long deadline = process_clock() + (long)timeout_ms + 100;
-    int result = http_backend_transfer(channel, (long)&sizes[0], 16, true, deadline);
-    if (result == 0) { result = http_backend_transfer(channel, (long)url, sizes[0], true, deadline); }
-    if (result == 0) { result = http_backend_transfer(channel, (long)ca_file, sizes[1], true, deadline); }
-    int status = HTTP_CLIENT_PROTOCOL;
-    if (result == 0) { result = http_backend_transfer(channel, (long)&status, 4, false, deadline); }
-    if (result == 0) { result = status; }
-    if (result != 0) { http_backend_stop(channel, child); }
-    else { socket.socket = channel; socket.native_one = child; }
-    return result;
+func http_wss_open_platform(socket *HttpWebSocket, url string, timeout_ms i32, ca_file string) i32 {
+    var child int = 0
+    var channel int = http_backend_start("--websocket", &child)
+    if channel < 0 {
+        return i32(channel)
+    }
+    var sizes [4]i32 = {i32(length(url)), i32(length(ca_file)), timeout_ms, socket.max_message}
+    var deadline int = process_clock() + int(timeout_ms) + 100
+    var result i32 = http_backend_transfer(channel, int(&sizes[0]), 16, true, deadline)
+    if result == 0 {
+        result = http_backend_transfer(channel, int(url), sizes[0], true, deadline)
+    }
+    if result == 0 {
+        result = http_backend_transfer(channel, int(ca_file), sizes[1], true, deadline)
+    }
+    var status i32 = HTTP_CLIENT_PROTOCOL
+    if result == 0 {
+        result = http_backend_transfer(channel, int(&status), 4, false, deadline)
+    }
+    if result == 0 {
+        result = status
+    }
+    if result != 0 {
+        http_backend_stop(channel, child)
+    } else {
+        socket.socket = channel
+        socket.native_one = child
+    }
+    return result
 }

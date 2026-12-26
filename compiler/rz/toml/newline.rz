@@ -1,13 +1,15 @@
-import peek
+import (
+    peek
+)
 
-bool toml_newline(TomlReader *reader) {
-    if (toml_peek(reader, 0) == "\n") {
-        reader->pos++
-    } else if (toml_peek(reader, 0) == "\r" && toml_peek(reader, 1) == "\n") {
-        reader->pos += 2
+func toml_newline(reader *TomlReader) bool {
+    if toml_peek(reader, 0) == "\n" {
+        reader.pos++
+    } else if toml_peek(reader, 0) == "\r" && toml_peek(reader, 1) == "\n" {
+        reader.pos += 2
     } else {
         return false
     }
-    reader->line++
+    reader.line++
     return true
 }

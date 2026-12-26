@@ -1,0 +1,15 @@
+import (
+    constants
+    system_call
+)
+
+func linux_dup_to(source int, target int) int {
+    if SYS_DUP2 >= 0 {
+        return system_call(SYS_DUP2, source, target, 0, 0)
+    }
+    if source == target {
+        var flags int = system_call(SYS_FCNTL, source, F_GETFD, 0, 0)
+        return flags < 0 ? flags : target
+    }
+    return system_call(SYS_DUP3, source, target, 0, 0)
+}

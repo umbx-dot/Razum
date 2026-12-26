@@ -1,0 +1,51 @@
+import (
+    http.state
+)
+
+func (response *HttpResponse) status(code i32) *HttpResponse {
+    http_status(response, code)
+    return response
+}
+
+func (response *HttpResponse) header(name string, value string) *HttpResponse {
+    http_set_header(response, name, value)
+    return response
+}
+
+func (response *HttpResponse) text(body string) {
+    http_text(response, body)
+}
+
+func (response *HttpResponse) html(body string) {
+    http_html(response, body)
+}
+
+func (response *HttpResponse) json(body string) {
+    http_json(response, body)
+}
+
+func (response *HttpResponse) write(text string) {
+    http_write(response, text)
+}
+
+func (response *HttpResponse) bytes(data []byte, content_type string) {
+    http_content_type(response, content_type)
+    response.body_length = 0
+    if data.length > 0 {
+        http_write_bytes(response, (*char)(&data[0]), data.length)
+    }
+}
+
+func (response *HttpResponse) redirect(location string) {
+    http_redirect(response, location)
+}
+
+func (response *HttpResponse) error(code i32, message string) {
+    http_status(response, code)
+    http_text(response, message)
+}
+
+func (response *HttpResponse) no_content() {
+    http_status(response, 204)
+    response.body_length = 0
+}

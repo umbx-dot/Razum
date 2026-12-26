@@ -1,0 +1,12 @@
+type FileBuffer struct {
+    bytes []byte
+    used i32
+}
+
+type FileBufferStatus enum {
+    OK
+    INVALID_PATH
+    OPEN_FAILED
+    READ_FAILED
+    TOO_SMALL
+}

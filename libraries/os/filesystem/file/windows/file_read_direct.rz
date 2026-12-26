@@ -1,0 +1,12 @@
+import (
+    windows
+)
+
+func file_read_direct(file File, data *byte, count int) int {
+    var chunk u32 = count > 2147483647 ? 2147483647 : u32(count)
+    var got [1]u32
+    if ReadFile(file.handle, (*char)(data), chunk, got, 0) == 0 {
+        return 0
+    }
+    return got[0]
+}

@@ -1,35 +1,37 @@
-import crypt.hash;
+import (
+    crypt.hash
+)
 
-bool hmac_start(Hasher hasher, Hash kind, byte *key, long key_length) {
-    if (key_length < 0 || !hash_start(hasher, kind)) {
-        hasher.active = false;
-        return false;
+func hmac_start(hasher Hasher, kind Hash, key *byte, key_length int) bool {
+    if key_length < 0 || !hash_start(hasher, kind) {
+        hasher.active = false
+        return false
     }
-    long block_size = hash_block_size(kind);
-    byte padded[128];
-    for (int index = 0; index < 128; index++) {
-        padded[index] = 0;
+    var block_size int = hash_block_size(kind)
+    var padded [128]byte
+    for index := i32(0); index < 128; index++ {
+        padded[index] = 0
     }
-    if (key_length > block_size) {
-        Hasher shortened;
-        hash_start(shortened, kind);
-        hash_update(shortened, key, key_length);
-        byte digest[64];
-        long size = hash_finish(shortened, digest);
-        for (long index = 0; index < size; index++) {
-            padded[index] = digest[index];
+    if key_length > block_size {
+        var shortened Hasher
+        hash_start(shortened, kind)
+        hash_update(shortened, key, key_length)
+        var digest [64]byte
+        var size int = hash_finish(shortened, digest)
+        for index := 0; index < size; index++ {
+            padded[index] = digest[index]
         }
     } else {
-        for (long index = 0; index < key_length; index++) {
-            padded[index] = key[index];
+        for index := 0; index < key_length; index++ {
+            padded[index] = key[index]
         }
     }
-    byte inner[128];
-    for (long index = 0; index < block_size; index++) {
-        inner[index] = (byte)(padded[index] ^ 0x36);
-        hasher.outer[index] = (byte)(padded[index] ^ 0x5C);
+    var inner [128]byte
+    for index := 0; index < block_size; index++ {
+        inner[index] = byte(padded[index] ^ 54)
+        hasher.outer[index] = byte(padded[index] ^ 92)
     }
-    hash_update(hasher, &inner[0], block_size);
-    hasher.keyed = true;
-    return true;
+    hash_update(hasher, &inner[0], block_size)
+    hasher.keyed = true
+    return true
 }

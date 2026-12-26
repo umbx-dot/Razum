@@ -48,6 +48,7 @@ int compile_project_batch(const char *path) {
         free(import_folders.items);
         import_folders = (PointerList){0};
         diagnostic_source_path = "<input>";
+        clear_diagnostic_sources();
         diagnostic_count = 0;
         arena_clear(&job);
     }

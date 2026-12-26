@@ -1,28 +1,29 @@
-import gui.state;
-import linux;
+import (
+    gui.state
+    linux
+)
 
-void gui_wl_clipboard_event(GuiWaylandClipboard *entry, int opcode) {
-    if (opcode == 2) {
-        uint destroy[2];
-        gui_wl_request(entry.source, 1, destroy);
-        entry.source = 0;
-        return;
+func gui_wl_clipboard_event(entry *GuiWaylandClipboard, opcode i32) {
+    if opcode == 2 {
+        var destroy [2]u32
+        gui_wl_request(entry.source, 1, destroy)
+        entry.source = 0
+        return
     }
-    long fd = gui_wl_take_fd();
-    if (fd < 0) {
-        return;
+    var fd int = gui_wl_take_fd()
+    if fd < 0 {
+        return
     }
-    long previous = 0;
-    long mask = 1 << (SIGPIPE - 1);
-    long zero[2];
-    long flags = system_call(SYS_FCNTL, fd, 3, 0, 0);
-    if (flags >= 0 && system_call(SYS_FCNTL, fd, 4, flags | O_NONBLOCK, 0) >= 0 &&
-        system_call(SYS_RT_SIGPROCMASK, 0, (long)&mask, (long)&previous, 8) == 0) {
-        long result = system_call(SYS_WRITE, fd, (long)&entry.data[0], entry.length, 0);
-        if (result == -32 && (previous & mask) == 0) {
-            system_call(SYS_RT_SIGTIMEDWAIT, (long)&mask, 0, (long)&zero[0], 8);
+    var previous int = 0
+    var mask int = 1 << SIGPIPE - 1
+    var zero [2]int
+    var flags int = system_call(SYS_FCNTL, fd, 3, 0, 0)
+    if flags >= 0 && system_call(SYS_FCNTL, fd, 4, flags | O_NONBLOCK, 0) >= 0 && system_call(SYS_RT_SIGPROCMASK, 0, int(&mask), int(&previous), 8) == 0 {
+        var result int = system_call(SYS_WRITE, fd, int(&entry.data[0]), entry.length, 0)
+        if result == -32 && (previous & mask) == 0 {
+            system_call(SYS_RT_SIGTIMEDWAIT, int(&mask), 0, int(&zero[0]), 8)
         }
-        system_call(SYS_RT_SIGPROCMASK, 2, (long)&previous, 0, 8);
+        system_call(SYS_RT_SIGPROCMASK, 2, int(&previous), 0, 8)
     }
-    system_call(SYS_CLOSE, fd, 0, 0, 0);
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
 }

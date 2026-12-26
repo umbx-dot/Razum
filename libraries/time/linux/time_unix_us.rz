@@ -1,5 +1,7 @@
-import time_linux_ticks
+import (
+    time_linux_ticks
+)
 
-long time_unix_us() {
+func time_unix_us() int {
     return time_linux_ticks(0, false)
 }

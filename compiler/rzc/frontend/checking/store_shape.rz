@@ -1,63 +1,62 @@
-import checking.type_shape
-import checking.scalar_types
-import checking.same_shape
-import checking.store_value
+import (
+    checking.type_shape
+    checking.scalar_types
+    checking.same_shape
+    checking.store_value
+)
 
-export bool rzc_store_shape(CheckScalarType types[], CheckTypeShape *target, CheckStoreValue *value) {
-    int wanted_mode = target.mode
-    CheckTypeShape *given = value.shape
-    int value_mode = given == null ? CHECK_POINTER_RAW : given.mode
-    int source = value.scalar.type
-    if (target.kind == CHECK_SHAPE_ARRAY && wanted_mode != CHECK_POINTER_RAW) {
-        if (given == null || !rzc_same_shape(target.element, given.element)) {
+export func rzc_store_shape(types []CheckScalarType, target *CheckTypeShape, value *CheckStoreValue) bool {
+    var wanted_mode i32 = target.mode
+    var given *CheckTypeShape = value.shape
+    var value_mode i32 = given == nil ? CHECK_POINTER_RAW : given.mode
+    var source i32 = value.scalar.type
+    if target.kind == CHECK_SHAPE_ARRAY && wanted_mode != CHECK_POINTER_RAW {
+        if given == nil || !rzc_same_shape(target.element, given.element) {
             return false
         }
-        if (wanted_mode == CHECK_POINTER_OWNED) {
-            if (target.count == -2) {
+        if wanted_mode == CHECK_POINTER_OWNED {
+            if target.count == -2 {
                 return source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED && given.count == -2
             }
-            return (source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED && given.count != -2) ||
-                   (value.allocated && value.allocation_array)
+            return source == CHECK_SHAPE_ARRAY && value_mode == CHECK_POINTER_OWNED && given.count != -2 || value.allocated && value.allocation_array
         }
-        bool owned_field = value.field && value_mode == CHECK_POINTER_OWNED
-        return source == CHECK_SHAPE_ARRAY && (value.named || owned_field || value.returned_view) &&
-               (wanted_mode == CHECK_POINTER_SHARED || (value_mode != CHECK_POINTER_SHARED && given.count != -2))
+        var owned_field bool = value.field && value_mode == CHECK_POINTER_OWNED
+        return source == CHECK_SHAPE_ARRAY && (value.named || owned_field || value.returned_view) && (wanted_mode == CHECK_POINTER_SHARED || value_mode != CHECK_POINTER_SHARED && given.count != -2)
     }
-    if (wanted_mode != CHECK_POINTER_RAW) {
-        if (source != CHECK_SHAPE_POINTER || given == null || !rzc_same_shape(target.element, given.element)) {
+    if wanted_mode != CHECK_POINTER_RAW {
+        if source != CHECK_SHAPE_POINTER || given == nil || !rzc_same_shape(target.element, given.element) {
             return false
         }
-        if (wanted_mode == CHECK_POINTER_OWNED) {
-            return value_mode == CHECK_POINTER_OWNED || (value.allocated && !value.allocation_array)
+        if wanted_mode == CHECK_POINTER_OWNED {
+            return value_mode == CHECK_POINTER_OWNED || value.allocated && !value.allocation_array
         }
-        return value.address || value_mode == wanted_mode ||
-               (wanted_mode == CHECK_POINTER_SHARED && value_mode == CHECK_POINTER_EXCLUSIVE)
+        return value.address || value_mode == wanted_mode || wanted_mode == CHECK_POINTER_SHARED && value_mode == CHECK_POINTER_EXCLUSIVE
     }
-    if (value_mode != CHECK_POINTER_RAW) {
+    if value_mode != CHECK_POINTER_RAW {
         return target.kind == CHECK_SCALAR_STRING && source == CHECK_SHAPE_ARRAY &&
-               value_mode == CHECK_POINTER_OWNED && given != null && given.count == -2 &&
-               given.element != null && given.element.kind == CHECK_SCALAR_CHAR
+               given != nil && given.element != nil && given.element.kind == CHECK_SCALAR_CHAR &&
+               (value_mode == CHECK_POINTER_OWNED && given.count == -2 || value_mode == CHECK_POINTER_SHARED)
     }
-    if (target.enumeration != null) {
-        return source == CHECK_SCALAR_INT && given != null && given.enumeration == target.enumeration
+    if target.enumeration != nil {
+        return source == CHECK_SCALAR_INT && given != nil && given.enumeration == target.enumeration
     }
-    if (target.kind == CHECK_SHAPE_FUNCTION) {
-        return (source == CHECK_SHAPE_POINTER && given == null) || (source == CHECK_SHAPE_FUNCTION && rzc_same_shape(given, target))
+    if target.kind == CHECK_SHAPE_FUNCTION {
+        return source == CHECK_SHAPE_POINTER && given == nil || source == CHECK_SHAPE_FUNCTION && rzc_same_shape(given, target)
     }
-    if (source == CHECK_SHAPE_FUNCTION) {
+    if source == CHECK_SHAPE_FUNCTION {
         return false
     }
-    if (target.kind == CHECK_SHAPE_POINTER) {
-        if (source == CHECK_SHAPE_POINTER) {
-            return given == null || rzc_same_shape(given.element, target.element)
+    if target.kind == CHECK_SHAPE_POINTER {
+        if source == CHECK_SHAPE_POINTER {
+            return given == nil || rzc_same_shape(given.element, target.element)
         }
-        if (source == CHECK_SHAPE_ARRAY) {
+        if source == CHECK_SHAPE_ARRAY {
             return rzc_same_shape(given.element, target.element)
         }
         return source == CHECK_SCALAR_STRING && target.element.kind == CHECK_SCALAR_CHAR
     }
-    if (source == CHECK_SHAPE_POINTER) {
-        return target.kind == CHECK_SCALAR_STRING && given != null && given.element != null && given.element.kind == CHECK_SCALAR_CHAR
+    if source == CHECK_SHAPE_POINTER {
+        return target.kind == CHECK_SCALAR_STRING && (given == nil || given.element != nil && given.element.kind == CHECK_SCALAR_CHAR)
     }
     return rzc_store_value(types, target.kind, value)
 }

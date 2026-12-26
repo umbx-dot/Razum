@@ -1,12 +1,14 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.draw;
-import gui.input;
-import gui.layout;
-import gui.editing;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
 
-void gui_separator() {
-    gui_allocate(0, 1);
-    gui_fill(gui.slot_x, gui.slot_y, gui.slot_width, 1, 0, gui.theme.border);
+func gui_separator() {
+    gui_allocate(0, 1)
+    gui_fill(gui.slot_x, gui.slot_y, gui.slot_width, 1, 0, gui.theme.border)
 }

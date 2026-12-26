@@ -1,10 +1,12 @@
-import windows;
-import winsock;
+import (
+    windows
+    winsock
+)
 
-void http_reset_overlapped(OVERLAPPED overlapped) {
-    overlapped.internal = 0;
-    overlapped.internal_high = 0;
-    overlapped.offset = 0;
-    overlapped.offset_high = 0;
-    overlapped.event = 0;
+func http_reset_overlapped(overlapped OVERLAPPED) {
+    overlapped.internal = 0
+    overlapped.internal_high = 0
+    overlapped.offset = 0
+    overlapped.offset_high = 0
+    overlapped.event = 0
 }

@@ -1,4 +1,4 @@
-void print_string(string text) {
+func print_string(text string) {
     asm {
         call rz@lock_output
         mov rcx, qword [rsp + .text]

@@ -1,0 +1,14 @@
+func system_call(number int, first int, second int, third int, fourth int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rax, qword [rsp + 16 + .number]
+        mov rdi, qword [rsp + 16 + .first]
+        mov rsi, qword [rsp + 16 + .second]
+        mov rdx, qword [rsp + 16 + .third]
+        mov r10, qword [rsp + 16 + .fourth]
+        syscall
+        pop rdi
+        pop rsi
+    }
+}

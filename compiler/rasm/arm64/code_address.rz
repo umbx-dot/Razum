@@ -1,23 +1,25 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-const int ARM64_CODE_ADDRESS_SIZE = 16;
+const ARM64_CODE_ADDRESS_SIZE i32 = 16
 
-void arm64_code_address(byte image[], int at, int target, uint reg) {
-    int distance = target - at;
-    if (distance >= -1048576 && distance <= 1048575) {
-        uint bits = (uint)distance & 0x1fffff;
-        uint address = 0x10000000 | ((bits & 3) << 29) | ((bits >> 2) << 5) | reg;
-        encoder_write_le(image, at, address, 4);
-        for (int offset = 4; offset < ARM64_CODE_ADDRESS_SIZE; offset += 4) {
-            encoder_write_le(image, at + offset, 0xd503201f, 4);
+func arm64_code_address(image []byte, at i32, target i32, reg u32) {
+    var distance i32 = target - at
+    if distance >= -1048576 && distance <= 1048575 {
+        var bits u32 = u32(distance) & 2097151
+        var address u32 = 268435456 | (bits & 3) << 29 | bits >> 2 << 5 | reg
+        encoder_write_le(image, at, address, 4)
+        for offset := i32(4); offset < ARM64_CODE_ADDRESS_SIZE; offset += 4 {
+            encoder_write_le(image, at + offset, 3573751839, 4)
         }
-        return;
+        return
     }
-    uint amount = (uint)(distance < 0 ? -distance : distance);
-    uint scratch = reg == 9 ? (uint)10 : (uint)9;
-    encoder_write_le(image, at, 0x10000000 | reg, 4);
-    encoder_write_le(image, at + 4, 0x52800000 | ((amount & 65535) << 5) | scratch, 4);
-    encoder_write_le(image, at + 8, 0x72a00000 | ((amount >> 16) << 5) | scratch, 4);
-    uint operation = (uint)(distance < 0 ? 0xcb000000 : 0x8b000000);
-    encoder_write_le(image, at + 12, operation | (scratch << 16) | (reg << 5) | reg, 4);
+    var amount u32 = u32(distance < 0 ? -distance : distance)
+    var scratch u32 = reg == 9 ? u32(10) : u32(9)
+    encoder_write_le(image, at, 268435456 | reg, 4)
+    encoder_write_le(image, at + 4, 1384120320 | (amount & 65535) << 5 | scratch, 4)
+    encoder_write_le(image, at + 8, 1923088384 | amount >> 16 << 5 | scratch, 4)
+    var operation u32 = u32(distance < 0 ? 3405774848 : 2332033024)
+    encoder_write_le(image, at + 12, operation | scratch << 16 | reg << 5 | reg, 4)
 }

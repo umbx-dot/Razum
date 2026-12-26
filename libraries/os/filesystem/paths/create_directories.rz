@@ -1,0 +1,24 @@
+import (
+    text
+)
+
+func create_directories(path string) bool {
+    var prefix [260]char
+    var count int = length(path)
+    if count >= prefix.length {
+        return false
+    }
+    for index := 0; index < count; index++ {
+        var next char = path[index]
+        var is_separator bool = next == "\\" || next == "/"
+        if is_separator && index > 0 && path[index - 1] != ":" {
+            prefix[index] = "\0"
+            if !create_directory(prefix) {
+                return false
+            }
+        }
+        prefix[index] = next
+    }
+    prefix[count] = "\0"
+    return create_directory(prefix)
+}

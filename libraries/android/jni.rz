@@ -1,0 +1,33 @@
+const JNI_FALSE byte = 0
+const JNI_TRUE byte = 1
+
+const JNI_OK i32 = 0
+const JNI_ERR i32 = -1
+const JNI_EDETACHED i32 = -2
+const JNI_EVERSION i32 = -3
+const JNI_ENOMEM i32 = -4
+const JNI_EEXIST i32 = -5
+const JNI_EINVAL i32 = -6
+
+const JNI_COMMIT i32 = 1
+const JNI_ABORT i32 = 2
+
+const JNI_VERSION_1_2 i32 = 65538
+const JNI_VERSION_1_4 i32 = 65540
+const JNI_VERSION_1_6 i32 = 65542
+
+const ANDROID_LOG_UNKNOWN i32 = 0
+const ANDROID_LOG_DEFAULT i32 = 1
+const ANDROID_LOG_VERBOSE i32 = 2
+const ANDROID_LOG_DEBUG i32 = 3
+const ANDROID_LOG_INFO i32 = 4
+const ANDROID_LOG_WARN i32 = 5
+const ANDROID_LOG_ERROR i32 = 6
+const ANDROID_LOG_FATAL i32 = 7
+const ANDROID_LOG_SILENT i32 = 8
+
+type JniMethod struct {
+    name string
+    signature string
+    fn *byte
+}

@@ -33,7 +33,7 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
         EncoderOperation operation;
     } leaves[] = {
         {"<rzc>/libraries/json/strings/json_ascii_end.rz", ENCODER_ARM64_JSON_ASCII_END},
-        {"<rzc>/libraries/filesystem/file/file_copy_bytes.rz", ENCODER_ARM64_COPY_BYTES},
+        {"<rzc>/libraries/os/filesystem/file/file_copy_bytes.rz", ENCODER_ARM64_COPY_BYTES},
         {"<rzc>/libraries/http/memory/http_copy.rz", ENCODER_ARM64_COPY_BYTES},
         {"<rzc>/libraries/http/memory/http_find.rz", ENCODER_ARM64_FIND_BYTE},
         {"<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz", ENCODER_ARM64_FILL_PIXELS},
@@ -55,7 +55,7 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
         internal_instruction(program, ENCODER_RET, 0, 0);
         return true;
     }
-    if (strcmp(function->source_path, "<rzc>/libraries/linux/environment_entries.rz") == 0) {
+    if (strcmp(function->source_path, "<rzc>/libraries/os/linux/environment_entries.rz") == 0) {
         internal_instruction(program, ENCODER_LABEL, entry->label, 0);
         internal_instruction(program, console ? ENCODER_ARM64_GET_ENVIRONMENT : ENCODER_ZERO_REG32, ENCODER_RAX, 0);
         internal_instruction(program, ENCODER_RET, 0, 0);

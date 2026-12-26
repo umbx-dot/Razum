@@ -1,47 +1,46 @@
-import bytes.write_le;
-import object.symbol;
+import (
+    bytes.write_le
+    object.symbol
+)
 
-int pe64_dll_exports(byte image[], int at, int rva, EncoderObjectSymbol symbols[], int labels[], byte names[],
-                     byte dll_name[], EncoderLayout *layout) {
-    if (symbols.length == 0) {
-        return at;
+func pe64_dll_exports(image []byte, at i32, rva i32, symbols []EncoderObjectSymbol, labels []i32, names []byte, dll_name []byte, layout *EncoderLayout) i32 {
+    if symbols.length == 0 {
+        return at
     }
-    long directory_size = 40 + symbols.length * 10 + names.length + dll_name.length;
-    if (symbols.length > 65535 || directory_size > image.length - at ||
-        dll_name.length < 2 || dll_name[dll_name.length - 1] != 0) {
-        return -1;
+    var directory_size int = 40 + symbols.length * 10 + names.length + dll_name.length
+    if symbols.length > 65535 || directory_size > image.length - at || dll_name.length < 2 || dll_name[dll_name.length - 1] != 0 {
+        return -1
     }
-    int functions = at + 40;
-    int addresses = functions + (int)(symbols.length * 4);
-    int ordinals = addresses + (int)(symbols.length * 4);
-    int strings = ordinals + (int)(symbols.length * 2);
-    int library = strings + (int)names.length;
-    for (int index = 0; index < 40; index++) {
-        image[at + index] = 0;
+    var functions i32 = at + 40
+    var addresses i32 = functions + i32(symbols.length * 4)
+    var ordinals i32 = addresses + i32(symbols.length * 4)
+    var strings i32 = ordinals + i32(symbols.length * 2)
+    var library i32 = strings + i32(names.length)
+    for index := i32(0); index < 40; index++ {
+        image[at + index] = 0
     }
-    encoder_write_le(image, at + 12, (uint)(rva + library - at), 4);
-    encoder_write_le(image, at + 16, 1, 4);
-    encoder_write_le(image, at + 20, (uint)symbols.length, 4);
-    encoder_write_le(image, at + 24, (uint)symbols.length, 4);
-    encoder_write_le(image, at + 28, (uint)(rva + functions - at), 4);
-    encoder_write_le(image, at + 32, (uint)(rva + addresses - at), 4);
-    encoder_write_le(image, at + 36, (uint)(rva + ordinals - at), 4);
-    for (int index = 0; index < symbols.length; index++) {
-        EncoderObjectSymbol symbol = symbols[index];
-        if (symbol.label < 0 || symbol.label >= labels.length || labels[symbol.label] <= 0 ||
-            symbol.name < 0 || symbol.name >= names.length) {
-            return -1;
+    encoder_write_le(image, at + 12, u32(rva + library - at), 4)
+    encoder_write_le(image, at + 16, 1, 4)
+    encoder_write_le(image, at + 20, u32(symbols.length), 4)
+    encoder_write_le(image, at + 24, u32(symbols.length), 4)
+    encoder_write_le(image, at + 28, u32(rva + functions - at), 4)
+    encoder_write_le(image, at + 32, u32(rva + addresses - at), 4)
+    encoder_write_le(image, at + 36, u32(rva + ordinals - at), 4)
+    for index := i32(0); index < symbols.length; index++ {
+        var symbol EncoderObjectSymbol = symbols[index]
+        if symbol.label < 0 || symbol.label >= labels.length || labels[symbol.label] <= 0 || symbol.name < 0 || symbol.name >= names.length {
+            return -1
         }
-        int target = labels[symbol.label] - 1 - layout.code_offset + layout.code_rva;
-        encoder_write_le(image, functions + 4 * index, (uint)target, 4);
-        encoder_write_le(image, addresses + 4 * index, (uint)(rva + strings + symbol.name - at), 4);
-        encoder_write_le(image, ordinals + 2 * index, (uint)index, 2);
+        var target i32 = labels[symbol.label] - 1 - layout.code_offset + layout.code_rva
+        encoder_write_le(image, functions + 4 * index, u32(target), 4)
+        encoder_write_le(image, addresses + 4 * index, u32(rva + strings + symbol.name - at), 4)
+        encoder_write_le(image, ordinals + 2 * index, u32(index), 2)
     }
-    for (int index = 0; index < names.length; index++) {
-        image[strings + index] = names[index];
+    for index := i32(0); index < names.length; index++ {
+        image[strings + index] = names[index]
     }
-    for (int index = 0; index < dll_name.length; index++) {
-        image[library + index] = dll_name[index];
+    for index := i32(0); index < dll_name.length; index++ {
+        image[library + index] = dll_name[index]
     }
-    return at + (int)directory_size;
+    return at + i32(directory_size)
 }

@@ -1,17 +1,17 @@
-long riscv64_read_long() {
-    char line[256]
+func riscv64_read_long() int {
+    var line [256]char
     riscv64_read_input(line)
-    int index = 0
-    while (line[index] == " " || line[index] == (char)9) {
+    var index i32 = 0
+    for line[index] == " " || line[index] == char(9) {
         index++
     }
-    bool negative = line[index] == "-"
-    if (negative || line[index] == "+") {
+    var negative bool = line[index] == "-"
+    if negative || line[index] == "+" {
         index++
     }
-    long value = 0
-    while (line[index] >= "0" && line[index] <= "9") {
-        value = value * 10 + (int)line[index] - 48
+    var value int = 0
+    for line[index] >= "0" && line[index] <= "9" {
+        value = value * 10 + i32(line[index]) - 48
         index++
     }
     return negative ? -value : value

@@ -1,67 +1,68 @@
-import gui.state;
-import math.real;
+import (
+    gui.state
+    math.real
+)
 
-void gui_shape(double x, double y, double width, double height, double radius, double stroke, uint color) {
-    if (width <= 0 || height <= 0) {
-        return;
+func gui_shape(x float, y float, width float, height float, radius float, stroke float, color u32) {
+    if width <= 0 || height <= 0 {
+        return
     }
-    double shortest = fmin(width, height);
-    radius = fmin(radius, shortest / 2);
-    stroke = stroke * 2 < shortest ? stroke : 0;
-    int top = (int)fmax((double)gui_clip.top, floor(y));
-    int bottom = (int)fmin((double)gui_clip.bottom, ceil(y + height));
-    double half = width / 2;
-    double center = x + half;
-    int x0 = (int)x;
-    int x1 = (int)(x + width);
-    bool aligned_fill = stroke == 0 && x0 == x && x1 == x + width;
-    for (int row = top; row < bottom; row++) {
-        double offset_y = row - y;
-        if (aligned_fill && offset_y + 0.125 >= radius && offset_y + 0.875 <= height - radius) {
-            gui_span(x0, x1, row, color);
-            continue;
+    var shortest float = fmin(width, height)
+    radius = fmin(radius, shortest / 2)
+    stroke = stroke * 2 < shortest ? stroke : 0
+    var top i32 = i32(fmax(float(gui_clip.top), floor(y)))
+    var bottom i32 = i32(fmin(float(gui_clip.bottom), ceil(y + height)))
+    var half float = width / 2
+    var center float = x + half
+    var x0 i32 = i32(x)
+    var x1 i32 = i32(x + width)
+    var aligned_fill bool = stroke == 0 && x0 == x && x1 == x + width
+    for row := i32(top); row < bottom; row++ {
+        var offset_y float = row - y
+        if aligned_fill && offset_y + 0.125 >= radius && offset_y + 0.875 <= height - radius {
+            gui_span(x0, x1, row, color)
+            continue
         }
-        double outer[4];
-        double inner[4];
-        double min_outer = half;
-        double max_outer = 0;
-        double min_inner = half;
-        double max_inner = 0;
-        for (int sample = 0; sample < outer.length; sample++) {
-            double offset = offset_y + (sample + 0.5) / outer.length;
-            outer[sample] = offset >= 0 && offset < height ? half - gui_corner(offset, height, radius) : 0;
-            inner[sample] = stroke > 0 && offset >= stroke && offset < height - stroke ?
-                            half - stroke - gui_corner(offset - stroke, height - 2 * stroke, radius - stroke) : 0;
-            min_outer = outer[sample] < min_outer ? outer[sample] : min_outer;
-            max_outer = outer[sample] > max_outer ? outer[sample] : max_outer;
-            min_inner = inner[sample] < min_inner ? inner[sample] : min_inner;
-            max_inner = inner[sample] > max_inner ? inner[sample] : max_inner;
+        var outer [4]float
+        var inner [4]float
+        var min_outer float = half
+        var max_outer float = 0
+        var min_inner float = half
+        var max_inner float = 0
+        for sample := i32(0); sample < outer.length; sample++ {
+            var offset float = offset_y + (sample + 0.5) / outer.length
+            outer[sample] = offset >= 0 && offset < height ? half - gui_corner(offset, height, radius) : 0
+            inner[sample] = stroke > 0 && offset >= stroke && offset < height - stroke ? half - stroke - gui_corner(offset - stroke, height - 2 * stroke, radius - stroke) : 0
+            min_outer = outer[sample] < min_outer ? outer[sample] : min_outer
+            max_outer = outer[sample] > max_outer ? outer[sample] : max_outer
+            min_inner = inner[sample] < min_inner ? inner[sample] : min_inner
+            max_inner = inner[sample] > max_inner ? inner[sample] : max_inner
         }
-        int start = (int)fmax((double)gui_clip.left, floor(center - max_outer));
-        int end = (int)fmin((double)gui_clip.right, ceil(center + max_outer));
-        int full_left = (int)fmax((double)start, ceil(center - min_outer));
-        int full_right = (int)fmin((double)end, floor(center + min_outer));
-        if (full_left >= full_right) {
-            gui_shape_edge(start, end, row, center, outer, inner, color);
-        } else if (max_inner == 0) {
-            gui_shape_edge(start, full_left, row, center, outer, inner, color);
-            gui_span(full_left, full_right, row, color);
-            gui_shape_edge(full_right, end, row, center, outer, inner, color);
+        var start i32 = i32(fmax(float(gui_clip.left), floor(center - max_outer)))
+        var end i32 = i32(fmin(float(gui_clip.right), ceil(center + max_outer)))
+        var full_left i32 = i32(fmax(float(start), ceil(center - min_outer)))
+        var full_right i32 = i32(fmin(float(end), floor(center + min_outer)))
+        if full_left >= full_right {
+            gui_shape_edge(start, end, row, center, outer, inner, color)
+        } else if max_inner == 0 {
+            gui_shape_edge(start, full_left, row, center, outer, inner, color)
+            gui_span(full_left, full_right, row, color)
+            gui_shape_edge(full_right, end, row, center, outer, inner, color)
         } else {
-            int left = (int)fmin((double)full_right, fmax((double)full_left, floor(center - max_inner)));
-            int right = (int)fmax((double)full_left, fmin((double)full_right, ceil(center + max_inner)));
-            int hole_left = (int)fmax((double)left, ceil(center - min_inner));
-            int hole_right = (int)fmin((double)right, floor(center + min_inner));
-            gui_shape_edge(start, full_left, row, center, outer, inner, color);
-            gui_span(full_left, left, row, color);
-            if (hole_left < hole_right) {
-                gui_shape_edge(left, hole_left, row, center, outer, inner, color);
-                gui_shape_edge(hole_right, right, row, center, outer, inner, color);
+            var left i32 = i32(fmin(float(full_right), fmax(float(full_left), floor(center - max_inner))))
+            var right i32 = i32(fmax(float(full_left), fmin(float(full_right), ceil(center + max_inner))))
+            var hole_left i32 = i32(fmax(float(left), ceil(center - min_inner)))
+            var hole_right i32 = i32(fmin(float(right), floor(center + min_inner)))
+            gui_shape_edge(start, full_left, row, center, outer, inner, color)
+            gui_span(full_left, left, row, color)
+            if hole_left < hole_right {
+                gui_shape_edge(left, hole_left, row, center, outer, inner, color)
+                gui_shape_edge(hole_right, right, row, center, outer, inner, color)
             } else {
-                gui_shape_edge(left, right, row, center, outer, inner, color);
+                gui_shape_edge(left, right, row, center, outer, inner, color)
             }
-            gui_span(right, full_right, row, color);
-            gui_shape_edge(full_right, end, row, center, outer, inner, color);
+            gui_span(right, full_right, row, color)
+            gui_shape_edge(full_right, end, row, center, outer, inner, color)
         }
     }
 }

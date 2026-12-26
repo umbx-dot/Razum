@@ -1,8 +1,7 @@
-long aes_gcm_encrypt(byte target[], byte *key, long key_length, byte *nonce, byte *aad, long aad_length,
-                     byte *data, long length) {
-    AesGcmKey schedule;
-    if (!aes_gcm_key_init(schedule, key, key_length)) {
-        return -1;
+func aes_gcm_encrypt(target []byte, key *byte, key_length int, nonce *byte, aad *byte, aad_length int, data *byte, length int) int {
+    var schedule AesGcmKey
+    if !aes_gcm_key_init(schedule, key, key_length) {
+        return -1
     }
-    return aes_gcm_key_encrypt(target, schedule, nonce, aad, aad_length, data, length);
+    return aes_gcm_key_encrypt(target, schedule, nonce, aad, aad_length, data, length)
 }

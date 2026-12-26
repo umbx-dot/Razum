@@ -1,78 +1,80 @@
-import checking.declaration_name
+import (
+    checking.declaration_name
+)
 
-const int CHECK_POINTER_RAW = 0
-const int CHECK_POINTER_OWNED = 1
-const int CHECK_POINTER_SHARED = 2
-const int CHECK_POINTER_EXCLUSIVE = 3
+const CHECK_POINTER_RAW i32 = 0
+const CHECK_POINTER_OWNED i32 = 1
+const CHECK_POINTER_SHARED i32 = 2
+const CHECK_POINTER_EXCLUSIVE i32 = 3
+const CHECK_SHAPE_POINTER i32 = 15
+const CHECK_SHAPE_FUNCTION i32 = 16
+const CHECK_SHAPE_ARRAY i32 = 17
+const CHECK_SHAPE_RECORD i32 = 18
 
-const int CHECK_SHAPE_POINTER = 15
-const int CHECK_SHAPE_FUNCTION = 16
-const int CHECK_SHAPE_ARRAY = 17
-const int CHECK_SHAPE_RECORD = 18
-
-struct CheckTypeKey {
-    int kind
-    string text
-    int line
-    int column
-    ulong integer
-    double real
-    string value
-    ulong length
+type CheckTypeKey struct {
+    kind i32
+    text string
+    line i32
+    column i32
+    integer u64
+    real float
+    value string
+    length u64
 }
 
-struct CheckTypeKeys {
-    CheckTypeKey **items
-    int count
-    int capacity
+type CheckTypeKeys struct {
+    items **CheckTypeKey
+    count i32
+    capacity i32
 }
 
-struct CheckTypeParameters {
-    CheckTypeShape **items
-    int count
-    int capacity
+type CheckTypeParameters struct {
+    items **CheckTypeShape
+    count i32
+    capacity i32
 }
 
-struct CheckTypeShape {
-    int kind
-    int mode
-    CheckTypeShape *element
-    int count
-    string name
-    CheckRecord *record
-    CheckTypeParameters parameters
-    CheckTypeShape *result
-    byte *enumeration
-    CheckTypeKeys *keys
-    byte *count_expression
-    int line
-    int column
+type CheckTypeShape struct {
+    kind i32
+    mode i32
+    element *CheckTypeShape
+    count i32
+    name string
+    record *CheckRecord
+    parameters CheckTypeParameters
+    result *CheckTypeShape
+    enumeration *byte
+    keys *CheckTypeKeys
+    count_expression *byte
+    line i32
+    column i32
+    nullable bool
 }
 
-struct CheckField {
-    string name
-    CheckTypeShape *shape
-    int offset
-    int line
-    int column
+type CheckField struct {
+    name string
+    shape *CheckTypeShape
+    offset i32
+    line i32
+    column i32
 }
 
-struct CheckFields {
-    CheckField **items
-    int count
-    int capacity
+type CheckFields struct {
+    items **CheckField
+    count i32
+    capacity i32
 }
 
-struct CheckRecord {
-    string name
-    CheckFields fields
-    int size
-    int alignment
-    int line
-    int column
-    string source_path
-    int layout
-    bool has_owned_fields
-    bool plain
-    CheckNameIndex field_names
+type CheckRecord struct {
+    name string
+    fields CheckFields
+    size i32
+    alignment i32
+    line i32
+    column i32
+    source_path string
+    layout i32
+    has_owned_fields bool
+    plain bool
+    field_names CheckNameIndex
 }

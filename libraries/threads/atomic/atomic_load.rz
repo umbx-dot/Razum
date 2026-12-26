@@ -1,4 +1,4 @@
-long atomic_load(long *target) {
+func atomic_load(target *int) int {
     asm {
         mov rcx, qword [rsp + .target]
         mov rax, qword [rcx]

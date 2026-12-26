@@ -1,78 +1,133 @@
-enum Elf32Abi {
-    I386, ARM_EABI, MIPS_O32, MIPSEL_O32, POWERPC, M68K, SH4, SPARC, ARC700
+type Elf32Abi enum {
+    I386
+    ARM_EABI
+    MIPS_O32
+    MIPSEL_O32
+    POWERPC
+    M68K
+    SH4
+    SPARC
+    ARC700
+    RISCV32
+    LOONG32
 }
 
-int elf32_machine(Elf32Abi abi) {
-    switch (abi) {
-        case Elf32Abi.I386: return 3;
-        case Elf32Abi.ARM_EABI: return 40;
-        case Elf32Abi.MIPS_O32: return 8;
-        case Elf32Abi.MIPSEL_O32: return 8;
-        case Elf32Abi.POWERPC: return 20;
-        case Elf32Abi.M68K: return 4;
-        case Elf32Abi.SH4: return 42;
-        case Elf32Abi.SPARC: return 2;
-        case Elf32Abi.ARC700: return 93;
+func elf32_machine(abi Elf32Abi) i32 {
+    switch abi {
+    case Elf32Abi.I386:
+        return 3
+    case Elf32Abi.ARM_EABI:
+        return 40
+    case Elf32Abi.MIPS_O32:
+        return 8
+    case Elf32Abi.MIPSEL_O32:
+        return 8
+    case Elf32Abi.POWERPC:
+        return 20
+    case Elf32Abi.M68K:
+        return 4
+    case Elf32Abi.SH4:
+        return 42
+    case Elf32Abi.SPARC:
+        return 2
+    case Elf32Abi.ARC700:
+        return 93
+    case Elf32Abi.RISCV32:
+        return 243
+    case Elf32Abi.LOONG32:
+        return 258
     }
-    return 0;
+    return 0
 }
 
-uint elf32_flags(Elf32Abi abi) {
-    switch (abi) {
-        case Elf32Abi.ARM_EABI: return 0x05000200;
-        case Elf32Abi.MIPS_O32: return 0x50001001;
-        case Elf32Abi.MIPSEL_O32: return 0x50001001;
-        case Elf32Abi.SH4: return 9;
-        case Elf32Abi.ARC700: return 0x403;
+func elf32_flags(abi Elf32Abi) u32 {
+    switch abi {
+    case Elf32Abi.ARM_EABI:
+        return 83886592
+    case Elf32Abi.MIPS_O32:
+        return 1342181377
+    case Elf32Abi.MIPSEL_O32:
+        return 1342181377
+    case Elf32Abi.SH4:
+        return 9
+    case Elf32Abi.ARC700:
+        return 1027
+    case Elf32Abi.LOONG32:
+        return 65
     }
-    return 0;
+    return 0
 }
 
-bool elf32_big_endian(Elf32Abi abi) {
-    return abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.POWERPC || abi == Elf32Abi.M68K || abi == Elf32Abi.SPARC;
+func elf32_big_endian(abi Elf32Abi) bool {
+    return abi == Elf32Abi.MIPS_O32 || abi == Elf32Abi.POWERPC || abi == Elf32Abi.M68K || abi == Elf32Abi.SPARC
 }
 
-int elf32_instruction_alignment(Elf32Abi abi) {
-    if (abi == Elf32Abi.I386) {
-        return 1;
+func elf32_instruction_alignment(abi Elf32Abi) i32 {
+    if abi == Elf32Abi.I386 {
+        return 1
     }
-    if (abi == Elf32Abi.M68K || abi == Elf32Abi.SH4 || abi == Elf32Abi.ARC700) {
-        return 2;
+    if abi == Elf32Abi.M68K || abi == Elf32Abi.SH4 || abi == Elf32Abi.ARC700 {
+        return 2
     }
-    return 4;
+    return 4
 }
 
-bool elf32_uses_rela(Elf32Abi abi) {
-    return abi == Elf32Abi.POWERPC || abi == Elf32Abi.M68K || abi == Elf32Abi.SH4 ||
-           abi == Elf32Abi.SPARC || abi == Elf32Abi.ARC700;
+func elf32_uses_rela(abi Elf32Abi) bool {
+    return abi == Elf32Abi.POWERPC || abi == Elf32Abi.M68K || abi == Elf32Abi.SH4 || abi == Elf32Abi.SPARC || abi == Elf32Abi.ARC700 || abi == Elf32Abi.RISCV32 || abi == Elf32Abi.LOONG32
 }
 
-uint elf32_reloc_abs32(Elf32Abi abi) {
-    switch (abi) {
-        case Elf32Abi.I386: return 1;
-        case Elf32Abi.ARM_EABI: return 2;
-        case Elf32Abi.MIPS_O32: return 2;
-        case Elf32Abi.MIPSEL_O32: return 2;
-        case Elf32Abi.POWERPC: return 1;
-        case Elf32Abi.M68K: return 1;
-        case Elf32Abi.SH4: return 1;
-        case Elf32Abi.SPARC: return 3;
-        case Elf32Abi.ARC700: return 4;
+func elf32_reloc_abs32(abi Elf32Abi) u32 {
+    switch abi {
+    case Elf32Abi.I386:
+        return 1
+    case Elf32Abi.ARM_EABI:
+        return 2
+    case Elf32Abi.MIPS_O32:
+        return 2
+    case Elf32Abi.MIPSEL_O32:
+        return 2
+    case Elf32Abi.POWERPC:
+        return 1
+    case Elf32Abi.M68K:
+        return 1
+    case Elf32Abi.SH4:
+        return 1
+    case Elf32Abi.SPARC:
+        return 3
+    case Elf32Abi.ARC700:
+        return 4
+    case Elf32Abi.RISCV32:
+        return 1
+    case Elf32Abi.LOONG32:
+        return 1
     }
-    return 0;
+    return 0
 }
 
-uint elf32_reloc_relative(Elf32Abi abi) {
-    switch (abi) {
-        case Elf32Abi.I386: return 8;
-        case Elf32Abi.ARM_EABI: return 23;
-        case Elf32Abi.MIPS_O32: return 3;
-        case Elf32Abi.MIPSEL_O32: return 3;
-        case Elf32Abi.POWERPC: return 22;
-        case Elf32Abi.M68K: return 22;
-        case Elf32Abi.SH4: return 165;
-        case Elf32Abi.SPARC: return 22;
-        case Elf32Abi.ARC700: return 56;
+func elf32_reloc_relative(abi Elf32Abi) u32 {
+    switch abi {
+    case Elf32Abi.I386:
+        return 8
+    case Elf32Abi.ARM_EABI:
+        return 23
+    case Elf32Abi.MIPS_O32:
+        return 3
+    case Elf32Abi.MIPSEL_O32:
+        return 3
+    case Elf32Abi.POWERPC:
+        return 22
+    case Elf32Abi.M68K:
+        return 22
+    case Elf32Abi.SH4:
+        return 165
+    case Elf32Abi.SPARC:
+        return 22
+    case Elf32Abi.ARC700:
+        return 56
+    case Elf32Abi.RISCV32:
+        return 3
+    case Elf32Abi.LOONG32:
+        return 3
     }
-    return 0;
+    return 0
 }

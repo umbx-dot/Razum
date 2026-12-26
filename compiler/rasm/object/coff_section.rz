@@ -1,19 +1,21 @@
-import bytes.write_le;
+import (
+    bytes.write_le
+)
 
-void coff64_object_section(byte image[], int at, ulong name, int offset, int size, int relocations, int count, uint flags) {
-    encoder_write_le(image, at, name, 8);
-    encoder_write_le(image, at + 16, (uint)size, 4);
-    encoder_write_le(image, at + 20, (uint)(size == 0 ? 0 : offset), 4);
-    encoder_write_le(image, at + 24, (uint)(count == 0 ? 0 : relocations), 4);
-    encoder_write_le(image, at + 32, (uint)count, 2);
-    encoder_write_le(image, at + 36, flags, 4);
+func coff64_object_section(image []byte, at i32, name u64, offset i32, size i32, relocations i32, count i32, flags u32) {
+    encoder_write_le(image, at, name, 8)
+    encoder_write_le(image, at + 16, u32(size), 4)
+    encoder_write_le(image, at + 20, u32(size == 0 ? 0 : offset), 4)
+    encoder_write_le(image, at + 24, u32(count == 0 ? 0 : relocations), 4)
+    encoder_write_le(image, at + 32, u32(count), 2)
+    encoder_write_le(image, at + 36, flags, 4)
 }
 
-uint coff64_alignment_flags(int alignment) {
-    int bits = 1;
-    while (alignment > 1) {
-        alignment >>= 1;
-        bits++;
+func coff64_alignment_flags(alignment i32) u32 {
+    var bits i32 = 1
+    for alignment > 1 {
+        alignment >>= 1
+        bits++
     }
-    return (uint)bits << 20;
+    return u32(bits) << 20
 }

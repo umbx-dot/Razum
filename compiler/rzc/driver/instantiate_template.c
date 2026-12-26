@@ -6,17 +6,17 @@
 #include "common/arena.h"
 
 const TemplateType TEMPLATE_TYPES[] = {
-    {"char", "8", "0", "long", true},
-    {"byte", "8", "0", "long", true},
-    {"sbyte", "8", "128", "long", true},
-    {"short", "16", "32768", "long", true},
-    {"ushort", "16", "0", "long", true},
-    {"int", "32", "2147483648", "long", true},
-    {"uint", "32", "0", "long", true},
-    {"long", "64", "9223372036854775808", "long", true},
-    {"ulong", "64", "0", "ulong", true},
-    {"float", "32", "0", "double", false},
-    {"double", "64", "0", "double", false},
+    {"char", "8", "0", "int", true},
+    {"byte", "8", "0", "int", true},
+    {"i8", "8", "128", "int", true},
+    {"i16", "16", "32768", "int", true},
+    {"u16", "16", "0", "int", true},
+    {"i32", "32", "2147483648", "int", true},
+    {"u32", "32", "0", "int", true},
+    {"int", "64", "9223372036854775808", "int", true},
+    {"u64", "64", "0", "u64", true},
+    {"f32", "32", "0", "float", false},
+    {"float", "64", "0", "float", false},
 };
 const int TEMPLATE_TYPE_COUNT = sizeof TEMPLATE_TYPES / sizeof TEMPLATE_TYPES[0];
 

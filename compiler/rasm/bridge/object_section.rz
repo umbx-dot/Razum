@@ -1,11 +1,11 @@
-struct EncoderObjectSection {
-    int name;
-    int name_length;
-    uint flags;
-    int alignment;
-    int first_instruction;
-    int offset;
-    int size;
-    int reloc_offset;
-    int reloc_size;
+type EncoderObjectSection struct {
+    name i32
+    name_length i32
+    flags u32
+    alignment i32
+    first_instruction i32
+    offset i32
+    size i32
+    reloc_offset i32
+    reloc_size i32
 }

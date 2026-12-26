@@ -1,39 +1,54 @@
-const int RISCV_ZERO = 0
-const int RISCV_RA = 1
-const int RISCV_SP = 2
-const int RISCV_A0 = 10
-const int RISCV_A7 = 17
-const int RISCV_COMPARE = 30
-const int RISCV_ADDRESS = 31
-const int RISCV_IR_FLOAT = 48
+const RISCV_ZERO i32 = 0
+const RISCV_RA i32 = 1
+const RISCV_SP i32 = 2
+const RISCV_A0 i32 = 10
+const RISCV_A7 i32 = 17
+const RISCV_COMPARE i32 = 30
+const RISCV_ADDRESS i32 = 31
+const RISCV_IR_FLOAT i32 = 48
 
-bool riscv64_ir_float(int register) {
+func riscv64_ir_float(register i32) bool {
     return register >= RISCV_IR_FLOAT && register < RISCV_IR_FLOAT + 8
 }
 
-int riscv64_ir_register(int register) {
-    if (register >= 32 && register < 40) {
+func riscv64_ir_register(register i32) i32 {
+    if register >= 32 && register < 40 {
         return RISCV_A0 + register - 32
     }
-    if (riscv64_ir_float(register)) {
+    if riscv64_ir_float(register) {
         return RISCV_A0 + register - RISCV_IR_FLOAT
     }
-    switch (register) {
-    case 0: return RISCV_A0
-    case 1: return 5
-    case 2: return 12
-    case 4: return RISCV_SP
-    case 6: return 11
-    case 7: return 13
-    case 8: return 14
-    case 9: return 15
-    case 30: return RISCV_RA
-    case 42: return 6
-    case 43: return 7
-    case 44: return RISCV_A7
-    case 45: return RISCV_ZERO
-    case 46: return RISCV_COMPARE
-    case 47: return 9
+    switch register {
+    case 0:
+        return RISCV_A0
+    case 1:
+        return 5
+    case 2:
+        return 12
+    case 4:
+        return RISCV_SP
+    case 6:
+        return 11
+    case 7:
+        return 13
+    case 8:
+        return 14
+    case 9:
+        return 15
+    case 30:
+        return RISCV_RA
+    case 42:
+        return 6
+    case 43:
+        return 7
+    case 44:
+        return RISCV_A7
+    case 45:
+        return RISCV_ZERO
+    case 46:
+        return RISCV_COMPARE
+    case 47:
+        return 9
     }
     return -1
 }

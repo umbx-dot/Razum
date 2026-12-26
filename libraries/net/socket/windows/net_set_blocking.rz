@@ -1,6 +1,8 @@
-import winsock;
+import (
+    winsock
+)
 
-int net_set_blocking(long socket, bool blocking) {
-    uint nonblocking = (uint)(blocking ? 0 : 1);
-    return net_wsa_result(ioctlsocket(socket, FIONBIO, &nonblocking));
+func net_set_blocking(socket int, blocking bool) i32 {
+    var nonblocking u32 = u32(blocking ? 0 : 1)
+    return net_wsa_result(ioctlsocket(socket, FIONBIO, &nonblocking))
 }

@@ -1,11 +1,9 @@
-checked;
+import (
+    stdio.output
+)
 
-import stdio.output
-
-double read_double_prompt(string prompt) {
-    unsafe {
-        write_string(prompt)
-        flush_output()
-    }
+func read_double_prompt(prompt string) float {
+    write_string(prompt)
+    flush_output()
     return read_double()
 }

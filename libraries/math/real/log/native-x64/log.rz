@@ -1,4 +1,4 @@
-double log(double value) {
+func log(value float) float {
     asm {
         fldln2
         fld qword [rsp + .value]

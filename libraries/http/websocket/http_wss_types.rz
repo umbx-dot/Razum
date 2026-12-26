@@ -1,15 +1,17 @@
-import http.client;
-import http.memory;
+import (
+    http.client
+    http.memory
+)
 
-const int HTTP_WSS_CLOSED = -31100;
+const HTTP_WSS_CLOSED i32 = -31100
 
-struct HttpWebSocket {
-    bool open;
-    bool binary;
-    int close_code;
-    int max_message;
-    long socket;
-    long native_one;
-    long native_two;
-    void *state;
+type HttpWebSocket struct {
+    open bool
+    binary bool
+    close_code i32
+    max_message i32
+    socket int
+    native_one int
+    native_two int
+    state *void
 }

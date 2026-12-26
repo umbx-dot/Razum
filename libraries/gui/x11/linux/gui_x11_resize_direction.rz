@@ -1,21 +1,23 @@
-import gui.state;
+import (
+    gui.state
+)
 
-int gui_x11_resize_direction(double x, double y, int bar) {
-    bool left = x < 5;
-    bool right = x >= gui.width - 5;
-    bool top = y < 5;
-    bool bottom = y >= gui.height + bar - 5;
-    if (top) {
-        return left ? 0 : right ? 2 : 1;
+func gui_x11_resize_direction(x float, y float, bar i32) i32 {
+    var left bool = x < 5
+    var right bool = x >= gui.width - 5
+    var top bool = y < 5
+    var bottom bool = y >= gui.height + bar - 5
+    if top {
+        return left ? 0 : right ? 2 : 1
     }
-    if (bottom) {
-        return left ? 6 : right ? 4 : 5;
+    if bottom {
+        return left ? 6 : right ? 4 : 5
     }
-    if (left) {
-        return 7;
+    if left {
+        return 7
     }
-    if (right) {
-        return 3;
+    if right {
+        return 3
     }
-    return -1;
+    return -1
 }

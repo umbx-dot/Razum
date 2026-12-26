@@ -1,55 +1,63 @@
-import process
-import time
-import base.path_names
-import rz_system
+import (
+    process
+    time
+    base.path_names
+    rz_system
+)
 
-string rz_env(string name) {
-    char value[8192]
-    if (!process_getenv(name, value)) { return (string)(char *)null; }
-    return rz_range((string)&value[0], 0, (int)length((string)&value[0]))
+func rz_env(name string) string {
+    var value [8192]char
+    if !process_getenv(name, value) {
+        return string((*char)(nil))
+    }
+    return rz_range(string(&value[0]), 0, i32(length(string(&value[0]))))
 }
 
-string rz_tool(string name, string override) {
-    string configured = (long)override == 0 ? (string)(char *)null : rz_env(override)
-    if ((long)configured != 0 && configured[0] != 0) {
-        string path = rz_absolute(configured)
-        if (rz_path_kind(path, true) != PATH_FILE) {
+func rz_tool(name string, override string) string {
+    var configured string = int(override) == 0 ? string((*char)(nil)) : rz_env(override)
+    if int(configured) != 0 && configured[0] != 0 {
+        var path string = rz_absolute(configured)
+        if rz_path_kind(path, true) != PATH_FILE {
             rz_fail(rz_three(override, " does not point to a file: ", path))
         }
         return path
     }
-    if (equals(name, "rzc")) {
-        string path = rz_sibling(rz_pair("rzc", rz_exe_suffix(RZ_HOST)))
-        if ((long)path != 0 && rz_path_kind(path, true) == PATH_FILE) { return path; }
+    if equals(name, "rzc") {
+        var path string = rz_sibling(rz_pair("rzc", rz_exe_suffix(RZ_HOST)))
+        if int(path) != 0 && rz_path_kind(path, true) == PATH_FILE {
+            return path
+        }
     }
-    string path = rz_search_tool(name)
-    if ((long)path == 0) { rz_fail(rz_pair(name, " was not found on PATH")); }
+    var path string = rz_search_tool(name)
+    if int(path) == 0 {
+        rz_fail(rz_pair(name, " was not found on PATH"))
+    }
     return path
 }
 
-void rz_set_args(RzList *list, string arguments[]) {
-    for (int i = 0; i < arguments.length; i++) {
-        rz_push(list, (long)arguments[i])
+func rz_set_args(list *RzList, arguments []string) {
+    for i := i32(0); i < arguments.length; i++ {
+        rz_push(list, int(arguments[i]))
     }
 }
 
-int rz_process(RzList *arguments, string directory, string output) {
+func rz_process(arguments *RzList, directory string, output string) i32 {
     flush_output()
-    return rz_finish_process(rz_start_process(arguments, directory, output, (string)(char *)null))
+    return rz_finish_process(rz_start_process(arguments, directory, output, string((*char)(nil))))
 }
 
-void rz_run(RzList *arguments, string directory) {
-    int result = rz_process(arguments, directory, (string)(char *)null)
-    if (result != 0) {
-        rz_fail(rz_three((string)(char *)arguments->items[0], " exited with status ", rz_decimal(result)))
+func rz_run(arguments *RzList, directory string) {
+    var result i32 = rz_process(arguments, directory, string((*char)(nil)))
+    if result != 0 {
+        rz_fail(rz_three(string((*char)(arguments.items[0])), " exited with status ", rz_decimal(result)))
     }
 }
 
-double rz_milliseconds() {
-    return (double)time_monotonic_ns() / 1000000.0
+func rz_milliseconds() float {
+    return float(time_monotonic_ns()) / 1000000.0
 }
 
-string rz_duration(double elapsed) {
-    long tenths = (long)(elapsed * 10.0 + 0.5)
+func rz_duration(elapsed float) string {
+    var tenths int = int(elapsed * 10.0 + 0.5)
     return rz_three(rz_decimal(tenths / 10), ".", rz_decimal(tenths % 10))
 }

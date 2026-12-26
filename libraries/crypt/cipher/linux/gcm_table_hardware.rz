@@ -1,4 +1,4 @@
-void gcm_table_hardware(ulong *hash_key, byte *h_table) {
+func gcm_table_hardware(hash_key *u64, h_table *byte) {
     asm {
         mov rdx, [rsp + .hash_key]
         mov r8, [rsp + .h_table]

@@ -1,8 +1,8 @@
-struct GuiClip {
-    int left;
-    int top;
-    int right;
-    int bottom;
+type GuiClip struct {
+    left i32
+    top i32
+    right i32
+    bottom i32
 }
 
-GuiClip gui_clip;
+var gui_clip GuiClip

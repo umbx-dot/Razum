@@ -1,10 +1,10 @@
-import arm64.write_words;
+import (
+    arm64.write_words
+)
 
-const int ARM64_FILL_PIXELS_SIZE = 52;
+const ARM64_FILL_PIXELS_SIZE i32 = 52
 
-void arm64_write_fill_pixels(byte image[], int at) {
-    uint words[] = {0x7100203f, 0x540000cb, 0x4e040c40, 0xac810000, 0x51002021, 0x7100203f,
-                    0x54ffffaa, 0x7100003f, 0x5400008d, 0xb8004402, 0x71000421, 0x54ffffc1,
-                    0xd65f03c0};
-    arm64_write_words(image, at, words);
+func arm64_write_fill_pixels(image []byte, at i32) {
+    var words []u32 = {1895833663, 1409286347, 1308888128, 2894135296, 1358962721, 1895833663, 1426063274, 1895825471, 1409286285, 3087025154, 1895826465, 1426063297, 3596551104}
+    arm64_write_words(image, at, words)
 }

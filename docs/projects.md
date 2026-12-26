@@ -2,6 +2,16 @@
 
 Use `rz` to build a project from `razum.toml`. Use `rzc` to compile one file.
 
+## Create a project
+
+```sh
+rz init hello
+cd hello
+rz build
+```
+
+`rz init [NAME] [--lib]` creates `razum.toml`, `src/main.rz` (or `src/lib.rz` with `--lib`), and `.gitignore`. Omit `NAME` to initialize the current directory. It refuses to overwrite an existing `razum.toml`.
+
 ## Build a project
 
 Save the [first program](tutorial.md#print-a-line) as `hello.rz`. Put this manifest beside it.
@@ -25,11 +35,27 @@ rz build --profile release
 
 The first command puts the executable in `build/linux-x64/dev/` or `build/windows-x64/dev/`. The release command uses the `release` folder and enables optimization. Use `rz build --target hello` when the manifest defines other targets.
 
-### Cross-compilation
+### Cross-compilation and multi-architecture manifests
 
-Use `rz build --platform windows-x64`, `rz build --platform linux-x64`, or `rz build --platform linux-arm64`. The driver selects output suffixes and keeps build state in a separate directory for each OS and CPU. Linux ARM64 supports executables, objects, and shared libraries. A manifest entry with `platforms = ["linux"]` applies to Linux targets. Use `--manifest PATH` to select a manifest outside the current project. [Linux ARM64](platforms.md#linux-arm64)
+Declare one, multiple, or all target architectures directly in `[project]` or `[[target]]` using `platforms`:
 
-Use `rz build --platform linux-riscv64` to target RISC-V Linux, or any of the 15 32-bit Linux targets (`linux-i486`..`linux-arc700`, supporting executables, objects, and shared libraries). Each target keeps its output and build cache in `build/<platform>/`. [Linux RISC-V64](platforms.md#linux-risc-v64) · [32-bit Linux targets](platforms.md#32-bit-linux-targets)
+```toml
+manifest_version = 1
+
+[project]
+name = "hello"
+platforms = ["linux-x64", "windows-x64", "linux-arm64", "linux-riscv64"]
+optimize = true
+
+[[target]]
+name = "hello"
+kind = "exe"
+source = "src/main.rz"
+```
+
+Set `platforms = ["all"]` to build all 30 targets in one `rz build` invocation, or use group aliases (`"all"`, `"linux-all"`, `"linux32"`, `"android-all"`, `"windows-all"`, `"64bit"`) or any specific target (`"windows-x64"`, `"windows-386"`, `"windows-arm64"`, `"linux-x64"`, `"linux-arm64"`, `"linux-riscv64"`, `"linux-loong64"`, `"linux-s390x"`, `"linux-riscv32"`, `"linux-loong32"`, `"linux-i486"`..`"linux-arc700"`, `"android-arm64"`, `"android-x64"`, `"android-armv7"`, `"android-x86"`, `"wasip1-wasm"`). Project-level `profile`, `optimize`, `keep_asm`, and `cpu` act as defaults that `[profile.<name>]`, `[[target]]`, and CLI flags can override.
+
+You can also override targets from the command line with `rz build --platform windows-x64`, `rz build --platform linux-x64,linux-arm64,windows-x64`, or `rz build --platform all`. Each target keeps its own output and build cache in `build/<platform>/<profile>/`. Legacy OS-only `platforms = ["linux"]` / `["windows"]` on `[[target]]` remains backwards-compatible as a platform filter for the selected host or CLI target. [Linux ARM64](platforms.md#linux-arm64) · [Linux RISC-V64](platforms.md#linux-risc-v64) · [32-bit Linux targets](platforms.md#32-bit-linux-targets)
 
 ### Incremental builds
 
@@ -42,7 +68,7 @@ Use `rz build --platform linux-riscv64` to target RISC-V Linux, or any of the 15
 | Table or field | Purpose |
 |---|---|
 | `manifest_version = 1` | Selects the manifest format. |
-| `[project]` | Requires `name`. Accepts a `version` string. |
+| `[project]` | Requires `name`. Accepts optional `version`, `platforms`, `profile`, `optimize`, `keep_asm`, and `cpu` defaults. |
 | `[profile.dev]`, `[profile.release]` | Select compiler settings. `dev` is the default. Release starts with optimization enabled. Add a table for each custom profile. |
 | `optimize`, `keep_asm`, `cpu` | Map to `-O`, `--asm` and `-march=znver3`. The portable CPU is the default. Zen 3 requires optimization to be enabled in the profile or target. |
 | `[[target]]` | Define `name`, `kind`, and `source`. Options on the target override the profile. |
@@ -50,7 +76,7 @@ Use `rz build --platform linux-riscv64` to target RISC-V Linux, or any of the 15
 | `kind = "dll"` | Build a Windows-only DLL, its C ABI header and a module definition file. |
 | `kind = "shared"` | Build a DLL on Windows or an `.so` on Linux, with a C ABI header. Pure Razum targets use Rasm. |
 | `kind = "object"` | Build a COFF `.obj` on Windows or an ELF `.o` on Linux, with a C ABI header. |
-| `platforms` | Select `"windows"`, `"linux"`, or both where supported. A build of all targets skips excluded targets. A direct request for one reports an error. |
+| `platforms` | Select concrete target triples (`"windows-x64"`, `"windows-386"`, `"windows-arm64"`, `"linux-x64"`, `"linux-arm64"`, `"linux-riscv64"`, `"linux-loong64"`, `"linux-s390x"`, `"linux-riscv32"`, `"linux-loong32"`, `"linux-i486"`..`"linux-arc700"`, `"android-arm64"`, `"android-x64"`, `"android-armv7"`, `"android-x86"`, `"wasip1-wasm"`), groups (`"all"`, `"linux-all"`, `"linux32"`, `"android-all"`, `"windows-all"`, `"64bit"`), or legacy OS filters (`"windows"`, `"linux"`). |
 | `depends_on` | List local target names that must build first. An executable uses an `extern` declaration to call a DLL at run time. |
 | `import_dirs` | Additional project-relative `-I` directories. |
 | `[dependencies]` | Source package aliases with `git` and `tag` fields. |
@@ -61,7 +87,7 @@ For pure Razum targets, `rz` checks the manifest, locked dependencies, source co
 
 ## Parallel builds
 
-`rz build` compiles independent stale targets together and starts dependents after the prerequisites have completed. The default is up to eight compiler processes, bounded by the host CPU count. Use `rz build --jobs 1` for one process at a time or `--jobs N` for a different limit from 1 to 64. CMake continues to manage concurrency inside its own native targets.
+`rz build` compiles independent stale targets together and starts dependents after the prerequisites have completed. The default uses the host CPU count, up to 1,024 workers. Use `rz build --jobs 1` for one process at a time or `--jobs N` for a different limit from 1 to 1,024. CMake continues to manage concurrency inside its own native targets.
 
 When `rz` and `rzc` are installed together, a worker can compile up to eight targets and reuse tokens from shared imports. Each target still resolves imports, checks types and produces its own dependency receipt. A custom `RZC` can compile in parallel through the regular compiler command line.
 
@@ -103,9 +129,9 @@ To build a native artifact from `rz`, declare a target with `kind = "cmake"` and
 
 Save this as `triple.rz`. `export` makes `triple` a native symbol that a C program can call.
 
-```c
-export int triple(int value) {
-    return value * 3;
+```razum
+export func triple(value i32) i32 {
+    return value * 3
 }
 ```
 

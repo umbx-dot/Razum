@@ -1,0 +1,32 @@
+import (
+    text
+)
+
+func environment_value(name string, target []char) int {
+    if target.length <= 0 {
+        return -1
+    }
+    var entries *int = environment_entries()
+    var size int = length(name)
+    target[0] = "\0"
+    if entries == nil {
+        return -1
+    }
+    for index := 0; entries[index] != 0; index++ {
+        var entry *char = (*char)(entries[index])
+        var same bool = true
+        for at := 0; at < size && same; at++ {
+            same = entry[at] == name[at]
+        }
+        if same && entry[size] == "=" {
+            var count int = 0
+            for entry[size + 1 + count] != "\0" && count < target.length - 1 {
+                target[count] = entry[size + 1 + count]
+                count++
+            }
+            target[count] = "\0"
+            return count
+        }
+    }
+    return -1
+}

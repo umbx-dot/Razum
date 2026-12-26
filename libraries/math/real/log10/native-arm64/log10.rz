@@ -1,5 +1,7 @@
-import math.real.log2
+import (
+    math.real.log2
+)
 
-double log10(double value) {
-    return log2(value) * 0.30102999566398119521
+func log10(value float) float {
+    return log2(value) * 0.3010299956639812
 }

@@ -1,0 +1,10 @@
+type FileRead struct {
+    buffer FileBuffer
+    status FileBufferStatus
+}
+
+func load_file_buffer(path []char, capacity i32) FileRead {
+    var result FileRead = {{new(byte, capacity), 0}, FileBufferStatus.OK}
+    result.status = file_buffer_read(&result.buffer, path)
+    return result
+}

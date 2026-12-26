@@ -1,53 +1,52 @@
-import gui.state;
-import linux;
+import (
+    gui.state
+    linux
+)
 
-bool gui_wl_build_cursor() {
-    const int WIDTH = 16;
-    const int HEIGHT = 24;
-    const int SIZE = WIDTH * HEIGHT * 4;
-    long fd = system_call(SYS_MEMFD_CREATE, (long)"razum-cursor", MFD_CLOEXEC, 0, 0);
-    if (fd < 0) {
-        return false;
+func gui_wl_build_cursor() bool {
+    const WIDTH i32 = 16
+    const HEIGHT i32 = 24
+    const SIZE i32 = WIDTH * HEIGHT * 4
+    var fd int = system_call(SYS_MEMFD_CREATE, int("razum-cursor"), MFD_CLOEXEC, 0, 0)
+    if fd < 0 {
+        return false
     }
-    if (system_call(SYS_FTRUNCATE, fd, SIZE, 0, 0) < 0) {
-        system_call(SYS_CLOSE, fd, 0, 0, 0);
-        return false;
+    if system_call(SYS_FTRUNCATE, fd, SIZE, 0, 0) < 0 {
+        system_call(SYS_CLOSE, fd, 0, 0, 0)
+        return false
     }
-    long address = system_call6(SYS_MMAP, 0, SIZE, PROT_READ_WRITE, MAP_SHARED, fd, 0);
-    if (address < 0) {
-        system_call(SYS_CLOSE, fd, 0, 0, 0);
-        return false;
+    var address int = system_call6(SYS_MMAP, 0, SIZE, PROT_READ_WRITE, MAP_SHARED, fd, 0)
+    if address < 0 {
+        system_call(SYS_CLOSE, fd, 0, 0, 0)
+        return false
     }
-    uint *pixels = (uint *)address;
-    for (int y = 1; y < 21; y++) {
-        int limit = y < 15 ? y : 7;
-        for (int x = 1; x <= limit; x++) {
-            if (y <= 14 || x >= 5) {
-                pixels[y * WIDTH + x] = (uint)(x == 1 || x == limit || y == 14 || y == 20 ? 0xFF171717 : 0xFFFFFFFF);
+    var pixels *u32 = (*u32)(address)
+    for y := i32(1); y < 21; y++ {
+        var limit i32 = y < 15 ? y : 7
+        for x := i32(1); x <= limit; x++ {
+            if y <= 14 || x >= 5 {
+                pixels[y * WIDTH + x] = u32(x == 1 || x == limit || y == 14 || y == 20 ? 4279703319 : 4294967295)
             }
         }
     }
-    uint pool = gui_desktop.wl_next;
-    uint buffer = pool + 1;
-    uint surface = pool + 2;
-    gui_desktop.wl_next += 3;
-    bool good = gui_wl_send_fd(gui_desktop.wl_shm, pool, SIZE, fd);
-    system_call(SYS_MUNMAP, address, SIZE, 0, 0);
-    system_call(SYS_CLOSE, fd, 0, 0, 0);
-    if (!good) {
-        return false;
+    var pool u32 = gui_desktop.wl_next
+    var buffer u32 = pool + 1
+    var surface u32 = pool + 2
+    gui_desktop.wl_next += 3
+    var good bool = gui_wl_send_fd(gui_desktop.wl_shm, pool, SIZE, fd)
+    system_call(SYS_MUNMAP, address, SIZE, 0, 0)
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    if !good {
+        return false
     }
-
-    uint create[8] = {0, 0, buffer, 0, (uint)WIDTH, (uint)HEIGHT, (uint)(WIDTH * 4), 0};
-    uint destroy[2];
-    uint new_surface[3] = {0, 0, surface};
-    uint attach[5] = {0, 0, buffer, 0, 0};
-    uint commit[2];
-    if (!gui_wl_request(pool, 0, create) || !gui_wl_request(pool, 1, destroy) ||
-        !gui_wl_request(gui_desktop.wl_compositor, 0, new_surface) ||
-        !gui_wl_request(surface, 1, attach) || !gui_wl_request(surface, 6, commit)) {
-        return false;
+    var create [8]u32 = {0, 0, buffer, 0, u32(WIDTH), u32(HEIGHT), u32(WIDTH * 4), 0}
+    var destroy [2]u32
+    var new_surface [3]u32 = {0, 0, surface}
+    var attach [5]u32 = {0, 0, buffer, 0, 0}
+    var commit [2]u32
+    if !gui_wl_request(pool, 0, create) || !gui_wl_request(pool, 1, destroy) || !gui_wl_request(gui_desktop.wl_compositor, 0, new_surface) || !gui_wl_request(surface, 1, attach) || !gui_wl_request(surface, 6, commit) {
+        return false
     }
-    gui_desktop.wl_cursor = surface;
-    return true;
+    gui_desktop.wl_cursor = surface
+    return true
 }

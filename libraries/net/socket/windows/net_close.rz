@@ -1,5 +1,7 @@
-import winsock;
+import (
+    winsock
+)
 
-int net_close(long socket) {
-    return net_wsa_result(closesocket(socket));
+func net_close(socket int) i32 {
+    return net_wsa_result(closesocket(socket))
 }

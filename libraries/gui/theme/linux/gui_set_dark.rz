@@ -1,25 +1,25 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_set_dark(bool dark) {
-    uint accent = gui.target.accent;
-    if (accent == 0) {
-        accent = 0xFF6366F1;
+func gui_set_dark(dark bool) {
+    var accent u32 = gui.target.accent
+    if accent == 0 {
+        accent = 4284704497
     }
-    if (dark) {
-        GuiTheme theme = {0xFF0F0F12, 0xFF18181C, 0xFF222228, 0xFF2A2A31, 0xFFF2F2F5, 0xFF8E8E99, 0, 0xFFFFFFFF,
-                          0xFF303038, 0xFFFFFFFF, 0x73000000};
-        gui.target = theme;
+    if dark {
+        var theme GuiTheme = {4279176978, 4279769116, 4280427048, 4280953393, 4294111989, 4287532697, 0, 4294967295, 4281348152, 4294967295, 1929379840}
+        gui.target = theme
     } else {
-        GuiTheme theme = {0xFFF5F5F7, 0xFFFFFFFF, 0xFFF2F2F5, 0xFFE3E3E8, 0xFF17171C, 0xFF6E6E78, 0, 0xFFFFFFFF,
-                          0xFFE3E3E8, 0xFFFFFFFF, 0x17000000};
-        gui.target = theme;
+        var theme GuiTheme = {4294309367, 4294967295, 4294111989, 4293125096, 4279703324, 4285427320, 0, 4294967295, 4293125096, 4294967295, 385875968}
+        gui.target = theme
     }
-    gui.target.accent = accent;
-    gui.dark = dark;
-    gui.theme_from = gui.theme;
-    gui.theme_progress = 0.0;
-    if (!gui.started) {
-        gui.theme = gui.target;
-        gui.theme_progress = 1.0;
+    gui.target.accent = accent
+    gui.dark = dark
+    gui.theme_from = gui.theme
+    gui.theme_progress = 0.0
+    if !gui.started {
+        gui.theme = gui.target
+        gui.theme_progress = 1.0
     }
 }

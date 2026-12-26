@@ -1,6 +1,6 @@
-long time_monotonic_ns() {
-    long counter;
-    long frequency;
+func time_monotonic_ns() int {
+    var counter int
+    var frequency int
     asm {
         lea rcx, [rsp + .counter]
         call [iat@kernel32@QueryPerformanceCounter]

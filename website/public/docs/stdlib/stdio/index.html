@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>stdio package | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/" class="active">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / stdio</div>
+    <h1>Package <code>stdio</code></h1>
+<p class="lead">Buffered console stdout/stderr writers, stdin line and numeric readers, and terminal color control.</p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/libraries/stdio" target="_blank" rel="noopener">libraries/stdio/</a></p>
+<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Import</a></li><li><a href="#types">Types (1)</a></li><li><a href="#functions">Functions (39)</a></li><li><a href="#constants">Constants (9)</a></li><li><a href="#example">Example</a></li></ul></div>
+<h2 id="import">Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;stdio&quot;
+)</code></pre>
+<h2 id="types">Types</h2>
+<div class="table-wrap"><table><thead><tr><th>Struct</th><th>Fields</th><th>Source</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/InputReader/"><code>InputReader</code></a></td><td>6 fields</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/stdio/input/input_reader.rz#L1" target="_blank" rel="noopener">input_reader.rz</a></td></tr></tbody></table></div>
+<h2 id="functions">Functions</h2>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/flush_output/"><code>flush_output</code></a></td><td><code>()</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/input/"><code>input</code></a></td><td><code>(prompt string)</code></td><td><code>string</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_bool/"><code>print_bool</code></a></td><td><code>(value bool)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_char/"><code>print_char</code></a></td><td><code>(value char)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_chars/"><code>print_chars</code></a></td><td><code>(value []char)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_double/"><code>print_double</code></a></td><td><code>(value float)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_error/"><code>print_error</code></a></td><td><code>(text string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_float/"><code>print_float</code></a></td><td><code>(value f32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_hex/"><code>print_hex</code></a></td><td><code>(value u64)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_line/"><code>print_line</code></a></td><td><code>()</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_long/"><code>print_long</code></a></td><td><code>(value int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_string/"><code>print_string</code></a></td><td><code>(text string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/print_ulong/"><code>print_ulong</code></a></td><td><code>(value u64)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_console_unit/"><code>read_console_unit</code></a></td><td><code>(handle int)</code></td><td><code>i32</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_double/"><code>read_double</code></a></td><td><code>()</code></td><td><code>float</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_double_prompt/"><code>read_double_prompt</code></a></td><td><code>(prompt string)</code></td><td><code>float</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_float/"><code>read_float</code></a></td><td><code>()</code></td><td><code>float</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_input/"><code>read_input</code></a></td><td><code>(line []char)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_input_byte/"><code>read_input_byte</code></a></td><td><code>(reader InputReader)</code></td><td><code>i32</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_int/"><code>read_int</code></a></td><td><code>()</code></td><td><code>i32</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_int_prompt/"><code>read_int_prompt</code></a></td><td><code>(prompt string)</code></td><td><code>i32</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_long/"><code>read_long</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_long_prompt/"><code>read_long_prompt</code></a></td><td><code>(prompt string)</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/stdio/read_redirected_byte/"><code>read_redirected_byte</code></a></td><td><code>(handle int)</code></td><td><code>i32</code></td></tr><tr><td><a href="/docs/stdlib/stdio/reset_color/"><code>reset_color</code></a></td><td><code>()</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/set_color/"><code>set_color</code></a></td><td><code>(color i32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/start_input_reader/"><code>start_input_reader</code></a></td><td><code>(reader InputReader)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/try_input/"><code>try_input</code></a></td><td><code>(prompt string, complete *bool)</code></td><td><code>string</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_bool/"><code>write_bool</code></a></td><td><code>(value bool)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_char/"><code>write_char</code></a></td><td><code>(value char)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_chars/"><code>write_chars</code></a></td><td><code>(value []char)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_double/"><code>write_double</code></a></td><td><code>(value float)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_error/"><code>write_error</code></a></td><td><code>(text string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_float/"><code>write_float</code></a></td><td><code>(value f32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_formatted_text/"><code>write_formatted_text</code></a></td><td><code>(text string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_hex/"><code>write_hex</code></a></td><td><code>(value u64)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_long/"><code>write_long</code></a></td><td><code>(value int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_string/"><code>write_string</code></a></td><td><code>(text string)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/stdio/write_ulong/"><code>write_ulong</code></a></td><td><code>(value u64)</code></td><td><code>void</code></td></tr></tbody></table></div>
+<h2 id="constants">Constants</h2>
+<div class="table-wrap"><table><thead><tr><th>Constant</th><th>Type</th><th>Value</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/COLOR_BLACK/"><code>COLOR_BLACK</code></a></td><td><code>i32</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_BLUE/"><code>COLOR_BLUE</code></a></td><td><code>i32</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_BRIGHT/"><code>COLOR_BRIGHT</code></a></td><td><code>i32</code></td><td><code>8</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_CYAN/"><code>COLOR_CYAN</code></a></td><td><code>i32</code></td><td><code>3</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_GREEN/"><code>COLOR_GREEN</code></a></td><td><code>i32</code></td><td><code>2</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_MAGENTA/"><code>COLOR_MAGENTA</code></a></td><td><code>i32</code></td><td><code>5</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_RED/"><code>COLOR_RED</code></a></td><td><code>i32</code></td><td><code>4</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_WHITE/"><code>COLOR_WHITE</code></a></td><td><code>i32</code></td><td><code>7</code></td></tr><tr><td><a href="/docs/stdlib/stdio/COLOR_YELLOW/"><code>COLOR_YELLOW</code></a></td><td><code>i32</code></td><td><code>6</code></td></tr></tbody></table></div>
+<h2 id="example">Example</h2>
+<pre><code class="lang-razum">import (
+    &quot;stdio&quot;
+)
+
+func main() {
+    print(&quot;Hello from stdio&quot;)
+    flush_output()
+}</code></pre>
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,17 +3,19 @@
 #include <string.h>
 
 static const char *const KEYWORDS[] = {
-    "import", "asm", "if", "else", "while", "for", "return", "break", "continue", "true", "false", "struct", "switch", "case", "default", "do", "extern", "export", "null", "new", "sizeof", "fn", "const", "enum",
+    "import", "asm", "if", "else", "for", "return", "break", "continue", "true", "false",
+    "struct", "switch", "case", "default", "extern", "export", "nil", "const", "enum",
+    "func", "var", "defer", "go",
 };
 
 static const char *const TYPE_NAMES[] = {
-    "void", "bool", "char", "byte", "sbyte", "short", "ushort", "int", "uint",
-    "long", "ulong", "float", "double", "string",
+    "void", "bool", "char", "byte", "u8", "i8", "i16", "u16", "i32", "u32",
+    "int", "i64", "u64", "f32", "float", "f64", "string",
 };
 
 const char *const OPERATORS[] = {
     "<<=", ">>=",
-    "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "->", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>",
+    ":=", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "==", "!=", "<=", ">=", "&&", "||", "<<", ">>",
     "+", "-", "*", "/", "%", "<", ">", "=", "!", "&", "|", "^", "~", "?", ":", "(", ")", "{", "}", "[", "]", ",", ";", ".",
 };
 

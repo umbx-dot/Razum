@@ -1,0 +1,24 @@
+import (
+    text
+    windows
+)
+
+func next_entry(directory Directory, name []char) bool {
+    for {
+        if !directory.pending {
+            if directory.handle == INVALID_HANDLE_VALUE || FindNextFileW(directory.handle, directory.entry) == 0 {
+                name[0] = "\0"
+                return false
+            }
+        }
+        directory.pending = false
+        var is_dot bool = directory.entry.name[0] == "." && (directory.entry.name[1] == "\0" || directory.entry.name[1] == "." && directory.entry.name[2] == "\0")
+        if !is_dot {
+            if from_utf16(name, &directory.entry.name[0]) < 0 {
+                name[0] = "\0"
+            }
+            return true
+        }
+    }
+    return false
+}

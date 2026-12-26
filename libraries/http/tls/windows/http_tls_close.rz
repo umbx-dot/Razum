@@ -1,14 +1,16 @@
-import http.state;
-import windows;
+import (
+    http.state
+    windows
+)
 
-void http_tls_close(HttpConnection *connection) {
-    HttpTls *tls = connection.tls;
-    if (tls.started) {
-        DeleteSecurityContext(&tls.context);
+func http_tls_close(connection *HttpConnection) {
+    var tls *HttpTls = connection.tls
+    if tls.started {
+        DeleteSecurityContext(&tls.context)
     }
-    if (tls.raw != null) {
-        free(tls.raw);
+    if tls.raw != nil {
+        free(tls.raw)
     }
-    free(tls);
-    connection.tls = null;
+    free(tls)
+    connection.tls = nil
 }

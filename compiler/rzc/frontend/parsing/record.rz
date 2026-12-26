@@ -1,35 +1,53 @@
-import parsing.declaration
+import (
+    parsing.declaration
+)
 
-int parse_record_field(Parser *parser) {
-    ParserToken *start = parse_peek(parser, 0)
-    if (!parse_starts_declaration(parser)) {
-        parse_token_error(parser, P_FOUND, start, "expected a field such as int x; found")
-        return 0
+func parse_record_fields(parser *Parser, record *ParseNode, tail *i32) {
+    var first_id i32 = 0
+    var group_tail i32 = 0
+    for {
+        var name *ParserToken = parse_expect_identifier(parser, "a field name")
+        if parser.result.code != P_NO_ERROR {
+            return
+        }
+        var field i32 = parse_node(parser, P_RECORD_FIELD, name)
+        parser.nodes[field].token = name
+        parse_link(parser, &first_id, &group_tail, field)
+        if !parse_accept_op(parser, ",") {
+            break
+        }
     }
-    int index = parse_node(parser, P_RECORD_FIELD, start)
-    int shape = parse_shape_node(parser)
-    int mode = parser->nodes[shape].flags
-    if (mode == 2 || mode == 3) {
-        parse_token_error(parser, P_MESSAGE, start, "borrows cannot be stored in struct fields")
+    var shape i32 = parse_shape_node(parser)
+    if parser.result.code != P_NO_ERROR {
+        return
     }
-    parser->nodes[index].token = parse_expect_identifier(parser, "a field name")
-    parser->nodes[index].first = parse_array_node(parser, shape)
+    if parser.nodes[shape].detail == P_ARRAY && int(parser.nodes[shape].value) < 0 {
+        parser.nodes[shape].flags = 1
+    }
     parse_end_statement(parser)
-    return index
+    for var id i32 = first_id; id != 0; id = parser.nodes[id].next {
+        parser.nodes[id].first = shape
+    }
+    if record.first == 0 {
+        record.first = first_id
+    } else {
+        parser.nodes[*tail].next = first_id
+    }
+    *tail = group_tail
 }
 
-int parse_record_node(Parser *parser, ParserToken *start) {
-    int index = parse_node(parser, P_RECORD, start)
-    ParseNode *record = &parser->nodes[index]
-    record->token = parse_expect_identifier(parser, "a struct name")
+func parse_record_node(parser *Parser, start *ParserToken, name *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_RECORD, start)
+    var record *ParseNode = &parser.nodes[index]
+    record.token = name
     parse_expect_op(parser, "{")
-    int tail = 0
-    while (parser->result->code == P_NO_ERROR && !parse_accept_op(parser, "}")) {
-        parse_link(parser, &record->first, &tail, parse_record_field(parser))
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
+        parse_record_fields(parser, record, &tail)
     }
-    if (parser->result->code == P_NO_ERROR && record->first == 0) {
-        parse_error(parser, P_NO_MEMBERS, start->line, start->column, "struct")
-        parser->result->token = record->token
+    if parser.result.code == P_NO_ERROR && record.first == 0 {
+        parse_error(parser, P_NO_MEMBERS, start.line, start.column, "struct")
+        parser.result.token = record.token
     }
     parse_accept_op(parser, ";")
     return index

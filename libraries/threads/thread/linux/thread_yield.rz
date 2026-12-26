@@ -1,5 +1,7 @@
-import linux;
+import (
+    linux
+)
 
-void thread_yield() {
-    system_call(SYS_SCHED_YIELD, 0, 0, 0, 0);
+func thread_yield() {
+    system_call(SYS_SCHED_YIELD, 0, 0, 0, 0)
 }

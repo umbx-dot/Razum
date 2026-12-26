@@ -1,0 +1,11 @@
+func time_monotonic_ns() int {
+    return 0
+}
+
+func time_unix_us() int {
+    return 0
+}
+
+func time_sleep(milliseconds int) {
+    return
+}

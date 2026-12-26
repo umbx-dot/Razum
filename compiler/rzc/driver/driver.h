@@ -21,6 +21,9 @@ typedef struct {
     bool object;
     bool shared;
     bool symbols;
+    bool migrate_v4;
+    bool format_only;
+    bool format_write;
     bool help;
     const char *show_source;
     int window_program;

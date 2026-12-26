@@ -1,8 +1,10 @@
-import gui.wire;
+import (
+    gui.wire
+)
 
-bool gui_wl_request(uint object, int opcode, uint message[]) {
-    message[0] = object;
-    int size = message.length * 4;
-    message[1] = (uint)((size << 16) | opcode);
-    return gui_send((long)&message[0], size);
+func gui_wl_request(object u32, opcode i32, message []u32) bool {
+    message[0] = object
+    var size i32 = message.length * 4
+    message[1] = u32(size << 16 | opcode)
+    return gui_send(int(&message[0]), size)
 }

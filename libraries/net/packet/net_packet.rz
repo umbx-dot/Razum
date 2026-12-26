@@ -1,0 +1,243 @@
+import (
+    net.address
+    net.raw
+    net.types
+)
+
+type NetPacket struct {
+    data *byte
+    capacity i32
+    offset i32
+    length i32
+    overflow bool
+}
+
+func (packet *NetPacket) init_write(buffer []byte) {
+    packet.data = buffer.length > 0 ? &buffer[0] : nil
+    packet.capacity = i32(buffer.length)
+    packet.offset = 0
+    packet.length = 0
+    packet.overflow = false
+}
+
+func (packet *NetPacket) init_read(buffer []byte, size i32) {
+    packet.data = buffer.length > 0 ? &buffer[0] : nil
+    packet.capacity = i32(buffer.length)
+    packet.offset = 0
+    packet.length = size < 0 ? 0 : size > i32(buffer.length) ? i32(buffer.length) : size
+    packet.overflow = false
+}
+
+func (packet *NetPacket) ok() bool {
+    return !packet.overflow
+}
+
+func (packet *NetPacket) written() i32 {
+    return packet.length
+}
+
+func (packet *NetPacket) remaining() i32 {
+    return packet.length > packet.offset ? packet.length - packet.offset : 0
+}
+
+func (packet *NetPacket) reset() {
+    packet.offset = 0
+    packet.length = 0
+    packet.overflow = false
+}
+
+func (packet *NetPacket) put_u8(value byte) bool {
+    if packet.overflow || packet.data == nil || packet.offset + 1 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.data[packet.offset] = value
+    packet.offset++
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) put_u16_be(value u16) bool {
+    if packet.overflow || packet.data == nil || packet.offset + 2 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.data[packet.offset] = byte(value >> 8)
+    packet.data[packet.offset + 1] = byte(value)
+    packet.offset += 2
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) put_u16_le(value u16) bool {
+    if packet.overflow || packet.data == nil || packet.offset + 2 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.data[packet.offset] = byte(value)
+    packet.data[packet.offset + 1] = byte(value >> 8)
+    packet.offset += 2
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) put_u32_be(value u32) bool {
+    if packet.overflow || packet.data == nil || packet.offset + 4 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.data[packet.offset] = byte(value >> 24)
+    packet.data[packet.offset + 1] = byte(value >> 16)
+    packet.data[packet.offset + 2] = byte(value >> 8)
+    packet.data[packet.offset + 3] = byte(value)
+    packet.offset += 4
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) put_u32_le(value u32) bool {
+    if packet.overflow || packet.data == nil || packet.offset + 4 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.data[packet.offset] = byte(value)
+    packet.data[packet.offset + 1] = byte(value >> 8)
+    packet.data[packet.offset + 2] = byte(value >> 16)
+    packet.data[packet.offset + 3] = byte(value >> 24)
+    packet.offset += 4
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) put_bytes(source []byte) bool {
+    var count i32 = i32(source.length)
+    if packet.overflow || count < 0 || count > 0 && packet.data == nil || packet.offset + count > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    for i := i32(0); i < count; i++ {
+        packet.data[packet.offset + i] = source[i]
+    }
+    packet.offset += count
+    if packet.offset > packet.length {
+        packet.length = packet.offset
+    }
+    return true
+}
+
+func (packet *NetPacket) get_u8() byte {
+    if packet.overflow || packet.data == nil || packet.offset + 1 > packet.length {
+        packet.overflow = true
+        return 0
+    }
+    var value byte = packet.data[packet.offset]
+    packet.offset++
+    return value
+}
+
+func (packet *NetPacket) get_u16_be() u16 {
+    if packet.overflow || packet.data == nil || packet.offset + 2 > packet.length {
+        packet.overflow = true
+        return 0
+    }
+    var value u16 = u16(u32(packet.data[packet.offset]) << 8 | u32(packet.data[packet.offset + 1]))
+    packet.offset += 2
+    return value
+}
+
+func (packet *NetPacket) get_u16_le() u16 {
+    if packet.overflow || packet.data == nil || packet.offset + 2 > packet.length {
+        packet.overflow = true
+        return 0
+    }
+    var value u16 = u16(u32(packet.data[packet.offset]) | u32(packet.data[packet.offset + 1]) << 8)
+    packet.offset += 2
+    return value
+}
+
+func (packet *NetPacket) get_u32_be() u32 {
+    if packet.overflow || packet.data == nil || packet.offset + 4 > packet.length {
+        packet.overflow = true
+        return 0
+    }
+    var value u32 = u32(packet.data[packet.offset]) << 24 | u32(packet.data[packet.offset + 1]) << 16 |
+                    u32(packet.data[packet.offset + 2]) << 8 | u32(packet.data[packet.offset + 3])
+    packet.offset += 4
+    return value
+}
+
+func (packet *NetPacket) get_u32_le() u32 {
+    if packet.overflow || packet.data == nil || packet.offset + 4 > packet.length {
+        packet.overflow = true
+        return 0
+    }
+    var value u32 = u32(packet.data[packet.offset]) | u32(packet.data[packet.offset + 1]) << 8 |
+                    u32(packet.data[packet.offset + 2]) << 16 | u32(packet.data[packet.offset + 3]) << 24
+    packet.offset += 4
+    return value
+}
+
+func (packet *NetPacket) get_bytes(target []byte) bool {
+    var count i32 = i32(target.length)
+    if packet.overflow || count < 0 || count > 0 && packet.data == nil || packet.offset + count > packet.length {
+        packet.overflow = true
+        return false
+    }
+    for i := i32(0); i < count; i++ {
+        target[i] = packet.data[packet.offset + i]
+    }
+    packet.offset += count
+    return true
+}
+
+func (packet *NetPacket) put_ipv4_header(protocol i32, source *NetAddress, destination *NetAddress, payload_length i32, ttl i32) bool {
+    if source == nil || destination == nil || net_address_family(source) != NET_IPV4 || net_address_family(destination) != NET_IPV4 || payload_length < 0 || payload_length + 20 > 65535 || ttl < 1 || ttl > 255 {
+        packet.overflow = true
+        return false
+    }
+    var start i32 = packet.offset
+    if packet.overflow || packet.data == nil || start + 20 > packet.capacity {
+        packet.overflow = true
+        return false
+    }
+    packet.put_u8(69)
+    packet.put_u8(0)
+    packet.put_u16_be(u16(20 + payload_length))
+    packet.put_u16_be(0)
+    packet.put_u16_be(0)
+    packet.put_u8(byte(ttl))
+    packet.put_u8(byte(protocol))
+    packet.put_u16_be(0)
+    for i := i32(0); i < 4; i++ {
+        packet.put_u8(source.bytes[4 + i])
+    }
+    for i := i32(0); i < 4; i++ {
+        packet.put_u8(destination.bytes[4 + i])
+    }
+    var sum i32 = net_checksum(&packet.data[start], 20)
+    packet.data[start + 10] = byte(sum >> 8)
+    packet.data[start + 11] = byte(sum)
+    return !packet.overflow
+}
+
+func (packet *NetPacket) put_udp_header(source_port i32, destination_port i32, payload_length i32) bool {
+    if source_port < 0 || source_port > 65535 || destination_port < 0 || destination_port > 65535 || payload_length < 0 || payload_length + 8 > 65535 {
+        packet.overflow = true
+        return false
+    }
+    packet.put_u16_be(u16(source_port))
+    packet.put_u16_be(u16(destination_port))
+    packet.put_u16_be(u16(8 + payload_length))
+    packet.put_u16_be(0)
+    return !packet.overflow
+}

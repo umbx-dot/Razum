@@ -1,3 +1,3 @@
-int gui_font_s16(byte *data, int at) {
-    return (int)(short)gui_font_u16(data, at);
+func gui_font_s16(data *byte, at i32) i32 {
+    return i32(i16(gui_font_u16(data, at)))
 }

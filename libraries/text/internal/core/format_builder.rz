@@ -1,48 +1,48 @@
-checked;
+import (
+    stdio.internal.arm64.extended
+    stdio.internal.arm64.extended_double
+    stdio.internal.arm64.extended_invert
+    stdio.internal.arm64.extended_multiply
+    stdio.internal.arm64.real_digits
+    stdio.internal.arm64.format_real
+)
 
-import stdio.internal.arm64.extended
-import stdio.internal.arm64.extended_double
-import stdio.internal.arm64.extended_invert
-import stdio.internal.arm64.extended_multiply
-import stdio.internal.arm64.real_digits
-import stdio.internal.arm64.format_real
-
-owned char[] __rz_fmt_grow(owned char[] data, int used, int extra) {
-    if (extra <= 0 || used <= data.length - 1 - extra) {
+func __rz_fmt_grow(data []char, used i32, extra i32) []char {
+    if extra <= 0 || used <= data.length - 1 - extra {
         return data
     }
-    if (extra > 2147483646 - used) {
-        unsafe { asm { ud2 } }
+    if extra > 2147483646 - used {
+        asm { ud2 }
     }
-    int needed = used + extra + 1
-    int capacity = data.length
-    while (capacity < needed) {
+    var needed i32 = used + extra + 1
+    var capacity i32 = data.length
+    for capacity < needed {
         capacity = capacity <= 1073741823 ? capacity * 2 : 2147483647
     }
-    owned char[] next = new char[capacity]
-    for (int i = 0; i < used; i++) {
+    var next []char = make([]char, capacity)
+    for i := i32(0); i < used; i++ {
         next[i] = data[i]
     }
     return next
 }
 
-owned char[] __rz_fmt_char(owned char[] data, borrow_mut int *used, char value) {
+func __rz_fmt_char(data []char, used *i32, value char) []char {
     data = __rz_fmt_grow(data, *used, 1)
-    int pos = *used
-    data[pos] = value;
-    *used = pos + 1;
+    var pos i32 = *used
+    data[pos] = value
+    *used = pos + 1
     return data
 }
 
-owned char[] __rz_fmt_string(owned char[] data, borrow_mut int *used, string text) {
-    int count = __rz_string_length(text)
-    if (count == 0) {
+func __rz_fmt_string(data []char, used *i32, text string) []char {
+    var count i32 = __rz_string_length(text)
+    if count == 0 {
         return data
     }
     data = __rz_fmt_grow(data, *used, count)
-    unsafe {
-        char *cursor = (char *)text
-        for (int i = 0; i < count; i++) {
+    {
+        var cursor *char = (*char)(text)
+        for i := i32(0); i < count; i++ {
             data[*used + i] = cursor[i]
         }
     }
@@ -50,38 +50,38 @@ owned char[] __rz_fmt_string(owned char[] data, borrow_mut int *used, string tex
     return data
 }
 
-owned char[] __rz_fmt_chars(owned char[] data, borrow_mut int *used, borrow char[] text) {
-    if (text.length == 0) {
+func __rz_fmt_chars(data []char, used *i32, text []char) []char {
+    if text.length == 0 {
         return data
     }
     data = __rz_fmt_grow(data, *used, text.length)
-    for (int i = 0; i < text.length; i++) {
+    for i := i32(0); i < text.length; i++ {
         data[*used + i] = text[i]
     }
     *used += text.length
     return data
 }
 
-owned char[] __rz_fmt_bool(owned char[] data, borrow_mut int *used, bool value) {
+func __rz_fmt_bool(data []char, used *i32, value bool) []char {
     return __rz_fmt_string(data, used, value ? "true" : "false")
 }
 
-owned char[] __rz_fmt_ulong(owned char[] data, borrow_mut int *used, ulong value) {
-    char digits[24]
-    int count = 0
-    if (value == 0) {
+func __rz_fmt_ulong(data []char, used *i32, value u64) []char {
+    var digits [24]char
+    var count i32 = 0
+    if value == 0 {
         digits[0] = "0"
         count = 1
     } else {
-        while (value > 0) {
-            digits[count] = (char)(value % 10 + 48)
+        for value > 0 {
+            digits[count] = char(value % 10 + 48)
             value /= 10
             count++
         }
     }
     data = __rz_fmt_grow(data, *used, count)
-    int pos = *used
-    for (int i = count - 1; i >= 0; i--) {
+    var pos i32 = *used
+    for i := i32(count - 1); i >= 0; i-- {
         data[pos] = digits[i]
         pos++
     }
@@ -89,47 +89,43 @@ owned char[] __rz_fmt_ulong(owned char[] data, borrow_mut int *used, ulong value
     return data
 }
 
-owned char[] __rz_fmt_long(owned char[] data, borrow_mut int *used, long value) {
-    if (value < 0) {
+func __rz_fmt_long(data []char, used *i32, value int) []char {
+    if value < 0 {
         data = __rz_fmt_char(data, used, "-")
-        ulong magnitude = (ulong)(-(value + 1)) + 1
+        var magnitude u64 = u64(-(value + 1)) + 1
         return __rz_fmt_ulong(data, used, magnitude)
     }
-    return __rz_fmt_ulong(data, used, (ulong)value)
+    return __rz_fmt_ulong(data, used, u64(value))
 }
 
-owned char[] __rz_fmt_double(owned char[] data, borrow_mut int *used, double value) {
-    double copy = value
-    ulong bits = 0
-    unsafe {
-        ulong *pointer = (ulong *)&copy
+func __rz_fmt_double(data []char, used *i32, value float) []char {
+    var copy float = value
+    var bits u64 = 0
+    {
+        var pointer *u64 = (*u64)(&copy)
         bits = *pointer
     }
-    char output[48]
-    int count = 0
-    unsafe {
-        count = arm64_format_real(output, bits, 15)
-    }
+    var output [48]char
+    var count i32 = 0
+    count = arm64_format_real(output, bits, 15)
     return __rz_fmt_chars(data, used, slice(output, 0, count))
 }
 
-owned char[] __rz_fmt_float(owned char[] data, borrow_mut int *used, float value) {
-    double copy = (double)value
-    ulong bits = 0
-    unsafe {
-        ulong *pointer = (ulong *)&copy
+func __rz_fmt_float(data []char, used *i32, value f32) []char {
+    var copy float = float(value)
+    var bits u64 = 0
+    {
+        var pointer *u64 = (*u64)(&copy)
         bits = *pointer
     }
-    char output[48]
-    int count = 0
-    unsafe {
-        count = arm64_format_real(output, bits, 7)
-    }
+    var output [48]char
+    var count i32 = 0
+    count = arm64_format_real(output, bits, 7)
     return __rz_fmt_chars(data, used, slice(output, 0, count))
 }
 
-owned string __rz_fmt_finish(owned char[] data, int used) {
+func __rz_fmt_finish(data []char, used i32) string {
     data = __rz_fmt_grow(data, used, 0)
-    data[used] = (char)0
+    data[used] = char(0)
     return shrink_string(data, used)
 }

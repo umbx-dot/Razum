@@ -1,0 +1,35 @@
+extern "gdi32" func SetPixel(dc int, x i32, y i32, color u32) u32
+
+extern "gdi32" func GetPixel(dc int, x i32, y i32) u32
+
+extern "gdi32" func MoveToEx(dc int, x i32, y i32, previous int) i32
+
+extern "gdi32" func LineTo(dc int, x i32, y i32) i32
+
+extern "gdi32" func Rectangle(dc int, left i32, top i32, right i32, bottom i32) i32
+
+extern "gdi32" func Ellipse(dc int, left i32, top i32, right i32, bottom i32) i32
+
+extern "gdi32" func TextOutA(dc int, x i32, y i32, text string, length i32) i32
+
+extern "gdi32" func SetTextColor(dc int, color u32) u32
+
+extern "gdi32" func SetBkColor(dc int, color u32) u32
+
+extern "gdi32" func SetBkMode(dc int, mode i32) i32
+
+extern "gdi32" func CreateSolidBrush(color u32) int
+
+extern "gdi32" func CreatePen(style i32, width i32, color u32) int
+
+extern "gdi32" func SelectObject(dc int, object int) int
+
+extern "gdi32" func DeleteObject(object int) i32
+
+extern "gdi32" func CreateCompatibleDC(dc int) int
+
+extern "gdi32" func CreateDIBSection(dc int, info BITMAPINFOHEADER, usage u32, bits *int, section int, offset u32) int
+
+extern "gdi32" func BitBlt(target int, x i32, y i32, width i32, height i32, source int, source_x i32, source_y i32, operation u32) i32
+
+extern "gdi32" func DeleteDC(dc int) i32

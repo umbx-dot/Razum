@@ -1,20 +1,21 @@
-import arm64.pointer_target;
-import bridge.layout;
-import bytes.write_le;
+import (
+    arm64.pointer_target
+    bridge.layout
+    bytes.write_le
+)
 
-int arm64_elf_pointer_relocations(byte image[], int at, int end, int labels[], EncoderLayout *layout, bool shared) {
-    for (int index = 0; index < layout.arm64_pointer_count; index++) {
-        ulong fixup = layout.arm64_pointer_fixups[index];
-        uint site = (uint)fixup;
-        int target = arm64_pointer_target(fixup, labels, layout.text_end, layout.code_end - layout.text_end);
-        if (at > image.length - 24 || (site & 7) != 0 || (long)site > end - layout.data_offset - 8 ||
-            target < layout.code_offset || target >= layout.code_end) {
-            return -1;
+func arm64_elf_pointer_relocations(image []byte, at i32, end i32, labels []i32, layout *EncoderLayout, shared bool) i32 {
+    for index := i32(0); index < layout.arm64_pointer_count; index++ {
+        var fixup u64 = layout.arm64_pointer_fixups[index]
+        var site u32 = u32(fixup)
+        var target i32 = arm64_pointer_target(fixup, labels, layout.text_end, layout.code_end - layout.text_end)
+        if at > image.length - 24 || (site & 7) != 0 || int(site) > end - layout.data_offset - 8 || target < layout.code_offset || target >= layout.code_end {
+            return -1
         }
-        encoder_write_le(image, at, shared ? (ulong)layout.data_rva + site : site, 8);
-        encoder_write_le(image, at + 8, shared ? 1027 : ((ulong)1 << 32) | 257, 8);
-        encoder_write_le(image, at + 16, shared ? (uint)target : (uint)(target - layout.code_offset), 8);
-        at += 24;
+        encoder_write_le(image, at, shared ? u64(layout.data_rva) + site : site, 8)
+        encoder_write_le(image, at + 8, shared ? 1027 : u64(1) << 32 | 257, 8)
+        encoder_write_le(image, at + 16, shared ? u32(target) : u32(target - layout.code_offset), 8)
+        at += 24
     }
-    return at;
+    return at
 }

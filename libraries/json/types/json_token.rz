@@ -1,6 +1,6 @@
-struct JsonToken {
-    int kind;
-    int start;
-    int end;
-    int next;
+type JsonToken struct {
+    kind i32
+    start i32
+    end i32
+    next i32
 }

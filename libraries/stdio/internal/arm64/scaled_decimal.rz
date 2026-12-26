@@ -1,21 +1,31 @@
-double arm64_scaled_decimal(ulong mantissa, int decimal) {
-    if (mantissa == 0 || decimal < -343) { return 0.0 }
-    if (decimal == 0) { return (double)mantissa }
-    if (decimal > 308) {
-        double largest = 1.7976931348623157e308
+func arm64_scaled_decimal(mantissa u64, decimal i32) float {
+    if mantissa == 0 || decimal < -343 {
+        return 0.0
+    }
+    if decimal == 0 {
+        return float(mantissa)
+    }
+    if decimal > 308 {
+        var largest float = 1.7976931348623157e+308
         return largest * 2.0
     }
-    Arm64Extended power = {9223372036854775808, 0}
-    Arm64Extended base = {11529215046068469760, 3}
-    int remaining = decimal < 0 ? -decimal : decimal
-    while (remaining > 0) {
-        if ((remaining & 1) != 0) { arm64_extended_multiply(power, base) }
+    var power Arm64Extended = {9223372036854775808, 0}
+    var base Arm64Extended = {11529215046068469760, 3}
+    var remaining i32 = decimal < 0 ? -decimal : decimal
+    for remaining > 0 {
+        if (remaining & 1) != 0 {
+            arm64_extended_multiply(power, base)
+        }
         remaining >>= 1
-        if (remaining > 0) { arm64_extended_multiply(base, base) }
+        if remaining > 0 {
+            arm64_extended_multiply(base, base)
+        }
     }
-    if (decimal < 0) { arm64_extended_invert(power) }
-    Arm64Extended number = {mantissa, 63}
-    while ((number.significand >> 63) == 0) {
+    if decimal < 0 {
+        arm64_extended_invert(power)
+    }
+    var number Arm64Extended = {mantissa, 63}
+    for number.significand >> 63 == 0 {
         number.significand <<= 1
         number.exponent--
     }

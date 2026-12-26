@@ -1,0 +1,101 @@
+import (
+    text
+)
+
+type HttpUrl struct {
+    https bool
+    host [256]char
+    port i32
+    path [1024]char
+}
+
+func http_parse_url(url string, out *HttpUrl) bool {
+    if out == nil {
+        return false
+    }
+    var size int = length(url)
+    var pos int = 0
+    if starts_with(url, "https://") {
+        out.https = true
+        out.port = 443
+        pos = 8
+    } else if starts_with(url, "http://") {
+        out.https = false
+        out.port = 80
+        pos = 7
+    } else {
+        return false
+    }
+    if pos >= size {
+        return false
+    }
+    var host_len int = 0
+    if url[pos] == "[" {
+        pos++
+        for pos < size && url[pos] != "]" {
+            if host_len >= out.host.length - 1 {
+                return false
+            }
+            out.host[host_len] = url[pos]
+            host_len++
+            pos++
+        }
+        if pos >= size || url[pos] != "]" || host_len == 0 {
+            return false
+        }
+        pos++
+    } else {
+        for pos < size && url[pos] != ":" && url[pos] != "/" && url[pos] != "?" {
+            if host_len >= out.host.length - 1 {
+                return false
+            }
+            out.host[host_len] = url[pos]
+            host_len++
+            pos++
+        }
+        if host_len == 0 {
+            return false
+        }
+    }
+    out.host[host_len] = "\0"
+    if pos < size && url[pos] == ":" {
+        pos++
+        var port i32 = 0
+        var digits i32 = 0
+        for pos < size && url[pos] >= "0" && url[pos] <= "9" {
+            port = port * 10 + i32(url[pos] - "0")
+            digits++
+            if port > 65535 {
+                return false
+            }
+            pos++
+        }
+        if digits == 0 || port <= 0 {
+            return false
+        }
+        out.port = port
+    }
+    if pos >= size {
+        out.path[0] = "/"
+        out.path[1] = "\0"
+        return true
+    }
+    if url[pos] != "/" && url[pos] != "?" {
+        return false
+    }
+    var path_len int = 0
+    if url[pos] == "?" {
+        out.path[0] = "/"
+        path_len = 1
+    }
+    for pos < size {
+        if path_len >= out.path.length - 1 {
+            return false
+        }
+        out.path[path_len] = url[pos]
+        path_len++
+        pos++
+    }
+    out.path[path_len] = "\0"
+    return true
+}

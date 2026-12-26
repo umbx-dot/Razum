@@ -1,9 +1,11 @@
-import http.state;
+import (
+    http.state
+)
 
-long http_request_count(HttpServer *server) {
-    long total = 0;
-    for (int index = 0; index < server.worker_count && server.workers != null; index++) {
-        total += server.workers[index].requests;
+func http_request_count(server *HttpServer) int {
+    var total int = 0
+    for index := i32(0); index < server.worker_count && server.workers != nil; index++ {
+        total += server.workers[index].requests
     }
-    return total;
+    return total
 }

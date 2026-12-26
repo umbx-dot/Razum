@@ -1,31 +1,29 @@
-import bridge.encode_riscv64_payload
-import bytes.write_le
-import elf.header
-import object.elf
-import riscv64.executable
-import riscv64.instruction
-import shared.elf
+import (
+    bridge.encode_riscv64_payload
+    bytes.write_le
+    elf.header
+    object.elf
+    riscv64.executable
+    riscv64.instruction
+    shared.elf
+)
 
-export int rzc_encode_riscv64_library(byte image[], EncoderInstruction instructions[], byte data[], int labels[],
-                                      Riscv64Instruction words[], byte widths[], EncoderObjectSymbol symbols[],
-                                      byte names[], byte soname[], byte globals[], int zero_length,
-                                      ulong pointer_fixups[]) {
-    bool shared = soname.length != 0
-    EncoderLayout layout
+export func rzc_encode_riscv64_library(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, words []Riscv64Instruction, widths []byte, symbols []EncoderObjectSymbol, names []byte, soname []byte, globals []byte, zero_length i32, pointer_fixups []u64) i32 {
+    var shared bool = soname.length != 0
+    var layout EncoderLayout
     layout.code_offset = shared ? ELF64_SHARED_CODE + (zero_length != 0 ? 56 : 0) : 64
     layout.code_rva = layout.code_offset
     layout.page_alignment = ELF64_PAGE_ALIGNMENT
     layout.relocatable = !shared
     layout.page_aligned_bss = shared
-    layout.arm64_pointer_count = (int)pointer_fixups.length
-    layout.arm64_pointer_fixups = pointer_fixups.length == 0 ? (ulong *)0 : &pointer_fixups[0]
-    int end = riscv64_encode_payload(image, instructions, data, labels, words, widths, globals, zero_length, &layout)
-    if (end < layout.code_offset) {
+    layout.arm64_pointer_count = i32(pointer_fixups.length)
+    layout.arm64_pointer_fixups = pointer_fixups.length == 0 ? (*u64)(0) : &pointer_fixups[0]
+    var end i32 = riscv64_encode_payload(image, instructions, data, labels, words, widths, globals, zero_length, &layout)
+    if end < layout.code_offset {
         return -1
     }
-    int length = shared ? elf64_shared(image, ELF64_MACHINE_RISCV, end, instructions, labels, symbols, names, soname, &layout) :
-                 elf64_object(image, ELF64_MACHINE_RISCV, end, instructions, labels, symbols, names, names, &layout)
-    if (length < 0) {
+    var length i32 = shared ? elf64_shared(image, ELF64_MACHINE_RISCV, end, instructions, labels, symbols, names, soname, &layout) : elf64_object(image, ELF64_MACHINE_RISCV, end, instructions, labels, symbols, names, names, &layout)
+    if length < 0 {
         return -1
     }
     encoder_write_le(image, 48, ELF_RISCV_FLOAT_ABI_DOUBLE, 4)

@@ -1,4 +1,4 @@
-void write_ulong(ulong value) {
+func write_ulong(value u64) {
     asm {
         call rz@lock_output
         mov rcx, qword [rsp + .value]

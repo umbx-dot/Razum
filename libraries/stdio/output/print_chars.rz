@@ -1,6 +1,5 @@
-void print_chars(borrow char[] value) {
-    unsafe {
-        asm {
+func print_chars(value []char) {
+    asm {
             call rz@lock_output
             mov rcx, qword [rsp + .value]
             mov rdx, qword [rsp + .value@length]
@@ -8,5 +7,4 @@ void print_chars(borrow char[] value) {
             call rz@write_newline
             call rz@unlock_output
         }
-    }
 }

@@ -1,11 +1,13 @@
-import gui.state;
-import gui.theme;
-import gui.typography;
-import gui.draw;
-import gui.input;
-import gui.layout;
-import gui.editing;
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
 
-bool gui_button_quiet(string label) {
-    return gui_button_styled(label, false);
+func gui_button_quiet(label string) bool {
+    return gui_button_styled(label, false)
 }

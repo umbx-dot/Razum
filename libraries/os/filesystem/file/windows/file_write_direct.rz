@@ -1,0 +1,18 @@
+import (
+    windows
+)
+
+func file_write_direct(file File, data *byte, count int) bool {
+    var done int = 0
+    for done < count {
+        var remaining int = count - done
+        var chunk u32 = remaining > 2147483647 ? 2147483647 : u32(remaining)
+        var written [1]u32
+        if WriteFile(file.handle, (*char)(&data[done]), chunk, written, 0) == 0 || written[0] == 0 {
+            file.failed = true
+            return false
+        }
+        done += written[0]
+    }
+    return true
+}

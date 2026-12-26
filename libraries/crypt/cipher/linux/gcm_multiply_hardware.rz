@@ -1,4 +1,4 @@
-void gcm_multiply_hardware(ulong *value, ulong *key) {
+func gcm_multiply_hardware(value *u64, key *u64) {
     asm {
         mov rcx, [rsp + .value]
         mov rdx, [rsp + .key]

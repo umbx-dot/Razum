@@ -1,5 +1,7 @@
-import winsock;
+import (
+    winsock
+)
 
-bool net_connect_pending(int result) {
-    return result == -WSAEWOULDBLOCK || result == -10036 || result == -10037;
+func net_connect_pending(result i32) bool {
+    return result == -WSAEWOULDBLOCK || result == -10036 || result == -10037
 }

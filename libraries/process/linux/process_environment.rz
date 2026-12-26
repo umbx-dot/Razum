@@ -1,5 +1,7 @@
-import linux.environment_entries
+import (
+    linux.environment_entries
+)
 
-long process_environment() {
-    return (long)environment_entries()
+func process_environment() int {
+    return int(environment_entries())
 }

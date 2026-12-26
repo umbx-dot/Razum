@@ -1,47 +1,45 @@
-import stdio.output
+import (
+    stdio.output
+)
 
-owned string try_input(string prompt, borrow_mut bool *complete) {
-    InputReader reader
-    unsafe {
-        write_string(prompt)
-        flush_output()
-        start_input_reader(reader)
-    }
-    owned char[] buffer = new char[128]
-    int used = 0
-    bool at_line_end = false;
-    *complete = false;
-    while (true) {
-        int value = 0
-        unsafe {
-            value = read_input_byte(reader)
-        }
-        if (value == 10) {
-            at_line_end = true;
+func try_input(prompt string, complete *bool) string {
+    var reader InputReader
+    write_string(prompt)
+    flush_output()
+    start_input_reader(reader)
+    var buffer []char = make([]char, 128)
+    var used i32 = 0
+    var at_line_end bool = false
+    *complete = false
+    for {
+        var value i32 = 0
+        value = read_input_byte(reader)
+        if value == 10 {
+            at_line_end = true
             *complete = true
             break
         }
-        if (value < 0) {
+        if value < 0 {
             *complete = value == -1 && used > 0
             break
         }
-        if (used + 1 >= buffer.length) {
-            if (used >= 2147483646) {
-                unsafe { asm { ud2 } }
+        if used + 1 >= buffer.length {
+            if used >= 2147483646 {
+                asm { ud2 }
             }
-            int next = buffer.length <= 1073741823 ? buffer.length * 2 : 2147483647
-            owned char[] grown = new char[next]
-            for (int i = 0; i < used; i++) {
+            var next i32 = buffer.length <= 1073741823 ? buffer.length * 2 : 2147483647
+            var grown []char = make([]char, next)
+            for i := i32(0); i < used; i++ {
                 grown[i] = buffer[i]
             }
             buffer = grown
         }
-        buffer[used] = (char)value
+        buffer[used] = char(value)
         used++
     }
-    if (at_line_end && used > 0 && buffer[used - 1] == (char)13) {
+    if at_line_end && used > 0 && buffer[used - 1] == char(13) {
         used--
     }
-    buffer[used] = (char)0
+    buffer[used] = char(0)
     return shrink_string(buffer, used)
 }

@@ -1,9 +1,9 @@
-long utf8_length(string text) {
-    long count = 0;
-    for (long index = 0; text[index] != "\0"; index++) {
-        if (((int)text[index] & 0xC0) != 0x80) {
-            count++;
+func utf8_length(text string) int {
+    var count int = 0
+    for index := 0; text[index] != "\0"; index++ {
+        if (i32(text[index]) & 192) != 128 {
+            count++
         }
     }
-    return count;
+    return count
 }

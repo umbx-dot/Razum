@@ -1,25 +1,63 @@
-enum Arm64FloatUnary {
-    MOVE, FROM_BITS, NARROW, WIDEN, FROM_SIGNED, FROM_UNSIGNED, TO_SIGNED, NEGATE, TO_BITS,
-    SQRT, FLOOR, CEIL, TRUNCATE
+type Arm64FloatUnary enum {
+    MOVE
+    FROM_BITS
+    NARROW
+    WIDEN
+    FROM_SIGNED
+    FROM_UNSIGNED
+    TO_SIGNED
+    NEGATE
+    TO_BITS
+    SQRT
+    FLOOR
+    CEIL
+    TRUNCATE
 }
 
-uint arm64_float_unary(int operation, uint target, uint source) {
-    uint word;
-    switch ((Arm64FloatUnary)operation) {
-        case Arm64FloatUnary.MOVE: word = 0x1e604000; break;
-        case Arm64FloatUnary.FROM_BITS: word = 0x9e670000; break;
-        case Arm64FloatUnary.NARROW: word = 0x1e624000; break;
-        case Arm64FloatUnary.WIDEN: word = 0x1e22c000; break;
-        case Arm64FloatUnary.FROM_SIGNED: word = 0x9e620000; break;
-        case Arm64FloatUnary.FROM_UNSIGNED: word = 0x9e630000; break;
-        case Arm64FloatUnary.TO_SIGNED: word = 0x9e780000; break;
-        case Arm64FloatUnary.NEGATE: word = 0x1e614000; break;
-        case Arm64FloatUnary.TO_BITS: word = 0x9e660000; break;
-        case Arm64FloatUnary.SQRT: word = 0x1e61c000; break;
-        case Arm64FloatUnary.FLOOR: word = 0x1e654000; break;
-        case Arm64FloatUnary.CEIL: word = 0x1e64c000; break;
-        case Arm64FloatUnary.TRUNCATE: word = 0x1e65c000; break;
-        default: return 0;
+func arm64_float_unary(operation i32, target u32, source u32) u32 {
+    var word u32
+    switch Arm64FloatUnary(operation) {
+    case Arm64FloatUnary.MOVE:
+        word = 509624320
+        break
+    case Arm64FloatUnary.FROM_BITS:
+        word = 2657550336
+        break
+    case Arm64FloatUnary.NARROW:
+        word = 509755392
+        break
+    case Arm64FloatUnary.WIDEN:
+        word = 505593856
+        break
+    case Arm64FloatUnary.FROM_SIGNED:
+        word = 2657222656
+        break
+    case Arm64FloatUnary.FROM_UNSIGNED:
+        word = 2657288192
+        break
+    case Arm64FloatUnary.TO_SIGNED:
+        word = 2658664448
+        break
+    case Arm64FloatUnary.NEGATE:
+        word = 509689856
+        break
+    case Arm64FloatUnary.TO_BITS:
+        word = 2657484800
+        break
+    case Arm64FloatUnary.SQRT:
+        word = 509722624
+        break
+    case Arm64FloatUnary.FLOOR:
+        word = 509952000
+        break
+    case Arm64FloatUnary.CEIL:
+        word = 509919232
+        break
+    case Arm64FloatUnary.TRUNCATE:
+        word = 509984768
+        break
+    default:
+        return 0
     }
-    return word | (source << 5) | target;
+    return word | source << 5 | target
 }

@@ -1,6 +1,6 @@
-double fmax(double a, double b) {
-    if (a > b) {
-        return a;
+func fmax(a float, b float) float {
+    if a > b {
+        return a
     }
-    return b;
+    return b
 }

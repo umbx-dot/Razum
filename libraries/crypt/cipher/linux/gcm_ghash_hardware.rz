@@ -1,4 +1,4 @@
-void gcm_ghash_hardware(ulong *hash, byte *h_table, byte *data, long blocks) {
+func gcm_ghash_hardware(hash *u64, h_table *byte, data *byte, blocks int) {
     asm {
         mov rcx, [rsp + .hash]
         mov rdx, [rsp + .h_table]

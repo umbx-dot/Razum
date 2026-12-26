@@ -1,28 +1,29 @@
-import gui.state;
+import (
+    gui.state
+)
 
-void gui_draw_image(GuiCommand *command) {
-    int x = (int)command.x;
-    int y = (int)command.y;
-    int width = (int)command.width;
-    int height = (int)command.height;
-    if ((long)x + width <= gui_clip.left || x >= gui_clip.right ||
-        (long)y + height <= gui_clip.top || y >= gui_clip.bottom) {
-        return;
+func gui_draw_image(command *GuiCommand) {
+    var x i32 = i32(command.x)
+    var y i32 = i32(command.y)
+    var width i32 = i32(command.width)
+    var height i32 = i32(command.height)
+    if int(x) + width <= gui_clip.left || x >= gui_clip.right || int(y) + height <= gui_clip.top || y >= gui_clip.bottom {
+        return
     }
-    int left = x < gui_clip.left ? gui_clip.left - x : 0;
-    int right = x + width > gui_clip.right ? gui_clip.right - x : width;
-    int top = y < gui_clip.top ? gui_clip.top - y : 0;
-    int bottom = y + height > gui_clip.bottom ? gui_clip.bottom - y : height;
-    uint *target = (uint *)gui.pixels;
-    for (int row = top; row < bottom; row++) {
-        int base = (y + row) * gui.buffer_width + x;
-        for (int column = left; column < right; column++) {
-            uint pixel = command.image[row * width + column];
-            uint alpha = pixel >> 24;
-            if (alpha == 255) {
-                target[base + column] = pixel;
-            } else if (alpha != 0) {
-                gui_span(x + column, x + column + 1, y + row, pixel);
+    var left i32 = x < gui_clip.left ? gui_clip.left - x : 0
+    var right i32 = x + width > gui_clip.right ? gui_clip.right - x : width
+    var top i32 = y < gui_clip.top ? gui_clip.top - y : 0
+    var bottom i32 = y + height > gui_clip.bottom ? gui_clip.bottom - y : height
+    var target *u32 = (*u32)(gui.pixels)
+    for row := i32(top); row < bottom; row++ {
+        var base i32 = (y + row) * gui.buffer_width + x
+        for column := i32(left); column < right; column++ {
+            var pixel u32 = command.image[row * width + column]
+            var alpha u32 = pixel >> 24
+            if alpha == 255 {
+                target[base + column] = pixel
+            } else if alpha != 0 {
+                gui_span(x + column, x + column + 1, y + row, pixel)
             }
         }
     }

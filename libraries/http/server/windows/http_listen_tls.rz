@@ -1,16 +1,18 @@
-import http.state;
-import http.tls;
-import winsock;
+import (
+    http.state
+    http.tls
+    winsock
+)
 
-bool http_listen_tls(HttpServer *server, string host, int port, string certificate_file, string password) {
-    if (!http_open_listener(server, host, port, true)) {
-        return false;
+func http_listen_tls(server *HttpServer, host string, port i32, certificate_file string, password string) bool {
+    if !http_open_listener(server, host, port, true) {
+        return false
     }
-    HttpListener *listener = &server.listeners[server.listener_count - 1];
-    if (!http_load_certificate(listener, certificate_file, password)) {
-        closesocket(listener.socket);
-        server.listener_count--;
-        return false;
+    var listener *HttpListener = &server.listeners[server.listener_count - 1]
+    if !http_load_certificate(listener, certificate_file, password) {
+        closesocket(listener.socket)
+        server.listener_count--
+        return false
     }
-    return true;
+    return true
 }

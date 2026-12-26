@@ -1,0 +1,33 @@
+import (
+    linux
+    os
+    text.length
+)
+
+func rz_stdout_is_tty() bool {
+    var termios [64]byte
+    return system_call(SYS_IOCTL, 1, 21505, int(&termios[0]), 0) == 0
+}
+
+func rz_color_disabled() bool {
+    var nc string = os.Getenv("NO_COLOR")
+    return length(nc) > 0
+}
+
+func rz_ui_write_raw(text string) {
+    var size int = length(text)
+    if size <= 0 {
+        return
+    }
+    var ptr *byte = (*byte)(text)
+    var written int = 0
+    for written < size {
+        var count int = system_call(SYS_WRITE, 1, int(&ptr[written]), size - written, 0)
+        if count != EINTR {
+            if count <= 0 {
+                return
+            }
+            written += count
+        }
+    }
+}

@@ -1,19 +1,14 @@
-import arm64.branch;
-import bytes.write_le;
+import (
+    arm64.branch
+    bytes.write_le
+)
 
-const int ARM64_READ_INPUT_LINE_SIZE = 128;
+const ARM64_READ_INPUT_LINE_SIZE i32 = 128
 
-bool arm64_write_read_input_line(byte image[], int at, int read_byte) {
-    uint code[] = {0xf100003f, 0x540003ad, 0xa9bd53f3, 0xa9017bf5,
-                   0xf90013ff, 0xaa0003f3, 0xd1000434, 0xd2800015,
-                   0x910083e0, 0x94000000, 0xf100001f, 0x5400014b,
-                   0x7100281f, 0x54000180, 0x7100341f, 0x54ffff20,
-                   0xeb1402bf, 0x54fffee2, 0x38356a60, 0x910006b5,
-                   0x17fffff4, 0xb5000095, 0x3900027f, 0x92800000,
-                   0x14000003, 0x38356a7f, 0xaa1503e0, 0xa9417bf5,
-                   0xa8c353f3, 0xd65f03c0, 0x92800000, 0xd65f03c0};
-    for (int index = 0; index < code.length; index++) {
-        encoder_write_le(image, at + index * 4, code[index], 4);
+func arm64_write_read_input_line(image []byte, at i32, read_byte i32) bool {
+    var code []u32 = {4043309119, 1409287085, 2847757299, 2835446773, 4177531903, 2852127731, 3506439220, 3531603989, 2432730080, 2483027968, 4043309087, 1409286475, 1895835679, 1409286528, 1895838751, 1426063136, 3943957183, 1426063074, 943024736, 2432698037, 402653172, 3036676245, 956301951, 2457862144, 335544323, 943024767, 2853503968, 2839641077, 2831373299, 3596551104, 2457862144, 3596551104}
+    for index := i32(0); index < code.length; index++ {
+        encoder_write_le(image, at + index * 4, code[index], 4)
     }
-    return arm64_branch(image, at + 36, read_byte, true, -1);
+    return arm64_branch(image, at + 36, read_byte, true, -1)
 }

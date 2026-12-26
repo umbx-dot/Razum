@@ -1,31 +1,33 @@
-import json.types;
+import (
+    json.types
+)
 
-bool json_key_matches(string source, JsonToken token, string key) {
-    int position = token.start + 1;
-    int end = token.end - 1;
-    int index = 0;
-    char bytes[4];
-    while (position < end) {
-        char current = source[position];
-        position++;
-        if (current == "\\") {
-            int value = json_read_escape(source, end, &position);
-            if (value <= 0) {
-                return false;
+func json_key_matches(source string, token JsonToken, key string) bool {
+    var position i32 = token.start + 1
+    var end i32 = token.end - 1
+    var index i32 = 0
+    var bytes [4]char
+    for position < end {
+        var current char = source[position]
+        position++
+        if current == "\\" {
+            var value i32 = json_read_escape(source, end, &position)
+            if value <= 0 {
+                return false
             }
-            int width = json_encode_codepoint(bytes, value);
-            for (int i = 0; i < width; i++) {
-                if (key[index] != bytes[i]) {
-                    return false;
+            var width i32 = json_encode_codepoint(bytes, value)
+            for i := i32(0); i < width; i++ {
+                if key[index] != bytes[i] {
+                    return false
                 }
-                index++;
+                index++
             }
         } else {
-            if (key[index] != current) {
-                return false;
+            if key[index] != current {
+                return false
             }
-            index++;
+            index++
         }
     }
-    return key[index] == "\0";
+    return key[index] == "\0"
 }

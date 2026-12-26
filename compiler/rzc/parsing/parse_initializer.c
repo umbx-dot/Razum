@@ -28,6 +28,16 @@ Expression *parse_collection_literal(TokenStream *stream, const char *closing, b
 }
 
 Expression *parse_initializer(TokenStream *stream) {
+    const Token *first = stream_current(stream);
+    if (first->kind == TOKEN_NAME && stream_is_operator(stream, "{", 1) &&
+        stream_peek(stream, 1)->line == first->line) {
+        stream_advance(stream);
+        Expression *list = parse_collection_literal(stream, "}", false);
+        Shape *shape = new_shape(TYPE_STRUCT, first->line, first->column);
+        shape->struct_name = first->text;
+        list->shape = shape;
+        return list;
+    }
     if (!stream_is_operator(stream, "{", 0)) {
         return parse_expression(stream);
     }

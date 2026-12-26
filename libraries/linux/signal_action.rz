@@ -1,6 +1,0 @@
-struct LinuxSignalAction {
-    long handler
-    long flags
-    long restorer
-    long mask
-}

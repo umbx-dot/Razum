@@ -1,0 +1,12 @@
+import (
+    constants
+    system_call
+    system_call6
+)
+
+func linux_fork() int {
+    if SYS_FORK >= 0 {
+        return system_call(SYS_FORK, 0, 0, 0, 0)
+    }
+    return system_call6(SYS_CLONE, SIGCHLD, 0, 0, 0, 0, 0)
+}

@@ -1,87 +1,146 @@
-import parsing.switch_statement
-import parsing.loop
+import (
+    parsing.switch_statement
+    parsing.loop
+    parsing.parameter
+)
 
-int parse_control_node(Parser *parser, ParserToken *start) {
-    if (start->kind != P_KEYWORD) { return 0; }
-    if (parse_accept(parser, P_KEYWORD, "if")) {
-        int index = parse_node(parser, P_IF, start)
-        parser->nodes[index].first = parse_condition_node(parser, true)
-        parser->nodes[index].second = parse_statement_node(parser)
-        if (parse_accept(parser, P_KEYWORD, "else")) {
-            parser->nodes[index].third = parse_statement_node(parser)
+func parse_control_node(parser *Parser, start *ParserToken) i32 {
+    if start.kind != P_KEYWORD {
+        return 0
+    }
+    if parse_accept(parser, P_KEYWORD, "if") {
+        if parse_starts_three_clause_for(parser) {
+            var wrapper i32 = parse_node(parser, P_BLOCK, start)
+            var init i32 = parse_starts_declaration(parser) ? parse_declaration_node(parser, false) : parse_simple_node(parser)
+            parse_expect_op(parser, ";")
+            var index i32 = parse_node(parser, P_IF, start)
+            parser.nodes[index].first = parse_expression_node(parser)
+            parser.nodes[index].second = parse_block_node(parser)
+            if parse_accept(parser, P_KEYWORD, "else") {
+                if parse_matches(parser, 0, P_KEYWORD, "if") {
+                    parser.nodes[index].third = parse_control_node(parser, parse_peek(parser, 0))
+                } else {
+                    parser.nodes[index].third = parse_block_node(parser)
+                }
+            }
+            var tail i32 = 0
+            parse_link(parser, &parser.nodes[wrapper].first, &tail, init)
+            parse_link(parser, &parser.nodes[wrapper].first, &tail, index)
+            return wrapper
+        }
+        var index i32 = parse_node(parser, P_IF, start)
+        parser.nodes[index].first = parse_expression_node(parser)
+        parser.nodes[index].second = parse_block_node(parser)
+        if parse_accept(parser, P_KEYWORD, "else") {
+            if parse_matches(parser, 0, P_KEYWORD, "if") {
+                parser.nodes[index].third = parse_control_node(parser, parse_peek(parser, 0))
+            } else {
+                parser.nodes[index].third = parse_block_node(parser)
+            }
         }
         return index
     }
-    if (parse_accept(parser, P_KEYWORD, "while")) {
-        int index = parse_node(parser, P_WHILE, start)
-        parser->nodes[index].first = parse_condition_node(parser, true)
-        parser->nodes[index].second = parse_statement_node(parser)
-        return index
+    if parse_accept(parser, P_KEYWORD, "for") {
+        return parse_for_node(parser, start)
     }
-    if (parse_accept(parser, P_KEYWORD, "for")) { return parse_for_node(parser, start); }
-    if (parse_accept(parser, P_KEYWORD, "switch")) { return parse_switch_node(parser, start); }
-    if (parse_accept(parser, P_KEYWORD, "do")) {
-        int index = parse_node(parser, P_DO, start)
-        parser->nodes[index].second = parse_statement_node(parser)
-        ParserToken *found = parse_peek(parser, 0)
-        if (!parse_accept(parser, P_KEYWORD, "while")) {
-            parse_token_error(parser, P_FOUND, found, "a do loop ends with while (condition);, found")
+    if parse_accept(parser, P_KEYWORD, "switch") {
+        return parse_switch_node(parser, start)
+    }
+    if parse_accept(parser, P_KEYWORD, "return") {
+        var index i32 = parse_node(parser, P_RETURN, start)
+        if !parse_at_statement_end(parser, 0) {
+            parser.nodes[index].first = parse_expression_node(parser)
+            var tail i32 = 0
+            for parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",") {
+                parse_link(parser, &parser.nodes[index].second, &tail, parse_expression_node(parser))
+            }
         }
-        parser->nodes[index].first = parse_condition_node(parser, false)
         parse_end_statement(parser)
         return index
     }
-    if (parse_accept(parser, P_KEYWORD, "return")) {
-        int index = parse_node(parser, P_RETURN, start)
-        if (!parse_op(parser, 0, ";") && !parse_op(parser, 0, "}") && parse_peek(parser, 0)->kind != P_END) {
-            parser->nodes[index].first = parse_expression_node(parser)
-        }
-        parse_end_statement(parser)
-        return index
-    }
-    if (parse_accept(parser, P_KEYWORD, "break")) {
+    if parse_accept(parser, P_KEYWORD, "break") {
         parse_end_statement(parser)
         return parse_node(parser, P_BREAK, start)
     }
-    if (parse_accept(parser, P_KEYWORD, "continue")) {
+    if parse_accept(parser, P_KEYWORD, "continue") {
         parse_end_statement(parser)
         return parse_node(parser, P_CONTINUE, start)
+    }
+    if parse_accept(parser, P_KEYWORD, "defer") {
+        var index i32 = parse_node(parser, P_DEFER, start)
+        if parse_op(parser, 0, "{") {
+            parser.nodes[index].first = parse_block_node(parser)
+        } else {
+            parser.nodes[index].first = parse_simple_node(parser)
+            parse_end_statement(parser)
+        }
+        return index
+    }
+    if parse_accept(parser, P_KEYWORD, "go") {
+        var index i32 = parse_node(parser, P_GO, start)
+        if parse_accept(parser, P_KEYWORD, "func") {
+            parse_expect_op(parser, "(")
+            var ptail i32 = 0
+            if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, ")") {
+                for parser.result.code == P_NO_ERROR {
+                    parse_parameter_group(parser, &parser.nodes[index], &ptail, false)
+                    if !parse_accept_op(parser, ",") {
+                        break
+                    }
+                }
+            }
+            parse_expect_op(parser, ")")
+            parser.nodes[index].flags = 1
+            parser.nodes[index].first = parser.nodes[index].second
+            parser.nodes[index].second = parse_block_node(parser)
+            parse_expect_op(parser, "(")
+            var atail i32 = 0
+            if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, ")") {
+                for parser.result.code == P_NO_ERROR {
+                    parse_link(parser, &parser.nodes[index].third, &atail, parse_expression_node(parser))
+                    if !parse_accept_op(parser, ",") {
+                        break
+                    }
+                }
+            }
+            parse_expect_op(parser, ")")
+            parse_end_statement(parser)
+            return index
+        }
+        var expr i32 = parse_expression_node(parser)
+        if parser.result.code == P_NO_ERROR && parser.nodes[expr].kind != P_CALL {
+            parse_error(parser, P_MESSAGE, parser.nodes[expr].line, parser.nodes[expr].column, "'go' must be followed by a function call, as in go worker(x)")
+            return 0
+        }
+        parser.nodes[index].first = expr
+        parse_end_statement(parser)
+        return index
     }
     return 0
 }
 
-int parse_statement_node(Parser *parser) {
-    if (parser->result->code != P_NO_ERROR) { return 0; }
-    ParserToken *start = parse_peek(parser, 0)
-    if (parse_matches(parser, 0, P_NAME, "unsafe") && parse_op(parser, 1, "{")) {
+func parse_statement_node(parser *Parser) i32 {
+    if parser.result.code != P_NO_ERROR {
+        return 0
+    }
+    var start *ParserToken = parse_peek(parser, 0)
+    if start.kind == P_ASM {
         parse_take(parser)
-        int index = parse_block_node(parser)
-        parser->nodes[index].flags = 1
+        var index i32 = parse_node(parser, P_ASSEMBLY, start)
+        parser.nodes[index].token = start
         return index
     }
-    if (start->kind == P_ASM) {
-        parse_take(parser)
-        int index = parse_node(parser, P_ASSEMBLY, start)
-        parser->nodes[index].token = start
-        return index
+    if parse_op(parser, 0, "{") {
+        return parse_block_node(parser)
     }
-    if (parse_op(parser, 0, "{")) { return parse_block_node(parser); }
-    if (parse_accept(parser, P_KEYWORD, "const")) {
-        int index = parse_declaration_node(parser, true)
-        ParseNode *declaration = &parser->nodes[index]
-        if ((declaration->flags & P_DECL_INFERRED) != 0) {
-            parse_token_error(parser, P_MESSAGE, start, "use localconst for an inferred immutable declaration")
-        } else if (declaration->second == 0 && parser->result->code == P_NO_ERROR) {
-            parse_error(parser, P_CONST_VALUE, start->line, start->column, "")
-            parser->result->token = declaration->token
-        }
-        declaration->flags |= P_DECL_CONST
-        return index
+    if parse_starts_declaration(parser) {
+        return parse_declaration_node(parser, true)
     }
-    if (parse_starts_declaration(parser)) { return parse_declaration_node(parser, true); }
-    int control = parse_control_node(parser, start)
-    if (control != 0 || parser->result->code != P_NO_ERROR) { return control; }
-    int simple = parse_simple_node(parser)
+    var control i32 = parse_control_node(parser, start)
+    if control != 0 || parser.result.code != P_NO_ERROR {
+        return control
+    }
+    var simple i32 = parse_simple_node(parser)
     parse_end_statement(parser)
     return simple
 }

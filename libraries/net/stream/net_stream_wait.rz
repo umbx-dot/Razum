@@ -1,21 +1,23 @@
-import net.socket;
-import net.types;
+import (
+    net.socket
+    net.types
+)
 
-int net_stream_wait(long socket, int events, long deadline) {
-    for (;;) {
-        int remaining = net_stream_remaining(deadline);
-        if (remaining < -1) {
-            return remaining;
+func net_stream_wait(socket int, events i32, deadline int) i32 {
+    for {
+        var remaining i32 = net_stream_remaining(deadline)
+        if remaining < -1 {
+            return remaining
         }
-        int result = net_wait(socket, events, remaining);
-        if (result > 0) {
-            return 0;
+        var result i32 = net_wait(socket, events, remaining)
+        if result > 0 {
+            return 0
         }
-        if (result == 0) {
-            return NET_TIMEOUT;
+        if result == 0 {
+            return NET_TIMEOUT
         }
-        if (!net_was_interrupted(result)) {
-            return result;
+        if !net_was_interrupted(result) {
+            return result
         }
     }
 }

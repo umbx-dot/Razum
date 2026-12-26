@@ -1,44 +1,44 @@
-int net_dns_name(byte *packet, int length, int *cursor, byte *name) {
-    int read_at = *cursor;
-    int used = 0;
-    bool jumped = false;
-    for (int step = 0; step < 128; step++) {
-        if (read_at >= length) {
-            return 0;
+func net_dns_name(packet *byte, length i32, cursor *i32, name *byte) i32 {
+    var read_at i32 = *cursor
+    var used i32 = 0
+    var jumped bool = false
+    for step := i32(0); step < 128; step++ {
+        if read_at >= length {
+            return 0
         }
-        int size = (int)packet[read_at];
-        read_at++;
-        if (size >= 192) {
-            if (read_at >= length) {
-                return 0;
+        var size i32 = i32(packet[read_at])
+        read_at++
+        if size >= 192 {
+            if read_at >= length {
+                return 0
             }
-            int offset = ((size & 63) << 8) | packet[read_at];
-            if (offset < 12 || offset >= read_at - 1) {
-                return 0;
+            var offset i32 = (size & 63) << 8 | packet[read_at]
+            if offset < 12 || offset >= read_at - 1 {
+                return 0
             }
-            if (!jumped) {
-                *cursor = read_at + 1;
-                jumped = true;
+            if !jumped {
+                *cursor = read_at + 1
+                jumped = true
             }
-            read_at = offset;
+            read_at = offset
         } else {
-            if (size > 63 || size > length - read_at || size > 254 - used) {
-                return 0;
+            if size > 63 || size > length - read_at || size > 254 - used {
+                return 0
             }
-            name[used] = (byte)size;
-            used++;
-            if (size == 0) {
-                if (!jumped) {
-                    *cursor = read_at;
+            name[used] = byte(size)
+            used++
+            if size == 0 {
+                if !jumped {
+                    *cursor = read_at
                 }
-                return used;
+                return used
             }
-            for (int index = 0; index < size; index++) {
-                name[used] = packet[read_at];
-                read_at++;
-                used++;
+            for index := i32(0); index < size; index++ {
+                name[used] = packet[read_at]
+                read_at++
+                used++
             }
         }
     }
-    return 0;
+    return 0
 }

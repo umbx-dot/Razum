@@ -1,0 +1,9 @@
+var __os_args_data *string = nil
+var __os_args_len int = 0
+
+func __os_arg_at(index int) string {
+    if index < 0 || index >= __os_args_len || __os_args_data == nil {
+        panic("os.Args index out of range")
+    }
+    return __os_args_data[index]
+}

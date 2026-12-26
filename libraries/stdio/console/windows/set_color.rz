@@ -1,4 +1,4 @@
-void set_color(int color) {
+func set_color(color i32) {
     asm {
         call rz@lock_output
         call rz@flush

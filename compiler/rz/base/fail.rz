@@ -1,16 +1,26 @@
-import stdio
-import rz_system
+import (
+    stdio
+    base.ui
+    rz_system
+)
 
-string rz_cleanup_path;
-void rz_remove_tree(string path);
+var rz_cleanup_path string
 
-void rz_fail(string message) {
+func rz_remove_tree(path string)
+
+func rz_fail(message string) {
+    rz_ui_clear_progress()
     flush_output()
-    write_error("rz: error: ")
+    if rz_ui_use_color() {
+        write_error(rz_three(rz_ui_ansi("1;31"), "error", rz_ui_ansi("0")))
+        write_error(": ")
+    } else {
+        write_error("rz: error: ")
+    }
     print_error(message)
-    if ((long)rz_cleanup_path != 0) {
-        string path = rz_cleanup_path
-        rz_cleanup_path = (string)(char *)null
+    if int(rz_cleanup_path) != 0 {
+        var path string = rz_cleanup_path
+        rz_cleanup_path = string((*char)(nil))
         rz_remove_tree(path)
     }
     rz_exit(1)

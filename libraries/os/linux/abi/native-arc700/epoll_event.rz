@@ -1,0 +1,5 @@
+type LinuxEpollEvent struct {
+    flags u32
+    data_low u32
+    data_high u32
+}

@@ -1,0 +1,8 @@
+import (
+    linux
+)
+
+func entry_size(directory Directory) int {
+    var status LinuxFileStatus
+    return entry_status(directory, status) == S_IFREG ? status.size : 0
+}

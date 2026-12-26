@@ -1,4 +1,4 @@
-void print_line() {
+func print_line() {
     asm {
         call rz@lock_output
         call rz@write_newline

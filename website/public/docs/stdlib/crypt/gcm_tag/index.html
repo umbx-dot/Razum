@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gcm_tag (crypt) | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/" class="active">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/crypt/">crypt</a> / gcm_tag</div>
+    
+<h1><code>gcm_tag</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/crypt/"><code>crypt</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func gcm_tag(key AesKey, nonce *byte, aad *byte, aad_length int, cipher *byte, length int, tag *byte)</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>AesKey</code></td></tr><tr><td><code>nonce</code></td><td><code>*byte</code></td></tr><tr><td><code>aad</code></td><td><code>*byte</code></td></tr><tr><td><code>aad_length</code></td><td><code>int</code></td></tr><tr><td><code>cipher</code></td><td><code>*byte</code></td></tr><tr><td><code>length</code></td><td><code>int</code></td></tr><tr><td><code>tag</code></td><td><code>*byte</code></td></tr></tbody></table></div><h2>Returns</h2>
+<p><code>void</code> (no return value).</p><h2>Definition</h2>
+<pre><code class="lang-razum">func gcm_tag(key AesKey, nonce *byte, aad *byte, aad_length int, cipher *byte, length int, tag *byte) {
+    var zero [16]byte
+    for i := i32(0); i &lt; 16; i++ {
+        zero[i] = 0
+    }
+    var encrypted_zero [16]byte
+    aes_encrypt_block(key, &amp;zero[0], &amp;encrypted_zero[0])
+    var hash_key [2]u64
+    hash_key[0] = 0
+    hash_key[1] = 0
+    for i := i32(0); i &lt; 16; i++ {
+        if i &lt; 8 {
+            hash_key[0] = hash_key[0] &lt;&lt; 8 | u64(encrypted_zero[i])
+        } else {
+            hash_key[1] = hash_key[1] &lt;&lt; 8 | u64(encrypted_zero[i])
+        }
+    }
+    var hash [2]u64
+    hash[0] = 0
+    hash[1] = 0
+    var hardware bool = (key.features &amp; GHASH_SIMD) == GHASH_SIMD
+    var bulk bool = (key.features &amp; AES_GCM_BULK) != 0
+    var h_table [256]byte
+    if bulk &amp;&amp; (aad_length &gt;= 16 || length &gt;= 16) {
+        gcm_table_hardware(&amp;hash_key[0], &amp;h_table[0])
+    }
+    if bulk &amp;&amp; aad_length &gt;= 16 {
+        var aad_blocks int = aad_length / 16
+        gcm_ghash_hardware(&amp;hash[0], &amp;h_table[0], aad, aad_blocks)
+        var done int = aad_blocks * 16
+        if done &lt; aad_length {
+            gcm_absorb(hash, hash_key, &amp;aad[done], aad_length - done, hardware)
+        }
+    } else {
+        gcm_absorb(hash, hash_key, aad, aad_length, hardware)
+    }
+    if bulk &amp;&amp; length &gt;= 16 {
+        var data_blocks int = length / 16
+        gcm_ghash_hardware(&amp;hash[0], &amp;h_table[0], cipher, data_blocks)
+        var done int = data_blocks * 16
+        if done &lt; length {
+            gcm_absorb(hash, hash_key, &amp;cipher[done], length - done, hardware)
+        }
+    } else {
+        gcm_absorb(hash, hash_key, cipher, length, hardware)
+    }
+    hash[0] = hash[0] ^ u64(aad_length) * 8
+    hash[1] = hash[1] ^ u64(length) * 8
+    gcm_multiply(hash, hash_key, hardware)
+    var first [16]byte
+    for i := i32(0); i &lt; 12; i++ {
+        first[i] = nonce[i]
+    }
+    first[12] = 0
+    first[13] = 0
+    first[14] = 0
+    first[15] = 1
+    var mask [16]byte
+    aes_encrypt_block(key, &amp;first[0], &amp;mask[0])
+    for i := i32(0); i &lt; 16; i++ {</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/crypt/cipher/linux/gcm_tag.rz#L1" target="_blank" rel="noopener">libraries/crypt/cipher/linux/gcm_tag.rz:1</a></p>
+
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

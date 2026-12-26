@@ -1,4 +1,4 @@
-void print_float(float value) {
+func print_float(value f32) {
     asm {
         call rz@lock_output
         movss xmm0, dword [rsp + .value]

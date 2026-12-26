@@ -1,35 +1,39 @@
-import bridge.instruction;
-import bridge.layout;
-import bytes.write_le;
+import (
+    bridge.instruction
+    bridge.layout
+    bytes.write_le
+)
 
-int arm64_elf_text_relocations(byte image[], int at, EncoderInstruction instructions[],
-                                 EncoderObjectSymbol symbols[], int first_global, EncoderLayout *layout) {
-    for instruction in instructions {
-        int site = instruction.fixup - 1;
-        if (instruction.operation == (int)EncoderOperation.ARM64_EXTERNAL_BRANCH) {
-            int index = instruction.first;
-            if (at > image.length - 24 || site < layout.code_offset || site > layout.text_end - 4 ||
-                index < 0 || index >= symbols.length || symbols[index].section != 0) { return -1; }
-            uint type = (uint)(instruction.second == (uint)EncoderOperation.CALL ? 283 : 282);
-            encoder_write_le(image, at, (uint)(site - layout.code_offset), 8);
-            encoder_write_le(image, at + 8, ((ulong)(first_global + index) << 32) | type, 8);
-            encoder_write_le(image, at + 16, 0, 8);
-            at += 24;
-            continue;
+func arm64_elf_text_relocations(image []byte, at i32, instructions []EncoderInstruction, symbols []EncoderObjectSymbol, first_global i32, layout *EncoderLayout) i32 {
+    for _, instruction := range instructions {
+        var site i32 = instruction.fixup - 1
+        if instruction.operation == i32(EncoderOperation.ARM64_EXTERNAL_BRANCH) {
+            var index i32 = instruction.first
+            if at > image.length - 24 || site < layout.code_offset || site > layout.text_end - 4 || index < 0 || index >= symbols.length || symbols[index].section != 0 {
+                return -1
+            }
+            var type u32 = u32(instruction.second == u32(EncoderOperation.CALL) ? 283 : 282)
+            encoder_write_le(image, at, u32(site - layout.code_offset), 8)
+            encoder_write_le(image, at + 8, u64(first_global + index) << 32 | type, 8)
+            encoder_write_le(image, at + 16, 0, 8)
+            at += 24
+            continue
         }
-        if (instruction.operation != (int)EncoderOperation.ARM64_GLOBAL_ADDRESS) {
-            continue;
+        if instruction.operation != i32(EncoderOperation.ARM64_GLOBAL_ADDRESS) {
+            continue
         }
-        if (at > image.length - 48 || site < layout.code_offset || site > layout.text_end - 8) { return -1; }
-        uint offset = (uint)(site - layout.code_offset);
-        ulong symbol = (ulong)(instruction.extra == 0 ? 2 : 3) << 32;
-        encoder_write_le(image, at, offset, 8);
-        encoder_write_le(image, at + 8, symbol | 275, 8);
-        encoder_write_le(image, at + 16, instruction.second, 8);
-        encoder_write_le(image, at + 24, offset + 4, 8);
-        encoder_write_le(image, at + 32, symbol | 277, 8);
-        encoder_write_le(image, at + 40, instruction.second, 8);
-        at += 48;
+        if at > image.length - 48 || site < layout.code_offset || site > layout.text_end - 8 {
+            return -1
+        }
+        var offset u32 = u32(site - layout.code_offset)
+        var symbol u64 = u64(instruction.extra == 0 ? 2 : 3) << 32
+        encoder_write_le(image, at, offset, 8)
+        encoder_write_le(image, at + 8, symbol | 275, 8)
+        encoder_write_le(image, at + 16, instruction.second, 8)
+        encoder_write_le(image, at + 24, offset + 4, 8)
+        encoder_write_le(image, at + 32, symbol | 277, 8)
+        encoder_write_le(image, at + 40, instruction.second, 8)
+        at += 48
     }
-    return at;
+    return at
 }

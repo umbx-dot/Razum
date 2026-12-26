@@ -1,7 +1,9 @@
-import linux;
+import (
+    linux
+)
 
-void ReleaseSRWLockExclusive(long *lock) {
-    if (futex_exchange(lock, 0) == 2) {
-        futex(lock, FUTEX_WAKE_PRIVATE, 1, 0);
+func ReleaseSRWLockExclusive(lock *int) {
+    if futex_exchange(lock, 0) == 2 {
+        futex(lock, FUTEX_WAKE_PRIVATE, 1, 0)
     }
 }

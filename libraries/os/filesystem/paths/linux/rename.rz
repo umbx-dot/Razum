@@ -1,0 +1,14 @@
+import (
+    linux
+)
+
+func rename(from string, to string) bool {
+    var result int = system_call(SYS_RENAMEAT, AT_FDCWD, int(from), AT_FDCWD, int(to))
+    if result == EXDEV {
+        if !copy_regular_file(from, to, true) {
+            return false
+        }
+        return delete_file(from)
+    }
+    return result == 0
+}

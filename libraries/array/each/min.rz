@@ -1,12 +1,12 @@
-T array_min_T(T values[]) {
-    if (values.length == 0) {
-        return (T)0;
+func array_min_T(values []T) T {
+    if values.length == 0 {
+        return T(0)
     }
-    T smallest = values[0];
-    for (long i = 1; i < values.length; i++) {
-        if (values[i] < smallest) {
-            smallest = values[i];
+    var smallest T = values[0]
+    for i := 1; i < values.length; i++ {
+        if values[i] < smallest {
+            smallest = values[i]
         }
     }
-    return smallest;
+    return smallest
 }

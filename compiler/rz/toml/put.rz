@@ -1,10 +1,12 @@
-import state
+import (
+    state
+)
 
-void toml_put(TomlReader *reader, int value) {
-    if (reader->used == reader->text_capacity) {
-        reader->status = TOML_CAPACITY
+func toml_put(reader *TomlReader, value i32) {
+    if reader.used == reader.text_capacity {
+        reader.status = TOML_CAPACITY
         return
     }
-    reader->text[reader->used] = (char)value
-    reader->used++
+    reader.text[reader.used] = char(value)
+    reader.used++
 }
