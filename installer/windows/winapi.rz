@@ -1,0 +1,186 @@
+const RESOURCE_RZC u64 = 101
+const RESOURCE_VSIX u64 = 104
+const RESOURCE_FILE_ICON u64 = 105
+const RESOURCE_ICON_LICENSE u64 = 106
+const RESOURCE_CMAKE_PACKAGE u64 = 107
+const RESOURCE_RAZUM_LICENSE u64 = 108
+const RESOURCE_GUI_NOTICES u64 = 109
+const RESOURCE_RZ u64 = 110
+const PATH_SIZE int = 1024
+const MESSAGE_SIZE int = 4096
+const LIST_SIZE int = 32767
+const INVALID_HANDLE_VALUE int = -1
+const INVALID_FILE_ATTRIBUTES u32 = 4294967295
+const FILE_ATTRIBUTE_DIRECTORY u32 = 16
+const FILE_ATTRIBUTE_NORMAL u32 = 128
+const GENERIC_READ u32 = 2147483648
+const GENERIC_WRITE u32 = 1073741824
+const FILE_SHARE_READ u32 = 1
+const FILE_SHARE_WRITE u32 = 2
+const CREATE_ALWAYS u32 = 2
+const OPEN_EXISTING u32 = 3
+const FILE_BEGIN u32 = 0
+const ERROR_SUCCESS i32 = 0
+const ERROR_FILE_NOT_FOUND i32 = 2
+const ERROR_ALREADY_EXISTS u32 = 183
+const STD_OUTPUT_HANDLE i32 = -11
+const ATTACH_PARENT_PROCESS u32 = 4294967295
+const CP_UTF8 u32 = 65001
+const CREATE_NO_WINDOW u32 = 134217728
+const INFINITE u32 = 4294967295
+const HKEY_CURRENT_USER int = -2147483647
+const REG_NONE u32 = 0
+const REG_SZ u32 = 1
+const REG_EXPAND_SZ u32 = 2
+const REG_DWORD u32 = 4
+const RRF_RT_REG_SZ u32 = 2
+const RRF_RT_REG_EXPAND_SZ u32 = 4
+const RRF_RT_REG_DWORD u32 = 16
+const RRF_NOEXPAND u32 = 268435456
+const HWND_BROADCAST int = 65535
+const WM_SETTINGCHANGE u32 = 26
+const SMTO_ABORTIFHUNG u32 = 2
+const SHCNE_ASSOCCHANGED i32 = 134217728
+const SHCNF_IDLIST u32 = 0
+const MB_OK u32 = 0
+const MB_YESNO u32 = 4
+const MB_ICONERROR u32 = 16
+const MB_ICONQUESTION u32 = 32
+const MB_ICONINFORMATION u32 = 64
+const IDOK i32 = 1
+const IDCANCEL i32 = 2
+const IDYES i32 = 6
+const WS_CAPTION u32 = 12582912
+const WS_SYSMENU u32 = 524288
+const WS_CHILD u32 = 1073741824
+const WS_VISIBLE u32 = 268435456
+const WS_TABSTOP u32 = 65536
+const WS_EX_DLGMODALFRAME u32 = 1
+const WS_EX_CLIENTEDGE u32 = 512
+const BS_DEFPUSHBUTTON u32 = 1
+const BS_AUTOCHECKBOX u32 = 3
+const ES_AUTOHSCROLL u32 = 128
+const ES_READONLY u32 = 2048
+const BM_GETCHECK u32 = 240
+const BM_SETCHECK u32 = 241
+const BST_UNCHECKED u64 = 0
+const BST_CHECKED u64 = 1
+const WM_DESTROY u32 = 2
+const WM_CLOSE u32 = 16
+const WM_SETFONT u32 = 48
+const WM_COMMAND u32 = 273
+const COLOR_BTNFACE_PLUS_1 int = 16
+const IDC_ARROW int = 32512
+const SM_CXSCREEN i32 = 0
+const SM_CYSCREEN i32 = 1
+const SW_SHOW i32 = 5
+const DEFAULT_CHARSET u32 = 1
+const FW_NORMAL i32 = 400
+const FW_SEMIBOLD i32 = 600
+
+type STARTUPINFOW struct {
+    cb u32
+    reserved int
+    desktop int
+    title int
+    x u32
+    y u32
+    width u32
+    height u32
+    columns u32
+    rows u32
+    fill u32
+    flags u32
+    show_window u16
+    reserved2_size u16
+    reserved2 int
+    std_input int
+    std_output int
+    std_error int
+}
+
+type PROCESS_INFORMATION struct {
+    process int
+    thread int
+    process_id u32
+    thread_id u32
+}
+
+type WNDCLASSEXW struct {
+    size u32
+    style u32
+    procedure func(int, u32, u64, int) int
+    class_extra i32
+    window_extra i32
+    instance int
+    icon int
+    cursor int
+    background int
+    menu_name int
+    class_name *u16
+    small_icon int
+}
+
+type MSG struct {
+    window int
+    message u32
+    wparam u64
+    lparam int
+    time u32
+    pt_x i32
+    pt_y i32
+    private_data u32
+}
+
+extern "kernel32" func ExitProcess(code u32)
+extern "kernel32" func GetLastError() u32
+extern "kernel32" func GetCommandLineW() *u16
+extern "kernel32" func GetEnvironmentVariableW(name *u16, buffer *u16, size u32) u32
+extern "kernel32" func ExpandEnvironmentStringsW(source *u16, dest *u16, size u32) u32
+extern "kernel32" func SearchPathW(path int, file_name *u16, ext int, length u32, buffer *u16, file_part int) u32
+extern "kernel32" func GetModuleHandleW(name int) int
+extern "kernel32" func GetModuleFileNameW(module int, buffer *u16, size u32) u32
+extern "kernel32" func GetFileAttributesW(path *u16) u32
+extern "kernel32" func CreateDirectoryW(path *u16, security int) i32
+extern "kernel32" func RemoveDirectoryW(path *u16) i32
+extern "kernel32" func DeleteFileW(path *u16) i32
+extern "kernel32" func CopyFileW(from *u16, to *u16, fail_if_exists i32) i32
+extern "kernel32" func CreateFileW(path *u16, access u32, share u32, security int, creation u32, flags u32, template int) int
+extern "kernel32" func ReadFile(file int, buffer *byte, count u32, read *u32, overlapped int) i32
+extern "kernel32" func WriteFile(file int, buffer *byte, count u32, written *u32, overlapped int) i32
+extern "kernel32" func SetFilePointerEx(file int, distance int, position int, method u32) i32
+extern "kernel32" func GetFileSizeEx(file int, size *int) i32
+extern "kernel32" func CloseHandle(handle int) i32
+extern "kernel32" func GetStdHandle(which i32) int
+extern "kernel32" func AttachConsole(process_id u32) i32
+extern "kernel32" func WideCharToMultiByte(code_page u32, flags u32, wide *u16, length i32, text *byte, capacity i32, default_char int, used_default int) i32
+extern "kernel32" func CreateProcessW(application int, command_line *u16, process_sec int, thread_sec int, inherit i32, flags u32, env int, dir int, startup STARTUPINFOW, info PROCESS_INFORMATION) i32
+extern "kernel32" func WaitForSingleObject(handle int, milliseconds u32) u32
+extern "kernel32" func GetExitCodeProcess(process int, code *u32) i32
+
+extern "advapi32" func RegGetValueW(key int, subkey *u16, value int, flags u32, kind int, data int, size *u32) i32
+extern "advapi32" func RegSetKeyValueW(key int, subkey *u16, value_name int, kind u32, data int, size u32) i32
+extern "advapi32" func RegDeleteTreeW(key int, subkey *u16) i32
+
+extern "user32" func MessageBoxW(window int, text *u16, caption *u16, kind u32) i32
+extern "user32" func SendMessageTimeoutW(window int, msg u32, wparam u64, lparam int, flags u32, timeout u32, result int) int
+extern "user32" func SendMessageW(window int, msg u32, wparam u64, lparam int) int
+extern "user32" func RegisterClassExW(wc WNDCLASSEXW) u16
+extern "user32" func CreateWindowExW(ex_style u32, class_name *u16, title *u16, style u32, x i32, y i32, width i32, height i32, parent int, menu int, instance int, param int) int
+extern "user32" func DefWindowProcW(window int, msg u32, wparam u64, lparam int) int
+extern "user32" func GetMessageW(msg MSG, window int, first u32, last u32) i32
+extern "user32" func TranslateMessage(msg MSG) i32
+extern "user32" func DispatchMessageW(msg MSG) int
+extern "user32" func IsDialogMessageW(dialog int, msg MSG) i32
+extern "user32" func PostQuitMessage(code i32)
+extern "user32" func DestroyWindow(window int) i32
+extern "user32" func ShowWindow(window int, cmd i32) i32
+extern "user32" func UpdateWindow(window int) i32
+extern "user32" func EnableWindow(window int, enable i32) i32
+extern "user32" func GetSystemMetrics(index i32) i32
+extern "user32" func LoadCursorW(instance int, name int) int
+
+extern "gdi32" func CreateFontW(height i32, width i32, esc i32, orient i32, weight i32, italic u32, underline u32, strike u32, charset u32, out_prec u32, clip_prec u32, quality u32, pitch u32, face *u16) int
+extern "gdi32" func DeleteObject(obj int) i32
+
+extern "shell32" func SHChangeNotify(event_id i32, flags u32, item1 int, item2 int)

@@ -1,0 +1,46 @@
+import (
+    os
+    stdio
+    text
+    options
+    strings_util
+    shell
+    profile
+)
+
+func uninstall_razum(opts *SetupOptions) i32 {
+    var data string = path_join(opts.prefix, "share/razum")
+    var manifest_path string = path_join(data, "installed")
+    var profile_path string = length(opts.home) > 0 ? path_join(opts.home, ".profile") : ""
+    if !os.IsFile(manifest_path) {
+        print_string(str_join2("razum is not installed in ", opts.prefix))
+        return 1
+    }
+    var manifest string = read_file_or_empty(manifest_path)
+    var code_bin string = find_native_code()
+    var total int = length(manifest)
+    var start int = 0
+    for start < total {
+        var end int = start
+        for end < total && manifest[end] != "\n" {
+            end++
+        }
+        var line string = trim_trailing_newlines(str_slice(manifest, start, end - start))
+        if starts_with(line, "link:") {
+            run_rm_file(str_slice(line, 5, length(line) - 5))
+        } else if starts_with(line, "path:") {
+            if length(profile_path) > 0 && os.IsFile(profile_path) {
+                profile_remove_line(profile_path, str_slice(line, 5, length(line) - 5))
+            }
+        } else if starts_with(line, "vscode:") {
+            if length(code_bin) > 0 {
+                var ext_id string = str_slice(line, 7, length(line) - 7)
+                run_command(str_join3(arg_quote(code_bin), " --uninstall-extension ", arg_quote(ext_id)))
+            }
+        }
+        start = end < total ? end + 1 : total
+    }
+    run_rm_rf(data)
+    print_string(str_join2("razum removed from ", opts.prefix))
+    return 0
+}

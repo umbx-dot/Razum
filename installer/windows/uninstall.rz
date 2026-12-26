@@ -1,0 +1,70 @@
+import (
+    winapi
+    wstr
+    paths
+    registry
+    install
+    ui
+)
+
+var un_cmd [3072]u16
+var un_msg [4096]u16
+
+func remove_folder_after_exit(p InstallPaths) {
+    w_from_ascii(un_cmd, 3072, "cmd.exe /c ping -n 3 127.0.0.1 >nul & del \"")
+    w_append(un_cmd, 3072, p.root)
+    w_append_ascii(un_cmd, 3072, "\\uninstall.exe\" & rmdir \"")
+    w_append(un_cmd, 3072, p.root)
+    w_append_ascii(un_cmd, 3072, "\"")
+    var startup STARTUPINFOW
+    startup.cb = 104
+    var process PROCESS_INFORMATION
+    if CreateProcessW(0, un_cmd, 0, 0, 0, CREATE_NO_WINDOW, 0, 0, startup, process) != 0 {
+        CloseHandle(process.thread)
+        CloseHandle(process.process)
+    }
+}
+
+func uninstall() {
+    var p InstallPaths
+    if !install_paths(p) {
+        fail_ascii("Could not find your local application data folder (%LOCALAPPDATA%).")
+    }
+    w_from_ascii(un_msg, MESSAGE_SIZE, "Remove razum from this computer?")
+    if !ask(un_msg) {
+        return
+    }
+    var path_removed bool = remove_from_user_path(p.bin)
+    unregister_file_type()
+    unregister_cmake_package()
+    var vscode VsCode
+    if setup_installed_extension() && find_vscode(vscode) {
+        w_from_ascii(un_cmd, 3072, "cmd.exe /c \"\"")
+        w_append(un_cmd, 3072, vscode.command)
+        w_append_ascii(un_cmd, 3072, "\" --uninstall-extension idom.razum\"")
+        run_hidden(un_cmd)
+    }
+    unregister_uninstall_entry()
+    delete_item(p.bin, "rzc.exe")
+    delete_item(p.bin, "rz.exe")
+    delete_item(p.bin, "nasm.exe")
+    delete_item(p.bin, "nasm-LICENSE.txt")
+    RemoveDirectoryW(p.bin)
+    delete_item(p.cmake, "RazumConfig.cmake")
+    RemoveDirectoryW(p.cmake)
+    delete_item(p.root, "rz.ico")
+    delete_item(p.root, "rz-icon-LICENSE.txt")
+    delete_item(p.root, "LICENSE.txt")
+    delete_item(p.root, "tomlc17-LICENSE.txt")
+    delete_item(p.root, "linux-gui-NOTICES.txt")
+    delete_item(p.root, "razum.vsix")
+    if path_removed {
+        w_from_ascii(un_msg, MESSAGE_SIZE, "razum was removed.")
+    } else {
+        w_from_ascii(un_msg, MESSAGE_SIZE, "razum was removed, but\n")
+        w_append(un_msg, MESSAGE_SIZE, p.bin)
+        w_append_ascii(un_msg, MESSAGE_SIZE, "\nis still in your PATH; remove it in Settings > System > About > Advanced system settings > Environment Variables.")
+    }
+    inform(un_msg)
+    remove_folder_after_exit(p)
+}

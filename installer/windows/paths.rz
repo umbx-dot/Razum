@@ -1,0 +1,84 @@
+import (
+    winapi
+    wstr
+)
+
+type InstallPaths struct {
+    programs [1024]u16
+    root [1024]u16
+    bin [1024]u16
+    cmake [1024]u16
+}
+
+type VsCode struct {
+    command [1024]u16
+    executable [1024]u16
+}
+
+type InstallOptions struct {
+    path bool
+    file_type bool
+    cmake bool
+    vscode bool
+}
+
+var path_tmp [1024]u16
+var path_name [128]u16
+
+func install_paths(paths InstallPaths) bool {
+    w_from_ascii(path_name, 128, "LOCALAPPDATA")
+    var len u32 = GetEnvironmentVariableW(path_name, path_tmp, u32(PATH_SIZE))
+    if len == 0 || len >= u32(PATH_SIZE) {
+        return false
+    }
+    if !w_join2(paths.programs, PATH_SIZE, path_tmp, "Programs") {
+        return false
+    }
+    if !w_join2(paths.root, PATH_SIZE, paths.programs, "razum") {
+        return false
+    }
+    if !w_join2(paths.bin, PATH_SIZE, paths.root, "bin") {
+        return false
+    }
+    return w_join2(paths.cmake, PATH_SIZE, paths.root, "cmake")
+}
+
+func is_file_w(path *u16) bool {
+    var attrs u32 = GetFileAttributesW(path)
+    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0
+}
+
+func executable_beside(vscode VsCode) bool {
+    if !w_copy(vscode.executable, PATH_SIZE, vscode.command) {
+        return false
+    }
+    for var level int = 0; level < 2; level++ {
+        var slash int = w_last_slash(vscode.executable)
+        if slash < 0 {
+            return false
+        }
+        vscode.executable[slash] = 0
+    }
+    if !w_append_ascii(vscode.executable, PATH_SIZE, "\\Code.exe") {
+        return false
+    }
+    return is_file_w(vscode.executable)
+}
+
+func check_vscode_candidate(pattern string, vscode VsCode) bool {
+    w_from_ascii(path_tmp, PATH_SIZE, pattern)
+    var len u32 = ExpandEnvironmentStringsW(path_tmp, vscode.command, u32(PATH_SIZE))
+    return len > 0 && len <= u32(PATH_SIZE) && is_file_w(vscode.command) && executable_beside(vscode)
+}
+
+func find_vscode(vscode VsCode) bool {
+    w_from_ascii(path_name, 128, "code.cmd")
+    var found u32 = SearchPathW(0, path_name, 0, u32(PATH_SIZE), vscode.command, 0)
+    if found > 0 && found < u32(PATH_SIZE) && executable_beside(vscode) {
+        return true
+    }
+    if check_vscode_candidate("%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\bin\\code.cmd", vscode) {
+        return true
+    }
+    return check_vscode_candidate("%ProgramFiles%\\Microsoft VS Code\\bin\\code.cmd", vscode)
+}

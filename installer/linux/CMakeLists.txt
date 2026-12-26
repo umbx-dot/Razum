@@ -8,6 +8,7 @@ string(JSON EXTENSION_VERSION GET "${EXTENSION_MANIFEST}" version)
 string(JSON EXTENSION_NAME GET "${EXTENSION_MANIFEST}" name)
 string(JSON EXTENSION_PUBLISHER GET "${EXTENSION_MANIFEST}" publisher)
 set(SETUP ${CMAKE_BINARY_DIR}/razum-setup.sh)
+set(SETUP_BIN ${CMAKE_CURRENT_BINARY_DIR}/razum-setup-bin)
 set(RAZUM_LICENSE ${PROJECT_SOURCE_DIR}/LICENSE)
 set(GUI_NOTICES ${PROJECT_SOURCE_DIR}/docs/linux-gui-notices.md)
 
@@ -30,11 +31,20 @@ else()
     message(STATUS "zip or python3 not found: razum-setup.sh will not contain the VS Code extension")
 endif()
 
+file(GLOB SETUP_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/razum_setup/*.rz)
+add_custom_command(
+    OUTPUT ${SETUP_BIN}
+    COMMAND $<TARGET_FILE:rzc> ${CMAKE_CURRENT_SOURCE_DIR}/razum_setup/main.rz
+            --target "${RAZUM_TARGET}" -O -o "${SETUP_BIN}"
+    DEPENDS rzc ${SETUP_SOURCES}
+    VERBATIM
+)
+
 add_custom_command(
     OUTPUT ${SETUP}
-    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh ${SETUP} $<TARGET_FILE:rzc> "${RAZUM_RZ_EXECUTABLE}" ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh ${SETUP} ${SETUP_BIN} $<TARGET_FILE:rzc> "${RAZUM_RZ_EXECUTABLE}" ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake
             ${VSIX_ARGUMENTS}
-    DEPENDS rzc rz "${RAZUM_RZ_IMAGE}" ${VSIX_DEPENDENCY}
+    DEPENDS rzc rz "${RAZUM_RZ_IMAGE}" ${SETUP_BIN} ${VSIX_DEPENDENCY}
             ${CMAKE_CURRENT_SOURCE_DIR}/setup.sh ${CMAKE_CURRENT_SOURCE_DIR}/make_setup.sh
             ${PROJECT_SOURCE_DIR}/cmake/package/RazumConfig.cmake ${RAZUM_LICENSE} ${GUI_NOTICES}
     VERBATIM

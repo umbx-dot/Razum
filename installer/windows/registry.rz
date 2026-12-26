@@ -1,0 +1,172 @@
+import (
+    winapi
+    wstr
+    paths
+    path_list
+    ui
+)
+
+var reg_key [256]u16
+var reg_name [128]u16
+var reg_val [2048]u16
+var reg_icon [1024]u16
+var reg_cmd [2048]u16
+var reg_env_name [64]u16
+var reg_cur_path [32767]u16
+var reg_new_path [32767]u16
+
+func set_user_string(key *u16, name int, value *u16) bool {
+    var bytes u32 = u32((w_len(value) + 1) * 2)
+    return RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_SZ, int(value), bytes) == ERROR_SUCCESS
+}
+
+func set_user_string_a(key_a string, name_a string, value *u16) bool {
+    w_from_ascii(reg_key, 256, key_a)
+    if length(name_a) > 0 {
+        w_from_ascii(reg_name, 128, name_a)
+        return set_user_string(reg_key, int(&reg_name[0]), value)
+    }
+    return set_user_string(reg_key, 0, value)
+}
+
+func set_user_str_kv(key_a string, name_a string, val_a string) bool {
+    w_from_ascii(reg_val, 2048, val_a)
+    return set_user_string_a(key_a, name_a, reg_val)
+}
+
+func set_user_dword(key_a string, name_a string, value u32) bool {
+    w_from_ascii(reg_key, 256, key_a)
+    w_from_ascii(reg_name, 128, name_a)
+    var buf [1]u32
+    buf[0] = value
+    return RegSetKeyValueW(HKEY_CURRENT_USER, reg_key, int(&reg_name[0]), REG_DWORD, int(&buf[0]), 4) == ERROR_SUCCESS
+}
+
+func delete_user_tree(key_a string) bool {
+    w_from_ascii(reg_key, 256, key_a)
+    var status i32 = RegDeleteTreeW(HKEY_CURRENT_USER, reg_key)
+    return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND
+}
+
+func read_user_path() bool {
+    w_from_ascii(reg_key, 256, "Environment")
+    w_from_ascii(reg_name, 128, "Path")
+    var size [1]u32
+    size[0] = u32(LIST_SIZE * 2)
+    var flags u32 = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND
+    var status i32 = RegGetValueW(HKEY_CURRENT_USER, reg_key, int(&reg_name[0]), flags, 0, int(&reg_cur_path[0]), size)
+    if status == ERROR_FILE_NOT_FOUND {
+        reg_cur_path[0] = 0
+        return true
+    }
+    return status == ERROR_SUCCESS
+}
+
+func write_user_path() bool {
+    w_from_ascii(reg_key, 256, "Environment")
+    w_from_ascii(reg_name, 128, "Path")
+    var bytes u32 = u32((w_len(reg_new_path) + 1) * 2)
+    if RegSetKeyValueW(HKEY_CURRENT_USER, reg_key, int(&reg_name[0]), REG_EXPAND_SZ, int(&reg_new_path[0]), bytes) != ERROR_SUCCESS {
+        return false
+    }
+    w_from_ascii(reg_env_name, 64, "Environment")
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, int(&reg_env_name[0]), SMTO_ABORTIFHUNG, 5000, 0)
+    return true
+}
+
+func add_to_user_path(directory *u16) bool {
+    if !read_user_path() {
+        return false
+    }
+    if path_list_contains(reg_cur_path, directory) {
+        return true
+    }
+    return path_list_add(reg_cur_path, directory, reg_new_path, LIST_SIZE) && write_user_path()
+}
+
+func remove_from_user_path(directory *u16) bool {
+    if !read_user_path() {
+        return false
+    }
+    if !path_list_contains(reg_cur_path, directory) {
+        return true
+    }
+    return path_list_remove(reg_cur_path, directory, reg_new_path, LIST_SIZE) && write_user_path()
+}
+
+func register_file_type(p InstallPaths, has_vscode bool, vscode VsCode) bool {
+    w_join2(reg_icon, PATH_SIZE, p.root, "rz.ico")
+    if has_vscode {
+        w_from_ascii(reg_cmd, 2048, "\"")
+        w_append(reg_cmd, 2048, vscode.executable)
+        w_append_ascii(reg_cmd, 2048, "\" \"%1\"")
+    } else {
+        w_from_ascii(reg_cmd, 2048, "notepad.exe \"%1\"")
+    }
+    var ok bool = set_user_str_kv("Software\\Classes\\.rz", "", "razum.source")
+    ok = ok && set_user_str_kv("Software\\Classes\\razum.source", "", "Razum Source File")
+    ok = ok && set_user_string_a("Software\\Classes\\razum.source\\DefaultIcon", "", reg_icon)
+    ok = ok && set_user_string_a("Software\\Classes\\razum.source\\shell\\open\\command", "", reg_cmd)
+    w_from_ascii(reg_key, 256, "Software\\Classes\\.rz\\OpenWithProgids")
+    w_from_ascii(reg_name, 128, "razum.source")
+    ok = ok && RegSetKeyValueW(HKEY_CURRENT_USER, reg_key, int(&reg_name[0]), REG_NONE, 0, 0) == ERROR_SUCCESS
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0)
+    return ok
+}
+
+func unregister_file_type() {
+    w_from_ascii(reg_key, 256, "Software\\Classes\\.rz")
+    var size [1]u32
+    size[0] = u32(PATH_SIZE * 2)
+    if RegGetValueW(HKEY_CURRENT_USER, reg_key, 0, RRF_RT_REG_SZ, 0, int(&reg_icon[0]), size) == ERROR_SUCCESS {
+        w_from_ascii(reg_val, 2048, "razum.source")
+        if w_eq(reg_icon, reg_val) {
+            delete_user_tree("Software\\Classes\\.rz")
+        }
+    }
+    delete_user_tree("Software\\Classes\\razum.source")
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0)
+}
+
+func register_cmake_package(p InstallPaths) bool {
+    return set_user_string_a("Software\\Kitware\\CMake\\Packages\\Razum", "razum", p.cmake)
+}
+
+func unregister_cmake_package() {
+    delete_user_tree("Software\\Kitware\\CMake\\Packages\\Razum")
+}
+
+func register_uninstall_entry(p InstallPaths) bool {
+    var k string = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\razum"
+    w_join2(reg_icon, PATH_SIZE, p.root, "rz.ico")
+    w_from_ascii(reg_cmd, 2048, "\"")
+    w_append(reg_cmd, 2048, p.root)
+    w_append_ascii(reg_cmd, 2048, "\\uninstall.exe\" --uninstall")
+    var ok bool = set_user_str_kv(k, "DisplayName", "razum")
+    ok = ok && set_user_str_kv(k, "DisplayVersion", RAZUM_VERSION)
+    ok = ok && set_user_str_kv(k, "Publisher", "idom")
+    ok = ok && set_user_string_a(k, "DisplayIcon", reg_icon)
+    ok = ok && set_user_string_a(k, "InstallLocation", p.root)
+    ok = ok && set_user_string_a(k, "UninstallString", reg_cmd)
+    ok = ok && set_user_dword(k, "NoModify", 1)
+    ok = ok && set_user_dword(k, "NoRepair", 1)
+    return ok
+}
+
+func unregister_uninstall_entry() {
+    delete_user_tree("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\razum")
+}
+
+func record_setup_extension() bool {
+    return set_user_dword("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\razum", "InstalledExtension", 1)
+}
+
+func setup_installed_extension() bool {
+    w_from_ascii(reg_key, 256, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\razum")
+    w_from_ascii(reg_name, 128, "InstalledExtension")
+    var val [1]u32
+    var size [1]u32
+    size[0] = 4
+    var status i32 = RegGetValueW(HKEY_CURRENT_USER, reg_key, int(&reg_name[0]), RRF_RT_REG_DWORD, 0, int(&val[0]), size)
+    return status == ERROR_SUCCESS && val[0] == 1
+}

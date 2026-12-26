@@ -1,0 +1,20 @@
+import (
+    options
+    install
+    uninstall
+)
+
+func main() i32 {
+    var opts SetupOptions
+    var status i32 = parse_options(&opts)
+    if status == 100 {
+        return 0
+    }
+    if status != 0 {
+        return status
+    }
+    if opts.uninstall {
+        return uninstall_razum(&opts)
+    }
+    return install_razum(&opts)
+}

@@ -1,0 +1,136 @@
+import (
+    os
+    text
+    strings_util
+    shell
+)
+
+func path_line_for(bin_dir string) string {
+    return str_join3("export PATH=", shell_quote(bin_dir), ":\"$PATH\"")
+}
+
+func env_path_has(bin_dir string) bool {
+    var path_env string = os.Getenv("PATH")
+    var total int = length(path_env)
+    var start int = 0
+    for start <= total {
+        var end int = start
+        for end < total && path_env[end] != ":" {
+            end++
+        }
+        if equals(str_slice(path_env, start, end - start), bin_dir) {
+            return true
+        }
+        if end == total {
+            break
+        }
+        start = end + 1
+    }
+    return false
+}
+
+func trim_trailing_newlines(value string) string {
+    var count int = length(value)
+    for count > 0 && (value[count - 1] == "\n" || value[count - 1] == "\r") {
+        count--
+    }
+    return str_slice(value, 0, count)
+}
+
+func text_has_exact_line(content string, target string) bool {
+    var total int = length(content)
+    var start int = 0
+    for start < total {
+        var end int = start
+        for end < total && content[end] != "\n" {
+            end++
+        }
+        var line string = str_slice(content, start, end - start)
+        if equals(line, target) {
+            return true
+        }
+        start = end < total ? end + 1 : total
+    }
+    return false
+}
+
+func text_remove_exact_line(content string, target string) string {
+    var total int = length(content)
+    var result string = ""
+    var start int = 0
+    for start < total {
+        var end int = start
+        for end < total && content[end] != "\n" {
+            end++
+        }
+        var has_nl bool = end < total
+        var line string = str_slice(content, start, end - start)
+        if !equals(line, target) {
+            result = has_nl ? str_join3(result, line, "\n") : str_join2(result, line)
+        }
+        start = has_nl ? end + 1 : total
+    }
+    return result
+}
+
+func text_lines_with_prefix(content string, prefix string) string {
+    var total int = length(content)
+    var result string = ""
+    var start int = 0
+    for start < total {
+        var end int = start
+        for end < total && content[end] != "\n" {
+            end++
+        }
+        var line string = str_slice(content, start, end - start)
+        if starts_with(line, prefix) {
+            result = str_join3(result, line, "\n")
+        }
+        start = end < total ? end + 1 : total
+    }
+    return result
+}
+
+func read_file_or_empty(path string) string {
+    if !os.IsFile(path) {
+        return ""
+    }
+    content, err := os.ReadFile(path)
+    if err != nil {
+        return ""
+    }
+    return content
+}
+
+func profile_has_line(profile_path string, line string) bool {
+    if length(profile_path) == 0 || !os.IsFile(profile_path) {
+        return false
+    }
+    return text_has_exact_line(read_file_or_empty(profile_path), line)
+}
+
+func profile_add_line(profile_path string, line string) bool {
+    var entry string = str_join2(line, "\n")
+    if !os.IsFile(profile_path) {
+        return os.WriteFile(profile_path, entry) == nil
+    }
+    var existing string = read_file_or_empty(profile_path)
+    var n int = length(existing)
+    if n > 0 && existing[n - 1] != "\n" {
+        entry = str_join2("\n", entry)
+    }
+    return os.AppendFile(profile_path, entry) == nil
+}
+
+func profile_remove_line(profile_path string, line string) bool {
+    if length(profile_path) == 0 || !os.IsFile(profile_path) {
+        return true
+    }
+    var existing string = read_file_or_empty(profile_path)
+    var updated string = text_remove_exact_line(existing, line)
+    var temp_path string = str_join2(profile_path, ".razum")
+    if os.WriteFile(temp_path, updated) != nil {
+        return false
+    }
+    return run_mv_force(temp_path, profile_path)
+}

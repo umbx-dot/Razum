@@ -1,0 +1,32 @@
+import (
+    winapi
+    wstr
+    paths
+    dialog
+    install
+    uninstall
+    ui
+)
+
+func main() i32 {
+    var cmd *u16 = GetCommandLineW()
+    var quiet bool = w_contains_ascii(cmd, "--quiet")
+    set_quiet(quiet)
+    if w_contains_ascii(cmd, "--uninstall") {
+        uninstall()
+        return 0
+    }
+    var p InstallPaths
+    if !install_paths(p) {
+        fail_ascii("Could not find your local application data folder (%LOCALAPPDATA%).")
+    }
+    var options InstallOptions
+    options.path = !w_contains_ascii(cmd, "--no-path")
+    options.file_type = !w_contains_ascii(cmd, "--no-file-association")
+    options.cmake = !w_contains_ascii(cmd, "--no-cmake")
+    options.vscode = !w_contains_ascii(cmd, "--no-vscode")
+    if quiet || choose_install_options(p, options) {
+        install(p, options)
+    }
+    return 0
+}

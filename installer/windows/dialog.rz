@@ -1,0 +1,158 @@
+import (
+    winapi
+    wstr
+    paths
+    ui
+)
+
+const CTL_PATH int = 203
+const CTL_FILE_TYPE int = 204
+const CTL_CMAKE int = 205
+const CTL_VSCODE int = 206
+
+var dlg_window int = 0
+var dlg_cb_path int = 0
+var dlg_cb_file int = 0
+var dlg_cb_cmake int = 0
+var dlg_cb_vscode int = 0
+var dlg_done bool = false
+var dlg_accepted bool = false
+var dlg_opt_path bool = false
+var dlg_opt_file bool = false
+var dlg_opt_cmake bool = false
+var dlg_opt_vscode bool = false
+var dlg_cls [32]u16
+var dlg_txt [128]u16
+var dlg_font_name [32]u16
+
+func dlg_set_font(ctl int, font int) {
+    if ctl != 0 && font != 0 {
+        SendMessageW(ctl, WM_SETFONT, u64(font), 1)
+    }
+}
+
+func dlg_make_ctl(cls string, text *u16, style u32, ex u32, x i32, y i32, w i32, h i32, id int, inst int, font int) int {
+    w_from_ascii(dlg_cls, 32, cls)
+    var ctl int = CreateWindowExW(ex, dlg_cls, text, WS_CHILD | WS_VISIBLE | style, x, y, w, h, dlg_window, id, inst, 0)
+    dlg_set_font(ctl, font)
+    return ctl
+}
+
+func dlg_make_label(text string, x i32, y i32, w i32, h i32, inst int, font int) int {
+    w_from_ascii(dlg_txt, 128, text)
+    return dlg_make_ctl("STATIC", dlg_txt, 0, 0, x, y, w, h, 0, inst, font)
+}
+
+func dlg_make_check(text string, y i32, id int, inst int, font int, checked bool, enabled bool) int {
+    w_from_ascii(dlg_txt, 128, text)
+    var ctl int = dlg_make_ctl("BUTTON", dlg_txt, BS_AUTOCHECKBOX | WS_TABSTOP, 0, 20, y, 420, 22, id, inst, font)
+    var state u64 = checked ? BST_CHECKED : BST_UNCHECKED
+    SendMessageW(ctl, BM_SETCHECK, state, 0)
+    if !enabled {
+        EnableWindow(ctl, 0)
+    }
+    return ctl
+}
+
+func dlg_is_checked(ctl int) bool {
+    return SendMessageW(ctl, BM_GETCHECK, 0, 0) == int(BST_CHECKED)
+}
+
+func dlg_proc(window int, message u32, wparam u64, lparam int) int {
+    if message == WM_COMMAND {
+        var id u64 = wparam & 65535
+        if id == u64(IDOK) {
+            dlg_opt_path = dlg_is_checked(dlg_cb_path)
+            dlg_opt_file = dlg_is_checked(dlg_cb_file)
+            dlg_opt_cmake = dlg_is_checked(dlg_cb_cmake)
+            dlg_opt_vscode = dlg_is_checked(dlg_cb_vscode)
+            dlg_accepted = true
+            dlg_done = true
+            DestroyWindow(window)
+            return 0
+        }
+        if id == u64(IDCANCEL) {
+            dlg_accepted = false
+            dlg_done = true
+            DestroyWindow(window)
+            return 0
+        }
+    }
+    if message == WM_CLOSE {
+        dlg_accepted = false
+        dlg_done = true
+        DestroyWindow(window)
+        return 0
+    }
+    if message == WM_DESTROY {
+        PostQuitMessage(0)
+        return 0
+    }
+    return DefWindowProcW(window, message, wparam, lparam)
+}
+
+func choose_install_options(p InstallPaths, options InstallOptions) bool {
+    var inst int = GetModuleHandleW(0)
+    var class_name [32]u16
+    w_from_ascii(class_name, 32, "RazumSetupDialog")
+    var wc WNDCLASSEXW
+    wc.size = 80
+    wc.procedure = dlg_proc
+    wc.instance = inst
+    wc.cursor = LoadCursorW(0, IDC_ARROW)
+    wc.background = COLOR_BTNFACE_PLUS_1
+    wc.class_name = class_name
+    RegisterClassExW(wc)
+    var w i32 = 470
+    var h i32 = 305
+    var x i32 = (GetSystemMetrics(SM_CXSCREEN) - w) / 2
+    var y i32 = (GetSystemMetrics(SM_CYSCREEN) - h) / 2
+    w_from_ascii(dlg_txt, 128, "Razum Setup")
+    dlg_window = CreateWindowExW(WS_EX_DLGMODALFRAME, class_name, dlg_txt, WS_CAPTION | WS_SYSMENU, x, y, w, h, 0, 0, inst, 0)
+    if dlg_window == 0 {
+        fail_ascii("Could not open Razum Setup.")
+    }
+    w_from_ascii(dlg_font_name, 32, "Segoe UI")
+    var font int = CreateFontW(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, dlg_font_name)
+    var title_font int = CreateFontW(-16, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, dlg_font_name)
+    w_from_ascii(dlg_txt, 128, "Install Razum ")
+    w_append_ascii(dlg_txt, 128, RAZUM_VERSION)
+    dlg_make_ctl("STATIC", dlg_txt, 0, 0, 20, 16, 420, 24, 0, inst, title_font)
+    dlg_make_label("The compiler and project tools will be installed for this user.", 20, 44, 420, 20, inst, font)
+    dlg_make_label("Install location", 20, 74, 200, 18, inst, font)
+    dlg_make_ctl("EDIT", p.root, ES_AUTOHSCROLL | ES_READONLY | WS_TABSTOP, WS_EX_CLIENTEDGE, 20, 94, 420, 24, 202, inst, font)
+    var vscode VsCode
+    var has_vscode bool = options.vscode && find_vscode(vscode)
+    dlg_cb_path = dlg_make_check("Add Razum to the user PATH", 132, CTL_PATH, inst, font, options.path, true)
+    dlg_cb_file = dlg_make_check("Register .rz files with Razum", 156, CTL_FILE_TYPE, inst, font, false, options.file_type)
+    dlg_cb_cmake = dlg_make_check("Register Razum with CMake", 180, CTL_CMAKE, inst, font, options.cmake, true)
+    dlg_cb_vscode = dlg_make_check("Install the Visual Studio Code extension", 204, CTL_VSCODE, inst, font, false, has_vscode)
+    w_from_ascii(dlg_txt, 128, "Install")
+    dlg_make_ctl("BUTTON", dlg_txt, BS_DEFPUSHBUTTON | WS_TABSTOP, 0, 266, 238, 84, 26, int(IDOK), inst, font)
+    w_from_ascii(dlg_txt, 128, "Cancel")
+    dlg_make_ctl("BUTTON", dlg_txt, WS_TABSTOP, 0, 356, 238, 84, 26, int(IDCANCEL), inst, font)
+    dlg_done = false
+    dlg_accepted = false
+    ShowWindow(dlg_window, SW_SHOW)
+    UpdateWindow(dlg_window)
+    var msg MSG
+    for !dlg_done && GetMessageW(msg, 0, 0, 0) > 0 {
+        if IsDialogMessageW(dlg_window, msg) == 0 {
+            TranslateMessage(msg)
+            DispatchMessageW(msg)
+        }
+    }
+    if dlg_accepted {
+        options.path = dlg_opt_path
+        options.file_type = dlg_opt_file
+        options.cmake = dlg_opt_cmake
+        options.vscode = dlg_opt_vscode
+    }
+    if font != 0 {
+        DeleteObject(font)
+    }
+    if title_font != 0 {
+        DeleteObject(title_font)
+    }
+    return dlg_accepted
+}

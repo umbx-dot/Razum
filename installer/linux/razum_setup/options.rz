@@ -1,0 +1,85 @@
+import (
+    os
+    stdio
+    text
+    strings_util
+)
+
+type SetupOptions struct {
+    home string
+    prefix string
+    work string
+    script string
+    quiet bool
+    vscode bool
+    uninstall bool
+}
+
+func print_setup_help() {
+    print_string("razum-setup.sh [--quiet] [--prefix FOLDER] [--no-vscode] [--uninstall]")
+    print_string("Installs razum for this user into FOLDER (default ~/.local): rzc, rz,")
+    print_string("the CMake package and, with a native VS Code, the editor extension. No root needed.")
+}
+
+func parse_options(opts *SetupOptions) i32 {
+    opts.home = str_clone(os.Getenv("HOME"))
+    opts.prefix = path_join(opts.home, ".local")
+    opts.work = ""
+    opts.script = "razum-setup.sh"
+    opts.quiet = false
+    opts.vscode = true
+    opts.uninstall = false
+    var argc int = os.Args.length
+    var i int = 1
+    for i < argc {
+        var arg string = os.Args[i]
+        if equals(arg, "--quiet") {
+            opts.quiet = true
+        } else if equals(arg, "--no-vscode") {
+            opts.vscode = false
+        } else if equals(arg, "--uninstall") {
+            opts.uninstall = true
+        } else if equals(arg, "--prefix") {
+            i++
+            if i >= argc {
+                print_error("razum-setup.sh: --prefix needs a folder")
+                return 2
+            }
+            opts.prefix = str_clone(os.Args[i])
+        } else if equals(arg, "--work") {
+            i++
+            if i >= argc {
+                print_error("razum-setup.sh: --work needs a folder")
+                return 2
+            }
+            opts.work = str_clone(os.Args[i])
+        } else if equals(arg, "--script") {
+            i++
+            if i >= argc {
+                print_error("razum-setup.sh: --script needs a path")
+                return 2
+            }
+            opts.script = str_clone(os.Args[i])
+        } else if equals(arg, "-h") || equals(arg, "--help") {
+            print_setup_help()
+            return 100
+        } else {
+            print_error(str_join2("razum-setup.sh: unknown option ", arg))
+            return 2
+        }
+        i++
+    }
+    if !starts_with(opts.prefix, "/") {
+        cwd, err := os.Getwd()
+        if err != nil {
+            print_error("razum-setup.sh: cannot determine current directory")
+            return 1
+        }
+        opts.prefix = path_join(cwd, opts.prefix)
+    }
+    if !opts.uninstall && length(opts.work) == 0 {
+        print_error("razum-setup.sh: missing --work directory")
+        return 2
+    }
+    return 0
+}

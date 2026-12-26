@@ -1,0 +1,130 @@
+import (
+    os
+    stdio
+    text
+    options
+    strings_util
+    shell
+    profile
+)
+
+func check_payload_file(work string, name string) bool {
+    if !os.IsFile(path_join(work, name)) {
+        print_error(str_join3("razum-setup.sh: missing ", name, " in the installer payload"))
+        return false
+    }
+    return true
+}
+
+func check_payload_tool(work string, name string) bool {
+    if !run_tool_version(path_join(work, name)) {
+        print_error(str_join3("razum-setup.sh: cannot run ", name, " on this system. Use the installer that matches your system's C library."))
+        return false
+    }
+    return true
+}
+
+func link_installed_tool(data string, bin string, name string) string {
+    var target string = path_join(path_join(data, "bin"), name)
+    var link string = path_join(bin, name)
+    if !equals(read_link_target(link), target) {
+        if !run_ln_sfn(target, link) {
+            return ""
+        }
+    }
+    return str_join3("link:", link, "\n")
+}
+
+func install_razum(opts *SetupOptions) i32 {
+    var data string = path_join(opts.prefix, "share/razum")
+    var bin string = path_join(opts.prefix, "bin")
+    var profile_path string = length(opts.home) > 0 ? path_join(opts.home, ".profile") : ""
+    var path_line string = path_line_for(bin)
+    if !ask_confirm(str_join3("Install razum into ", opts.prefix, "?"), opts.quiet) {
+        return 1
+    }
+    if !check_payload_file(opts.work, "rzc") ||
+       !check_payload_file(opts.work, "rz") ||
+       !check_payload_file(opts.work, "RazumConfig.cmake") ||
+       !check_payload_file(opts.work, "LICENSE.txt") ||
+       !check_payload_file(opts.work, "linux-gui-NOTICES.txt") {
+        return 1
+    }
+    if !run_chmod_exec(path_join(opts.work, "rzc"), path_join(opts.work, "rz")) {
+        print_error("razum-setup.sh: failed to mark binaries executable")
+        return 1
+    }
+    if !check_payload_tool(opts.work, "rzc") || !check_payload_tool(opts.work, "rz") {
+        return 1
+    }
+    var data_bin string = path_join(data, "bin")
+    var data_cmake string = path_join(data, "cmake")
+    if !run_mkdir_p(data_bin) || !run_mkdir_p(data_cmake) || !run_mkdir_p(bin) {
+        print_error("razum-setup.sh: failed to create installation directories")
+        return 1
+    }
+    if !run_mv_force(path_join(opts.work, "rzc"), path_join(data_bin, "rzc")) ||
+       !run_mv_force(path_join(opts.work, "rz"), path_join(data_bin, "rz")) ||
+       !run_mv_force(path_join(opts.work, "RazumConfig.cmake"), path_join(data_cmake, "RazumConfig.cmake")) ||
+       !run_mv_force(path_join(opts.work, "LICENSE.txt"), path_join(data, "LICENSE.txt")) ||
+       !run_mv_force(path_join(opts.work, "linux-gui-NOTICES.txt"), path_join(data, "linux-gui-NOTICES.txt")) {
+        print_error("razum-setup.sh: failed to install files")
+        return 1
+    }
+    run_rm_file(path_join(data, "tomlc17-LICENSE.txt"))
+    var rzc_entry string = link_installed_tool(data, bin, "rzc")
+    var rz_entry string = link_installed_tool(data, bin, "rz")
+    if length(rzc_entry) == 0 || length(rz_entry) == 0 {
+        print_error("razum-setup.sh: failed to create tool symlinks")
+        return 1
+    }
+    var manifest string = str_join2(rzc_entry, rz_entry)
+    var manifest_path string = path_join(data, "installed")
+    var path_entry string = str_join2("path:", path_line)
+    if os.IsFile(manifest_path) {
+        var existing string = read_file_or_empty(manifest_path)
+        manifest = str_join2(manifest, text_lines_with_prefix(existing, "vscode:"))
+        if text_has_exact_line(existing, path_entry) && profile_has_line(profile_path, path_line) {
+            manifest = str_join3(manifest, path_entry, "\n")
+        }
+    }
+    var in_path bool = env_path_has(bin)
+    if !in_path && length(profile_path) > 0 && !profile_has_line(profile_path, path_line) {
+        if profile_add_line(profile_path, path_line) {
+            manifest = str_join3(manifest, path_entry, "\n")
+        } else {
+            print_error(str_join2("razum-setup.sh: failed to update ", profile_path))
+            return 1
+        }
+    }
+    var vsix_path string = path_join(opts.work, "razum.vsix")
+    if opts.vscode && os.IsFile(vsix_path) {
+        var code_bin string = find_native_code()
+        if length(code_bin) > 0 && ask_confirm("Install the razum extension for VS Code?", opts.quiet) {
+            var cmd string = str_join3(arg_quote(code_bin), " --install-extension ", str_join2(arg_quote(vsix_path), " --force"))
+            if run_command(cmd) {
+                var ext_id string = trim_trailing_newlines(read_file_or_empty(path_join(opts.work, "extension-id")))
+                var ext_entry string = str_join2("vscode:", ext_id)
+                if length(ext_id) > 0 && !text_has_exact_line(manifest, ext_entry) {
+                    manifest = str_join3(manifest, ext_entry, "\n")
+                }
+                print_string("VS Code extension installed")
+            }
+        }
+    }
+    var staged_manifest string = path_join(opts.work, "installed")
+    if os.WriteFile(staged_manifest, manifest) != nil || !run_mv_force(staged_manifest, manifest_path) {
+        print_error("razum-setup.sh: failed to write install manifest")
+        return 1
+    }
+    print_string(str_join2("razum installed: ", path_join(bin, "rzc")))
+    if in_path {
+        print_string("try: rzc hello.rz --run")
+    } else if length(profile_path) > 0 {
+        print_string(str_join3("open a new terminal (or run: . ", profile_path, "), then try: rzc hello.rz --run"))
+    } else {
+        print_string(str_join3("add ", bin, " to PATH, then try: rzc hello.rz --run"))
+    }
+    print_string(str_join3("uninstall: ", opts.script, " --uninstall"))
+    return 0
+}

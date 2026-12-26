@@ -1,0 +1,114 @@
+import (
+    winapi
+    wstr
+    paths
+    payload
+    registry
+    ui
+)
+
+var inst_path [1024]u16
+var inst_self [1024]u16
+var inst_cmd [3072]u16
+var inst_notes [4096]u16
+var inst_msg [4096]u16
+
+func create_dir_req(path *u16) {
+    if CreateDirectoryW(path, 0) == 0 && GetLastError() != ERROR_ALREADY_EXISTS {
+        fail_with_path("Could not create the folder\n", path, "")
+    }
+}
+
+func extract_item(id u64, dir *u16, name string) {
+    w_join2(inst_path, PATH_SIZE, dir, name)
+    if !extract_payload(id, inst_path) {
+        fail_with_path("Could not write\n", inst_path, "\n\nIf a razum program or rzc is still running, close it and run setup again.")
+    }
+}
+
+func delete_item(dir *u16, name string) {
+    w_join2(inst_path, PATH_SIZE, dir, name)
+    DeleteFileW(inst_path)
+}
+
+func copy_uninstaller(p InstallPaths) {
+    var len u32 = GetModuleFileNameW(0, inst_self, u32(PATH_SIZE))
+    w_join2(inst_path, PATH_SIZE, p.root, "uninstall.exe")
+    if len == 0 || len >= u32(PATH_SIZE) || (!w_eq_ci(inst_self, inst_path) && CopyFileW(inst_self, inst_path, 0) == 0) {
+        fail_with_path("Could not write\n", inst_path, "")
+    }
+}
+
+func append_note(text string) {
+    w_append_ascii(inst_notes, MESSAGE_SIZE, "\n\n")
+    w_append_ascii(inst_notes, MESSAGE_SIZE, text)
+}
+
+func offer_vscode_extension(p InstallPaths) {
+    var vscode VsCode
+    if !find_vscode(vscode) {
+        append_note("Visual Studio Code was not found. To add the razum extension later, run:\n    code --install-extension \"%LOCALAPPDATA%\\Programs\\razum\\razum.vsix\"")
+        return
+    }
+    w_from_ascii(inst_cmd, 3072, "cmd.exe /c \"\"")
+    w_append(inst_cmd, 3072, vscode.command)
+    w_append_ascii(inst_cmd, 3072, "\" --install-extension \"")
+    w_append(inst_cmd, 3072, p.root)
+    w_append_ascii(inst_cmd, 3072, "\\razum.vsix\" --force\"")
+    if run_hidden(inst_cmd) == 0 {
+        append_note("The VS Code extension is installed. Reload open VS Code windows (Developer: Reload Window).")
+        if !record_setup_extension() {
+            append_note("Setup could not record the extension. Remove it from VS Code when uninstalling.")
+        }
+    } else {
+        append_note("The VS Code extension could not be installed. Run:\n    code --install-extension \"%LOCALAPPDATA%\\Programs\\razum\\razum.vsix\"")
+    }
+}
+
+func install(p InstallPaths, options InstallOptions) {
+    create_dir_req(p.programs)
+    create_dir_req(p.root)
+    create_dir_req(p.bin)
+    create_dir_req(p.cmake)
+    extract_item(RESOURCE_RZC, p.bin, "rzc.exe")
+    extract_item(RESOURCE_RZ, p.bin, "rz.exe")
+    extract_item(RESOURCE_FILE_ICON, p.root, "rz.ico")
+    extract_item(RESOURCE_ICON_LICENSE, p.root, "rz-icon-LICENSE.txt")
+    extract_item(RESOURCE_RAZUM_LICENSE, p.root, "LICENSE.txt")
+    extract_item(RESOURCE_GUI_NOTICES, p.root, "linux-gui-NOTICES.txt")
+    extract_item(RESOURCE_CMAKE_PACKAGE, p.cmake, "RazumConfig.cmake")
+    extract_item(RESOURCE_VSIX, p.root, "razum.vsix")
+    delete_item(p.root, "tomlc17-LICENSE.txt")
+    copy_uninstaller(p)
+    if options.path && !add_to_user_path(p.bin) {
+        fail_with_path("Could not add\n", p.bin, "\nto your PATH.")
+    }
+    inst_notes[0] = 0
+    if options.file_type {
+        var vscode VsCode
+        var has_vscode bool = find_vscode(vscode)
+        if !register_file_type(p, has_vscode, vscode) {
+            append_note("The .rz file type could not be registered.")
+        }
+    }
+    if options.cmake && !register_cmake_package(p) {
+        append_note("CMake was not told where razum is; use find_package(Razum) with -DRazum_DIR=%LOCALAPPDATA%\\Programs\\razum\\cmake.")
+    }
+    if !register_uninstall_entry(p) {
+        append_note("razum could not be added to Settings > Apps; uninstall by running uninstall.exe in the install folder.")
+    }
+    if options.vscode {
+        offer_vscode_extension(p)
+    }
+    w_from_ascii(inst_msg, MESSAGE_SIZE, "Razum ")
+    w_append_ascii(inst_msg, MESSAGE_SIZE, RAZUM_VERSION)
+    w_append_ascii(inst_msg, MESSAGE_SIZE, " is installed.\n\nTools: ")
+    w_append(inst_msg, MESSAGE_SIZE, p.bin)
+    if options.path {
+        w_append_ascii(inst_msg, MESSAGE_SIZE, "\n\nOpen a new terminal and run rzc --help.\n\nUninstall from Settings > Apps > Installed apps.")
+    } else {
+        w_append_ascii(inst_msg, MESSAGE_SIZE, "\n\nRun rzc.exe from the bin folder.\n\nUninstall from Settings > Apps > Installed apps.")
+    }
+    w_append(inst_msg, MESSAGE_SIZE, inst_notes)
+    inform(inst_msg)
+}

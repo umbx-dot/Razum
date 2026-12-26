@@ -1,0 +1,91 @@
+import (
+    winapi
+    wstr
+)
+
+const RAZUM_VERSION string = "0.4.0"
+
+var ui_quiet bool = false
+var ui_title [32]u16
+var ui_utf8 [12288]byte
+var ui_conout [16]u16
+var ui_msg [4096]u16
+
+func set_quiet(is_quiet bool) {
+    ui_quiet = is_quiet
+}
+
+func write_console(text *u16) {
+    var out int = GetStdHandle(STD_OUTPUT_HANDLE)
+    if out == 0 || out == INVALID_HANDLE_VALUE {
+        AttachConsole(ATTACH_PARENT_PROCESS)
+        w_from_ascii(ui_conout, 16, "CONOUT$")
+        out = CreateFileW(ui_conout, GENERIC_WRITE, FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0)
+        if out == INVALID_HANDLE_VALUE {
+            return
+        }
+    }
+    var n i32 = WideCharToMultiByte(CP_UTF8, 0, text, -1, ui_utf8, 12286, 0, 0)
+    if n <= 0 {
+        return
+    }
+    ui_utf8[n - 1] = 13
+    ui_utf8[n] = 10
+    var written [1]u32
+    WriteFile(out, ui_utf8, u32(n + 1), written, 0)
+}
+
+func ask(question *u16) bool {
+    if ui_quiet {
+        return true
+    }
+    w_from_ascii(ui_title, 32, "razum setup")
+    return MessageBoxW(0, question, ui_title, MB_YESNO | MB_ICONQUESTION) == IDYES
+}
+
+func inform(message *u16) {
+    if ui_quiet {
+        write_console(message)
+        return
+    }
+    w_from_ascii(ui_title, 32, "razum setup")
+    MessageBoxW(0, message, ui_title, MB_OK | MB_ICONINFORMATION)
+}
+
+func fail(message *u16) {
+    if ui_quiet {
+        write_console(message)
+    } else {
+        w_from_ascii(ui_title, 32, "razum setup")
+        MessageBoxW(0, message, ui_title, MB_OK | MB_ICONERROR)
+    }
+    ExitProcess(1)
+}
+
+func fail_ascii(message string) {
+    w_from_ascii(ui_msg, MESSAGE_SIZE, message)
+    fail(ui_msg)
+}
+
+func fail_with_path(prefix string, path *u16, suffix string) {
+    w_from_ascii(ui_msg, MESSAGE_SIZE, prefix)
+    w_append(ui_msg, MESSAGE_SIZE, path)
+    w_append_ascii(ui_msg, MESSAGE_SIZE, suffix)
+    fail(ui_msg)
+}
+
+func run_hidden(command_line *u16) i32 {
+    var startup STARTUPINFOW
+    startup.cb = 104
+    var process PROCESS_INFORMATION
+    if CreateProcessW(0, command_line, 0, 0, 0, CREATE_NO_WINDOW, 0, 0, startup, process) == 0 {
+        return -1
+    }
+    WaitForSingleObject(process.process, INFINITE)
+    var code [1]u32
+    code[0] = 1
+    GetExitCodeProcess(process.process, code)
+    CloseHandle(process.thread)
+    CloseHandle(process.process)
+    return i32(code[0])
+}

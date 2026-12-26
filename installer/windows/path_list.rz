@@ -1,0 +1,110 @@
+import (
+    wstr
+)
+
+func pl_trim_slashes(s *u16, len int) int {
+    var n int = len
+    for n > 0 && (s[n - 1] == W_BACKSLASH || s[n - 1] == W_SLASH) {
+        n--
+    }
+    return n
+}
+
+func pl_same_entry(item *u16, item_len int, entry *u16) bool {
+    var left int = pl_trim_slashes(item, item_len)
+    var right int = pl_trim_slashes(entry, w_len(entry))
+    if left != right {
+        return false
+    }
+    for var i int = 0; i < left; i++ {
+        if w_lower_ch(item[i]) != w_lower_ch(entry[i]) {
+            return false
+        }
+    }
+    return true
+}
+
+func pl_span_semi(s *u16) int {
+    var i int = 0
+    for s[i] != 0 && s[i] != W_SEMI {
+        i++
+    }
+    return i
+}
+
+func pl_append_n(out *u16, cap int, used *int, src *u16, count int) bool {
+    if used[0] + count + 1 > cap {
+        return false
+    }
+    for var i int = 0; i < count; i++ {
+        out[used[0] + i] = src[i]
+    }
+    used[0] += count
+    out[used[0]] = 0
+    return true
+}
+
+func pl_append_semi(out *u16, cap int, used *int) bool {
+    if used[0] + 2 > cap {
+        return false
+    }
+    out[used[0]] = W_SEMI
+    used[0]++
+    out[used[0]] = 0
+    return true
+}
+
+func path_list_contains(list *u16, entry *u16) bool {
+    var pos int = 0
+    for list[pos] != 0 {
+        var len int = pl_span_semi(&list[pos])
+        if len > 0 && pl_same_entry(&list[pos], len, entry) {
+            return true
+        }
+        pos += len
+        if list[pos] == W_SEMI {
+            pos++
+        }
+    }
+    return false
+}
+
+func path_list_add(list *u16, entry *u16, out *u16, cap int) bool {
+    var used [1]int
+    used[0] = 0
+    out[0] = 0
+    var list_len int = w_len(list)
+    if !pl_append_n(out, cap, used, list, list_len) {
+        return false
+    }
+    if path_list_contains(list, entry) {
+        return true
+    }
+    if list_len > 0 && list[list_len - 1] != W_SEMI && !pl_append_semi(out, cap, used) {
+        return false
+    }
+    return pl_append_n(out, cap, used, entry, w_len(entry))
+}
+
+func path_list_remove(list *u16, entry *u16, out *u16, cap int) bool {
+    var used [1]int
+    used[0] = 0
+    out[0] = 0
+    var pos int = 0
+    for list[pos] != 0 {
+        var len int = pl_span_semi(&list[pos])
+        if len > 0 && !pl_same_entry(&list[pos], len, entry) {
+            if used[0] > 0 && !pl_append_semi(out, cap, used) {
+                return false
+            }
+            if !pl_append_n(out, cap, used, &list[pos], len) {
+                return false
+            }
+        }
+        pos += len
+        if list[pos] == W_SEMI {
+            pos++
+        }
+    }
+    return true
+}

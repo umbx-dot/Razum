@@ -9,7 +9,7 @@
 | `compiler/rasm/` | x86-64, AArch64, RISC-V64, and 32-bit Linux instruction encoding and native file formats |
 | `libraries/` | Standard library, including the unified `os/` layout (`libraries/os/{linux,windows,winsock,filesystem,wasm,args.rz,os_fs.rz}`), `android/`, and native archive/HTTPS helpers |
 | `scripts/` | Build and modular website generators (`scripts/build_website.py`, `scripts/website/`, `scripts/build_rzc_wasm.sh`) |
-| `installer/` | Windows and Linux installers |
+| `installer/` | Native Razum `0.4` Windows (`installer/windows/`, `installer/pack/`) and Linux (`installer/linux/razum_setup/`) installers plus POSIX `install.sh` |
 | `editors/vscode/` | VS Code syntax highlighting, diagnostics, and run commands |
 | `docs/`, `website/` | Reference, Learn, interactive site (`https://razum-beta.vercel.app`), and browser WASM compiler (`website/public/wasm/rzc.wasm`) |
 

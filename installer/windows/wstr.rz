@@ -1,0 +1,160 @@
+import (
+    text
+)
+
+const W_UPPER_A u16 = 65
+const W_UPPER_Z u16 = 90
+const W_SLASH u16 = 47
+const W_SEMI u16 = 59
+const W_BACKSLASH u16 = 92
+
+func w_len(s *u16) int {
+    var i int = 0
+    for s[i] != 0 {
+        i++
+    }
+    return i
+}
+
+func w_lower_ch(c u16) u16 {
+    if c >= W_UPPER_A && c <= W_UPPER_Z {
+        return u16(c + 32)
+    }
+    return c
+}
+
+func w_copy(dst *u16, cap int, src *u16) bool {
+    var i int = 0
+    for src[i] != 0 {
+        if i + 1 >= cap {
+            dst[0] = 0
+            return false
+        }
+        dst[i] = src[i]
+        i++
+    }
+    dst[i] = 0
+    return true
+}
+
+func w_append(dst *u16, cap int, src *u16) bool {
+    var used int = w_len(dst)
+    var i int = 0
+    for src[i] != 0 {
+        if used + i + 1 >= cap {
+            dst[used] = 0
+            return false
+        }
+        dst[used + i] = src[i]
+        i++
+    }
+    dst[used + i] = 0
+    return true
+}
+
+func w_from_ascii(dst *u16, cap int, src string) bool {
+    var n int = length(src)
+    if n + 1 > cap {
+        if cap > 0 {
+            dst[0] = 0
+        }
+        return false
+    }
+    for var i int = 0; i < n; i++ {
+        dst[i] = u16(byte(src[i]))
+    }
+    dst[n] = 0
+    return true
+}
+
+func w_append_ascii(dst *u16, cap int, src string) bool {
+    var used int = w_len(dst)
+    var n int = length(src)
+    if used + n + 1 > cap {
+        return false
+    }
+    for var i int = 0; i < n; i++ {
+        dst[used + i] = u16(byte(src[i]))
+    }
+    dst[used + n] = 0
+    return true
+}
+
+func w_eq(a *u16, b *u16) bool {
+    var i int = 0
+    for a[i] != 0 && b[i] != 0 {
+        if a[i] != b[i] {
+            return false
+        }
+        i++
+    }
+    return a[i] == b[i]
+}
+
+func w_eq_ci(a *u16, b *u16) bool {
+    var i int = 0
+    for a[i] != 0 && b[i] != 0 {
+        if w_lower_ch(a[i]) != w_lower_ch(b[i]) {
+            return false
+        }
+        i++
+    }
+    return a[i] == b[i]
+}
+
+func w_contains_ascii(hay *u16, needle string) bool {
+    var nlen int = length(needle)
+    if nlen == 0 {
+        return true
+    }
+    var hlen int = w_len(hay)
+    if nlen > hlen {
+        return false
+    }
+    var limit int = hlen - nlen
+    for var i int = 0; i <= limit; i++ {
+        var matched bool = true
+        for var j int = 0; j < nlen; j++ {
+            if hay[i + j] != u16(byte(needle[j])) {
+                matched = false
+                break
+            }
+        }
+        if matched {
+            return true
+        }
+    }
+    return false
+}
+
+func w_last_slash(s *u16) int {
+    var found int = -1
+    var i int = 0
+    for s[i] != 0 {
+        if s[i] == W_BACKSLASH {
+            found = i
+        }
+        i++
+    }
+    return found
+}
+
+func w_join2(dst *u16, cap int, dir *u16, name string) bool {
+    if !w_copy(dst, cap, dir) {
+        return false
+    }
+    if !w_append_ascii(dst, cap, "\\") {
+        return false
+    }
+    return w_append_ascii(dst, cap, name)
+}
+
+func w_join_w(dst *u16, cap int, dir *u16, name *u16) bool {
+    if !w_copy(dst, cap, dir) {
+        return false
+    }
+    if !w_append_ascii(dst, cap, "\\") {
+        return false
+    }
+    return w_append(dst, cap, name)
+}

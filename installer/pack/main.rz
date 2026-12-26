@@ -1,0 +1,147 @@
+import (
+    os
+    os.filesystem
+    stdio
+    text
+)
+
+const MAX_ENTRIES int = 64
+const PACK_MAGIC u64 = 0x313030304B505A52
+
+var copy_buf [65536]byte
+var entry_ids [64]u64
+var entry_offsets [64]u64
+var entry_sizes [64]u64
+
+func fail_msg(msg string) i32 {
+    write_error(msg)
+    write_error("\n")
+    return 1
+}
+
+func fail_pair(prefix string, detail string) i32 {
+    write_error(prefix)
+    write_error(detail)
+    write_error("\n")
+    return 1
+}
+
+func parse_u64(s string, out *u64) bool {
+    var n int = length(s)
+    if n == 0 {
+        return false
+    }
+    var value u64 = 0
+    var max_div u64 = 1844674407370955161
+    for var i int = 0; i < n; i++ {
+        var c char = s[i]
+        if c < "0" || c > "9" {
+            return false
+        }
+        var digit u64 = u64(c - "0")
+        if value > max_div || (value == max_div && digit > 5) {
+            return false
+        }
+        value = value * 10 + digit
+    }
+    out[0] = value
+    return true
+}
+
+func put_u64_le(buf []byte, off int, value u64) {
+    for var i int = 0; i < 8; i++ {
+        buf[off + i] = byte((value >> u64(i * 8)) & 255)
+    }
+}
+
+func stream_file(out File, path string, written_out *u64) bool {
+    var src File
+    if !open(src, path, "r") {
+        write_error("razum-pack: cannot open ")
+        write_error(path)
+        write_error("\n")
+        return false
+    }
+    var total u64 = 0
+    for {
+        var got int = read_bytes(src, copy_buf)
+        if got <= 0 {
+            break
+        }
+        write_bytes(out, copy_buf, got)
+        if out.failed {
+            close(src)
+            write_error("razum-pack: write failed\n")
+            return false
+        }
+        total += u64(got)
+    }
+    close(src)
+    written_out[0] = total
+    return true
+}
+
+func main() i32 {
+    var argc int = os.Args.length
+    if argc < 5 || ((argc - 3) % 2) != 0 {
+        return fail_msg("usage: razum-pack <base_exe> <output_exe> <id1> <file1> [<id2> <file2> ...]")
+    }
+    var count int = (argc - 3) / 2
+    if count > MAX_ENTRIES {
+        return fail_msg("razum-pack: too many payload entries")
+    }
+    var base_path string = os.Args[1]
+    var out_path string = os.Args[2]
+    for var i int = 0; i < count; i++ {
+        var id_text string = os.Args[3 + i * 2]
+        var parsed [1]u64
+        if !parse_u64(id_text, parsed) {
+            return fail_pair("razum-pack: invalid id ", id_text)
+        }
+        entry_ids[i] = parsed[0]
+    }
+    var out File
+    if !open(out, out_path, "w") {
+        return fail_pair("razum-pack: cannot create ", out_path)
+    }
+    var cursor u64 = 0
+    var base_size [1]u64
+    if !stream_file(out, base_path, base_size) {
+        close(out)
+        return 1
+    }
+    cursor += base_size[0]
+    for var i int = 0; i < count; i++ {
+        var file_path string = os.Args[4 + i * 2]
+        var sz [1]u64
+        if !stream_file(out, file_path, sz) {
+            close(out)
+            return 1
+        }
+        entry_offsets[i] = cursor
+        entry_sizes[i] = sz[0]
+        cursor += sz[0]
+    }
+    var table_offset u64 = cursor
+    var rec [24]byte
+    for var i int = 0; i < count; i++ {
+        put_u64_le(rec, 0, entry_ids[i])
+        put_u64_le(rec, 8, entry_offsets[i])
+        put_u64_le(rec, 16, entry_sizes[i])
+        write_bytes(out, rec, 24)
+        if out.failed {
+            close(out)
+            return fail_msg("razum-pack: failed to write table")
+        }
+    }
+    put_u64_le(rec, 0, table_offset)
+    put_u64_le(rec, 8, u64(count))
+    put_u64_le(rec, 16, PACK_MAGIC)
+    write_bytes(out, rec, 24)
+    if out.failed || !flush(out) {
+        close(out)
+        return fail_msg("razum-pack: failed to write footer")
+    }
+    close(out)
+    return 0
+}

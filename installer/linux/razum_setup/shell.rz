@@ -1,0 +1,99 @@
+import (
+    os
+    linux
+    process
+    stdio
+    text
+    strings_util
+)
+
+const SETUP_CMD_LIMIT u32 = 120000
+const SETUP_OUT_LIMIT int = 65536
+
+func run_command(command string) bool {
+    var result ProcessResult
+    var limits ProcessLimits
+    limits.timeout_milliseconds = SETUP_CMD_LIMIT
+    limits.max_output = SETUP_OUT_LIMIT
+    limits.max_memory = 0
+    limits.max_processes = 0
+    var ok bool = process_run(result, command, "", "", limits)
+    var code i32 = result.exit_code
+    var started bool = result.started
+    var timed_out bool = result.timed_out
+    process_free(result)
+    return ok && started && !timed_out && code == 0
+}
+
+func run_chmod_exec(first string, second string) bool {
+    return run_command(str_join3("chmod 755 ", arg_quote(first), str_join2(" ", arg_quote(second))))
+}
+
+func run_mkdir_p(path string) bool {
+    return run_command(str_join2("mkdir -p ", arg_quote(path)))
+}
+
+func run_mv_force(source string, target string) bool {
+    return run_command(str_join3("mv -fT ", arg_quote(source), str_join2(" ", arg_quote(target))))
+}
+
+func run_rm_file(path string) bool {
+    return run_command(str_join2("rm -f ", arg_quote(path)))
+}
+
+func run_rm_rf(path string) bool {
+    return run_command(str_join2("rm -rf ", arg_quote(path)))
+}
+
+func run_ln_sfn(target string, link string) bool {
+    return run_command(str_join3("ln -sfnT ", arg_quote(target), str_join2(" ", arg_quote(link))))
+}
+
+func run_tool_version(tool_path string) bool {
+    return run_command(str_join2(arg_quote(tool_path), " --version"))
+}
+
+func read_link_target(link_path string) string {
+    var buf [4096]char
+    var n int = system_call(SYS_READLINKAT, AT_FDCWD, int(link_path), int(&buf[0]), 4095)
+    if n <= 0 {
+        return ""
+    }
+    buf[n] = "\0"
+    return str_clone(string(&buf[0]))
+}
+
+func find_native_code() string {
+    var path_env string = os.Getenv("PATH")
+    var total int = length(path_env)
+    var start int = 0
+    for start <= total {
+        var end int = start
+        for end < total && path_env[end] != ":" {
+            end++
+        }
+        var dir string = end > start ? str_slice(path_env, start, end - start) : "."
+        if !starts_with(dir, "/mnt/") {
+            var candidate string = path_join(dir, "code")
+            if os.IsFile(candidate) && system_call(SYS_FACCESSAT, AT_FDCWD, int(candidate), 1, 0) == 0 {
+                return candidate
+            }
+        }
+        if end == total {
+            break
+        }
+        start = end + 1
+    }
+    return ""
+}
+
+func ask_confirm(prompt string, quiet bool) bool {
+    if quiet {
+        return true
+    }
+    var answer string = input(str_join2(prompt, " [Y/n] "))
+    if starts_with(answer, "n") || starts_with(answer, "N") {
+        return false
+    }
+    return true
+}

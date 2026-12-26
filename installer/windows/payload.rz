@@ -1,0 +1,126 @@
+import (
+    winapi
+)
+
+const PACK_MAGIC u64 = 0x313030304B505A52
+
+var self_exe_path [1024]u16
+var payload_buf [65536]byte
+var footer_buf [24]byte
+
+func get_u64_le(buf []byte, off int) u64 {
+    var result u64 = 0
+    for var i int = 0; i < 8; i++ {
+        result |= u64(buf[off + i]) << u64(i * 8)
+    }
+    return result
+}
+
+func read_exact(handle int, buf *byte, count u32) bool {
+    var done u32 = 0
+    for done < count {
+        var got [1]u32
+        if ReadFile(handle, &buf[done], count - done, got, 0) == 0 || got[0] == 0 {
+            return false
+        }
+        done += got[0]
+    }
+    return true
+}
+
+func write_exact(handle int, buf *byte, count u32) bool {
+    var done u32 = 0
+    for done < count {
+        var wrote [1]u32
+        if WriteFile(handle, &buf[done], count - done, wrote, 0) == 0 || wrote[0] == 0 {
+            return false
+        }
+        done += wrote[0]
+    }
+    return true
+}
+
+func stream_payload(src int, dst int, total u64) bool {
+    var left u64 = total
+    for left > 0 {
+        var chunk u64 = left > 65536 ? 65536 : left
+        if !read_exact(src, payload_buf, u32(chunk)) {
+            return false
+        }
+        if !write_exact(dst, payload_buf, u32(chunk)) {
+            return false
+        }
+        left -= chunk
+    }
+    return true
+}
+
+func extract_payload(id u64, dest_path *u16) bool {
+    var self_len u32 = GetModuleFileNameW(0, self_exe_path, u32(PATH_SIZE))
+    if self_len == 0 || self_len >= u32(PATH_SIZE) {
+        return false
+    }
+    var src int = CreateFileW(self_exe_path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0)
+    if src == INVALID_HANDLE_VALUE {
+        return false
+    }
+    var size_holder [1]int
+    if GetFileSizeEx(src, size_holder) == 0 || size_holder[0] < 24 {
+        CloseHandle(src)
+        return false
+    }
+    var file_size u64 = u64(size_holder[0])
+    var footer_pos u64 = file_size - 24
+    if SetFilePointerEx(src, int(footer_pos), 0, FILE_BEGIN) == 0 {
+        CloseHandle(src)
+        return false
+    }
+    if !read_exact(src, footer_buf, 24) {
+        CloseHandle(src)
+        return false
+    }
+    var table_offset u64 = get_u64_le(footer_buf, 0)
+    var count u64 = get_u64_le(footer_buf, 8)
+    var magic u64 = get_u64_le(footer_buf, 16)
+    if magic != PACK_MAGIC || count > 1024 || table_offset > footer_pos || count * 24 > footer_pos - table_offset {
+        CloseHandle(src)
+        return false
+    }
+    if SetFilePointerEx(src, int(table_offset), 0, FILE_BEGIN) == 0 {
+        CloseHandle(src)
+        return false
+    }
+    var found bool = false
+    var entry_offset u64 = 0
+    var entry_size u64 = 0
+    for var i u64 = 0; i < count; i++ {
+        if !read_exact(src, footer_buf, 24) {
+            CloseHandle(src)
+            return false
+        }
+        var eid u64 = get_u64_le(footer_buf, 0)
+        if eid == id {
+            entry_offset = get_u64_le(footer_buf, 8)
+            entry_size = get_u64_le(footer_buf, 16)
+            found = true
+            break
+        }
+    }
+    if !found || entry_offset > footer_pos || entry_size > footer_pos - entry_offset {
+        CloseHandle(src)
+        return false
+    }
+    if SetFilePointerEx(src, int(entry_offset), 0, FILE_BEGIN) == 0 {
+        CloseHandle(src)
+        return false
+    }
+    var dst int = CreateFileW(dest_path, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0)
+    if dst == INVALID_HANDLE_VALUE {
+        CloseHandle(src)
+        return false
+    }
+    var ok bool = stream_payload(src, dst, entry_size)
+    var closed bool = CloseHandle(dst) != 0
+    CloseHandle(src)
+    return ok && closed
+}

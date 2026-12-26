@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-output="${1:?usage: make_setup.sh OUTPUT RZC RZ CMAKE_PACKAGE [VSIX EXTENSION_ID]}"
-compiler="$2"
-driver="$3"
-package="$4"
-vsix="${5:-}"
-extension_id="${6:-}"
+output="${1:?usage: make_setup.sh OUTPUT SETUP_BIN RZC RZ CMAKE_PACKAGE [VSIX EXTENSION_ID]}"
+setup_bin="$2"
+compiler="$3"
+driver="$4"
+package="$5"
+vsix="${6:-}"
+extension_id="${7:-}"
 here="$(cd "$(dirname "$0")" && pwd)"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
+cp "$setup_bin" "$stage/razum-setup"
+chmod 755 "$stage/razum-setup"
 cp "$compiler" "$stage/rzc"
 cp "$driver" "$stage/rz"
 cp "$package" "$stage/RazumConfig.cmake"
