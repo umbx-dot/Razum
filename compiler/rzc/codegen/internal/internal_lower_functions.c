@@ -24,7 +24,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
     for (int index = 0; index < program->functions.count; index++) {
         const InternalFunction *pending = LIST_AT(program->functions, InternalFunction, index);
         const Function *function = pending->function;
-        bool signature = function->return_type == TYPE_INT && (function->parameters.count == 0 || program->arguments);
+        bool signature = (function->return_type == TYPE_INT || function->return_type == TYPE_LONG ||
+                          function->return_type == TYPE_VOID) &&
+                         (function->parameters.count == 0 || program->arguments);
 #ifdef RAZUM_ARM64_ENCODER
         if (arm64 && (internal_linux_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
                       internal_arm64_thread_primitive(program, pending) || internal_arm64_crypto_leaf(program, pending, console))) {
