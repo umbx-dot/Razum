@@ -24,6 +24,8 @@ SYMBOL_DOCS = {
     "fmt.Print": ("Print one or more values without a trailing newline.", 'fmt.Print("Progress: ", 50, "%\\n")'),
 
     "text.Reverse": ("Return a new string with its characters reversed.", 'rev := text.Reverse("razum")'),
+    "text.Bytes": ("Convert a string to a new []byte slice (same as []byte(s)).", 'b := text.Bytes("hello")'),
+    "text.FromBytes": ("Convert a []byte slice to a new string (same as string(b)).", 's := text.FromBytes(b)'),
     "text.ToUpper": ("Return an uppercase copy of the string.", 'up := text.ToUpper("hello")'),
     "text.ToLower": ("Return a lowercase copy of the string.", 'lo := text.ToLower("HELLO")'),
     "text.Trim": ("Remove leading and trailing whitespace and return a new string.", 'clean := text.Trim("  hi  ")'),
@@ -157,7 +159,7 @@ SYMBOL_DOCS = {
 PRIMARY_SYMBOLS = {
     "os": ["os.ReadFile", "os.ReadBytes", "os.WriteFile", "os.WriteBytes", "os.AppendFile", "os.Exists", "os.IsFile", "os.IsDir", "os.FileSize", "os.Remove", "os.Rename", "os.Mkdir", "os.MkdirAll", "os.RemoveDir", "os.Getwd", "os.Chdir", "os.Getenv", "os.Getpid", "os.Exit", "os.Args"],
     "fmt": ["fmt.Println", "fmt.Print"],
-    "text": ["text.Reverse", "text.ToUpper", "text.ToLower", "text.Trim", "text.Join", "text.Repeat", "text.Substr", "text.Replace", "text.Int", "text.ParseInt", "text.ParseFloat", "text.Len", "text.Contains", "text.StartsWith", "text.EndsWith", "text.Equals"],
+    "text": ["text.Bytes", "text.FromBytes", "text.Reverse", "text.ToUpper", "text.ToLower", "text.Trim", "text.Join", "text.Repeat", "text.Substr", "text.Replace", "text.Int", "text.ParseInt", "text.ParseFloat", "text.Len", "text.Contains", "text.StartsWith", "text.EndsWith", "text.Equals"],
     "threads": ["threads.NewChannel", "threads.NewStringChannel", "threads.Select2", "threads.Select3", "Channel.Send", "Channel.Receive", "Channel.SendString", "Channel.ReceiveString", "Channel.Close", "Channel.Free", "StringChannel.Send", "StringChannel.Receive", "StringChannel.Close", "StringChannel.Free"],
     "net": ["net.Listen", "net.Dial", "net.DialTimeout", "net.ListenPacket", "net.NewPoller", "net.ListenNonBlock", "net.ListenReusePort", "net.SplitHostPort", "NetListener.Accept", "NetListener.AcceptNonBlock", "NetListener.Port", "NetListener.Close", "NetConn.Read", "NetConn.Write", "NetConn.WriteString", "NetConn.SetTimeout", "NetConn.SetNoDelay", "NetConn.Close", "NetPacketConn.ReadFrom", "NetPacketConn.WriteTo", "NetPacketConn.ReadBatch", "NetPacketConn.WriteBatch", "NetPacketConn.Close", "NetPoller.Add", "NetPoller.Mod", "NetPoller.Del", "NetPoller.Wait", "NetPoller.Close", "net_send_batch", "net_receive_batch", "net_sendfile", "net_tcp_nodelay", "net_tcp_cork", "net_tcp_quickack", "net_tcp_keepalive_params"],
     "http": ["http.Get", "http.Post", "http.Handle", "http.HandleFunc", "http.ListenAndServe", "HttpRequest.Method", "HttpRequest.Path", "HttpRequest.Body", "HttpRequest.Header", "HttpRequest.Query", "HttpResponse.Status", "HttpResponse.Header", "HttpResponse.Text", "HttpResponse.Json", "HttpResponse.Html"],

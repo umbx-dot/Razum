@@ -799,6 +799,20 @@
     ],
     "text": [
       {
+        "name": "text.Bytes",
+        "pkg": "text",
+        "sig": "func text.Bytes(s string) []byte",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "Convert a string to a new []byte slice (same as []byte(s)).",
+        "example": "b := text.Bytes(\"hello\")",
+        "primary": true
+      },
+      {
         "name": "text.Contains",
         "pkg": "text",
         "sig": "func text.Contains(s string, sub string) bool",
@@ -841,6 +855,20 @@
         ],
         "desc": "Return true if two strings have identical contents.",
         "example": "if text.Equals(a, b) { ... }",
+        "primary": true
+      },
+      {
+        "name": "text.FromBytes",
+        "pkg": "text",
+        "sig": "func text.FromBytes(data []byte) string",
+        "params": [
+          "data []byte"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "Convert a []byte slice to a new string (same as string(b)).",
+        "example": "s := text.FromBytes(b)",
         "primary": true
       },
       {
@@ -21565,6 +21593,34 @@
       ],
       "desc": "Return true if two strings have identical contents.",
       "example": "if text.Equals(a, b) { ... }",
+      "primary": true
+    },
+    "text.Bytes": {
+      "name": "text.Bytes",
+      "pkg": "text",
+      "sig": "func text.Bytes(s string) []byte",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "Convert a string to a new []byte slice (same as []byte(s)).",
+      "example": "b := text.Bytes(\"hello\")",
+      "primary": true
+    },
+    "text.FromBytes": {
+      "name": "text.FromBytes",
+      "pkg": "text",
+      "sig": "func text.FromBytes(data []byte) string",
+      "params": [
+        "data []byte"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "Convert a []byte slice to a new string (same as string(b)).",
+      "example": "s := text.FromBytes(b)",
       "primary": true
     },
     "text.Int": {

@@ -291,8 +291,11 @@ static Expression *parse_primary(TokenStream *stream) {
                 if (slice_shape->kind != TYPE_ARRAY || slice_shape->count >= 0) {
                     compile_error(slice_shape->line, slice_shape->column, "expected a slice literal like []int{1, 2, 3}");
                 }
+                if (stream_is_operator(stream, "(", 0)) {
+                    return parse_type_conversion(stream, token, slice_shape);
+                }
                 if (!stream_is_operator(stream, "{", 0)) {
-                    compile_error(stream_current(stream)->line, stream_current(stream)->column, "expected '{' after slice type");
+                    compile_error(stream_current(stream)->line, stream_current(stream)->column, "expected '{' or '(' after slice type");
                 }
                 Expression *list = parse_collection_literal(stream, "}", false);
                 list->shape = slice_shape;

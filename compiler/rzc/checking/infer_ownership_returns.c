@@ -27,11 +27,18 @@ static bool expression_produces_owned_slice(const Program *program, const Expres
     if (expr == NULL) {
         return false;
     }
-    if (expr->kind == EXPRESSION_NEW && expr->allocation.count != NULL) {
+    if (expr->kind == EXPRESSION_NEW && expr->allocation.count != NULL && expr->allocation.checked) {
+        return true;
+    }
+    if (expr->kind == EXPRESSION_LIST && expr->shape != NULL && expr->shape->kind == TYPE_ARRAY && expr->shape->count < 0) {
+        return true;
+    }
+    if (expr->kind == EXPRESSION_CAST && expr->cast.shape != NULL && expr->cast.shape->kind == TYPE_ARRAY && expr->cast.shape->count < 0) {
         return true;
     }
     if (expr->kind == EXPRESSION_CALL && expr->call.name != NULL) {
-        if (strcmp(expr->call.name, "shrink_array") == 0 || strcmp(expr->call.name, "clone") == 0) {
+        if (strcmp(expr->call.name, "shrink_array") == 0 || strcmp(expr->call.name, "clone") == 0 ||
+            strcmp(expr->call.name, "append") == 0) {
             return true;
         }
         const Function *callee = find_function(program, expr->call.name);
@@ -58,12 +65,33 @@ static bool local_initialized_owned(const Program *program, const Statement *stm
         return false;
     }
     if (stmt->kind == STATEMENT_DECLARATION && strcmp(stmt->declaration.name, name) == 0) {
+        if (!for_string && stmt->declaration.shape != NULL && stmt->declaration.shape->kind != TYPE_ARRAY) {
+            return false;
+        }
         return for_string ? infer_ownership_expr_produces_owned_string(program, stmt->declaration.initial)
                           : expression_produces_owned_slice(program, stmt->declaration.initial);
     }
     if (stmt->kind == STATEMENT_IF) {
         return local_initialized_owned(program, stmt->if_statement.then_branch, name, for_string) ||
                local_initialized_owned(program, stmt->if_statement.else_branch, name, for_string);
+    }
+    return false;
+}
+
+static bool expr_is_slice_or_array(const ReturnScan *scan, const Expression *expr) {
+    if (expr == NULL) {
+        return false;
+    }
+    if (expression_produces_owned_slice(scan->program, expr)) {
+        return true;
+    }
+    if (expr->kind == EXPRESSION_NAME) {
+        int idx = infer_ownership_parameter_index_of(scan->function, expr->name.name);
+        if (idx >= 0) {
+            const Parameter *p = LIST_AT(scan->function->parameters, Parameter, idx);
+            return p->shape != NULL && p->shape->kind == TYPE_ARRAY;
+        }
+        return local_initialized_owned(scan->program, scan->function->body, expr->name.name, false);
     }
     return false;
 }
@@ -100,6 +128,10 @@ void infer_ownership_scan_returns(ReturnScan *scan, const Statement *stmt) {
                 return;
             }
             if (infer_ownership_expr_produces_owned_string(scan->program, value)) {
+                scan->returns_owned_string = true;
+            } else if (value->kind == EXPRESSION_CAST && value->cast.shape != NULL && value->cast.shape->kind == TYPE_STRING &&
+                       (expr_is_slice_or_array(scan, value->cast.operand) ||
+                        infer_ownership_expr_produces_owned_string(scan->program, value->cast.operand))) {
                 scan->returns_owned_string = true;
             } else if (value->kind == EXPRESSION_NAME &&
                        local_initialized_owned(scan->program, scan->function->body, value->name.name, true)) {

@@ -162,11 +162,46 @@ static ValueType check_unary(Checker *checker, Expression *expression) {
     return is_integer(type) && type_info(type)->size < 4 ? TYPE_INT : type;
 }
 
+static ValueType lower_string_slice_cast(Checker *checker, Expression *expression, const char *helper_name) {
+    Expression *operand = expression->cast.operand;
+    if (owned_string(operand->shape) || managed_array(operand->shape)) {
+        hoist_owned_temporary(checker, operand);
+    }
+    Function *helper = text_helper_function(checker->program, helper_name);
+    expression->kind = EXPRESSION_CALL;
+    expression->call.name = helper->name;
+    expression->call.target = helper;
+    expression->call.callee = NULL;
+    expression->call.arguments = (PointerList){0};
+    arena_list_push(&expression->call.arguments, operand);
+    expression->shape = helper->return_shape;
+    expression->type = helper->return_type;
+    if (checker->function != NULL) {
+        checker->function->has_managed_values = true;
+    }
+    return helper->return_type;
+}
+
 static ValueType check_cast(Checker *checker, Expression *expression) {
     ValueType source = check_expression(checker, expression->cast.operand);
     resolve_shape(checker->program, expression->cast.shape);
     ValueType target = expression->cast.shape->kind;
-    if (pointer_mode(expression->cast.shape) != POINTER_RAW || pointer_mode(expression->cast.operand->shape) != POINTER_RAW) {
+    Expression *operand = expression->cast.operand;
+    if (target == TYPE_ARRAY && expression->cast.shape->count < 0 && expression->cast.shape->element != NULL &&
+        (expression->cast.shape->element->kind == TYPE_BYTE || expression->cast.shape->element->kind == TYPE_CHAR) &&
+        (source == TYPE_STRING || owned_string(operand->shape))) {
+        return lower_string_slice_cast(checker, expression,
+                                       expression->cast.shape->element->kind == TYPE_BYTE ? "__rz_string_to_bytes" : "__rz_string_to_chars");
+    }
+    if (target == TYPE_STRING && owned_string(operand->shape)) {
+        return lower_string_slice_cast(checker, expression, "__rz_clone_string");
+    }
+    if (target == TYPE_STRING && source == TYPE_ARRAY && operand->shape != NULL && operand->shape->element != NULL &&
+        (operand->shape->element->kind == TYPE_BYTE || operand->shape->element->kind == TYPE_CHAR)) {
+        return lower_string_slice_cast(checker, expression,
+                                       operand->shape->element->kind == TYPE_BYTE ? "__rz_bytes_to_string" : "__rz_chars_to_string");
+    }
+    if (pointer_mode(expression->cast.shape) != POINTER_RAW || pointer_mode(operand->shape) != POINTER_RAW) {
         compile_error(expression->line, expression->column, "managed pointers cannot be cast");
     }
     expression->cast.target = target;

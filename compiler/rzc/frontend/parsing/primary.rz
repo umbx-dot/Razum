@@ -92,8 +92,11 @@ func parse_primary_node(parser *Parser) i32 {
             parse_token_error(parser, P_MESSAGE, token, "expected a slice literal like []int{1, 2, 3}")
             return 0
         }
+        if parser.result.code == P_NO_ERROR && parse_op(parser, 0, "(") {
+            return parse_conversion_node(parser, token, slice)
+        }
         if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, "{") {
-            parse_token_error(parser, P_MESSAGE, parse_peek(parser, 0), "expected '{' after slice type")
+            parse_token_error(parser, P_MESSAGE, parse_peek(parser, 0), "expected '{' or '(' after slice type")
             return 0
         }
         var list i32 = parse_collection_node(parser, "}", false)

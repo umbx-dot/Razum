@@ -10,3 +10,47 @@ func __rz_clone_string(text string) string {
     buffer[count] = char(0)
     return shrink_string(buffer, count)
 }
+
+func __rz_string_to_bytes(text string) []byte {
+    var count i32 = __rz_string_length(text)
+    var buffer []byte = make([]byte, count)
+    var cursor *byte = (*byte)(text)
+    if cursor != nil {
+        for i := i32(0); i < count; i++ {
+            buffer[i] = cursor[i]
+        }
+    }
+    return buffer
+}
+
+func __rz_string_to_chars(text string) []char {
+    var count i32 = __rz_string_length(text)
+    var buffer []char = make([]char, count)
+    var cursor *char = (*char)(text)
+    if cursor != nil {
+        for i := i32(0); i < count; i++ {
+            buffer[i] = cursor[i]
+        }
+    }
+    return buffer
+}
+
+func __rz_bytes_to_string(data []byte) string {
+    var count i32 = data.length
+    var buffer []char = make([]char, count + 1)
+    for i := i32(0); i < count; i++ {
+        buffer[i] = char(data[i])
+    }
+    buffer[count] = char(0)
+    return shrink_string(buffer, count)
+}
+
+func __rz_chars_to_string(data []char) string {
+    var count i32 = data.length
+    var buffer []char = make([]char, count + 1)
+    for i := i32(0); i < count; i++ {
+        buffer[i] = data[i]
+    }
+    buffer[count] = char(0)
+    return shrink_string(buffer, count)
+}
