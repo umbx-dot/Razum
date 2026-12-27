@@ -34,6 +34,7 @@ typedef struct {
     int switch_depth;
     int go_scope_depth;
     int go_scope_loop_depth;
+    const Symbol *go_scope_loop_var;
     const char *go_scope_wg;
     PointerList *go_scope_borrows;
     PointerList *hoist_target;

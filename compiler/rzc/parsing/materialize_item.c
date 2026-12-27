@@ -132,6 +132,11 @@ static Function *materialize_function(ItemContext *context, const ParseNode *nod
     function->column = node->column;
     for (int id = node->second; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];
+        if (child->kind == 59) {
+            Expression *clause = materialize_expression(nodes, child->first);
+            arena_list_push(child->flags != 0 ? &function->ensures_clauses : &function->requires_clauses, clause);
+            continue;
+        }
         Parameter *parameter = arena_alloc(sizeof *parameter);
         if (child->token != NULL) {
             parameter->name = node_name(child);

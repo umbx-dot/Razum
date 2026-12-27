@@ -123,6 +123,24 @@ static bool statement_returns_value(const Statement *statement) {
     }
 }
 
+static bool is_contract_keyword(const Token *token) {
+    return token->kind == TOKEN_NAME &&
+           (strcmp(token->text, "requires") == 0 || strcmp(token->text, "ensures") == 0);
+}
+
+static void parse_contracts(TokenStream *stream, Function *function) {
+    while (is_contract_keyword(stream_current(stream))) {
+        bool is_ensures = strcmp(stream_current(stream)->text, "ensures") == 0;
+        stream_advance(stream);
+        bool braced = stream_accept_operator(stream, "{");
+        Expression *expr = parse_expression(stream);
+        if (braced) {
+            stream_expect_operator(stream, "}");
+        }
+        arena_list_push(is_ensures ? &function->ensures_clauses : &function->requires_clauses, expr);
+    }
+}
+
 static Function *parse_function(TokenStream *stream, const Token *start, const char *extern_dll, bool is_exported) {
     Function *function = arena_alloc(sizeof *function);
     function->line = start->line;
@@ -169,7 +187,8 @@ static Function *parse_function(TokenStream *stream, const Token *start, const c
             break;
         }
     }
-    bool has_return = !stream_at_statement_end(stream, 0) && !stream_is_operator(stream, "{", 0);
+    bool has_return = !stream_at_statement_end(stream, 0) && !stream_is_operator(stream, "{", 0) &&
+                      !is_contract_keyword(stream_current(stream));
     if (has_return && stream_accept_operator(stream, "(")) {
         function->return_shape = parse_shape(stream);
         function->return_type = function->return_shape->kind;
@@ -194,7 +213,8 @@ static Function *parse_function(TokenStream *stream, const Token *start, const c
         function->return_shape = parse_shape(stream);
         function->return_type = function->return_shape->kind;
         function->result = RESULT_EXPLICIT;
-    } else if (extern_dll != NULL || is_exported || !stream_is_operator(stream, "{", 0)) {
+    } else if (extern_dll != NULL || is_exported ||
+               (!stream_is_operator(stream, "{", 0) && !is_contract_keyword(stream_current(stream)))) {
         function->return_shape = new_shape(TYPE_VOID, start->line, start->column);
         function->return_type = TYPE_VOID;
         function->result = RESULT_EXPLICIT;
@@ -206,6 +226,9 @@ static Function *parse_function(TokenStream *stream, const Token *start, const c
         function->return_shape = new_shape(TYPE_VOID, start->line, start->column);
         function->return_type = TYPE_VOID;
         function->result = RESULT_EXPLICIT;
+    }
+    if (extern_dll == NULL) {
+        parse_contracts(stream, function);
     }
     if (extern_dll != NULL) {
         stream_end_statement(stream);

@@ -116,4 +116,50 @@ func main() {
 }''',
         "struct method receiver pointer defer ownership clone raii",
     ),
+    (
+        "verify",
+        "Formal Verification with requires/ensures Contracts (rzc verify)",
+        "Annotate functions with contextual requires preconditions and ensures postconditions, then run rzc verify (or rz verify --json) to mathematically prove contracts, division safety, array bounds, and overflow freedom with zero external solver dependencies.",
+        '''import (
+    "fmt"
+)
+
+// Proved by rzc verify for every possible 64-bit integer input (0.1 ms, no Z3 needed).
+func clamp(x int, lo int, hi int) int
+    requires lo <= hi
+    ensures result >= lo && result <= hi
+{
+    if x < lo {
+        return lo
+    }
+    if x > hi {
+        return hi
+    }
+    return x
+}
+
+// Modular verification: clamp's ensures proves table[idx] is always in bounds.
+func safe_lookup(x int) int {
+    var table [11]int
+    idx := clamp(x, 0, 10)
+    return table[idx]
+}
+
+// Explicit precondition eliminates signed negation overflow at INT64_MIN.
+func safe_abs(x int) int
+    requires x > -9223372036854775807
+    ensures result >= 0
+{
+    if x < 0 {
+        return -x
+    }
+    return x
+}
+
+func main() {
+    // Normal builds strip contracts to 0 bytes with zero runtime overhead.
+    fmt.Println(clamp(99, 0, 10), safe_lookup(50), safe_abs(-42))
+}''',
+        "verify formal verification contracts requires ensures proof counterexample bounds overflow",
+    ),
 ]

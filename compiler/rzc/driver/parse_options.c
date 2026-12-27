@@ -26,6 +26,7 @@ static const char USAGE[] =
     "\n"
     "Tools & info:\n"
     "  doc [topic]          Quick terminal docs (tldr) for packages, symbols & recipes\n"
+    "  verify [--json]      Formally verify contracts, bounds, div-by-zero & overflow\n"
     "  --fmt [-w]           Format Razum source (use -w to edit in place)\n"
     "  --migrate-v4         Migrate a Razum 0.3 file to 0.4 syntax\n"
     "  --targets            List all supported target architectures\n"
@@ -137,6 +138,10 @@ bool parse_options(int argc, char **argv, Options *options) {
             options->migrate_v4 = true;
         } else if (strcmp(argument, "--fmt") == 0 || (index == 1 && strcmp(argument, "fmt") == 0)) {
             options->format_only = true;
+        } else if (strcmp(argument, "--verify") == 0 || (index == 1 && strcmp(argument, "verify") == 0)) {
+            options->verify_only = true;
+        } else if (strcmp(argument, "--json") == 0) {
+            options->verify_json = true;
         } else if (strcmp(argument, "-w") == 0) {
             options->format_write = true;
         } else if (strcmp(argument, "--source") == 0) {

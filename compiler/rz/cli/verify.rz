@@ -1,0 +1,54 @@
+import (
+    stdio
+    base.list_paths
+    base.run_tools
+    base.text
+    rz_system
+)
+
+func rz_verify_one(compiler string, path string, json_mode bool) i32 {
+    var command RzList
+    rz_push(&command, int(compiler))
+    rz_push(&command, int("verify"))
+    if json_mode {
+        rz_push(&command, int("--json"))
+    }
+    rz_push(&command, int(path))
+    var status i32 = rz_process(&command, rz_parent(path), string((*char)(nil)))
+    free(command.items)
+    return status
+}
+
+func rz_verify_project(options *RzOptions) i32 {
+    var root string = int(options.migrate_path) != 0 ? options.migrate_path : "."
+    var full string = rz_absolute(root)
+    var kind i32 = rz_path_kind(full, true)
+    if kind == PATH_MISSING {
+        rz_fail(rz_pair("path does not exist: ", root))
+    }
+    var compiler string = rz_tool("rzc", "RZC")
+    var paths RzList
+    if kind == PATH_FILE {
+        rz_push(&paths, int(full))
+    } else if kind == PATH_DIRECTORY {
+        var build_dir string = rz_join(full, "build")
+        rz_list_paths(full, build_dir, ".rz", true, true, &paths)
+    } else {
+        rz_fail(rz_pair("not a file or directory: ", root))
+    }
+    if paths.count == 0 {
+        print(f"No .rz files found in {root}")
+        return 0
+    }
+    var failed i32 = 0
+    for i := i32(0); i < paths.count; i++ {
+        var file string = string((*char)(paths.items[i]))
+        if rz_verify_one(compiler, file, options.dry_run) != 0 {
+            failed += 1
+        }
+    }
+    if paths.items != nil {
+        free(paths.items)
+    }
+    return failed == 0 ? 0 : 1
+}

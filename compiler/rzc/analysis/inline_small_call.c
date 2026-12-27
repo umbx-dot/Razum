@@ -3,7 +3,7 @@
 #include "common/arena.h"
 
 static bool scalar_type(ValueType type) {
-    return is_integer(type) || type == TYPE_DOUBLE || type == TYPE_BOOL;
+    return is_integer(type) || is_floating(type) || type == TYPE_BOOL || type == TYPE_POINTER;
 }
 
 static Expression *returned_value(const Statement *statement) {
@@ -54,49 +54,43 @@ static bool capture_free_argument(const Expression *argument, ValueType paramete
         return false;
     }
     return argument->kind == EXPRESSION_INT || argument->kind == EXPRESSION_DOUBLE ||
-           (argument->kind == EXPRESSION_NAME && argument->name.symbol->kind != SYMBOL_GLOBAL &&
+           (argument->kind == EXPRESSION_NAME && argument->name.symbol != NULL &&
+            argument->name.symbol->kind != SYMBOL_GLOBAL &&
             !argument->name.symbol->address_taken && !argument->name.symbol->is_reference);
 }
 
 static Expression *substitute(const Expression *value, Expression *const *arguments, int *budget) {
-    if (*budget <= 0 || !scalar_type(value->type)) {
+    if (value == NULL || *budget <= 0 || !scalar_type(value->type)) {
         return NULL;
     }
     --*budget;
     Expression result = *value;
     switch (value->kind) {
         case EXPRESSION_NAME:
-            return value->name.symbol->kind == SYMBOL_PARAMETER ? arguments[value->name.symbol->index] : NULL;
+            return (value->name.symbol != NULL && value->name.symbol->kind == SYMBOL_PARAMETER)
+                       ? arguments[value->name.symbol->index] : NULL;
         case EXPRESSION_INT:
         case EXPRESSION_DOUBLE:
             break;
         case EXPRESSION_UNARY:
             result.unary.operand = substitute(value->unary.operand, arguments, budget);
-            if (result.unary.operand == NULL) {
-                return NULL;
-            }
+            if (result.unary.operand == NULL) { return NULL; }
             break;
         case EXPRESSION_CAST:
             result.cast.operand = substitute(value->cast.operand, arguments, budget);
-            if (result.cast.operand == NULL) {
-                return NULL;
-            }
+            if (result.cast.operand == NULL) { return NULL; }
             break;
         case EXPRESSION_BINARY:
             result.binary.left = substitute(value->binary.left, arguments, budget);
             result.binary.right = substitute(value->binary.right, arguments, budget);
-            if (result.binary.left == NULL || result.binary.right == NULL) {
-                return NULL;
-            }
+            if (result.binary.left == NULL || result.binary.right == NULL) { return NULL; }
             break;
         case EXPRESSION_CONDITIONAL:
             result.conditional.condition = substitute(value->conditional.condition, arguments, budget);
             result.conditional.when_true = substitute(value->conditional.when_true, arguments, budget);
             result.conditional.when_false = substitute(value->conditional.when_false, arguments, budget);
             if (result.conditional.condition == NULL || result.conditional.when_true == NULL ||
-                result.conditional.when_false == NULL) {
-                return NULL;
-            }
+                result.conditional.when_false == NULL) { return NULL; }
             break;
         default:
             return NULL;
@@ -107,12 +101,12 @@ static Expression *substitute(const Expression *value, Expression *const *argume
 }
 
 void inline_small_call(Expression *call) {
-    enum { MAX_PARAMETERS = 4, MAX_NODES = 12 };
+    enum { MAX_PARAMETERS = 6, MAX_NODES = 32 };
     const Function *target = call->call.target;
     ValueType type = call->type;
     if (target == NULL || target->body == NULL || target->extern_dll != NULL ||
-        (type != TYPE_LONG && type != TYPE_ULONG && type != TYPE_DOUBLE && type != TYPE_BOOL) ||
-        target->parameters.count > MAX_PARAMETERS || target->parameters.count != call->call.arguments.count) {
+        !scalar_type(type) || target->parameters.count > MAX_PARAMETERS ||
+        target->parameters.count != call->call.arguments.count) {
         return;
     }
     Expression choice = {0};

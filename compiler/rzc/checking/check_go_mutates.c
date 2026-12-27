@@ -27,29 +27,52 @@ static bool expr_targets_param(const Expression *target, const Symbol *param) {
     return false;
 }
 
-static bool call_mutates_param(const Expression *call, const Symbol *param, int depth) {
-    if (call == NULL || call->kind != EXPRESSION_CALL || is_atomic_fn(call)) {
+static bool expr_mutates_param(const Expression *expr, const Symbol *param, int depth) {
+    if (expr == NULL) {
         return false;
     }
-    const Function *callee = call->call.target;
-    for (int i = 0; i < call->call.arguments.count; i++) {
-        const Expression *arg = LIST_AT(call->call.arguments, Expression, i);
-        if (arg->type != TYPE_POINTER && !is_aggregate(arg->type)) {
-            continue;
-        }
-        const Expression *inner = arg->kind == EXPRESSION_ADDRESS ? arg->unary.operand : arg;
-        if (!expr_targets_param(inner, param)) {
-            continue;
-        }
-        if (callee == NULL || callee->body == NULL || depth >= 8) {
-            return true;
-        }
-        if (i < callee->parameters.count) {
-            const Symbol *next = LIST_AT(callee->parameters, Parameter, i)->symbol;
-            if (next != NULL && go_stmt_mutates_param(callee->body, next, depth + 1)) {
-                return true;
+    if (expr->kind == EXPRESSION_CALL) {
+        if (!is_atomic_fn(expr)) {
+            const Function *callee = expr->call.target;
+            for (int i = 0; i < expr->call.arguments.count; i++) {
+                const Expression *arg = LIST_AT(expr->call.arguments, Expression, i);
+                if (expr_mutates_param(arg, param, depth)) {
+                    return true;
+                }
+                if (arg->type != TYPE_POINTER && !is_aggregate(arg->type)) {
+                    continue;
+                }
+                const Expression *inner = arg->kind == EXPRESSION_ADDRESS ? arg->unary.operand : arg;
+                if (!expr_targets_param(inner, param)) {
+                    continue;
+                }
+                if (callee == NULL || callee->body == NULL || depth >= 8) {
+                    return true;
+                }
+                if (i < callee->parameters.count) {
+                    const Symbol *next = LIST_AT(callee->parameters, Parameter, i)->symbol;
+                    if (next != NULL && go_stmt_mutates_param(callee->body, next, depth + 1)) {
+                        return true;
+                    }
+                }
             }
         }
+        return expr_mutates_param(expr->call.callee, param, depth);
+    }
+    if (expr->kind == EXPRESSION_BINARY) {
+        return expr_mutates_param(expr->binary.left, param, depth) ||
+               expr_mutates_param(expr->binary.right, param, depth);
+    }
+    if (expr->kind == EXPRESSION_UNARY || expr->kind == EXPRESSION_ADDRESS || expr->kind == EXPRESSION_DEREF) {
+        return expr_mutates_param(expr->unary.operand, param, depth);
+    }
+    if (expr->kind == EXPRESSION_CAST) {
+        return expr_mutates_param(expr->cast.operand, param, depth);
+    }
+    if (expr->kind == EXPRESSION_CONDITIONAL) {
+        return expr_mutates_param(expr->conditional.condition, param, depth) ||
+               expr_mutates_param(expr->conditional.when_true, param, depth) ||
+               expr_mutates_param(expr->conditional.when_false, param, depth);
     }
     return false;
 }
@@ -66,20 +89,27 @@ bool go_stmt_mutates_param(const Statement *stmt, const Symbol *param, int depth
                 }
             }
             return false;
+        case STATEMENT_DECLARATION:
+            return expr_mutates_param(stmt->declaration.initial, param, depth);
         case STATEMENT_ASSIGNMENT:
-            return stmt->assignment.target != NULL && stmt->assignment.target->kind != EXPRESSION_NAME &&
-                   expr_targets_param(stmt->assignment.target, param);
+            return (stmt->assignment.target != NULL && stmt->assignment.target->kind != EXPRESSION_NAME &&
+                    expr_targets_param(stmt->assignment.target, param)) ||
+                   expr_mutates_param(stmt->assignment.value, param, depth);
         case STATEMENT_INCREMENT:
             return stmt->increment.target != NULL && stmt->increment.target->kind != EXPRESSION_NAME &&
                    expr_targets_param(stmt->increment.target, param);
         case STATEMENT_CALL:
-            return call_mutates_param(stmt->call, param, depth);
+            return expr_mutates_param(stmt->call, param, depth);
+        case STATEMENT_RETURN:
+            return expr_mutates_param(stmt->return_value, param, depth);
         case STATEMENT_IF:
-            return go_stmt_mutates_param(stmt->if_statement.then_branch, param, depth) ||
+            return expr_mutates_param(stmt->if_statement.condition, param, depth) ||
+                   go_stmt_mutates_param(stmt->if_statement.then_branch, param, depth) ||
                    go_stmt_mutates_param(stmt->if_statement.else_branch, param, depth);
         case STATEMENT_WHILE:
         case STATEMENT_DO:
-            return go_stmt_mutates_param(stmt->while_statement.body, param, depth);
+            return expr_mutates_param(stmt->while_statement.condition, param, depth) ||
+                   go_stmt_mutates_param(stmt->while_statement.body, param, depth);
         case STATEMENT_FOR:
             return go_stmt_mutates_param(stmt->for_statement.body, param, depth);
         case STATEMENT_SWITCH:

@@ -24,6 +24,8 @@ typedef struct {
     bool migrate_v4;
     bool format_only;
     bool format_write;
+    bool verify_only;
+    bool verify_json;
     bool help;
     const char *show_source;
     int window_program;

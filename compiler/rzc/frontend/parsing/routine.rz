@@ -40,6 +40,26 @@ func parse_node_returns_value(parser *Parser, index i32) bool {
     return false
 }
 
+func parse_is_contract_word(tok *ParserToken) bool {
+    return tok.kind == P_NAME && (parse_words_equal(tok.text, "requires") || parse_words_equal(tok.text, "ensures"))
+}
+
+func parse_routine_contracts(parser *Parser, routine *ParseNode, tail *i32) {
+    for parser.result.code == P_NO_ERROR && parse_is_contract_word(parse_peek(parser, 0)) {
+        var tok *ParserToken = parse_take(parser)
+        var is_ensures i32 = parse_words_equal(tok.text, "ensures") ? 1 : 0
+        var braced bool = parse_accept_op(parser, "{")
+        var expr i32 = parse_expression_node(parser)
+        if braced {
+            parse_expect_op(parser, "}")
+        }
+        var clause i32 = parse_node(parser, P_CONTRACT, tok)
+        parser.nodes[clause].flags = is_ensures
+        parser.nodes[clause].first = expr
+        parse_link(parser, &routine.second, tail, clause)
+    }
+}
+
 func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, flags i32) i32 {
     if parser.result.code != P_NO_ERROR {
         return 0
@@ -87,7 +107,7 @@ func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, fl
     if parser.result.code != P_NO_ERROR {
         return 0
     }
-    var has_return bool = !parse_at_statement_end(parser, 0) && !parse_op(parser, 0, "{")
+    var has_return bool = !parse_at_statement_end(parser, 0) && !parse_op(parser, 0, "{") && !parse_is_contract_word(parse_peek(parser, 0))
     var exported bool = (flags & P_ITEM_EXPORT) != 0
     if has_return && parse_accept_op(parser, "(") {
         routine.first = parse_shape_node(parser)
@@ -101,13 +121,16 @@ func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, fl
         parse_expect_op(parser, ")")
     } else if has_return {
         routine.first = parse_shape_node(parser)
-    } else if dll != nil || exported || !parse_op(parser, 0, "{") {
+    } else if dll != nil || exported || (!parse_op(parser, 0, "{") && !parse_is_contract_word(parse_peek(parser, 0))) {
         routine.first = parse_new_shape(parser, P_VOID, start)
     } else if parse_words_equal(name.text, "main") {
         routine.first = parse_new_shape(parser, P_SIGNED_INT, start)
         routine.detail = 4
     } else {
         routine.first = parse_new_shape(parser, P_VOID, start)
+    }
+    if dll == nil {
+        parse_routine_contracts(parser, routine, &tail)
     }
     if parser.result.code != P_NO_ERROR {
         return 0

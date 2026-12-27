@@ -58,6 +58,9 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     loaded.program->optimize = optimize;
     loaded.program->zen3 = zen3;
+    if (!check_only && optimize) {
+        optimize_program(loaded.program);
+    }
     bool has_dll_main = dll_name != NULL && check_dll_main(loaded.program);
     if (dll_name != NULL && !has_dll_main && !has_export(loaded.program)) {
         diagnostic_source_path = source_path;

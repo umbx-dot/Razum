@@ -94,6 +94,7 @@
     <li><a href="#control">Control flow</a></li>
     <li><a href="#memory">Ownership and nil safety</a></li>
     <li><a href="#concurrency">Concurrency (go)</a></li>
+    <li><a href="#verify">Formal verification (requires / ensures)</a></li>
     <li><a href="#warnings">Warnings and dead-code stripping</a></li>
     <li><a href="#ffi">Inline assembly and C FFI</a></li>
   </ul>
@@ -176,6 +177,21 @@ func main() {
         go compute(&amp;base, &amp;b)
     }
     fmt.Println(a + b)
+}</code></pre>
+
+<h2 id="verify">Formal verification (<code>requires</code>, <code>ensures</code>, and <code>rzc verify</code>)</h2>
+<p>Annotate functions with contextual <code>requires</code> preconditions and <code>ensures</code> postconditions (where <code>result</code> refers to the return value), then run <code>rzc verify file.rz</code> (or <code>rz verify --json</code> for structured AI-agent output). Razum's built-in interval + Difference Bound Matrix (DBM) prover requires zero external solvers and checks contracts, division by zero, array/slice bounds, and integer overflow across all paths, reporting concrete counterexamples whenever a property is disproved. Normal builds type-check contracts and strip them to 0 bytes with zero runtime overhead.</p>
+<pre><code class="lang-razum">func clamp(x int, lo int, hi int) int
+    requires lo &lt;= hi
+    ensures result &gt;= lo &amp;&amp; result &lt;= hi
+{
+    if x &lt; lo {
+        return lo
+    }
+    if x &gt; hi {
+        return hi
+    }
+    return x
 }</code></pre>
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>

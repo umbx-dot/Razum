@@ -22,7 +22,15 @@ static LineIndex *index_text(ProgramContext *program, const char *text) {
 }
 
 const char *source_line(ProgramContext *program, const char *text, int line, size_t *length) {
+    if (text == NULL || line < 1) {
+        *length = 0;
+        return "";
+    }
     LineIndex *line_index = index_text(program, text);
+    if (line > line_index->starts.count) {
+        *length = 0;
+        return "";
+    }
     const char *start = LIST_AT(line_index->starts, const char, line - 1);
     while (*start == ' ' || *start == '\t') {
         start++;

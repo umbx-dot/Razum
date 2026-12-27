@@ -4,6 +4,7 @@ import (
     cli.init
     cli.doc
     cli.fmt
+    cli.verify
     cli.migrate
     base.manifest_path
     targets.compiler_args
@@ -48,6 +49,9 @@ func main(args []string) i32 {
     }
     if equals(command, "fmt") || equals(command, "format") {
         return rz_format_project(options)
+    }
+    if equals(command, "verify") {
+        return rz_verify_project(options)
     }
     if equals(command, "migrate") || equals(command, "convert-v4") ||
        equals(command, "--convert-tov4") || equals(command, "--migrate-v4") {

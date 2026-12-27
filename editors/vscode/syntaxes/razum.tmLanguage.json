@@ -133,7 +133,7 @@
         },
         "keywords": {
             "name": "keyword.control.razum",
-            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
+            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|requires|ensures|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
         },
         "types": {
             "name": "storage.type.razum",

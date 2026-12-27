@@ -221,7 +221,17 @@ bool emit_byte_fill_loop_prefix(FunctionContext *context, const Statement *state
 bool emit_strided_store_loop_prefix(FunctionContext *context, const Statement *statement);
 bool emit_packed_double_loop_prefix(FunctionContext *context, const Statement *statement);
 bool emit_pairwise_double_loop(FunctionContext *context, const Statement *statement);
-Statement *loop_invariant_declaration(const Statement *body, const Statement *step);
+typedef struct {
+    Symbol *symbol;
+    int start;
+    int end;
+    uint64_t weight;
+    bool is_float;
+    bool pinned;
+} LiveInterval;
+
+int loop_invariant_prefix_count(const Statement *body, const Statement *step);
+int compute_live_intervals(const Function *function, LiveInterval *out, int cap);
 void plan_loop_products(FunctionContext *context, Expression *condition, const Statement *body, LoopProducts *products);
 void emit_cached_loop_test(FunctionContext *context, Expression *condition, const char *top, const char *end, LoopProducts *products);
 const char *reserve_loop_vector(FunctionContext *context, int index);

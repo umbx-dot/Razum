@@ -13,6 +13,7 @@
 #include "platform/filesystem.h"
 #include "platform/process.h"
 #include "project/batch_format.h"
+#include "verify/verify.h"
 
 static void write_output(const char *path, const char *text) {
     if (!write_file(path, text, strlen(text))) {
@@ -123,6 +124,13 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     if (options.symbols) {
         print_symbols(analyze_source(options.source_path, source, length, options.target, options.cpu).program);
         return diagnostic_count > 0 ? 1 : 0;
+    }
+    if (options.verify_only) {
+        LoadedProgram analyzed = analyze_source(options.source_path, source, length, options.target, options.cpu);
+        if (diagnostic_count > 0) {
+            return 1;
+        }
+        return verify_program(analyzed.program, options.verify_json);
     }
     bool windows = options.target == TARGET_WINDOWS;
     if (options.dll && !windows) {

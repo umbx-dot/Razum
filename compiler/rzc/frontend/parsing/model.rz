@@ -53,6 +53,7 @@ const P_ROUTINE i32 = 55
 const P_PARAMETER i32 = 56
 const P_MULTI_BIND i32 = 57
 const P_GO i32 = 58
+const P_CONTRACT i32 = 59
 const P_ITEM_EXPORT i32 = 1
 const P_ITEM_CHECKED i32 = 2
 const P_ITEM_PROTOTYPE i32 = 4

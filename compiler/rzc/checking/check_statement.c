@@ -1,6 +1,7 @@
 #include "checking/checking.h"
 #include "checking/reference_lifetime.h"
 #include "checking/inferred_local.h"
+#include "analysis/analysis.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -316,7 +317,26 @@ static void check_for(Checker *checker, Statement *statement) {
     if (statement->for_statement.element_name != NULL) {
         statement->for_statement.initial->declaration.symbol->is_readonly = true;
     }
+    const Symbol *saved_loop_var = checker->go_scope_loop_var;
+    const Symbol *ind = NULL;
+    if (checker->go_scope_wg != NULL && statement->for_statement.initial != NULL &&
+        statement->for_statement.initial->kind == STATEMENT_DECLARATION &&
+        statement->for_statement.step != NULL) {
+        const Symbol *cand = statement->for_statement.initial->declaration.symbol;
+        const Statement *st = statement->for_statement.step;
+        bool mono = (st->kind == STATEMENT_INCREMENT && st->increment.target != NULL &&
+                     st->increment.target->kind == EXPRESSION_NAME && st->increment.target->name.symbol == cand) ||
+                    (st->kind == STATEMENT_ASSIGNMENT && (st->assignment.operator == OP_ADD || st->assignment.operator == OP_SUBTRACT) &&
+                     st->assignment.target != NULL && st->assignment.target->kind == EXPRESSION_NAME &&
+                     st->assignment.target->name.symbol == cand && st->assignment.value != NULL &&
+                     st->assignment.value->kind == EXPRESSION_INT && st->assignment.value->int_literal.value != 0);
+        if (cand != NULL && mono && !cand->address_taken && !statement_writes_symbol(statement->for_statement.body, cand)) {
+            ind = cand;
+        }
+    }
+    checker->go_scope_loop_var = ind;
     check_loop_body(checker, statement->for_statement.body);
+    checker->go_scope_loop_var = saved_loop_var;
     scopes_pop(&checker->scopes);
 }
 

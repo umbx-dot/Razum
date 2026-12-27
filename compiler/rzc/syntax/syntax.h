@@ -453,6 +453,8 @@ struct Function {
     int return_position;
     const char *name;
     PointerList parameters;
+    PointerList requires_clauses;
+    PointerList ensures_clauses;
     Statement *body;
     int line;
     int column;

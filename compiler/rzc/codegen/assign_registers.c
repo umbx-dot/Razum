@@ -1,5 +1,7 @@
 #include "codegen/codegen.h"
 
+#include <stdlib.h>
+
 #include "analysis/analysis.h"
 
 static const char *const SAVED_REGISTERS[] = {"rbx", "rsi", "rdi", "r12", "r13", "r14", "r15"};
@@ -7,75 +9,90 @@ enum { SAVED_REGISTER_COUNT = sizeof SAVED_REGISTERS / sizeof SAVED_REGISTERS[0]
 static const char *const SAVED_VECTORS[] = {"xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15"};
 enum { SAVED_VECTOR_COUNT = sizeof SAVED_VECTORS / sizeof SAVED_VECTORS[0] };
 
-static bool fits_register(const Symbol *symbol) {
-    ValueType type = symbol->type;
-    bool is_scalar = is_integer(type) || type == TYPE_BOOL || type == TYPE_POINTER || type == TYPE_STRING || type == TYPE_FUNCTION ||
-                     is_floating(type);
-    return is_scalar && !symbol->address_taken && !symbol->is_reference && symbol->length_label == NULL;
+typedef struct {
+    LiveInterval *owner;
+    bool active;
+} RegSlot;
+
+static int cmp_interval(const void *a, const void *b) {
+    const LiveInterval *x = a;
+    const LiveInterval *y = b;
+    if (x->start != y->start) {
+        return x->start < y->start ? -1 : 1;
+    }
+    if (x->pinned != y->pinned) {
+        return x->pinned ? -1 : 1;
+    }
+    if (x->weight != y->weight) {
+        return x->weight > y->weight ? -1 : 1;
+    }
+    return 0;
 }
 
-static bool keep_tail_parameter(const Function *function, const Symbol *symbol) {
-    ValueType result = function->return_type;
-    return symbol->kind == SYMBOL_PARAMETER && function->parameters.count == 1 &&
-           (symbol->type == TYPE_LONG || symbol->type == TYPE_ULONG) && (result == TYPE_LONG || result == TYPE_ULONG);
-}
-
-static void assign_integer(FunctionContext *context, Symbol *symbol, Symbol **assigned) {
-    int slot = context->saved_count;
-    if (slot < SAVED_REGISTER_COUNT) {
-        context->saved_registers[context->saved_count++] = SAVED_REGISTERS[slot];
-    } else {
-        if (symbol->loop_uses == 0) {
-            return;
+static void record_saved_reg(FunctionContext *context, bool is_float, int slot, const char *name) {
+    if (is_float) {
+        if (slot >= context->saved_vector_count) {
+            for (int i = context->saved_vector_count; i <= slot; i++) {
+                context->saved_vectors[i] = SAVED_VECTORS[i];
+            }
+            context->saved_vector_count = slot + 1;
         }
-        slot = SAVED_REGISTER_COUNT - 1;
-        int first = keep_tail_parameter(context->function, assigned[0]) ? 1 : 0;
-        for (int index = slot - 1; index >= first; index--) {
-            if (assigned[index]->loop_uses < assigned[slot]->loop_uses) {
-                slot = index;
+    } else {
+        if (slot >= context->saved_count) {
+            for (int i = context->saved_count; i <= slot; i++) {
+                context->saved_registers[i] = SAVED_REGISTERS[i];
+            }
+            context->saved_count = slot + 1;
+        }
+    }
+    (void)name;
+}
+
+static void linear_scan_bank(FunctionContext *context, LiveInterval *intervals, int count,
+                             bool is_float, const char *const *regs, int reg_count) {
+    RegSlot slots[16] = {0};
+    for (int i = 0; i < count; i++) {
+        LiveInterval *cur = &intervals[i];
+        if (cur->is_float != is_float || cur->start < 0) {
+            continue;
+        }
+        int free_slot = -1;
+        for (int r = 0; r < reg_count; r++) {
+            if (slots[r].active && slots[r].owner->end < cur->start) {
+                slots[r].active = false;
+                slots[r].owner = NULL;
+            }
+            if (!slots[r].active && free_slot < 0) {
+                free_slot = r;
             }
         }
-        if (symbol->loop_uses <= 3 * assigned[slot]->loop_uses) {
-            return;
+        if (free_slot >= 0) {
+            slots[free_slot].active = true;
+            slots[free_slot].owner = cur;
+            cur->symbol->register_name = regs[free_slot];
+            record_saved_reg(context, is_float, free_slot, regs[free_slot]);
+            continue;
         }
-        assigned[slot]->register_name = NULL;
-    }
-    assigned[slot] = symbol;
-    symbol->register_name = SAVED_REGISTERS[slot];
-}
-
-static void assign_vector(FunctionContext *context, Symbol *symbol, Symbol **assigned) {
-    int slot = context->saved_vector_count;
-    if (slot < SAVED_VECTOR_COUNT) {
-        context->saved_vectors[context->saved_vector_count++] = SAVED_VECTORS[slot];
-    } else {
-        if (symbol->loop_uses == 0) {
-            return;
+        if (cur->weight == 0) {
+            continue;
         }
-        slot = SAVED_VECTOR_COUNT - 1;
-        for (int index = slot - 1; index >= 0; index--) {
-            if (assigned[index]->loop_uses < assigned[slot]->loop_uses) {
-                slot = index;
+        int victim = -1;
+        for (int r = 0; r < reg_count; r++) {
+            if (slots[r].owner->pinned) {
+                continue;
+            }
+            if (victim < 0 || slots[r].owner->weight < slots[victim].owner->weight ||
+                (slots[r].owner->weight == slots[victim].owner->weight &&
+                 slots[r].owner->end > slots[victim].owner->end)) {
+                victim = r;
             }
         }
-        if (symbol->loop_uses <= 3 * assigned[slot]->loop_uses) {
-            return;
+        if (victim >= 0 && cur->weight > 2 * slots[victim].owner->weight) {
+            slots[victim].owner->symbol->register_name = NULL;
+            slots[victim].owner = cur;
+            cur->symbol->register_name = regs[victim];
         }
-        assigned[slot]->register_name = NULL;
     }
-    assigned[slot] = symbol;
-    symbol->register_name = SAVED_VECTORS[slot];
-}
-
-static void assign(FunctionContext *context, Symbol *symbol, Symbol **integers, Symbol **vectors) {
-    if (!fits_register(symbol)) {
-        return;
-    }
-    if (is_floating(symbol->type)) {
-        assign_vector(context, symbol, vectors);
-        return;
-    }
-    assign_integer(context, symbol, integers);
 }
 
 void assign_registers(FunctionContext *context) {
@@ -83,13 +100,18 @@ void assign_registers(FunctionContext *context) {
     if (!context->program->optimize || contains_asm(function->body)) {
         return;
     }
-    Symbol *integers[SAVED_REGISTER_COUNT] = {0};
-    Symbol *vectors[SAVED_VECTOR_COUNT] = {0};
-    for (int index = 0; index < function->parameters.count; index++) {
-        assign(context, LIST_AT(function->parameters, Parameter, index)->symbol, integers, vectors);
+    int total = function->parameters.count + function->locals.count;
+    if (total <= 0) {
+        return;
     }
-    for (int index = 0; index < function->locals.count; index++) {
-        assign(context, LIST_AT(function->locals, Symbol, index), integers, vectors);
+    LiveInterval stack_buf[128];
+    LiveInterval *intervals = total <= 128 ? stack_buf : malloc((size_t)total * sizeof *intervals);
+    int count = compute_live_intervals(function, intervals, total);
+    qsort(intervals, (size_t)count, sizeof *intervals, cmp_interval);
+    linear_scan_bank(context, intervals, count, false, SAVED_REGISTERS, SAVED_REGISTER_COUNT);
+    linear_scan_bank(context, intervals, count, true, SAVED_VECTORS, SAVED_VECTOR_COUNT);
+    if (intervals != stack_buf) {
+        free(intervals);
     }
 }
 

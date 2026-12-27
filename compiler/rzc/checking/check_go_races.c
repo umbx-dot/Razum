@@ -23,6 +23,15 @@ static void mark_calls_expr(const Program *program, const Expression *expr, bool
         return;
     }
     if (expr->kind == EXPRESSION_CALL) {
+        if (expr->call.callee != NULL) {
+            for (int f = 0; f < program->functions.count; f++) {
+                Function *cand = LIST_AT(program->functions, Function, f);
+                if (cand->address_taken && !cand->is_library && cand->body_checked && !concurrent[f]) {
+                    concurrent[f] = true;
+                    list_push(queue, cand);
+                }
+            }
+        }
         if (expr->call.target != NULL && !expr->call.target->is_library) {
             int idx = find_fn_index(program, expr->call.target);
             if (idx >= 0 && !concurrent[idx]) {

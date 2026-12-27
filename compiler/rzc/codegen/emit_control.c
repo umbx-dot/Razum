@@ -14,8 +14,8 @@ static void emit_loop_body(FunctionContext *context, Statement *body, const char
 }
 
 static void emit_cached_loop_body(FunctionContext *context, Statement *body, const char *step, const char *end,
-                                  LoopProducts *products, bool hoisted) {
-    if (products->count == 0 && !hoisted) {
+                                  LoopProducts *products, int hoisted) {
+    if (products->count == 0 && hoisted == 0) {
         emit_loop_body(context, body, step, end);
         return;
     }
@@ -27,7 +27,7 @@ static void emit_cached_loop_body(FunctionContext *context, Statement *body, con
     }
     LoopLabels labels = {step, end};
     arena_list_push(&context->loops, &labels);
-    for (int i = hoisted ? 1 : 0; i < body->block.count; i++) {
+    for (int i = hoisted; i < body->block.count; i++) {
         products->statement = i;
         context->loop_products = i <= last ? products : NULL;
         emit_statement(context, LIST_AT(body->block, Statement, i));
@@ -37,17 +37,19 @@ static void emit_cached_loop_body(FunctionContext *context, Statement *body, con
     context->loops.count--;
 }
 
-static bool emit_invariant_prefix(FunctionContext *context, const Statement *body, const Statement *step,
-                                  Expression *condition, const char *end) {
-    Statement *invariant = loop_invariant_declaration(body, step);
-    if (invariant == NULL) {
-        return false;
+static int emit_invariant_prefix(FunctionContext *context, const Statement *body, const Statement *step,
+                                 Expression *condition, const char *end) {
+    int count = loop_invariant_prefix_count(body, step);
+    if (count <= 0) {
+        return 0;
     }
     if (condition != NULL) {
         jump_if(context, condition, end, false);
     }
-    emit_statement(context, invariant);
-    return true;
+    for (int i = 0; i < count; i++) {
+        emit_statement(context, LIST_AT(body->block, Statement, i));
+    }
+    return count;
 }
 
 static void emit_if(FunctionContext *context, Statement *statement) {
@@ -76,8 +78,8 @@ static void emit_while(FunctionContext *context, Statement *statement) {
         Statement *body = statement->while_statement.body;
         plan_loop_products(context, condition, body, &products);
         const char *test_label = new_label(context, "whiletest");
-        bool hoisted = products.count == 0 && emit_invariant_prefix(context, body, NULL, condition, end_label);
-        if (!hoisted) {
+        int hoisted = products.count == 0 ? emit_invariant_prefix(context, body, NULL, condition, end_label) : 0;
+        if (hoisted == 0) {
             emit(context, "jmp %s", test_label);
         }
         emit_label(context, top_label);
@@ -115,14 +117,14 @@ static void emit_for(FunctionContext *context, Statement *statement) {
     Statement *step = statement->for_statement.step;
     const char *test_label = NULL;
     LoopProducts products = {0};
-    bool hoisted = false;
+    int hoisted = 0;
     if (context->program->optimize) {
         plan_loop_products(context, condition, body, &products);
         if (condition != NULL) {
             test_label = new_label(context, "fortest");
         }
-        hoisted = products.count == 0 && emit_invariant_prefix(context, body, step, condition, end_label);
-        if (!hoisted && test_label != NULL) {
+        hoisted = products.count == 0 ? emit_invariant_prefix(context, body, step, condition, end_label) : 0;
+        if (hoisted == 0 && test_label != NULL) {
             emit(context, "jmp %s", test_label);
         }
     }

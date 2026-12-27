@@ -10,6 +10,17 @@ static bool is_sync_struct_name(const char *name) {
                             strcmp(name, "Channel") == 0 || strcmp(name, "StringChannel") == 0);
 }
 
+static bool is_sync_shape(const Shape *s) {
+    if (s == NULL) {
+        return false;
+    }
+    if (s->kind == TYPE_STRUCT) {
+        return is_sync_struct_name(s->struct_name);
+    }
+    return s->kind == TYPE_POINTER && s->element != NULL && s->element->kind == TYPE_STRUCT &&
+           is_sync_struct_name(s->element->struct_name);
+}
+
 static const Symbol *base_local_symbol(const Expression *expr) {
     while (expr != NULL) {
         if (expr->kind == EXPRESSION_NAME) {
@@ -31,8 +42,9 @@ static const Symbol *base_local_symbol(const Expression *expr) {
     return NULL;
 }
 
-static const Symbol *find_local_ref_root(const Expression *expr, bool *is_stack_addr) {
+static const Symbol *find_local_ref_root(const Expression *expr, bool *is_stack_addr, bool *is_heap_ptr) {
     *is_stack_addr = false;
+    *is_heap_ptr = false;
     if (expr == NULL) {
         return NULL;
     }
@@ -52,8 +64,27 @@ static const Symbol *find_local_ref_root(const Expression *expr, bool *is_stack_
                                  owns_storage(s->shape) || s->is_reference)) {
             return s;
         }
+        if (s->shape != NULL && s->shape->kind == TYPE_POINTER && !is_sync_shape(s->shape)) {
+            *is_heap_ptr = true;
+            return s;
+        }
     }
     return NULL;
+}
+
+static bool is_disjoint_loop_index(const Expression *arg, const Symbol *loop_var) {
+    if (arg == NULL || loop_var == NULL) {
+        return false;
+    }
+    const Expression *inner = arg->kind == EXPRESSION_ADDRESS ? arg->unary.operand : arg;
+    while (inner != NULL && inner->kind == EXPRESSION_FIELD) {
+        inner = inner->field.base;
+    }
+    if (inner != NULL && inner->kind == EXPRESSION_INDEX && inner->index.index != NULL &&
+        inner->index.index->kind == EXPRESSION_NAME) {
+        return inner->index.index->name.symbol == loop_var;
+    }
+    return false;
 }
 
 static bool matches_wg_expr(const Expression *arg, const Symbol *wg) {
@@ -86,9 +117,7 @@ static bool stmt_waits_on_wg(const Statement *stmt, const Symbol *wg) {
                    matches_wg_expr(stmt->call->call.callee->field.base, wg);
         case STATEMENT_BLOCK:
             for (int i = 0; i < stmt->block.count; i++) {
-                if (stmt_waits_on_wg(LIST_AT(stmt->block, Statement, i), wg)) {
-                    return true;
-                }
+                if (stmt_waits_on_wg(LIST_AT(stmt->block, Statement, i), wg)) { return true; }
             }
             return false;
         case STATEMENT_IF:
@@ -108,24 +137,28 @@ static bool stmt_waits_on_wg(const Statement *stmt, const Symbol *wg) {
 
 void check_go_call_safety(Checker *checker, const Expression *call, const Function *target, int line, int col) {
     for (int i = 0; i < call->call.arguments.count; i++) {
+        const Expression *arg = LIST_AT(call->call.arguments, Expression, i);
         bool is_stack_addr = false;
-        const Symbol *root = find_local_ref_root(LIST_AT(call->call.arguments, Expression, i), &is_stack_addr);
+        bool is_heap_ptr = false;
+        const Symbol *root = find_local_ref_root(arg, &is_stack_addr, &is_heap_ptr);
         if (root == NULL) {
             continue;
         }
         const char *sname = (root->shape != NULL && root->shape->kind == TYPE_STRUCT) ? root->shape->struct_name : NULL;
-        if (checker->go_scope_wg != NULL && root->scope_depth <= checker->go_scope_depth) {
-            if (is_sync_struct_name(sname)) {
+        if (checker->go_scope_wg != NULL && (is_heap_ptr || root->scope_depth <= checker->go_scope_depth)) {
+            if (is_sync_shape(root->shape)) {
                 continue;
             }
-            bool is_mut = target == NULL ? is_stack_addr : false;
+            bool is_mut = target == NULL ? (is_stack_addr || is_heap_ptr) : false;
             if (target != NULL && target->body != NULL && i < target->parameters.count) {
                 const Symbol *psym = LIST_AT(target->parameters, Parameter, i)->symbol;
                 is_mut = psym != NULL && go_stmt_mutates_param(target->body, psym, 0);
             }
-            if (is_mut && checker->loop_depth > checker->go_scope_loop_depth) {
+            bool disjoint = checker->loop_depth == checker->go_scope_loop_depth + 1 &&
+                            is_disjoint_loop_index(arg, checker->go_scope_loop_var);
+            if (is_mut && checker->loop_depth > checker->go_scope_loop_depth && !disjoint) {
                 compile_error(line, col,
-                              "data race: local '%s' is mutably borrowed across loop-spawned 'go' tasks; use atomic_*, Mutex, or distinct elements",
+                              "data race: local '%s' is mutably borrowed across loop-spawned 'go' tasks; use atomic_*, Mutex, or distinct elements (&arr[i])",
                               root->name);
             }
             if (checker->go_scope_borrows != NULL) {
@@ -141,6 +174,9 @@ void check_go_call_safety(Checker *checker, const Expression *call, const Functi
                 *entry = (GoScopeBorrow){.symbol = root, .is_mut = is_mut, .line = line, .col = col};
                 list_push(checker->go_scope_borrows, entry);
             }
+            continue;
+        }
+        if (is_heap_ptr) {
             continue;
         }
         if (sname != NULL && strcmp(sname, "WaitGroup") == 0 &&

@@ -12,3 +12,4 @@ bool ends_with_asm(const Statement *body);
 bool runs_on_one_thread(const Program *program, bool foreign_calls, bool reachable_only);
 void mark_used_functions(Program *program);
 void inline_small_call(Expression *call);
+void optimize_program(Program *program);

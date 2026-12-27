@@ -34,6 +34,7 @@ func rz_usage() {
     print("  build [OPTIONS]            Build project targets (parallel & incremental)")
     print("  doc [TOPIC]                Quick terminal docs (tldr) for packages & symbols")
     print("  fmt [PATH] [--check]       Format Razum source files")
+    print("  verify [PATH] [--json]     Formally verify contracts, bounds & overflow")
     print("  migrate [PATH] [--dry-run] Convert Razum 0.3 projects to 0.4 (--convert-tov4)")
     print("  targets                    List all 30 target architectures & platform groups")
     print("  fetch / add / update       Manage project dependencies")
@@ -111,9 +112,10 @@ func rz_options(args []string) *RzOptions {
     var migrate bool = equals(result.command, "migrate") || equals(result.command, "convert-v4") ||
                        equals(result.command, "--convert-tov4") || equals(result.command, "--migrate-v4")
     var fmt bool = equals(result.command, "fmt") || equals(result.command, "format")
+    var verify bool = equals(result.command, "verify")
     var build bool = equals(result.command, "build")
     var flags bool = equals(result.command, "compiler-args")
-    if !edit && !init && !migrate && !fmt && !build && !flags && !equals(result.command, "fetch") {
+    if !edit && !init && !migrate && !fmt && !verify && !build && !flags && !equals(result.command, "fetch") {
         rz_fail(rz_three("unknown command '", result.command, "'; run rz --help"))
     }
     for i := i32(2); i < args.length; i++ {
@@ -122,16 +124,16 @@ func rz_options(args []string) *RzOptions {
             result.library = true
         } else if init && int(result.target) == 0 && arg[0] != "-" {
             result.target = arg
-        } else if (migrate && equals(arg, "--dry-run")) || (fmt && (equals(arg, "--check") || equals(arg, "--dry-run"))) {
+        } else if (migrate && equals(arg, "--dry-run")) || (fmt && (equals(arg, "--check") || equals(arg, "--dry-run"))) || (verify && equals(arg, "--json")) {
             result.dry_run = true
-        } else if (migrate || fmt) && int(result.migrate_path) == 0 && arg[0] != "-" {
+        } else if (migrate || fmt || verify) && int(result.migrate_path) == 0 && arg[0] != "-" {
             result.migrate_path = arg
-        } else if equals(arg, "--offline") && !edit && !init && !migrate && !fmt {
+        } else if equals(arg, "--offline") && !edit && !init && !migrate && !fmt && !verify {
             result.offline = true
             result.locked = true
-        } else if equals(arg, "--locked") && !edit && !init && !migrate && !fmt {
+        } else if equals(arg, "--locked") && !edit && !init && !migrate && !fmt && !verify {
             result.locked = true
-        } else if equals(arg, "--manifest") && !init && !migrate && !fmt && i + 1 < args.length {
+        } else if equals(arg, "--manifest") && !init && !migrate && !fmt && !verify && i + 1 < args.length {
             i++
             result.manifest = args[i]
         } else if build && equals(arg, "--jobs") && i + 1 < args.length {
