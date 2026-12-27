@@ -8,7 +8,7 @@
 void lower_go_emit_pack_and_spawn(Checker *checker, Statement *statement, Function *thunk,
                                   Function *spawn_fn, StructType *args_struct,
                                   Expression *call, Function *target, Expression *callee,
-                                  int arg_count, int id, int line, int col,
+                                  int arg_count, int id, int line, int col, const char *scope_wg,
                                   const bool *is_nil_slice, const char **field_names) {
     Shape *struct_shape = new_shape(TYPE_STRUCT, line, col);
     struct_shape->struct_name = args_struct->name;
@@ -34,6 +34,17 @@ void lower_go_emit_pack_and_spawn(Checker *checker, Statement *statement, Functi
     decl_pkg->declaration.initial = alloc_expr;
     check_statement(checker, decl_pkg);
     arena_list_push(&statement->block, decl_pkg);
+
+    if (scope_wg != NULL) {
+        Expression *addr_wg = new_expression(EXPRESSION_ADDRESS, line, col);
+        addr_wg->unary.operand = lower_go_make_name_expr(scope_wg, line, col);
+        Statement *set_wg = new_statement(STATEMENT_ASSIGNMENT, line, col);
+        set_wg->assignment.operator = OP_ASSIGN;
+        set_wg->assignment.target = lower_go_make_field_expr(lower_go_make_name_expr(pkg_name, line, col), "@scope_wg", line, col);
+        set_wg->assignment.value = addr_wg;
+        check_statement(checker, set_wg);
+        arena_list_push(&statement->block, set_wg);
+    }
 
     if (callee != NULL) {
         Statement *set_fn = new_statement(STATEMENT_ASSIGNMENT, line, col);
@@ -69,6 +80,12 @@ void lower_go_emit_pack_and_spawn(Checker *checker, Statement *statement, Functi
     pkg_int->cast.target = TYPE_LONG;
     pkg_int->cast.operand = lower_go_make_name_expr(pkg_name, line, col);
     check_expression(checker, pkg_int);
+
+    if (scope_wg != NULL) {
+        Statement *add_stmt = lower_go_make_wg_call("wait_group_add", scope_wg, true, line, col);
+        check_statement(checker, add_stmt);
+        arena_list_push(&statement->block, add_stmt);
+    }
 
     Expression *spawn_call = new_expression(EXPRESSION_CALL, line, col);
     spawn_call->call.name = spawn_fn->name;

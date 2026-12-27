@@ -32,6 +32,10 @@ typedef struct {
     Scopes scopes;
     int loop_depth;
     int switch_depth;
+    int go_scope_depth;
+    int go_scope_loop_depth;
+    const char *go_scope_wg;
+    PointerList *go_scope_borrows;
     PointerList *hoist_target;
     int temp_counter;
 } Checker;
@@ -62,6 +66,8 @@ void infer_function_result(Program *program, Function *function, int line, int c
 void infer_return_value(Checker *checker, Statement *statement);
 void check_reference_lifetimes(const Program *program);
 void check_nil_safety(const Program *program);
+void check_go_races(const Program *program);
+void check_go_scope_parent_access(Checker *checker, const Symbol *symbol, bool is_write, int line, int col);
 void check_statement(Checker *checker, Statement *statement);
 void check_block_statements(Checker *checker, Statement *statement);
 void lower_range(Checker *checker, Statement *statement);

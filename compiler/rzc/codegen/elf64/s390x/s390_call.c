@@ -17,6 +17,40 @@ void s390_emit_call(S390Ctx *ctx, const Expression *expr) {
         return;
     }
     if (expr->call.name != NULL &&
+        ((strcmp(expr->call.name, "wait_group_add") == 0 && expr->call.arguments.count == 2) ||
+         (strcmp(expr->call.name, "wait_group_done") == 0 && expr->call.arguments.count == 1))) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { s390_emit_addr(ctx, wg); } else { s390_emit_expr(ctx, wg); }
+        s390_push_r2(c);
+        if (expr->call.arguments.count == 2) {
+            s390_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));
+        } else {
+            s390_li64(c, 2, (uint64_t)-1);
+        }
+        s390_rre(c, 0xB904u, 3, 2);
+        s390_pop_r2(c);
+        s390_rxy(c, 0xEB, 0xE8, 4, 3, 2, 0);
+        return;
+    }
+    if (expr->call.name != NULL && strcmp(expr->call.name, "wait_group_wait") == 0 && expr->call.arguments.count == 1) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { s390_emit_addr(ctx, wg); } else { s390_emit_expr(ctx, wg); }
+        s390_push_r2(c);
+        int loop = s390_new_label(ctx);
+        int done = s390_new_label(ctx);
+        s390_bind_label(ctx, loop);
+        s390_rxy(c, 0xE3, 0x04, 3, 0, 15, 0);
+        s390_rxy(c, 0xE3, 0x04, 3, 0, 3, 0);
+        s390_rre(c, 0xB902u, 3, 3);
+        s390_brcl(ctx, 0xC, done);
+        s390_li64(c, 1, 158);
+        s390_be2(c, 0x0A00u);
+        s390_brcl(ctx, 0xF, loop);
+        s390_bind_label(ctx, done);
+        s390_pop_r2(c);
+        return;
+    }
+    if (expr->call.name != NULL &&
         (strcmp(expr->call.name, "time__NowUnixMs") == 0 ||
          strcmp(expr->call.name, "time__NowMonotonicNs") == 0 ||
          strcmp(expr->call.name, "time_monotonic_ns") == 0)) {

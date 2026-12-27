@@ -135,6 +135,16 @@ static bool scan_statement(LocalScan *scan, const Statement *statement, bool vis
         case STATEMENT_CALL:
             scan_expression(scan, statement->call, visible);
             break;
+        case STATEMENT_DEFER:
+            scan_statement(scan, statement->defer_body, visible, loop);
+            break;
+        case STATEMENT_GO:
+            scan_expression(scan, statement->go_statement.call, visible);
+            for (int index = 0; index < statement->go_statement.arguments.count; index++) {
+                scan_expression(scan, LIST_AT(statement->go_statement.arguments, Expression, index), visible);
+            }
+            scan_statement(scan, statement->go_statement.body, visible, loop);
+            break;
         case STATEMENT_RETURN:
             scan_expression(scan, statement->return_value, visible);
             break;

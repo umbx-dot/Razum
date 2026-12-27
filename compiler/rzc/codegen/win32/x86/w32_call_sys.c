@@ -75,6 +75,38 @@ bool w32_emit_call_sys(W32Ctx *ctx, const Expression *expr) {
         w32_bind_label(ctx, gs_done);
         return true;
     }
+    if ((strcmp(name, "wait_group_add") == 0 && expr->call.arguments.count == 2) ||
+        (strcmp(name, "wait_group_done") == 0 && expr->call.arguments.count == 1)) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { w32_emit_addr(ctx, wg); } else { w32_emit_expr(ctx, wg); }
+        w32_b1(c, 0x50);
+        if (expr->call.arguments.count == 2) {
+            w32_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));
+        } else {
+            w32_mov_reg_imm32(c, 0, (uint32_t)-1);
+        }
+        w32_b1(c, 0x59);
+        w32_b1(c, 0xF0); w32_b1(c, 0x01); w32_b1(c, 0x01);
+        return true;
+    }
+    if (strcmp(name, "wait_group_wait") == 0 && expr->call.arguments.count == 1) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { w32_emit_addr(ctx, wg); } else { w32_emit_expr(ctx, wg); }
+        w32_b1(c, 0x50);
+        int loop = w32_new_label(ctx);
+        int done = w32_new_label(ctx);
+        w32_bind_label(ctx, loop);
+        w32_b1(c, 0x8B); w32_b1(c, 0x04); w32_b1(c, 0x24);
+        w32_b1(c, 0x8B); w32_b1(c, 0x00);
+        w32_b1(c, 0x85); w32_b1(c, 0xC0);
+        w32_jcc(ctx, 0xE, done);
+        w32_b1(c, 0x6A); w32_b1(c, 0x00);
+        w32_call_iat(ctx, WIN_IAT_SLEEP);
+        w32_jmp(ctx, loop);
+        w32_bind_label(ctx, done);
+        w32_add_esp(c, 4);
+        return true;
+    }
     if (strcmp(name, "time__NowUnixMs") == 0 ||
         strcmp(name, "time__NowMonotonicNs") == 0 ||
         strcmp(name, "time_monotonic_ns") == 0) {

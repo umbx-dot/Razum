@@ -82,8 +82,8 @@
   <main class="wiki-main">
     <div class="crumb"><a href="/docs/">Docs</a> / Cookbook</div>
     <h1>Cookbook &amp; Everyday Recipes</h1>
-<p class="lead">20 complete, commented, compile-verified examples for everyday Razum 0.4 programs: error handling, CLI tools, files, strings, slices, M:N coroutines, channels, TCP/UDP servers, HTTP, JSON, and hardware crypto.</p>
-<div class="toc-box"><p class="toc-title" style="margin-top:0.65rem;">Language & Everyday Basics</p><ul><li><a href="#errors">Error Handling with check(err) and Custom Errors</a></li><li><a href="#cli">Command-Line Arguments, Environment Variables, and Exit Codes</a></li><li><a href="#structs">Structs, Methods, defer, and Automatic Cleanup</a></li><li><a href="#files">Read, Write, Append, and Binary Files</a></li><li><a href="#strings">Strings, Interpolation, and []byte Conversions</a></li><li><a href="#slices">Slice Literals, Sub-slicing, and append()</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Concurrency: Coroutines, Channels & OS Threads</p><ul><li><a href="#coroutines">Lightweight Coroutines (go) vs OS Threads (go thread)</a></li><li><a href="#channels">Passing Strings and Integers Over Channels</a></li><li><a href="#select">Multiplexing Channels with threads.Select2 and Worker Pools</a></li><li><a href="#sleep_yield">Concurrent Timers (time.Sleep) and Cooperative Yielding</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Networking & Web</p><ul><li><a href="#tcp_server">Concurrent TCP Echo Server (1 Coroutine per Client)</a></li><li><a href="#tcp_client">TCP Client with Timeout</a></li><li><a href="#poller">Bare-Metal Event-Loop TCP Server (100k+ Connections)</a></li><li><a href="#udp">UDP Server and Client (Datagrams)</a></li><li><a href="#http_server">HTTP Web Server with Routes and JSON</a></li><li><a href="#http_client">HTTP / HTTPS Client (GET and POST)</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">JSON, Crypto & Performance</p><ul><li><a href="#json">Parsing JSON Objects with json.Parse</a></li><li><a href="#sha256">Hashing Bytes with Hardware-Accelerated SHA-256</a></li><li><a href="#aes_gcm">Authenticated Encryption with AES-GCM</a></li><li><a href="#timing">Benchmarking Code and Sorting Slices</a></li></ul></div>
+<p class="lead">21 complete, commented, compile-verified examples for everyday Razum 0.4 programs: error handling, CLI tools, files, strings, slices, M:N coroutines, channels, TCP/UDP servers, HTTP, JSON, and hardware crypto.</p>
+<div class="toc-box"><p class="toc-title" style="margin-top:0.65rem;">Language & Everyday Basics</p><ul><li><a href="#errors">Error Handling with check(err) and Custom Errors</a></li><li><a href="#cli">Command-Line Arguments, Environment Variables, and Exit Codes</a></li><li><a href="#structs">Structs, Methods, defer, and Automatic Cleanup</a></li><li><a href="#files">Read, Write, Append, and Binary Files</a></li><li><a href="#strings">Strings, Interpolation, and []byte Conversions</a></li><li><a href="#slices">Slice Literals, Sub-slicing, and append()</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Concurrency: Coroutines, Channels & OS Threads</p><ul><li><a href="#coroutines">Lightweight Coroutines (go) vs OS Threads (go thread)</a></li><li><a href="#channels">Passing Strings and Integers Over Channels</a></li><li><a href="#select">Multiplexing Channels with threads.Select2 and Worker Pools</a></li><li><a href="#sleep_yield">Concurrent Timers (time.Sleep) and Cooperative Yielding</a></li><li><a href="#go_scope">Structured Concurrency & Zero-Copy Borrowing (go scope)</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Networking & Web</p><ul><li><a href="#tcp_server">Concurrent TCP Echo Server (1 Coroutine per Client)</a></li><li><a href="#tcp_client">TCP Client with Timeout</a></li><li><a href="#poller">Bare-Metal Event-Loop TCP Server (100k+ Connections)</a></li><li><a href="#udp">UDP Server and Client (Datagrams)</a></li><li><a href="#http_server">HTTP Web Server with Routes and JSON</a></li><li><a href="#http_client">HTTP / HTTPS Client (GET and POST)</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">JSON, Crypto & Performance</p><ul><li><a href="#json">Parsing JSON Objects with json.Parse</a></li><li><a href="#sha256">Hashing Bytes with Hardware-Accelerated SHA-256</a></li><li><a href="#aes_gcm">Authenticated Encryption with AES-GCM</a></li><li><a href="#timing">Benchmarking Code and Sorting Slices</a></li></ul></div>
 <h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">Language & Everyday Basics</h2>
 <h3 id="errors">Error Handling with check(err) and Custom Errors</h3>
 <p>Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and handle errors with a tiny helper.</p>
@@ -410,6 +410,39 @@ func main() {
     wait_group_wait(wg)
     ms := (time.NowMonotonicNs() - t0) / 1000000
     fmt.Println(&quot;500 sleepers finished in&quot;, ms, &quot;ms&quot;)
+}</code></pre>
+<h3 id="go_scope">Structured Concurrency & Zero-Copy Borrowing (go scope)</h3>
+<p>Wrap concurrent work in go scope { ... } to automatically join every spawned coroutine on normal exit or early return, safely borrow outer locals and owned strings with zero copies, and catch data races at compile time without lifetime annotations.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;text&quot;
+)
+
+func double_into(src *int, dst *int) {
+    // Safe: src is only read while dst is disjointly mutated.
+    *dst = *src * 2
+}
+
+func main() {
+    base := 21
+    left := 0
+    right := 0
+    banner := text.ToUpper(&quot;structured concurrency&quot;)
+
+    // go scope creates a hidden WaitGroup and guarantees every task finishes
+    // before the block exits (even on early return, break, or continue).
+    go scope {
+        // Shared immutable reads (&amp;base, banner) and disjoint writes (&amp;left, &amp;right)
+        // are statically proven race-free with zero heap copies.
+        go double_into(&amp;base, &amp;left)
+        go double_into(&amp;base, &amp;right)
+        go func() {
+            fmt.Println(&quot;Banner:&quot;, banner)
+        }()
+    }
+
+    // All three coroutines have already joined here.
+    fmt.Println(&quot;Results:&quot;, left, &quot;+&quot;, right, &quot;=&quot;, left + right)
 }</code></pre>
 <h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">Networking & Web</h2>
 <h3 id="tcp_server">Concurrent TCP Echo Server (1 Coroutine per Client)</h3>

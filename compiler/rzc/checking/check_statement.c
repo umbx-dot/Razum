@@ -176,6 +176,9 @@ static ValueType check_target(Checker *checker, Expression *target) {
     if (place.symbol != NULL && place.symbol->is_readonly) {
         compile_error(target->line, target->column, "'%s' is a localconst; its value cannot change", place.symbol->name);
     }
+    if (checker->go_scope_borrows != NULL && checker->go_scope_borrows->count > 0 && place.symbol != NULL) {
+        check_go_scope_parent_access(checker, place.symbol, true, target->line, target->column);
+    }
     if (target->kind == EXPRESSION_FIELD && target->field.is_length) {
         compile_error(target->line, target->column, "the length of an array is fixed and cannot be assigned");
     }

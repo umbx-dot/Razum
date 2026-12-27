@@ -419,6 +419,7 @@ struct Statement {
             Statement *body;
             PointerList arguments;
             bool os_thread;
+            bool is_scope;
         } go_statement;
         Expression *return_value;
         Expression *call;
@@ -476,6 +477,7 @@ struct Function {
     bool is_generic;
     bool body_checked;
     bool check_queued;
+    bool is_go_entry;
     int extra_returns;
 };
 

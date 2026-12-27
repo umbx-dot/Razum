@@ -148,4 +148,41 @@ func main() {
 }''',
         "time sleep timer yield coroutine concurrent waitgroup",
     ),
+    (
+        "go_scope",
+        "Structured Concurrency & Zero-Copy Borrowing (go scope)",
+        "Wrap concurrent work in go scope { ... } to automatically join every spawned coroutine on normal exit or early return, safely borrow outer locals and owned strings with zero copies, and catch data races at compile time without lifetime annotations.",
+        '''import (
+    "fmt"
+    "text"
+)
+
+func double_into(src *int, dst *int) {
+    // Safe: src is only read while dst is disjointly mutated.
+    *dst = *src * 2
+}
+
+func main() {
+    base := 21
+    left := 0
+    right := 0
+    banner := text.ToUpper("structured concurrency")
+
+    // go scope creates a hidden WaitGroup and guarantees every task finishes
+    // before the block exits (even on early return, break, or continue).
+    go scope {
+        // Shared immutable reads (&base, banner) and disjoint writes (&left, &right)
+        // are statically proven race-free with zero heap copies.
+        go double_into(&base, &left)
+        go double_into(&base, &right)
+        go func() {
+            fmt.Println("Banner:", banner)
+        }()
+    }
+
+    // All three coroutines have already joined here.
+    fmt.Println("Results:", left, "+", right, "=", left + right)
+}''',
+        "go scope structured concurrency data race borrow safety waitgroup zero copy",
+    ),
 ]

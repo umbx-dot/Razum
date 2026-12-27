@@ -120,6 +120,11 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
             statement->multi_bind.call = materialize_expression(nodes, node->second);
             break;
         case STATEMENT_GO:
+            if ((node->flags & 4) != 0) {
+                statement->go_statement.is_scope = true;
+                statement->go_statement.body = materialize_statement(nodes, node->second);
+                break;
+            }
             statement->go_statement.os_thread = (node->flags & 2) != 0;
             if ((node->flags & 1) == 0) {
                 statement->go_statement.call = materialize_expression(nodes, node->first);

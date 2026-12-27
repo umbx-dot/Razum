@@ -24,6 +24,7 @@ void lower_go_inline_body(Checker *checker, Statement *statement) {
     body_fn->return_shape = new_shape(TYPE_VOID, line, col);
     body_fn->return_type = TYPE_VOID;
     body_fn->result = RESULT_EXPLICIT;
+    body_fn->is_go_entry = true;
     body_fn->line = line;
     body_fn->column = col;
     body_fn->source_path = checker->function != NULL ? checker->function->source_path : program->main_path;
@@ -43,7 +44,13 @@ void lower_go_inline_body(Checker *checker, Statement *statement) {
     }
     for (int i = 0; i < scan.captures.count; i++) {
         Symbol *sym = LIST_AT(scan.captures, Symbol, i);
+        bool in_scope = checker->go_scope_wg != NULL && sym->scope_depth <= checker->go_scope_depth;
         if (managed_array(sym->shape) && sym->shape->element != NULL && sym->shape->element->kind == TYPE_CHAR) {
+            if (!in_scope) {
+                compile_error(line, col,
+                              "cannot capture owned string '%s' in detached 'go func' (may be freed before coroutine finishes); wrap in 'go scope { ... }' or send over StringChannel",
+                              sym->name);
+            }
             Parameter *param = arena_alloc(sizeof *param);
             param->name = sym->name;
             param->shape = new_shape(TYPE_STRING, line, col);
@@ -55,7 +62,9 @@ void lower_go_inline_body(Checker *checker, Statement *statement) {
             continue;
         }
         if (owns_storage(sym->shape)) {
-            compile_error(line, col, "cannot capture owned value '%s' in 'go func'", sym->name);
+            compile_error(line, col,
+                          "cannot capture owned value '%s' in 'go func'; wrap in 'go scope { ... }' or pass via Channel",
+                          sym->name);
         }
         Parameter *param = arena_alloc(sizeof *param);
         param->name = sym->name;

@@ -163,6 +163,18 @@ static bool stmt_uses_name_after(const Statement *stmt, const Statement *target,
             return *seen && expr_uses_name(stmt->call, name);
         case STATEMENT_MULTI_BIND:
             return *seen && expr_uses_name(stmt->multi_bind.call, name);
+        case STATEMENT_DEFER:
+            return stmt_uses_name_after(stmt->defer_body, target, name, seen);
+        case STATEMENT_GO:
+            if (*seen && expr_uses_name(stmt->go_statement.call, name)) {
+                return true;
+            }
+            for (int i = 0; i < stmt->go_statement.arguments.count; i++) {
+                if (*seen && expr_uses_name(LIST_AT(stmt->go_statement.arguments, Expression, i), name)) {
+                    return true;
+                }
+            }
+            return stmt_uses_name_after(stmt->go_statement.body, target, name, seen);
         default:
             return false;
     }

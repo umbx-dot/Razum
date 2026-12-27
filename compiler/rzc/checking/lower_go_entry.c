@@ -47,19 +47,59 @@ static void emit_direct_spawn(Statement *statement, Function *thunk, Function *s
     statement->call = spawn_call;
 }
 
-static void spawn_zero_arg(Program *program, Statement *statement, Function *thunk,
-                           Function *spawn_fn, Function *target, int line, int col) {
+static void spawn_zero_arg(Checker *checker, Statement *statement, Function *thunk,
+                           Function *spawn_fn, Function *target, const char *scope_wg,
+                           int line, int col) {
+    Program *program = checker->program;
     Statement *thunk_body = new_statement(STATEMENT_BLOCK, line, col);
     Expression *invoke = new_expression(EXPRESSION_CALL, line, col);
     invoke->call.name = target->name;
     Statement *call_stmt = new_statement(STATEMENT_CALL, line, col);
     call_stmt->call = invoke;
     arena_list_push(&thunk_body->block, call_stmt);
+    if (scope_wg != NULL) {
+        Shape *wg_shape = new_shape(TYPE_STRUCT, line, col);
+        wg_shape->struct_name = "WaitGroup";
+        wg_shape->structure = find_struct(program, "WaitGroup");
+        Shape *wg_ptr = new_shape(TYPE_POINTER, line, col);
+        wg_ptr->element = wg_shape;
+        Expression *cast_wg = new_expression(EXPRESSION_CAST, line, col);
+        cast_wg->cast.shape = wg_ptr;
+        cast_wg->cast.target = TYPE_POINTER;
+        cast_wg->cast.operand = lower_go_make_name_expr("@raw", line, col);
+        Expression *done_call = new_expression(EXPRESSION_CALL, line, col);
+        done_call->call.name = "wait_group_done";
+        arena_list_push(&done_call->call.arguments, cast_wg);
+        Statement *done_stmt = new_statement(STATEMENT_CALL, line, col);
+        done_stmt->call = done_call;
+        arena_list_push(&thunk_body->block, done_stmt);
+    }
     thunk->body = thunk_body;
     lower_go_register_function(program, thunk);
     Checker sub = {.program = program, .function = thunk};
     diagnostic_try(lower_go_check_synthesized_body, &sub);
     thunk->result = RESULT_RESOLVED;
+
+    if (scope_wg != NULL) {
+        statement->kind = STATEMENT_BLOCK;
+        statement->block = (PointerList){0};
+        Statement *add_stmt = lower_go_make_wg_call("wait_group_add", scope_wg, true, line, col);
+        check_statement(checker, add_stmt);
+        arena_list_push(&statement->block, add_stmt);
+
+        Expression *addr_wg = new_expression(EXPRESSION_ADDRESS, line, col);
+        addr_wg->unary.operand = lower_go_make_name_expr(scope_wg, line, col);
+        Expression *wg_int = new_expression(EXPRESSION_CAST, line, col);
+        wg_int->cast.shape = new_shape(TYPE_LONG, line, col);
+        wg_int->cast.target = TYPE_LONG;
+        wg_int->cast.operand = addr_wg;
+        check_expression(checker, wg_int);
+
+        Statement *spawn_stmt = new_statement(STATEMENT_CALL, line, col);
+        emit_direct_spawn(spawn_stmt, thunk, spawn_fn, wg_int, line, col);
+        arena_list_push(&statement->block, spawn_stmt);
+        return;
+    }
 
     Expression *zero_arg = new_expression(EXPRESSION_INT, line, col);
     zero_arg->int_literal.value = 0;
@@ -102,12 +142,20 @@ void lower_go(Checker *checker, Statement *statement) {
     int line = statement->line;
     int col = statement->column;
 
+    if (statement->go_statement.is_scope) {
+        lower_go_scope(checker, statement);
+        return;
+    }
+
     if (statement->go_statement.body != NULL) {
         lower_go_inline_body(checker, statement);
     }
 
+    PointerList *saved_borrows = checker->go_scope_borrows;
+    checker->go_scope_borrows = NULL;
     Expression *call = statement->go_statement.call;
     check_any_expression(checker, call);
+    checker->go_scope_borrows = saved_borrows;
     if (call->kind != EXPRESSION_CALL) {
         compile_error(line, col, "'go' requires a function call");
     }
@@ -118,15 +166,21 @@ void lower_go(Checker *checker, Statement *statement) {
     Expression *callee = call->call.callee;
     int arg_count = call->call.arguments.count;
 
+    check_go_call_safety(checker, call, target, line, col);
+    if (target != NULL) {
+        target->is_go_entry = true;
+    }
+
     int id = ++program->go_counter;
+    const char *scope_wg = checker->go_scope_wg;
     Function *thunk = lower_go_create_thunk(checker, id, line, col);
     Function *spawn_fn = go_helper_function(program, statement->go_statement.os_thread ? "__rz_go_spawn" : "__rz_coro_spawn");
 
     if (callee == NULL && arg_count == 0) {
-        spawn_zero_arg(program, statement, thunk, spawn_fn, target, line, col);
+        spawn_zero_arg(checker, statement, thunk, spawn_fn, target, scope_wg, line, col);
         return;
     }
-    if (callee == NULL && arg_count == 1 && target != NULL && target->parameters.count == 1) {
+    if (scope_wg == NULL && callee == NULL && arg_count == 1 && target != NULL && target->parameters.count == 1) {
         const Parameter *param = LIST_AT(target->parameters, Parameter, 0);
         Expression *arg0 = LIST_AT(call->call.arguments, Expression, 0);
         if (is_one_word_go_arg(param->shape, arg0)) {
@@ -138,10 +192,9 @@ void lower_go(Checker *checker, Statement *statement) {
     size_t slots = (size_t)(arg_count > 0 ? arg_count : 1);
     bool *is_nil_slice = arena_alloc(slots * sizeof *is_nil_slice);
     const char **field_names = arena_alloc(slots * sizeof *field_names);
-    StructType *args_struct = lower_go_build_args_struct(program, thunk, call, target, callee, arg_count,
-                                                         id, line, col, is_nil_slice, field_names);
-    lower_go_populate_thunk(program, thunk, args_struct, call, target, callee, arg_count,
-                            line, col, is_nil_slice, field_names);
-    lower_go_emit_pack_and_spawn(checker, statement, thunk, spawn_fn, args_struct, call, target, callee,
-                                 arg_count, id, line, col, is_nil_slice, field_names);
+    StructType *args_struct = lower_go_build_args_struct(program, thunk, call, target, callee, arg_count, id, line, col, scope_wg, is_nil_slice, field_names);
+    lower_go_populate_thunk(program, thunk, args_struct, call, target, callee, arg_count, line, col, scope_wg, is_nil_slice, field_names);
+    checker->go_scope_borrows = NULL;
+    lower_go_emit_pack_and_spawn(checker, statement, thunk, spawn_fn, args_struct, call, target, callee, arg_count, id, line, col, scope_wg, is_nil_slice, field_names);
+    checker->go_scope_borrows = saved_borrows;
 }

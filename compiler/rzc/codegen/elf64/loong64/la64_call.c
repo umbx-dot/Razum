@@ -17,6 +17,41 @@ void la64_emit_call(LA64Ctx *ctx, const Expression *expr) {
         return;
     }
     if (expr->call.name != NULL &&
+        ((strcmp(expr->call.name, "wait_group_add") == 0 && expr->call.arguments.count == 2) ||
+         (strcmp(expr->call.name, "wait_group_done") == 0 && expr->call.arguments.count == 1))) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { la64_emit_addr(ctx, wg); } else { la64_emit_expr(ctx, wg); }
+        la64_push_a0(c);
+        if (expr->call.arguments.count == 2) {
+            la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));
+        } else {
+            la64_li64(c, 4, (uint64_t)-1);
+        }
+        la64_b4(c, 0x0015008Du);
+        la64_pop_a0(c);
+        la64_b4(c, 0x38693480u);
+        return;
+    }
+    if (expr->call.name != NULL && strcmp(expr->call.name, "wait_group_wait") == 0 && expr->call.arguments.count == 1) {
+        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
+        if (wg->type == TYPE_STRUCT) { la64_emit_addr(ctx, wg); } else { la64_emit_expr(ctx, wg); }
+        la64_push_a0(c);
+        int loop = la64_new_label(ctx);
+        int done = la64_new_label(ctx);
+        la64_bind_label(ctx, loop);
+        la64_b4(c, 0x28C0006Cu);
+        la64_b4(c, 0x28C0018Du);
+        la64_b4(c, 0x38720000u);
+        la64_b4(c, 0x00123404u);
+        la64_bcond_zero(ctx, true, done);
+        la64_li64(c, 11, 124);
+        la64_b4(c, 0x002B0000u);
+        la64_b(ctx, loop);
+        la64_bind_label(ctx, done);
+        la64_pop_a0(c);
+        return;
+    }
+    if (expr->call.name != NULL &&
         (strcmp(expr->call.name, "time__NowUnixMs") == 0 ||
          strcmp(expr->call.name, "time__NowMonotonicNs") == 0 ||
          strcmp(expr->call.name, "time_monotonic_ns") == 0)) {

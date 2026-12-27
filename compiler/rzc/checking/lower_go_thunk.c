@@ -6,6 +6,15 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
+static Shape *make_wg_ptr_shape(Program *program, int line, int col) {
+    Shape *wg_shape = new_shape(TYPE_STRUCT, line, col);
+    wg_shape->struct_name = "WaitGroup";
+    wg_shape->structure = find_struct(program, "WaitGroup");
+    Shape *ptr = new_shape(TYPE_POINTER, line, col);
+    ptr->element = wg_shape;
+    return ptr;
+}
+
 Function *lower_go_create_thunk(Checker *checker, int id, int line, int col) {
     Program *program = checker->program;
     char thunk_name_buf[48];
@@ -33,7 +42,7 @@ Function *lower_go_create_thunk(Checker *checker, int id, int line, int col) {
 
 StructType *lower_go_build_args_struct(Program *program, Function *thunk, Expression *call,
                                        Function *target, Expression *callee, int arg_count,
-                                       int id, int line, int col,
+                                       int id, int line, int col, const char *scope_wg,
                                        bool *is_nil_slice, const char **field_names) {
     char struct_name_buf[48];
     snprintf(struct_name_buf, sizeof struct_name_buf, "__rz_go_args_%d", id);
@@ -42,6 +51,15 @@ StructType *lower_go_build_args_struct(Program *program, Function *thunk, Expres
     args_struct->line = line;
     args_struct->column = col;
     args_struct->source_path = thunk->source_path;
+
+    if (scope_wg != NULL) {
+        Field *wg_field = arena_alloc(sizeof *wg_field);
+        wg_field->name = "@scope_wg";
+        wg_field->shape = make_wg_ptr_shape(program, line, col);
+        wg_field->line = line;
+        wg_field->column = col;
+        arena_list_push(&args_struct->fields, wg_field);
+    }
 
     if (callee != NULL) {
         Field *fn_field = arena_alloc(sizeof *fn_field);
@@ -80,7 +98,7 @@ StructType *lower_go_build_args_struct(Program *program, Function *thunk, Expres
 
 void lower_go_populate_thunk(Program *program, Function *thunk, StructType *args_struct,
                              Expression *call, Function *target, Expression *callee,
-                             int arg_count, int line, int col,
+                             int arg_count, int line, int col, const char *scope_wg,
                              const bool *is_nil_slice, const char **field_names) {
     Shape *struct_shape = new_shape(TYPE_STRUCT, line, col);
     struct_shape->struct_name = args_struct->name;
@@ -99,6 +117,15 @@ void lower_go_populate_thunk(Program *program, Function *thunk, StructType *args
     decl_args->declaration.type = TYPE_POINTER;
     decl_args->declaration.initial = cast_args;
     arena_list_push(&thunk_body->block, decl_args);
+
+    if (scope_wg != NULL) {
+        Statement *decl_wg = new_statement(STATEMENT_DECLARATION, line, col);
+        decl_wg->declaration.name = "@wg";
+        decl_wg->declaration.shape = make_wg_ptr_shape(program, line, col);
+        decl_wg->declaration.type = TYPE_POINTER;
+        decl_wg->declaration.initial = lower_go_make_field_expr(lower_go_make_name_expr("@args", line, col), "@scope_wg", line, col);
+        arena_list_push(&thunk_body->block, decl_wg);
+    }
 
     if (callee != NULL) {
         Statement *decl_fn = new_statement(STATEMENT_DECLARATION, line, col);
@@ -155,6 +182,10 @@ void lower_go_populate_thunk(Program *program, Function *thunk, StructType *args
     Statement *invoke_stmt = new_statement(STATEMENT_CALL, line, col);
     invoke_stmt->call = invoke;
     arena_list_push(&thunk_body->block, invoke_stmt);
+
+    if (scope_wg != NULL) {
+        arena_list_push(&thunk_body->block, lower_go_make_wg_call("wait_group_done", "@wg", false, line, col));
+    }
 
     thunk->body = thunk_body;
     lower_go_register_function(program, thunk);

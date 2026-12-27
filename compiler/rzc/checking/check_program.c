@@ -262,6 +262,9 @@ static void check_program_internal(Program *program, bool requires_main, const c
     if (diagnostic_count == 0) {
         check_ownership(program);
     }
+    if (helper_entry == NULL && diagnostic_count == 0 && program->go_counter > 0) {
+        check_go_races(program);
+    }
     merge_helper_program(program, program->text_helpers);
     merge_helper_program(program, program->panic_helpers);
     merge_helper_program(program, program->go_helpers);

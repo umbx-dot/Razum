@@ -301,6 +301,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 break;
             }
             expression->name.symbol = scopes_lookup(&checker->scopes, expression->name.name, expression->line, expression->column);
+            if (checker->go_scope_borrows != NULL && checker->go_scope_borrows->count > 0) {
+                check_go_scope_parent_access(checker, expression->name.symbol, false, expression->line, expression->column);
+            }
             expression->type = expression->name.symbol->type;
             expression->shape = expression->name.symbol->shape;
             break;

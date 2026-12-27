@@ -78,8 +78,14 @@ func parse_control_node(parser *Parser, start *ParserToken) i32 {
     }
     if parse_accept(parser, P_KEYWORD, "go") {
         var index i32 = parse_node(parser, P_GO, start)
-        var os_flag i32 = 0
         var after_go *ParserToken = parse_peek(parser, 0)
+        if after_go.kind == P_NAME && parse_words_equal(after_go.text, "scope") && parse_op(parser, 1, "{") {
+            parse_take(parser)
+            parser.nodes[index].flags = 4
+            parser.nodes[index].second = parse_block_node(parser)
+            return index
+        }
+        var os_flag i32 = 0
         if after_go.kind == P_NAME && parse_words_equal(after_go.text, "thread") && !parse_op(parser, 1, "(") {
             parse_take(parser)
             os_flag = 2

@@ -152,24 +152,30 @@ defer conn.Close()</code></pre>
   <li><strong>Nil safety:</strong> Dereferencing nullable pointers without checking against <code>nil</code> is rejected at compile time.</li>
 </ul>
 
-<h2 id="concurrency">Concurrency (<code>go</code> and <code>go thread</code>)</h2>
-<p>Prefix any function call, method call, or inline closure with <code>go</code> to launch a lightweight M:N coroutine scheduled across all CPU cores by Razum's zero-GC work-stealing runtime (with demand-paged virtual stacks, an integrated <code>epoll</code> netpoller for <code>net.Listen</code>/<code>Accept</code>/<code>Read</code>/<code>Write</code>, an O(log N) timer heap for <code>time.Sleep</code>, and cooperative parking on <code>Channel</code> and <code>WaitGroup</code>). Use <code>go thread</code> when you explicitly want a dedicated 1:1 OS thread (for blocking C FFI, GUI loops, or CPU-pinned work). Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
+<h2 id="concurrency">Concurrency (<code>go</code>, <code>go scope</code>, and <code>go thread</code>)</h2>
+<p>Prefix any function call, method call, or inline closure with <code>go</code> to launch a lightweight M:N coroutine scheduled across all CPU cores by Razum's zero-GC work-stealing runtime (with demand-paged virtual stacks, an integrated <code>epoll</code>/<code>WSAPoll</code> netpoller for <code>net.Listen</code>/<code>Accept</code>/<code>Read</code>/<code>Write</code>, an O(log N) timer heap for <code>time.Sleep</code>, and cooperative parking on <code>Channel</code> and <code>WaitGroup</code>). Use <code>go scope &#123; ... &#125;</code> for structured concurrency that automatically joins every spawned task on scope exit (including early <code>return</code>, <code>break</code>, or <code>continue</code>) without importing <code>threads</code>. Use <code>go thread</code> when you explicitly want a dedicated 1:1 OS thread. Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
+<ul>
+  <li><strong>Static escape safety:</strong> Detached <code>go</code> rejects passing references to stack locals, fixed arrays, local sub-slices, stack structs, or capturing owned strings/slices that may be freed before the coroutine finishes.</li>
+  <li><strong>Zero-lifetime scoped borrowing:</strong> Inside <code>go scope &#123; ... &#125;</code>, outer locals and owned values can be borrowed with zero copies. The compiler statically enforces aliasing XOR mutability across child coroutines (including transitive helper calls and loop-spawned tasks) and the parent thread.</li>
+  <li><strong>Whole-program global race checking:</strong> Unsynchronized plain writes or read-write races on shared non-const user globals across <code>go</code>-reachable functions are rejected at compile time; use <code>atomic_*</code> operations or <code>Mutex</code>.</li>
+</ul>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
-    &quot;threads&quot;
 )
 
+func compute(in *int, out *int) {
+    *out = *in * 2
+}
+
 func main() {
-    ch := threads.NewChannel(8)
-    defer ch.Free()
-    go func() {
-        ch.SendString(&quot;hello from coroutine&quot;)
-    }()
-    go thread func() {
-        threads.Yield()
-    }()
-    msg, _ := ch.ReceiveString()
-    fmt.Println(msg)
+    base := 21
+    a := 0
+    b := 0
+    go scope {
+        go compute(&amp;base, &amp;a)
+        go compute(&amp;base, &amp;b)
+    }
+    fmt.Println(a + b)
 }</code></pre>
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>
