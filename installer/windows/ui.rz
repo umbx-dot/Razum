@@ -3,7 +3,7 @@ import (
     wstr
 )
 
-const RAZUM_VERSION string = "0.4.0"
+const RAZUM_VERSION string = "0.4.1"
 
 var ui_quiet bool = false
 var ui_title [32]u16
