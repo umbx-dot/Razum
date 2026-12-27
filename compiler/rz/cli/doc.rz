@@ -1,0 +1,17 @@
+import (
+    base.run_tools
+    rz_system
+)
+
+func rz_doc_command(args []string) i32 {
+    var compiler string = rz_tool("rzc", "RZC")
+    var command RzList
+    rz_push(&command, int(compiler))
+    rz_push(&command, int("doc"))
+    for i := i32(2); i < args.length; i++ {
+        rz_push(&command, int(args[i]))
+    }
+    var status i32 = rz_process(&command, ".", string((*char)(nil)))
+    free(command.items)
+    return status
+}

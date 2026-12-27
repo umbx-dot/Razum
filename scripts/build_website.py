@@ -3,6 +3,7 @@ import os
 import shutil
 
 from website import PUBLIC
+from website.export_cli_docs import export_cli_docs
 from website.pages_compiler import (
     build_internals_optimizer,
     build_internals_rasm,
@@ -39,10 +40,11 @@ def main():
     build_internals_rasm()
     build_internals_optimizer()
     sym_count = build_stdlib_pages(packages, recipe_search)
+    cli_count = export_cli_docs(packages)
     html_count = sum(
         1 for _, _, fns in os.walk(PUBLIC) for fn in fns if fn.endswith(".html")
     )
-    print(f"Generated {html_count} HTML pages and {sym_count} searchable index entries under {PUBLIC}")
+    print(f"Generated {html_count} HTML pages, {sym_count} search entries, and {cli_count} CLI doc symbols under {PUBLIC}")
 
 
 if __name__ == "__main__":

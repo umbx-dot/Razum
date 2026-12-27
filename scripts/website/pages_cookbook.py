@@ -19,6 +19,6 @@ def build_cookbook():
         wiki_page("Cookbook & Recipes", "/docs/cookbook/", [("Docs", "/docs/"), ("Cookbook", None)], "\n".join(parts)),
     )
     return [
-        {"n": f"Recipe: {title}", "p": "cookbook", "u": f"/docs/cookbook/#{rid}", "d": f"{desc} {kw}"}
+        {"n": f"Recipe: {title}", "p": "cookbook", "u": f"/docs/cookbook/#{rid}", "d": f"{desc} {kw}", "r": 1}
         for rid, title, desc, _, kw in COOKBOOK_RECIPES
     ]

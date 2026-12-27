@@ -2,6 +2,7 @@ import (
     stdio
     cli.options
     cli.init
+    cli.doc
     cli.fmt
     cli.migrate
     base.manifest_path
@@ -21,6 +22,9 @@ func main(args []string) i32 {
     if rz_is_help_flag(command) {
         rz_usage()
         return 0
+    }
+    if equals(command, "doc") || equals(command, "--doc") {
+        return rz_doc_command(args)
     }
     if equals(command, "targets") || equals(command, "show-targets") || equals(command, "list-targets") ||
        equals(command, "--targets") || equals(command, "--show-targets") {

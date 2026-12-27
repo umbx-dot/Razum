@@ -74,6 +74,7 @@ void record_input(TextBuffer **inputs, char kind, const char *path, const char *
 void record_input_list(TextBuffer **inputs, char kind, const char *path, PathKind status, const PointerList *paths, int first);
 void print_symbols(const Program *program);
 bool print_embedded_source(const char *path);
+int print_doc_command(int argc, char **argv);
 LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu);
 
 int compile_command(int argc, char **argv, const char *receipt_path);

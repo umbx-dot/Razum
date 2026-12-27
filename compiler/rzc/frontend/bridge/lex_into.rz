@@ -15,6 +15,7 @@ import (
     checking.narrow_range
     checking.type_name_lookup
     common.target_cpu
+    doc.doc_run
     format.fmt_lines
     migrate.v4_file
     optimizer.const_divide

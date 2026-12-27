@@ -32,6 +32,7 @@ func rz_usage() {
     rz_usage_heading("Commands:")
     print("  init [NAME] [--lib]        Create a new Razum 0.4 project")
     print("  build [OPTIONS]            Build project targets (parallel & incremental)")
+    print("  doc [TOPIC]                Quick terminal docs (tldr) for packages & symbols")
     print("  fmt [PATH] [--check]       Format Razum source files")
     print("  migrate [PATH] [--dry-run] Convert Razum 0.3 projects to 0.4 (--convert-tov4)")
     print("  targets                    List all 30 target architectures & platform groups")

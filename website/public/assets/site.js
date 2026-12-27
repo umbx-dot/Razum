@@ -271,16 +271,21 @@
             if (hay.indexOf(words[w]) < 0) { ok = false; break; }
           }
           if (!ok) continue;
-          let score = 4;
-          if (n === q) score = 0;
-          else if (n.startsWith(q)) score = 1;
-          else if (n.indexOf(q) >= 0) score = 2;
-          else if (it.p === "cookbook") score = 2;
-          else if (d) score = 3;
+          const prim = it.r === 1 || it.p === "cookbook" || it.p === "package";
+          const dot = n.lastIndexOf(".");
+          const shortName = dot >= 0 ? n.slice(dot + 1) : n;
+          let score = 7;
+          if (prim && n === q) score = 0;
+          else if (prim && shortName === q) score = 1;
+          else if (prim && (n.startsWith(q) || shortName.startsWith(q))) score = 2;
+          else if (prim && (n.indexOf(q) >= 0 || it.p === "cookbook")) score = 3;
+          else if (prim) score = 4;
+          else if (n === q) score = 5;
+          else if (n.startsWith(q)) score = 6;
           matches.push({ item: it, score: score });
         }
         matches.sort(function (a, b) {
-          return a.score - b.score || (b.item.d ? 1 : 0) - (a.item.d ? 1 : 0) || a.item.n.length - b.item.n.length;
+          return a.score - b.score || (b.item.r || 0) - (a.item.r || 0) || (b.item.d ? 1 : 0) - (a.item.d ? 1 : 0) || a.item.n.length - b.item.n.length;
         });
         const top = matches.slice(0, 14);
         if (top.length === 0) {

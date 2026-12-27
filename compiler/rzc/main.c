@@ -215,6 +215,9 @@ int main(int argc, char **argv) {
         puts("rzc " RAZUM_TOOL_VERSION);
         return 0;
     }
+    if (argc >= 2 && (strcmp(argv[1], "doc") == 0 || strcmp(argv[1], "--doc") == 0)) {
+        return print_doc_command(argc - 2, argv + 2);
+    }
     if (argc == 3 && strcmp(argv[1], RZ_BATCH_OPTION) == 0) {
         return compile_project_batch(argv[2]);
     }

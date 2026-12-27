@@ -173,13 +173,15 @@ def build_stdlib_pages(packages, extra_search=None):
             wiki_page(f"{pkg} package", f"/docs/stdlib/{pkg}/", [("Docs", "/docs/"), ("stdlib", "/docs/"), (pkg, None)], "\n".join(parts)),
         )
 
-        search_index.append({"n": pkg, "p": "package", "u": f"/docs/stdlib/{pkg}/", "d": summary})
+        search_index.append({"n": pkg, "p": "package", "u": f"/docs/stdlib/{pkg}/", "d": summary, "r": 1})
         for sym in syms:
             build_symbol_page(pkg, sym, syms)
             info = doc_for(pkg, sym["name"])
             entry = {"n": sym["name"], "p": pkg, "u": sym["url"]}
             if info:
                 entry["d"] = info[0]
+            if sym["name"] in primary_set:
+                entry["r"] = 1
             search_index.append(entry)
 
     idx_path = os.path.join(PUBLIC, "assets", "search-index.json")

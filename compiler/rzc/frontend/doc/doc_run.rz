@@ -1,0 +1,173 @@
+import (
+    doc.doc_model
+    doc.doc_format
+)
+
+func doc_words_match_recipe(r *NativeDocRecipe, words *string, word_count i32) bool {
+    for i := i32(0); i < word_count; i++ {
+        var w string = words[i]
+        if !doc_ci_contains(r.id, w) && !doc_ci_contains(r.title, w) &&
+           !doc_ci_contains(r.desc, w) && !doc_ci_contains(r.keywords, w) {
+            return false
+        }
+    }
+    return true
+}
+
+func doc_words_match_symbol(s *NativeDocSymbol, words *string, word_count i32) bool {
+    for i := i32(0); i < word_count; i++ {
+        var w string = words[i]
+        if !doc_ci_contains(s.name, w) && !doc_ci_contains(s.pkg, w) && !doc_ci_contains(s.desc, w) {
+            return false
+        }
+    }
+    return true
+}
+
+func doc_search(b *DocBuf, syms *NativeDocSymbol, sym_count i32, recs *NativeDocRecipe, rec_count i32, words *string, word_count i32) bool {
+    var best_rec i32 = -1
+    var rec_hits i32 = 0
+    for i := i32(0); i < rec_count; i++ {
+        if doc_words_match_recipe(&recs[i], words, word_count) {
+            if best_rec < 0 {
+                best_rec = i
+            }
+            rec_hits++
+        }
+    }
+    var hit_idx [12]i32
+    var sym_hits i32 = 0
+    for pass := i32(0); pass < 2 && sym_hits < 12; pass++ {
+        for i := i32(0); i < sym_count && sym_hits < 12; i++ {
+            var want i32 = pass == 0 ? 1 : 0
+            if syms[i].is_primary != want {
+                continue
+            }
+            if doc_words_match_symbol(&syms[i], words, word_count) {
+                hit_idx[sym_hits] = i
+                sym_hits++
+            }
+        }
+    }
+    if best_rec < 0 && sym_hits == 0 {
+        return false
+    }
+    if best_rec >= 0 {
+        doc_emit_recipe(b, &recs[best_rec])
+        if rec_hits > 1 {
+            doc_put_line(b, "\nOther matching recipes:")
+            for i := i32(0); i < rec_count; i++ {
+                if i != best_rec && doc_words_match_recipe(&recs[i], words, word_count) {
+                    doc_put_str(b, "  ")
+                    doc_put_pad(b, recs[i].id, 12)
+                    doc_put_line(b, recs[i].title)
+                }
+            }
+        }
+    }
+    if sym_hits > 0 {
+        if best_rec >= 0 {
+            doc_put_byte(b, byte(10))
+        }
+        doc_heading(b, "Matching Symbols")
+        for i := i32(0); i < sym_hits; i++ {
+            var s *NativeDocSymbol = &syms[hit_idx[i]]
+            doc_put_str(b, "  ")
+            doc_put_pad(b, s.name, 28)
+            doc_put_str(b, "[")
+            doc_put_str(b, s.pkg)
+            doc_put_str(b, "] ")
+            doc_put_line(b, s.desc[0] != "\0" ? s.desc : s.sig)
+        }
+        doc_put_line(b, "\nTip: run rzc doc <symbol> for full signature and example.")
+    }
+    return true
+}
+
+func doc_finish(b *DocBuf) int {
+    if b.used < b.cap {
+        b.data[b.used] = byte(0)
+    }
+    return b.used
+}
+
+export func rzc_doc_query(
+    pkgs *NativeDocPackage, pkg_count i32,
+    syms *NativeDocSymbol, sym_count i32,
+    recs *NativeDocRecipe, rec_count i32,
+    words *string, word_count i32,
+    show_all i32, help_flag i32, use_color i32,
+    out *byte, out_cap int
+) int {
+    var b DocBuf
+    b.data = out
+    b.cap = out_cap
+    b.used = 0
+    b.color = use_color
+    if help_flag != 0 {
+        doc_emit_usage(&b)
+        return doc_finish(&b)
+    }
+    if word_count <= 0 {
+        doc_emit_overview(&b, pkgs, pkg_count, recs, rec_count)
+        return doc_finish(&b)
+    }
+    if word_count == 1 {
+        var q string = words[0]
+        if doc_ci_eq(q, "cookbook") || doc_ci_eq(q, "recipes") {
+            doc_heading(&b, "Cookbook Recipes (run: rzc doc <id>)")
+            doc_put_byte(&b, byte(10))
+            for i := i32(0); i < rec_count; i++ {
+                doc_put_str(&b, "  ")
+                doc_put_pad(&b, recs[i].id, 12)
+                doc_put_line(&b, recs[i].title)
+            }
+            return doc_finish(&b)
+        }
+        for i := i32(0); i < pkg_count; i++ {
+            if doc_ci_eq(pkgs[i].name, q) {
+                doc_emit_package(&b, &pkgs[i], syms, sym_count, show_all)
+                return doc_finish(&b)
+            }
+        }
+        for i := i32(0); i < rec_count; i++ {
+            if doc_ci_eq(recs[i].id, q) {
+                doc_emit_recipe(&b, &recs[i])
+                return doc_finish(&b)
+            }
+        }
+        var best i32 = -1
+        for pass := i32(0); pass < 4 && best < 0; pass++ {
+            for i := i32(0); i < sym_count; i++ {
+                var exact bool = doc_sym_exact(&syms[i], q)
+                var by_short bool = doc_ci_eq(doc_short_name(syms[i].name), q)
+                if pass == 0 && syms[i].is_primary != 0 && exact { best = i; break }
+                if pass == 1 && syms[i].is_primary != 0 && by_short { best = i; break }
+                if pass == 2 && exact { best = i; break }
+                if pass == 3 && by_short { best = i; break }
+            }
+        }
+        if best >= 0 {
+            doc_emit_symbol(&b, &syms[best])
+            var extra i32 = 0
+            for i := i32(0); i < sym_count && extra < 6; i++ {
+                if i != best && (doc_sym_exact(&syms[i], q) || doc_ci_eq(doc_short_name(syms[i].name), q)) {
+                    doc_put_str(&b, extra == 0 ? "\nAlso matches: " : ", ")
+                    doc_put_str(&b, syms[i].name)
+                    doc_put_str(&b, " (")
+                    doc_put_str(&b, syms[i].pkg)
+                    doc_put_byte(&b, byte(41))
+                    extra++
+                }
+            }
+            if extra > 0 {
+                doc_put_byte(&b, byte(10))
+            }
+            return doc_finish(&b)
+        }
+    }
+    if !doc_search(&b, syms, sym_count, recs, rec_count, words, word_count) {
+        return -1
+    }
+    return doc_finish(&b)
+}

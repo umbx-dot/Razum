@@ -25,6 +25,7 @@ static const char USAGE[] =
     "  --gui / --console    Select Windows GUI or console subsystem\n"
     "\n"
     "Tools & info:\n"
+    "  doc [topic]          Quick terminal docs (tldr) for packages, symbols & recipes\n"
     "  --fmt [-w]           Format Razum source (use -w to edit in place)\n"
     "  --migrate-v4         Migrate a Razum 0.3 file to 0.4 syntax\n"
     "  --targets            List all supported target architectures\n"

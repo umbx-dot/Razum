@@ -1,0 +1,191 @@
+import (
+    doc.doc_model
+)
+
+func doc_ansi(b *DocBuf, code string) {
+    if b.color != 0 {
+        doc_put_byte(b, byte(27))
+        doc_put_byte(b, byte(91))
+        doc_put_str(b, code)
+        doc_put_byte(b, byte(109))
+    }
+}
+
+func doc_heading(b *DocBuf, title string) {
+    doc_ansi(b, "1;36")
+    doc_put_str(b, title)
+    doc_ansi(b, "0")
+    doc_put_byte(b, byte(10))
+}
+
+func doc_code_block(b *DocBuf, text string) {
+    var i int = 0
+    for text[i] != "\0" {
+        doc_put_str(b, "  ")
+        for text[i] != "\0" && text[i] != "\n" {
+            doc_put_byte(b, byte(text[i]))
+            i++
+        }
+        doc_put_byte(b, byte(10))
+        if text[i] == "\n" {
+            i++
+        }
+    }
+}
+
+func doc_emit_usage(b *DocBuf) {
+    doc_heading(b, "rzc doc - Quick terminal reference (tldr) for Razum 0.4")
+    doc_put_byte(b, byte(10))
+    doc_put_line(b, "Usage:")
+    doc_put_line(b, "  rzc doc                     List all stdlib packages and cookbook recipes")
+    doc_put_line(b, "  rzc doc <pkg> [-all]        Show quick example and Common API for a package")
+    doc_put_line(b, "  rzc doc <symbol>            Show signature, returns, example, and source")
+    doc_put_line(b, "  rzc doc <topic...>          Search cookbook recipes and symbols")
+    doc_put_byte(b, byte(10))
+    doc_put_line(b, "Examples:")
+    doc_put_line(b, "  rzc doc net                 Quick example + Common API for net")
+    doc_put_line(b, "  rzc doc net.Listen          Signature, unpack hint, and example")
+    doc_put_line(b, "  rzc doc Accept              Finds NetListener.Accept and related calls")
+    doc_put_line(b, "  rzc doc tcp server          Full copy-pasteable TCP server/client recipe")
+    doc_put_line(b, "  rzc doc read file           File reading recipe + os.ReadFile/os.ReadBytes")
+}
+
+func doc_emit_overview(b *DocBuf, pkgs *NativeDocPackage, pkg_count i32, recs *NativeDocRecipe, rec_count i32) {
+    doc_heading(b, "Razum 0.4 Standard Library (tldr)")
+    doc_put_byte(b, byte(10))
+    for i := i32(0); i < pkg_count; i++ {
+        doc_put_str(b, "  ")
+        doc_put_pad(b, pkgs[i].name, 12)
+        doc_put_line(b, pkgs[i].summary)
+    }
+    doc_put_byte(b, byte(10))
+    doc_heading(b, "Cookbook Recipes (run: rzc doc <id>)")
+    doc_put_byte(b, byte(10))
+    for i := i32(0); i < rec_count; i++ {
+        doc_put_str(b, "  ")
+        doc_put_pad(b, recs[i].id, 12)
+        doc_put_line(b, recs[i].title)
+    }
+    doc_put_byte(b, byte(10))
+    doc_put_line(b, "Try: rzc doc net   |   rzc doc net.Listen   |   rzc doc tcp server")
+}
+
+func doc_emit_recipe(b *DocBuf, r *NativeDocRecipe) {
+    doc_ansi(b, "1;32")
+    doc_put_str(b, "Recipe: ")
+    doc_put_str(b, r.title)
+    doc_ansi(b, "0")
+    doc_put_str(b, "  (rzc doc ")
+    doc_put_str(b, r.id)
+    doc_put_line(b, ")")
+    doc_put_line(b, r.desc)
+    doc_put_byte(b, byte(10))
+    doc_code_block(b, r.code)
+}
+
+func doc_emit_symbol(b *DocBuf, s *NativeDocSymbol) {
+    doc_ansi(b, "1;36")
+    doc_put_str(b, s.name)
+    doc_ansi(b, "0")
+    doc_put_str(b, "  [")
+    doc_put_str(b, s.pkg)
+    doc_put_byte(b, byte(32))
+    doc_put_str(b, s.kind)
+    doc_put_line(b, "]")
+    doc_put_str(b, "  ")
+    doc_ansi(b, "1")
+    doc_put_str(b, s.sig)
+    doc_ansi(b, "0")
+    doc_put_byte(b, byte(10))
+    if s.desc[0] != "\0" {
+        doc_put_byte(b, byte(10))
+        doc_put_line(b, s.desc)
+    }
+    if s.unpack[0] != "\0" {
+        doc_put_line(b, "\nUnpack:")
+        doc_put_str(b, "  ")
+        doc_put_line(b, s.unpack)
+    }
+    if s.example[0] != "\0" {
+        doc_put_line(b, "\nExample:")
+        doc_code_block(b, s.example)
+    }
+    doc_put_str(b, "\nImport:\n  import ( \"")
+    doc_put_str(b, s.pkg)
+    doc_put_line(b, "\" )")
+    if s.source[0] != "\0" {
+        doc_put_str(b, "Source: ")
+        doc_put_str(b, s.source)
+        var skip int = 0
+        if doc_ci_contains(s.source, "libraries/") && i32(s.source[0]) == "l" {
+            skip = 10
+        }
+        var colon int = -1
+        for i := skip; s.source[i] != "\0"; i++ {
+            if i32(s.source[i]) == ":" {
+                colon = i
+                break
+            }
+        }
+        if colon > skip {
+            doc_put_str(b, "  (view: rzc --source ")
+            for i := skip; i < colon; i++ {
+                doc_put_byte(b, byte(s.source[i]))
+            }
+            doc_put_byte(b, byte(41))
+        }
+        doc_put_byte(b, byte(10))
+    }
+}
+
+func doc_emit_package(b *DocBuf, pkg *NativeDocPackage, syms *NativeDocSymbol, sym_count i32, show_all i32) {
+    doc_ansi(b, "1;36")
+    doc_put_str(b, "package ")
+    doc_put_str(b, pkg.name)
+    doc_ansi(b, "0")
+    doc_put_byte(b, byte(10))
+    doc_put_line(b, pkg.summary)
+    doc_put_str(b, "\nImport:  import ( \"")
+    doc_put_str(b, pkg.name)
+    doc_put_line(b, "\" )\n")
+    if pkg.example[0] != "\0" {
+        doc_heading(b, "Quick Example")
+        doc_code_block(b, pkg.example)
+        doc_put_byte(b, byte(10))
+    }
+    doc_heading(b, show_all != 0 ? "All Symbols" : "Common API")
+    var shown i32 = 0
+    var total i32 = 0
+    for i := i32(0); i < sym_count; i++ {
+        if !doc_ci_eq(syms[i].pkg, pkg.name) {
+            continue
+        }
+        total++
+        if show_all == 0 && syms[i].is_primary == 0 {
+            continue
+        }
+        doc_put_str(b, "  ")
+        doc_put_pad(b, syms[i].name, 28)
+        doc_put_line(b, syms[i].desc[0] != "\0" ? syms[i].desc : syms[i].sig)
+        shown++
+    }
+    if shown == 0 && show_all == 0 {
+        for i := i32(0); i < sym_count && shown < 25; i++ {
+            if doc_ci_eq(syms[i].pkg, pkg.name) {
+                doc_put_str(b, "  ")
+                doc_put_pad(b, syms[i].name, 28)
+                doc_put_line(b, syms[i].sig)
+                shown++
+            }
+        }
+    }
+    if show_all == 0 && total > shown {
+        doc_put_str(b, "\n(")
+        doc_put_int(b, total - shown)
+        doc_put_str(b, " more symbols hidden; run: rzc doc ")
+        doc_put_str(b, pkg.name)
+        doc_put_line(b, " -all   or   rzc doc <symbol>)")
+    } else {
+        doc_put_line(b, "\nTip: run rzc doc <symbol> for full signature, returns, and example.")
+    }
+}
