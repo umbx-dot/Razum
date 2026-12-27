@@ -4,6 +4,10 @@ const os = require("os");
 const fs = require("fs");
 const { spawn } = require("child_process");
 const { createProjectImports, driverPath, findManifest } = require("./project");
+const { buildDocMarkdown, cleanMethodSignature, completionProvider, inferVarType, loadStdlibDocs, signatureHelpProvider } = require("./intellisense");
+const { codeActionProvider } = require("./quick_fixes");
+const { formattingProvider } = require("./formatter");
+const { inlayHintsProvider } = require("./inlay_hints");
 
 const DEFAULT_CHECK_DELAY_MS = 1200;
 const IMPORT_RETRY_MS = 2000;
@@ -122,6 +126,17 @@ function resolveSymbol(symbols, document, position) {
     const before = document.lineAt(range.start.line).text.slice(0, range.start.character);
     const owner = /([A-Za-z_]\w*)\s*(?:\.|->)\s*$/.exec(before);
     if (owner) {
+        const pkgFn = symbols.filter((symbol) => symbol.kind === "function" && symbol.name === `${owner[1]}__${word}`);
+        if (pkgFn.length > 0) {
+            return pkgFn.map((s) => ({ ...s, displayName: `${owner[1]}.${word}` }));
+        }
+        const varType = inferVarType(document, symbols, owner[1], position);
+        if (varType) {
+            const methodFn = symbols.filter((symbol) => symbol.kind === "function" && symbol.name === `${varType}__${word}`);
+            if (methodFn.length > 0) {
+                return methodFn.map((s) => ({ ...s, displayName: `${varType}.${word}` }));
+            }
+        }
         const members = symbols.filter((symbol) => symbol.kind === "member" && symbol.name === word && symbol.detail.startsWith(`${owner[1]}.`));
         if (members.length > 0) {
             return members;
@@ -162,12 +177,31 @@ function describeOrigin(symbol, document) {
 function hoverProvider(context, projects) {
     return {
         async provideHover(document, position) {
-            const found = resolveSymbol(await symbolsOf(context, projects, document), document, position);
+            const docs = loadStdlibDocs(context.extensionPath);
+            const symbols = await symbolsOf(context, projects, document);
+            const found = resolveSymbol(symbols, document, position);
             if (found.length === 0) {
+                const range = document.getWordRangeAtPosition(position, /[A-Za-z_]\w*/);
+                if (!range) { return null; }
+                const word = document.getText(range);
+                const before = document.lineAt(range.start.line).text.slice(0, range.start.character);
+                const owner = /([A-Za-z_]\w*)\.\s*$/.exec(before);
+                const key = owner ? `${owner[1]}.${word}` : word;
+                if (docs.symbols[key]) {
+                    const e = docs.symbols[key];
+                    return new vscode.Hover(buildDocMarkdown(e.name, e.sig, e, `stdlib package \`${e.pkg}\``));
+                }
                 return null;
             }
             const markdown = new vscode.MarkdownString();
             for (const symbol of found) {
+                const dn = symbol.displayName || symbol.name;
+                const entry = docs.symbols[dn] || null;
+                const sig = entry ? entry.sig : cleanMethodSignature(dn, symbol.detail);
+                if (symbol.kind === "function" || entry) {
+                    const md = buildDocMarkdown(dn, sig, entry, `${symbol.kind} · ${describeOrigin(symbol, document)}`);
+                    return new vscode.Hover(md);
+                }
                 markdown.appendCodeblock(symbol.detail, "razum");
                 markdown.appendMarkdown(`*${symbol.kind}* · ${describeOrigin(symbol, document)}\n\n`);
             }
@@ -182,21 +216,6 @@ function definitionProvider(context, projects) {
             return resolveSymbol(await symbolsOf(context, projects, document), document, position)
                 .filter((symbol) => symbol.kind !== "builtin")
                 .map(locationOf);
-        },
-    };
-}
-
-function formattingProvider(context) {
-    return {
-        async provideDocumentFormattingEdits(document) {
-            const text = document.getText();
-            const result = await runCompiler(context, ["--fmt", "--stdin", document.fileName], text);
-            if (result.code !== 0 || result.output === text) {
-                return [];
-            }
-            const lastLine = document.lineAt(document.lineCount - 1);
-            const fullRange = new vscode.Range(new vscode.Position(0, 0), lastLine.range.end);
-            return [vscode.TextEdit.replace(fullRange, result.output)];
         },
     };
 }
@@ -356,8 +375,12 @@ function activate(context) {
             }
         })),
         vscode.languages.registerHoverProvider(selector, hoverProvider(context, projects)),
+        vscode.languages.registerCompletionItemProvider(selector, completionProvider(context, projects, symbolsOf), "."),
+        vscode.languages.registerSignatureHelpProvider(selector, signatureHelpProvider(context, projects, symbolsOf), "(", ","),
         vscode.languages.registerDefinitionProvider(selector, definitionProvider(context, projects)),
-        vscode.languages.registerDocumentFormattingEditProvider("razum", formattingProvider(context)),
+        vscode.languages.registerCodeActionsProvider({ language: "razum" }, codeActionProvider(context), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
+        vscode.languages.registerDocumentFormattingEditProvider({ language: "razum" }, formattingProvider(context, runCompiler)),
+        vscode.languages.registerInlayHintsProvider({ language: "razum" }, inlayHintsProvider(context, projects, symbolsOf)),
         vscode.workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, libraryContentProvider(context)),
         vscode.commands.registerCommand("razum.run", () => runFile(context, projects)),
         vscode.commands.registerCommand("razum.buildProject", () => buildProject(context)),

@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 static const TypeInfo TYPES[TYPE_COUNT] = {
     [TYPE_UNKNOWN] = {"unknown", "an unknown value", 0, KIND_NONE, false},
     [TYPE_VOID] = {"void", "void", 0, KIND_NONE, false},
@@ -29,6 +33,9 @@ const TypeInfo *type_info(ValueType type) {
 }
 
 ValueType type_from_name(const char *name) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return (ValueType)rzc_type_from_name(name);
+#else
     if (strcmp(name, "u8") == 0) {
         return TYPE_BYTE;
     }
@@ -47,6 +54,7 @@ ValueType type_from_name(const char *name) {
         }
     }
     return TYPE_UNKNOWN;
+#endif
 }
 
 const char *type_name(ValueType type) {

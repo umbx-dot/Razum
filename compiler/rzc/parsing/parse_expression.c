@@ -130,11 +130,53 @@ Expression *parse_postfix(TokenStream *stream, Expression *base) {
             call->call.arguments = parse_arguments(stream);
             base = call;
         } else if (same_line && stream_accept_operator(stream, "[")) {
-            Expression *index = new_expression(EXPRESSION_INDEX, token->line, token->column);
-            index->index.base = base;
-            index->index.index = parse_expression(stream);
-            stream_expect_operator(stream, "]");
-            base = index;
+            Expression *lo = NULL;
+            Expression *hi = NULL;
+            bool is_slice_expr = false;
+            if (stream_accept_operator(stream, ":")) {
+                is_slice_expr = true;
+                lo = new_expression(EXPRESSION_INT, token->line, token->column);
+                lo->int_literal.value = 0;
+                if (!stream_is_operator(stream, "]", 0)) {
+                    hi = parse_expression(stream);
+                }
+            } else {
+                Expression *first = parse_expression(stream);
+                if (stream_accept_operator(stream, ":")) {
+                    is_slice_expr = true;
+                    lo = first;
+                    if (!stream_is_operator(stream, "]", 0)) {
+                        hi = parse_expression(stream);
+                    }
+                } else {
+                    stream_expect_operator(stream, "]");
+                    Expression *index = new_expression(EXPRESSION_INDEX, token->line, token->column);
+                    index->index.base = base;
+                    index->index.index = first;
+                    base = index;
+                }
+            }
+            if (is_slice_expr) {
+                stream_expect_operator(stream, "]");
+                if (hi == NULL) {
+                    hi = new_expression(EXPRESSION_FIELD, token->line, token->column);
+                    hi->field.base = base;
+                    hi->field.name = "length";
+                }
+                Expression *len_expr = hi;
+                if (!(lo->kind == EXPRESSION_INT && lo->int_literal.value == 0)) {
+                    len_expr = new_expression(EXPRESSION_BINARY, token->line, token->column);
+                    len_expr->binary.operator = OP_SUBTRACT;
+                    len_expr->binary.left = hi;
+                    len_expr->binary.right = lo;
+                }
+                Expression *call = new_expression(EXPRESSION_CALL, token->line, token->column);
+                call->call.name = "slice";
+                arena_list_push(&call->call.arguments, base);
+                arena_list_push(&call->call.arguments, lo);
+                arena_list_push(&call->call.arguments, len_expr);
+                base = call;
+            }
         } else if (stream_accept_operator(stream, ".")) {
             Expression *field = new_expression(EXPRESSION_FIELD, token->line, token->column);
             field->field.base = base;
@@ -244,6 +286,18 @@ static Expression *parse_primary(TokenStream *stream) {
             }
             return expression;
         default:
+            if (stream_is_operator(stream, "[", 0) && stream_is_operator(stream, "]", 1)) {
+                Shape *slice_shape = parse_shape(stream);
+                if (slice_shape->kind != TYPE_ARRAY || slice_shape->count >= 0) {
+                    compile_error(slice_shape->line, slice_shape->column, "expected a slice literal like []int{1, 2, 3}");
+                }
+                if (!stream_is_operator(stream, "{", 0)) {
+                    compile_error(stream_current(stream)->line, stream_current(stream)->column, "expected '{' after slice type");
+                }
+                Expression *list = parse_collection_literal(stream, "}", false);
+                list->shape = slice_shape;
+                return parse_postfix(stream, list);
+            }
             if (stream_is_operator(stream, "[", 0)) {
                 return parse_collection_literal(stream, "]", false);
             }

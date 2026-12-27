@@ -4,6 +4,53 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+
+void peephole_x64_assembly(TextBuffer *input) {
+    if (input == NULL || input->data == NULL || input->length == 0) {
+        return;
+    }
+    int32_t line_cap = 2;
+    for (size_t i = 0; i < input->length; i++) {
+        if (input->data[i] == '\n') {
+            line_cap++;
+        }
+    }
+    NativePeepLine *lines = malloc((size_t)line_cap * sizeof *lines);
+    if (lines == NULL) {
+        return;
+    }
+    size_t out_cap = input->length + (size_t)line_cap * 4 + 256;
+    char *out = malloc(out_cap);
+    if (out == NULL) {
+        free(lines);
+        return;
+    }
+    int64_t written = rzc_peephole_x64((uint8_t *)input->data, (int64_t)input->length, lines, line_cap, (uint8_t *)out, (int64_t)out_cap);
+    if (written >= (int64_t)out_cap) {
+        out_cap = (size_t)written + 1;
+        char *grown = realloc(out, out_cap);
+        if (grown == NULL) {
+            free(out);
+            free(lines);
+            return;
+        }
+        out = grown;
+        written = rzc_peephole_x64((uint8_t *)input->data, (int64_t)input->length, lines, line_cap, (uint8_t *)out, (int64_t)out_cap);
+    }
+    free(lines);
+    if (written < 0) {
+        free(out);
+        return;
+    }
+    free(input->data);
+    input->data = out;
+    input->length = (size_t)written;
+    input->capacity = out_cap;
+}
+#else
+
 static PeepLine *split_lines(const TextBuffer *input, int *out_count) {
     int cap = 1024;
     int count = 0;
@@ -195,3 +242,4 @@ void peephole_x64_assembly(TextBuffer *input) {
     free(input->data);
     *input = out;
 }
+#endif

@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -97,7 +98,7 @@
     }
     return net_send_to(udp.socket, (*byte)(payload), i32(length(payload)), &amp;addr)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/net/easy/udp_socket.rz#L62" target="_blank" rel="noopener">libraries/net/easy/udp_socket.rz:62</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/easy/udp_socket.rz#L62" target="_blank" rel="noopener">libraries/net/easy/udp_socket.rz:62</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/UdpSocket/">UdpSocket</a></li><li><a href="/docs/stdlib/net/UdpSocket.bind/">UdpSocket.bind</a></li><li><a href="/docs/stdlib/net/UdpSocket.open_v4/">UdpSocket.open_v4</a></li><li><a href="/docs/stdlib/net/UdpSocket.open_v6/">UdpSocket.open_v6</a></li><li><a href="/docs/stdlib/net/UdpSocket.send_addr/">UdpSocket.send_addr</a></li><li><a href="/docs/stdlib/net/UdpSocket.send_to/">UdpSocket.send_to</a></li><li><a href="/docs/stdlib/net/UdpSocket.recv_from/">UdpSocket.recv_from</a></li><li><a href="/docs/stdlib/net/UdpSocket.peek_from/">UdpSocket.peek_from</a></li><li><a href="/docs/stdlib/net/UdpSocket.set_broadcast/">UdpSocket.set_broadcast</a></li><li><a href="/docs/stdlib/net/UdpSocket.join_multicast/">UdpSocket.join_multicast</a></li><li><a href="/docs/stdlib/net/UdpSocket.leave_multicast/">UdpSocket.leave_multicast</a></li><li><a href="/docs/stdlib/net/UdpSocket.set_multicast_ttl/">UdpSocket.set_multicast_ttl</a></li><li><a href="/docs/stdlib/net/UdpSocket.set_multicast_loop/">UdpSocket.set_multicast_loop</a></li><li><a href="/docs/stdlib/net/UdpSocket.set_timeout/">UdpSocket.set_timeout</a></li><li><a href="/docs/stdlib/net/UdpSocket.port/">UdpSocket.port</a></li><li><a href="/docs/stdlib/net/UdpSocket.close/">UdpSocket.close</a></li></ul>
 
   </main>

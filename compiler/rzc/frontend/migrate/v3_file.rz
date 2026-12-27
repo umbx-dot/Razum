@@ -1,0 +1,158 @@
+import (
+    migrate.v3_file_items
+)
+
+func v3_checked_prefix(p *V3Parser) bool {
+    return v3_is_word(p, "checked", 0) && (v3_is_type_at(p, 1) || p.toks[v3_peek(p, 1)].kind == V3_TOK_WORD)
+}
+
+func v3_parse_global(p *V3Parser, start i32, base i32, name i32) i32 {
+    if v3_shape_ptr_mode(p, base) != V3_PTR_RAW {
+        p.failed = 1
+        return 0
+    }
+    var g i32 = v3_new_node(p, V3_GLOBAL, name)
+    p.nodes[g].line = p.toks[start].line
+    p.nodes[g].col = p.toks[start].col
+    p.nodes[g].first = v3_parse_array_suffix(p, base)
+    if v3_accept_op(p, "=") {
+        p.nodes[g].second = v3_parse_init(p)
+    }
+    v3_end_stmt(p)
+    return g
+}
+
+func v3_parse_item(p *V3Parser, checked_default bool, imp_tail *i32, item_tail *i32) {
+    var start i32 = v3_peek(p, 0)
+    var is_prog bool = v3_is_word(p, "program", 0) && p.toks[v3_peek(p, 1)].kind == V3_TOK_WORD &&
+                      (v3_is_op(p, ";", 2) ||
+                       (v3_at_stmt_end(p, 2) && (v3_is_word(p, "gui", 1) || v3_is_word(p, "console", 1))))
+    if is_prog {
+        var kind i32 = v3_peek(p, 1)
+        if !v3_is_word(p, "gui", 1) && !v3_is_word(p, "console", 1) {
+            p.failed = 1
+            return
+        }
+        p.is_window = v3_tok_eq(&p.toks[kind], "gui") ? 1 : 0
+        v3_take(p)
+        v3_take(p)
+        v3_end_stmt(p)
+        return
+    }
+    if v3_is_kw(p, "import", 0) {
+        v3_link(p, &p.imports_head, imp_tail, v3_parse_import(p))
+        return
+    }
+    if v3_is_kw(p, "struct", 0) {
+        v3_link(p, &p.items_head, item_tail, v3_parse_struct(p))
+        return
+    }
+    if v3_is_kw(p, "enum", 0) {
+        v3_link(p, &p.items_head, item_tail, v3_parse_enum(p))
+        return
+    }
+    if v3_accept_kw(p, "const") {
+        var base i32 = v3_parse_shape(p)
+        var name i32 = v3_expect_name(p)
+        var g i32 = v3_parse_global(p, start, base, name)
+        if g == 0 || p.nodes[g].second == 0 {
+            p.failed = 1
+            return
+        }
+        p.nodes[g].flags = p.nodes[g].flags | V3_FLAG_CONST
+        v3_link(p, &p.items_head, item_tail, g)
+        return
+    }
+    if v3_accept_kw(p, "extern") {
+        var dll i32 = v3_peek(p, 0)
+        if !v3_valid_dll_name(&p.toks[dll]) {
+            p.failed = 1
+            return
+        }
+        v3_take(p)
+        var base i32 = v3_parse_shape(p)
+        var name i32 = v3_expect_name(p)
+        if !v3_is_op(p, "(", 0) {
+            p.failed = 1
+            return
+        }
+        v3_link(p, &p.items_head, item_tail, v3_parse_func(p, start, base, name, dll))
+        return
+    }
+    if v3_is_kw(p, "export", 0) || v3_checked_prefix(p) || v3_starts_decl(p) {
+        var exported bool = v3_accept_kw(p, "export")
+        var checked_mem bool = v3_checked_prefix(p)
+        if checked_mem {
+            v3_take(p)
+        }
+        var infer_res bool = v3_is_word(p, "local", 0) &&
+                             p.toks[v3_peek(p, 1)].kind == V3_TOK_WORD && v3_is_op(p, "(", 2)
+        var base i32 = 0
+        if infer_res {
+            v3_take(p)
+            base = v3_new_node(p, V3_SHAPE, start)
+            p.nodes[base].detail = V3_TY_UNKNOWN
+        } else {
+            base = v3_parse_shape(p)
+        }
+        var name i32 = v3_expect_name(p)
+        if v3_is_op(p, "(", 0) {
+            var fn_node i32 = v3_parse_func(p, start, base, name, -1)
+            if fn_node == 0 {
+                return
+            }
+            if infer_res {
+                if exported || (p.nodes[fn_node].flags & V3_FLAG_PROTO) != 0 {
+                    p.failed = 1
+                    return
+                }
+                if v3_tok_eq(&p.toks[name], "main") {
+                    p.nodes[fn_node].flags = p.nodes[fn_node].flags | V3_FLAG_RESULT_MAIN
+                    p.nodes[base].detail = V3_TY_INT
+                } else {
+                    p.nodes[fn_node].flags = p.nodes[fn_node].flags | V3_FLAG_RESULT_PENDING
+                }
+            }
+            if exported {
+                p.nodes[fn_node].flags = p.nodes[fn_node].flags | V3_FLAG_EXPORT
+            }
+            if checked_mem || checked_default {
+                p.nodes[fn_node].flags = p.nodes[fn_node].flags | V3_FLAG_CHECKED
+            }
+            v3_link(p, &p.items_head, item_tail, fn_node)
+            return
+        }
+        if checked_mem {
+            p.failed = 1
+            return
+        }
+        var g i32 = v3_parse_global(p, start, base, name)
+        if g == 0 {
+            return
+        }
+        if exported {
+            p.nodes[g].flags = p.nodes[g].flags | V3_FLAG_EXPORT
+        }
+        v3_link(p, &p.items_head, item_tail, g)
+        return
+    }
+    p.failed = 1
+}
+
+func v3_parse_source(p *V3Parser) bool {
+    if !v3_lex_all(p) {
+        return false
+    }
+    p.pos = 0
+    var checked_default bool = v3_is_word(p, "checked", 0) && v3_is_op(p, ";", 1)
+    if checked_default {
+        v3_take(p)
+        v3_take(p)
+    }
+    var imp_tail i32 = 0
+    var item_tail i32 = 0
+    for p.toks[v3_peek(p, 0)].kind != V3_TOK_END && p.failed == 0 {
+        v3_parse_item(p, checked_default, &imp_tail, &item_tail)
+    }
+    return p.failed == 0
+}

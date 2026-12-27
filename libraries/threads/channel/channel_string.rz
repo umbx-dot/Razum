@@ -1,0 +1,34 @@
+import (
+    text
+)
+
+func (channel *Channel) send_string(value string) bool {
+    var n int = length(value)
+    var copy_buf *char = new(char, n + 1)
+    if copy_buf == nil {
+        return false
+    }
+    for i := 0; i < n; i++ {
+        copy_buf[i] = value[i]
+    }
+    copy_buf[n] = "\0"
+    if !channel_send(channel, int(copy_buf)) {
+        free(copy_buf)
+        return false
+    }
+    return true
+}
+
+func (channel *Channel) receive_string() (string, bool) {
+    var raw int = 0
+    if !channel_receive(channel, &raw) {
+        return clone(""), false
+    }
+    var ptr *char = (*char)(raw)
+    if ptr == nil {
+        return clone(""), true
+    }
+    var result string = clone(string(ptr))
+    free(ptr)
+    return result, true
+}

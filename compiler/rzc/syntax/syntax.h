@@ -270,6 +270,7 @@ struct Expression {
             bool is_free;
             bool is_print;
             bool is_slice;
+            bool is_append;
             bool is_print_sequence;
             const PointerList *map_keys;
             bool map_membership;

@@ -1,0 +1,153 @@
+import (
+    migrate.v4_stmt_aux
+)
+
+func v4_emit_decl_stmt(b *V4Buf, p *V3Parser, n *V3Node, indent i32) {
+    v4_buf_indent(b, indent)
+    if (n.flags & V3_FLAG_CONST) != 0 {
+        v4_buf_cstr(b, "const ")
+        v4_buf_tok(b, &p.toks[n.tok])
+        v4_buf_cstr(b, " ")
+        v4_emit_shape(b, p, n.first)
+        v4_buf_cstr(b, " = ")
+        v4_emit_init(b, p, n.second, n.first, false)
+    } else if (n.flags & V3_FLAG_INFERRED) != 0 && (n.flags & V3_FLAG_READONLY) != 0 {
+        v4_buf_cstr(b, "const ")
+        v4_buf_tok(b, &p.toks[n.tok])
+        v4_buf_cstr(b, " = ")
+        v4_emit_init(b, p, n.second, n.first, true)
+    } else if (n.flags & V3_FLAG_INFERRED) != 0 {
+        v4_buf_tok(b, &p.toks[n.tok])
+        v4_buf_cstr(b, " := ")
+        v4_emit_init(b, p, n.second, n.first, true)
+    } else {
+        v4_buf_cstr(b, "var ")
+        v4_buf_tok(b, &p.toks[n.tok])
+        v4_buf_cstr(b, " ")
+        v4_emit_shape(b, p, n.first)
+        if n.second != 0 {
+            v4_buf_cstr(b, " = ")
+            v4_emit_init(b, p, n.second, n.first, false)
+        }
+    }
+    v4_buf_cstr(b, "\n")
+}
+
+func v4_emit_stmt(b *V4Buf, p *V3Parser, stmt i32, indent i32) {
+    if stmt == 0 {
+        return
+    }
+    var n *V3Node = &p.nodes[stmt]
+    switch n.kind {
+    case V3_UNSAFE:
+        if !v4_block_has_decl(p, stmt) {
+            v4_emit_block_body(b, p, stmt, indent)
+            return
+        }
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "{\n")
+        v4_emit_block_body(b, p, stmt, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_BLOCK:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "{\n")
+        v4_emit_block_body(b, p, stmt, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_DECL:
+        v4_emit_decl_stmt(b, p, n, indent)
+    case V3_ASSIGN, V3_INC, V3_CALL_STMT:
+        v4_buf_indent(b, indent)
+        v4_emit_simple_inline(b, p, stmt)
+        v4_buf_cstr(b, "\n")
+    case V3_IF:
+        v4_emit_if(b, p, stmt, indent, false)
+    case V3_WHILE:
+        v4_buf_indent(b, indent)
+        if v4_is_literal_true(p, n.first) {
+            v4_buf_cstr(b, "for {\n")
+        } else {
+            v4_buf_cstr(b, "for ")
+            v4_emit_expr(b, p, n.first, 0)
+            v4_buf_cstr(b, " {\n")
+        }
+        v4_emit_block_body(b, p, n.second, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_DO:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "for {\n")
+        v4_emit_block_body(b, p, n.first, indent + 1)
+        v4_buf_indent(b, indent + 1)
+        v4_buf_cstr(b, "if !(")
+        v4_emit_expr(b, p, n.second, 0)
+        v4_buf_cstr(b, ") {\n")
+        v4_buf_indent(b, indent + 2)
+        v4_buf_cstr(b, "break\n")
+        v4_buf_indent(b, indent + 1)
+        v4_buf_cstr(b, "}\n")
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_FOR_EACH:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "for ")
+        if (n.flags & V3_FLAG_INDEX_VAR) != 0 {
+            v4_buf_tok(b, &p.toks[p.nodes[n.first].tok])
+            v4_buf_cstr(b, ", ")
+            v4_buf_tok(b, &p.toks[p.nodes[n.second].tok])
+        } else {
+            v4_buf_cstr(b, "_, ")
+            v4_buf_tok(b, &p.toks[p.nodes[n.first].tok])
+        }
+        v4_buf_cstr(b, " := range ")
+        v4_emit_expr(b, p, n.third, 0)
+        v4_buf_cstr(b, " {\n")
+        v4_emit_block_body(b, p, n.fourth, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_FOR:
+        v4_buf_indent(b, indent)
+        if n.first == 0 && n.second == 0 && n.third == 0 {
+            v4_buf_cstr(b, "for {\n")
+        } else if n.first == 0 && n.third == 0 {
+            v4_buf_cstr(b, "for ")
+            v4_emit_expr(b, p, n.second, 0)
+            v4_buf_cstr(b, " {\n")
+        } else {
+            v4_buf_cstr(b, "for ")
+            v4_emit_simple_inline(b, p, n.first)
+            v4_buf_cstr(b, "; ")
+            v4_emit_expr(b, p, n.second, 0)
+            v4_buf_cstr(b, "; ")
+            v4_emit_simple_inline(b, p, n.third)
+            v4_buf_cstr(b, " {\n")
+        }
+        v4_emit_block_body(b, p, n.fourth, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}\n")
+    case V3_SWITCH:
+        v4_emit_switch(b, p, stmt, indent)
+    case V3_RETURN:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "return")
+        if n.first != 0 {
+            v4_buf_cstr(b, " ")
+            v4_emit_expr(b, p, n.first, 0)
+        }
+        v4_buf_cstr(b, "\n")
+    case V3_BREAK:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "break\n")
+    case V3_CONTINUE:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "continue\n")
+    case V3_ASM:
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "asm {")
+        v4_buf_tok(b, &p.toks[n.tok])
+        v4_buf_cstr(b, "}\n")
+    default:
+        return
+    }
+}

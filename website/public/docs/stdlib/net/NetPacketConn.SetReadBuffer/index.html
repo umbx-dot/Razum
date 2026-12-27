@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,8 @@
     
 <h1><code>NetPacketConn.SetReadBuffer</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/net/"><code>net</code></a> | kind: <code>method</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func (pc *NetPacketConn) SetReadBuffer(size i32) error</code></pre></div><h2>Import</h2>
+<p>Resize the kernel receive buffer (SO_RCVBUF) in bytes.</p><div class="sig-box"><pre><code class="lang-razum">func (pc *NetPacketConn) SetReadBuffer(size i32) error</code></pre></div><h2>Usage Example</h2>
+<pre><code class="lang-razum">pc.SetReadBuffer(4194304)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;net&quot;
 )</code></pre><h2>Receiver</h2>
@@ -99,7 +101,7 @@
     }
     return nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/net/go_packet.rz#L100" target="_blank" rel="noopener">libraries/net/go_packet.rz:100</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_packet.rz#L100" target="_blank" rel="noopener">libraries/net/go_packet.rz:100</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/NetPacketConn/">NetPacketConn</a></li><li><a href="/docs/stdlib/net/net.ListenPacket/">net.ListenPacket</a></li><li><a href="/docs/stdlib/net/NetPacketConn.ReadFrom/">NetPacketConn.ReadFrom</a></li><li><a href="/docs/stdlib/net/NetPacketConn.WriteTo/">NetPacketConn.WriteTo</a></li><li><a href="/docs/stdlib/net/NetPacketConn.ReadBatch/">NetPacketConn.ReadBatch</a></li><li><a href="/docs/stdlib/net/NetPacketConn.WriteBatch/">NetPacketConn.WriteBatch</a></li><li><a href="/docs/stdlib/net/NetPacketConn.SetWriteBuffer/">NetPacketConn.SetWriteBuffer</a></li><li><a href="/docs/stdlib/net/NetPacketConn.Port/">NetPacketConn.Port</a></li><li><a href="/docs/stdlib/net/NetPacketConn.Socket/">NetPacketConn.Socket</a></li><li><a href="/docs/stdlib/net/NetPacketConn.Close/">NetPacketConn.Close</a></li></ul>
 
   </main>

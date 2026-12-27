@@ -665,3 +665,32 @@ html[data-theme="dark"] .btn-accent:hover {
   .wiki-main { padding: 20px 16px 48px; }
   .search-input { width: 150px; }
 }
+
+.lowlevel-box {
+  border: 1px solid var(--border);
+  background: var(--bg-alt);
+  padding: 10px 14px;
+  margin: 10px 0 20px;
+}
+.lowlevel-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--link);
+  user-select: none;
+}
+.lowlevel-box[open] summary {
+  margin-bottom: 12px;
+}
+.search-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.search-desc {
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

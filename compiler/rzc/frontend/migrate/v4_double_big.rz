@@ -1,0 +1,102 @@
+import (
+    migrate.v4_buf
+)
+
+const V4_BIG_BASE u64 = 1000000000
+
+type V4Big struct {
+    limbs [92]u32
+    len i32
+}
+
+func v4_big_set_u64(x *V4Big, val u64) {
+    x.len = 0
+    var v u64 = val
+    for v > 0 {
+        x.limbs[x.len] = u32(v % V4_BIG_BASE)
+        v = v / V4_BIG_BASE
+        x.len++
+    }
+    if x.len == 0 {
+        x.limbs[0] = 0
+        x.len = 1
+    }
+}
+
+func v4_big_mul(x *V4Big, factor u32) {
+    var carry u64 = 0
+    for i := i32(0); i < x.len; i++ {
+        var prod u64 = u64(x.limbs[i]) * u64(factor) + carry
+        x.limbs[i] = u32(prod % V4_BIG_BASE)
+        carry = prod / V4_BIG_BASE
+    }
+    for carry > 0 && x.len < 92 {
+        x.limbs[x.len] = u32(carry % V4_BIG_BASE)
+        carry = carry / V4_BIG_BASE
+        x.len++
+    }
+}
+
+func v4_big_mul_pow2(x *V4Big, k i32) {
+    var rem i32 = k
+    for rem >= 29 {
+        v4_big_mul(x, u32(536870912))
+        rem -= 29
+    }
+    if rem > 0 {
+        v4_big_mul(x, u32(1) << u32(rem))
+    }
+}
+
+func v4_big_mul_pow5(x *V4Big, k i32) {
+    var rem i32 = k
+    for rem >= 13 {
+        v4_big_mul(x, u32(1220703125))
+        rem -= 13
+    }
+    for rem > 0 {
+        v4_big_mul(x, u32(5))
+        rem--
+    }
+}
+
+func v4_big_cmp(a *V4Big, b *V4Big) i32 {
+    if a.len != b.len {
+        return a.len < b.len ? -1 : 1
+    }
+    for i := a.len - 1; i >= 0; i-- {
+        if a.limbs[i] != b.limbs[i] {
+            return a.limbs[i] < b.limbs[i] ? -1 : 1
+        }
+    }
+    return 0
+}
+
+func v4_big_to_digits(x *V4Big, out *byte) i32 {
+    var n i32 = 0
+    var top u32 = x.limbs[x.len - 1]
+    var tmp [12]byte
+    var tn i32 = 0
+    if top == 0 {
+        out[0] = byte(48)
+        return 1
+    }
+    for top > 0 {
+        tmp[tn] = byte(48 + top % 10)
+        top = top / 10
+        tn++
+    }
+    for i := tn - 1; i >= 0; i-- {
+        out[n] = tmp[i]
+        n++
+    }
+    for li := x.len - 2; li >= 0; li-- {
+        var v u32 = x.limbs[li]
+        for k := i32(8); k >= 0; k-- {
+            out[n + k] = byte(48 + v % 10)
+            v = v / 10
+        }
+        n += 9
+    }
+    return n
+}

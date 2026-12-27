@@ -1,0 +1,148 @@
+import (
+    migrate.v4_expr
+)
+
+func v4_emit_stmt(b *V4Buf, p *V3Parser, stmt i32, indent i32)
+
+func v4_block_has_decl(p *V3Parser, blk i32) bool {
+    var cur i32 = p.nodes[blk].first
+    for cur != 0 {
+        if p.nodes[cur].kind == V3_DECL {
+            return true
+        }
+        cur = p.nodes[cur].next
+    }
+    return false
+}
+
+func v4_is_literal_true(p *V3Parser, expr i32) bool {
+    if expr == 0 {
+        return false
+    }
+    var n *V3Node = &p.nodes[expr]
+    return n.kind == V3_INT && (n.flags & V3_FLAG_BOOL) != 0 && n.val != 0
+}
+
+func v4_emit_simple_inline(b *V4Buf, p *V3Parser, stmt i32) {
+    if stmt == 0 {
+        return
+    }
+    var n *V3Node = &p.nodes[stmt]
+    switch n.kind {
+    case V3_DECL:
+        if (n.flags & V3_FLAG_INFERRED) != 0 {
+            v4_buf_tok(b, &p.toks[n.tok])
+            v4_buf_cstr(b, " := ")
+            v4_emit_init(b, p, n.second, n.first, true)
+        } else if n.second != 0 && v4_shape_is_simple_cast(p, n.first) {
+            v4_buf_tok(b, &p.toks[n.tok])
+            v4_buf_cstr(b, " := ")
+            var init_node *V3Node = &p.nodes[n.second]
+            if p.nodes[n.first].detail == V3_TY_LONG && init_node.kind == V3_INT &&
+               (init_node.flags & (V3_FLAG_BOOL | V3_FLAG_NULL)) == 0 {
+                v4_emit_expr(b, p, n.second, 0)
+            } else {
+                v4_emit_shape(b, p, n.first)
+                v4_buf_cstr(b, "(")
+                v4_emit_expr(b, p, n.second, 0)
+                v4_buf_cstr(b, ")")
+            }
+        } else {
+            v4_buf_cstr(b, "var ")
+            v4_buf_tok(b, &p.toks[n.tok])
+            v4_buf_cstr(b, " ")
+            v4_emit_shape(b, p, n.first)
+            if n.second != 0 {
+                v4_buf_cstr(b, " = ")
+                v4_emit_init(b, p, n.second, n.first, false)
+            }
+        }
+    case V3_ASSIGN:
+        v4_emit_expr(b, p, n.first, 0)
+        v4_buf_cstr(b, " ")
+        v4_buf_cstr(b, v4_assign_op_text(n.detail))
+        v4_buf_cstr(b, " ")
+        v4_emit_expr(b, p, n.second, 0)
+    case V3_INC:
+        v4_emit_expr(b, p, n.first, 12)
+        v4_buf_cstr(b, (n.flags & V3_FLAG_INC) != 0 ? "++" : "--")
+    case V3_CALL_STMT:
+        v4_emit_expr(b, p, n.first, 0)
+    default:
+        return
+    }
+}
+
+func v4_emit_block_body(b *V4Buf, p *V3Parser, blk i32, indent i32) {
+    if blk == 0 {
+        return
+    }
+    var n *V3Node = &p.nodes[blk]
+    if n.kind != V3_BLOCK && n.kind != V3_UNSAFE {
+        v4_emit_stmt(b, p, blk, indent)
+        return
+    }
+    var cur i32 = n.first
+    for cur != 0 {
+        v4_emit_stmt(b, p, cur, indent)
+        cur = p.nodes[cur].next
+    }
+}
+
+func v4_emit_if(b *V4Buf, p *V3Parser, stmt i32, indent i32, is_else_if bool) {
+    var n *V3Node = &p.nodes[stmt]
+    if !is_else_if {
+        v4_buf_indent(b, indent)
+    }
+    v4_buf_cstr(b, "if ")
+    v4_emit_expr(b, p, n.first, 0)
+    v4_buf_cstr(b, " {\n")
+    v4_emit_block_body(b, p, n.second, indent + 1)
+    v4_buf_indent(b, indent)
+    v4_buf_cstr(b, "}")
+    if n.third != 0 {
+        if p.nodes[n.third].kind == V3_IF {
+            v4_buf_cstr(b, " else ")
+            v4_emit_if(b, p, n.third, indent, true)
+            return
+        }
+        v4_buf_cstr(b, " else {\n")
+        v4_emit_block_body(b, p, n.third, indent + 1)
+        v4_buf_indent(b, indent)
+        v4_buf_cstr(b, "}")
+    }
+    v4_buf_cstr(b, "\n")
+}
+
+func v4_emit_switch(b *V4Buf, p *V3Parser, stmt i32, indent i32) {
+    var n *V3Node = &p.nodes[stmt]
+    v4_buf_indent(b, indent)
+    v4_buf_cstr(b, "switch ")
+    v4_emit_expr(b, p, n.first, 0)
+    v4_buf_cstr(b, " {\n")
+    var cs i32 = n.second
+    for cs != 0 {
+        var entry *V3Node = &p.nodes[cs]
+        v4_buf_indent(b, indent)
+        if (entry.flags & V3_FLAG_DEFAULT) != 0 {
+            v4_buf_cstr(b, "default:\n")
+        } else {
+            v4_buf_cstr(b, "case ")
+            var v i32 = entry.first
+            var first bool = true
+            for v != 0 {
+                if !first {
+                    v4_buf_cstr(b, ", ")
+                }
+                v4_emit_expr(b, p, v, 0)
+                first = false
+                v = p.nodes[v].next
+            }
+            v4_buf_cstr(b, ":\n")
+        }
+        v4_emit_block_body(b, p, entry.second, indent + 1)
+        cs = entry.next
+    }
+    v4_buf_indent(b, indent)
+    v4_buf_cstr(b, "}\n")
+}

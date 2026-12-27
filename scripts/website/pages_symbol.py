@@ -1,4 +1,28 @@
 from .layout import code_block, esc, gh_link, table_html, wiki_page, write_page
+from .stdlib_docs import SYMBOL_DOCS
+
+
+def lookup_doc(pkg: str, name: str):
+    if name in SYMBOL_DOCS:
+        return SYMBOL_DOCS[name]
+    prefixed = f"{pkg}.{name}"
+    if prefixed in SYMBOL_DOCS:
+        return SYMBOL_DOCS[prefixed]
+    return None
+
+
+def unpack_hint(name: str, returns: list) -> str:
+    if len(returns) <= 1:
+        return ""
+    vars_out = []
+    for i, rt in enumerate(returns):
+        if i == len(returns) - 1 and rt == "error":
+            vars_out.append("err")
+        elif i == 1 and rt == "bool":
+            vars_out.append("ok")
+        else:
+            vars_out.append(chr(97 + i))
+    return f'<p class="lead">Returns <strong>{len(returns)} values</strong>. Unpack them as <code>{", ".join(vars_out)} := {esc(name)}(...)</code> (use <code>_</code> to ignore an unused value).</p>'
 
 
 def build_symbol_page(pkg: str, sym: dict, siblings: list):
@@ -6,9 +30,16 @@ def build_symbol_page(pkg: str, sym: dict, siblings: list):
     title = sym["name"]
     files_html = " ".join(gh_link(path, f"{path}:{line}", line=line) for path, line in sym["files"])
     import_src = f'import (\n    "{pkg}"\n)'
+    info = lookup_doc(pkg, title)
 
     sections = []
+    if info:
+        sections.append(f"<p>{esc(info[0])}</p>")
     sections.append(f'<div class="sig-box"><pre><code class="lang-razum">{esc(sym["signature"])}</code></pre></div>')
+    if kind in ("func", "method") and len(sym["returns"]) > 1:
+        sections.append(unpack_hint(title, sym["returns"]))
+    if info and info[1]:
+        sections.append(f"<h2>Usage Example</h2>\n{code_block(info[1], 'razum')}")
     sections.append(f"<h2>Import</h2>\n{code_block(import_src, 'razum')}")
 
     if kind in ("func", "method"):

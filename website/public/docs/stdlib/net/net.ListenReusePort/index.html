@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,8 @@
     
 <h1><code>net.ListenReusePort</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/net/"><code>net</code></a> | kind: <code>func</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func net__ListenReusePort(network string, address string) (*NetListener, error)</code></pre></div><h2>Import</h2>
+<p>Start a non-blocking TCP listener with SO_REUSEPORT for multi-core servers.</p><div class="sig-box"><pre><code class="lang-razum">func net__ListenReusePort(network string, address string) (*NetListener, error)</code></pre></div><p class="lead">Returns <strong>2 values</strong>. Unpack them as <code>a, err := net.ListenReusePort(...)</code> (use <code>_</code> to ignore an unused value).</p><h2>Usage Example</h2>
+<pre><code class="lang-razum">ln, err := net.ListenReusePort(&quot;tcp4&quot;, &quot;:8080&quot;)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;net&quot;
 )</code></pre><h2>Parameters</h2>
@@ -93,7 +95,7 @@
     ln, err := net_listen_opts(network, address, true, true)
     return ln, err
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/net/go_poller.rz#L135" target="_blank" rel="noopener">libraries/net/go_poller.rz:135</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_poller.rz#L135" target="_blank" rel="noopener">libraries/net/go_poller.rz:135</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/NetPoller/">NetPoller</a></li><li><a href="/docs/stdlib/net/net.NewPoller/">net.NewPoller</a></li><li><a href="/docs/stdlib/net/NetPoller.Add/">NetPoller.Add</a></li><li><a href="/docs/stdlib/net/NetPoller.Mod/">NetPoller.Mod</a></li><li><a href="/docs/stdlib/net/NetPoller.Del/">NetPoller.Del</a></li><li><a href="/docs/stdlib/net/NetPoller.Wait/">NetPoller.Wait</a></li><li><a href="/docs/stdlib/net/NetPoller.Close/">NetPoller.Close</a></li><li><a href="/docs/stdlib/net/net_listen_opts/">net_listen_opts</a></li><li><a href="/docs/stdlib/net/net.ListenNonBlock/">net.ListenNonBlock</a></li><li><a href="/docs/stdlib/net/NetListener.AcceptNonBlock/">NetListener.AcceptNonBlock</a></li></ul>
 
   </main>

@@ -1,0 +1,112 @@
+import (
+    migrate.v3_file_types
+)
+
+func v3_valid_dll_name(t *V3Token) bool {
+    if t.kind != V3_TOK_STRING || t.len <= 2 {
+        return false
+    }
+    var n int = t.len - 2
+    var s *byte = &t.start[1]
+    if n > 4 {
+        var b0 i32 = i32(s[n - 4])
+        var b1 i32 = i32(s[n - 3]) | 32
+        var b2 i32 = i32(s[n - 2]) | 32
+        var b3 i32 = i32(s[n - 1]) | 32
+        if b0 == "." && b1 == "d" && b2 == "l" && b3 == "l" {
+            n -= 4
+        }
+    }
+    for i := int(0); i < n; i++ {
+        if !v3_is_word_part(i32(s[i])) {
+            return false
+        }
+    }
+    return true
+}
+
+func v3_parse_param(p *V3Parser, allow_sized bool) i32 {
+    var start i32 = v3_peek(p, 0)
+    if !v3_starts_decl(p) {
+        p.failed = 1
+        return 0
+    }
+    var base i32 = v3_parse_shape(p)
+    var name i32 = v3_expect_name(p)
+    var shape i32 = v3_parse_array_suffix(p, base)
+    if shape != 0 && p.nodes[shape].detail == V3_TY_ARRAY &&
+       (p.nodes[shape].flags & V3_SHAPE_FIXED) != 0 && !allow_sized {
+        p.failed = 1
+        return 0
+    }
+    var prm i32 = v3_new_node(p, V3_PARAM, name)
+    p.nodes[prm].line = p.toks[start].line
+    p.nodes[prm].col = p.toks[start].col
+    p.nodes[prm].first = shape
+    return prm
+}
+
+func v3_parse_func(p *V3Parser, start i32, ret i32, name i32, dll_tok i32) i32 {
+    var fn_node i32 = v3_new_node(p, V3_FUNC, name)
+    p.nodes[fn_node].line = p.toks[start].line
+    p.nodes[fn_node].col = p.toks[start].col
+    p.nodes[fn_node].first = ret
+    p.nodes[fn_node].fourth = dll_tok
+    var phead i32 = 0
+    var ptail i32 = 0
+    v3_expect_op(p, "(")
+    if !v3_is_op(p, ")", 0) {
+        for p.failed == 0 {
+            v3_link(p, &phead, &ptail, v3_parse_param(p, dll_tok >= 0))
+            if !v3_accept_op(p, ",") {
+                break
+            }
+        }
+    }
+    v3_expect_op(p, ")")
+    p.nodes[fn_node].second = phead
+    if v3_is_word(p, "from", 0) {
+        v3_take(p)
+        var src i32 = v3_expect_name(p)
+        if ret == 0 || p.nodes[ret].detail != V3_TY_ARRAY || v3_shape_ptr_mode(p, ret) != V3_PTR_SHARED {
+            p.failed = 1
+            return 0
+        }
+        var found i32 = 0
+        var idx i32 = 1
+        var cur i32 = phead
+        for cur != 0 {
+            var pt *V3Token = &p.toks[p.nodes[cur].tok]
+            var st *V3Token = &p.toks[src]
+            if pt.len == st.len && v3_shape_ptr_mode(p, p.nodes[cur].first) == V3_PTR_SHARED {
+                var same bool = true
+                for k := int(0); k < pt.len; k++ {
+                    if pt.start[k] != st.start[k] {
+                        same = false
+                        break
+                    }
+                }
+                if same {
+                    found = idx
+                    break
+                }
+            }
+            idx++
+            cur = p.nodes[cur].next
+        }
+        if found == 0 {
+            p.failed = 1
+            return 0
+        }
+        p.nodes[fn_node].detail = found
+    }
+    if dll_tok >= 0 {
+        p.nodes[fn_node].flags = V3_FLAG_EXTERN
+        v3_end_stmt(p)
+    } else if v3_accept_op(p, ";") {
+        p.nodes[fn_node].flags = V3_FLAG_PROTO
+    } else {
+        p.nodes[fn_node].third = v3_parse_block(p)
+    }
+    return fn_node
+}

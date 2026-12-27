@@ -1,0 +1,172 @@
+import (
+    migrate.v3_shape
+)
+
+func v3_parse_args(p *V3Parser) i32 {
+    v3_expect_op(p, "(")
+    var head i32 = 0
+    var tail i32 = 0
+    if !v3_is_op(p, ")", 0) {
+        for p.failed == 0 {
+            v3_link(p, &head, &tail, v3_parse_expr(p))
+            if !v3_accept_op(p, ",") {
+                break
+            }
+        }
+    }
+    v3_expect_op(p, ")")
+    return head
+}
+
+func v3_parse_postfix(p *V3Parser, base i32) i32 {
+    for p.failed == 0 {
+        var tok i32 = v3_peek(p, 0)
+        if v3_is_op(p, "(", 0) {
+            var call i32 = v3_new_node(p, V3_CALL, tok)
+            p.nodes[call].first = base
+            p.nodes[call].second = v3_parse_args(p)
+            base = call
+        } else if v3_accept_op(p, "[") {
+            var idx i32 = v3_new_node(p, V3_INDEX, tok)
+            p.nodes[idx].first = base
+            p.nodes[idx].second = v3_parse_expr(p)
+            v3_expect_op(p, "]")
+            base = idx
+        } else if v3_accept_op(p, ".") || v3_accept_op(p, "->") {
+            var fld i32 = v3_new_node(p, V3_FIELD_EXPR, tok)
+            var name i32 = v3_expect_name(p)
+            p.nodes[fld].tok = name
+            p.nodes[fld].first = base
+            base = fld
+        } else {
+            return base
+        }
+    }
+    return base
+}
+
+func v3_parse_init(p *V3Parser) i32
+
+func v3_parse_collection(p *V3Parser, closing string, mapping bool) i32 {
+    var open i32 = v3_take(p)
+    var list i32 = v3_new_node(p, V3_LIST, open)
+    if mapping {
+        p.nodes[list].flags = V3_FLAG_MAPPING
+    }
+    var head i32 = 0
+    var tail i32 = 0
+    for !v3_is_op(p, closing, 0) && p.failed == 0 {
+        if mapping {
+            var key i32 = v3_peek(p, 0)
+            if p.toks[key].kind != V3_TOK_STRING {
+                p.failed = 1
+                return 0
+            }
+            v3_take(p)
+            v3_expect_op(p, ":")
+            var val i32 = v3_parse_init(p)
+            var pair i32 = v3_new_node(p, V3_MAP_PAIR, key)
+            p.nodes[pair].first = val
+            v3_link(p, &head, &tail, pair)
+        } else {
+            v3_link(p, &head, &tail, v3_parse_init(p))
+        }
+        if !v3_accept_op(p, ",") {
+            break
+        }
+    }
+    v3_expect_op(p, closing)
+    p.nodes[list].first = head
+    return list
+}
+
+func v3_parse_init(p *V3Parser) i32 {
+    if !v3_is_op(p, "{", 0) {
+        return v3_parse_expr(p)
+    }
+    var mapping bool = p.toks[v3_peek(p, 1)].kind == V3_TOK_STRING && v3_is_op(p, ":", 2)
+    return v3_parse_collection(p, "}", mapping)
+}
+
+func v3_emit_fmt_text(p *V3Parser, c *V3Cursor, start int, len int, line i32, col i32, head *i32, tail *i32) {
+    var tok i32 = v3_emit_tok(p, V3_TOK_STRING, &c.src[start], len, line, col, 0, V3_TOK_FLAG_FMT_TEXT)
+    if tok < 0 {
+        return
+    }
+    var node i32 = v3_new_node(p, V3_STRING, tok)
+    v3_link(p, head, tail, node)
+}
+
+func v3_parse_format(p *V3Parser, fmt_tok i32) i32 {
+    var t *V3Token = &p.toks[fmt_tok]
+    var node i32 = v3_new_node(p, V3_FORMAT, fmt_tok)
+    var head i32 = 0
+    var tail i32 = 0
+    var c V3Cursor
+    c.src = t.start
+    c.len = t.len - 1
+    c.pos = 2
+    c.line = t.line
+    c.col = t.col + 2
+    c.failed = 0
+    var lit_start int = c.pos
+    var lit_line i32 = c.line
+    var lit_col i32 = c.col
+    for c.pos < c.len && p.failed == 0 && c.failed == 0 {
+        var ch i32 = v3_cur_peek(&c, 0)
+        if (ch == "{" || ch == "}") && v3_cur_peek(&c, 1) == ch {
+            v3_cur_adv(&c, 2)
+        } else if ch == "{" {
+            if c.pos > lit_start {
+                v3_emit_fmt_text(p, &c, lit_start, c.pos - lit_start, lit_line, lit_col, &head, &tail)
+            }
+            v3_cur_adv(&c, 1)
+            var saved_pos i32 = p.pos
+            var expr_start i32 = p.tok_count
+            var depth i32 = 0
+            for c.failed == 0 && p.failed == 0 {
+                v3_skip_trivia(&c)
+                if c.failed != 0 || c.pos >= c.len {
+                    p.failed = 1
+                    return 0
+                }
+                var nxt i32 = v3_cur_peek(&c, 0)
+                if nxt == "}" && depth == 0 {
+                    v3_emit_tok(p, V3_TOK_END, &c.src[c.pos], 0, c.line, c.col, 0, 0)
+                    v3_cur_adv(&c, 1)
+                    break
+                }
+                if nxt == "{" {
+                    depth++
+                } else if nxt == "}" {
+                    depth--
+                }
+                v3_lex_one(p, &c)
+            }
+            if c.failed != 0 || p.failed != 0 {
+                p.failed = 1
+                return 0
+            }
+            p.pos = expr_start
+            var expr i32 = v3_parse_expr(p)
+            if p.toks[v3_peek(p, 0)].kind != V3_TOK_END {
+                p.failed = 1
+                return 0
+            }
+            p.pos = saved_pos
+            v3_link(p, &head, &tail, expr)
+            lit_start = c.pos
+            lit_line = c.line
+            lit_col = c.col
+        } else if ch == 92 {
+            v3_cur_adv(&c, 2)
+        } else {
+            v3_cur_adv(&c, 1)
+        }
+    }
+    if c.pos > lit_start || head == 0 {
+        v3_emit_fmt_text(p, &c, lit_start, c.pos - lit_start, lit_line, lit_col, &head, &tail)
+    }
+    p.nodes[node].first = head
+    return node
+}

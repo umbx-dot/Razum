@@ -19,6 +19,7 @@ def build_docs_hub(packages):
 {table_html(
     ["Page", "Topics"],
     [
+        ['<a href="/docs/cookbook/">Cookbook &amp; Recipes</a>', "Copy-pasteable examples for files, strings, error checking, channels, TCP/UDP servers, epoll, HTTP, JSON, and SHA-256"],
         ['<a href="/get-started/">Get Started</a>', "Installation, <code>rz init</code>, building, formatting, cross-compiling, and migrating from 0.3"],
         ['<a href="/docs/language/">Language Reference</a>', "Imports, scalar and composite types, functions, multi-return errors, control flow, ownership, nil safety, <code>go</code> concurrency, warnings, and C FFI"],
         ['<a href="/download/">Download</a>', "Prebuilt releases, CMake bootstrap, VS Code extension, and <code>rzc.wasm</code>"],
@@ -135,12 +136,13 @@ defer conn.Close()''', "razum")}
 )
 
 func main() {
-    ch := channel_new(8)
+    ch := threads.NewChannel(8)
+    defer ch.Free()
     go func() {
-        ch.put(42)
+        ch.SendString("hello from worker")
     }()
-    fmt.Println(ch.take())
-    ch.free()
+    msg, _ := ch.ReceiveString()
+    fmt.Println(msg)
 }''', "razum")}
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>

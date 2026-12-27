@@ -1,0 +1,192 @@
+import (
+    migrate.v3_stmt
+)
+
+func v3_is_mul_stmt(p *V3Parser, from i32) bool {
+    for j := i32(from); j < p.tok_count; j++ {
+        var pt *V3Token = &p.toks[j]
+        if pt.kind != V3_TOK_OP {
+            continue
+        }
+        if pt.len == 1 && pt.start[0] == "{" {
+            return false
+        }
+        var off i32 = j - p.pos
+        if (pt.len == 1 && (pt.start[0] == ";" || pt.start[0] == "}")) ||
+           v3_assign_op_at(p, off) >= 0 || v3_is_op(p, "++", off) || v3_is_op(p, "--", off) {
+            return true
+        }
+    }
+    return false
+}
+
+func v3_wrapped_cond(p *V3Parser) bool {
+    if !v3_is_op(p, "(", 0) || v3_is_type_at(p, 1) {
+        return false
+    }
+    var depth i32 = 1
+    for i := i32(p.pos + 1); i < p.tok_count; i++ {
+        var t *V3Token = &p.toks[i]
+        if t.kind != V3_TOK_OP || t.len != 1 {
+            continue
+        }
+        if t.start[0] == "(" {
+            depth++
+        } else if t.start[0] == ")" {
+            depth--
+            if depth == 0 {
+                var next i32 = i + 1 - p.pos
+                var after *V3Token = &p.toks[v3_peek(p, next)]
+                if after.kind != V3_TOK_OP || (after.len == 1 && after.start[0] == "{") { return true }
+                if v3_is_op(p, "*", next) && v3_is_mul_stmt(p, i + 2) { return true }
+                return !v3_starts_binary(p, next) && !v3_is_op(p, "?", next) &&
+                       !v3_is_op(p, ".", next) && !v3_is_op(p, "->", next) && !v3_is_op(p, "[", next)
+            }
+        }
+    }
+    return true
+}
+
+func v3_parse_cond(p *V3Parser, body bool) i32 {
+    if v3_wrapped_cond(p) {
+        v3_take(p)
+        var c i32 = v3_parse_expr(p)
+        v3_expect_op(p, ")")
+        return c
+    }
+    var c i32 = v3_parse_expr(p)
+    if body && !v3_is_op(p, "{", 0) {
+        v3_expect_op(p, "{")
+    }
+    return c
+}
+
+func v3_parse_for_each(p *V3Parser, start i32) i32 {
+    var loop i32 = v3_new_node(p, V3_FOR_EACH, start)
+    var first i32 = v3_expect_name(p)
+    p.nodes[loop].first = v3_new_node(p, V3_NAME, first)
+    if v3_accept_op(p, ",") {
+        var second i32 = v3_expect_name(p)
+        p.nodes[loop].second = v3_new_node(p, V3_NAME, second)
+        p.nodes[loop].flags = V3_FLAG_INDEX_VAR
+    }
+    if !v3_is_word(p, "in", 0) {
+        p.failed = 1
+        return 0
+    }
+    v3_take(p)
+    p.nodes[loop].third = v3_parse_expr(p)
+    p.nodes[loop].fourth = v3_parse_block(p)
+    return loop
+}
+
+func v3_parse_case(p *V3Parser) i32 {
+    var start i32 = v3_peek(p, 0)
+    var cs i32 = v3_new_node(p, V3_CASE, start)
+    var vhead i32 = 0
+    var vtail i32 = 0
+    if v3_accept_kw(p, "default") {
+        p.nodes[cs].flags = V3_FLAG_DEFAULT
+    } else if v3_accept_kw(p, "case") {
+        for p.failed == 0 {
+            v3_link(p, &vhead, &vtail, v3_parse_expr(p))
+            if !v3_accept_op(p, ",") {
+                break
+            }
+        }
+    } else {
+        p.failed = 1
+        return 0
+    }
+    v3_expect_op(p, ":")
+    var body i32 = v3_new_node(p, V3_BLOCK, start)
+    var bhead i32 = 0
+    var btail i32 = 0
+    for !v3_is_kw(p, "case", 0) && !v3_is_kw(p, "default", 0) && !v3_is_op(p, "}", 0) &&
+        p.toks[v3_peek(p, 0)].kind != V3_TOK_END && p.failed == 0 {
+        v3_link(p, &bhead, &btail, v3_parse_stmt(p))
+    }
+    p.nodes[body].first = bhead
+    p.nodes[cs].first = vhead
+    p.nodes[cs].second = body
+    return cs
+}
+
+func v3_parse_ctrl(p *V3Parser, start i32) i32 {
+    if v3_accept_kw(p, "if") {
+        var st i32 = v3_new_node(p, V3_IF, start)
+        p.nodes[st].first = v3_parse_cond(p, true)
+        p.nodes[st].second = v3_parse_stmt(p)
+        if v3_accept_kw(p, "else") {
+            p.nodes[st].third = v3_parse_stmt(p)
+        }
+        return st
+    }
+    if v3_accept_kw(p, "while") {
+        var st i32 = v3_new_node(p, V3_WHILE, start)
+        p.nodes[st].first = v3_parse_cond(p, true)
+        p.nodes[st].second = v3_parse_stmt(p)
+        return st
+    }
+    if v3_accept_kw(p, "for") {
+        if p.toks[v3_peek(p, 0)].kind == V3_TOK_WORD {
+            return v3_parse_for_each(p, start)
+        }
+        var st i32 = v3_new_node(p, V3_FOR, start)
+        v3_expect_op(p, "(")
+        if !v3_is_op(p, ";", 0) {
+            p.nodes[st].first = v3_starts_decl(p) ? v3_parse_decl(p, false) : v3_parse_simple(p)
+        }
+        v3_expect_op(p, ";")
+        if !v3_is_op(p, ";", 0) {
+            p.nodes[st].second = v3_parse_expr(p)
+        }
+        v3_expect_op(p, ";")
+        if !v3_is_op(p, ")", 0) {
+            p.nodes[st].third = v3_parse_simple(p)
+        }
+        v3_expect_op(p, ")")
+        p.nodes[st].fourth = v3_parse_stmt(p)
+        return st
+    }
+    if v3_accept_kw(p, "do") {
+        var st i32 = v3_new_node(p, V3_DO, start)
+        p.nodes[st].first = v3_parse_stmt(p)
+        if !v3_accept_kw(p, "while") {
+            p.failed = 1
+            return 0
+        }
+        p.nodes[st].second = v3_parse_cond(p, false)
+        v3_end_stmt(p)
+        return st
+    }
+    if v3_accept_kw(p, "switch") {
+        var st i32 = v3_new_node(p, V3_SWITCH, start)
+        p.nodes[st].first = v3_parse_cond(p, true)
+        v3_expect_op(p, "{")
+        var head i32 = 0
+        var tail i32 = 0
+        for !v3_accept_op(p, "}") && p.failed == 0 {
+            v3_link(p, &head, &tail, v3_parse_case(p))
+        }
+        p.nodes[st].second = head
+        return st
+    }
+    if v3_accept_kw(p, "return") {
+        var st i32 = v3_new_node(p, V3_RETURN, start)
+        if !v3_is_op(p, ";", 0) && !v3_is_op(p, "}", 0) && p.toks[v3_peek(p, 0)].kind != V3_TOK_END {
+            p.nodes[st].first = v3_parse_expr(p)
+        }
+        v3_end_stmt(p)
+        return st
+    }
+    if v3_accept_kw(p, "break") {
+        v3_end_stmt(p)
+        return v3_new_node(p, V3_BREAK, start)
+    }
+    if v3_accept_kw(p, "continue") {
+        v3_end_stmt(p)
+        return v3_new_node(p, V3_CONTINUE, start)
+    }
+    return 0
+}

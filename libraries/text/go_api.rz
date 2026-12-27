@@ -1,0 +1,154 @@
+func text__Reverse(s string) string {
+    var n int = length(s)
+    var buf []char = make([]char, n + 1)
+    for i := 0; i < n; i++ {
+        buf[i] = s[n - 1 - i]
+    }
+    buf[n] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__ToUpper(s string) string {
+    var n int = length(s)
+    var buf []char = make([]char, n + 1)
+    copy(buf, s)
+    to_upper(buf)
+    return clone(string(&buf[0]))
+}
+
+func text__ToLower(s string) string {
+    var n int = length(s)
+    var buf []char = make([]char, n + 1)
+    copy(buf, s)
+    to_lower(buf)
+    return clone(string(&buf[0]))
+}
+
+func text__Trim(s string) string {
+    var n int = length(s)
+    var buf []char = make([]char, n + 1)
+    trim(buf, s)
+    return clone(string(&buf[0]))
+}
+
+func text__Join(a string, b string) string {
+    var la int = length(a)
+    var lb int = length(b)
+    var buf []char = make([]char, la + lb + 1)
+    for i := 0; i < la; i++ {
+        buf[i] = a[i]
+    }
+    for i := 0; i < lb; i++ {
+        buf[la + i] = b[i]
+    }
+    buf[la + lb] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__Repeat(s string, count int) string {
+    if count <= 0 {
+        return clone("")
+    }
+    var n int = length(s)
+    var total int = n * count
+    var buf []char = make([]char, total + 1)
+    var pos int = 0
+    for c := 0; c < count; c++ {
+        for i := 0; i < n; i++ {
+            buf[pos] = s[i]
+            pos++
+        }
+    }
+    buf[total] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__Substr(s string, start int, count int) string {
+    var n int = length(s)
+    if start < 0 {
+        start = 0
+    }
+    if start >= n || count <= 0 {
+        return clone("")
+    }
+    var end int = start + count
+    if end > n {
+        end = n
+    }
+    var take int = end - start
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = s[start + i]
+    }
+    buf[take] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__Replace(s string, old string, rep string) string {
+    var n int = length(s)
+    var olen int = length(old)
+    var rlen int = length(rep)
+    if olen <= 0 || n == 0 {
+        return clone(s)
+    }
+    var hits int = 0
+    var i int = 0
+    for i <= n - olen {
+        var same bool = true
+        for j := 0; j < olen && same; j++ {
+            same = s[i + j] == old[j]
+        }
+        if same {
+            hits++
+            i += olen
+        } else {
+            i++
+        }
+    }
+    if hits == 0 {
+        return clone(s)
+    }
+    var total int = n + hits * (rlen - olen)
+    var buf []char = make([]char, total + 1)
+    var out int = 0
+    i = 0
+    for i < n {
+        var same bool = i <= n - olen
+        for j := 0; j < olen && same; j++ {
+            same = s[i + j] == old[j]
+        }
+        if same {
+            for j := 0; j < rlen; j++ {
+                buf[out] = rep[j]
+                out++
+            }
+            i += olen
+        } else {
+            buf[out] = s[i]
+            out++
+            i++
+        }
+    }
+    buf[out] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__Len(s string) int {
+    return length(s)
+}
+
+func text__Contains(s string, sub string) bool {
+    return contains(s, sub)
+}
+
+func text__StartsWith(s string, prefix string) bool {
+    return starts_with(s, prefix)
+}
+
+func text__EndsWith(s string, suffix string) bool {
+    return ends_with(s, suffix)
+}
+
+func text__Equals(a string, b string) bool {
+    return equals(a, b)
+}

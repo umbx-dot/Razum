@@ -1,0 +1,75 @@
+func cpu_eq(name *byte, length int, text string) bool {
+    var i int = 0
+    for i < length {
+        if text[i] == "\0" || name[i] != byte(text[i]) {
+            return false
+        }
+        i = i + 1
+    }
+    return text[i] == "\0"
+}
+
+export func rzc_target_cpu_from_name(name *byte, length int, has_linux32 i32) i32 {
+    if cpu_eq(name, length, "x64") || cpu_eq(name, length, "amd64") {
+        return 0
+    }
+    if cpu_eq(name, length, "arm64") {
+        return 1
+    }
+    if cpu_eq(name, length, "riscv64") {
+        return 2
+    }
+    if cpu_eq(name, length, "wasm32") {
+        return 3
+    }
+    if cpu_eq(name, length, "loong64") || cpu_eq(name, length, "loongarch64") {
+        return 4
+    }
+    if cpu_eq(name, length, "s390x") {
+        return 5
+    }
+    if has_linux32 == 0 {
+        return 6
+    }
+    if cpu_eq(name, length, "i486") || cpu_eq(name, length, "i586") ||
+       cpu_eq(name, length, "i686") || cpu_eq(name, length, "i386") ||
+       cpu_eq(name, length, "386") || cpu_eq(name, length, "x86") {
+        return 6
+    }
+    if cpu_eq(name, length, "armv4l") || cpu_eq(name, length, "armv7") || cpu_eq(name, length, "arm") {
+        return 7
+    }
+    if length == 6 && name[0] == byte("a") && name[1] == byte("r") &&
+       name[2] == byte("m") && name[3] == byte("v") &&
+       name[4] >= byte("5") && name[4] <= byte("7") && name[5] == byte("l") {
+        return 7
+    }
+    if cpu_eq(name, length, "mips") {
+        return 8
+    }
+    if cpu_eq(name, length, "mipsel") {
+        return 9
+    }
+    if cpu_eq(name, length, "powerpc") || cpu_eq(name, length, "powerpc-440fp") {
+        return 10
+    }
+    if cpu_eq(name, length, "m68k") {
+        return 11
+    }
+    if cpu_eq(name, length, "sh4") {
+        return 12
+    }
+    if cpu_eq(name, length, "sparc") {
+        return 13
+    }
+    if cpu_eq(name, length, "arc700") {
+        return 14
+    }
+    if cpu_eq(name, length, "riscv32") {
+        return 15
+    }
+    if cpu_eq(name, length, "loong32") || cpu_eq(name, length, "loongarch32") {
+        return 16
+    }
+    return 17
+}

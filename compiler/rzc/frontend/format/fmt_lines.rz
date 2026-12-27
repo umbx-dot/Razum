@@ -1,0 +1,179 @@
+import (
+    format.fmt_tokens
+    format.fmt_spacing
+)
+
+type FmtBuf struct {
+    data *byte
+    cap int
+    used int
+}
+
+func fmt_put_byte(buf *FmtBuf, b byte) {
+    if buf.used < buf.cap { buf.data[buf.used] = b }
+    buf.used++
+}
+
+func fmt_put_bytes(buf *FmtBuf, src *byte, n int) {
+    for i := int(0); i < n; i++ { fmt_put_byte(buf, src[i]) }
+}
+
+func fmt_put_indent(buf *FmtBuf, depth i32) {
+    for i := i32(0); i < depth * 4; i++ { fmt_put_byte(buf, byte(32)) }
+}
+
+func fmt_contains_equ(p *byte, n int) bool {
+    for i := int(0); i + 5 <= n; i++ {
+        if i32(p[i]) == " " && i32(p[i + 1]) == "e" && i32(p[i + 2]) == "q" &&
+           i32(p[i + 3]) == "u" && i32(p[i + 4]) == " " {
+            return true
+        }
+    }
+    return false
+}
+
+export func rzc_format_source(text *byte, length int, out *byte, cap int) int {
+    var buf FmtBuf
+    buf.data = out
+    buf.cap = cap
+    buf.used = 0
+    var brace_depth i32 = 0
+    var import_depth i32 = 0
+    var switch_depths [64]i32
+    var switch_count i32 = 0
+    var in_asm bool = false
+    var asm_brace_depth i32 = 0
+    var in_block_comment bool = false
+    var in_raw_string bool = false
+    var blank_run i32 = 0
+    var emitted_any bool = false
+    var tokens [1024]NativeFmtToken
+    var pos int = 0
+    for pos < length {
+        var line_start int = pos
+        for pos < length && i32(text[pos]) != "\n" { pos++ }
+        var line_end int = pos
+        if pos < length && i32(text[pos]) == "\n" { pos++ }
+        for line_end > line_start && fmt_is_space(i32(text[line_end - 1])) { line_end-- }
+        if in_raw_string {
+            fmt_put_bytes(&buf, &text[line_start], line_end - line_start)
+            fmt_put_byte(&buf, byte(10))
+            for k := line_start; k < line_end; k++ {
+                if i32(text[k]) == 96 {
+                    in_raw_string = !in_raw_string
+                }
+            }
+            emitted_any = true
+            blank_run = 0
+            continue
+        }
+        var trim_start int = line_start
+        for trim_start < line_end && (i32(text[trim_start]) == " " || i32(text[trim_start]) == "\t") { trim_start++ }
+        var trim_len int = line_end - trim_start
+        if trim_len == 0 {
+            if emitted_any && blank_run == 0 {
+                fmt_put_byte(&buf, byte(10))
+                blank_run = 1
+            }
+            continue
+        }
+        blank_run = 0
+        emitted_any = true
+        if in_block_comment {
+            fmt_put_indent(&buf, brace_depth + import_depth)
+            fmt_put_bytes(&buf, &text[trim_start], trim_len)
+            fmt_put_byte(&buf, byte(10))
+            for k := trim_start; k + 1 < line_end; k++ {
+                if i32(text[k]) == 42 && i32(text[k + 1]) == 47 {
+                    in_block_comment = false
+                    break
+                }
+            }
+            continue
+        }
+        if in_asm {
+            if trim_len == 1 && i32(text[trim_start]) == 125 {
+                in_asm = false
+                if brace_depth > 0 { brace_depth-- }
+                fmt_put_indent(&buf, brace_depth)
+                fmt_put_byte(&buf, byte(125))
+                fmt_put_byte(&buf, byte(10))
+            } else {
+                var is_label bool = i32(text[line_end - 1]) == 58 || fmt_contains_equ(&text[trim_start], trim_len)
+                var base i32 = asm_brace_depth
+                fmt_put_indent(&buf, is_label ? base : base + 1)
+                fmt_put_bytes(&buf, &text[trim_start], trim_len)
+                fmt_put_byte(&buf, byte(10))
+            }
+            continue
+        }
+        var count i32 = rzc_fmt_lex_line(&text[trim_start], trim_len, &tokens[0], 1024)
+        if count == 0 { continue }
+        if tokens[0].kind == FMT_COMMENT && count == 1 && tokens[0].length >= 2 &&
+           i32(tokens[0].start[0]) == 47 && i32(tokens[0].start[1]) == 42 &&
+           (tokens[0].length < 4 || i32(tokens[0].start[tokens[0].length - 2]) != 42 ||
+            i32(tokens[0].start[tokens[0].length - 1]) != 47) {
+            in_block_comment = true
+        }
+        var leading_closes i32 = 0
+        for leading_closes < count && (fmt_tok_eq(&tokens[leading_closes], "}") ||
+            (import_depth > 0 && fmt_tok_eq(&tokens[leading_closes], ")"))) {
+            if fmt_tok_eq(&tokens[leading_closes], "}") {
+                if switch_count > 0 && switch_depths[switch_count - 1] == brace_depth { switch_count-- }
+                if brace_depth > 0 { brace_depth-- }
+            } else if import_depth > 0 {
+                import_depth--
+            }
+            leading_closes++
+        }
+        var is_case bool = count > 0 && (fmt_tok_eq(&tokens[0], "case") || fmt_tok_eq(&tokens[0], "default"))
+        var in_switch bool = switch_count > 0 && switch_depths[switch_count - 1] == brace_depth
+        var indent i32 = brace_depth + import_depth
+        if is_case && in_switch && indent > 0 {
+            indent--
+        }
+        fmt_put_indent(&buf, indent)
+        for i := i32(0); i < count; i++ {
+            if i > 0 && rzc_fmt_needs_space(&tokens[0], count, i, is_case ? 1 : 0, import_depth > 0 ? 1 : 0) != 0 {
+                fmt_put_byte(&buf, byte(32))
+            }
+            fmt_put_bytes(&buf, tokens[i].start, tokens[i].length)
+        }
+        fmt_put_byte(&buf, byte(10))
+        var starts_switch bool = false
+        var starts_asm bool = false
+        for i := i32(0); i < count; i++ {
+            if tokens[i].kind == FMT_STRING && tokens[i].length > 0 && i32(tokens[i].start[0]) == 96 {
+                if tokens[i].length == 1 || i32(tokens[i].start[tokens[i].length - 1]) != 96 {
+                    in_raw_string = true
+                }
+            }
+            if fmt_tok_eq(&tokens[i], "switch") { starts_switch = true }
+            if fmt_tok_eq(&tokens[i], "asm") { starts_asm = true }
+            if i >= leading_closes {
+                if fmt_tok_eq(&tokens[i], "{") {
+                    brace_depth++
+                    if starts_switch && switch_count < 64 {
+                        switch_depths[switch_count] = brace_depth
+                        switch_count++
+                        starts_switch = false
+                    }
+                    if starts_asm {
+                        in_asm = true
+                        asm_brace_depth = brace_depth - 1
+                        starts_asm = false
+                    }
+                } else if fmt_tok_eq(&tokens[i], "}") {
+                    if switch_count > 0 && switch_depths[switch_count - 1] == brace_depth { switch_count-- }
+                    if brace_depth > 0 { brace_depth-- }
+                } else if fmt_tok_eq(&tokens[i], "import") && i + 1 < count && fmt_tok_eq(&tokens[i + 1], "(") {
+                    import_depth++
+                } else if import_depth > 0 && fmt_tok_eq(&tokens[i], ")") {
+                    import_depth--
+                }
+            }
+        }
+    }
+    if buf.used < buf.cap { buf.data[buf.used] = byte(0) }
+    return buf.used
+}

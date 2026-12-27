@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,8 @@
     
 <h1><code>http.Post</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/http/"><code>http</code></a> | kind: <code>func</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func http__Post(url string, content_type string, body string) (*HttpClientResponse, error)</code></pre></div><h2>Import</h2>
+<p>Perform an HTTP or HTTPS POST request with a content-type and body.</p><div class="sig-box"><pre><code class="lang-razum">func http__Post(url string, content_type string, body string) (*HttpClientResponse, error)</code></pre></div><p class="lead">Returns <strong>2 values</strong>. Unpack them as <code>a, err := http.Post(...)</code> (use <code>_</code> to ignore an unused value).</p><h2>Usage Example</h2>
+<pre><code class="lang-razum">resp, err := http.Post(&quot;https://httpbin.org/post&quot;, &quot;application/json&quot;, &quot;{}&quot;)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;http&quot;
 )</code></pre><h2>Parameters</h2>
@@ -101,8 +103,8 @@
     }
     return response, nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/http/go_api.rz#L32" target="_blank" rel="noopener">libraries/http/go_api.rz:32</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/http/HttpClientResponse.Close/">HttpClientResponse.Close</a></li><li><a href="/docs/stdlib/http/http.Get/">http.Get</a></li><li><a href="/docs/stdlib/http/http.HandleFunc/">http.HandleFunc</a></li><li><a href="/docs/stdlib/http/http.ListenAndServe/">http.ListenAndServe</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/go_api.rz#L35" target="_blank" rel="noopener">libraries/http/go_api.rz:35</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/http/HttpClientResponse.Close/">HttpClientResponse.Close</a></li><li><a href="/docs/stdlib/http/http.Get/">http.Get</a></li><li><a href="/docs/stdlib/http/http.Handle/">http.Handle</a></li><li><a href="/docs/stdlib/http/http.HandleFunc/">http.HandleFunc</a></li><li><a href="/docs/stdlib/http/http.ListenAndServe/">http.ListenAndServe</a></li><li><a href="/docs/stdlib/http/HttpResponse.Status/">HttpResponse.Status</a></li><li><a href="/docs/stdlib/http/HttpResponse.Header/">HttpResponse.Header</a></li><li><a href="/docs/stdlib/http/HttpResponse.Text/">HttpResponse.Text</a></li><li><a href="/docs/stdlib/http/HttpResponse.Json/">HttpResponse.Json</a></li><li><a href="/docs/stdlib/http/HttpResponse.Html/">HttpResponse.Html</a></li><li><a href="/docs/stdlib/http/HttpResponse.Write/">HttpResponse.Write</a></li><li><a href="/docs/stdlib/http/HttpResponse.Bytes/">HttpResponse.Bytes</a></li><li><a href="/docs/stdlib/http/HttpResponse.Redirect/">HttpResponse.Redirect</a></li><li><a href="/docs/stdlib/http/HttpResponse.Error/">HttpResponse.Error</a></li><li><a href="/docs/stdlib/http/HttpRequest.Method/">HttpRequest.Method</a></li><li><a href="/docs/stdlib/http/HttpRequest.Path/">HttpRequest.Path</a></li><li><a href="/docs/stdlib/http/HttpRequest.Body/">HttpRequest.Body</a></li><li><a href="/docs/stdlib/http/HttpRequest.Header/">HttpRequest.Header</a></li><li><a href="/docs/stdlib/http/HttpRequest.Query/">HttpRequest.Query</a></li></ul>
 
   </main>
 </div>

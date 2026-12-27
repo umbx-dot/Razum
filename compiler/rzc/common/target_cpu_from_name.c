@@ -2,7 +2,18 @@
 
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 TargetCPU target_cpu_from_name(const char *name, size_t length) {
+#ifdef RAZUM_NATIVE_FRONTEND
+#ifdef RAZUM_LINUX32_ENCODER
+    return (TargetCPU)rzc_target_cpu_from_name((uint8_t *)(uintptr_t)name, (int64_t)length, 1);
+#else
+    return (TargetCPU)rzc_target_cpu_from_name((uint8_t *)(uintptr_t)name, (int64_t)length, 0);
+#endif
+#else
     static const char *const names[TARGET_CPU_COUNT] = {
         [TARGET_CPU_X64] = "x64",
         [TARGET_CPU_ARM64] = "arm64",
@@ -53,4 +64,5 @@ TargetCPU target_cpu_from_name(const char *name, size_t length) {
     }
 #endif
     return TARGET_CPU_COUNT;
+#endif
 }

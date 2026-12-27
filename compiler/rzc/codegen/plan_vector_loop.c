@@ -23,9 +23,6 @@ static bool record_array_bound(VectorLoop *loop, const Symbol *base) {
     if (base->type != TYPE_ARRAY) {
         return true;
     }
-    if (managed_array(base->shape)) {
-        return false;
-    }
     int count = base->shape->count;
     if (count >= 0) {
         if (loop->fixed_array_limit < 0 || count < loop->fixed_array_limit) {
@@ -55,6 +52,10 @@ static bool fits_bound(const Expression *bound, const Symbol *index) {
             default: return value >= 0 || bound->type == TYPE_ULONG;
         }
     }
+    if (bound->kind == EXPRESSION_FIELD && bound->field.is_length &&
+        bound->field.base->kind == EXPRESSION_NAME && index->type == TYPE_LONG) {
+        return true;
+    }
     const Symbol *symbol = name_symbol(bound);
     return symbol != NULL && symbol->register_name != NULL && symbol->type == index->type;
 }
@@ -75,7 +76,8 @@ static bool fits(VectorLoop *loop, const Expression *value, int depth) {
         const Symbol *base = indexed_base(value, loop->index);
         const Symbol *store = loop->store_base;
         return base != NULL && (store == NULL || base == store ||
-               (base->type == TYPE_ARRAY && !base->is_reference && store->type == TYPE_ARRAY && !store->is_reference)) &&
+               (base->type == TYPE_ARRAY && !base->is_reference && !managed_array(base->shape) &&
+                store->type == TYPE_ARRAY && !store->is_reference && !managed_array(store->shape))) &&
                record_array_bound(loop, base);
     }
     if (value->kind != EXPRESSION_BINARY) {

@@ -1,0 +1,36 @@
+const RANGE_BYTE i32 = 4
+const RANGE_SBYTE i32 = 5
+const RANGE_SHORT i32 = 6
+const RANGE_USHORT i32 = 7
+const RANGE_INT i32 = 8
+const RANGE_UINT i32 = 9
+const RANGE_LONG i32 = 10
+const RANGE_DOUBLE i32 = 13
+
+export func rzc_infer_width(minimum int, maximum int, floating i32, unknown i32) i32 {
+    if floating != 0 {
+        return RANGE_DOUBLE
+    }
+    if unknown != 0 {
+        return RANGE_LONG
+    }
+    if minimum >= 0 && maximum <= 255 {
+        return RANGE_BYTE
+    }
+    if minimum >= -128 && maximum <= 127 {
+        return RANGE_SBYTE
+    }
+    if minimum >= -32768 && maximum <= 32767 {
+        return RANGE_SHORT
+    }
+    if minimum >= 0 && maximum <= 65535 {
+        return RANGE_USHORT
+    }
+    if minimum >= -2147483648 && maximum <= 2147483647 {
+        return RANGE_INT
+    }
+    if minimum >= 0 && maximum <= 4294967295 {
+        return RANGE_UINT
+    }
+    return RANGE_LONG
+}

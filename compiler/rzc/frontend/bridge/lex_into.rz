@@ -12,7 +12,14 @@ import (
     checking.conditional_type
     checking.suggest_name
     checking.fold_int
+    checking.narrow_range
+    checking.type_name_lookup
+    common.target_cpu
+    format.fmt_lines
+    migrate.v4_file
+    optimizer.const_divide
     optimizer.peephole_x64
+    optimizer.peephole_run
 )
 
 type LexReport struct {

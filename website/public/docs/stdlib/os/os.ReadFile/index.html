@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,9 @@
     
 <h1><code>os.ReadFile</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/os/"><code>os</code></a> | kind: <code>func</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func os__ReadFile(path string) (string, error)</code></pre></div><h2>Import</h2>
+<p>Read an entire file into a string. Automatically freed when it leaves scope.</p><div class="sig-box"><pre><code class="lang-razum">func os__ReadFile(path string) (string, error)</code></pre></div><p class="lead">Returns <strong>2 values</strong>. Unpack them as <code>a, err := os.ReadFile(...)</code> (use <code>_</code> to ignore an unused value).</p><h2>Usage Example</h2>
+<pre><code class="lang-razum">content, err := os.ReadFile(&quot;notes.txt&quot;)
+if err != nil { panic(err) }</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;os&quot;
 )</code></pre><h2>Parameters</h2>
@@ -92,32 +95,26 @@
 <pre><code class="lang-razum">func os__ReadFile(path string) (string, error) {
     var sz int = file_size(path)
     if sz &lt; 0 {
-        return &quot;&quot;, &quot;cannot stat file&quot;
+        return clone(&quot;&quot;), &quot;cannot stat file&quot;
     }
-    var buf *char = new(char, sz + 1)
-    if buf == nil {
-        return &quot;&quot;, &quot;out of memory&quot;
-    }
+    var buf []byte = make([]byte, sz + 1)
     var file File
     if !open(file, path, &quot;r&quot;) {
-        free(buf)
-        return &quot;&quot;, &quot;cannot open file&quot;
+        return clone(&quot;&quot;), &quot;cannot open file&quot;
     }
-    var pos int = 0
-    for pos &lt; sz {
-        if file.position == file.used &amp;&amp; !file_fill(file) {
-            break
+    var got int = 0
+    if sz &gt; 0 {
+        got = read_bytes(file, buf)
+        if got &gt; sz {
+            got = sz
         }
-        buf[pos] = file.buffer[file.position]
-        file.position++
-        pos++
     }
-    buf[pos] = &quot;\0&quot;
+    buf[got] = 0
     close(file)
-    return string(buf), nil
+    return clone(string((*char)(&amp;buf[0]))), nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/os/os_fs.rz#L7" target="_blank" rel="noopener">libraries/os/os_fs.rz:7</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.WriteFile/">os.WriteFile</a></li><li><a href="/docs/stdlib/os/os.AppendFile/">os.AppendFile</a></li><li><a href="/docs/stdlib/os/os.Exists/">os.Exists</a></li><li><a href="/docs/stdlib/os/os.IsDir/">os.IsDir</a></li><li><a href="/docs/stdlib/os/os.IsFile/">os.IsFile</a></li><li><a href="/docs/stdlib/os/os.FileSize/">os.FileSize</a></li><li><a href="/docs/stdlib/os/os.Rename/">os.Rename</a></li><li><a href="/docs/stdlib/os/os.RemoveDir/">os.RemoveDir</a></li><li><a href="/docs/stdlib/os/os.MkdirAll/">os.MkdirAll</a></li><li><a href="/docs/stdlib/os/os.Getwd/">os.Getwd</a></li><li><a href="/docs/stdlib/os/os.Chdir/">os.Chdir</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/os_fs.rz#L7" target="_blank" rel="noopener">libraries/os/os_fs.rz:7</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.WriteFile/">os.WriteFile</a></li><li><a href="/docs/stdlib/os/os.WriteBytes/">os.WriteBytes</a></li><li><a href="/docs/stdlib/os/os.ReadBytes/">os.ReadBytes</a></li><li><a href="/docs/stdlib/os/os.AppendFile/">os.AppendFile</a></li><li><a href="/docs/stdlib/os/os.Exists/">os.Exists</a></li><li><a href="/docs/stdlib/os/os.IsDir/">os.IsDir</a></li><li><a href="/docs/stdlib/os/os.IsFile/">os.IsFile</a></li><li><a href="/docs/stdlib/os/os.FileSize/">os.FileSize</a></li><li><a href="/docs/stdlib/os/os.Rename/">os.Rename</a></li><li><a href="/docs/stdlib/os/os.RemoveDir/">os.RemoveDir</a></li><li><a href="/docs/stdlib/os/os.MkdirAll/">os.MkdirAll</a></li><li><a href="/docs/stdlib/os/os.Getwd/">os.Getwd</a></li><li><a href="/docs/stdlib/os/os.Chdir/">os.Chdir</a></li></ul>
 
   </main>
 </div>

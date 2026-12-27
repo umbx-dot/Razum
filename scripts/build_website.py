@@ -9,6 +9,7 @@ from website.pages_compiler import (
     build_internals_rz,
     build_internals_rzc,
 )
+from website.pages_cookbook import build_cookbook
 from website.pages_docs import build_docs_hub, build_language_guide
 from website.pages_guide import build_download, build_get_started
 from website.pages_home import build_home
@@ -32,11 +33,12 @@ def main():
     build_try()
     build_docs_hub(packages)
     build_language_guide()
+    recipe_search = build_cookbook()
     build_internals_rzc()
     build_internals_rz()
     build_internals_rasm()
     build_internals_optimizer()
-    sym_count = build_stdlib_pages(packages)
+    sym_count = build_stdlib_pages(packages, recipe_search)
     html_count = sum(
         1 for _, _, fns in os.walk(PUBLIC) for fn in fns if fn.endswith(".html")
     )

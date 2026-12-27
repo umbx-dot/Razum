@@ -9,7 +9,11 @@
 #include "lexing/lexing.h"
 #include "migrate/v3/v3_parse.h"
 #include "parsing/parsing.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
+#ifndef RAZUM_NATIVE_FRONTEND
 typedef enum {
     V4_ITEM_STRUCT,
     V4_ITEM_ENUM,
@@ -130,6 +134,7 @@ static bool needs_blank_between(const V4Item *previous, const V4Item *current) {
     }
     return true;
 }
+#endif
 
 typedef struct {
     const char *path;
@@ -154,6 +159,53 @@ char *migrate_v4_source(const char *source_path, const char *text, size_t length
     diagnostic_source_path = source_path;
     register_diagnostic_source(source_path, text);
 
+#ifdef RAZUM_NATIVE_FRONTEND
+    int32_t tok_cap = (int32_t)(length * 2 + 256);
+    int32_t node_cap = (int32_t)(length * 4 + 512);
+    size_t out_cap = length * 2 + 1024;
+    V3Token *toks = malloc((size_t)tok_cap * sizeof *toks);
+    V3Node *nodes = malloc((size_t)node_cap * sizeof *nodes);
+    char *out = malloc(out_cap);
+    if (toks != NULL && nodes != NULL && out != NULL) {
+        int64_t written = rzc_migrate_v4_source((uint8_t *)text, (int64_t)length, toks, tok_cap, nodes, node_cap, (uint8_t *)out, (int64_t)out_cap);
+        if (written >= (int64_t)out_cap) {
+            out_cap = (size_t)written + 1;
+            char *grown = realloc(out, out_cap);
+            if (grown != NULL) {
+                out = grown;
+                written = rzc_migrate_v4_source((uint8_t *)text, (int64_t)length, toks, tok_cap, nodes, node_cap, (uint8_t *)out, (int64_t)out_cap);
+            } else {
+                written = -1;
+            }
+        }
+        free(toks);
+        free(nodes);
+        if (written >= 0) {
+            return out;
+        }
+        free(out);
+    } else {
+        free(toks);
+        free(nodes);
+        free(out);
+    }
+    diagnostic_silent = true;
+    diagnostic_count = 0;
+    Program v4_program = {0};
+    MigrateParseWork v4_work = {source_path, text, length, &v4_program};
+    bool v4_ok = diagnostic_try(parse_v4_work, &v4_work) && diagnostic_count == 0;
+    diagnostic_silent = false;
+    if (v4_ok) {
+        TextBuffer copy = {0};
+        text_append_bytes(&copy, text, length);
+        return copy.data != NULL ? copy.data : calloc(1, 1);
+    }
+    diagnostic_count = 0;
+    Program err_program = {0};
+    MigrateParseWork err_work = {source_path, text, length, &err_program};
+    diagnostic_try(parse_v3_work, &err_work);
+    return NULL;
+#else
     diagnostic_silent = true;
     diagnostic_count = 0;
     Program program = {0};
@@ -242,4 +294,5 @@ char *migrate_v4_source(const char *source_path, const char *text, size_t length
         text_append(&out, "");
     }
     return out.data;
+#endif
 }

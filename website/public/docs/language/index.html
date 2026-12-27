@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/" class="active">Language Reference</a></li>
@@ -159,12 +160,13 @@ defer conn.Close()</code></pre>
 )
 
 func main() {
-    ch := channel_new(8)
+    ch := threads.NewChannel(8)
+    defer ch.Free()
     go func() {
-        ch.put(42)
+        ch.SendString(&quot;hello from worker&quot;)
     }()
-    fmt.Println(ch.take())
-    ch.free()
+    msg, _ := ch.ReceiveString()
+    fmt.Println(msg)
 }</code></pre>
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>

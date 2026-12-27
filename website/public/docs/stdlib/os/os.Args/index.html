@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,13 +84,14 @@
     
 <h1><code>os.Args</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/os/"><code>os</code></a> | kind: <code>const</code></p>
-<div class="sig-box"><pre><code class="lang-razum">var os.Args []string</code></pre></div><h2>Import</h2>
+<p>Command-line arguments slice (os.Args[0] is the program path).</p><div class="sig-box"><pre><code class="lang-razum">var os.Args []string</code></pre></div><h2>Usage Example</h2>
+<pre><code class="lang-razum">for i, arg := range os.Args { fmt.Println(i, arg) }</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;os&quot;
 )</code></pre><h2>Value</h2>
 <div class="table-wrap"><table><thead><tr><th>Type</th><th>Value</th></tr></thead><tbody><tr><td><code>[]string</code></td><td><code>command-line argument slice captured at startup</code></td></tr></tbody></table></div><h2>Details</h2>
 <p>Captured automatically by the compiler when referenced in main(). Supports len(os.Args), os.Args[i], and for i, arg := range os.Args.</p><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/os/args.rz#L1" target="_blank" rel="noopener">libraries/os/args.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/args.rz#L1" target="_blank" rel="noopener">libraries/os/args.rz:1</a></p>
 
   </main>
 </div>

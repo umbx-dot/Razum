@@ -1,0 +1,103 @@
+import (
+    migrate.v4_shape
+)
+
+func v4_binary_prec(op i32) i32 {
+    switch op {
+    case V3_OP_OR: return 1
+    case V3_OP_AND: return 2
+    case V3_OP_BIT_OR: return 3
+    case V3_OP_BIT_XOR: return 4
+    case V3_OP_BIT_AND: return 5
+    case V3_OP_EQ, V3_OP_NE: return 6
+    case V3_OP_LT, V3_OP_LE, V3_OP_GT, V3_OP_GE: return 7
+    case V3_OP_SHL, V3_OP_SHR: return 8
+    case V3_OP_ADD, V3_OP_SUB: return 9
+    case V3_OP_MUL, V3_OP_DIV, V3_OP_MOD: return 10
+    default: return 11
+    }
+}
+
+func v4_expr_prec(p *V3Parser, expr i32) i32 {
+    var n *V3Node = &p.nodes[expr]
+    switch n.kind {
+    case V3_COND: return 0
+    case V3_BINARY: return v4_binary_prec(n.detail)
+    case V3_UNARY, V3_DEREF, V3_ADDR: return 11
+    case V3_CALL, V3_INDEX, V3_FIELD_EXPR, V3_CAST: return 12
+    default: return 13
+    }
+}
+
+func v4_emit_format(b *V4Buf, p *V3Parser, expr i32) {
+    v4_buf_cstr(b, "f\"")
+    var cur i32 = p.nodes[expr].first
+    for cur != 0 {
+        var part *V3Node = &p.nodes[cur]
+        if part.kind == V3_STRING {
+            v4_emit_format_part_tok(b, &p.toks[part.tok])
+        } else {
+            v4_buf_cstr(b, "{")
+            v4_emit_expr(b, p, cur, 0)
+            v4_buf_cstr(b, "}")
+        }
+        cur = part.next
+    }
+    v4_buf_byte(b, byte(34))
+}
+
+func v4_emit_init(b *V4Buf, p *V3Parser, expr i32, target_shape i32, inferred bool)
+
+func v4_emit_list(b *V4Buf, p *V3Parser, expr i32, braces bool) {
+    var n *V3Node = &p.nodes[expr]
+    if (n.flags & V3_FLAG_MAPPING) != 0 {
+        v4_buf_cstr(b, "{")
+        var cur i32 = n.first
+        var first bool = true
+        for cur != 0 {
+            if !first {
+                v4_buf_cstr(b, ", ")
+            }
+            var pair *V3Node = &p.nodes[cur]
+            v4_emit_quoted_tok(b, &p.toks[pair.tok])
+            v4_buf_cstr(b, ": ")
+            v4_emit_init(b, p, pair.first, 0, !braces)
+            first = false
+            cur = pair.next
+        }
+        v4_buf_cstr(b, "}")
+        return
+    }
+    v4_buf_cstr(b, braces ? "{" : "[")
+    var cur i32 = n.first
+    var first bool = true
+    for cur != 0 {
+        if !first {
+            v4_buf_cstr(b, ", ")
+        }
+        v4_emit_init(b, p, cur, 0, !braces)
+        first = false
+        cur = p.nodes[cur].next
+    }
+    v4_buf_cstr(b, braces ? "}" : "]")
+}
+
+func v4_emit_init(b *V4Buf, p *V3Parser, expr i32, target_shape i32, inferred bool) {
+    if expr == 0 {
+        return
+    }
+    var n *V3Node = &p.nodes[expr]
+    if n.kind == V3_NEW && n.second != 0 && v4_managed_array(p, target_shape) {
+        v4_buf_cstr(b, "make([]")
+        v4_emit_shape(b, p, n.first)
+        v4_buf_cstr(b, ", ")
+        v4_emit_expr(b, p, n.second, 0)
+        v4_buf_cstr(b, ")")
+        return
+    }
+    if n.kind == V3_LIST {
+        v4_emit_list(b, p, expr, !inferred)
+        return
+    }
+    v4_emit_expr(b, p, expr, 0)
+}

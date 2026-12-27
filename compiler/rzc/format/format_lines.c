@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#else
 #include "common/text_buffer.h"
 
 static void append_indent(TextBuffer *out, int depth) {
@@ -11,8 +14,27 @@ static void append_indent(TextBuffer *out, int depth) {
         text_append(out, "    ");
     }
 }
+#endif
 
 char *format_razum_source(const char *text, size_t length) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    size_t cap = length * 2 + 64;
+    char *buf = malloc(cap);
+    if (buf == NULL) {
+        return calloc(1, 1);
+    }
+    int64_t needed = rzc_format_source((uint8_t *)(uintptr_t)text, (int64_t)length, (uint8_t *)buf, (int64_t)cap);
+    if ((size_t)needed >= cap) {
+        free(buf);
+        cap = (size_t)needed + 1;
+        buf = malloc(cap);
+        if (buf == NULL) {
+            return calloc(1, 1);
+        }
+        (void)rzc_format_source((uint8_t *)(uintptr_t)text, (int64_t)length, (uint8_t *)buf, (int64_t)cap);
+    }
+    return buf;
+#else
     TextBuffer out = {0};
     int brace_depth = 0;
     int import_depth = 0;
@@ -189,4 +211,5 @@ char *format_razum_source(const char *text, size_t length) {
         return calloc(1, 1);
     }
     return out.data;
+#endif
 }

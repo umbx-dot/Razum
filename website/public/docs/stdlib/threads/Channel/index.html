@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -88,7 +89,7 @@
     &quot;threads&quot;
 )</code></pre><h2>Fields</h2>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>lock</code></td><td><code>int</code></td></tr><tr><td><code>readable</code></td><td><code>int</code></td></tr><tr><td><code>writable</code></td><td><code>int</code></td></tr><tr><td><code>items</code></td><td><code>*int</code></td></tr><tr><td><code>sequences</code></td><td><code>*int</code></td></tr><tr><td><code>mask</code></td><td><code>int</code></td></tr><tr><td><code>capacity</code></td><td><code>i32</code></td></tr><tr><td><code>head</code></td><td><code>i32</code></td></tr><tr><td><code>count</code></td><td><code>i32</code></td></tr><tr><td><code>closed</code></td><td><code>bool</code></td></tr><tr><td><code>unbuffered</code></td><td><code>bool</code></td></tr><tr><td><code>ring</code></td><td><code>bool</code></td></tr><tr><td><code>sent</code></td><td><code>int</code></td></tr><tr><td><code>taken</code></td><td><code>int</code></td></tr><tr><td><code>closed_flag</code></td><td><code>int</code></td></tr><tr><td><code>send_waiters</code></td><td><code>int</code></td></tr><tr><td><code>recv_waiters</code></td><td><code>int</code></td></tr><tr><td><code>send_notified</code></td><td><code>int</code></td></tr><tr><td><code>recv_notified</code></td><td><code>int</code></td></tr><tr><td><code>pad_enq</code></td><td><code>[7]int</code></td></tr><tr><td><code>enqueue_pos</code></td><td><code>int</code></td></tr><tr><td><code>pad_deq</code></td><td><code>[7]int</code></td></tr><tr><td><code>dequeue_pos</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Methods</h2>
-<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/threads/Channel.send/"><code>Channel.send</code></a></td><td><code>func (channel *Channel) send(value int) bool</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.receive/"><code>Channel.receive</code></a></td><td><code>func (channel *Channel) receive() (int, bool)</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.close/"><code>Channel.close</code></a></td><td><code>func (channel *Channel) close()</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/threads/Channel.send/"><code>Channel.send</code></a></td><td><code>func (channel *Channel) send(value int) bool</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.receive/"><code>Channel.receive</code></a></td><td><code>func (channel *Channel) receive() (int, bool)</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.close/"><code>Channel.close</code></a></td><td><code>func (channel *Channel) close()</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.send_string/"><code>Channel.send_string</code></a></td><td><code>func (channel *Channel) send_string(value string) bool</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.receive_string/"><code>Channel.receive_string</code></a></td><td><code>func (channel *Channel) receive_string() (string, bool)</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.Send-method/"><code>Channel.Send</code></a></td><td><code>func (channel *Channel) Send(value int) bool</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.Receive-method/"><code>Channel.Receive</code></a></td><td><code>func (channel *Channel) Receive() (int, bool)</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.SendString/"><code>Channel.SendString</code></a></td><td><code>func (channel *Channel) SendString(value string) bool</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.ReceiveString/"><code>Channel.ReceiveString</code></a></td><td><code>func (channel *Channel) ReceiveString() (string, bool)</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.Close-method/"><code>Channel.Close</code></a></td><td><code>func (channel *Channel) Close()</code></td></tr><tr><td><a href="/docs/stdlib/threads/Channel.Free/"><code>Channel.Free</code></a></td><td><code>func (channel *Channel) Free()</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type Channel struct {
     lock int
     readable int
@@ -114,7 +115,7 @@
     pad_deq [7]int
     dequeue_pos int
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/threads/channel/channel.rz#L1" target="_blank" rel="noopener">libraries/threads/channel/channel.rz:1</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel.rz#L1" target="_blank" rel="noopener">libraries/threads/channel/channel.rz:1</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/threads/ChannelSignals/">ChannelSignals</a></li></ul>
 
   </main>

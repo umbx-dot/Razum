@@ -93,13 +93,13 @@ func text_lines_with_prefix(content string, prefix string) string {
 
 func read_file_or_empty(path string) string {
     if !os.IsFile(path) {
-        return ""
+        return clone("")
     }
     content, err := os.ReadFile(path)
     if err != nil {
-        return ""
+        return clone("")
     }
-    return content
+    return clone(content)
 }
 
 func profile_has_line(profile_path string, line string) bool {

@@ -70,29 +70,61 @@ void pairwise_emit_cached_array_writes(FunctionContext *context, const PairwiseD
                 int lane_tmp = regs->pool[lane_slot];
                 int hi_slot = pairwise_find_free_slot(regs, -1);
                 int hi_tmp = regs->pool[hi_slot];
-                if (batch->active > 2) {
-                    emit(context, "vextractf128 xmm%d, ymm%d, 1", hi_tmp, val);
-                }
                 const int *idx = write->use_j ? batch->j_idx : batch->i_idx;
-                for (int lane = 0; lane < batch->active; lane++) {
-                    int src = val;
-                    if (lane == 1) {
-                        emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", lane_tmp, val, val);
-                        src = lane_tmp;
-                    } else if (lane == 2) {
-                        src = hi_tmp;
-                    } else if (lane == 3) {
-                        emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", lane_tmp, hi_tmp, hi_tmp);
-                        src = lane_tmp;
+                bool all_same = batch->active > 1;
+                for (int lane = 1; lane < batch->active; lane++) {
+                    if (idx[lane] != idx[0]) {
+                        all_same = false;
+                        break;
                     }
-                    pairwise_emit_scalar_accum(context, true, write->op, acc_phys[idx[lane]], src);
+                }
+                if (all_same && batch->active == 4) {
+                    emit(context, "vextractf128 xmm%d, ymm%d, 1", hi_tmp, val);
+                    emit(context, "vaddpd xmm%d, xmm%d, xmm%d", lane_tmp, val, hi_tmp);
+                    emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", hi_tmp, lane_tmp, lane_tmp);
+                    emit(context, "vaddsd xmm%d, xmm%d, xmm%d", lane_tmp, lane_tmp, hi_tmp);
+                    pairwise_emit_scalar_accum(context, true, write->op, acc_phys[idx[0]], lane_tmp);
+                } else if (all_same && batch->active == 2) {
+                    emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", lane_tmp, val, val);
+                    emit(context, "vaddsd xmm%d, xmm%d, xmm%d", lane_tmp, val, lane_tmp);
+                    pairwise_emit_scalar_accum(context, true, write->op, acc_phys[idx[0]], lane_tmp);
+                } else {
+                    if (batch->active > 2) {
+                        emit(context, "vextractf128 xmm%d, ymm%d, 1", hi_tmp, val);
+                    }
+                    for (int lane = 0; lane < batch->active; lane++) {
+                        int src = val;
+                        if (lane == 1) {
+                            emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", lane_tmp, val, val);
+                            src = lane_tmp;
+                        } else if (lane == 2) {
+                            src = hi_tmp;
+                        } else if (lane == 3) {
+                            emit(context, "vunpckhpd xmm%d, xmm%d, xmm%d", lane_tmp, hi_tmp, hi_tmp);
+                            src = lane_tmp;
+                        }
+                        pairwise_emit_scalar_accum(context, true, write->op, acc_phys[idx[lane]], src);
+                    }
                 }
                 regs->reg_live[lane_slot] = false;
                 regs->reg_live[val_slot] = false;
             }
         }
-        for (int k = 0; k < loop->n; k++) {
+        int k = 0;
+        if (loop->n >= 5 && (loop->n % 4) == 1) {
+            emit(context, "vmovsd qword [rsp + %s + 0], xmm%d", array->label, acc_phys[0]);
+            k = 1;
+        }
+        while (k + 4 <= loop->n) {
+            emit(context, "vunpcklpd xmm%d, xmm%d, xmm%d", acc_phys[k], acc_phys[k], acc_phys[k + 1]);
+            emit(context, "vunpcklpd xmm%d, xmm%d, xmm%d", acc_phys[k + 2], acc_phys[k + 2], acc_phys[k + 3]);
+            emit(context, "vinsertf128 ymm%d, ymm%d, xmm%d, 1", acc_phys[k], acc_phys[k], acc_phys[k + 2]);
+            emit(context, "vmovupd [rsp + %s + %d], ymm%d", array->label, k * 8, acc_phys[k]);
+            k += 4;
+        }
+        while (k < loop->n) {
             emit(context, "vmovsd qword [rsp + %s + %d], xmm%d", array->label, k * 8, acc_phys[k]);
+            k++;
         }
     }
 }

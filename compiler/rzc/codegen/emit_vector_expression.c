@@ -43,7 +43,7 @@ static void shift_vector(FunctionContext *context, const VectorLoop *loop, const
 void emit_vector_access(FunctionContext *context, const VectorLoop *loop, const Symbol *symbol, int target, bool store) {
     const char *reg = symbol->register_name;
     if (reg == NULL) {
-        if (!symbol->is_reference) {
+        if (!symbol->is_reference && !managed_array(symbol->shape)) {
             emit(context, "lea r10,%s", sized_operand(symbol, "").text);
         } else {
             emit(context, "mov r10, %s", memory_operand(symbol).text);

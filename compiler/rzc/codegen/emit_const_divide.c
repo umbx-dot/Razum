@@ -3,6 +3,10 @@
 #include <inttypes.h>
 #include <stdint.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 typedef struct {
     int64_t magic;
     int shift;
@@ -10,6 +14,12 @@ typedef struct {
 } SignedMagic64;
 
 static SignedMagic64 compute_signed_magic64(int64_t divisor) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    int32_t shift = 0;
+    int32_t add = 0;
+    int64_t magic = rzc_signed_magic64(divisor, &shift, &add);
+    return (SignedMagic64){magic, (int)shift, add != 0};
+#else
     uint64_t ad = (uint64_t)divisor;
     uint64_t two63 = UINT64_C(1) << 63;
     uint64_t anc = two63 - 1ULL - (two63 % ad);
@@ -37,6 +47,7 @@ static SignedMagic64 compute_signed_magic64(int64_t divisor) {
     } while (q1 < delta || (q1 == delta && r1 == 0));
     uint64_t m = q2 + 1ULL;
     return (SignedMagic64){(int64_t)m, p - 64, m >= two63};
+#endif
 }
 
 static bool emit_pow2_divrem(FunctionContext *context, Expression *left, ValueType type, Operator op, uint64_t divisor) {
@@ -104,6 +115,15 @@ static bool emit_const_strength(FunctionContext *context, Expression *expression
     int64_t v = lit->int_literal.value;
     ValueType type = expression->type;
     if (op == OP_MULTIPLY) {
+#ifdef RAZUM_NATIVE_FRONTEND
+        int32_t param = 0;
+        int32_t kind = rzc_const_mul_plan(v, &param);
+        if (kind == 1) { emit_int(context, var); emit(context, "xor eax, eax"); return true; }
+        if (kind == 2) { emit_int(context, var); emit_narrow(context, type); return true; }
+        if (kind == 3) { emit_int(context, var); emit(context, "lea rax, [rax + rax*%d]", (int)param); emit_narrow(context, type); return true; }
+        if (kind == 4) { emit_int(context, var); emit(context, "shl rax, %d", (int)param); emit_narrow(context, type); return true; }
+        return false;
+#else
         if (v == 0) { emit_int(context, var); emit(context, "xor eax, eax"); return true; }
         if (v == 1) { emit_int(context, var); emit_narrow(context, type); return true; }
         if (v == 3 || v == 5 || v == 9) {
@@ -121,6 +141,7 @@ static bool emit_const_strength(FunctionContext *context, Expression *expression
             return true;
         }
         return false;
+#endif
     }
     if ((op == OP_ADD || op == OP_SUBTRACT || op == OP_BIT_OR || op == OP_BIT_XOR) && v == 0) {
         emit_int(context, var);

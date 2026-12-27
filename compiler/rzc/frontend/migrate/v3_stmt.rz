@@ -1,0 +1,187 @@
+import (
+    migrate.v3_expr
+)
+
+func v3_parse_ctrl(p *V3Parser, start i32) i32
+
+func v3_assign_op_at(p *V3Parser, off i32) i32 {
+    if v3_is_op(p, "=", off) { return V3_OP_ASSIGN }
+    if v3_is_op(p, "+=", off) { return V3_OP_ADD }
+    if v3_is_op(p, "-=", off) { return V3_OP_SUB }
+    if v3_is_op(p, "*=", off) { return V3_OP_MUL }
+    if v3_is_op(p, "/=", off) { return V3_OP_DIV }
+    if v3_is_op(p, "%=", off) { return V3_OP_MOD }
+    if v3_is_op(p, "&=", off) { return V3_OP_BIT_AND }
+    if v3_is_op(p, "|=", off) { return V3_OP_BIT_OR }
+    if v3_is_op(p, "^=", off) { return V3_OP_BIT_XOR }
+    if v3_is_op(p, "<<=", off) { return V3_OP_SHL }
+    if v3_is_op(p, ">>=", off) { return V3_OP_SHR }
+    return -1
+}
+
+func v3_parse_target(p *V3Parser, name i32) i32 {
+    return v3_parse_postfix(p, v3_new_node(p, V3_NAME, name))
+}
+
+func v3_make_inc(p *V3Parser, at i32, target i32, is_inc bool) i32 {
+    var st i32 = v3_new_node(p, V3_INC, at)
+    p.nodes[st].first = target
+    if is_inc {
+        p.nodes[st].flags = V3_FLAG_INC
+    }
+    return st
+}
+
+func v3_parse_deref_target(p *V3Parser) i32 {
+    var star i32 = v3_take(p)
+    var d i32 = v3_new_node(p, V3_DEREF, star)
+    if v3_is_op(p, "*", 0) {
+        p.nodes[d].first = v3_parse_deref_target(p)
+    } else {
+        p.nodes[d].first = v3_parse_target(p, v3_expect_name(p))
+    }
+    return d
+}
+
+func v3_finish_target(p *V3Parser, at i32, target i32) i32 {
+    if target == 0 {
+        return 0
+    }
+    if p.nodes[target].kind == V3_CALL {
+        var cs i32 = v3_new_node(p, V3_CALL_STMT, at)
+        p.nodes[cs].first = target
+        return cs
+    }
+    if v3_is_op(p, "++", 0) || v3_is_op(p, "--", 0) {
+        var is_inc bool = v3_is_op(p, "++", 0)
+        v3_take(p)
+        return v3_make_inc(p, at, target, is_inc)
+    }
+    var op i32 = v3_assign_op_at(p, 0)
+    if op >= 0 {
+        v3_take(p)
+        var st i32 = v3_new_node(p, V3_ASSIGN, at)
+        p.nodes[st].detail = op
+        p.nodes[st].first = target
+        p.nodes[st].second = v3_parse_expr(p)
+        return st
+    }
+    p.failed = 1
+    return 0
+}
+
+func v3_parse_simple(p *V3Parser) i32 {
+    if v3_is_op(p, "++", 0) || v3_is_op(p, "--", 0) {
+        var is_inc bool = v3_is_op(p, "++", 0)
+        var op_tok i32 = v3_take(p)
+        var name i32 = v3_expect_name(p)
+        return v3_make_inc(p, op_tok, v3_parse_target(p, name), is_inc)
+    }
+    if v3_is_op(p, "*", 0) {
+        var at i32 = v3_peek(p, 0)
+        return v3_finish_target(p, at, v3_parse_deref_target(p))
+    }
+    var name i32 = v3_expect_name(p)
+    if v3_is_op(p, "(", 0) {
+        var call i32 = v3_new_node(p, V3_CALL, name)
+        p.nodes[call].second = v3_parse_args(p)
+        var cs i32 = v3_new_node(p, V3_CALL_STMT, name)
+        p.nodes[cs].first = call
+        return cs
+    }
+    return v3_finish_target(p, name, v3_parse_target(p, name))
+}
+
+func v3_parse_decl(p *V3Parser, end_stmt bool) i32 {
+    var start i32 = v3_peek(p, 0)
+    var readonly bool = v3_is_word(p, "localconst", 0)
+    var inferred bool = p.toks[v3_peek(p, 1)].kind == V3_TOK_WORD && (readonly || v3_is_word(p, "local", 0))
+    var shape i32 = 0
+    if inferred {
+        v3_take(p)
+    } else {
+        shape = v3_parse_shape(p)
+    }
+    var name i32 = v3_expect_name(p)
+    if !inferred {
+        shape = v3_parse_array_suffix(p, shape)
+    }
+    var decl i32 = v3_new_node(p, V3_DECL, name)
+    p.nodes[decl].line = p.toks[start].line
+    p.nodes[decl].col = p.toks[start].col
+    p.nodes[decl].first = shape
+    var flags i32 = 0
+    if inferred {
+        flags = flags | V3_FLAG_INFERRED
+    }
+    if inferred && readonly {
+        flags = flags | V3_FLAG_READONLY
+    }
+    p.nodes[decl].flags = flags
+    if inferred {
+        v3_expect_op(p, "=")
+        p.nodes[decl].second = v3_parse_init(p)
+    } else if v3_accept_op(p, "=") {
+        p.nodes[decl].second = v3_parse_init(p)
+    }
+    if end_stmt {
+        v3_end_stmt(p)
+    }
+    return decl
+}
+
+func v3_parse_stmt(p *V3Parser) i32
+
+func v3_parse_block(p *V3Parser) i32 {
+    var open i32 = v3_expect_op(p, "{")
+    var blk i32 = v3_new_node(p, V3_BLOCK, open)
+    var head i32 = 0
+    var tail i32 = 0
+    for !v3_accept_op(p, "}") && p.failed == 0 {
+        if p.toks[v3_peek(p, 0)].kind == V3_TOK_END {
+            p.failed = 1
+            return 0
+        }
+        v3_link(p, &head, &tail, v3_parse_stmt(p))
+    }
+    p.nodes[blk].first = head
+    return blk
+}
+
+func v3_parse_stmt(p *V3Parser) i32 {
+    var tok i32 = v3_peek(p, 0)
+    if v3_is_word(p, "unsafe", 0) && v3_is_op(p, "{", 1) {
+        v3_take(p)
+        var blk i32 = v3_parse_block(p)
+        if blk != 0 {
+            p.nodes[blk].kind = V3_UNSAFE
+        }
+        return blk
+    }
+    if p.toks[tok].kind == V3_TOK_ASM {
+        v3_take(p)
+        return v3_new_node(p, V3_ASM, tok)
+    }
+    if v3_is_op(p, "{", 0) {
+        return v3_parse_block(p)
+    }
+    if v3_accept_kw(p, "const") {
+        var decl i32 = v3_parse_decl(p, true)
+        if decl == 0 || (p.nodes[decl].flags & V3_FLAG_INFERRED) != 0 || p.nodes[decl].second == 0 {
+            p.failed = 1
+            return 0
+        }
+        p.nodes[decl].flags = p.nodes[decl].flags | V3_FLAG_CONST
+        return decl
+    }
+    if v3_starts_decl(p) {
+        return v3_parse_decl(p, true)
+    }
+    var ctrl i32 = v3_parse_ctrl(p, tok)
+    if ctrl != 0 || p.failed != 0 {
+        return ctrl
+    }
+    var st i32 = v3_parse_simple(p)
+    v3_end_stmt(p)
+    return st
+}

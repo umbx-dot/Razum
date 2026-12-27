@@ -84,6 +84,8 @@ ValueType check_expression(Checker *checker, Expression *expression);
 ValueType check_any_expression(Checker *checker, Expression *expression);
 ValueType check_call(Checker *checker, Expression *call);
 ValueType check_slice(Checker *checker, Expression *call);
+ValueType check_append(Checker *checker, Expression *call);
+ValueType check_slice_literal(Checker *checker, Expression *list);
 ValueType check_shrink_array(Checker *checker, Expression *call);
 ValueType check_shrink_string(Checker *checker, Expression *call);
 ValueType check_clone(Checker *checker, Expression *call);

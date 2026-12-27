@@ -1,0 +1,189 @@
+import (
+    migrate.v4_stmt
+)
+
+func v4_emit_struct(b *V4Buf, p *V3Parser, st i32) {
+    var n *V3Node = &p.nodes[st]
+    v4_buf_cstr(b, "type ")
+    v4_buf_tok(b, &p.toks[n.tok])
+    v4_buf_cstr(b, " struct {\n")
+    var cur i32 = n.first
+    for cur != 0 {
+        var f *V3Node = &p.nodes[cur]
+        v4_buf_indent(b, 1)
+        v4_buf_tok(b, &p.toks[f.tok])
+        v4_buf_cstr(b, " ")
+        v4_emit_shape(b, p, f.first)
+        v4_buf_cstr(b, "\n")
+        cur = f.next
+    }
+    v4_buf_cstr(b, "}\n")
+}
+
+func v4_emit_enum(b *V4Buf, p *V3Parser, en i32) {
+    var n *V3Node = &p.nodes[en]
+    v4_buf_cstr(b, "type ")
+    v4_buf_tok(b, &p.toks[n.tok])
+    v4_buf_cstr(b, " enum {\n")
+    var expected i64 = 0
+    var cur i32 = n.first
+    for cur != 0 {
+        var m *V3Node = &p.nodes[cur]
+        var val i64 = (m.flags & V3_FLAG_NEG) != 0 ? -i64(m.val) : i64(m.val)
+        v4_buf_indent(b, 1)
+        v4_buf_tok(b, &p.toks[m.tok])
+        if val != expected {
+            v4_buf_cstr(b, " = ")
+            v4_buf_i64(b, val)
+        }
+        v4_buf_cstr(b, "\n")
+        expected = val + 1
+        cur = m.next
+    }
+    v4_buf_cstr(b, "}\n")
+}
+
+func v4_emit_global(b *V4Buf, p *V3Parser, g i32) {
+    var n *V3Node = &p.nodes[g]
+    if (n.flags & V3_FLAG_EXPORT) != 0 {
+        v4_buf_cstr(b, "export ")
+    }
+    v4_buf_cstr(b, (n.flags & V3_FLAG_CONST) != 0 ? "const " : "var ")
+    v4_buf_tok(b, &p.toks[n.tok])
+    v4_buf_cstr(b, " ")
+    v4_emit_shape(b, p, n.first)
+    if n.second != 0 {
+        v4_buf_cstr(b, " = ")
+        v4_emit_init(b, p, n.second, n.first, false)
+    }
+    v4_buf_cstr(b, "\n")
+}
+
+func v4_emit_func(b *V4Buf, p *V3Parser, fn_node i32) {
+    var n *V3Node = &p.nodes[fn_node]
+    if (n.flags & V3_FLAG_EXTERN) != 0 || n.fourth >= 0 {
+        v4_buf_cstr(b, "extern ")
+        v4_emit_dll_tok(b, &p.toks[n.fourth])
+        v4_buf_cstr(b, " ")
+    } else if (n.flags & V3_FLAG_EXPORT) != 0 {
+        v4_buf_cstr(b, "export ")
+    }
+    v4_buf_cstr(b, "func ")
+    v4_buf_tok(b, &p.toks[n.tok])
+    v4_buf_cstr(b, "(")
+    var cur i32 = n.second
+    var first bool = true
+    for cur != 0 {
+        var prm *V3Node = &p.nodes[cur]
+        if !first {
+            v4_buf_cstr(b, ", ")
+        }
+        v4_buf_tok(b, &p.toks[prm.tok])
+        v4_buf_cstr(b, " ")
+        v4_emit_shape(b, p, prm.first)
+        first = false
+        cur = prm.next
+    }
+    v4_buf_cstr(b, ")")
+    var has_return bool = (n.flags & V3_FLAG_RESULT_PENDING) == 0 &&
+                          (n.flags & V3_FLAG_RESULT_MAIN) == 0 &&
+                          n.first != 0 &&
+                          p.nodes[n.first].detail != V3_TY_VOID &&
+                          p.nodes[n.first].detail != V3_TY_UNKNOWN
+    if has_return {
+        v4_buf_cstr(b, " ")
+        v4_emit_shape(b, p, n.first)
+    }
+    if (n.flags & V3_FLAG_EXTERN) != 0 || (n.flags & V3_FLAG_PROTO) != 0 || n.third == 0 {
+        v4_buf_cstr(b, "\n")
+        return
+    }
+    v4_buf_cstr(b, " {\n")
+    v4_emit_block_body(b, p, n.third, 1)
+    v4_buf_cstr(b, "}\n")
+}
+
+func v4_needs_blank_between(p *V3Parser, prev i32, cur i32) bool {
+    var a *V3Node = &p.nodes[prev]
+    var c *V3Node = &p.nodes[cur]
+    if a.kind == V3_GLOBAL && c.kind == V3_GLOBAL {
+        return (a.flags & V3_FLAG_CONST) != (c.flags & V3_FLAG_CONST)
+    }
+    return true
+}
+
+func v4_emit_program(b *V4Buf, p *V3Parser) {
+    var emitted bool = false
+    if p.is_window != 0 {
+        v4_buf_cstr(b, "program gui\n")
+        emitted = true
+    }
+    if p.imports_head != 0 {
+        if emitted {
+            v4_buf_cstr(b, "\n")
+        }
+        v4_buf_cstr(b, "import (\n")
+        var imp i32 = p.imports_head
+        for imp != 0 {
+            v4_buf_indent(b, 1)
+            var seg i32 = p.nodes[imp].first
+            var first bool = true
+            for seg != 0 {
+                if !first {
+                    v4_buf_cstr(b, ".")
+                }
+                v4_buf_tok(b, &p.toks[p.nodes[seg].tok])
+                first = false
+                seg = p.nodes[seg].next
+            }
+            v4_buf_cstr(b, "\n")
+            imp = p.nodes[imp].next
+        }
+        v4_buf_cstr(b, ")\n")
+        emitted = true
+    }
+    var prev i32 = 0
+    var cur i32 = p.items_head
+    for cur != 0 {
+        if emitted && (prev == 0 || v4_needs_blank_between(p, prev, cur)) {
+            v4_buf_cstr(b, "\n")
+        }
+        var kind i32 = p.nodes[cur].kind
+        if kind == V3_STRUCT {
+            v4_emit_struct(b, p, cur)
+        } else if kind == V3_ENUM {
+            v4_emit_enum(b, p, cur)
+        } else if kind == V3_GLOBAL {
+            v4_emit_global(b, p, cur)
+        } else if kind == V3_FUNC {
+            v4_emit_func(b, p, cur)
+        }
+        emitted = true
+        prev = cur
+        cur = p.nodes[cur].next
+    }
+}
+
+export func rzc_migrate_v4_source(
+    src *byte,
+    src_len int,
+    toks *V3Token,
+    tok_cap i32,
+    nodes *V3Node,
+    node_cap i32,
+    out *byte,
+    out_cap int
+) int {
+    var p V3Parser
+    v3_parser_init(&p, src, src_len, toks, tok_cap, nodes, node_cap)
+    if !v3_parse_source(&p) || p.failed != 0 {
+        return -1
+    }
+    var b V4Buf
+    v4_buf_init(&b, out, out_cap)
+    v4_emit_program(&b, &p)
+    if b.used < b.cap {
+        b.data[b.used] = byte(0)
+    }
+    return b.used
+}

@@ -1,0 +1,140 @@
+import (
+    migrate.v3_lex_scan
+)
+
+func v3_skip_digits(c *V3Cursor, hex bool) i32 {
+    var count i32 = 0
+    for c.pos < c.len {
+        var ch i32 = v3_cur_peek(c, 0)
+        if !(hex ? v3_hex_val(ch) >= 0 : v3_is_digit(ch)) {
+            break
+        }
+        v3_cur_adv(c, 1)
+        count++
+    }
+    return count
+}
+
+func v3_parse_u64(src *byte, start int, end int, hex bool, failed *i32) u64 {
+    var base u64 = hex ? u64(16) : u64(10)
+    var limit u64 = hex ? u64(1152921504606846975) : u64(1844674407370955161)
+    var rem i32 = hex ? 15 : 5
+    var val u64 = 0
+    for i := start; i < end; i++ {
+        var d i32 = hex ? v3_hex_val(i32(src[i])) : i32(src[i]) - "0"
+        if val > limit || val == limit && d > rem {
+            *failed = 1
+            return 0
+        }
+        val = val * base + u64(d)
+    }
+    return val
+}
+
+func v3_scan_number(p *V3Parser, c *V3Cursor) {
+    var line i32 = c.line
+    var col i32 = c.col
+    var start int = c.pos
+    var is_hex bool = v3_cur_peek(c, 0) == "0" && (v3_cur_peek(c, 1) == "x" || v3_cur_peek(c, 1) == "X")
+    var is_dbl bool = false
+    if is_hex {
+        v3_cur_adv(c, 2)
+        if v3_skip_digits(c, true) == 0 {
+            c.failed = 1
+            return
+        }
+    } else {
+        v3_skip_digits(c, false)
+        if v3_cur_peek(c, 0) == "." {
+            is_dbl = true
+            v3_cur_adv(c, 1)
+            v3_skip_digits(c, false)
+        }
+        var e i32 = v3_cur_peek(c, 0)
+        if e == "e" || e == "E" {
+            is_dbl = true
+            v3_cur_adv(c, 1)
+            var s i32 = v3_cur_peek(c, 0)
+            if s == "+" || s == "-" {
+                v3_cur_adv(c, 1)
+            }
+            if v3_skip_digits(c, false) == 0 {
+                c.failed = 1
+                return
+            }
+        }
+    }
+    if v3_is_word_part(v3_cur_peek(c, 0)) {
+        c.failed = 1
+        return
+    }
+    if is_dbl {
+        v3_emit_tok(p, V3_TOK_DOUBLE, &c.src[start], c.pos - start, line, col, 0, 0)
+        return
+    }
+    var val u64 = v3_parse_u64(c.src, start + (is_hex ? 2 : 0), c.pos, is_hex, &c.failed)
+    var flags i32 = is_hex ? V3_TOK_FLAG_HEX : 0
+    if val > u64(9223372036854775807) {
+        flags = flags | V3_TOK_FLAG_OVER_I64
+    }
+    v3_emit_tok(p, V3_TOK_INT, &c.src[start], c.pos - start, line, col, val, flags)
+}
+
+func v3_scan_string(p *V3Parser, c *V3Cursor) {
+    var line i32 = c.line
+    var col i32 = c.col
+    var start int = c.pos
+    v3_cur_adv(c, 1)
+    for v3_cur_peek(c, 0) != 34 {
+        var ch i32 = v3_cur_peek(c, 0)
+        if c.pos >= c.len || ch == "\n" {
+            c.failed = 1
+            return
+        }
+        if ch == 92 {
+            var next i32 = v3_cur_peek(c, 1)
+            if next == "x" {
+                if v3_hex_val(v3_cur_peek(c, 2)) < 0 || v3_hex_val(v3_cur_peek(c, 3)) < 0 {
+                    c.failed = 1
+                    return
+                }
+                v3_cur_adv(c, 4)
+            } else if v3_escape_char(next) < 0 {
+                c.failed = 1
+                return
+            } else {
+                v3_cur_adv(c, 2)
+            }
+        } else {
+            v3_cur_adv(c, 1)
+        }
+    }
+    v3_cur_adv(c, 1)
+    v3_emit_tok(p, V3_TOK_STRING, &c.src[start], c.pos - start, line, col, 0, 0)
+}
+
+func v3_scan_char(p *V3Parser, c *V3Cursor) {
+    var line i32 = c.line
+    var col i32 = c.col
+    var start int = c.pos
+    var ch i32 = v3_cur_peek(c, 1)
+    var val i32 = ch
+    var width int = 1
+    if ch == 92 {
+        val = v3_escape_char(v3_cur_peek(c, 2))
+        if val < 0 {
+            c.failed = 1
+            return
+        }
+        width = 2
+    } else if ch == 39 || ch == "\n" || c.pos + 1 >= c.len {
+        c.failed = 1
+        return
+    }
+    if v3_cur_peek(c, 1 + width) != 39 {
+        c.failed = 1
+        return
+    }
+    v3_cur_adv(c, width + 2)
+    v3_emit_tok(p, V3_TOK_CHAR, &c.src[start], c.pos - start, line, col, u64(val), 0)
+}

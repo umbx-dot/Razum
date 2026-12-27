@@ -257,25 +257,38 @@
           box.innerHTML = "";
           return;
         }
+        const words = q.split(/\s+/).filter(Boolean);
         const items = await loadSearch();
         const matches = [];
         for (let i = 0; i < items.length; i++) {
           const it = items[i];
           const n = it.n.toLowerCase();
           const p = it.p.toLowerCase();
-          if (n.indexOf(q) >= 0 || (p + "." + n).indexOf(q) >= 0) {
-            matches.push({ item: it, score: n === q ? 0 : n.startsWith(q) ? 1 : 2 });
+          const d = (it.d || "").toLowerCase();
+          const hay = n + " " + p + "." + n + " " + d;
+          let ok = true;
+          for (let w = 0; w < words.length; w++) {
+            if (hay.indexOf(words[w]) < 0) { ok = false; break; }
           }
+          if (!ok) continue;
+          let score = 4;
+          if (n === q) score = 0;
+          else if (n.startsWith(q)) score = 1;
+          else if (n.indexOf(q) >= 0) score = 2;
+          else if (it.p === "cookbook") score = 2;
+          else if (d) score = 3;
+          matches.push({ item: it, score: score });
         }
         matches.sort(function (a, b) {
-          return a.score - b.score || a.item.n.length - b.item.n.length;
+          return a.score - b.score || (b.item.d ? 1 : 0) - (a.item.d ? 1 : 0) || a.item.n.length - b.item.n.length;
         });
         const top = matches.slice(0, 14);
         if (top.length === 0) {
-          box.innerHTML = '<div style="padding:8px 10px;font-size:0.82rem;color:var(--text-dim);">No matching symbols</div>';
+          box.innerHTML = '<div style="padding:8px 10px;font-size:0.82rem;color:var(--text-dim);">No matching symbols or recipes</div>';
         } else {
           box.innerHTML = top.map(function (m) {
-            return '<a href="' + m.item.u + '"><span>' + esc(m.item.n) + '</span><span class="search-pkg">' + esc(m.item.p) + "</span></a>";
+            const desc = m.item.d ? '<span class="search-desc">' + esc(m.item.d.slice(0, 72)) + "</span>" : "";
+            return '<a href="' + m.item.u + '"><span class="search-main"><span>' + esc(m.item.n) + "</span>" + desc + '</span><span class="search-pkg">' + esc(m.item.p) + "</span></a>";
           }).join("");
         }
         box.hidden = false;

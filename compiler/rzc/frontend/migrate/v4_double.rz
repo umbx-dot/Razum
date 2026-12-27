@@ -1,0 +1,123 @@
+import (
+    migrate.v4_double_parse
+)
+
+func v4_emit_double_digits(b *V4Buf, digits *byte, len i32, dec_exp i32) {
+    if dec_exp >= -4 && dec_exp < 17 {
+        if dec_exp < 0 {
+            v4_buf_cstr(b, "0.")
+            for z := i32(0); z < -dec_exp - 1; z++ {
+                v4_buf_byte(b, byte(48))
+            }
+            v4_buf_bytes(b, digits, int(len))
+            return
+        }
+        var int_digits i32 = dec_exp + 1
+        if int_digits >= len {
+            v4_buf_bytes(b, digits, int(len))
+            for z := len; z < int_digits; z++ {
+                v4_buf_byte(b, byte(48))
+            }
+            v4_buf_cstr(b, ".0")
+            return
+        }
+        v4_buf_bytes(b, digits, int(int_digits))
+        v4_buf_byte(b, byte(46))
+        v4_buf_bytes(b, &digits[int_digits], int(len - int_digits))
+        return
+    }
+    v4_buf_byte(b, digits[0])
+    if len > 1 {
+        v4_buf_byte(b, byte(46))
+        v4_buf_bytes(b, &digits[1], int(len - 1))
+    }
+    v4_buf_byte(b, byte(101))
+    var e i32 = dec_exp
+    if e < 0 {
+        v4_buf_byte(b, byte(45))
+        e = -e
+    } else {
+        v4_buf_byte(b, byte(43))
+    }
+    if e < 10 {
+        v4_buf_byte(b, byte(48))
+    }
+    v4_buf_u64(b, u64(e))
+}
+
+func v4_emit_double(b *V4Buf, t *V3Token, neg bool) {
+    var bits u64 = v4_parse_double_bits(t.start, t.len, neg)
+    if (bits >> 63) != 0 {
+        v4_buf_byte(b, byte(45))
+    }
+    var exp_bits i32 = i32((bits >> 52) & u64(2047))
+    var frac u64 = bits & u64(4503599627370495)
+    if exp_bits == 0 && frac == 0 {
+        v4_buf_cstr(b, "0.0")
+        return
+    }
+    var mant u64 = exp_bits == 0 ? frac : ((u64(1) << 52) | frac)
+    var e2 i32 = exp_bits == 0 ? -1074 : (exp_bits - 1075)
+    var x V4Big
+    v4_big_set_u64(&x, mant)
+    var dec_exp_off i32 = 0
+    if e2 >= 0 {
+        var k i32 = e2
+        for k >= 29 {
+            v4_big_mul(&x, u32(536870912))
+            k -= 29
+        }
+        if k > 0 {
+            v4_big_mul(&x, u32(1) << u32(k))
+        }
+    } else {
+        var k i32 = -e2
+        dec_exp_off = e2
+        for k >= 13 {
+            v4_big_mul(&x, u32(1220703125))
+            k -= 13
+        }
+        for k > 0 {
+            v4_big_mul(&x, u32(5))
+            k--
+        }
+    }
+    var digits [832]byte
+    var dlen i32 = v4_big_to_digits(&x, &digits[0])
+    var dec_exp i32 = (dlen - 1) + dec_exp_off
+    var out_len i32 = dlen
+    if dlen > 17 {
+        var round_d i32 = i32(digits[17]) - "0"
+        var has_tail bool = false
+        for ti := i32(18); ti < dlen; ti++ {
+            if digits[ti] != "0" {
+                has_tail = true
+                break
+            }
+        }
+        var odd bool = ((i32(digits[16]) - "0") & 1) != 0
+        var up bool = round_d > 5 || (round_d == 5 && (has_tail || odd))
+        out_len = 17
+        if up {
+            var carry i32 = 1
+            for ri := i32(16); ri >= 0 && carry != 0; ri-- {
+                var nv i32 = i32(digits[ri]) - "0" + carry
+                if nv == 10 {
+                    digits[ri] = byte(48)
+                } else {
+                    digits[ri] = byte(48 + nv)
+                    carry = 0
+                }
+            }
+            if carry != 0 {
+                digits[0] = byte(49)
+                out_len = 1
+                dec_exp++
+            }
+        }
+    }
+    for out_len > 1 && digits[out_len - 1] == "0" {
+        out_len--
+    }
+    v4_emit_double_digits(b, &digits[0], out_len, dec_exp)
+}

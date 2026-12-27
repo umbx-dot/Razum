@@ -7,29 +7,23 @@ var __os_cwd_buf [4096]char
 func os__ReadFile(path string) (string, error) {
     var sz int = file_size(path)
     if sz < 0 {
-        return "", "cannot stat file"
+        return clone(""), "cannot stat file"
     }
-    var buf *char = new(char, sz + 1)
-    if buf == nil {
-        return "", "out of memory"
-    }
+    var buf []byte = make([]byte, sz + 1)
     var file File
     if !open(file, path, "r") {
-        free(buf)
-        return "", "cannot open file"
+        return clone(""), "cannot open file"
     }
-    var pos int = 0
-    for pos < sz {
-        if file.position == file.used && !file_fill(file) {
-            break
+    var got int = 0
+    if sz > 0 {
+        got = read_bytes(file, buf)
+        if got > sz {
+            got = sz
         }
-        buf[pos] = file.buffer[file.position]
-        file.position++
-        pos++
     }
-    buf[pos] = "\0"
+    buf[got] = 0
     close(file)
-    return string(buf), nil
+    return clone(string((*char)(&buf[0]))), nil
 }
 
 func os__WriteFile(path string, content string) error {
@@ -37,6 +31,37 @@ func os__WriteFile(path string, content string) error {
         return "cannot write file"
     }
     return nil
+}
+
+func os__WriteBytes(path string, data []byte) error {
+    var file File
+    if !open(file, path, "w") {
+        return "cannot open file"
+    }
+    write_bytes(file, data, data.length)
+    var failed bool = file.failed
+    close(file)
+    if failed {
+        return "cannot write file"
+    }
+    return nil
+}
+
+func os__ReadBytes(path string) ([]byte, error) {
+    var sz int = file_size(path)
+    if sz < 0 {
+        return make([]byte, 0), "cannot stat file"
+    }
+    var buf []byte = make([]byte, sz)
+    var file File
+    if !open(file, path, "r") {
+        return make([]byte, 0), "cannot open file"
+    }
+    if sz > 0 {
+        _ = read_bytes(file, buf)
+    }
+    close(file)
+    return buf, nil
 }
 
 func os__AppendFile(path string, content string) error {

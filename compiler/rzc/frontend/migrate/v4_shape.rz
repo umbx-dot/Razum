@@ -1,0 +1,167 @@
+import (
+    migrate.v4_double
+)
+
+func v4_emit_expr(b *V4Buf, p *V3Parser, expr i32, min_prec i32)
+
+func v4_op_text(op i32) string {
+    switch op {
+    case V3_OP_ASSIGN: return "="
+    case V3_OP_ADD: return "+"
+    case V3_OP_SUB: return "-"
+    case V3_OP_MUL: return "*"
+    case V3_OP_DIV: return "/"
+    case V3_OP_MOD: return "%"
+    case V3_OP_EQ: return "=="
+    case V3_OP_NE: return "!="
+    case V3_OP_LT: return "<"
+    case V3_OP_LE: return "<="
+    case V3_OP_GT: return ">"
+    case V3_OP_GE: return ">="
+    case V3_OP_AND: return "&&"
+    case V3_OP_OR: return "||"
+    case V3_OP_NEG: return "-"
+    case V3_OP_NOT: return "!"
+    case V3_OP_BIT_AND: return "&"
+    case V3_OP_BIT_OR: return "|"
+    case V3_OP_BIT_XOR: return "^"
+    case V3_OP_SHL: return "<<"
+    case V3_OP_SHR: return ">>"
+    case V3_OP_BIT_NOT: return "~"
+    default: return "="
+    }
+}
+
+func v4_assign_op_text(op i32) string {
+    switch op {
+    case V3_OP_ASSIGN: return "="
+    case V3_OP_ADD: return "+="
+    case V3_OP_SUB: return "-="
+    case V3_OP_MUL: return "*="
+    case V3_OP_DIV: return "/="
+    case V3_OP_MOD: return "%="
+    case V3_OP_BIT_AND: return "&="
+    case V3_OP_BIT_OR: return "|="
+    case V3_OP_BIT_XOR: return "^="
+    case V3_OP_SHL: return "<<="
+    case V3_OP_SHR: return ">>="
+    default: return "="
+    }
+}
+
+func v4_scalar_name(kind i32) string {
+    switch kind {
+    case V3_TY_VOID: return "void"
+    case V3_TY_BOOL: return "bool"
+    case V3_TY_CHAR: return "char"
+    case V3_TY_BYTE: return "byte"
+    case V3_TY_SBYTE: return "i8"
+    case V3_TY_SHORT: return "i16"
+    case V3_TY_USHORT: return "u16"
+    case V3_TY_INT: return "i32"
+    case V3_TY_UINT: return "u32"
+    case V3_TY_LONG: return "int"
+    case V3_TY_ULONG: return "u64"
+    case V3_TY_FLOAT: return "f32"
+    case V3_TY_DOUBLE: return "float"
+    case V3_TY_STRING: return "string"
+    default: return "int"
+    }
+}
+
+func v4_owned_string(p *V3Parser, shape i32) bool {
+    return shape != 0 && (p.nodes[shape].flags & V3_SHAPE_OWNED_STR) != 0
+}
+
+func v4_managed_array(p *V3Parser, shape i32) bool {
+    return shape != 0 && p.nodes[shape].detail == V3_TY_ARRAY &&
+           (p.nodes[shape].flags & 3) != V3_PTR_RAW
+}
+
+func v4_shape_is_simple_cast(p *V3Parser, shape i32) bool {
+    if shape == 0 || v4_owned_string(p, shape) {
+        return true
+    }
+    var d i32 = p.nodes[shape].detail
+    return d != V3_TY_POINTER && d != V3_TY_ARRAY && d != V3_TY_FUNC
+}
+
+func v4_emit_shape(b *V4Buf, p *V3Parser, shape i32) {
+    if shape == 0 {
+        return
+    }
+    if v4_owned_string(p, shape) {
+        v4_buf_cstr(b, "string")
+        return
+    }
+    var n *V3Node = &p.nodes[shape]
+    switch n.detail {
+    case V3_TY_STRUCT:
+        if n.tok >= 0 {
+            v4_buf_tok(b, &p.toks[n.tok])
+        } else {
+            v4_buf_cstr(b, "unknown")
+        }
+        return
+    case V3_TY_POINTER:
+        v4_buf_cstr(b, "*")
+        v4_emit_shape(b, p, n.first)
+        return
+    case V3_TY_ARRAY:
+        v4_buf_cstr(b, "[")
+        if n.second != 0 {
+            v4_emit_expr(b, p, n.second, 0)
+        } else if n.val > 0 {
+            v4_buf_u64(b, n.val)
+        }
+        v4_buf_cstr(b, "]")
+        v4_emit_shape(b, p, n.first)
+        return
+    case V3_TY_FUNC:
+        v4_buf_cstr(b, "func(")
+        var cur i32 = n.first
+        var first bool = true
+        for cur != 0 {
+            if !first {
+                v4_buf_cstr(b, ", ")
+            }
+            v4_emit_shape(b, p, cur)
+            first = false
+            cur = p.nodes[cur].next
+        }
+        v4_buf_cstr(b, ")")
+        if n.second != 0 && p.nodes[n.second].detail != V3_TY_VOID {
+            v4_buf_cstr(b, " ")
+            v4_emit_shape(b, p, n.second)
+        }
+        return
+    default:
+        v4_buf_cstr(b, v4_scalar_name(n.detail))
+        return
+    }
+}
+
+func v4_emit_dll_tok(b *V4Buf, t *V3Token) {
+    v4_buf_byte(b, byte(34))
+    if t.len >= 2 {
+        var s *byte = &t.start[1]
+        var n int = t.len - 2
+        if n > 4 {
+            var b0 i32 = i32(s[n - 4])
+            var b1 i32 = i32(s[n - 3]) | 32
+            var b2 i32 = i32(s[n - 2]) | 32
+            var b3 i32 = i32(s[n - 1]) | 32
+            if b0 == "." && b1 == "d" && b2 == "l" && b3 == "l" {
+                n -= 4
+            }
+        }
+        for i := int(0); i < n; i++ {
+            var ch i32 = i32(s[i])
+            if ch >= "A" && ch <= "Z" {
+                ch += 32
+            }
+            v4_buf_byte(b, byte(ch))
+        }
+    }
+    v4_buf_byte(b, byte(34))
+}

@@ -1,0 +1,109 @@
+import (
+    migrate.v3_init
+)
+
+func v3_bin_op_at_level(p *V3Parser, level i32, off i32) i32 {
+    switch level {
+    case 0:
+        return v3_is_op(p, "||", off) ? V3_OP_OR : -1
+    case 1:
+        return v3_is_op(p, "&&", off) ? V3_OP_AND : -1
+    case 2:
+        return v3_is_op(p, "|", off) ? V3_OP_BIT_OR : -1
+    case 3:
+        return v3_is_op(p, "^", off) ? V3_OP_BIT_XOR : -1
+    case 4:
+        return v3_is_op(p, "&", off) ? V3_OP_BIT_AND : -1
+    case 5:
+        if v3_is_op(p, "==", off) { return V3_OP_EQ }
+        if v3_is_op(p, "!=", off) { return V3_OP_NE }
+        return -1
+    case 6:
+        if v3_is_op(p, "<", off) { return V3_OP_LT }
+        if v3_is_op(p, "<=", off) { return V3_OP_LE }
+        if v3_is_op(p, ">", off) { return V3_OP_GT }
+        if v3_is_op(p, ">=", off) { return V3_OP_GE }
+        return -1
+    case 7:
+        if v3_is_op(p, "<<", off) { return V3_OP_SHL }
+        if v3_is_op(p, ">>", off) { return V3_OP_SHR }
+        return -1
+    case 8:
+        if v3_is_op(p, "+", off) { return V3_OP_ADD }
+        if v3_is_op(p, "-", off) { return V3_OP_SUB }
+        return -1
+    case 9:
+        if v3_is_op(p, "*", off) { return V3_OP_MUL }
+        if v3_is_op(p, "/", off) { return V3_OP_DIV }
+        if v3_is_op(p, "%", off) { return V3_OP_MOD }
+        return -1
+    default:
+        return -1
+    }
+}
+
+func v3_starts_binary(p *V3Parser, off i32) bool {
+    for lv := i32(0); lv < 10; lv++ {
+        if v3_bin_op_at_level(p, lv, off) >= 0 {
+            return true
+        }
+    }
+    return false
+}
+
+func v3_starts_cast(p *V3Parser) bool {
+    if !v3_is_op(p, "(", 0) {
+        return false
+    }
+    if v3_is_type_at(p, 1) || v3_is_kw(p, "fn", 1) {
+        return true
+    }
+    if p.toks[v3_peek(p, 1)].kind != V3_TOK_WORD {
+        return false
+    }
+    if v3_is_op(p, ")", 2) {
+        var after *V3Token = &p.toks[v3_peek(p, 3)]
+        var k i32 = after.kind
+        if k == V3_TOK_WORD || k == V3_TOK_INT || k == V3_TOK_DOUBLE ||
+           k == V3_TOK_CHAR || k == V3_TOK_STRING || k == V3_TOK_KEYWORD {
+            return true
+        }
+        return v3_is_op(p, "(", 3) || v3_is_op(p, "!", 3) || v3_is_op(p, "~", 3)
+    }
+    if !v3_is_op(p, "*", 2) {
+        return false
+    }
+    var off i32 = 2
+    for v3_is_op(p, "*", off) {
+        off++
+    }
+    return v3_is_op(p, ")", off)
+}
+
+func v3_parse_negate(p *V3Parser, tok i32, operand i32) i32 {
+    var n *V3Node = &p.nodes[operand]
+    if n.kind == V3_INT && (n.flags & (V3_FLAG_NULL | V3_FLAG_BOOL)) == 0 {
+        if (n.flags & V3_FLAG_NEG) == 0 && (n.flags & V3_FLAG_OVER_I64) != 0 &&
+           n.val != u64(9223372036854775808) {
+            p.failed = 1
+            return 0
+        }
+        n.flags = n.flags & ~V3_FLAG_OVER_I64
+        if n.val != 0 {
+            n.flags = n.flags ^ V3_FLAG_NEG
+        }
+        n.line = p.toks[tok].line
+        n.col = p.toks[tok].col
+        return operand
+    }
+    if n.kind == V3_DOUBLE {
+        n.flags = n.flags ^ V3_FLAG_NEG
+        n.line = p.toks[tok].line
+        n.col = p.toks[tok].col
+        return operand
+    }
+    var u i32 = v3_new_node(p, V3_UNARY, tok)
+    p.nodes[u].detail = V3_OP_NEG
+    p.nodes[u].first = operand
+    return u
+}

@@ -1,0 +1,135 @@
+import (
+    threads.channel
+    threads.system
+)
+
+type StringChannel struct {
+    inner *Channel
+}
+
+func threads__NewChannel(capacity int) *Channel {
+    return channel_new(i32(capacity))
+}
+
+func (channel *Channel) Send(value int) bool {
+    return channel_send(channel, value)
+}
+
+func (channel *Channel) Receive() (int, bool) {
+    var value int = 0
+    var ok bool = channel_receive(channel, &value)
+    return value, ok
+}
+
+func (channel *Channel) SendString(value string) bool {
+    return channel.send_string(value)
+}
+
+func (channel *Channel) ReceiveString() (string, bool) {
+    var raw int = 0
+    if !channel_receive(channel, &raw) {
+        return clone(""), false
+    }
+    var ptr *char = (*char)(raw)
+    if ptr == nil {
+        return clone(""), true
+    }
+    var result string = clone(string(ptr))
+    free(ptr)
+    return result, true
+}
+
+func (channel *Channel) Close() {
+    channel_close(channel)
+}
+
+func (channel *Channel) Free() {
+    channel_free(channel)
+}
+
+func threads__NewStringChannel(capacity int) *StringChannel {
+    var inner *Channel = channel_new(i32(capacity))
+    if inner == nil {
+        return nil
+    }
+    var ch *StringChannel = new(StringChannel)
+    if ch == nil {
+        channel_free(inner)
+        return nil
+    }
+    ch.inner = inner
+    return ch
+}
+
+func (ch *StringChannel) Send(value string) bool {
+    if ch == nil || ch.inner == nil {
+        return false
+    }
+    return ch.inner.send_string(value)
+}
+
+func (ch *StringChannel) Receive() (string, bool) {
+    if ch == nil || ch.inner == nil {
+        return clone(""), false
+    }
+    var raw int = 0
+    if !channel_receive(ch.inner, &raw) {
+        return clone(""), false
+    }
+    var ptr *char = (*char)(raw)
+    if ptr == nil {
+        return clone(""), true
+    }
+    var result string = clone(string(ptr))
+    free(ptr)
+    return result, true
+}
+
+func (ch *StringChannel) Close() {
+    if ch == nil || ch.inner == nil {
+        return
+    }
+    channel_close(ch.inner)
+}
+
+func (ch *StringChannel) Free() {
+    if ch == nil {
+        return
+    }
+    if ch.inner != nil {
+        channel_free(ch.inner)
+        ch.inner = nil
+    }
+    free(ch)
+}
+
+func threads__Select2(ch1 *Channel, ch2 *Channel) (int, int, bool) {
+    if ch1 == nil || ch2 == nil {
+        return -1, 0, false
+    }
+    var channels [2]*Channel
+    channels[0] = ch1
+    channels[1] = ch2
+    var value int = 0
+    var index i32 = channel_select(channels, &value, INFINITE)
+    if index < 0 {
+        return -1, 0, false
+    }
+    return int(index), value, true
+}
+
+func threads__Select3(ch1 *Channel, ch2 *Channel, ch3 *Channel) (int, int, bool) {
+    if ch1 == nil || ch2 == nil || ch3 == nil {
+        return -1, 0, false
+    }
+    var channels [3]*Channel
+    channels[0] = ch1
+    channels[1] = ch2
+    channels[2] = ch3
+    var value int = 0
+    var index i32 = channel_select(channels, &value, INFINITE)
+    if index < 0 {
+        return -1, 0, false
+    }
+    return int(index), value, true
+}

@@ -103,7 +103,8 @@ static void emit_for(FunctionContext *context, Statement *statement) {
         emit_simple_statement(context, statement->for_statement.initial);
     }
     if (context->program->optimize && !emit_packed_double_loop_prefix(context, statement) &&
-        !emit_double_array_loop_prefix(context, statement) && !emit_byte_loop_prefix(context, statement)) {
+        !emit_double_array_loop_prefix(context, statement) && !emit_byte_loop_prefix(context, statement) &&
+        !emit_byte_fill_loop_prefix(context, statement) && !emit_strided_store_loop_prefix(context, statement)) {
         emit_vector_loop_prefix(context, statement);
     }
     const char *top_label = new_label(context, "for");

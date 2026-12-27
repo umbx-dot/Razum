@@ -311,6 +311,10 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
                 expression->type = lower_format_value(checker, expression);
                 break;
             }
+            if (expression->shape != NULL && expression->shape->kind == TYPE_ARRAY && expression->shape->count < 0) {
+                expression->type = check_slice_literal(checker, expression);
+                break;
+            }
             compile_error(expression->line, expression->column, "a { } list can only give the first value of an array or struct");
     }
     return expression->type;

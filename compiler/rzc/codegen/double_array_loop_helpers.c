@@ -35,7 +35,7 @@ void double_array_emit_range_guard(FunctionContext *context, const StrideAccess 
 
 void double_array_emit_access_pointer(FunctionContext *context, const StrideAccess *access, const Symbol *index,
                                       const char *dest) {
-    if (access->base->type == TYPE_ARRAY && !access->base->is_reference) {
+    if (access->base->type == TYPE_ARRAY && !access->base->is_reference && !managed_array(access->base->shape)) {
         emit(context, "lea %s, [rsp + %s]", dest, access->base->label);
     } else {
         emit(context, "mov %s, %s", dest, memory_operand(access->base).text);
@@ -94,7 +94,9 @@ void double_array_emit_alias_check(FunctionContext *context, const DoubleArrayLo
     double_array_emit_access_pointer(context, &loop->ops[0].dst, loop->index, "r8");
     double_array_emit_access_pointer(context, &loop->ops[0].src, loop->index, "r9");
     bool distinct_locals = loop->ops[0].dst.base->type == TYPE_ARRAY && !loop->ops[0].dst.base->is_reference &&
+                           !managed_array(loop->ops[0].dst.base->shape) &&
                            loop->ops[0].src.base->type == TYPE_ARRAY && !loop->ops[0].src.base->is_reference &&
+                           !managed_array(loop->ops[0].src.base->shape) &&
                            loop->ops[0].dst.base != loop->ops[0].src.base;
     if (!distinct_locals) {
         emit(context, "mov rax, r8");

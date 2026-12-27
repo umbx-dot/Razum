@@ -124,8 +124,7 @@ bool emit_small_double_array_loop(FunctionContext *context, const Statement *sta
         return false;
     }
     const Expression *init_val = initial->declaration.initial;
-    while (init_val != NULL && init_val->kind == EXPRESSION_CAST &&
-           (init_val->type == TYPE_INT || init_val->type == TYPE_LONG)) {
+    while (init_val != NULL && init_val->kind == EXPRESSION_CAST && is_integer(init_val->type)) {
         init_val = init_val->cast.operand;
     }
     if (init_val == NULL || init_val->kind != EXPRESSION_INT || init_val->int_literal.too_large ||
@@ -167,6 +166,10 @@ bool emit_small_double_array_loop(FunctionContext *context, const Statement *sta
         }
     }
     int i = 0;
+    if (use_ymm && (n % 4) == 1) {
+        emit_small_scalar(context, &loop, has_scale, 0);
+        i = 1;
+    }
     while (i < (int)n) {
         int off = i * 8;
         int rem = (int)n - i;

@@ -1,0 +1,102 @@
+import (
+    migrate.v3_model
+)
+
+var v3_keywords []string = {
+    "import", "asm", "if", "else", "while", "for", "return", "break", "continue",
+    "true", "false", "struct", "switch", "case", "default", "do", "extern",
+    "export", "null", "new", "sizeof", "fn", "const", "enum",
+}
+
+var v3_type_names []string = {
+    "void", "bool", "char", "byte", "sbyte", "short", "ushort", "int", "uint",
+    "long", "ulong", "float", "double", "string",
+}
+
+var v3_ops []string = {
+    "<<=", ">>=",
+    "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "->",
+    "==", "!=", "<=", ">=", "&&", "||", "<<", ">>",
+    "+", "-", "*", "/", "%", "<", ">", "=", "!", "&", "|", "^", "~",
+    "?", ":", "(", ")", "{", "}", "[", "]", ",", ";", ".",
+}
+
+func v3_is_space(c i32) bool {
+    return c == " " || c == "\t" || c == "\r" || c == "\n"
+}
+
+func v3_is_digit(c i32) bool {
+    return c >= "0" && c <= "9"
+}
+
+func v3_is_word_start(c i32) bool {
+    var lo i32 = c | 32
+    return lo >= "a" && lo <= "z" || c == "_"
+}
+
+func v3_is_word_part(c i32) bool {
+    return v3_is_word_start(c) || v3_is_digit(c)
+}
+
+func v3_hex_val(c i32) i32 {
+    if v3_is_digit(c) {
+        return c - "0"
+    }
+    var lo i32 = c | 32
+    if lo >= "a" && lo <= "f" {
+        return lo - "a" + 10
+    }
+    return -1
+}
+
+func v3_escape_char(c i32) i32 {
+    switch c {
+    case "n": return 10
+    case "t": return 9
+    case "r": return 13
+    case "0": return 0
+    case "\\": return 92
+    case "\"": return 34
+    case 39: return 39
+    default: return -1
+    }
+}
+
+func v3_bytes_eq(ptr *byte, len int, s string) bool {
+    var i int = 0
+    for i < len && s[i] != 0 && ptr[i] == s[i] {
+        i++
+    }
+    return i == len && s[i] == 0
+}
+
+func v3_tok_eq(t *V3Token, s string) bool {
+    return v3_bytes_eq(t.start, t.len, s)
+}
+
+func v3_is_type_name(ptr *byte, len int) bool {
+    for i := i32(0); i < v3_type_names.length; i++ {
+        if v3_bytes_eq(ptr, len, v3_type_names[i]) {
+            return true
+        }
+    }
+    return false
+}
+
+func v3_is_keyword(ptr *byte, len int) bool {
+    for i := i32(0); i < v3_keywords.length; i++ {
+        if v3_bytes_eq(ptr, len, v3_keywords[i]) {
+            return true
+        }
+    }
+    return v3_is_type_name(ptr, len)
+}
+
+func v3_type_from_tok(t *V3Token) i32 {
+    for i := i32(0); i < v3_type_names.length; i++ {
+        if v3_tok_eq(t, v3_type_names[i]) {
+            return i + 1
+        }
+    }
+    return V3_TY_UNKNOWN
+}

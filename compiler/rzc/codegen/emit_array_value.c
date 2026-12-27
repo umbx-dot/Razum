@@ -65,9 +65,14 @@ void emit_array_value(FunctionContext *context, Expression *value) {
         case EXPRESSION_NEW:
             emit_array_allocation(context, value);
             return;
+        case EXPRESSION_LIST:
+            emit_slice_literal(context, value);
+            return;
         case EXPRESSION_CALL:
             if (value->call.is_slice) {
                 emit_array_slice(context, value);
+            } else if (value->call.is_append) {
+                emit_append_call(context, value);
             } else {
                 emit_call(context, value);
             }

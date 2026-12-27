@@ -1,0 +1,164 @@
+import (
+    migrate.v4_double_big
+)
+
+func v4_pow10_f64(exp i32) float {
+    var r float = 1.0
+    var base float = 10.0
+    var e i32 = exp
+    for e > 0 {
+        if (e & 1) != 0 {
+            r = r * base
+        }
+        e = e >> 1
+        if e > 0 {
+            base = base * base
+        }
+    }
+    return r
+}
+
+func v4_cmp_dec_bin(sig u64, dec_exp i32, num u64, e2 i32) i32 {
+    var lhs V4Big
+    var rhs V4Big
+    v4_big_set_u64(&lhs, sig)
+    v4_big_set_u64(&rhs, num)
+    if dec_exp > 0 {
+        v4_big_mul_pow5(&lhs, dec_exp)
+    } else if dec_exp < 0 {
+        v4_big_mul_pow5(&rhs, -dec_exp)
+    }
+    var p2 i32 = dec_exp - e2
+    if p2 > 0 {
+        v4_big_mul_pow2(&lhs, p2)
+    } else if p2 < 0 {
+        v4_big_mul_pow2(&rhs, -p2)
+    }
+    return v4_big_cmp(&lhs, &rhs)
+}
+
+func v4_refine_double_bits(bits u64, sig u64, dec_exp i32) u64 {
+    var cur u64 = bits
+    var max_fin u64 = u64(9218868437227405311)
+    if cur > max_fin {
+        cur = max_fin
+    }
+    for step := i32(0); step < 64; step++ {
+        var exp_bits i32 = i32((cur >> 52) & u64(2047))
+        var frac u64 = cur & u64(4503599627370495)
+        var mant u64 = exp_bits == 0 ? frac : ((u64(1) << 52) | frac)
+        var e2 i32 = exp_bits == 0 ? -1074 : (exp_bits - 1075)
+        if cur < max_fin {
+            var hi i32 = v4_cmp_dec_bin(sig, dec_exp, (mant << 1) | u64(1), e2 - 1)
+            if hi > 0 || (hi == 0 && (mant & u64(1)) != 0) {
+                cur++
+                continue
+            }
+        }
+        if cur > 0 {
+            var lo_num u64 = (mant << 1) - u64(1)
+            var lo_e2 i32 = e2 - 1
+            if exp_bits > 1 && frac == 0 {
+                lo_num = (mant << 2) - u64(1)
+                lo_e2 = e2 - 2
+            }
+            var lo i32 = v4_cmp_dec_bin(sig, dec_exp, lo_num, lo_e2)
+            if lo < 0 || (lo == 0 && (mant & u64(1)) != 0) {
+                cur--
+                continue
+            }
+        }
+        break
+    }
+    return cur
+}
+
+func v4_parse_double_bits(ptr *byte, len int, neg bool) u64 {
+    var sig u64 = 0
+    var digits i32 = 0
+    var dec_exp i32 = 0
+    var seen_dot bool = false
+    var truncated bool = false
+    var i int = 0
+    for i < len {
+        var c i32 = i32(ptr[i])
+        if c == "." {
+            seen_dot = true
+            i++
+        } else if c >= "0" && c <= "9" {
+            var d i32 = c - "0"
+            if digits == 0 && d == 0 {
+                if seen_dot {
+                    dec_exp--
+                }
+            } else if digits < 17 {
+                sig = sig * u64(10) + u64(d)
+                digits++
+                if seen_dot {
+                    dec_exp--
+                }
+            } else {
+                if d != 0 {
+                    truncated = true
+                }
+                if !seen_dot {
+                    dec_exp++
+                }
+            }
+            i++
+        } else {
+            break
+        }
+    }
+    if i < len && (ptr[i] == "e" || ptr[i] == "E") {
+        i++
+        var exp_neg bool = false
+        if i < len && (ptr[i] == "+" || ptr[i] == "-") {
+            exp_neg = ptr[i] == "-"
+            i++
+        }
+        var ev i32 = 0
+        for i < len && i32(ptr[i]) >= "0" && i32(ptr[i]) <= "9" {
+            if ev < 10000 {
+                ev = ev * 10 + (i32(ptr[i]) - "0")
+            }
+            i++
+        }
+        dec_exp = exp_neg ? (dec_exp - ev) : (dec_exp + ev)
+    }
+    if sig == 0 {
+        return neg ? (u64(1) << 63) : u64(0)
+    }
+    if dec_exp + digits > 310 {
+        return (neg ? (u64(1) << 63) : u64(0)) | u64(9218868437227405312)
+    }
+    if dec_exp + digits < -326 {
+        return neg ? (u64(1) << 63) : u64(0)
+    }
+    var val float = float(sig)
+    if dec_exp > 0 {
+        var p i32 = dec_exp
+        for p > 0 {
+            var step i32 = p > 22 ? 22 : p
+            val = val * v4_pow10_f64(step)
+            p -= step
+        }
+    } else if dec_exp < 0 {
+        var p i32 = -dec_exp
+        for p > 0 {
+            var step i32 = p > 22 ? 22 : p
+            val = val / v4_pow10_f64(step)
+            p -= step
+        }
+    }
+    var pbits *u64 = (*u64)(&val)
+    var bits u64 = *pbits
+    var exact_fast bool = !truncated && sig <= u64(9007199254740991) && dec_exp >= -22 && dec_exp <= 22
+    if !exact_fast {
+        bits = v4_refine_double_bits(bits, sig, dec_exp)
+    }
+    if neg {
+        bits = bits | (u64(1) << 63)
+    }
+    return bits
+}

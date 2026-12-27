@@ -19,8 +19,27 @@ func parse_postfix_node(parser *Parser, base i32) i32 {
             parse_take(parser)
             var index i32 = parse_node(parser, P_INDEX, token)
             parser.nodes[index].first = base
-            parser.nodes[index].second = parse_expression_node(parser)
-            parse_expect_op(parser, "]")
+            if parse_accept_op(parser, ":") {
+                parser.nodes[index].flags = 1
+                parser.nodes[index].second = 0
+                if !parse_op(parser, 0, "]") {
+                    parser.nodes[index].third = parse_expression_node(parser)
+                }
+                parse_expect_op(parser, "]")
+            } else {
+                var first i32 = parse_expression_node(parser)
+                if parse_accept_op(parser, ":") {
+                    parser.nodes[index].flags = 1
+                    parser.nodes[index].second = first
+                    if !parse_op(parser, 0, "]") {
+                        parser.nodes[index].third = parse_expression_node(parser)
+                    }
+                    parse_expect_op(parser, "]")
+                } else {
+                    parser.nodes[index].second = first
+                    parse_expect_op(parser, "]")
+                }
+            }
             base = index
         } else if lead == "." {
             parse_take(parser)

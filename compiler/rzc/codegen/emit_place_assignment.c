@@ -52,6 +52,15 @@ void emit_place_store(FunctionContext *context, Expression *target, Expression *
         emit(context, "mov %s [rax], %s", size_word(type), operand.text);
         return;
     }
+    if (!is_floating(type) && target->kind == EXPRESSION_INDEX &&
+        target->index.base->kind == EXPRESSION_NAME && target->index.index->kind == EXPRESSION_NAME) {
+        emit_int(context, value);
+        emit(context, "mov r10, rax");
+        emit_address(context, target);
+        emit(context, "mov rcx, r10");
+        emit_store_to(context, type, "rax", true);
+        return;
+    }
     Operand temp = acquire_temp(context);
     if (is_floating(type)) {
         emit_double(context, value);

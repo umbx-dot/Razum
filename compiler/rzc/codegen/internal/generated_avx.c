@@ -212,6 +212,7 @@ bool generated_avx(InternalProgram *program, const char *name, GeneratedOperand 
         {"vunpcklpd", PREFIX_66 | 0x14, MAP_0F, 0}, {"vunpckhpd", PREFIX_66 | 0x15, MAP_0F, 0},
         {"vmovhpd", PREFIX_66 | 0x16, MAP_0F, 8},
         {"vandpd", PREFIX_66 | 0x54, MAP_0F, 0}, {"vxorpd", PREFIX_66 | 0x57, MAP_0F, 0},
+        {"vpaddb", PREFIX_66 | 0xfc, MAP_0F, 0}, {"vpand", PREFIX_66 | 0xdb, MAP_0F, 0},
         {"vpaddd", PREFIX_66 | 0xfe, MAP_0F, 0}, {"vpaddq", PREFIX_66 | 0xd4, MAP_0F, 0},
         {"vpsubd", PREFIX_66 | 0xfa, MAP_0F, 0}, {"vpsubq", PREFIX_66 | 0xfb, MAP_0F, 0},
         {"vpcmpeqb", PREFIX_66 | 0x74, MAP_0F, 0}, {"vpcmpeqd", PREFIX_66 | 0x76, MAP_0F, 0},

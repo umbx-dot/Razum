@@ -1,0 +1,151 @@
+import (
+    migrate.v3_expr_ops
+)
+
+func v3_parse_primary(p *V3Parser) i32 {
+    var tok i32 = v3_peek(p, 0)
+    var t *V3Token = &p.toks[tok]
+    if t.kind == V3_TOK_INT {
+        v3_take(p)
+        var n i32 = v3_new_node(p, V3_INT, tok)
+        p.nodes[n].val = t.int_val
+        if (t.flags & V3_TOK_FLAG_OVER_I64) != 0 {
+            p.nodes[n].flags = V3_FLAG_OVER_I64
+        }
+        return n
+    }
+    if t.kind == V3_TOK_CHAR {
+        v3_take(p)
+        var n i32 = v3_new_node(p, V3_CHAR, tok)
+        p.nodes[n].val = t.int_val
+        return n
+    }
+    if t.kind == V3_TOK_DOUBLE {
+        v3_take(p)
+        return v3_new_node(p, V3_DOUBLE, tok)
+    }
+    if t.kind == V3_TOK_STRING {
+        v3_take(p)
+        return v3_parse_postfix(p, v3_new_node(p, V3_STRING, tok))
+    }
+    if t.kind == V3_TOK_FORMAT {
+        v3_take(p)
+        return v3_parse_format(p, tok)
+    }
+    if t.kind == V3_TOK_WORD {
+        v3_take(p)
+        if v3_is_op(p, "(", 0) {
+            var call i32 = v3_new_node(p, V3_CALL, tok)
+            p.nodes[call].second = v3_parse_args(p)
+            return v3_parse_postfix(p, call)
+        }
+        return v3_parse_postfix(p, v3_new_node(p, V3_NAME, tok))
+    }
+    if v3_is_op(p, "[", 0) {
+        return v3_parse_collection(p, "]", false)
+    }
+    if v3_accept_kw(p, "null") {
+        var n i32 = v3_new_node(p, V3_INT, tok)
+        p.nodes[n].flags = V3_FLAG_NULL
+        return n
+    }
+    if v3_accept_kw(p, "new") {
+        var n i32 = v3_new_node(p, V3_NEW, tok)
+        p.nodes[n].first = v3_parse_shape(p)
+        if v3_accept_op(p, "[") {
+            p.nodes[n].second = v3_parse_expr(p)
+            v3_expect_op(p, "]")
+        }
+        return n
+    }
+    if v3_accept_kw(p, "sizeof") {
+        var n i32 = v3_new_node(p, V3_SIZEOF, tok)
+        v3_expect_op(p, "(")
+        p.nodes[n].first = v3_parse_array_suffix(p, v3_parse_shape(p))
+        v3_expect_op(p, ")")
+        return n
+    }
+    if v3_accept_kw(p, "true") || v3_accept_kw(p, "false") {
+        var n i32 = v3_new_node(p, V3_INT, tok)
+        p.nodes[n].flags = V3_FLAG_BOOL
+        p.nodes[n].val = v3_tok_eq(t, "true") ? u64(1) : u64(0)
+        return n
+    }
+    if v3_accept_op(p, "(") {
+        var e i32 = v3_parse_expr(p)
+        v3_expect_op(p, ")")
+        return v3_parse_postfix(p, e)
+    }
+    p.failed = 1
+    return 0
+}
+
+func v3_parse_unary(p *V3Parser) i32 {
+    var tok i32 = v3_peek(p, 0)
+    if v3_accept_op(p, "-") {
+        return v3_parse_negate(p, tok, v3_parse_unary(p))
+    }
+    if v3_is_op(p, "!", 0) || v3_is_op(p, "~", 0) {
+        var is_not bool = v3_is_op(p, "!", 0)
+        v3_take(p)
+        var u i32 = v3_new_node(p, V3_UNARY, tok)
+        p.nodes[u].detail = is_not ? V3_OP_NOT : V3_OP_BIT_NOT
+        p.nodes[u].first = v3_parse_unary(p)
+        return u
+    }
+    if v3_is_op(p, "&", 0) || v3_is_op(p, "*", 0) {
+        var is_addr bool = v3_is_op(p, "&", 0)
+        v3_take(p)
+        var ptr i32 = v3_new_node(p, is_addr ? V3_ADDR : V3_DEREF, tok)
+        p.nodes[ptr].first = v3_parse_unary(p)
+        return ptr
+    }
+    if v3_starts_cast(p) {
+        v3_take(p)
+        var shape i32 = v3_parse_shape(p)
+        if shape == 0 || p.nodes[shape].detail == V3_TY_VOID {
+            p.failed = 1
+            return 0
+        }
+        v3_expect_op(p, ")")
+        var c i32 = v3_new_node(p, V3_CAST, tok)
+        p.nodes[c].first = shape
+        p.nodes[c].second = v3_parse_unary(p)
+        return c
+    }
+    return v3_parse_primary(p)
+}
+
+func v3_parse_binary(p *V3Parser, level i32) i32 {
+    if level == 10 {
+        return v3_parse_unary(p)
+    }
+    var left i32 = v3_parse_binary(p, level + 1)
+    for p.failed == 0 {
+        var op i32 = v3_bin_op_at_level(p, level, 0)
+        if op < 0 {
+            break
+        }
+        var tok i32 = v3_take(p)
+        var b i32 = v3_new_node(p, V3_BINARY, tok)
+        p.nodes[b].detail = op
+        p.nodes[b].first = left
+        p.nodes[b].second = v3_parse_binary(p, level + 1)
+        left = b
+    }
+    return left
+}
+
+func v3_parse_expr(p *V3Parser) i32 {
+    var cond i32 = v3_parse_binary(p, 0)
+    var tok i32 = v3_peek(p, 0)
+    if p.failed != 0 || !v3_accept_op(p, "?") {
+        return cond
+    }
+    var c i32 = v3_new_node(p, V3_COND, tok)
+    p.nodes[c].first = cond
+    p.nodes[c].second = v3_parse_expr(p)
+    v3_expect_op(p, ":")
+    p.nodes[c].third = v3_parse_expr(p)
+    return c
+}

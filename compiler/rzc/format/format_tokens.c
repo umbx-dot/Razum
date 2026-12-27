@@ -2,6 +2,11 @@
 
 #include <string.h>
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
+#ifndef RAZUM_NATIVE_FRONTEND
 static bool is_ident_start(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
@@ -9,6 +14,7 @@ static bool is_ident_start(char c) {
 static bool is_ident_part(char c) {
     return is_ident_start(c) || (c >= '0' && c <= '9');
 }
+#endif
 
 bool format_tok_eq(FmtToken t, const char *s) {
     size_t n = strlen(s);
@@ -58,6 +64,7 @@ bool format_prev_allows_unary(bool has_prev, FmtToken prev) {
     return false;
 }
 
+#ifndef RAZUM_NATIVE_FRONTEND
 static size_t match_op(const char *p, size_t rem) {
     static const char *const MULTI[] = {
         "<<=", ">>=", ":=", "++", "--", "+=", "-=", "*=", "/=", "%=",
@@ -71,8 +78,12 @@ static size_t match_op(const char *p, size_t rem) {
     }
     return 1;
 }
+#endif
 
 int format_lex_line(const char *line, size_t len, FmtToken *out, int cap) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return (int)rzc_fmt_lex_line((uint8_t *)(uintptr_t)line, (int64_t)len, (NativeFmtToken *)out, (int32_t)cap);
+#else
     int count = 0;
     size_t i = 0;
     while (i < len && count < cap) {
@@ -176,4 +187,5 @@ int format_lex_line(const char *line, size_t len, FmtToken *out, int cap) {
         i += n;
     }
     return count;
+#endif
 }

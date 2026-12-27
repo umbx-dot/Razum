@@ -35,7 +35,7 @@ engine="$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['engi
 staging="$output/vscode-package"
 rm -rf "$staging"
 mkdir -p "$staging/extension/bin"
-cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.js" "$here/project.js" "$here/icons" "$here/syntaxes" "$here/snippets" "$staging/extension/"
+cp -r "$here/package.json" "$here/language-configuration.json" "$here/extension.js" "$here/docs_helper.js" "$here/intellisense.js" "$here/quick_fixes.js" "$here/formatter.js" "$here/inlay_hints.js" "$here/stdlib_docs.json" "$here/project.js" "$here/icons" "$here/syntaxes" "$here/snippets" "$staging/extension/"
 cp "$compiler" "$staging/extension/bin/rzc$suffix"
 cp "$driver" "$staging/extension/bin/rz$suffix"
 cp "$here/../../LICENSE" "$staging/extension/LICENSE.txt"

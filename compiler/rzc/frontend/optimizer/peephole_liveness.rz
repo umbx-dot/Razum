@@ -1,0 +1,189 @@
+import (
+    optimizer.peephole_x64
+)
+
+type NativePeepLine struct {
+    start *byte
+    len int
+    trim *byte
+    trim_len int
+}
+
+func peep_str_len(s string) int {
+    var n int = 0
+    for s[n] != "\0" { n++ }
+    return n
+}
+
+func peep_mem_eq(a *byte, b *byte, n int) bool {
+    for i := int(0); i < n; i++ {
+        if a[i] != b[i] { return false }
+    }
+    return true
+}
+
+func peep_str_eq(a *byte, n int, s string) bool {
+    return n == peep_str_len(s) && peep_starts_str(a, n, s)
+}
+
+func peep_starts_str(a *byte, n int, s string) bool {
+    var slen int = peep_str_len(s)
+    if n < slen { return false }
+    for i := int(0); i < slen; i++ {
+        if a[i] != byte(s[i]) { return false }
+    }
+    return true
+}
+
+func peep_starts_word(line *byte, len int, word string) bool {
+    var wlen int = peep_str_len(word)
+    return peep_starts_str(line, len, word) && (len == wlen || i32(line[wlen]) == " " || i32(line[wlen]) == "\t")
+}
+
+func peep_is_indented(line *NativePeepLine) bool {
+    return line.len >= 4 && peep_starts_str(line.start, line.len, "    ")
+}
+
+func peep_reg32_text(id i32) string {
+    switch id {
+    case 0: return "eax"
+    case 1: return "ebx"
+    case 2: return "ecx"
+    case 3: return "edx"
+    case 4: return "esi"
+    case 5: return "edi"
+    case 6: return "r8d"
+    case 7: return "r9d"
+    case 8: return "r10d"
+    case 9: return "r11d"
+    case 10: return "r12d"
+    case 11: return "r13d"
+    case 12: return "r14d"
+    case 13: return "r15d"
+    }
+    return ""
+}
+
+func peep_is_stack_qword(op *byte, len int) bool {
+    return len > 14 && peep_starts_str(op, len, "qword [rsp + ") && i32(op[len - 1]) == "]"
+}
+
+func peep_is_mem_qword(op *byte, len int) bool {
+    return len > 8 && peep_starts_str(op, len, "qword [") && i32(op[len - 1]) == "]"
+}
+
+func peep_is_reg64_or_stack(op *byte, len int) bool {
+    return rzc_peep_reg64_id(op, i32(len)) >= 0 || peep_is_stack_qword(op, len)
+}
+
+func peep_split_two(trim *byte, len int, op string, dst **byte, dst_len *int, src **byte, src_len *int) bool {
+    var olen int = peep_str_len(op)
+    if len < olen + 4 || !peep_starts_str(trim, len, op) || i32(trim[olen]) != " " { return false }
+    var p int = olen + 1
+    var ci int = p
+    for ci < len && i32(trim[ci]) != "," { ci++ }
+    if ci >= len || ci + 2 > len || i32(trim[ci + 1]) != " " { return false }
+    var dlen int = ci - p
+    var slen int = len - (ci + 2)
+    if dlen <= 0 || slen <= 0 { return false }
+    *dst = &trim[p]
+    *dst_len = dlen
+    *src = &trim[ci + 2]
+    *src_len = slen
+    return true
+}
+
+func peep_next_code_line(lines *NativePeepLine, count i32, start i32) i32 {
+    var i i32 = start
+    for i < count {
+        if lines[i].trim_len == 0 || i32(lines[i].trim[0]) == ";" {
+            i++
+            continue
+        }
+        return i
+    }
+    return -1
+}
+
+func peep_flags_dead_after(lines *NativePeepLine, count i32, start i32) bool {
+    var i i32 = start
+    for i < count {
+        if lines[i].trim_len == 0 || i32(lines[i].trim[0]) == ";" { i++; continue }
+        if !peep_is_indented(&lines[i]) { return false }
+        var eff i32 = rzc_peep_flag_effect(lines[i].trim, i32(lines[i].trim_len))
+        if eff == 1 { return true }
+        if eff == 2 { i++; continue }
+        return false
+    }
+    return false
+}
+
+func peep_reg64_overwritten_next(lines *NativePeepLine, count i32, next i32, reg *byte, rlen int) bool {
+    var after i32 = peep_next_code_line(lines, count, next + 1)
+    if after < 0 || !peep_is_indented(&lines[after]) { return false }
+    var adst *byte = nil
+    var asrc *byte = nil
+    var adl int = 0
+    var asl int = 0
+    var t *byte = lines[after].trim
+    var tl int = lines[after].trim_len
+    if peep_split_two(t, tl, "mov", &adst, &adl, &asrc, &asl) &&
+       adl == rlen && peep_mem_eq(adst, reg, rlen) &&
+       (peep_is_reg64_or_stack(asrc, asl) || rzc_peep_is_int_literal(asrc, i32(asl)) != 0) &&
+       !(asl == rlen && peep_mem_eq(asrc, reg, rlen)) {
+        return true
+    }
+    var rid i32 = rzc_peep_reg64_id(reg, i32(rlen))
+    if rid >= 0 && peep_split_two(t, tl, "xor", &adst, &adl, &asrc, &asl) {
+        var r32 string = peep_reg32_text(rid)
+        if peep_str_eq(adst, adl, r32) && peep_str_eq(asrc, asl, r32) { return true }
+    }
+    return peep_split_two(t, tl, "lea", &adst, &adl, &asrc, &asl) &&
+           adl == rlen && peep_mem_eq(adst, reg, rlen) &&
+           asl > 7 && peep_starts_str(asrc, asl, "[rsp + ") && i32(asrc[asl - 1]) == "]"
+}
+
+func peep_mentions_xmm(line *byte, len int) bool {
+    for i := int(0); i + 3 <= len; i++ {
+        if peep_starts_str(&line[i], len - i, "xmm") || peep_starts_str(&line[i], len - i, "ymm") { return true }
+    }
+    return false
+}
+
+func peep_xmm_dead_after(lines *NativePeepLine, count i32, start i32, xmm *byte, xlen int) bool {
+    var checked i32 = 0
+    var i i32 = start
+    for i < count && checked < 4 {
+        if lines[i].trim_len == 0 || i32(lines[i].trim[0]) == ";" { i++; continue }
+        if !peep_is_indented(&lines[i]) { return false }
+        var t *byte = lines[i].trim
+        var tl int = lines[i].trim_len
+        var adst *byte = nil
+        var asrc *byte = nil
+        var adl int = 0
+        var asl int = 0
+        if peep_split_two(t, tl, "movsd", &adst, &adl, &asrc, &asl) &&
+           adl == xlen && peep_mem_eq(adst, xmm, xlen) && !(asl == xlen && peep_mem_eq(asrc, xmm, xlen)) {
+            return true
+        }
+        if peep_split_two(t, tl, "cvtsi2sd", &adst, &adl, &asrc, &asl) && adl == xlen && peep_mem_eq(adst, xmm, xlen) {
+            return true
+        }
+        if (peep_split_two(t, tl, "xorpd", &adst, &adl, &asrc, &asl) ||
+            peep_split_two(t, tl, "pxor", &adst, &adl, &asrc, &asl)) &&
+           adl == xlen && asl == xlen && peep_mem_eq(adst, xmm, xlen) && peep_mem_eq(asrc, xmm, xlen) {
+            return true
+        }
+        if !peep_mentions_xmm(t, tl) &&
+           (peep_starts_word(t, tl, "lea") || peep_starts_word(t, tl, "mov") || peep_starts_word(t, tl, "add") ||
+            peep_starts_word(t, tl, "sub") || peep_starts_word(t, tl, "xor") || peep_starts_word(t, tl, "cmp") ||
+            peep_starts_word(t, tl, "test") || peep_starts_word(t, tl, "imul") || peep_starts_word(t, tl, "movzx") ||
+            peep_starts_word(t, tl, "movsx") || peep_starts_word(t, tl, "movsxd")) {
+            checked++
+            i++
+            continue
+        }
+        return false
+    }
+    return false
+}

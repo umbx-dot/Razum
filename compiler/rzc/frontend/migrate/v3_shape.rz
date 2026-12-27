@@ -1,0 +1,144 @@
+import (
+    migrate.v3_array
+)
+
+func v3_managed_prefix(p *V3Parser) i32 {
+    var t *V3Token = &p.toks[v3_peek(p, 0)]
+    if t.kind != V3_TOK_WORD {
+        return V3_PTR_RAW
+    }
+    var n1 *V3Token = &p.toks[v3_peek(p, 1)]
+    if !v3_is_type_at(p, 1) && n1.kind != V3_TOK_WORD {
+        return V3_PTR_RAW
+    }
+    if v3_tok_eq(t, "owned") { return V3_PTR_OWNED }
+    if v3_tok_eq(t, "borrow") { return V3_PTR_SHARED }
+    if v3_tok_eq(t, "borrow_mut") { return V3_PTR_EXCLUSIVE }
+    return V3_PTR_RAW
+}
+
+func v3_starts_decl(p *V3Parser) bool {
+    if v3_is_type_at(p, 0) || v3_is_kw(p, "fn", 0) || v3_managed_prefix(p) != V3_PTR_RAW {
+        return true
+    }
+    if p.toks[v3_peek(p, 0)].kind != V3_TOK_WORD {
+        return false
+    }
+    var off i32 = 1
+    for v3_is_op(p, "*", off) {
+        off++
+    }
+    return p.toks[v3_peek(p, off)].kind == V3_TOK_WORD
+}
+
+func v3_parse_type(p *V3Parser) i32 {
+    var tok i32 = v3_peek(p, 0)
+    if !v3_is_type_at(p, 0) {
+        p.failed = 1
+        return V3_TY_UNKNOWN
+    }
+    v3_take(p)
+    return v3_type_from_tok(&p.toks[tok])
+}
+
+func v3_parse_shape(p *V3Parser) i32
+
+func v3_parse_stars(p *V3Parser, shape i32) i32 {
+    for v3_is_op(p, "*", 0) {
+        var star i32 = v3_take(p)
+        var ptr i32 = v3_new_node(p, V3_SHAPE, star)
+        p.nodes[ptr].detail = V3_TY_POINTER
+        p.nodes[ptr].first = shape
+        shape = ptr
+    }
+    return shape
+}
+
+func v3_parse_fn_shape(p *V3Parser, start i32) i32 {
+    var shape i32 = v3_new_node(p, V3_SHAPE, start)
+    p.nodes[shape].detail = V3_TY_FUNC
+    var head i32 = 0
+    var tail i32 = 0
+    v3_expect_op(p, "(")
+    if !v3_is_op(p, ")", 0) {
+        for p.failed == 0 {
+            var param i32 = v3_parse_shape(p)
+            if v3_shape_ptr_mode(p, param) != V3_PTR_RAW {
+                p.failed = 1
+                return 0
+            }
+            if p.toks[v3_peek(p, 0)].kind == V3_TOK_WORD {
+                v3_take(p)
+            }
+            param = v3_parse_array_suffix(p, param)
+            v3_link(p, &head, &tail, param)
+            if !v3_accept_op(p, ",") {
+                break
+            }
+        }
+    }
+    v3_expect_op(p, ")")
+    p.nodes[shape].first = head
+    if v3_accept_op(p, "->") {
+        var ret i32 = v3_parse_shape(p)
+        if v3_shape_ptr_mode(p, ret) != V3_PTR_RAW {
+            p.failed = 1
+            return 0
+        }
+        p.nodes[shape].second = ret
+    } else {
+        var v i32 = v3_new_node(p, V3_SHAPE, start)
+        p.nodes[v].detail = V3_TY_VOID
+        p.nodes[shape].second = v
+    }
+    return shape
+}
+
+func v3_parse_shape(p *V3Parser) i32 {
+    var tok i32 = v3_peek(p, 0)
+    var mode i32 = v3_managed_prefix(p)
+    if mode != V3_PTR_RAW {
+        v3_take(p)
+        var inner i32 = v3_parse_shape(p)
+        if inner == 0 {
+            return 0
+        }
+        if mode == V3_PTR_OWNED && v3_shape_ptr_mode(p, inner) == V3_PTR_RAW &&
+           p.nodes[inner].detail == V3_TY_STRING && !v3_is_op(p, "[", 0) {
+            var ch i32 = v3_new_node(p, V3_SHAPE, p.nodes[inner].tok)
+            p.nodes[ch].detail = V3_TY_CHAR
+            var arr i32 = v3_new_node(p, V3_SHAPE, tok)
+            p.nodes[arr].detail = V3_TY_ARRAY
+            p.nodes[arr].first = ch
+            p.nodes[arr].flags = V3_PTR_OWNED | V3_SHAPE_OWNED_STR
+            return arr
+        }
+        if v3_shape_ptr_mode(p, inner) != V3_PTR_RAW ||
+           (p.nodes[inner].detail != V3_TY_POINTER && !v3_is_op(p, "[", 0)) {
+            p.failed = 1
+            return 0
+        }
+        if v3_accept_op(p, "[") {
+            v3_expect_op(p, "]")
+            var arr i32 = v3_new_node(p, V3_SHAPE, tok)
+            p.nodes[arr].detail = V3_TY_ARRAY
+            p.nodes[arr].first = inner
+            inner = arr
+        }
+        p.nodes[inner].flags = p.nodes[inner].flags | mode
+        return inner
+    }
+    if v3_accept_kw(p, "fn") {
+        return v3_parse_fn_shape(p, tok)
+    }
+    if p.toks[tok].kind == V3_TOK_WORD {
+        v3_take(p)
+        var st i32 = v3_new_node(p, V3_SHAPE, tok)
+        p.nodes[st].detail = V3_TY_STRUCT
+        return v3_parse_stars(p, st)
+    }
+    var ty i32 = v3_parse_type(p)
+    var base i32 = v3_new_node(p, V3_SHAPE, tok)
+    p.nodes[base].detail = ty
+    return v3_parse_stars(p, base)
+}

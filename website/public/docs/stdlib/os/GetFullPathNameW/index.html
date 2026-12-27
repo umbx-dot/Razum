@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -90,7 +91,7 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>*u16</code></td></tr><tr><td><code>size</code></td><td><code>u32</code></td></tr><tr><td><code>buffer</code></td><td><code>*u16</code></td></tr><tr><td><code>file_part</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>u32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">extern &quot;kernel32&quot; func GetFullPathNameW(path *u16, size u32, buffer *u16, file_part int) u32</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/os/windows/kernel32.rz#L203" target="_blank" rel="noopener">libraries/os/windows/kernel32.rz:203</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/kernel32.rz#L203" target="_blank" rel="noopener">libraries/os/windows/kernel32.rz:203</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/os/ExitProcess/">ExitProcess</a></li><li><a href="/docs/stdlib/os/GetLastError/">GetLastError</a></li><li><a href="/docs/stdlib/os/SetLastError/">SetLastError</a></li><li><a href="/docs/stdlib/os/Sleep/">Sleep</a></li><li><a href="/docs/stdlib/os/GetTickCount/">GetTickCount</a></li><li><a href="/docs/stdlib/os/GetTickCount64/">GetTickCount64</a></li><li><a href="/docs/stdlib/os/QueryPerformanceCounter/">QueryPerformanceCounter</a></li><li><a href="/docs/stdlib/os/QueryPerformanceFrequency/">QueryPerformanceFrequency</a></li><li><a href="/docs/stdlib/os/GetLocalTime/">GetLocalTime</a></li><li><a href="/docs/stdlib/os/GetSystemTime/">GetSystemTime</a></li><li><a href="/docs/stdlib/os/GetCurrentProcessId/">GetCurrentProcessId</a></li><li><a href="/docs/stdlib/os/GetCurrentThreadId/">GetCurrentThreadId</a></li><li><a href="/docs/stdlib/os/GetCommandLineA/">GetCommandLineA</a></li><li><a href="/docs/stdlib/os/GetEnvironmentVariableA/">GetEnvironmentVariableA</a></li><li><a href="/docs/stdlib/os/SetEnvironmentVariableA/">SetEnvironmentVariableA</a></li><li><a href="/docs/stdlib/os/GetModuleFileNameA/">GetModuleFileNameA</a></li><li><a href="/docs/stdlib/os/GetModuleHandleA/">GetModuleHandleA</a></li><li><a href="/docs/stdlib/os/LoadLibraryA/">LoadLibraryA</a></li><li><a href="/docs/stdlib/os/GetProcAddress/">GetProcAddress</a></li><li><a href="/docs/stdlib/os/FreeLibrary/">FreeLibrary</a></li><li><a href="/docs/stdlib/os/GetComputerNameA/">GetComputerNameA</a></li><li><a href="/docs/stdlib/os/OutputDebugStringA/">OutputDebugStringA</a></li><li><a href="/docs/stdlib/os/Beep/">Beep</a></li><li><a href="/docs/stdlib/os/GetStdHandle/">GetStdHandle</a></li></ul>
 
   </main>

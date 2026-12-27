@@ -381,6 +381,9 @@ ValueType check_call(Checker *checker, Expression *call) {
         if (strcmp(call->call.name, "slice") == 0) {
             return check_slice(checker, call);
         }
+        if (strcmp(call->call.name, "append") == 0) {
+            return check_append(checker, call);
+        }
         if (strcmp(call->call.name, "printf") == 0) {
             checker->program->uses_stdio = true;
             return check_print(checker, call, false, false);
@@ -426,7 +429,7 @@ ValueType check_call(Checker *checker, Expression *call) {
         Suggestion suggest;
         suggest_init(&suggest, call->call.name);
         static const char *const BUILTINS[] = {
-            "print", "printf", "len", "panic", "clone", "slice", "free", "error", "has_key",
+            "print", "printf", "len", "panic", "clone", "slice", "append", "free", "error", "has_key",
         };
         for (size_t i = 0; i < sizeof BUILTINS / sizeof BUILTINS[0]; i++) {
             suggest_consider(&suggest, call->call.name, BUILTINS[i]);
@@ -463,8 +466,14 @@ ValueType check_call(Checker *checker, Expression *call) {
         }
     }
     if (call->call.arguments.count != function->parameters.count) {
+        int visible = function->parameters.count - function->extra_returns;
+        if (function->extra_returns > 0 && call->call.arguments.count == visible) {
+            compile_error(call->line, call->column,
+                          "'%s' returns %d values; unpack them as 'a, b := ...' (use '_' to ignore)",
+                          function->name, function->extra_returns + 1);
+        }
         compile_error(call->line, call->column, "'%s' takes %d argument(s), not %d",
-                      function->name, function->parameters.count, call->call.arguments.count);
+                      function->name, visible, call->call.arguments.count);
     }
     if (function->result == RESULT_PENDING || function->result == RESULT_INFERRED_BODY) {
         infer_function_result(checker->program, function, call->line, call->column);
@@ -473,6 +482,16 @@ ValueType check_call(Checker *checker, Expression *call) {
         Expression *argument = LIST_AT(call->call.arguments, Expression, index);
         Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
         ValueType type = check_expression(checker, argument);
+        if (index == 1 && strcmp(function->name, "Channel__Send") == 0 &&
+            (type == TYPE_STRING || owned_string(argument->shape))) {
+            Function *send_str = find_function(checker->program, "Channel__SendString");
+            if (send_str != NULL) {
+                function = send_str;
+                call->call.name = send_str->name;
+                send_str->is_referenced = true;
+                parameter = LIST_AT(function->parameters, Parameter, 1);
+            }
+        }
         store_text_as_char(parameter->shape, argument);
         if (parameter->type == TYPE_STRING && owned_string(argument->shape)) {
             hoist_owned_temporary(checker, argument);

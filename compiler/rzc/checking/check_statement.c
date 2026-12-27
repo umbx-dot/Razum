@@ -110,12 +110,17 @@ static void check_declaration(Checker *checker, Statement *statement) {
             if (init->kind == EXPRESSION_NEW && init->allocation.count != NULL) {
                 shape->pointer_mode = POINTER_OWNED;
                 checker->function->has_managed_values = true;
+            } else if (init->kind == EXPRESSION_LIST && init->shape != NULL &&
+                       init->shape->kind == TYPE_ARRAY && init->shape->count < 0) {
+                shape->pointer_mode = POINTER_OWNED;
+                checker->function->has_managed_values = true;
             } else if (init->kind == EXPRESSION_CALL && init->call.name != NULL) {
                 const Function *callee = find_function(checker->program, init->call.name);
                 if (strcmp(init->call.name, "slice") == 0 || (callee != NULL && callee->borrow_source > 0)) {
                     shape->pointer_mode = POINTER_SHARED;
                     checker->function->has_managed_values = true;
                 } else if (strcmp(init->call.name, "shrink_array") == 0 ||
+                           strcmp(init->call.name, "append") == 0 ||
                            strcmp(init->call.name, "clone") == 0 ||
                            (callee != NULL && pointer_mode(callee->return_shape) == POINTER_OWNED)) {
                     shape->pointer_mode = POINTER_OWNED;

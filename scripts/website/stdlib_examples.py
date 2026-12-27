@@ -61,21 +61,24 @@ func main() {
 )
 
 func main() {
-    ch := channel_new(8)
+    ch := threads.NewStringChannel(8)
+    defer ch.Free()
     go func() {
-        ch.put(21 * 2)
+        ch.Send("hello from thread")
     }()
-    fmt.Println("received:", ch.take())
-    ch.free()
+    msg, _ := ch.Receive()
+    fmt.Println("received:", msg)
 }''',
     "crypt": '''import (
     "crypt"
     "fmt"
+    "text"
 )
 
 func main() {
+    msg := "hello"
     var digest [32]byte
-    sha256(as_bytes("hello"), digest)
+    _ = sha256(digest, (*byte)(msg), length(msg))
     fmt.Println("byte 0:", int(digest[0]))
 }''',
     "json": '''import (
@@ -84,9 +87,14 @@ func main() {
 )
 
 func main() {
-    doc := json_parse("{\\"count\\":30}")
-    val := json_member(doc, "count")
-    fmt.Println("count:", json_read_long(val))
+    doc, err := json.Parse("{\\"name\\":\\"Razum\\",\\"count\\":30}")
+    if err != nil {
+        panic(err)
+    }
+    defer doc.Close()
+    name, _ := doc.GetString("name")
+    count, _ := doc.GetInt("count")
+    fmt.Println(name, "count:", count)
 }''',
     "math": '''import (
     "fmt"
@@ -104,8 +112,8 @@ func main() {
 )
 
 func main() {
-    s := "razum"
-    fmt.Println("len:", length(s), "has az:", contains(s, "az"))
+    s := text.Trim("  razum  ")
+    fmt.Println("rev:", text.Reverse(s), "upper:", text.ToUpper(s))
 }''',
     "time": '''import (
     "fmt"
@@ -124,8 +132,8 @@ func main() {
 
 func main() {
     var nums [5]int = {42, 7, 19, 3, 25}
-    quick_sort(nums)
-    fmt.Println("min:", nums[0], "max:", nums[4], "sum:", sum(nums))
+    array_sort_int(nums)
+    fmt.Println("min:", nums[0], "max:", nums[4], "sum:", array_sum_int(nums))
 }''',
     "archive": '''import (
     "archive"
@@ -133,9 +141,8 @@ func main() {
 )
 
 func main() {
-    var out [256]byte
-    n := gzip_compress(as_bytes("hello"), out)
-    fmt.Println("compressed bytes:", n)
+    rc := gzip_compress("input.txt", "input.txt.gz")
+    fmt.Println("status:", rc)
 }''',
     "process": '''import (
     "fmt"
@@ -159,7 +166,7 @@ func main() {
 )
 
 export func Java_com_example_App_add(env *byte, cls *byte, a i32, b i32) i32 {
-    android_log(ANDROID_LOG_INFO, "Razum", "add")
+    android.LogInfo("Razum", "add")
     return a + b
 }''',
     "stdio": '''import (

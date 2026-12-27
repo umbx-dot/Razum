@@ -1,0 +1,61 @@
+import (
+    migrate.v3_lex
+)
+
+func v3_parse_expr(p *V3Parser) i32
+
+func v3_shape_ptr_mode(p *V3Parser, idx i32) i32 {
+    return idx == 0 ? V3_PTR_RAW : (p.nodes[idx].flags & 3)
+}
+
+func v3_parse_array_suffix(p *V3Parser, elem i32) i32 {
+    if v3_shape_ptr_mode(p, elem) != V3_PTR_RAW && v3_is_op(p, "[", 0) {
+        p.failed = 1
+        return 0
+    }
+    var counts [8]u64
+    var exprs [8]i32
+    var kinds [8]i32
+    var dims i32 = 0
+    for v3_is_op(p, "[", 0) && p.failed == 0 {
+        v3_take(p)
+        if dims == 8 {
+            p.failed = 1
+            return 0
+        }
+        counts[dims] = 0
+        exprs[dims] = 0
+        kinds[dims] = 0
+        var sz i32 = v3_peek(p, 0)
+        if p.toks[sz].kind == V3_TOK_INT && v3_is_op(p, "]", 1) {
+            var n u64 = p.toks[sz].int_val
+            if n == 0 || n > u64(2147483647) {
+                p.failed = 1
+                return 0
+            }
+            counts[dims] = n
+            kinds[dims] = V3_SHAPE_FIXED
+            v3_take(p)
+        } else if !v3_is_op(p, "]", 0) {
+            exprs[dims] = v3_parse_expr(p)
+            kinds[dims] = V3_SHAPE_EXPR_LEN
+        }
+        v3_expect_op(p, "]")
+        dims++
+    }
+    var shape i32 = elem
+    for i := dims - 1; i >= 0; i-- {
+        if i > 0 && kinds[i] == 0 {
+            p.failed = 1
+            return 0
+        }
+        var arr i32 = v3_new_node(p, V3_SHAPE, p.nodes[elem].tok)
+        p.nodes[arr].detail = V3_TY_ARRAY
+        p.nodes[arr].first = shape
+        p.nodes[arr].second = exprs[i]
+        p.nodes[arr].flags = kinds[i]
+        p.nodes[arr].val = counts[i]
+        shape = arr
+    }
+    return shape
+}

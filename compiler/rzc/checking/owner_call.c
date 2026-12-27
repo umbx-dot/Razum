@@ -28,6 +28,20 @@ const OwnerLoan *owner_call(Ownership *check, OwnerState state, Expression *call
         }
         return NULL;
     }
+    if (call->call.is_append) {
+        const OwnerLoan *base = check->loans;
+        Expression *src = LIST_AT(call->call.arguments, Expression, 0);
+        if (managed_array(src->shape)) {
+            owner_borrow(check, state, src, POINTER_SHARED, NULL);
+        } else {
+            owner_expression(check, state, src, false);
+        }
+        for (int index = 1; index < call->call.arguments.count; index++) {
+            owner_expression(check, state, LIST_AT(call->call.arguments, Expression, index), false);
+        }
+        check->loans = base;
+        return NULL;
+    }
     if (call->call.is_slice) {
         if (check->report) {
             compile_error(call->line, call->column, "bind a slice to a borrow or pass it to a checked array parameter");

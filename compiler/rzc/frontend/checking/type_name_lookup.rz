@@ -1,0 +1,60 @@
+func type_str_eq(a string, b string) bool {
+    var i int = 0
+    for {
+        var ca char = a[i]
+        var cb char = b[i]
+        if ca != cb {
+            return false
+        }
+        if ca == "\0" {
+            return true
+        }
+        i = i + 1
+    }
+}
+
+export func rzc_type_from_name(name string) i32 {
+    if type_str_eq(name, "void") {
+        return 1
+    }
+    if type_str_eq(name, "bool") {
+        return 2
+    }
+    if type_str_eq(name, "char") {
+        return 3
+    }
+    if type_str_eq(name, "byte") || type_str_eq(name, "u8") {
+        return 4
+    }
+    if type_str_eq(name, "i8") {
+        return 5
+    }
+    if type_str_eq(name, "i16") {
+        return 6
+    }
+    if type_str_eq(name, "u16") {
+        return 7
+    }
+    if type_str_eq(name, "i32") {
+        return 8
+    }
+    if type_str_eq(name, "u32") {
+        return 9
+    }
+    if type_str_eq(name, "int") || type_str_eq(name, "i64") {
+        return 10
+    }
+    if type_str_eq(name, "u64") {
+        return 11
+    }
+    if type_str_eq(name, "f32") {
+        return 12
+    }
+    if type_str_eq(name, "float") || type_str_eq(name, "f64") {
+        return 13
+    }
+    if type_str_eq(name, "string") || type_str_eq(name, "error") {
+        return 14
+    }
+    return 0
+}

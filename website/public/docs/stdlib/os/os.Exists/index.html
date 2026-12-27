@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,8 @@
     
 <h1><code>os.Exists</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/os/"><code>os</code></a> | kind: <code>func</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func os__Exists(path string) bool</code></pre></div><h2>Import</h2>
+<p>Check whether a file or directory exists on disk.</p><div class="sig-box"><pre><code class="lang-razum">func os__Exists(path string) bool</code></pre></div><h2>Usage Example</h2>
+<pre><code class="lang-razum">if os.Exists(&quot;config.toml&quot;) { fmt.Println(&quot;found&quot;) }</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;os&quot;
 )</code></pre><h2>Parameters</h2>
@@ -92,8 +94,8 @@
 <pre><code class="lang-razum">func os__Exists(path string) bool {
     return exists(path)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/os/os_fs.rz#L49" target="_blank" rel="noopener">libraries/os/os_fs.rz:49</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.ReadFile/">os.ReadFile</a></li><li><a href="/docs/stdlib/os/os.WriteFile/">os.WriteFile</a></li><li><a href="/docs/stdlib/os/os.AppendFile/">os.AppendFile</a></li><li><a href="/docs/stdlib/os/os.IsDir/">os.IsDir</a></li><li><a href="/docs/stdlib/os/os.IsFile/">os.IsFile</a></li><li><a href="/docs/stdlib/os/os.FileSize/">os.FileSize</a></li><li><a href="/docs/stdlib/os/os.Rename/">os.Rename</a></li><li><a href="/docs/stdlib/os/os.RemoveDir/">os.RemoveDir</a></li><li><a href="/docs/stdlib/os/os.MkdirAll/">os.MkdirAll</a></li><li><a href="/docs/stdlib/os/os.Getwd/">os.Getwd</a></li><li><a href="/docs/stdlib/os/os.Chdir/">os.Chdir</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/os_fs.rz#L74" target="_blank" rel="noopener">libraries/os/os_fs.rz:74</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.ReadFile/">os.ReadFile</a></li><li><a href="/docs/stdlib/os/os.WriteFile/">os.WriteFile</a></li><li><a href="/docs/stdlib/os/os.WriteBytes/">os.WriteBytes</a></li><li><a href="/docs/stdlib/os/os.ReadBytes/">os.ReadBytes</a></li><li><a href="/docs/stdlib/os/os.AppendFile/">os.AppendFile</a></li><li><a href="/docs/stdlib/os/os.IsDir/">os.IsDir</a></li><li><a href="/docs/stdlib/os/os.IsFile/">os.IsFile</a></li><li><a href="/docs/stdlib/os/os.FileSize/">os.FileSize</a></li><li><a href="/docs/stdlib/os/os.Rename/">os.Rename</a></li><li><a href="/docs/stdlib/os/os.RemoveDir/">os.RemoveDir</a></li><li><a href="/docs/stdlib/os/os.MkdirAll/">os.MkdirAll</a></li><li><a href="/docs/stdlib/os/os.Getwd/">os.Getwd</a></li><li><a href="/docs/stdlib/os/os.Chdir/">os.Chdir</a></li></ul>
 
   </main>
 </div>

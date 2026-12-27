@@ -1,0 +1,148 @@
+import (
+    json.read
+    json.types
+    text
+)
+
+type JsonDoc struct {
+    source *char
+    tokens *JsonToken
+    count i32
+}
+
+func json__Parse(src string) (*JsonDoc, error) {
+    var size int = length(src)
+    if size <= 0 || size > 2147483647 {
+        return nil, "invalid json"
+    }
+    var copy_buf *char = new(char, size + 1)
+    if copy_buf == nil {
+        return nil, "out of memory"
+    }
+    for i := 0; i < size; i++ {
+        copy_buf[i] = src[i]
+    }
+    copy_buf[size] = "\0"
+    var capacity i32 = 256
+    var tokens *JsonToken = new(JsonToken, capacity)
+    if tokens == nil {
+        free(copy_buf)
+        return nil, "out of memory"
+    }
+    var count i32 = json_parse(string(copy_buf), size, tokens, capacity)
+    for count == JSON_CAPACITY && capacity < 1048576 {
+        free(tokens)
+        capacity = capacity * 2
+        tokens = new(JsonToken, capacity)
+        if tokens == nil {
+            free(copy_buf)
+            return nil, "out of memory"
+        }
+        count = json_parse(string(copy_buf), size, tokens, capacity)
+    }
+    if count <= 0 {
+        free(tokens)
+        free(copy_buf)
+        return nil, "invalid json"
+    }
+    var doc *JsonDoc = new(JsonDoc)
+    if doc == nil {
+        free(tokens)
+        free(copy_buf)
+        return nil, "out of memory"
+    }
+    doc.source = copy_buf
+    doc.tokens = tokens
+    doc.count = count
+    return doc, nil
+}
+
+func (doc *JsonDoc) Close() {
+    if doc == nil {
+        return
+    }
+    if doc.tokens != nil {
+        free(doc.tokens)
+        doc.tokens = nil
+    }
+    if doc.source != nil {
+        free(doc.source)
+        doc.source = nil
+    }
+    doc.count = 0
+    free(doc)
+}
+
+func (doc *JsonDoc) Has(key string) bool {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return false
+    }
+    return json_member(string(doc.source), doc.tokens, doc.count, 0, key) >= 0
+}
+
+func (doc *JsonDoc) GetInt(key string) (int, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return 0, false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 {
+        return 0, false
+    }
+    var value int = 0
+    if !json_read_long(string(doc.source), doc.tokens[idx], &value) {
+        return 0, false
+    }
+    return value, true
+}
+
+func (doc *JsonDoc) GetString(key string) (string, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return clone(""), false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 || doc.tokens[idx].kind != JSON_STRING {
+        return clone(""), false
+    }
+    var tok JsonToken = doc.tokens[idx]
+    var cap int = int(tok.end - tok.start) + 1
+    var buf []char = make([]char, cap)
+    if json_decode_string(string(doc.source), tok, buf) < 0 {
+        return clone(""), false
+    }
+    return clone(string(&buf[0])), true
+}
+
+func (doc *JsonDoc) GetBool(key string) (bool, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return false, false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 {
+        return false, false
+    }
+    var kind i32 = doc.tokens[idx].kind
+    if kind == JSON_TRUE {
+        return true, true
+    }
+    if kind == JSON_FALSE {
+        return false, true
+    }
+    return false, false
+}
+
+func (doc *JsonDoc) GetFloat(key string) (float, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return 0.0, false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 || doc.tokens[idx].kind != JSON_NUMBER {
+        return 0.0, false
+    }
+    var tok JsonToken = doc.tokens[idx]
+    var cap int = int(tok.end - tok.start) + 1
+    var buf []char = make([]char, cap)
+    if json_copy_raw(string(doc.source), tok, buf) < 0 {
+        return 0.0, false
+    }
+    return parse_double(string(&buf[0])), true
+}

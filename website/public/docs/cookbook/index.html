@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cookbook &amp; Recipes | Razum</title>
+  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/">
+        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
+        <span>Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+    </div>
+  </div>
+</header>
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/" class="active">Cookbook &amp; Recipes</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+<li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/program/">program</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / Cookbook</div>
+    <h1>Cookbook &amp; Everyday Recipes</h1>
+<p class="lead">Short, complete, copy-pasteable examples for everyday tasks in Razum 0.4: error checking, files, strings, threads, channels, networking, HTTP, and crypto.</p>
+<div class="toc-box"><p class="toc-title">Recipes</p><ul><li><a href="#errors">Error Handling with check(err)</a></li><li><a href="#files">Read, Write, and Append Files</a></li><li><a href="#strings">Reverse, Trim, Replace, and Parse Strings</a></li><li><a href="#slices">Slice Literals, Sub-slicing, and append()</a></li><li><a href="#channels">Threads and Passing Strings over Channels</a></li><li><a href="#tcp">Simple TCP Server and Client</a></li><li><a href="#poller">High-Concurrency TCP Server (100k+ Connections)</a></li><li><a href="#udp">UDP Server and Batched Packets (sendmmsg)</a></li><li><a href="#http">HTTP / HTTPS Client Request</a></li><li><a href="#timing">Benchmarking Time, JSON, and SHA-256</a></li></ul></div>
+<h2 id="errors">Error Handling with check(err)</h2>
+<p>Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and pass err to a tiny helper.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;os&quot;
+)
+
+func check(err error) {
+    if err != nil {
+        panic(err)
+    }
+}
+
+func main() {
+    err := os.WriteFile(&quot;hello.txt&quot;, &quot;Razum 0.4\n&quot;)
+    check(err)
+
+    content, rerr := os.ReadFile(&quot;hello.txt&quot;)
+    check(rerr)
+    fmt.Println(content)
+}</code></pre>
+<h2 id="files">Read, Write, and Append Files</h2>
+<p>Import os for everyday file operations. os.ReadFile automatically frees the returned string when it goes out of scope.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;os&quot;
+)
+
+func main() {
+    if err := os.WriteFile(&quot;notes.txt&quot;, &quot;line 1\n&quot;); err != nil {
+        panic(err)
+    }
+    _ = os.AppendFile(&quot;notes.txt&quot;, &quot;line 2\n&quot;)
+
+    if os.Exists(&quot;notes.txt&quot;) {
+        sz, _ := os.FileSize(&quot;notes.txt&quot;)
+        body, _ := os.ReadFile(&quot;notes.txt&quot;)
+        fmt.Println(&quot;bytes:&quot;, sz)
+        fmt.Print(body)
+    }
+    _ = os.Remove(&quot;notes.txt&quot;)
+}</code></pre>
+<h2 id="strings">Reverse, Trim, Replace, and Parse Strings</h2>
+<p>Use the text package for high-level string helpers that return managed strings automatically.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;text&quot;
+)
+
+func main() {
+    clean := text.Trim(&quot;   Hello Razum   &quot;)
+    fmt.Println(&quot;Reversed:&quot;, text.Reverse(clean))
+    fmt.Println(&quot;Upper:&quot;, text.ToUpper(clean))
+    fmt.Println(&quot;Replaced:&quot;, text.Replace(clean, &quot;Razum&quot;, &quot;World&quot;))
+
+    n, err := text.ParseInt(&quot;42&quot;)
+    if err == nil {
+        fmt.Println(&quot;Parsed:&quot;, n * 2, &quot;As text:&quot;, text.Int(n * 2))
+    }
+}</code></pre>
+<h2 id="slices">Slice Literals, Sub-slicing, and append()</h2>
+<p>Build dynamic slices with []T{...}, grow them with append(s, x), and take zero-copy bounds-checked views with s[lo:hi], s[:hi], or s[lo:].</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+)
+
+func sum_all(xs []int) int {
+    total := 0
+    for i := 0; i &lt; len(xs); i++ {
+        total += xs[i]
+    }
+    return total
+}
+
+func main() {
+    nums := []int{10, 20, 30}
+    nums = append(nums, 40, 50)
+    mid := nums[1:4]
+    fmt.Println(&quot;len:&quot;, len(nums), &quot;mid sum:&quot;, sum_all(mid), &quot;first two:&quot;, sum_all(nums[:2]))
+}</code></pre>
+<h2 id="channels">Threads and Passing Strings over Channels</h2>
+<p>Spawn background OS threads with go and pass strings safely through threads.NewStringChannel without manual locks or pointer casts.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;text&quot;
+    &quot;threads&quot;
+)
+
+func worker(in_ch *StringChannel, out_ch *StringChannel) {
+    msg, ok := in_ch.Receive()
+    if ok {
+        out_ch.Send(text.Reverse(msg))
+    }
+}
+
+func main() {
+    in_ch := threads.NewStringChannel(4)
+    out_ch := threads.NewStringChannel(4)
+    defer in_ch.Free()
+    defer out_ch.Free()
+
+    go worker(in_ch, out_ch)
+
+    in_ch.Send(&quot;Hello Razum&quot;)
+    reply, _ := out_ch.Receive()
+    fmt.Println(&quot;Reversed:&quot;, reply)
+}</code></pre>
+<h2 id="tcp">Simple TCP Server and Client</h2>
+<p>net.Listen and net.Dial enable TCP_NODELAY automatically and return clean (*NetListener, error) and (*NetConn, error) handles.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;net&quot;
+)
+
+func handle_client(conn *NetConn) {
+    defer conn.Close()
+    var buf [1024]byte
+    n, err := conn.Read(buf)
+    if err == nil &amp;&amp; n &gt; 0 {
+        _, _ = conn.Write(buf)
+    }
+}
+
+func main() {
+    ln, err := net.Listen(&quot;tcp&quot;, &quot;127.0.0.1:8080&quot;)
+    if err != nil {
+        panic(err)
+    }
+    defer ln.Close()
+    fmt.Println(&quot;Listening on port&quot;, ln.Port())
+    for {
+        conn, aerr := ln.Accept()
+        if aerr == nil {
+            go handle_client(conn)
+        }
+    }
+}</code></pre>
+<h2 id="poller">High-Concurrency TCP Server (100k+ Connections)</h2>
+<p>Combine net.ListenReusePort with net.NewPoller (O(1) epoll on Linux) for single-thread event loops holding 100,000+ connections in under 1 MB of RAM.</p>
+<pre><code class="lang-razum">import (
+    &quot;net&quot;
+)
+
+func main() {
+    ln, err := net.ListenReusePort(&quot;tcp4&quot;, &quot;127.0.0.1:8080&quot;)
+    if err != nil {
+        panic(err)
+    }
+    defer ln.Close()
+
+    poller, perr := net.NewPoller()
+    if perr != nil {
+        panic(perr)
+    }
+    defer poller.Close()
+
+    srv := ln.Socket()
+    _ = poller.Add(srv, NET_READ, u64(srv))
+
+    var evs [512]NetPollEvent
+    var buf [4096]byte
+    for {
+        n, werr := poller.Wait(evs, -1)
+        if werr != nil {
+            break
+        }
+        for i := 0; i &lt; n; i++ {
+            fd := int(evs[i].tag)
+            if fd == srv {
+                for {
+                    c, cerr := ln.AcceptNonBlock()
+                    if cerr != nil {
+                        break
+                    }
+                    _ = poller.Add(c, NET_READ, u64(c))
+                }
+            } else {
+                got := net_receive(fd, &amp;buf[0], 4096)
+                if got &lt;= 0 {
+                    _ = poller.Del(fd)
+                    net_close(fd)
+                } else {
+                    net_send(fd, &amp;buf[0], got)
+                }
+            }
+        }
+    }
+}</code></pre>
+<h2 id="udp">UDP Server and Batched Packets (sendmmsg)</h2>
+<p>Use net.ListenPacket for standard UDP datagrams, or ReadBatch / WriteBatch to move up to 64 packets per syscall.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;net&quot;
+)
+
+func main() {
+    pc, err := net.ListenPacket(&quot;udp4&quot;, &quot;127.0.0.1:9000&quot;)
+    if err != nil {
+        panic(err)
+    }
+    defer pc.Close()
+    _ = pc.SetReadBuffer(4194304)
+
+    var buf [1500]byte
+    var peer NetAddress
+    n, rerr := pc.ReadFrom(buf, &amp;peer)
+    if rerr == nil &amp;&amp; n &gt; 0 {
+        fmt.Println(&quot;Received UDP bytes:&quot;, n)
+        _, _ = pc.WriteTo(buf, &amp;peer)
+    }
+}</code></pre>
+<h2 id="http">HTTP / HTTPS Client Request</h2>
+<p>Make HTTPS GET or POST requests with http.Get and http.Post.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;http&quot;
+)
+
+func main() {
+    resp, err := http.Get(&quot;https://example.com&quot;)
+    if err != nil {
+        panic(err)
+    }
+    defer resp.Close()
+    fmt.Println(&quot;Status:&quot;, resp.status)
+    fmt.Println(&quot;Body bytes:&quot;, len(resp.text()))
+}</code></pre>
+<h2 id="timing">Benchmarking Time, JSON, and SHA-256</h2>
+<p>Measure elapsed nanoseconds with time.NowMonotonicNs, parse JSON fields, and hash bytes with hardware-accelerated SHA-256.</p>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+    &quot;fmt&quot;
+    &quot;json&quot;
+    &quot;text&quot;
+    &quot;time&quot;
+)
+
+func main() {
+    t0 := time.NowMonotonicNs()
+    src := &quot;{\&quot;users\&quot;:42}&quot;
+    var toks [16]JsonToken
+    n := json_parse(src, length(src), &amp;toks[0], 16)
+    idx := json_member(src, &amp;toks[0], n, 0, &quot;users&quot;)
+    var users int = 0
+    _ = json_read_long(src, toks[idx], &amp;users)
+
+    msg := &quot;hello razum&quot;
+    var digest [32]byte
+    _ = sha256(digest, (*byte)(msg), length(msg))
+
+    elapsed := time.NowMonotonicNs() - t0
+    fmt.Println(&quot;users:&quot;, users, &quot;sha256[0]:&quot;, int(digest[0]), &quot;ns:&quot;, elapsed)
+}</code></pre>
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span>Razum Documentation</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

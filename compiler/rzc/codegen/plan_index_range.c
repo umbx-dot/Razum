@@ -2,6 +2,11 @@
 
 #include "analysis/analysis.h"
 
+static bool index_type(ValueType type) {
+    return type == TYPE_BYTE || type == TYPE_SBYTE || type == TYPE_SHORT || type == TYPE_USHORT ||
+           type == TYPE_INT || type == TYPE_UINT || type == TYPE_LONG;
+}
+
 static bool nonnegative_start(const Expression *start, const IndexRange *outer) {
     if (start->kind == EXPRESSION_INT) {
         return !start->int_literal.too_large && start->int_literal.value >= 0 && start->int_literal.value <= INT32_MAX;
@@ -11,7 +16,7 @@ static bool nonnegative_start(const Expression *start, const IndexRange *outer) 
     if (start->kind == EXPRESSION_NAME) {
         symbol = start->name.symbol;
     } else if (start->kind == EXPRESSION_BINARY && start->binary.operator == OP_ADD &&
-               start->binary.operation == TYPE_INT && start->binary.left->kind == EXPRESSION_NAME &&
+               index_type(start->binary.operation) && start->binary.left->kind == EXPRESSION_NAME &&
                start->binary.right->kind == EXPRESSION_INT && !start->binary.right->int_literal.too_large &&
                start->binary.right->int_literal.value >= 0 && start->binary.right->int_literal.value <= INT32_MAX) {
         symbol = start->binary.left->name.symbol;
@@ -34,14 +39,14 @@ bool plan_index_range(IndexRange *range, const Statement *loop, const IndexRange
     if (init == NULL || init->kind != STATEMENT_DECLARATION || init->declaration.initial == NULL ||
         step == NULL || step->kind != STATEMENT_INCREMENT || !step->increment.is_increment ||
         condition == NULL || condition->kind != EXPRESSION_BINARY || condition->binary.operator != OP_LESS ||
-        condition->binary.operation != TYPE_INT) {
+        !index_type(condition->binary.operation)) {
         return false;
     }
     const Symbol *index = init->declaration.symbol;
     const Expression *start = init->declaration.initial;
     const Expression *offset = condition->binary.left;
     const Expression *target = step->increment.target;
-    if (index->type != TYPE_INT || index->address_taken || !nonnegative_start(start, outer) ||
+    if (!index_type(index->type) || index->address_taken || !nonnegative_start(start, outer) ||
         offset->kind != EXPRESSION_NAME || offset->name.symbol != index ||
         target->kind != EXPRESSION_NAME || target->name.symbol != index) {
         return false;

@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -82,15 +83,8 @@
     <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / time</div>
     <h1>Package <code>time</code></h1>
 <p class="lead">Monotonic and Unix wall-clock timestamps, sleep, ticks, and UTC date/time formatting.</p>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/libraries/time" target="_blank" rel="noopener">libraries/time/</a></p>
-<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Import</a></li><li><a href="#functions">Functions (9)</a></li><li><a href="#example">Example</a></li></ul></div>
-<h2 id="import">Import</h2>
-<pre><code class="lang-razum">import (
-    &quot;time&quot;
-)</code></pre>
-<h2 id="functions">Functions</h2>
-<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/time/time.NowMonotonicNs/"><code>time.NowMonotonicNs</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time.NowUnixMs/"><code>time.NowUnixMs</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time.Sleep/"><code>time.Sleep</code></a></td><td><code>(milliseconds int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/time/time_format_utc/"><code>time_format_utc</code></a></td><td><code>(microseconds int, target []char)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/time/time_linux_ticks/"><code>time_linux_ticks</code></a></td><td><code>(clock int, nanoseconds bool)</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_monotonic_ns/"><code>time_monotonic_ns</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_put_decimal/"><code>time_put_decimal</code></a></td><td><code>(target *char, width i32, value i32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/time/time_unix_us/"><code>time_unix_us</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_year_days/"><code>time_year_days</code></a></td><td><code>(year i32)</code></td><td><code>i32</code></td></tr></tbody></table></div>
-<h2 id="example">Example</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/time" target="_blank" rel="noopener">libraries/time/</a> &middot; <a href="/docs/cookbook/">See Cookbook Recipes</a></p>
+<h2 id="import">Quick Example</h2>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;time&quot;
@@ -101,6 +95,14 @@ func main() {
     time.Sleep(10)
     fmt.Println(&quot;elapsed ns:&quot;, time.NowMonotonicNs() - t0)
 }</code></pre>
+<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Quick Example</a></li><li><a href="#common">Common API (3)</a></li><li><a href="#lowlevel">All / Low-Level Functions (6)</a></li></ul></div>
+<h2 id="common">Common API</h2>
+<p>Start here for everyday code. Click any symbol to see its return values, usage example, and source.</p>
+<div class="table-wrap"><table><thead><tr><th>Function / Method</th><th>Inputs</th><th>Returns</th><th>What it does</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/time/time.Sleep/"><code>time.Sleep</code></a></td><td><code>(milliseconds int)</code></td><td><code>void</code></td><td>Pause the current thread for the given number of milliseconds.</td></tr><tr><td><a href="/docs/stdlib/time/time.NowUnixMs/"><code>time.NowUnixMs</code></a></td><td><code>()</code></td><td><code>int</code></td><td>Return current Unix wall-clock time in milliseconds.</td></tr><tr><td><a href="/docs/stdlib/time/time.NowMonotonicNs/"><code>time.NowMonotonicNs</code></a></td><td><code>()</code></td><td><code>int</code></td><td>Return monotonic clock nanoseconds for high-precision benchmarking/timing.</td></tr></tbody></table></div>
+<h2 id="lowlevel">Low-Level &amp; Platform API</h2>
+<details class="lowlevel-box"><summary>Show 6 additional low-level functions &amp; methods</summary>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/time/time_format_utc/"><code>time_format_utc</code></a></td><td><code>(microseconds int, target []char)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/time/time_linux_ticks/"><code>time_linux_ticks</code></a></td><td><code>(clock int, nanoseconds bool)</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_monotonic_ns/"><code>time_monotonic_ns</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_put_decimal/"><code>time_put_decimal</code></a></td><td><code>(target *char, width i32, value i32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/time/time_unix_us/"><code>time_unix_us</code></a></td><td><code>()</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/time/time_year_days/"><code>time_year_days</code></a></td><td><code>(year i32)</code></td><td><code>i32</code></td></tr></tbody></table></div>
+</details>
   </main>
 </div>
 <footer class="footer">

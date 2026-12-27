@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -83,7 +84,8 @@
     
 <h1><code>Channel.receive</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/threads/"><code>threads</code></a> | kind: <code>method</code></p>
-<div class="sig-box"><pre><code class="lang-razum">func (channel *Channel) receive() (int, bool)</code></pre></div><h2>Import</h2>
+<p>Receive an int from the channel (snake_case alias for Receive).</p><div class="sig-box"><pre><code class="lang-razum">func (channel *Channel) receive() (int, bool)</code></pre></div><p class="lead">Returns <strong>2 values</strong>. Unpack them as <code>a, ok := Channel.receive(...)</code> (use <code>_</code> to ignore an unused value).</p><h2>Usage Example</h2>
+<pre><code class="lang-razum">val, ok := ch.receive()</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;threads&quot;
 )</code></pre><h2>Receiver</h2>
@@ -95,7 +97,7 @@
     var ok bool = channel_receive(channel, &amp;value)
     return value, ok
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/threads/channel/channel_methods.rz#L5" target="_blank" rel="noopener">libraries/threads/channel/channel_methods.rz:5</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_methods.rz#L5" target="_blank" rel="noopener">libraries/threads/channel/channel_methods.rz:5</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/threads/Channel.send/">Channel.send</a></li><li><a href="/docs/stdlib/threads/Channel.close/">Channel.close</a></li></ul>
 
   </main>

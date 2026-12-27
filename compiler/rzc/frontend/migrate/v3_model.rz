@@ -1,0 +1,172 @@
+const V3_TOK_END i32 = 0
+const V3_TOK_WORD i32 = 1
+const V3_TOK_KEYWORD i32 = 2
+const V3_TOK_INT i32 = 3
+const V3_TOK_DOUBLE i32 = 4
+const V3_TOK_CHAR i32 = 5
+const V3_TOK_STRING i32 = 6
+const V3_TOK_FORMAT i32 = 7
+const V3_TOK_OP i32 = 8
+const V3_TOK_ASM i32 = 9
+
+const V3_TOK_FLAG_HEX i32 = 1
+const V3_TOK_FLAG_FMT_TEXT i32 = 2
+const V3_TOK_FLAG_OVER_I64 i32 = 4
+
+const V3_SHAPE i32 = 1
+const V3_IMPORT i32 = 2
+const V3_WINDOW_PROG i32 = 3
+const V3_STRUCT i32 = 4
+const V3_FIELD i32 = 5
+const V3_ENUM i32 = 6
+const V3_ENUM_MEMBER i32 = 7
+const V3_GLOBAL i32 = 8
+const V3_FUNC i32 = 9
+const V3_PARAM i32 = 10
+const V3_BLOCK i32 = 11
+const V3_DECL i32 = 12
+const V3_ASSIGN i32 = 13
+const V3_INC i32 = 14
+const V3_CALL_STMT i32 = 15
+const V3_IF i32 = 16
+const V3_WHILE i32 = 17
+const V3_DO i32 = 18
+const V3_FOR i32 = 19
+const V3_FOR_EACH i32 = 20
+const V3_SWITCH i32 = 21
+const V3_CASE i32 = 22
+const V3_RETURN i32 = 23
+const V3_BREAK i32 = 24
+const V3_CONTINUE i32 = 25
+const V3_ASM i32 = 26
+const V3_UNSAFE i32 = 27
+const V3_INT i32 = 28
+const V3_DOUBLE i32 = 29
+const V3_CHAR i32 = 30
+const V3_STRING i32 = 31
+const V3_FORMAT i32 = 32
+const V3_NAME i32 = 33
+const V3_CALL i32 = 34
+const V3_UNARY i32 = 35
+const V3_BINARY i32 = 36
+const V3_CAST i32 = 37
+const V3_INDEX i32 = 38
+const V3_FIELD_EXPR i32 = 39
+const V3_COND i32 = 40
+const V3_DEREF i32 = 41
+const V3_ADDR i32 = 42
+const V3_NEW i32 = 43
+const V3_SIZEOF i32 = 44
+const V3_LIST i32 = 45
+const V3_MAP_PAIR i32 = 46
+
+const V3_TY_UNKNOWN i32 = 0
+const V3_TY_VOID i32 = 1
+const V3_TY_BOOL i32 = 2
+const V3_TY_CHAR i32 = 3
+const V3_TY_BYTE i32 = 4
+const V3_TY_SBYTE i32 = 5
+const V3_TY_SHORT i32 = 6
+const V3_TY_USHORT i32 = 7
+const V3_TY_INT i32 = 8
+const V3_TY_UINT i32 = 9
+const V3_TY_LONG i32 = 10
+const V3_TY_ULONG i32 = 11
+const V3_TY_FLOAT i32 = 12
+const V3_TY_DOUBLE i32 = 13
+const V3_TY_STRING i32 = 14
+const V3_TY_POINTER i32 = 15
+const V3_TY_FUNC i32 = 16
+const V3_TY_ARRAY i32 = 17
+const V3_TY_STRUCT i32 = 18
+
+const V3_PTR_RAW i32 = 0
+const V3_PTR_OWNED i32 = 1
+const V3_PTR_SHARED i32 = 2
+const V3_PTR_EXCLUSIVE i32 = 3
+const V3_SHAPE_OWNED_STR i32 = 4
+const V3_SHAPE_FIXED i32 = 8
+const V3_SHAPE_EXPR_LEN i32 = 16
+
+const V3_OP_ASSIGN i32 = 0
+const V3_OP_ADD i32 = 1
+const V3_OP_SUB i32 = 2
+const V3_OP_MUL i32 = 3
+const V3_OP_DIV i32 = 4
+const V3_OP_MOD i32 = 5
+const V3_OP_EQ i32 = 6
+const V3_OP_NE i32 = 7
+const V3_OP_LT i32 = 8
+const V3_OP_LE i32 = 9
+const V3_OP_GT i32 = 10
+const V3_OP_GE i32 = 11
+const V3_OP_AND i32 = 12
+const V3_OP_OR i32 = 13
+const V3_OP_NEG i32 = 14
+const V3_OP_NOT i32 = 15
+const V3_OP_BIT_AND i32 = 16
+const V3_OP_BIT_OR i32 = 17
+const V3_OP_BIT_XOR i32 = 18
+const V3_OP_SHL i32 = 19
+const V3_OP_SHR i32 = 20
+const V3_OP_BIT_NOT i32 = 21
+
+const V3_FLAG_EXPORT i32 = 1
+const V3_FLAG_CHECKED i32 = 2
+const V3_FLAG_PROTO i32 = 4
+const V3_FLAG_CONST i32 = 8
+const V3_FLAG_INFERRED i32 = 16
+const V3_FLAG_READONLY i32 = 32
+const V3_FLAG_EXTERN i32 = 64
+const V3_FLAG_RESULT_PENDING i32 = 128
+const V3_FLAG_RESULT_MAIN i32 = 256
+
+const V3_FLAG_DEFAULT i32 = 1
+const V3_FLAG_MAPPING i32 = 1
+const V3_FLAG_INC i32 = 1
+const V3_FLAG_NULL i32 = 1
+const V3_FLAG_BOOL i32 = 2
+const V3_FLAG_NEG i32 = 4
+const V3_FLAG_OVER_I64 i32 = 16
+const V3_FLAG_INDEX_VAR i32 = 1
+
+type V3Token struct {
+    kind i32
+    start *byte
+    len int
+    line i32
+    col i32
+    int_val u64
+    flags i32
+}
+
+type V3Node struct {
+    kind i32
+    flags i32
+    detail i32
+    line i32
+    col i32
+    tok i32
+    first i32
+    second i32
+    third i32
+    fourth i32
+    next i32
+    val u64
+}
+
+type V3Parser struct {
+    src *byte
+    src_len int
+    toks *V3Token
+    tok_count i32
+    tok_cap i32
+    pos i32
+    nodes *V3Node
+    node_count i32
+    node_cap i32
+    failed i32
+    is_window i32
+    imports_head i32
+    items_head i32
+}

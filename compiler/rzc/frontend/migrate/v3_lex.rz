@@ -1,0 +1,111 @@
+import (
+    migrate.v3_lex_lit
+)
+
+func v3_lex_one(p *V3Parser, c *V3Cursor)
+
+func v3_scan_format_tok(p *V3Parser, c *V3Cursor) {
+    var line i32 = c.line
+    var col i32 = c.col
+    var start int = c.pos
+    var saved_count i32 = p.tok_count
+    v3_cur_adv(c, 2)
+    for v3_cur_peek(c, 0) != 34 && c.failed == 0 {
+        var ch i32 = v3_cur_peek(c, 0)
+        if c.pos >= c.len || ch == "\n" {
+            c.failed = 1
+            return
+        }
+        if (ch == "{" || ch == "}") && v3_cur_peek(c, 1) == ch {
+            v3_cur_adv(c, 2)
+        } else if ch == "{" {
+            v3_cur_adv(c, 1)
+            var depth i32 = 0
+            for c.failed == 0 {
+                v3_skip_trivia(c)
+                if c.failed != 0 || c.pos >= c.len {
+                    c.failed = 1
+                    return
+                }
+                var nxt i32 = v3_cur_peek(c, 0)
+                if nxt == "}" && depth == 0 {
+                    v3_cur_adv(c, 1)
+                    break
+                }
+                if nxt == "{" {
+                    depth++
+                } else if nxt == "}" {
+                    depth--
+                }
+                v3_lex_one(p, c)
+                p.tok_count = saved_count
+                if p.failed != 0 {
+                    c.failed = 1
+                    return
+                }
+            }
+        } else if ch == "}" {
+            c.failed = 1
+            return
+        } else if ch == 92 {
+            if v3_escape_char(v3_cur_peek(c, 1)) < 0 {
+                c.failed = 1
+                return
+            }
+            v3_cur_adv(c, 2)
+        } else {
+            v3_cur_adv(c, 1)
+        }
+    }
+    if c.failed != 0 || c.pos >= c.len {
+        c.failed = 1
+        return
+    }
+    v3_cur_adv(c, 1)
+    p.tok_count = saved_count
+    v3_emit_tok(p, V3_TOK_FORMAT, &c.src[start], c.pos - start, line, col, 0, 0)
+}
+
+func v3_lex_one(p *V3Parser, c *V3Cursor) {
+    var ch i32 = v3_cur_peek(c, 0)
+    if ch == "f" && v3_cur_peek(c, 1) == 34 {
+        v3_scan_format_tok(p, c)
+    } else if v3_is_word_start(ch) {
+        v3_scan_word(p, c)
+    } else if v3_is_digit(ch) || ch == "." && v3_is_digit(v3_cur_peek(c, 1)) {
+        v3_scan_number(p, c)
+    } else if ch == 34 {
+        v3_scan_string(p, c)
+    } else if ch == 39 {
+        v3_scan_char(p, c)
+    } else {
+        v3_scan_op(p, c)
+    }
+}
+
+func v3_lex_all(p *V3Parser) bool {
+    var c V3Cursor
+    c.src = p.src
+    c.len = p.src_len
+    c.pos = 0
+    c.line = 1
+    c.col = 1
+    c.failed = 0
+    if c.len >= 3 && i32(c.src[0]) == 239 && i32(c.src[1]) == 187 && i32(c.src[2]) == 191 {
+        c.pos = 3
+    }
+    for c.failed == 0 && p.failed == 0 {
+        v3_skip_trivia(&c)
+        if c.failed != 0 {
+            p.failed = 1
+            return false
+        }
+        if c.pos >= c.len {
+            v3_emit_tok(p, V3_TOK_END, &c.src[c.pos], 0, c.line, c.col, 0, 0)
+            return p.failed == 0
+        }
+        v3_lex_one(p, &c)
+    }
+    p.failed = 1
+    return false
+}

@@ -5,6 +5,10 @@
 #include "analysis/analysis.h"
 #include "common/diagnostics.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 static bool expr_uses_name(const Expression *expr, const char *name) {
     if (expr == NULL) {
         return false;
@@ -47,6 +51,54 @@ static bool expr_uses_name(const Expression *expr, const char *name) {
             return false;
         case EXPRESSION_NEW:
             return expr_uses_name(expr->allocation.count, name);
+        default:
+            return false;
+    }
+}
+
+static bool target_uses_name(const Expression *expr, const char *name) {
+    while (expr != NULL) {
+        if (expr->kind == EXPRESSION_NAME) {
+            return strcmp(expr->name.name, name) == 0;
+        }
+        if (expr->kind == EXPRESSION_INDEX) {
+            expr = expr->index.base;
+        } else if (expr->kind == EXPRESSION_FIELD) {
+            expr = expr->field.base;
+        } else {
+            return false;
+        }
+    }
+    return false;
+}
+
+static bool stmt_writes_name_after(const Statement *stmt, const Statement *target, const char *name, bool *seen) {
+    if (stmt == NULL) {
+        return false;
+    }
+    if (stmt == target) {
+        *seen = true;
+        return false;
+    }
+    switch (stmt->kind) {
+        case STATEMENT_BLOCK:
+            for (int i = 0; i < stmt->block.count; i++) {
+                if (stmt_writes_name_after(LIST_AT(stmt->block, Statement, i), target, name, seen)) {
+                    return true;
+                }
+            }
+            return false;
+        case STATEMENT_ASSIGNMENT:
+            return *seen && target_uses_name(stmt->assignment.target, name);
+        case STATEMENT_INCREMENT:
+            return *seen && target_uses_name(stmt->increment.target, name);
+        case STATEMENT_IF:
+            return stmt_writes_name_after(stmt->if_statement.then_branch, target, name, seen) ||
+                   stmt_writes_name_after(stmt->if_statement.else_branch, target, name, seen);
+        case STATEMENT_WHILE:
+            return stmt_writes_name_after(stmt->while_statement.body, target, name, seen);
+        case STATEMENT_FOR:
+            return stmt_writes_name_after(stmt->for_statement.body, target, name, seen);
         default:
             return false;
     }
@@ -117,6 +169,9 @@ static bool stmt_uses_name_after(const Statement *stmt, const Statement *target,
 }
 
 static ValueType width_of(LocalRange range) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return (ValueType)rzc_infer_width(range.minimum, range.maximum, range.floating ? 1 : 0, range.unknown ? 1 : 0);
+#else
     if (range.floating) {
         return TYPE_DOUBLE;
     }
@@ -142,6 +197,7 @@ static ValueType width_of(LocalRange range) {
         return TYPE_UINT;
     }
     return TYPE_LONG;
+#endif
 }
 
 static LocalRange integer_type_range(ValueType type) {
@@ -162,6 +218,9 @@ void infer_local_declaration(Checker *checker, Statement *statement) {
             shape = (Shape *)value->shape;
             resolve_shape(checker->program, shape);
             check_initial_value(checker, shape, value, statement->declaration.name);
+        } else if (value->shape != NULL && value->shape->kind == TYPE_ARRAY && value->shape->count < 0) {
+            check_slice_literal(checker, value);
+            shape = (Shape *)value->shape;
         } else {
             shape = infer_collection_shape(checker, value);
         }
@@ -215,6 +274,12 @@ void infer_local_declaration(Checker *checker, Statement *statement) {
     Shape *shape = new_shape(type, statement->line, statement->column);
     if (type == value->type && value->shape != NULL) {
         *shape = *value->shape;
+        if (value->kind == EXPRESSION_CALL && value->call.is_slice && shape->pointer_mode == POINTER_EXCLUSIVE) {
+            bool seen = false;
+            if (!stmt_writes_name_after(checker->function->body, statement, statement->declaration.name, &seen)) {
+                shape->pointer_mode = POINTER_SHARED;
+            }
+        }
         if (value->kind == EXPRESSION_NAME && managed_array(shape) && shape->pointer_mode == POINTER_OWNED) {
             bool seen = false;
             if (stmt_uses_name_after(checker->function->body, statement, value->name.name, &seen)) {

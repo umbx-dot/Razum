@@ -49,7 +49,7 @@ def topbar_html(active: str) -> str:
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -108,6 +108,7 @@ def wiki_sidebar(current: str) -> str:
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       {link("/docs/", "Docs Index")}
+      {link("/docs/cookbook/", "Cookbook & Recipes")}
       {link("/get-started/", "Get Started")}
       {link("/download/", "Download")}
       {link("/docs/language/", "Language Reference")}

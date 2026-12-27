@@ -1,0 +1,192 @@
+import (
+    optimizer.peephole_x64
+    optimizer.peephole_liveness
+)
+
+type PeepBuf struct {
+    data *byte
+    cap int
+    used int
+}
+
+func peep_put_byte(buf *PeepBuf, b byte) {
+    if buf.used < buf.cap { buf.data[buf.used] = b }
+    buf.used++
+}
+
+func peep_put_bytes(buf *PeepBuf, src *byte, n int) {
+    for i := int(0); i < n; i++ { peep_put_byte(buf, src[i]) }
+}
+
+func peep_put_str(buf *PeepBuf, s string) {
+    for i := int(0); s[i] != "\0"; i++ { peep_put_byte(buf, byte(s[i])) }
+}
+
+func peep_put_line2(buf *PeepBuf, op string, a *byte, alen int, b *byte, blen int) {
+    peep_put_str(buf, "    "); peep_put_str(buf, op); peep_put_byte(buf, byte(32))
+    peep_put_bytes(buf, a, alen); peep_put_str(buf, ", "); peep_put_bytes(buf, b, blen)
+    peep_put_byte(buf, byte(10))
+}
+
+func peep_put_xor_self(buf *PeepBuf, r32 string) {
+    peep_put_str(buf, "    xor "); peep_put_str(buf, r32); peep_put_str(buf, ", ")
+    peep_put_str(buf, r32); peep_put_byte(buf, byte(10))
+}
+
+func peep_emit_line(buf *PeepBuf, line *NativePeepLine) {
+    peep_put_bytes(buf, line.start, line.len)
+    peep_put_byte(buf, byte(10))
+}
+
+func peep_emit_between(buf *PeepBuf, lines *NativePeepLine, from i32, to i32) {
+    var k i32 = from
+    for k < to { peep_emit_line(buf, &lines[k]); k++ }
+}
+
+func peep_split_lines(text *byte, length int, lines *NativePeepLine, line_cap i32) i32 {
+    var count i32 = 0
+    var pos int = 0
+    for pos < length {
+        var s int = pos
+        for pos < length && i32(text[pos]) != "\n" { pos++ }
+        var e int = pos
+        if pos < length && i32(text[pos]) == "\n" { pos++ }
+        var ts int = s
+        for ts < e && (i32(text[ts]) == " " || i32(text[ts]) == "\t") { ts++ }
+        var te int = e
+        for te > ts && (i32(text[te - 1]) == " " || i32(text[te - 1]) == "\t" || i32(text[te - 1]) == "\r") { te-- }
+        if count >= line_cap { return -1 }
+        lines[count].start = &text[s]
+        lines[count].len = e - s
+        lines[count].trim = &text[ts]
+        lines[count].trim_len = te - ts
+        count++
+    }
+    return count
+}
+
+func peep_slice_eq(a *byte, alen int, b *byte, blen int) bool {
+    return alen == blen && peep_mem_eq(a, b, alen)
+}
+
+export func rzc_peephole_x64(text *byte, length int, lines *NativePeepLine, line_cap i32, out *byte, out_cap int) int {
+    if text == nil || length <= 0 {
+        if out != nil && out_cap > 0 { out[0] = byte(0) }
+        return 0
+    }
+    var count i32 = peep_split_lines(text, length, lines, line_cap)
+    if count < 0 { return -1 }
+    var buf PeepBuf
+    buf.data = out
+    buf.cap = out_cap
+    buf.used = 0
+    for i := i32(0); i < count; i++ {
+        var t *byte = lines[i].trim
+        var tl int = lines[i].trim_len
+        if peep_is_indented(&lines[i]) {
+            var dst *byte = nil
+            var src *byte = nil
+            var dl int = 0
+            var sl int = 0
+            var ndst *byte = nil
+            var nsrc *byte = nil
+            var ndl int = 0
+            var nsl int = 0
+            if peep_split_two(t, tl, "mov", &dst, &dl, &src, &sl) {
+                var dst_id i32 = rzc_peep_reg64_id(dst, i32(dl))
+                if peep_slice_eq(dst, dl, src, sl) && dst_id >= 0 { continue }
+                if sl == 1 && i32(src[0]) == "0" && dst_id >= 0 && peep_flags_dead_after(lines, count, i + 1) {
+                    peep_put_xor_self(&buf, peep_reg32_text(dst_id))
+                    continue
+                }
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if next >= 0 && peep_is_indented(&lines[next]) &&
+                   peep_split_two(lines[next].trim, lines[next].trim_len, "mov", &ndst, &ndl, &nsrc, &nsl) {
+                    if peep_slice_eq(ndst, ndl, src, sl) && peep_slice_eq(nsrc, nsl, dst, dl) &&
+                       peep_is_reg64_or_stack(dst, dl) && peep_is_reg64_or_stack(src, sl) {
+                        peep_emit_line(&buf, &lines[i])
+                        peep_emit_between(&buf, lines, i + 1, next)
+                        i = next
+                        continue
+                    }
+                    var ndst_id i32 = rzc_peep_reg64_id(ndst, i32(ndl))
+                    if peep_is_stack_qword(dst, dl) && rzc_peep_reg64_id(src, i32(sl)) >= 0 &&
+                       ndst_id >= 0 && peep_slice_eq(nsrc, nsl, dst, dl) {
+                        peep_emit_line(&buf, &lines[i])
+                        peep_emit_between(&buf, lines, i + 1, next)
+                        peep_put_line2(&buf, "mov", ndst, ndl, src, sl)
+                        i = next
+                        continue
+                    }
+                    if dst_id >= 0 && (peep_is_reg64_or_stack(src, sl) || rzc_peep_is_int_literal(src, i32(sl)) != 0) &&
+                       ndst_id >= 0 && peep_slice_eq(nsrc, nsl, dst, dl) && !peep_slice_eq(ndst, ndl, dst, dl) &&
+                       peep_reg64_overwritten_next(lines, count, next, dst, dl) {
+                        if sl == 1 && i32(src[0]) == "0" && peep_flags_dead_after(lines, count, next + 1) {
+                            peep_put_xor_self(&buf, peep_reg32_text(ndst_id))
+                        } else if !peep_slice_eq(ndst, ndl, src, sl) {
+                            peep_put_line2(&buf, "mov", ndst, ndl, src, sl)
+                        }
+                        i = next
+                        continue
+                    }
+                }
+            }
+            if peep_split_two(t, tl, "lea", &dst, &dl, &src, &sl) && rzc_peep_reg64_id(dst, i32(dl)) >= 0 {
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if next >= 0 && peep_is_indented(&lines[next]) &&
+                   peep_split_two(lines[next].trim, lines[next].trim_len, "mov", &ndst, &ndl, &nsrc, &nsl) &&
+                   rzc_peep_reg64_id(ndst, i32(ndl)) >= 0 && peep_slice_eq(nsrc, nsl, dst, dl) &&
+                   !peep_slice_eq(ndst, ndl, dst, dl) && peep_reg64_overwritten_next(lines, count, next, dst, dl) {
+                    peep_put_line2(&buf, "lea", ndst, ndl, src, sl)
+                    i = next
+                    continue
+                }
+            }
+            if peep_split_two(t, tl, "movsd", &dst, &dl, &src, &sl) {
+                var dst_xmm bool = rzc_peep_is_xmm(dst, i32(dl)) != 0
+                if peep_slice_eq(dst, dl, src, sl) && dst_xmm { continue }
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if next >= 0 && peep_is_indented(&lines[next]) &&
+                   peep_split_two(lines[next].trim, lines[next].trim_len, "movsd", &ndst, &ndl, &nsrc, &nsl) &&
+                   dst_xmm && peep_slice_eq(nsrc, nsl, dst, dl) && !peep_slice_eq(ndst, ndl, dst, dl) &&
+                   ((rzc_peep_is_xmm(ndst, i32(ndl)) != 0 && (rzc_peep_is_xmm(src, i32(sl)) != 0 || peep_is_mem_qword(src, sl))) ||
+                    (peep_is_mem_qword(ndst, ndl) && rzc_peep_is_xmm(src, i32(sl)) != 0)) &&
+                   peep_xmm_dead_after(lines, count, next + 1, dst, dl) {
+                    if !peep_slice_eq(ndst, ndl, src, sl) { peep_put_line2(&buf, "movsd", ndst, ndl, src, sl) }
+                    i = next
+                    continue
+                }
+            }
+            if peep_split_two(t, tl, "cvtsi2sd", &dst, &dl, &src, &sl) && rzc_peep_is_xmm(dst, i32(dl)) != 0 {
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if next >= 0 && peep_is_indented(&lines[next]) &&
+                   peep_split_two(lines[next].trim, lines[next].trim_len, "movsd", &ndst, &ndl, &nsrc, &nsl) &&
+                   rzc_peep_is_xmm(ndst, i32(ndl)) != 0 && peep_slice_eq(nsrc, nsl, dst, dl) &&
+                   peep_xmm_dead_after(lines, count, next + 1, dst, dl) {
+                    peep_put_line2(&buf, "cvtsi2sd", ndst, ndl, src, sl)
+                    i = next
+                    continue
+                }
+            }
+            if tl >= 7 && peep_starts_str(t, tl, "cmp ") && peep_str_eq(&t[tl - 3], 3, ", 0") {
+                var reg *byte = &t[4]
+                var rlen int = tl - 7
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if rzc_peep_reg64_id(reg, i32(rlen)) >= 0 && next >= 0 &&
+                   rzc_peep_signed_flag_user(lines[next].trim, i32(lines[next].trim_len)) != 0 {
+                    peep_put_line2(&buf, "test", reg, rlen, reg, rlen)
+                    continue
+                }
+            }
+            if tl > 4 && peep_starts_str(t, tl, "jmp ") {
+                var next i32 = peep_next_code_line(lines, count, i + 1)
+                if next >= 0 && lines[next].trim_len == (tl - 4) + 1 &&
+                   i32(lines[next].trim[lines[next].trim_len - 1]) == ":" &&
+                   peep_mem_eq(lines[next].trim, &t[4], tl - 4) { continue }
+            }
+        }
+        peep_emit_line(&buf, &lines[i])
+    }
+    if buf.used < buf.cap { buf.data[buf.used] = byte(0) }
+    return buf.used
+}

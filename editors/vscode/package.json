@@ -91,6 +91,11 @@
                     "type": "number",
                     "default": 1200,
                     "description": "Delay in milliseconds after typing stops before checking when razum.checkOnType is enabled."
+                },
+                "razum.inlayHints.enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show inferred variable type inlay hints on := declarations."
                 }
             }
         }

@@ -26,7 +26,11 @@ void owner_transfer(Ownership *check, OwnerState state, Expression *value) {
     if (!state.reachable || value == NULL) {
         return;
     }
-    if (value->kind == EXPRESSION_LIST && owned_record(value->shape)) {
+    if (value->kind == EXPRESSION_LIST && managed_array(value->shape)) {
+        for (int index = 0; index < value->list.count; index++) {
+            owner_expression(check, state, LIST_AT(value->list, Expression, index), false);
+        }
+    } else if (value->kind == EXPRESSION_LIST && owned_record(value->shape)) {
         for (int index = 0; index < value->list.count; index++) {
             const Field *field = LIST_AT(value->shape->structure->fields, Field, index);
             Expression *item = LIST_AT(value->list, Expression, index);

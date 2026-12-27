@@ -13,7 +13,7 @@ static const Symbol *symbol_of(const Expression *expression) {
 }
 
 static bool valid_index_type(ValueType type) {
-    return type == TYPE_INT || type == TYPE_LONG;
+    return valid_bound_type(type);
 }
 
 static bool parse_stride_index(const Expression *expr, const Symbol *index, const Symbol **offset_symbol, int64_t *offset_const) {
@@ -53,7 +53,7 @@ static bool parse_double_access(const Expression *expr, const Symbol *index, Str
         return false;
     }
     const Symbol *base = symbol_of(expr->index.base);
-    if (base == NULL || base->kind == SYMBOL_GLOBAL || managed_array(base->shape)) {
+    if (base == NULL || base->kind == SYMBOL_GLOBAL) {
         return false;
     }
     if (base->type != TYPE_POINTER && base->type != TYPE_ARRAY) {
@@ -87,6 +87,10 @@ static bool same_scale(const Expression *a, const Expression *b) {
     return symbol_of(a) != NULL && symbol_of(a) == symbol_of(b);
 }
 
+static bool same_stride_access(const StrideAccess *a, const StrideAccess *b) {
+    return a->base == b->base && a->offset_symbol == b->offset_symbol && a->offset_const == b->offset_const;
+}
+
 static bool parse_double_op(const Statement *stmt, const Symbol *index, DoubleArrayOp *out, Expression **scale) {
     if (stmt->kind != STATEMENT_ASSIGNMENT) {
         return false;
@@ -99,6 +103,19 @@ static bool parse_double_op(const Statement *stmt, const Symbol *index, DoubleAr
         return false;
     }
     Expression *value = stmt->assignment.value;
+    if (op == OP_ASSIGN && value->kind == EXPRESSION_BINARY && value->type == TYPE_DOUBLE &&
+        (value->binary.operator == OP_ADD || value->binary.operator == OP_SUBTRACT)) {
+        StrideAccess left_acc = {0};
+        StrideAccess right_acc = {0};
+        if (parse_double_access(value->binary.left, index, &left_acc) && same_stride_access(&left_acc, &out->dst)) {
+            op = value->binary.operator;
+            value = value->binary.right;
+        } else if (value->binary.operator == OP_ADD &&
+                   parse_double_access(value->binary.right, index, &right_acc) && same_stride_access(&right_acc, &out->dst)) {
+            op = OP_ADD;
+            value = value->binary.left;
+        }
+    }
     *scale = NULL;
     if (value->kind == EXPRESSION_BINARY && value->binary.operator == OP_MULTIPLY && value->type == TYPE_DOUBLE) {
         if (invariant_double(value->binary.left) && parse_double_access(value->binary.right, index, &out->src)) {
@@ -132,6 +149,8 @@ bool double_array_plan_loop(DoubleArrayLoop *loop, const Statement *statement, b
         if (bound->int_literal.too_large || bound->int_literal.value < INT32_MIN || bound->int_literal.value > INT32_MAX) {
             return false;
         }
+    } else if (bound->kind == EXPRESSION_FIELD && bound->field.is_length &&
+               bound->field.base->kind == EXPRESSION_NAME) {
     } else {
         const Symbol *bsym = symbol_of(bound);
         if (bsym == NULL || bsym == index || !valid_bound_type(bsym->type) || bsym->kind == SYMBOL_GLOBAL || bsym->is_reference) {
@@ -161,7 +180,7 @@ bool double_array_plan_loop(DoubleArrayLoop *loop, const Statement *statement, b
     if (count > 1) {
         for (int a = 0; a < count; a++) {
             const Symbol *dst = loop->ops[a].dst.base;
-            if (dst->type != TYPE_ARRAY || dst->is_reference) {
+            if (dst->type != TYPE_ARRAY || dst->is_reference || managed_array(dst->shape)) {
                 return false;
             }
             for (int b = 0; b < count; b++) {

@@ -1,0 +1,190 @@
+const FMT_WORD i32 = 0
+const FMT_NUMBER i32 = 1
+const FMT_STRING i32 = 2
+const FMT_CHAR i32 = 3
+const FMT_OP i32 = 4
+const FMT_COMMENT i32 = 5
+
+type NativeFmtToken struct {
+    kind i32
+    start *byte
+    length int
+}
+
+func fmt_is_ident_start(c i32) bool { return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c == "_" }
+func fmt_is_ident_part(c i32) bool { return fmt_is_ident_start(c) || (c >= "0" && c <= "9") }
+func fmt_is_space(c i32) bool { return c == " " || c == "\t" || c == "\r" }
+
+func fmt_tok_eq(tok *NativeFmtToken, s string) bool {
+    for i := int(0); i < tok.length; i++ {
+        if s[i] == "\0" || tok.start[i] != byte(s[i]) {
+            return false
+        }
+    }
+    return s[tok.length] == "\0"
+}
+
+func fmt_is_keyword_with_space(tok *NativeFmtToken) bool {
+    return fmt_tok_eq(tok, "import") || fmt_tok_eq(tok, "if") || fmt_tok_eq(tok, "else") ||
+           fmt_tok_eq(tok, "for") || fmt_tok_eq(tok, "switch") || fmt_tok_eq(tok, "case") ||
+           fmt_tok_eq(tok, "return") || fmt_tok_eq(tok, "defer") || fmt_tok_eq(tok, "go") ||
+           fmt_tok_eq(tok, "var") || fmt_tok_eq(tok, "const") || fmt_tok_eq(tok, "type") ||
+           fmt_tok_eq(tok, "export") || fmt_tok_eq(tok, "extern") || fmt_tok_eq(tok, "range") ||
+           fmt_tok_eq(tok, "struct") || fmt_tok_eq(tok, "enum")
+}
+
+func fmt_is_assign_or_spaced_op(tok *NativeFmtToken) bool {
+    if fmt_tok_eq(tok, ":=") || fmt_tok_eq(tok, "=") || fmt_tok_eq(tok, "+=") ||
+           fmt_tok_eq(tok, "-=") || fmt_tok_eq(tok, "*=") || fmt_tok_eq(tok, "/=") ||
+           fmt_tok_eq(tok, "%=") || fmt_tok_eq(tok, "&=") || fmt_tok_eq(tok, "|=") ||
+           fmt_tok_eq(tok, "^=") || fmt_tok_eq(tok, "<<=") || fmt_tok_eq(tok, ">>=") ||
+           fmt_tok_eq(tok, "==") || fmt_tok_eq(tok, "!=") || fmt_tok_eq(tok, "<=") ||
+           fmt_tok_eq(tok, ">=") || fmt_tok_eq(tok, "&&") || fmt_tok_eq(tok, "||") ||
+           fmt_tok_eq(tok, "<<") || fmt_tok_eq(tok, ">>") || fmt_tok_eq(tok, "+") ||
+           fmt_tok_eq(tok, "/") || fmt_tok_eq(tok, "%") || fmt_tok_eq(tok, "<") ||
+           fmt_tok_eq(tok, ">") || fmt_tok_eq(tok, "|") || fmt_tok_eq(tok, "^") || fmt_tok_eq(tok, "?") {
+        return true
+    }
+    return false
+}
+
+func fmt_prev_allows_unary(has_prev bool, prev *NativeFmtToken) bool {
+    if !has_prev {
+        return true
+    }
+    if prev.kind == FMT_WORD {
+        return fmt_tok_eq(prev, "return") || fmt_tok_eq(prev, "case") || fmt_tok_eq(prev, "if") ||
+               fmt_tok_eq(prev, "for") || fmt_tok_eq(prev, "switch") || fmt_tok_eq(prev, "else") ||
+               fmt_tok_eq(prev, "defer") || fmt_tok_eq(prev, "go") || fmt_tok_eq(prev, "range") ||
+               fmt_tok_eq(prev, "var") || fmt_tok_eq(prev, "const")
+    }
+    if prev.kind == FMT_OP {
+        return !fmt_tok_eq(prev, ")") && !fmt_tok_eq(prev, "]") && !fmt_tok_eq(prev, "}") &&
+               !fmt_tok_eq(prev, "++") && !fmt_tok_eq(prev, "--")
+    }
+    return false
+}
+
+func fmt_match_op(p *byte, rem int) int {
+    if rem >= 3 {
+        var a i32 = i32(p[0])
+        var b i32 = i32(p[1])
+        var c i32 = i32(p[2])
+        if (a == "<" && b == "<" && c == "=") || (a == ">" && b == ">" && c == "=") {
+            return 3
+        }
+    }
+    if rem >= 2 {
+        var a i32 = i32(p[0])
+        var b i32 = i32(p[1])
+        if (a == ":" && b == "=") || (a == "+" && b == "+") || (a == "-" && b == "-") ||
+           (a == "+" && b == "=") || (a == "-" && b == "=") || (a == "*" && b == "=") ||
+           (a == "/" && b == "=") || (a == "%" && b == "=") || (a == "&" && b == "=") ||
+           (a == "|" && b == "=") || (a == "^" && b == "=") || (a == "=" && b == "=") ||
+           (a == "!" && b == "=") || (a == "<" && b == "=") || (a == ">" && b == "=") ||
+           (a == "&" && b == "&") || (a == "|" && b == "|") || (a == "<" && b == "<") ||
+           (a == ">" && b == ">") || (a == "?" && b == "*") {
+            return 2
+        }
+    }
+    return 1
+}
+
+func fmt_emit(out *NativeFmtToken, count i32, kind i32, start *byte, length int) i32 {
+    var tok *NativeFmtToken = &out[count]
+    tok.kind = kind
+    tok.start = start
+    tok.length = length
+    return count + 1
+}
+
+func fmt_scan_quoted(line *byte, len int, start int, quote i32, allow_escape bool) int {
+    var i int = start
+    for i < len && i32(line[i]) != quote {
+        if allow_escape && i32(line[i]) == 92 && i + 1 < len {
+            i += 2
+        } else {
+            i++
+        }
+    }
+    if i < len {
+        i++
+    }
+    return i
+}
+
+export func rzc_fmt_lex_line(line *byte, len int, out *NativeFmtToken, cap i32) i32 {
+    var count i32 = 0
+    var i int = 0
+    for i < len && count < cap {
+        for i < len && fmt_is_space(i32(line[i])) {
+            i++
+        }
+        if i >= len {
+            break
+        }
+        var ch i32 = i32(line[i])
+        if ch == 47 && i + 1 < len && i32(line[i + 1]) == 47 {
+            var end int = len
+            for end > i && fmt_is_space(i32(line[end - 1])) {
+                end--
+            }
+            count = fmt_emit(out, count, FMT_COMMENT, &line[i], end - i)
+            break
+        }
+        if ch == 47 && i + 1 < len && i32(line[i + 1]) == 42 {
+            var start int = i
+            i += 2
+            for i + 1 < len && !(i32(line[i]) == 42 && i32(line[i + 1]) == 47) {
+                i++
+            }
+            i = i + 1 < len ? i + 2 : len
+            count = fmt_emit(out, count, FMT_COMMENT, &line[start], i - start)
+            continue
+        }
+        if (ch == "f" && i + 1 < len && i32(line[i + 1]) == 34) || ch == 34 {
+            var start int = i
+            var body int = ch == "f" ? i + 2 : i + 1
+            i = fmt_scan_quoted(line, len, body, 34, true)
+            count = fmt_emit(out, count, FMT_STRING, &line[start], i - start)
+            continue
+        }
+        if ch == 96 {
+            var start int = i
+            i = fmt_scan_quoted(line, len, i + 1, 96, false)
+            count = fmt_emit(out, count, FMT_STRING, &line[start], i - start)
+            continue
+        }
+        if ch == 39 {
+            var start int = i
+            i = fmt_scan_quoted(line, len, i + 1, 39, true)
+            count = fmt_emit(out, count, FMT_CHAR, &line[start], i - start)
+            continue
+        }
+        if fmt_is_ident_start(ch) {
+            var start int = i
+            for i < len && fmt_is_ident_part(i32(line[i])) {
+                i++
+            }
+            count = fmt_emit(out, count, FMT_WORD, &line[start], i - start)
+            continue
+        }
+        if ch >= "0" && ch <= "9" {
+            var start int = i
+            for i < len && (fmt_is_ident_part(i32(line[i])) || i32(line[i]) == ".") {
+                var nc i32 = i32(line[i])
+                if (nc == "e" || nc == "E") && i + 1 < len && (i32(line[i + 1]) == "+" || i32(line[i + 1]) == "-") {
+                    i += 2
+                } else {
+                    i++
+                }
+            }
+            count = fmt_emit(out, count, FMT_NUMBER, &line[start], i - start)
+            continue
+        }
+        var n int = fmt_match_op(&line[i], len - i)
+        count = fmt_emit(out, count, FMT_OP, &line[i], n)
+        i += n
+    }
+    return count
+}

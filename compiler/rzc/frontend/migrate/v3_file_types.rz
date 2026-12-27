@@ -1,0 +1,103 @@
+import (
+    migrate.v3_ctrl
+)
+
+func v3_parse_import(p *V3Parser) i32 {
+    var start i32 = v3_take(p)
+    var imp i32 = v3_new_node(p, V3_IMPORT, start)
+    var head i32 = 0
+    var tail i32 = 0
+    var first i32 = v3_expect_name(p)
+    v3_link(p, &head, &tail, v3_new_node(p, V3_NAME, first))
+    for v3_accept_op(p, ".") && p.failed == 0 {
+        var seg i32 = v3_expect_name(p)
+        v3_link(p, &head, &tail, v3_new_node(p, V3_NAME, seg))
+    }
+    v3_end_stmt(p)
+    p.nodes[imp].first = head
+    return imp
+}
+
+func v3_parse_struct(p *V3Parser) i32 {
+    var start i32 = v3_take(p)
+    var name i32 = v3_expect_name(p)
+    var st i32 = v3_new_node(p, V3_STRUCT, name)
+    p.nodes[st].line = p.toks[start].line
+    p.nodes[st].col = p.toks[start].col
+    v3_expect_op(p, "{")
+    var head i32 = 0
+    var tail i32 = 0
+    for !v3_accept_op(p, "}") && p.failed == 0 {
+        var fstart i32 = v3_peek(p, 0)
+        if !v3_starts_decl(p) {
+            p.failed = 1
+            return 0
+        }
+        var base i32 = v3_parse_shape(p)
+        var mode i32 = v3_shape_ptr_mode(p, base)
+        if mode == V3_PTR_SHARED || mode == V3_PTR_EXCLUSIVE {
+            p.failed = 1
+            return 0
+        }
+        var fname i32 = v3_expect_name(p)
+        var fld i32 = v3_new_node(p, V3_FIELD, fname)
+        p.nodes[fld].line = p.toks[fstart].line
+        p.nodes[fld].col = p.toks[fstart].col
+        p.nodes[fld].first = v3_parse_array_suffix(p, base)
+        v3_end_stmt(p)
+        v3_link(p, &head, &tail, fld)
+    }
+    if head == 0 {
+        p.failed = 1
+        return 0
+    }
+    v3_accept_op(p, ";")
+    p.nodes[st].first = head
+    return st
+}
+
+func v3_parse_enum(p *V3Parser) i32 {
+    var start i32 = v3_take(p)
+    var name i32 = v3_expect_name(p)
+    var en i32 = v3_new_node(p, V3_ENUM, name)
+    p.nodes[en].line = p.toks[start].line
+    p.nodes[en].col = p.toks[start].col
+    v3_expect_op(p, "{")
+    var head i32 = 0
+    var tail i32 = 0
+    var next_val i64 = 0
+    for !v3_accept_op(p, "}") && p.failed == 0 {
+        var mname i32 = v3_expect_name(p)
+        var mem i32 = v3_new_node(p, V3_ENUM_MEMBER, mname)
+        if v3_accept_op(p, "=") {
+            var neg bool = v3_accept_op(p, "-")
+            var val_tok i32 = v3_peek(p, 0)
+            if p.toks[val_tok].kind != V3_TOK_INT || p.toks[val_tok].int_val > u64(2147483648) {
+                p.failed = 1
+                return 0
+            }
+            var mag u64 = p.toks[val_tok].int_val
+            v3_take(p)
+            next_val = neg ? -i64(mag) : i64(mag)
+        }
+        if next_val < 0 {
+            p.nodes[mem].flags = V3_FLAG_NEG
+            p.nodes[mem].val = u64(-next_val)
+        } else {
+            p.nodes[mem].val = u64(next_val)
+        }
+        next_val = next_val + 1
+        v3_link(p, &head, &tail, mem)
+        if !v3_accept_op(p, ",") {
+            v3_expect_op(p, "}")
+            break
+        }
+    }
+    if head == 0 {
+        p.failed = 1
+        return 0
+    }
+    v3_accept_op(p, ";")
+    p.nodes[en].first = head
+    return en
+}

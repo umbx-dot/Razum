@@ -1,0 +1,194 @@
+import (
+    format.fmt_tokens
+)
+
+func fmt_is_pointer_type_star(tokens *NativeFmtToken, count i32, i i32) bool {
+    if i == 0 {
+        return true
+    }
+    var prev *NativeFmtToken = &tokens[i - 1]
+    if prev.kind == FMT_OP && (fmt_tok_eq(prev, "(") || fmt_tok_eq(prev, "[") || fmt_tok_eq(prev, ",") ||
+                               fmt_tok_eq(prev, "]") || fmt_tok_eq(prev, "*") || fmt_tok_eq(prev, "?*") ||
+                               fmt_tok_eq(prev, "=") || fmt_tok_eq(prev, ":=") || fmt_tok_eq(prev, "?") ||
+                               fmt_tok_eq(prev, ":")) {
+        return true
+    }
+    if prev.kind == FMT_WORD {
+        if i + 1 < count && tokens[i + 1].kind == FMT_WORD {
+            if i >= 2 && fmt_tok_eq(&tokens[i - 2], "var") {
+                return true
+            }
+            if i >= 2 && fmt_tok_eq(&tokens[i - 2], "const") {
+                return true
+            }
+            if i == 1 && count >= 3 && tokens[0].kind == FMT_WORD && tokens[1].kind == FMT_OP {
+                var has_eq bool = false
+                for k := i + 1; k < count; k++ {
+                    if fmt_tok_eq(&tokens[k], "=") || fmt_tok_eq(&tokens[k], ":=") {
+                        has_eq = true
+                        break
+                    }
+                }
+                if !has_eq {
+                    return true
+                }
+            }
+        }
+        if fmt_prev_allows_unary(true, prev) {
+            return true
+        }
+        if i >= 2 && fmt_tok_eq(&tokens[i - 2], "(") && i + 1 < count && tokens[i + 1].kind == FMT_WORD {
+            return true
+        }
+        if i >= 2 && fmt_tok_eq(&tokens[i - 2], ",") && i + 1 < count && tokens[i + 1].kind == FMT_WORD {
+            return true
+        }
+    }
+    if prev.kind == FMT_OP && fmt_tok_eq(prev, ")") && i + 1 < count && tokens[i + 1].kind == FMT_WORD {
+        for k := i32(0); k < i; k++ {
+            if fmt_tok_eq(&tokens[k], "func") {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+func fmt_is_bracket_type_prefix(tokens *NativeFmtToken, count i32, i i32) bool {
+    for k := i - 2; k >= 0; k-- {
+        if fmt_tok_eq(&tokens[k], "[") {
+            if k == 0 || fmt_tok_eq(&tokens[k - 1], "(") || fmt_tok_eq(&tokens[k - 1], ",") ||
+               fmt_tok_eq(&tokens[k - 1], "=") || fmt_tok_eq(&tokens[k - 1], ":") ||
+               fmt_tok_eq(&tokens[k - 1], "]") || fmt_tok_eq(&tokens[k - 1], "*") ||
+               tokens[k - 1].kind == FMT_WORD {
+                if k + 1 == i - 1 {
+                    return true
+                }
+                if k > 0 && fmt_tok_eq(&tokens[k - 1], "var") {
+                    return true
+                }
+                if k >= 2 && fmt_tok_eq(&tokens[k - 2], "var") {
+                    return true
+                }
+                if k >= 1 && tokens[k - 1].kind == FMT_WORD && (fmt_tok_eq(&tokens[0], "var") ||
+                   fmt_tok_eq(&tokens[0], "func") || fmt_tok_eq(&tokens[0], "type") ||
+                   (count >= 2 && tokens[0].kind == FMT_WORD && k == 1)) {
+                    return true
+                }
+            }
+            return false
+        }
+    }
+    return false
+}
+
+func fmt_needs_space_bool(tokens *NativeFmtToken, count i32, i i32, in_case bool, in_import bool) bool {
+    var prev *NativeFmtToken = &tokens[i - 1]
+    var curr *NativeFmtToken = &tokens[i]
+    if curr.kind == FMT_COMMENT || prev.kind == FMT_COMMENT {
+        return true
+    }
+    if in_import {
+        return false
+    }
+    if fmt_tok_eq(curr, ",") || fmt_tok_eq(curr, ";") || fmt_tok_eq(curr, ")") || fmt_tok_eq(curr, "]") || fmt_tok_eq(curr, ".") {
+        return false
+    }
+    if fmt_tok_eq(prev, "(") || fmt_tok_eq(prev, "[") || fmt_tok_eq(prev, ".") {
+        return false
+    }
+    if fmt_tok_eq(curr, "++") || fmt_tok_eq(curr, "--") {
+        return false
+    }
+    if fmt_tok_eq(prev, "!") || fmt_tok_eq(prev, "~") || fmt_tok_eq(prev, "?*") {
+        return false
+    }
+    if fmt_tok_eq(curr, ":") {
+        if in_case {
+            return false
+        }
+        var q i32 = 0
+        for k := i32(0); k < i; k++ {
+            if fmt_tok_eq(&tokens[k], "?") {
+                q++
+            } else if fmt_tok_eq(&tokens[k], ":") {
+                q--
+            }
+        }
+        return q > 0
+    }
+    if fmt_tok_eq(prev, ":") {
+        return true
+    }
+    if fmt_tok_eq(curr, "(") {
+        if fmt_tok_eq(prev, "func") {
+            return i + 1 < count && tokens[i + 1].kind == FMT_WORD && i + 2 < count &&
+                   !fmt_tok_eq(&tokens[i + 2], ")") && !fmt_tok_eq(&tokens[i + 2], ",")
+        }
+        return fmt_is_keyword_with_space(prev) || fmt_is_assign_or_spaced_op(prev) ||
+               fmt_tok_eq(prev, "-") || fmt_tok_eq(prev, "*") || fmt_tok_eq(prev, "&") || fmt_tok_eq(prev, ",") || fmt_tok_eq(prev, ";")
+    }
+    if fmt_tok_eq(curr, "[") {
+        return fmt_is_keyword_with_space(prev) || fmt_is_assign_or_spaced_op(prev) ||
+               fmt_tok_eq(prev, "-") || fmt_tok_eq(prev, "*") || fmt_tok_eq(prev, "&") || fmt_tok_eq(prev, ",") ||
+               fmt_tok_eq(prev, ";") || fmt_tok_eq(prev, ")") ||
+               (prev.kind == FMT_WORD && i >= 2 &&
+                (fmt_tok_eq(&tokens[i - 2], "var") || fmt_tok_eq(&tokens[i - 2], "const") ||
+                 fmt_tok_eq(&tokens[i - 2], "(") || fmt_tok_eq(&tokens[i - 2], ",")))
+    }
+    if fmt_tok_eq(curr, "{") {
+        if fmt_tok_eq(prev, "{") {
+            return false
+        }
+        if prev.kind == FMT_WORD && !fmt_is_keyword_with_space(prev) && !fmt_tok_eq(prev, "func") &&
+           !fmt_tok_eq(prev, "asm") && !fmt_tok_eq(prev, "default") && i + 1 < count && !fmt_tok_eq(&tokens[i + 1], "}") {
+            var is_stmt_head bool = fmt_tok_eq(&tokens[0], "func") || fmt_tok_eq(&tokens[0], "if") ||
+                                    fmt_tok_eq(&tokens[0], "for") || fmt_tok_eq(&tokens[0], "switch") ||
+                                    fmt_tok_eq(&tokens[0], "type") || fmt_tok_eq(&tokens[0], "else") ||
+                                    fmt_tok_eq(&tokens[0], "export")
+            if !is_stmt_head {
+                return false
+            }
+        }
+        return true
+    }
+    if fmt_tok_eq(prev, "{") || fmt_tok_eq(curr, "}") {
+        return false
+    }
+    if fmt_tok_eq(prev, ",") || fmt_tok_eq(prev, ";") {
+        return true
+    }
+    if fmt_is_assign_or_spaced_op(curr) || fmt_is_assign_or_spaced_op(prev) {
+        return true
+    }
+    if fmt_tok_eq(curr, "-") {
+        return !fmt_prev_allows_unary(i >= 2, i >= 2 ? &tokens[i - 2] : prev) ||
+               !(fmt_tok_eq(prev, "(") || fmt_tok_eq(prev, "[") || fmt_tok_eq(prev, "{"))
+    }
+    if fmt_tok_eq(prev, "-") {
+        return !fmt_prev_allows_unary(i >= 2, i >= 2 ? &tokens[i - 2] : prev)
+    }
+    if fmt_tok_eq(curr, "&") {
+        return true
+    }
+    if fmt_tok_eq(prev, "&") {
+        return !fmt_prev_allows_unary(i >= 2, i >= 2 ? &tokens[i - 2] : prev)
+    }
+    if fmt_tok_eq(curr, "*") {
+        return !fmt_tok_eq(prev, "*")
+    }
+    if fmt_tok_eq(prev, "*") {
+        return !fmt_is_pointer_type_star(tokens, count, i - 1)
+    }
+    if fmt_tok_eq(prev, "]") {
+        if curr.kind == FMT_WORD || fmt_tok_eq(curr, "*") || fmt_tok_eq(curr, "?*") || fmt_tok_eq(curr, "[") {
+            return !fmt_is_bracket_type_prefix(tokens, count, i)
+        }
+        return true
+    }
+    return true
+}
+
+export func rzc_fmt_needs_space(tokens *NativeFmtToken, count i32, i i32, in_case i32, in_import i32) i32 {
+    return fmt_needs_space_bool(tokens, count, i, in_case != 0, in_import != 0) ? 1 : 0
+}

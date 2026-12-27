@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -82,15 +83,8 @@
     <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / array</div>
     <h1>Package <code>array</code></h1>
 <p class="lead">Generic array and slice algorithms: sorting, searching, min/max/sum reductions, fill, and reverse.</p>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/feature/razum-0.4/libraries/array" target="_blank" rel="noopener">libraries/array/</a></p>
-<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Import</a></li><li><a href="#functions">Functions (17)</a></li><li><a href="#example">Example</a></li></ul></div>
-<h2 id="import">Import</h2>
-<pre><code class="lang-razum">import (
-    &quot;array&quot;
-)</code></pre>
-<h2 id="functions">Functions</h2>
-<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/array/array_contains_T/"><code>array_contains_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/array/array_fill_T/"><code>array_fill_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_heap_sort_T/"><code>array_heap_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_index_of_T/"><code>array_index_of_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/array/array_insertion_sort_T/"><code>array_insertion_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_max_T/"><code>array_max_T</code></a></td><td><code>(values []T)</code></td><td><code>T</code></td></tr><tr><td><a href="/docs/stdlib/array/array_min_T/"><code>array_min_T</code></a></td><td><code>(values []T)</code></td><td><code>T</code></td></tr><tr><td><a href="/docs/stdlib/array/array_quick_sort_T/"><code>array_quick_sort_T</code></a></td><td><code>(items *T, count int, depth i32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_radix_sort_T/"><code>array_radix_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/array/array_reverse_T/"><code>array_reverse_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sift_down_T/"><code>array_sift_down_T</code></a></td><td><code>(items *T, root int, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_descending_T/"><code>array_sort_descending_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_f32/"><code>array_sort_f32</code></a></td><td><code>(values []f32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_float/"><code>array_sort_float</code></a></td><td><code>(values []float)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_items_T/"><code>array_sort_items_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_T/"><code>array_sort_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sum_T/"><code>array_sum_T</code></a></td><td><code>(values []T)</code></td><td><code>T_SUM</code></td></tr></tbody></table></div>
-<h2 id="example">Example</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/array" target="_blank" rel="noopener">libraries/array/</a> &middot; <a href="/docs/cookbook/">See Cookbook Recipes</a></p>
+<h2 id="import">Quick Example</h2>
 <pre><code class="lang-razum">import (
     &quot;array&quot;
     &quot;fmt&quot;
@@ -98,9 +92,12 @@
 
 func main() {
     var nums [5]int = {42, 7, 19, 3, 25}
-    quick_sort(nums)
-    fmt.Println(&quot;min:&quot;, nums[0], &quot;max:&quot;, nums[4], &quot;sum:&quot;, sum(nums))
+    array_sort_int(nums)
+    fmt.Println(&quot;min:&quot;, nums[0], &quot;max:&quot;, nums[4], &quot;sum:&quot;, array_sum_int(nums))
 }</code></pre>
+<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Quick Example</a></li><li><a href="#lowlevel">All / Low-Level Functions (17)</a></li></ul></div>
+<h2 id="lowlevel">Functions &amp; Methods</h2>
+<div class="table-wrap"><table><thead><tr><th>Function</th><th>Inputs</th><th>Returns</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/array/array_contains_T/"><code>array_contains_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/array/array_fill_T/"><code>array_fill_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_heap_sort_T/"><code>array_heap_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_index_of_T/"><code>array_index_of_T</code></a></td><td><code>(values []T, value T)</code></td><td><code>int</code></td></tr><tr><td><a href="/docs/stdlib/array/array_insertion_sort_T/"><code>array_insertion_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_max_T/"><code>array_max_T</code></a></td><td><code>(values []T)</code></td><td><code>T</code></td></tr><tr><td><a href="/docs/stdlib/array/array_min_T/"><code>array_min_T</code></a></td><td><code>(values []T)</code></td><td><code>T</code></td></tr><tr><td><a href="/docs/stdlib/array/array_quick_sort_T/"><code>array_quick_sort_T</code></a></td><td><code>(items *T, count int, depth i32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_radix_sort_T/"><code>array_radix_sort_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>bool</code></td></tr><tr><td><a href="/docs/stdlib/array/array_reverse_T/"><code>array_reverse_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sift_down_T/"><code>array_sift_down_T</code></a></td><td><code>(items *T, root int, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_descending_T/"><code>array_sort_descending_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_f32/"><code>array_sort_f32</code></a></td><td><code>(values []f32)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_float/"><code>array_sort_float</code></a></td><td><code>(values []float)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_items_T/"><code>array_sort_items_T</code></a></td><td><code>(items *T, count int)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sort_T/"><code>array_sort_T</code></a></td><td><code>(values []T)</code></td><td><code>void</code></td></tr><tr><td><a href="/docs/stdlib/array/array_sum_T/"><code>array_sum_T</code></a></td><td><code>(values []T)</code></td><td><code>T_SUM</code></td></tr></tbody></table></div>
   </main>
 </div>
 <footer class="footer">

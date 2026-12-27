@@ -27,7 +27,7 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search symbols (e.g. sha256)..." autocomplete="off" aria-label="Search standard library symbols">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
@@ -41,6 +41,7 @@
     <p class="sb-heading">General</p>
     <ul class="sb-list">
       <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
       <li><a href="/get-started/">Get Started</a></li>
       <li><a href="/download/">Download</a></li>
       <li><a href="/docs/language/">Language Reference</a></li>
@@ -93,7 +94,7 @@
 <pre><code class="lang-razum">func (server *HttpServer) put(path string, handler func(*HttpRequest, *HttpResponse)) bool {
     return http_route(server, &quot;PUT&quot;, path, handler)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/feature/razum-0.4/libraries/http/server/http_server_methods.rz#L18" target="_blank" rel="noopener">libraries/http/server/http_server_methods.rz:18</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/http_server_methods.rz#L18" target="_blank" rel="noopener">libraries/http/server/http_server_methods.rz:18</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/http/HttpServer.route/">HttpServer.route</a></li><li><a href="/docs/stdlib/http/HttpServer.get/">HttpServer.get</a></li><li><a href="/docs/stdlib/http/HttpServer.post/">HttpServer.post</a></li><li><a href="/docs/stdlib/http/HttpServer.patch/">HttpServer.patch</a></li><li><a href="/docs/stdlib/http/HttpServer.del/">HttpServer.del</a></li><li><a href="/docs/stdlib/http/HttpServer.any/">HttpServer.any</a></li><li><a href="/docs/stdlib/http/HttpServer.static/">HttpServer.static</a></li><li><a href="/docs/stdlib/http/HttpServer.use/">HttpServer.use</a></li><li><a href="/docs/stdlib/http/HttpServer.not_found/">HttpServer.not_found</a></li><li><a href="/docs/stdlib/http/HttpServer.workers/">HttpServer.workers</a></li><li><a href="/docs/stdlib/http/HttpServer.max_body/">HttpServer.max_body</a></li><li><a href="/docs/stdlib/http/HttpServer.timeouts/">HttpServer.timeouts</a></li><li><a href="/docs/stdlib/http/HttpServer.listen/">HttpServer.listen</a></li><li><a href="/docs/stdlib/http/HttpServer.listen_tls/">HttpServer.listen_tls</a></li><li><a href="/docs/stdlib/http/HttpServer.start/">HttpServer.start</a></li><li><a href="/docs/stdlib/http/HttpServer.wait/">HttpServer.wait</a></li><li><a href="/docs/stdlib/http/HttpServer.stop/">HttpServer.stop</a></li><li><a href="/docs/stdlib/http/HttpServer.port/">HttpServer.port</a></li><li><a href="/docs/stdlib/http/HttpServer.serve/">HttpServer.serve</a></li></ul>
 
   </main>

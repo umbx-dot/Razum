@@ -1,0 +1,56 @@
+func text__Int(n int) string {
+    var buf [32]char
+    int_to_text(buf, n)
+    return clone(string(&buf[0]))
+}
+
+func text__ParseInt(s string) (int, error) {
+    var n int = length(s)
+    var i int = 0
+    for i < n && (s[i] == " " || s[i] == "\t") {
+        i++
+    }
+    if i < n && (s[i] == "-" || s[i] == "+") {
+        i++
+    }
+    if i >= n || s[i] < "0" || s[i] > "9" {
+        return 0, "invalid integer"
+    }
+    for i < n && s[i] >= "0" && s[i] <= "9" {
+        i++
+    }
+    for i < n && (s[i] == " " || s[i] == "\t" || s[i] == "\r" || s[i] == "\n") {
+        i++
+    }
+    if i != n {
+        return 0, "invalid integer"
+    }
+    return parse_int(s), nil
+}
+
+func text__ParseFloat(s string) (float, error) {
+    var n int = length(s)
+    var i int = 0
+    for i < n && (s[i] == " " || s[i] == "\t") {
+        i++
+    }
+    if i < n && (s[i] == "-" || s[i] == "+") {
+        i++
+    }
+    var digits int = 0
+    for i < n && s[i] >= "0" && s[i] <= "9" {
+        digits++
+        i++
+    }
+    if i < n && s[i] == "." {
+        i++
+        for i < n && s[i] >= "0" && s[i] <= "9" {
+            digits++
+            i++
+        }
+    }
+    if digits == 0 {
+        return 0.0, "invalid float"
+    }
+    return parse_double(s), nil
+}

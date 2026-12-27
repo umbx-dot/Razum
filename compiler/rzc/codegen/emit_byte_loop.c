@@ -40,7 +40,7 @@ static bool is_unsigned_byte_access(const Expression *expr, const Symbol *index,
         return false;
     }
     const Symbol *base = sym_of(expr->index.base);
-    if (base == NULL || base->kind == SYMBOL_GLOBAL || managed_array(base->shape)) {
+    if (base == NULL || base->kind == SYMBOL_GLOBAL) {
         return false;
     }
     if (base->type != TYPE_POINTER && base->type != TYPE_ARRAY && base->type != TYPE_STRING) {
@@ -62,7 +62,7 @@ static bool plan_byte_loop(ByteLoop *loop, const Statement *statement, bool avx)
         return false;
     }
     const Symbol *index = sym_of(step->increment.target);
-    if (index == NULL || (index->type != TYPE_INT && index->type != TYPE_LONG) || index->register_name == NULL ||
+    if (index == NULL || !valid_byte_bound(index->type) || index->register_name == NULL ||
         sym_of(condition->binary.left) != index) {
         return false;
     }
@@ -71,6 +71,8 @@ static bool plan_byte_loop(ByteLoop *loop, const Statement *statement, bool avx)
         if (bound->int_literal.too_large || bound->int_literal.value < INT32_MIN || bound->int_literal.value >= INT32_MAX) {
             return false;
         }
+    } else if (bound->kind == EXPRESSION_FIELD && bound->field.is_length &&
+               bound->field.base->kind == EXPRESSION_NAME) {
     } else {
         const Symbol *bsym = sym_of(bound);
         if (bsym == NULL || bsym == index || !valid_byte_bound(bsym->type) ||
@@ -183,7 +185,7 @@ bool emit_byte_loop_prefix(FunctionContext *context, const Statement *statement)
     emit(context, "and rax, -%d", step);
     emit(context, "mov r11, rax");
 
-    if (loop.base->type == TYPE_ARRAY && !loop.base->is_reference) {
+    if (loop.base->type == TYPE_ARRAY && !loop.base->is_reference && !managed_array(loop.base->shape)) {
         emit(context, "lea r8, [rsp + %s]", loop.base->label);
     } else {
         emit(context, "mov r8, %s", memory_operand(loop.base).text);

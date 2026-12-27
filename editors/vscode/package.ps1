@@ -20,7 +20,7 @@ if (Test-Path -LiteralPath $staging) {
 }
 $extension = Join-Path $staging "extension"
 New-Item -ItemType Directory -Force -Path (Join-Path $extension "bin") | Out-Null
-foreach ($item in "package.json", "language-configuration.json", "extension.js", "project.js", "icons", "syntaxes", "snippets") {
+foreach ($item in "package.json", "language-configuration.json", "extension.js", "docs_helper.js", "intellisense.js", "quick_fixes.js", "formatter.js", "inlay_hints.js", "stdlib_docs.json", "project.js", "icons", "syntaxes", "snippets") {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $item) -Destination $extension -Recurse
 }
 Copy-Item -LiteralPath $compiler -Destination (Join-Path $extension "bin/rzc.exe")

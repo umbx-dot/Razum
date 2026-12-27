@@ -54,7 +54,9 @@ void check_initial_value(Checker *checker, Shape *shape, Expression *initial, co
         compile_error(initial->line, initial->column, "declare a map with local or localconst");
     }
     if (!is_aggregate(shape->kind) || managed_array(shape)) {
-        if (initial->kind == EXPRESSION_LIST && !initial->is_format) {
+        bool is_slice_lit = initial->kind == EXPRESSION_LIST && initial->shape != NULL &&
+                            initial->shape->kind == TYPE_ARRAY && initial->shape->count < 0;
+        if (initial->kind == EXPRESSION_LIST && !initial->is_format && !is_slice_lit) {
             compile_error(initial->line, initial->column, "a { } list needs an array or struct, but '%s' is %s", name, type_with_article(shape->kind));
         }
         check_store(checker, shape, initial, name);

@@ -10,7 +10,7 @@ static void materialize_list(PointerList *list, const ParseNode *nodes, int firs
 }
 
 static void materialize_collection(Expression *expression, const ParseNode *nodes, const ParseNode *node) {
-    enum { MAP = 1, FORMAT = 2 };
+    enum { MAP = 1, FORMAT = 2, SLICE_LIT = 3 };
     materialize_list(&expression->list, nodes, node->first);
     expression->is_format = node->detail == FORMAT;
     if (node->detail == MAP) {
@@ -19,6 +19,8 @@ static void materialize_collection(Expression *expression, const ParseNode *node
             arena_list_push(keys, nodes[index].token);
         }
         expression->literal_keys = keys;
+    } else if (node->detail == SLICE_LIT) {
+        expression->shape = materialize_shape(nodes, node->third);
     } else if (node->token != NULL) {
         const Token *name = (const Token *)node->token;
         Shape *shape = new_shape(TYPE_STRUCT, name->line, name->column);
@@ -78,6 +80,30 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
             expression->cast.operand = materialize_expression(nodes, node->second);
             break;
         case EXPRESSION_INDEX:
+            if (node->flags != 0) {
+                Expression *base = materialize_expression(nodes, node->first);
+                Expression *lo = node->second != 0 ? materialize_expression(nodes, node->second) :
+                                 new_expression(EXPRESSION_INT, node->line, node->column);
+                Expression *hi = node->third != 0 ? materialize_expression(nodes, node->third) : NULL;
+                if (hi == NULL) {
+                    hi = new_expression(EXPRESSION_FIELD, node->line, node->column);
+                    hi->field.base = base;
+                    hi->field.name = "length";
+                }
+                Expression *len_expr = hi;
+                if (node->second != 0) {
+                    len_expr = new_expression(EXPRESSION_BINARY, node->line, node->column);
+                    len_expr->binary.operator = OP_SUBTRACT;
+                    len_expr->binary.left = hi;
+                    len_expr->binary.right = lo;
+                }
+                expression->kind = EXPRESSION_CALL;
+                expression->call.name = "slice";
+                arena_list_push(&expression->call.arguments, base);
+                arena_list_push(&expression->call.arguments, lo);
+                arena_list_push(&expression->call.arguments, len_expr);
+                break;
+            }
             expression->index.base = materialize_expression(nodes, node->first);
             expression->index.index = materialize_expression(nodes, node->second);
             break;

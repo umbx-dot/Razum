@@ -86,6 +86,21 @@ func parse_primary_node(parser *Parser) i32 {
         }
         return parse_postfix_node(parser, index)
     }
+    if parse_op(parser, 0, "[") && parse_op(parser, 1, "]") {
+        var slice i32 = parse_shape_node(parser)
+        if parser.result.code == P_NO_ERROR && (parser.nodes[slice].detail != P_ARRAY || int(parser.nodes[slice].value) >= 0) {
+            parse_token_error(parser, P_MESSAGE, token, "expected a slice literal like []int{1, 2, 3}")
+            return 0
+        }
+        if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, "{") {
+            parse_token_error(parser, P_MESSAGE, parse_peek(parser, 0), "expected '{' after slice type")
+            return 0
+        }
+        var list i32 = parse_collection_node(parser, "}", false)
+        parser.nodes[list].detail = 3
+        parser.nodes[list].third = slice
+        return parse_postfix_node(parser, list)
+    }
     if parse_op(parser, 0, "[") {
         return parse_collection_node(parser, "]", false)
     }

@@ -1,9 +1,12 @@
 import (
     http.client
+    http.parse
+    http.respond
     http.routing
     http.server
     http.state
     net
+    text
 )
 
 var __http_default_server *HttpServer = nil
@@ -42,6 +45,10 @@ func http__Post(url string, content_type string, body string) (*HttpClientRespon
     return response, nil
 }
 
+func http__Handle(pattern string, handler func(*HttpRequest, *HttpResponse)) {
+    http__HandleFunc(pattern, handler)
+}
+
 func http__HandleFunc(pattern string, handler func(*HttpRequest, *HttpResponse)) {
     if __http_default_server == nil {
         __http_default_server = http_new()
@@ -75,4 +82,102 @@ func http__ListenAndServe(addr string, handler func(*HttpRequest, *HttpResponse)
         return "http serve failed"
     }
     return nil
+}
+
+func (response *HttpResponse) Status(code int) *HttpResponse {
+    if response != nil {
+        http_status(response, i32(code))
+    }
+    return response
+}
+
+func (response *HttpResponse) Header(name string, value string) *HttpResponse {
+    if response != nil {
+        http_set_header(response, name, value)
+    }
+    return response
+}
+
+func (response *HttpResponse) Text(body string) {
+    if response != nil {
+        http_text(response, body)
+    }
+}
+
+func (response *HttpResponse) Json(body string) {
+    if response != nil {
+        http_json(response, body)
+    }
+}
+
+func (response *HttpResponse) Html(body string) {
+    if response != nil {
+        http_html(response, body)
+    }
+}
+
+func (response *HttpResponse) Write(body string) {
+    if response != nil {
+        http_write(response, body)
+    }
+}
+
+func (response *HttpResponse) Bytes(data []byte, content_type string) {
+    if response == nil {
+        return
+    }
+    http_content_type(response, content_type)
+    response.body_length = 0
+    if data.length > 0 {
+        http_write_bytes(response, (*char)(&data[0]), data.length)
+    }
+}
+
+func (response *HttpResponse) Redirect(location string) {
+    if response != nil {
+        http_redirect(response, location)
+    }
+}
+
+func (response *HttpResponse) Error(code int, message string) {
+    if response == nil {
+        return
+    }
+    http_status(response, i32(code))
+    http_text(response, message)
+}
+
+func (request *HttpRequest) Method() string {
+    return request == nil ? "" : request.method
+}
+
+func (request *HttpRequest) Path() string {
+    return request == nil ? "" : request.path
+}
+
+func (request *HttpRequest) Body() string {
+    if request == nil || request.body == nil || request.body_length <= 0 {
+        return clone("")
+    }
+    var buf []char = make([]char, request.body_length + 1)
+    for i := 0; i < request.body_length; i++ {
+        buf[i] = request.body[i]
+    }
+    buf[request.body_length] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func (request *HttpRequest) Header(name string) string {
+    return request == nil ? "" : http_header(request, name)
+}
+
+func (request *HttpRequest) Query(name string) string {
+    if request == nil {
+        return clone("")
+    }
+    var buf []char = make([]char, length(request.query) + 1)
+    if !http_query_value(request, name, buf) {
+        return clone("")
+    }
+    return clone(string(&buf[0]))
 }

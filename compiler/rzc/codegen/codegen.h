@@ -183,6 +183,8 @@ bool place_text_in(const FunctionContext *context, const Expression *expression,
 void emit_address(FunctionContext *context, Expression *expression);
 void emit_array_bounds(FunctionContext *context, const Expression *access);
 void emit_array_value(FunctionContext *context, Expression *value);
+void emit_slice_literal(FunctionContext *context, Expression *value);
+void emit_append_call(FunctionContext *context, Expression *value);
 void emit_array_binding(FunctionContext *context, const Symbol *symbol, Expression *value, bool replaces_owner);
 void emit_array_parameter_bounds(FunctionContext *context, TextBuffer *output);
 bool plan_index_range(IndexRange *range, const Statement *loop, const IndexRange *outer);
@@ -215,6 +217,8 @@ void emit_vector_loop_prefix(FunctionContext *context, const Statement *statemen
 bool emit_double_array_loop_prefix(FunctionContext *context, const Statement *statement);
 bool emit_small_double_array_loop(FunctionContext *context, const Statement *statement);
 bool emit_byte_loop_prefix(FunctionContext *context, const Statement *statement);
+bool emit_byte_fill_loop_prefix(FunctionContext *context, const Statement *statement);
+bool emit_strided_store_loop_prefix(FunctionContext *context, const Statement *statement);
 bool emit_packed_double_loop_prefix(FunctionContext *context, const Statement *statement);
 bool emit_pairwise_double_loop(FunctionContext *context, const Statement *statement);
 Statement *loop_invariant_declaration(const Statement *body, const Statement *step);

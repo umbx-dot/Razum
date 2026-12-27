@@ -1,5 +1,10 @@
 #include "format/format_internal.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
+#ifndef RAZUM_NATIVE_FRONTEND
 static bool is_pointer_type_star(const FmtToken *tokens, int count, int i) {
     if (i == 0) {
         return true;
@@ -49,8 +54,13 @@ static bool is_pointer_type_star(const FmtToken *tokens, int count, int i) {
     }
     return false;
 }
+#endif
 
 bool format_needs_space_between(const FmtToken *tokens, int count, int i, bool in_case_line, bool in_import_block) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    return rzc_fmt_needs_space((NativeFmtToken *)(uintptr_t)tokens, (int32_t)count, (int32_t)i,
+                               in_case_line ? 1 : 0, in_import_block ? 1 : 0) != 0;
+#else
     FmtToken prev = tokens[i - 1];
     FmtToken curr = tokens[i];
     if (curr.kind == FT_COMMENT || prev.kind == FT_COMMENT) {
@@ -174,4 +184,5 @@ bool format_needs_space_between(const FmtToken *tokens, int count, int i, bool i
         return true;
     }
     return true;
+#endif
 }
