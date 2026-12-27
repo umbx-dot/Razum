@@ -99,9 +99,10 @@
     if !channel.unbuffered &amp;&amp; channel.capacity &gt;= 2 {
         channel.ring = true
         channel.mask = (channel.capacity &amp; channel.capacity - 1) == 0 ? int(channel.capacity - 1) : -1
-        channel.sequences = new(int, channel.capacity)
+        channel.stride = channel.capacity &lt;= 1024 ? 8 : 2
+        channel.sequences = new(int, int(channel.capacity) * channel.stride)
         for i := i32(0); i &lt; channel.capacity; i++ {
-            channel.sequences[i] = i
+            channel.sequences[int(i) * channel.stride] = i
         }
     }
     return channel

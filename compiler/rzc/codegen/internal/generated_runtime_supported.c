@@ -11,7 +11,7 @@ const char generated_archive_origin[] = "<rzc>/libraries/archive/backend/image/a
 bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool embedded_payloads) {
     static const char stdio[] = "<rzc>/libraries/stdio/assembly/";
     static const char signal[] = "<rzc>/libraries/http/server/assembly/linux/signal.asm";
-    static const char thread_clone[] = "<rzc>/libraries/threads/assembly/linux/thread_clone.asm";
+    static const char threads_asm[] = "<rzc>/libraries/threads/assembly/linux/";
     static const char environment[] = "<rzc>/libraries/program/assembly/linux/environment.asm";
     static const char heap_state[] = "<rzc>/libraries/program/assembly/linux/heap_state.data.asm";
     static const char text[] = "<rzc>/libraries/text/assembly/";
@@ -38,7 +38,7 @@ bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool
         if (strcmp(unit->origin, arguments) != 0 && strcmp(unit->origin, allocate) != 0 &&
             strcmp(unit->origin, release) != 0 && strcmp(unit->origin, "<rzc>/one thread") != 0 &&
             (!linux_target || (strcmp(unit->origin, heap_state) != 0 && strcmp(unit->origin, environment) != 0 &&
-                               strcmp(unit->origin, thread_clone) != 0 && strcmp(unit->origin, signal) != 0)) &&
+                               strncmp(unit->origin, threads_asm, sizeof threads_asm - 1) != 0 && strcmp(unit->origin, signal) != 0)) &&
             strncmp(unit->origin, stdio, sizeof stdio - 1) != 0 && strncmp(unit->origin, text, sizeof text - 1) != 0 &&
             strncmp(unit->origin, math, sizeof math - 1) != 0) {
             return false;

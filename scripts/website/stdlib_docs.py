@@ -125,8 +125,9 @@ SYMBOL_DOCS = {
     "StringChannel.Free": ("Close and free the string channel.", 'ch.Free()'),
     "threads.Select2": ("Wait until either ch1 or ch2 has a value. Returns (channel_index, value, ok).", 'idx, val, ok := threads.Select2(ch1, ch2)'),
     "threads.Select3": ("Wait until any of ch1, ch2, or ch3 has a value. Returns (channel_index, value, ok).", 'idx, val, ok := threads.Select3(ch1, ch2, ch3)'),
+    "threads.Yield": ("Cooperatively yield the current M:N coroutine back to the scheduler (no-op on OS threads).", 'threads.Yield()'),
 
-    "time.Sleep": ("Pause the current thread for the given number of milliseconds.", 'time.Sleep(100)'),
+    "time.Sleep": ("Pause the current coroutine (via the scheduler timer heap) or OS thread for the given number of milliseconds.", 'time.Sleep(100)'),
     "time.NowUnixMs": ("Return current Unix wall-clock time in milliseconds.", 'now := time.NowUnixMs()'),
     "time.NowMonotonicNs": ("Return monotonic clock nanoseconds for high-precision benchmarking/timing.", 't0 := time.NowMonotonicNs()'),
 
@@ -160,7 +161,7 @@ PRIMARY_SYMBOLS = {
     "os": ["os.ReadFile", "os.ReadBytes", "os.WriteFile", "os.WriteBytes", "os.AppendFile", "os.Exists", "os.IsFile", "os.IsDir", "os.FileSize", "os.Remove", "os.Rename", "os.Mkdir", "os.MkdirAll", "os.RemoveDir", "os.Getwd", "os.Chdir", "os.Getenv", "os.Getpid", "os.Exit", "os.Args"],
     "fmt": ["fmt.Println", "fmt.Print"],
     "text": ["text.Bytes", "text.FromBytes", "text.Reverse", "text.ToUpper", "text.ToLower", "text.Trim", "text.Join", "text.Repeat", "text.Substr", "text.Replace", "text.Int", "text.ParseInt", "text.ParseFloat", "text.Len", "text.Contains", "text.StartsWith", "text.EndsWith", "text.Equals"],
-    "threads": ["threads.NewChannel", "threads.NewStringChannel", "threads.Select2", "threads.Select3", "Channel.Send", "Channel.Receive", "Channel.SendString", "Channel.ReceiveString", "Channel.Close", "Channel.Free", "StringChannel.Send", "StringChannel.Receive", "StringChannel.Close", "StringChannel.Free"],
+    "threads": ["threads.NewChannel", "threads.NewStringChannel", "threads.Select2", "threads.Select3", "threads.Yield", "Channel.Send", "Channel.Receive", "Channel.SendString", "Channel.ReceiveString", "Channel.Close", "Channel.Free", "StringChannel.Send", "StringChannel.Receive", "StringChannel.Close", "StringChannel.Free"],
     "net": ["net.Listen", "net.Dial", "net.DialTimeout", "net.ListenPacket", "net.NewPoller", "net.ListenNonBlock", "net.ListenReusePort", "net.SplitHostPort", "NetListener.Accept", "NetListener.AcceptNonBlock", "NetListener.Port", "NetListener.Close", "NetConn.Read", "NetConn.Write", "NetConn.WriteString", "NetConn.SetTimeout", "NetConn.SetNoDelay", "NetConn.Close", "NetPacketConn.ReadFrom", "NetPacketConn.WriteTo", "NetPacketConn.ReadBatch", "NetPacketConn.WriteBatch", "NetPacketConn.Close", "NetPoller.Add", "NetPoller.Mod", "NetPoller.Del", "NetPoller.Wait", "NetPoller.Close", "net_send_batch", "net_receive_batch", "net_sendfile", "net_tcp_nodelay", "net_tcp_cork", "net_tcp_quickack", "net_tcp_keepalive_params"],
     "http": ["http.Get", "http.Post", "http.Handle", "http.HandleFunc", "http.ListenAndServe", "HttpRequest.Method", "HttpRequest.Path", "HttpRequest.Body", "HttpRequest.Header", "HttpRequest.Query", "HttpResponse.Status", "HttpResponse.Header", "HttpResponse.Text", "HttpResponse.Json", "HttpResponse.Html"],
     "time": ["time.Sleep", "time.NowUnixMs", "time.NowMonotonicNs"],

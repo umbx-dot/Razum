@@ -91,6 +91,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>milliseconds</code></td><td><code>u32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func thread_sleep(milliseconds u32) {
+    if coro_sleep_ms(milliseconds) {
+        return
+    }
     if LINUX_32BIT {
         var time32 [2]i32
         time32[0] = i32(milliseconds / 1000)
@@ -105,7 +108,7 @@
     for system_call(SYS_NANOSLEEP, int(&amp;time[0]), int(&amp;time[0]), 0, 0) == EINTR {
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_sleep.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_sleep.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_sleep.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_sleep.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_sleep.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_sleep.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_sleep.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_sleep.rz:5</a></p>
 
   </main>
 </div>

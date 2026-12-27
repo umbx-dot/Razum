@@ -120,7 +120,8 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
             statement->multi_bind.call = materialize_expression(nodes, node->second);
             break;
         case STATEMENT_GO:
-            if (node->flags == 0) {
+            statement->go_statement.os_thread = (node->flags & 2) != 0;
+            if ((node->flags & 1) == 0) {
                 statement->go_statement.call = materialize_expression(nodes, node->first);
             } else {
                 for (int id = node->first; id != 0; id = nodes[id].next) {

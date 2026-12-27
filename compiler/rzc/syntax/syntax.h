@@ -418,6 +418,7 @@ struct Statement {
             PointerList parameters;
             Statement *body;
             PointerList arguments;
+            bool os_thread;
         } go_statement;
         Expression *return_value;
         Expression *call;

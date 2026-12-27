@@ -1,5 +1,6 @@
 import (
     threads.system
+    threads.coro_hooks
 )
 
 func channel_take(channel *Channel) int {
@@ -8,8 +9,9 @@ func channel_take(channel *Channel) int {
     channel.count--
     channel.taken++
     if channel.unbuffered {
+        coro_unpark_all(&channel.coro_send_waiters)
         WakeAllConditionVariable(&channel.writable)
-    } else {
+    } else if !coro_unpark_one(&channel.coro_send_waiters) {
         WakeConditionVariable(&channel.writable)
     }
     return value

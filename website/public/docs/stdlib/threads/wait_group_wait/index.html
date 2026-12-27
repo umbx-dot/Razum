@@ -91,13 +91,23 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>group</code></td><td><code>WaitGroup</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func wait_group_wait(group WaitGroup) {
-    AcquireSRWLockExclusive(&amp;group.lock)
-    for group.count &gt; 0 {
-        SleepConditionVariableSRW(&amp;group.finished, &amp;group.lock, INFINITE, 0)
+    if atomic_load(&amp;group.count) &lt;= 0 {
+        return
     }
+    var in_coro bool = coro_is_active()
+    AcquireSRWLockExclusive(&amp;group.lock)
+    atomic_add(&amp;group.waiters, 1)
+    for atomic_load(&amp;group.count) &gt; 0 {
+        if in_coro &amp;&amp; coro_park_unlock(&amp;group.coro_waiters, &amp;group.lock) {
+            AcquireSRWLockExclusive(&amp;group.lock)
+        } else {
+            SleepConditionVariableSRW(&amp;group.finished, &amp;group.lock, INFINITE, 0)
+        }
+    }
+    atomic_add(&amp;group.waiters, -1)
     ReleaseSRWLockExclusive(&amp;group.lock)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/wait_group/wait_group_wait.rz#L5" target="_blank" rel="noopener">libraries/threads/wait_group/wait_group_wait.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/wait_group/wait_group_wait.rz#L7" target="_blank" rel="noopener">libraries/threads/wait_group/wait_group_wait.rz:7</a></p>
 
   </main>
 </div>

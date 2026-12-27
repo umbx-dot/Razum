@@ -113,12 +113,18 @@
         }
         return int(sent), nil
     }
+    if coro_is_active() {
+        if !net_coro_send_all(conn, &amp;data[0], i32(data.length)) {
+            return 0, &quot;write failed&quot;
+        }
+        return data.length, nil
+    }
     if net_send_all(conn.socket, &amp;data[0], i32(data.length)) &lt; 0 {
         return 0, &quot;write failed&quot;
     }
     return data.length, nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_conn.rz#L10" target="_blank" rel="noopener">libraries/net/go_conn.rz:10</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_conn.rz#L11" target="_blank" rel="noopener">libraries/net/go_conn.rz:11</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/NetConn.WriteString/">NetConn.WriteString</a></li><li><a href="/docs/stdlib/net/NetConn.Read/">NetConn.Read</a></li><li><a href="/docs/stdlib/net/NetConn.SetTimeout/">NetConn.SetTimeout</a></li><li><a href="/docs/stdlib/net/NetConn.SetNoDelay/">NetConn.SetNoDelay</a></li><li><a href="/docs/stdlib/net/NetConn.Socket/">NetConn.Socket</a></li><li><a href="/docs/stdlib/net/NetConn.LocalPort/">NetConn.LocalPort</a></li><li><a href="/docs/stdlib/net/NetConn.RemotePort/">NetConn.RemotePort</a></li><li><a href="/docs/stdlib/net/NetConn.Close/">NetConn.Close</a></li><li><a href="/docs/stdlib/net/NetListener.Accept/">NetListener.Accept</a></li><li><a href="/docs/stdlib/net/NetListener.Port/">NetListener.Port</a></li><li><a href="/docs/stdlib/net/NetListener.Socket/">NetListener.Socket</a></li><li><a href="/docs/stdlib/net/NetListener.Close/">NetListener.Close</a></li></ul>
 
   </main>

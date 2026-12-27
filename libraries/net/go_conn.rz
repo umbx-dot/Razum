@@ -5,6 +5,7 @@ import (
     net.transport
     net.types
     text
+    threads.coro_hooks
 )
 
 func (conn *NetConn) Write(data []byte) (int, error) {
@@ -28,6 +29,12 @@ func (conn *NetConn) Write(data []byte) (int, error) {
         }
         return int(sent), nil
     }
+    if coro_is_active() {
+        if !net_coro_send_all(conn, &data[0], i32(data.length)) {
+            return 0, "write failed"
+        }
+        return data.length, nil
+    }
     if net_send_all(conn.socket, &data[0], i32(data.length)) < 0 {
         return 0, "write failed"
     }
@@ -50,6 +57,12 @@ func (conn *NetConn) WriteString(payload string) (int, error) {
     if size == 0 {
         return 0, nil
     }
+    if coro_is_active() {
+        if !net_coro_send_all(conn, ptr, size) {
+            return 0, "write failed"
+        }
+        return int(size), nil
+    }
     if net_send_all(conn.socket, ptr, size) < 0 {
         return 0, "write failed"
     }
@@ -62,6 +75,12 @@ func (conn *NetConn) Read(buffer []byte) (int, error) {
     }
     if buffer.length == 0 {
         return 0, nil
+    }
+    if coro_is_active() {
+        var n int
+        var err error
+        n, err = net_coro_read(conn, buffer)
+        return n, err
     }
     var got i32 = net_receive(conn.socket, &buffer[0], i32(buffer.length))
     if got < 0 {
@@ -99,7 +118,15 @@ func (conn *NetConn) Socket() int {
 }
 
 func (conn *NetConn) LocalPort() i32 {
-    return conn == nil ? -1 : net_port(&conn.local)
+    if conn == nil {
+        return -1
+    }
+    var p i32 = net_port(&conn.local)
+    if p <= 0 && conn.open {
+        net_local_address(conn.socket, &conn.local)
+        p = net_port(&conn.local)
+    }
+    return p
 }
 
 func (conn *NetConn) RemotePort() i32 {
@@ -111,6 +138,10 @@ func (conn *NetConn) Close() error {
         return nil
     }
     if conn.open {
+        if conn.poll_desc != 0 {
+            coro_net_close(conn.socket, conn.poll_desc)
+            conn.poll_desc = 0
+        }
         net_close(conn.socket)
         conn.socket = -1
         conn.open = false
@@ -124,7 +155,7 @@ func (ln *NetListener) Accept() (*NetConn, error) {
         return nil, "listener closed"
     }
     var peer NetAddress
-    var sock int = net_accept(ln.socket, &peer)
+    var sock int = coro_is_active() ? net_coro_accept(ln, &peer) : net_accept(ln.socket, &peer)
     if sock < 0 {
         return nil, "accept failed"
     }
@@ -138,7 +169,6 @@ func (ln *NetListener) Accept() (*NetConn, error) {
     conn.open = true
     conn.is_udp = false
     conn.peer = peer
-    net_local_address(sock, &conn.local)
     return conn, nil
 }
 
@@ -155,6 +185,10 @@ func (ln *NetListener) Close() error {
         return nil
     }
     if ln.open {
+        if ln.poll_desc != 0 {
+            coro_net_close(ln.socket, ln.poll_desc)
+            ln.poll_desc = 0
+        }
         net_close(ln.socket)
         ln.socket = -1
         ln.open = false

@@ -1,0 +1,77 @@
+var __rz_coro_active_fn func() bool
+var __rz_coro_has_work_fn func() bool
+var __rz_coro_yield_fn func()
+var __rz_coro_sleep_fn func(u32) bool
+var __rz_coro_park_fn func(*int, *int) bool
+var __rz_coro_unpark_one_fn func(*int) bool
+var __rz_coro_unpark_all_fn func(*int)
+var __rz_coro_net_open_fn func(int) int
+var __rz_coro_net_wait_fn func(int, bool) bool
+var __rz_coro_net_close_fn func(int, int)
+
+func coro_is_active() bool {
+    if __rz_coro_active_fn == nil {
+        return false
+    }
+    return __rz_coro_active_fn()
+}
+
+func coro_has_work() bool {
+    if __rz_coro_has_work_fn == nil {
+        return false
+    }
+    return __rz_coro_has_work_fn()
+}
+
+func coro_yield() {
+    if __rz_coro_yield_fn != nil {
+        __rz_coro_yield_fn()
+    }
+}
+
+func coro_sleep_ms(milliseconds u32) bool {
+    if __rz_coro_sleep_fn == nil {
+        return false
+    }
+    return __rz_coro_sleep_fn(milliseconds)
+}
+
+func coro_park_unlock(wait_head *int, lock *int) bool {
+    if __rz_coro_park_fn == nil {
+        return false
+    }
+    return __rz_coro_park_fn(wait_head, lock)
+}
+
+func coro_unpark_one(wait_head *int) bool {
+    if __rz_coro_unpark_one_fn == nil {
+        return false
+    }
+    return __rz_coro_unpark_one_fn(wait_head)
+}
+
+func coro_unpark_all(wait_head *int) {
+    if __rz_coro_unpark_all_fn != nil {
+        __rz_coro_unpark_all_fn(wait_head)
+    }
+}
+
+func coro_net_open(fd int) int {
+    if __rz_coro_net_open_fn == nil {
+        return 0
+    }
+    return __rz_coro_net_open_fn(fd)
+}
+
+func coro_net_wait(pd int, is_write bool) bool {
+    if __rz_coro_net_wait_fn == nil {
+        return false
+    }
+    return __rz_coro_net_wait_fn(pd, is_write)
+}
+
+func coro_net_close(fd int, pd int) {
+    if __rz_coro_net_close_fn != nil && pd != 0 {
+        __rz_coro_net_close_fn(fd, pd)
+    }
+}

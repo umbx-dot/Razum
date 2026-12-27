@@ -96,7 +96,9 @@
         if result != ChannelResult.EMPTY || milliseconds == 0 {
             return result
         }
-        for spin := i32(0); spin &lt; 2048; spin++ {
+        var in_coro bool = milliseconds == INFINITE &amp;&amp; coro_is_active()
+        var spins i32 = (in_coro &amp;&amp; coro_has_work()) ? 32 : 4096
+        for spin := i32(0); spin &lt; spins; spin++ {
             atomic_pause()
             result = channel_ring_try_receive(channel, value, false)
             if result != ChannelResult.EMPTY {
@@ -109,27 +111,34 @@
         atomic_store(&amp;channel.recv_notified, 0)
         result = channel_ring_try_receive(channel, value, true)
         for result == ChannelResult.EMPTY {
-            var wait u32 = INFINITE
-            if milliseconds != INFINITE {
-                var now u64 = GetTickCount64()
-                if now &gt;= deadline {
-                    atomic_add(&amp;channel.recv_waiters, -1)
-                    ReleaseSRWLockExclusive(&amp;channel.lock)
-                    return ChannelResult.TIMED_OUT
+            if in_coro &amp;&amp; coro_park_unlock(&amp;channel.coro_recv_waiters, &amp;channel.lock) {
+                AcquireSRWLockExclusive(&amp;channel.lock)
+            } else {
+                var wait u32 = INFINITE
+                if milliseconds != INFINITE {
+                    var now u64 = GetTickCount64()
+                    if now &gt;= deadline {
+                        atomic_add(&amp;channel.recv_waiters, -1)
+                        ReleaseSRWLockExclusive(&amp;channel.lock)
+                        return ChannelResult.TIMED_OUT
+                    }
+                    wait = u32(deadline - now)
                 }
-                wait = u32(deadline - now)
+                SleepConditionVariableSRW(&amp;channel.readable, &amp;channel.lock, wait, 0)
             }
-            SleepConditionVariableSRW(&amp;channel.readable, &amp;channel.lock, wait, 0)
             atomic_store(&amp;channel.recv_notified, 0)
             result = channel_ring_try_receive(channel, value, true)
         }
         var remaining int = atomic_add(&amp;channel.recv_waiters, -1)
         if remaining &gt; 0 &amp;&amp; (atomic_load(&amp;channel.closed_flag) != 0 || atomic_load(&amp;channel.dequeue_pos) &lt; atomic_load(&amp;channel.enqueue_pos)) {
-            WakeConditionVariable(&amp;channel.readable)
+            if !coro_unpark_one(&amp;channel.coro_recv_waiters) {
+                WakeConditionVariable(&amp;channel.readable)
+            }
         }
         ReleaseSRWLockExclusive(&amp;channel.lock)
         return result
     }
+    var in_coro2 bool = milliseconds == INFINITE &amp;&amp; coro_is_active()
     var deadline u64 = milliseconds != INFINITE &amp;&amp; milliseconds != 0 ? GetTickCount64() + milliseconds : 0
     AcquireSRWLockExclusive(&amp;channel.lock)
     for channel.count == 0 &amp;&amp; !channel.closed {
@@ -137,20 +146,11 @@
             ReleaseSRWLockExclusive(&amp;channel.lock)
             return ChannelResult.EMPTY
         }
-        var wait u32 = INFINITE
-        if milliseconds != INFINITE {
-            var now u64 = GetTickCount64()
-            if now &gt;= deadline {
-                ReleaseSRWLockExclusive(&amp;channel.lock)
-                return ChannelResult.TIMED_OUT
-            }
-            wait = u32(deadline - now)
-        }
-        SleepConditionVariableSRW(&amp;channel.readable, &amp;channel.lock, wait, 0)
-    }
-    if channel.count == 0 {
-        ReleaseSRWLockExclusive(&amp;channel.lock)</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_receive_timeout.rz#L6" target="_blank" rel="noopener">libraries/threads/channel/channel_receive_timeout.rz:6</a></p>
+        if in_coro2 &amp;&amp; coro_park_unlock(&amp;channel.coro_recv_waiters, &amp;channel.lock) {
+            AcquireSRWLockExclusive(&amp;channel.lock)
+        } else {
+            var wait u32 = INFINITE</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_receive_timeout.rz#L7" target="_blank" rel="noopener">libraries/threads/channel/channel_receive_timeout.rz:7</a></p>
 
   </main>
 </div>

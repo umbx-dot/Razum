@@ -88,14 +88,16 @@
 <pre><code class="lang-razum">import (
     &quot;net&quot;
 )</code></pre><h2>Fields</h2>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>open</code></td><td><code>bool</code></td></tr><tr><td><code>address</code></td><td><code>NetAddress</code></td></tr></tbody></table></div><h2>Methods</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>open</code></td><td><code>bool</code></td></tr><tr><td><code>nonblock</code></td><td><code>bool</code></td></tr><tr><td><code>poll_desc</code></td><td><code>int</code></td></tr><tr><td><code>address</code></td><td><code>NetAddress</code></td></tr></tbody></table></div><h2>Methods</h2>
 <div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/net/NetListener.Accept/"><code>NetListener.Accept</code></a></td><td><code>func (ln *NetListener) Accept() (*NetConn, error)</code></td></tr><tr><td><a href="/docs/stdlib/net/NetListener.Port/"><code>NetListener.Port</code></a></td><td><code>func (ln *NetListener) Port() i32</code></td></tr><tr><td><a href="/docs/stdlib/net/NetListener.Socket/"><code>NetListener.Socket</code></a></td><td><code>func (ln *NetListener) Socket() int</code></td></tr><tr><td><a href="/docs/stdlib/net/NetListener.Close/"><code>NetListener.Close</code></a></td><td><code>func (ln *NetListener) Close() error</code></td></tr><tr><td><a href="/docs/stdlib/net/NetListener.AcceptNonBlock/"><code>NetListener.AcceptNonBlock</code></a></td><td><code>func (ln *NetListener) AcceptNonBlock() (int, error)</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type NetListener struct {
     socket int
     open bool
+    nonblock bool
+    poll_desc int
     address NetAddress
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_api.rz#L17" target="_blank" rel="noopener">libraries/net/go_api.rz:17</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_api.rz#L19" target="_blank" rel="noopener">libraries/net/go_api.rz:19</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/NetConn/">NetConn</a></li><li><a href="/docs/stdlib/net/net.DialTimeout/">net.DialTimeout</a></li><li><a href="/docs/stdlib/net/net.Dial/">net.Dial</a></li><li><a href="/docs/stdlib/net/net.Listen/">net.Listen</a></li></ul>
 
   </main>

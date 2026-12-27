@@ -128,8 +128,8 @@ defer conn.Close()''', "razum")}
   <li><strong>Nil safety:</strong> Dereferencing nullable pointers without checking against <code>nil</code> is rejected at compile time.</li>
 </ul>
 
-<h2 id="concurrency">Concurrency (<code>go</code>)</h2>
-<p>Prefix any function call, method call, or inline closure with <code>go</code> to spawn a detached native OS thread. Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
+<h2 id="concurrency">Concurrency (<code>go</code> and <code>go thread</code>)</h2>
+<p>Prefix any function call, method call, or inline closure with <code>go</code> to launch a lightweight M:N coroutine scheduled across all CPU cores by Razum's zero-GC work-stealing runtime (with demand-paged virtual stacks, an integrated <code>epoll</code> netpoller for <code>net.Listen</code>/<code>Accept</code>/<code>Read</code>/<code>Write</code>, an O(log N) timer heap for <code>time.Sleep</code>, and cooperative parking on <code>Channel</code> and <code>WaitGroup</code>). Use <code>go thread</code> when you explicitly want a dedicated 1:1 OS thread (for blocking C FFI, GUI loops, or CPU-pinned work). Programs that do not use <code>go</code> pay 0 bytes of runtime overhead.</p>
 {code_block('''import (
     "fmt"
     "threads"
@@ -139,7 +139,10 @@ func main() {
     ch := threads.NewChannel(8)
     defer ch.Free()
     go func() {
-        ch.SendString("hello from worker")
+        ch.SendString("hello from coroutine")
+    }()
+    go thread func() {
+        threads.Yield()
     }()
     msg, _ := ch.ReceiveString()
     fmt.Println(msg)

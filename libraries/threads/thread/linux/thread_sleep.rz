@@ -1,8 +1,12 @@
 import (
     linux
+    threads.coro_hooks
 )
 
 func thread_sleep(milliseconds u32) {
+    if coro_sleep_ms(milliseconds) {
+        return
+    }
     if LINUX_32BIT {
         var time32 [2]i32
         time32[0] = i32(milliseconds / 1000)

@@ -1,10 +1,20 @@
 import (
     threads.channel
+    threads.coro_hooks
     threads.system
+    threads.thread
 )
 
 type StringChannel struct {
     inner *Channel
+}
+
+func threads__Yield() {
+    if coro_is_active() {
+        coro_yield()
+        return
+    }
+    thread_yield()
 }
 
 func threads__NewChannel(capacity int) *Channel {

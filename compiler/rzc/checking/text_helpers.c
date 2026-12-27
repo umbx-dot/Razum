@@ -66,7 +66,7 @@ Function *go_helper_function(Program *program, const char *name) {
         return existing;
     }
     Program *helpers = ensure_helper_module(program, &program->go_helpers, "<rzc>/threads-go.rz",
-                                            "import (\n    threads.internal\n)\n", "__rz_go_spawn", "go");
+                                            "import (\n    threads.internal\n)\n", "*", "go");
     Function *function = find_function(helpers, name);
     if (function == NULL) {
         fatal_error("missing internal go helper '%s'", name);

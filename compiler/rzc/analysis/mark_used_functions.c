@@ -46,6 +46,13 @@ static void mark_expression(const Program *program, Expression *expression, bool
                 symbol->is_used = true;
                 if (symbol->kind != SYMBOL_GLOBAL) {
                     symbol->loop_uses += weight;
+                } else if (program != NULL) {
+                    for (int g = 0; g < program->globals.count; g++) {
+                        GlobalVariable *var = LIST_AT(program->globals, GlobalVariable, g);
+                        if (var->symbol != symbol && strcmp(var->name, symbol->name) == 0) {
+                            var->symbol->is_used = true;
+                        }
+                    }
                 }
             }
             return;

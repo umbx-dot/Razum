@@ -1,0 +1,196 @@
+import (
+    threads.atomic
+)
+
+func coro_global_push_batch(head *Coro, tail *Coro, count int) {
+    tail.next = nil
+    coro_spin_lock(&coro_rt.global_lock)
+    if coro_rt.global_tail == nil {
+        coro_rt.global_head = head
+        coro_rt.global_tail = tail
+    } else {
+        coro_rt.global_tail.next = head
+        coro_rt.global_tail = tail
+    }
+    coro_spin_unlock(&coro_rt.global_lock)
+    atomic_add(&coro_rt.global_count, count)
+}
+
+func coro_global_push(c *Coro) {
+    coro_global_push_batch(c, c, 1)
+    coro_wake_workers(1)
+}
+
+func coro_worker_push_ring(w *CoroWorker, c *Coro) {
+    var t int = w.q_tail
+    var h int = atomic_load(&w.q_head)
+    if t - h < CORO_LOCAL_CAP {
+        w.q[t & CORO_LOCAL_MASK] = c
+        coro_store_rel(&w.q_tail, t + 1)
+        return
+    }
+    var batch [128]*Coro
+    for {
+        h = atomic_load(&w.q_head)
+        var avail int = t - h
+        if avail < CORO_LOCAL_CAP {
+            w.q[t & CORO_LOCAL_MASK] = c
+            coro_store_rel(&w.q_tail, t + 1)
+            return
+        }
+        var half int = avail / 2
+        if half > 128 {
+            half = 128
+        }
+        for i := int(0); i < half; i++ {
+            batch[i] = w.q[(h + i) & CORO_LOCAL_MASK]
+        }
+        if atomic_compare_exchange(&w.q_head, h, h + half) {
+            for i := int(0); i < half - 1; i++ {
+                batch[i].next = batch[i + 1]
+            }
+            coro_global_push_batch(batch[0], batch[half - 1], half)
+            w.q[t & CORO_LOCAL_MASK] = c
+            coro_store_rel(&w.q_tail, t + 1)
+            coro_wake_workers(1)
+            return
+        }
+    }
+}
+
+func coro_worker_push(w *CoroWorker, c *Coro) {
+    var prev *Coro = w.runnext
+    w.runnext = c
+    if prev != nil {
+        coro_worker_push_ring(w, prev)
+    }
+    if atomic_load(&coro_rt.sleeping_workers) > 0 || atomic_load(&coro_rt.poller_active) != 0 || atomic_load(&coro_rt.started_workers) < int(coro_rt.worker_count) {
+        coro_wake_workers(1)
+    }
+}
+
+func coro_inbox_push(target *CoroWorker, c *Coro) bool {
+    for {
+        var old int = atomic_load(&target.inbox)
+        c.next = (*Coro)(old)
+        if atomic_compare_exchange(&target.inbox, old, int(c)) {
+            return old == 0
+        }
+    }
+}
+
+func coro_drain_list_to_worker(w *CoroWorker, head *Coro) *Coro {
+    var first *Coro = head
+    var cur *Coro = head.next
+    first.next = nil
+    var extra int = 0
+    for cur != nil {
+        var nxt *Coro = cur.next
+        cur.next = nil
+        coro_worker_push_ring(w, cur)
+        extra++
+        cur = nxt
+    }
+    if extra > 0 {
+        coro_wake_workers(extra)
+    }
+    return first
+}
+
+func coro_ready_ext(c *Coro) {
+    var n int = atomic_load(&coro_rt.started_workers)
+    if n > 0 {
+        var idx i32 = c.worker_id
+        if idx < 0 || int(idx) >= n {
+            var cursor int = coro_rt.ext_rr
+            coro_rt.ext_rr = cursor + 1
+            idx = i32(cursor % n)
+        }
+        var target *CoroWorker = &coro_rt.workers[idx]
+        if coro_inbox_push(target, c) {
+            coro_wake_workers(1)
+        }
+        return
+    }
+    coro_global_push(c)
+}
+
+func coro_ready(c *Coro) {
+    var w *CoroWorker = coro_current_worker()
+    if w != nil {
+        coro_worker_push(w, c)
+        return
+    }
+    coro_ready_ext(c)
+}
+
+func coro_global_pop_batch(w *CoroWorker) *Coro {
+    if atomic_load(&coro_rt.global_count) <= 0 {
+        return nil
+    }
+    coro_spin_lock(&coro_rt.global_lock)
+    var first *Coro = coro_rt.global_head
+    var popped int = 0
+    if first != nil {
+        coro_rt.global_head = first.next
+        if coro_rt.global_head == nil {
+            coro_rt.global_tail = nil
+        }
+        first.next = nil
+        popped = 1
+        var taken i32 = 0
+        for coro_rt.global_head != nil && taken < 31 {
+            var item *Coro = coro_rt.global_head
+            coro_rt.global_head = item.next
+            if coro_rt.global_head == nil {
+                coro_rt.global_tail = nil
+            }
+            item.next = nil
+            coro_worker_push_ring(w, item)
+            taken++
+            popped++
+        }
+    }
+    coro_spin_unlock(&coro_rt.global_lock)
+    if popped > 0 {
+        atomic_add(&coro_rt.global_count, -popped)
+    }
+    return first
+}
+
+func coro_worker_pop(w *CoroWorker) *Coro {
+    w.ticks++
+    if (w.ticks & 63) == 0 && atomic_load(&coro_rt.global_count) > 0 {
+        var g *Coro = coro_global_pop_batch(w)
+        if g != nil {
+            return g
+        }
+    }
+    if w.runnext != nil {
+        var c *Coro = w.runnext
+        w.runnext = nil
+        return c
+    }
+    for {
+        var h int = atomic_load(&w.q_head)
+        var t int = w.q_tail
+        if t <= h {
+            break
+        }
+        var c *Coro = w.q[h & CORO_LOCAL_MASK]
+        if atomic_compare_exchange(&w.q_head, h, h + 1) {
+            return c
+        }
+    }
+    if atomic_load(&w.inbox) != 0 {
+        var raw int = atomic_exchange(&w.inbox, 0)
+        if raw != 0 {
+            return coro_drain_list_to_worker(w, (*Coro)(raw))
+        }
+    }
+    var g2 *Coro = coro_global_pop_batch(w)
+    if g2 != nil {
+        return g2
+    }
+    return coro_steal(w)
+}

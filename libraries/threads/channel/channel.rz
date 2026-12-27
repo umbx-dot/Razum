@@ -5,6 +5,7 @@ type Channel struct {
     items *int
     sequences *int
     mask int
+    stride int
     capacity i32
     head i32
     count i32
@@ -18,6 +19,8 @@ type Channel struct {
     recv_waiters int
     send_notified int
     recv_notified int
+    coro_send_waiters int
+    coro_recv_waiters int
     pad_enq [7]int
     enqueue_pos int
     pad_deq [7]int

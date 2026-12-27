@@ -1,5 +1,6 @@
 import (
     threads
+    threads.coro
 )
 
 func __rz_go_spawn(work func(int), argument int) {

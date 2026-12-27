@@ -232,6 +232,11 @@ Statement *parse_control_statement(TokenStream *stream) {
     }
     if (stream_accept_keyword(stream, "go")) {
         Statement *statement = new_statement(STATEMENT_GO, start->line, start->column);
+        if (stream_current(stream)->kind == TOKEN_NAME && strcmp(stream_current(stream)->text, "thread") == 0 &&
+            !stream_is_operator(stream, "(", 1)) {
+            stream_advance(stream);
+            statement->go_statement.os_thread = true;
+        }
         if (stream_accept_keyword(stream, "func")) {
             stream_expect_operator(stream, "(");
             if (!stream_is_operator(stream, ")", 0)) {

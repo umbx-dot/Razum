@@ -1,5 +1,6 @@
 import (
     threads.system
+    threads.coro_hooks
 )
 
 func channel_put(channel *Channel, value int) {
@@ -7,5 +8,7 @@ func channel_put(channel *Channel, value int) {
     channel.items[tail] = value
     channel.count++
     channel.sent++
-    WakeConditionVariable(&channel.readable)
+    if !coro_unpark_one(&channel.coro_recv_waiters) {
+        WakeConditionVariable(&channel.readable)
+    }
 }

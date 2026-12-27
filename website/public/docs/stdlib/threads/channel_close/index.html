@@ -94,12 +94,14 @@
     AcquireSRWLockExclusive(&amp;channel.lock)
     channel.closed = true
     atomic_store(&amp;channel.closed_flag, 1)
+    coro_unpark_all(&amp;channel.coro_recv_waiters)
+    coro_unpark_all(&amp;channel.coro_send_waiters)
     WakeAllConditionVariable(&amp;channel.readable)
     WakeAllConditionVariable(&amp;channel.writable)
     ReleaseSRWLockExclusive(&amp;channel.lock)
     channel_signal()
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_close.rz#L6" target="_blank" rel="noopener">libraries/threads/channel/channel_close.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_close.rz#L7" target="_blank" rel="noopener">libraries/threads/channel/channel_close.rz:7</a></p>
 
   </main>
 </div>

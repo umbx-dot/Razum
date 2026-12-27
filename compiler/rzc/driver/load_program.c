@@ -286,7 +286,12 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
     for (const char *segment = path; *segment != '\0';) {
         size_t length = strcspn(segment, "/\\");
         static const char generic64[] = "native-asm-generic64";
-        if (length == sizeof generic64 - 1 && memcmp(segment, generic64, length) == 0) {
+        static const char non_x64[] = "native-non-x64";
+        if (length == sizeof non_x64 - 1 && memcmp(segment, non_x64, length) == 0) {
+            if (cpu == TARGET_CPU_X64) {
+                return false;
+            }
+        } else if (length == sizeof generic64 - 1 && memcmp(segment, generic64, length) == 0) {
             if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64 && cpu != TARGET_CPU_LOONG64 && cpu != TARGET_CPU_S390X) {
                 return false;
             }

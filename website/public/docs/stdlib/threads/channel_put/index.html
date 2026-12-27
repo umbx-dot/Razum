@@ -95,9 +95,11 @@
     channel.items[tail] = value
     channel.count++
     channel.sent++
-    WakeConditionVariable(&amp;channel.readable)
+    if !coro_unpark_one(&amp;channel.coro_recv_waiters) {
+        WakeConditionVariable(&amp;channel.readable)
+    }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_put.rz#L5" target="_blank" rel="noopener">libraries/threads/channel/channel_put.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_put.rz#L6" target="_blank" rel="noopener">libraries/threads/channel/channel_put.rz:6</a></p>
 
   </main>
 </div>

@@ -88,11 +88,13 @@
 <pre><code class="lang-razum">import (
     &quot;threads&quot;
 )</code></pre><h2>Fields</h2>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>lock</code></td><td><code>int</code></td></tr><tr><td><code>finished</code></td><td><code>int</code></td></tr><tr><td><code>count</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>lock</code></td><td><code>int</code></td></tr><tr><td><code>finished</code></td><td><code>int</code></td></tr><tr><td><code>count</code></td><td><code>int</code></td></tr><tr><td><code>waiters</code></td><td><code>int</code></td></tr><tr><td><code>coro_waiters</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type WaitGroup struct {
     lock int
     finished int
     count int
+    waiters int
+    coro_waiters int
 }</code></pre><h2>Source Location</h2>
 <p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/wait_group/wait_group.rz#L1" target="_blank" rel="noopener">libraries/threads/wait_group/wait_group.rz:1</a></p>
 

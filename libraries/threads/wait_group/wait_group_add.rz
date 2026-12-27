@@ -1,13 +1,15 @@
 import (
+    threads.atomic
     threads.system
+    threads.coro_hooks
 )
 
 func wait_group_add(group WaitGroup, count int) {
-    AcquireSRWLockExclusive(&group.lock)
-    group.count += count
-    var finished bool = group.count <= 0
-    ReleaseSRWLockExclusive(&group.lock)
-    if finished {
+    var next int = atomic_add(&group.count, count)
+    if next <= 0 && atomic_load(&group.waiters) > 0 {
+        AcquireSRWLockExclusive(&group.lock)
+        coro_unpark_all(&group.coro_waiters)
         WakeAllConditionVariable(&group.finished)
+        ReleaseSRWLockExclusive(&group.lock)
     }
 }

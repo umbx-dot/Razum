@@ -1,0 +1,167 @@
+import (
+    linux
+    threads.atomic
+)
+
+func coro_arena_try_map(bytes int) int {
+    var raw int = system_call6(SYS_MMAP, 0, bytes, PROT_READ_WRITE, CORO_MAP_NORESERVE, -1, 0)
+    if raw < 0 && raw > -4096 {
+        return 0
+    }
+    return raw
+}
+
+func coro_arena_init() bool {
+    var sizes [4]int
+    sizes[0] = 4294967296
+    sizes[1] = 1073741824
+    sizes[2] = 268435456
+    sizes[3] = 67108864
+    var raw int = 0
+    var mapped int = 0
+    for i := i32(0); i < 4; i++ {
+        raw = coro_arena_try_map(sizes[i] + CORO_SLOT_SIZE)
+        if raw != 0 {
+            mapped = sizes[i]
+            break
+        }
+    }
+    if raw == 0 {
+        return false
+    }
+    var aligned int = (raw + CORO_SLOT_SIZE - 1) & CORO_SLOT_MASK
+    var slots int = mapped / CORO_SLOT_SIZE
+    var hdr_bytes int = slots * sizeof(Coro)
+    var hdr_raw int = coro_arena_try_map(hdr_bytes)
+    if hdr_raw == 0 {
+        return false
+    }
+    system_call(CORO_SYS_MADVISE, aligned, slots * CORO_SLOT_SIZE, CORO_MADV_NOHUGEPAGE, 0)
+    system_call(CORO_SYS_MADVISE, hdr_raw, hdr_bytes, CORO_MADV_NOHUGEPAGE, 0)
+    coro_rt.arena_base = aligned
+    coro_rt.arena_end = aligned + slots * CORO_SLOT_SIZE
+    coro_rt.arena_slots = slots
+    coro_rt.headers = (*Coro)(hdr_raw)
+    coro_rt.arena_next = 0
+    return true
+}
+
+func coro_alloc_fresh() *Coro {
+    var idx int = atomic_add(&coro_rt.arena_next, 1) - 1
+    if idx < 0 || idx >= coro_rt.arena_slots {
+        return nil
+    }
+    var c *Coro = &coro_rt.headers[idx]
+    c.slot_base = coro_rt.arena_base + (idx << CORO_SLOT_SHIFT)
+    return c
+}
+
+func coro_alloc_ext_locked() *Coro {
+    var c *Coro = coro_rt.ext_free_head
+    if c != nil {
+        coro_rt.ext_free_head = c.next
+        coro_rt.ext_free_count--
+        c.next = nil
+        return c
+    }
+    if coro_rt.free_head != nil {
+        coro_spin_lock(&coro_rt.free_lock)
+        var picked *Coro = coro_rt.free_head
+        if picked != nil {
+            coro_rt.free_head = picked.next
+            picked.next = nil
+            var moved i32 = 0
+            for coro_rt.free_head != nil && moved < 127 {
+                var extra *Coro = coro_rt.free_head
+                coro_rt.free_head = extra.next
+                extra.next = coro_rt.ext_free_head
+                coro_rt.ext_free_head = extra
+                coro_rt.ext_free_count++
+                moved++
+            }
+        }
+        coro_spin_unlock(&coro_rt.free_lock)
+        if picked != nil {
+            return picked
+        }
+    }
+    return coro_alloc_fresh()
+}
+
+func coro_alloc_external() *Coro {
+    coro_spin_lock(&coro_rt.ext_lock)
+    var c *Coro = coro_alloc_ext_locked()
+    coro_spin_unlock(&coro_rt.ext_lock)
+    return c
+}
+
+func coro_alloc(w *CoroWorker) *Coro {
+    if w == nil {
+        return coro_alloc_external()
+    }
+    if w.free_head != nil {
+        var c *Coro = w.free_head
+        w.free_head = c.next
+        w.free_count--
+        c.next = nil
+        return c
+    }
+    if coro_rt.free_head != nil {
+        coro_spin_lock(&coro_rt.free_lock)
+        var picked *Coro = coro_rt.free_head
+        if picked != nil {
+            coro_rt.free_head = picked.next
+            picked.next = nil
+            var moved i32 = 0
+            for coro_rt.free_head != nil && moved < 63 && w.free_count < CORO_FREE_CAP {
+                var extra *Coro = coro_rt.free_head
+                coro_rt.free_head = extra.next
+                extra.next = w.free_head
+                w.free_head = extra
+                w.free_count++
+                moved++
+            }
+        }
+        coro_spin_unlock(&coro_rt.free_lock)
+        if picked != nil {
+            return picked
+        }
+    }
+    return coro_alloc_fresh()
+}
+
+func coro_recycle(w *CoroWorker, c *Coro) {
+    c.next = nil
+    c.wait_next = nil
+    c.timer_next = nil
+    c.park_unlock = nil
+    c.poll_slot = nil
+    c.park_kind = CORO_PARK_NONE
+    if w != nil && w.free_count < CORO_FREE_CAP {
+        c.next = w.free_head
+        w.free_head = c
+        w.free_count++
+        return
+    }
+    if w != nil && w.free_count >= CORO_FREE_CAP {
+        var spill_head *Coro = c
+        var spill_tail *Coro = c
+        var half i32 = CORO_FREE_CAP / 2
+        for k := i32(0); k < half && w.free_head != nil; k++ {
+            var item *Coro = w.free_head
+            w.free_head = item.next
+            w.free_count--
+            item.next = spill_head
+            spill_head = item
+        }
+        coro_spin_lock(&coro_rt.free_lock)
+        spill_tail.next = coro_rt.free_head
+        coro_rt.free_head = spill_head
+        coro_spin_unlock(&coro_rt.free_lock)
+        return
+    }
+    coro_spin_lock(&coro_rt.free_lock)
+    c.next = coro_rt.free_head
+    coro_rt.free_head = c
+    coro_spin_unlock(&coro_rt.free_lock)
+}

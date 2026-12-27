@@ -1,29 +1,36 @@
 import (
     threads.system
     threads.atomic
+    threads.coro_hooks
 )
 
 func channel_ring_try_send(channel *Channel, value int, locked bool) i32 {
     var cap int = channel.capacity
     var mask int = channel.mask
+    var stride int = channel.stride
     for {
         if atomic_load(&channel.closed_flag) != 0 {
             return -1
         }
         var pos int = atomic_load(&channel.enqueue_pos)
         var slot int = mask >= 0 ? pos & mask : pos % cap
-        var seq int = atomic_load(&channel.sequences[slot])
+        var off int = slot * stride
+        var seq int = atomic_load(&channel.sequences[off])
         var diff int = seq - pos
         if diff == 0 {
             if atomic_compare_exchange(&channel.enqueue_pos, pos, pos + 1) {
-                channel.items[slot] = value
-                atomic_store(&channel.sequences[slot], pos + 1)
+                channel.sequences[off + 1] = value
+                atomic_store(&channel.sequences[off], pos + 1)
                 if atomic_load(&channel.recv_waiters) > 0 && atomic_compare_exchange(&channel.recv_notified, 0, 1) {
                     if locked {
-                        WakeConditionVariable(&channel.readable)
+                        if !coro_unpark_one(&channel.coro_recv_waiters) {
+                            WakeConditionVariable(&channel.readable)
+                        }
                     } else {
                         AcquireSRWLockExclusive(&channel.lock)
-                        WakeConditionVariable(&channel.readable)
+                        if !coro_unpark_one(&channel.coro_recv_waiters) {
+                            WakeConditionVariable(&channel.readable)
+                        }
                         ReleaseSRWLockExclusive(&channel.lock)
                     }
                 }

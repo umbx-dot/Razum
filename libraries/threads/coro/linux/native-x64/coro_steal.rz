@@ -1,0 +1,102 @@
+import (
+    linux
+    threads.atomic
+    threads.system
+    threads.thread
+)
+
+func coro_signal_poller() {
+    if coro_rt.wake_fd < 0 {
+        return
+    }
+    if atomic_exchange(&coro_rt.wake_pending, 1) == 0 {
+        var one u64 = 1
+        system_call(SYS_WRITE, coro_rt.wake_fd, int(&one), 8, 0)
+    }
+}
+
+func coro_maybe_start_worker() bool {
+    var started int = atomic_load(&coro_rt.started_workers)
+    if started >= int(coro_rt.worker_count) {
+        return false
+    }
+    if atomic_compare_exchange(&coro_rt.started_workers, started, started + 1) {
+        var h int = thread_start(coro_worker_loop, int(&coro_rt.workers[started]))
+        if h != 0 {
+            thread_detach(h)
+        }
+        return true
+    }
+    return false
+}
+
+func coro_wake_workers(count int) {
+    if count <= 0 {
+        return
+    }
+    if atomic_load(&coro_rt.spinning_workers) > 0 && count == 1 {
+        return
+    }
+    var sleeping int = atomic_load(&coro_rt.sleeping_workers)
+    if sleeping > 0 {
+        var wake int = count > sleeping ? sleeping : count
+        atomic_add(&coro_rt.work_futex, 1)
+        futex(&coro_rt.work_futex, FUTEX_WAKE_PRIVATE, wake, 0)
+        return
+    }
+    if atomic_load(&coro_rt.started_workers) < int(coro_rt.worker_count) {
+        if coro_maybe_start_worker() {
+            return
+        }
+    }
+    if atomic_load(&coro_rt.poller_active) != 0 {
+        coro_signal_poller()
+    }
+}
+
+func coro_steal(w *CoroWorker) *Coro {
+    var n i32 = i32(atomic_load(&coro_rt.started_workers))
+    if n <= 1 {
+        return nil
+    }
+    var x u64 = w.rng
+    x = x ^ (x << 13)
+    x = x ^ (x >> 7)
+    x = x ^ (x << 17)
+    w.rng = x
+    var start i32 = i32(x % u64(n))
+    var batch [64]*Coro
+    for k := i32(0); k < n; k++ {
+        var idx i32 = (start + k) % n
+        if idx == w.id {
+            continue
+        }
+        var victim *CoroWorker = &coro_rt.workers[idx]
+        if atomic_load(&victim.inbox) != 0 {
+            var raw int = atomic_exchange(&victim.inbox, 0)
+            if raw != 0 {
+                return coro_drain_list_to_worker(w, (*Coro)(raw))
+            }
+        }
+        var h int = atomic_load(&victim.q_head)
+        var t int = atomic_load(&victim.q_tail)
+        var avail int = t - h
+        if avail <= 0 {
+            continue
+        }
+        var steal_count int = (avail + 1) / 2
+        if steal_count > 64 {
+            steal_count = 64
+        }
+        for s := int(0); s < steal_count; s++ {
+            batch[s] = victim.q[(h + s) & CORO_LOCAL_MASK]
+        }
+        if atomic_compare_exchange(&victim.q_head, h, h + steal_count) {
+            for s := int(1); s < steal_count; s++ {
+                coro_worker_push_ring(w, batch[s])
+            }
+            return batch[0]
+        }
+    }
+    return nil
+}

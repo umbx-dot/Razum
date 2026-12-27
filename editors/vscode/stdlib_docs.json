@@ -679,6 +679,16 @@
         "desc": "Wait until any of ch1, ch2, or ch3 has a value. Returns (channel_index, value, ok).",
         "example": "idx, val, ok := threads.Select3(ch1, ch2, ch3)",
         "primary": true
+      },
+      {
+        "name": "threads.Yield",
+        "pkg": "threads",
+        "sig": "func threads.Yield()",
+        "params": [],
+        "returns": [],
+        "desc": "Cooperatively yield the current M:N coroutine back to the scheduler (no-op on OS threads).",
+        "example": "threads.Yield()",
+        "primary": true
       }
     ],
     "crypt": [
@@ -1096,7 +1106,7 @@
           "milliseconds int"
         ],
         "returns": [],
-        "desc": "Pause the current thread for the given number of milliseconds.",
+        "desc": "Pause the current coroutine (via the scheduler timer heap) or OS thread for the given number of milliseconds.",
         "example": "time.Sleep(100)",
         "primary": true
       }
@@ -11250,6 +11260,65 @@
       "example": "ln.Close()",
       "primary": true
     },
+    "net_coro_ensure_conn": {
+      "name": "net_coro_ensure_conn",
+      "pkg": "net",
+      "sig": "func net_coro_ensure_conn(conn *NetConn)",
+      "params": [
+        "conn *NetConn"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "net_coro_send_all": {
+      "name": "net_coro_send_all",
+      "pkg": "net",
+      "sig": "func net_coro_send_all(conn *NetConn, data *byte, size i32) bool",
+      "params": [
+        "conn *NetConn",
+        "data *byte",
+        "size i32"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "net_coro_read": {
+      "name": "net_coro_read",
+      "pkg": "net",
+      "sig": "func net_coro_read(conn *NetConn, buffer []byte) (int, error)",
+      "params": [
+        "conn *NetConn",
+        "buffer []byte"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "net_coro_accept": {
+      "name": "net_coro_accept",
+      "pkg": "net",
+      "sig": "func net_coro_accept(ln *NetListener, peer *NetAddress) int",
+      "params": [
+        "ln *NetListener",
+        "peer *NetAddress"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "net.ListenPacket": {
       "name": "net.ListenPacket",
       "pkg": "net",
@@ -17189,6 +17258,147 @@
       "example": "",
       "primary": false
     },
+    "coro_is_active": {
+      "name": "coro_is_active",
+      "pkg": "threads",
+      "sig": "func coro_is_active() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_has_work": {
+      "name": "coro_has_work",
+      "pkg": "threads",
+      "sig": "func coro_has_work() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_yield": {
+      "name": "coro_yield",
+      "pkg": "threads",
+      "sig": "func coro_yield()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_sleep_ms": {
+      "name": "coro_sleep_ms",
+      "pkg": "threads",
+      "sig": "func coro_sleep_ms(milliseconds u32) bool",
+      "params": [
+        "milliseconds u32"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_park_unlock": {
+      "name": "coro_park_unlock",
+      "pkg": "threads",
+      "sig": "func coro_park_unlock(wait_head *int, lock *int) bool",
+      "params": [
+        "wait_head *int",
+        "lock *int"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_unpark_one": {
+      "name": "coro_unpark_one",
+      "pkg": "threads",
+      "sig": "func coro_unpark_one(wait_head *int) bool",
+      "params": [
+        "wait_head *int"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_unpark_all": {
+      "name": "coro_unpark_all",
+      "pkg": "threads",
+      "sig": "func coro_unpark_all(wait_head *int)",
+      "params": [
+        "wait_head *int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_net_open": {
+      "name": "coro_net_open",
+      "pkg": "threads",
+      "sig": "func coro_net_open(fd int) int",
+      "params": [
+        "fd int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_net_wait": {
+      "name": "coro_net_wait",
+      "pkg": "threads",
+      "sig": "func coro_net_wait(pd int, is_write bool) bool",
+      "params": [
+        "pd int",
+        "is_write bool"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_net_close": {
+      "name": "coro_net_close",
+      "pkg": "threads",
+      "sig": "func coro_net_close(fd int, pd int)",
+      "params": [
+        "fd int",
+        "pd int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "threads.Yield": {
+      "name": "threads.Yield",
+      "pkg": "threads",
+      "sig": "func threads.Yield()",
+      "params": [],
+      "returns": [],
+      "desc": "Cooperatively yield the current M:N coroutine back to the scheduler (no-op on OS threads).",
+      "example": "threads.Yield()",
+      "primary": true
+    },
     "threads.NewChannel": {
       "name": "threads.NewChannel",
       "pkg": "threads",
@@ -17668,6 +17878,768 @@
         "group WaitGroup"
       ],
       "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_is_active": {
+      "name": "coro_impl_is_active",
+      "pkg": "threads",
+      "sig": "func coro_impl_is_active() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_has_work": {
+      "name": "coro_impl_has_work",
+      "pkg": "threads",
+      "sig": "func coro_impl_has_work() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_park_self": {
+      "name": "coro_park_self",
+      "pkg": "threads",
+      "sig": "func coro_park_self(c *Coro, kind i32)",
+      "params": [
+        "c *Coro",
+        "kind i32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_yield": {
+      "name": "coro_impl_yield",
+      "pkg": "threads",
+      "sig": "func coro_impl_yield()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_sleep": {
+      "name": "coro_impl_sleep",
+      "pkg": "threads",
+      "sig": "func coro_impl_sleep(milliseconds u32) bool",
+      "params": [
+        "milliseconds u32"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_park_unlock": {
+      "name": "coro_impl_park_unlock",
+      "pkg": "threads",
+      "sig": "func coro_impl_park_unlock(wait_head *int, lock *int) bool",
+      "params": [
+        "wait_head *int",
+        "lock *int"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_unpark_one": {
+      "name": "coro_impl_unpark_one",
+      "pkg": "threads",
+      "sig": "func coro_impl_unpark_one(wait_head *int) bool",
+      "params": [
+        "wait_head *int"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_unpark_all": {
+      "name": "coro_impl_unpark_all",
+      "pkg": "threads",
+      "sig": "func coro_impl_unpark_all(wait_head *int)",
+      "params": [
+        "wait_head *int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_net_wait": {
+      "name": "coro_impl_net_wait",
+      "pkg": "threads",
+      "sig": "func coro_impl_net_wait(pd_raw int, is_write bool) bool",
+      "params": [
+        "pd_raw int",
+        "is_write bool"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_arena_try_map": {
+      "name": "coro_arena_try_map",
+      "pkg": "threads",
+      "sig": "func coro_arena_try_map(bytes int) int",
+      "params": [
+        "bytes int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_arena_init": {
+      "name": "coro_arena_init",
+      "pkg": "threads",
+      "sig": "func coro_arena_init() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_alloc_fresh": {
+      "name": "coro_alloc_fresh",
+      "pkg": "threads",
+      "sig": "func coro_alloc_fresh() *Coro",
+      "params": [],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_alloc_ext_locked": {
+      "name": "coro_alloc_ext_locked",
+      "pkg": "threads",
+      "sig": "func coro_alloc_ext_locked() *Coro",
+      "params": [],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_alloc_external": {
+      "name": "coro_alloc_external",
+      "pkg": "threads",
+      "sig": "func coro_alloc_external() *Coro",
+      "params": [],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_alloc": {
+      "name": "coro_alloc",
+      "pkg": "threads",
+      "sig": "func coro_alloc(w *CoroWorker) *Coro",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_recycle": {
+      "name": "coro_recycle",
+      "pkg": "threads",
+      "sig": "func coro_recycle(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_ensure_init": {
+      "name": "coro_ensure_init",
+      "pkg": "threads",
+      "sig": "func coro_ensure_init() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_init_frame": {
+      "name": "coro_init_frame",
+      "pkg": "threads",
+      "sig": "func coro_init_frame(c *Coro, work func(int) , argument int)",
+      "params": [
+        "c *Coro",
+        "work func(int"
+      ],
+      "returns": [
+        ", argument int)"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_switch_ctx": {
+      "name": "coro_switch_ctx",
+      "pkg": "threads",
+      "sig": "func coro_switch_ctx(from *CoroContext, to *CoroContext)",
+      "params": [
+        "from *CoroContext",
+        "to *CoroContext"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_get_rsp": {
+      "name": "coro_get_rsp",
+      "pkg": "threads",
+      "sig": "func coro_get_rsp() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_trampoline_addr": {
+      "name": "coro_trampoline_addr",
+      "pkg": "threads",
+      "sig": "func coro_trampoline_addr() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_now_ns": {
+      "name": "coro_now_ns",
+      "pkg": "threads",
+      "sig": "func coro_now_ns() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_current": {
+      "name": "coro_current",
+      "pkg": "threads",
+      "sig": "func coro_current() *Coro",
+      "params": [],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_current_worker": {
+      "name": "coro_current_worker",
+      "pkg": "threads",
+      "sig": "func coro_current_worker() *CoroWorker",
+      "params": [],
+      "returns": [
+        "*CoroWorker"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_store_rel": {
+      "name": "coro_store_rel",
+      "pkg": "threads",
+      "sig": "func coro_store_rel(target *int, value int)",
+      "params": [
+        "target *int",
+        "value int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_spin_lock": {
+      "name": "coro_spin_lock",
+      "pkg": "threads",
+      "sig": "func coro_spin_lock(lock *int)",
+      "params": [
+        "lock *int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_spin_unlock": {
+      "name": "coro_spin_unlock",
+      "pkg": "threads",
+      "sig": "func coro_spin_unlock(lock *int)",
+      "params": [
+        "lock *int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_pd_alloc": {
+      "name": "coro_pd_alloc",
+      "pkg": "threads",
+      "sig": "func coro_pd_alloc() *CoroPollDesc",
+      "params": [],
+      "returns": [
+        "*CoroPollDesc"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_net_open": {
+      "name": "coro_impl_net_open",
+      "pkg": "threads",
+      "sig": "func coro_impl_net_open(fd int) int",
+      "params": [
+        "fd int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_signal_slot": {
+      "name": "coro_signal_slot",
+      "pkg": "threads",
+      "sig": "func coro_signal_slot(slot *int) *Coro",
+      "params": [
+        "slot *int"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_net_close": {
+      "name": "coro_impl_net_close",
+      "pkg": "threads",
+      "sig": "func coro_impl_net_close(fd int, pd_raw int)",
+      "params": [
+        "fd int",
+        "pd_raw int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_arm_slot": {
+      "name": "coro_arm_slot",
+      "pkg": "threads",
+      "sig": "func coro_arm_slot(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_epoll_wait_ns": {
+      "name": "coro_epoll_wait_ns",
+      "pkg": "threads",
+      "sig": "func coro_epoll_wait_ns(events *LinuxEpollEvent, max_events int, block bool, rem_ns int) int",
+      "params": [
+        "events *LinuxEpollEvent",
+        "max_events int",
+        "block bool",
+        "rem_ns int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_collect_ready": {
+      "name": "coro_collect_ready",
+      "pkg": "threads",
+      "sig": "func coro_collect_ready(w *CoroWorker, first **Coro, pushed *int, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "first **Coro",
+        "pushed *int",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_poll_io": {
+      "name": "coro_poll_io",
+      "pkg": "threads",
+      "sig": "func coro_poll_io(w *CoroWorker, block bool) *Coro",
+      "params": [
+        "w *CoroWorker",
+        "block bool"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_global_push_batch": {
+      "name": "coro_global_push_batch",
+      "pkg": "threads",
+      "sig": "func coro_global_push_batch(head *Coro, tail *Coro, count int)",
+      "params": [
+        "head *Coro",
+        "tail *Coro",
+        "count int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_global_push": {
+      "name": "coro_global_push",
+      "pkg": "threads",
+      "sig": "func coro_global_push(c *Coro)",
+      "params": [
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_worker_push_ring": {
+      "name": "coro_worker_push_ring",
+      "pkg": "threads",
+      "sig": "func coro_worker_push_ring(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_worker_push": {
+      "name": "coro_worker_push",
+      "pkg": "threads",
+      "sig": "func coro_worker_push(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_inbox_push": {
+      "name": "coro_inbox_push",
+      "pkg": "threads",
+      "sig": "func coro_inbox_push(target *CoroWorker, c *Coro) bool",
+      "params": [
+        "target *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_drain_list_to_worker": {
+      "name": "coro_drain_list_to_worker",
+      "pkg": "threads",
+      "sig": "func coro_drain_list_to_worker(w *CoroWorker, head *Coro) *Coro",
+      "params": [
+        "w *CoroWorker",
+        "head *Coro"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_ready_ext": {
+      "name": "coro_ready_ext",
+      "pkg": "threads",
+      "sig": "func coro_ready_ext(c *Coro)",
+      "params": [
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_ready": {
+      "name": "coro_ready",
+      "pkg": "threads",
+      "sig": "func coro_ready(c *Coro)",
+      "params": [
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_global_pop_batch": {
+      "name": "coro_global_pop_batch",
+      "pkg": "threads",
+      "sig": "func coro_global_pop_batch(w *CoroWorker) *Coro",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_worker_pop": {
+      "name": "coro_worker_pop",
+      "pkg": "threads",
+      "sig": "func coro_worker_pop(w *CoroWorker) *Coro",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_on_exit": {
+      "name": "coro_on_exit",
+      "pkg": "threads",
+      "sig": "func coro_on_exit(c *Coro)",
+      "params": [
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_post_switch": {
+      "name": "coro_post_switch",
+      "pkg": "threads",
+      "sig": "func coro_post_switch(w *CoroWorker)",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_run_one": {
+      "name": "coro_run_one",
+      "pkg": "threads",
+      "sig": "func coro_run_one(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_worker_loop": {
+      "name": "coro_worker_loop",
+      "pkg": "threads",
+      "sig": "func coro_worker_loop(arg int)",
+      "params": [
+        "arg int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_signal_poller": {
+      "name": "coro_signal_poller",
+      "pkg": "threads",
+      "sig": "func coro_signal_poller()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_maybe_start_worker": {
+      "name": "coro_maybe_start_worker",
+      "pkg": "threads",
+      "sig": "func coro_maybe_start_worker() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_wake_workers": {
+      "name": "coro_wake_workers",
+      "pkg": "threads",
+      "sig": "func coro_wake_workers(count int)",
+      "params": [
+        "count int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_steal": {
+      "name": "coro_steal",
+      "pkg": "threads",
+      "sig": "func coro_steal(w *CoroWorker) *Coro",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_worker_timer_grow": {
+      "name": "coro_worker_timer_grow",
+      "pkg": "threads",
+      "sig": "func coro_worker_timer_grow(w *CoroWorker) bool",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_timer_add": {
+      "name": "coro_timer_add",
+      "pkg": "threads",
+      "sig": "func coro_timer_add(w *CoroWorker, c *Coro, deadline int)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro",
+        "deadline int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_timer_pop_locked": {
+      "name": "coro_timer_pop_locked",
+      "pkg": "threads",
+      "sig": "func coro_timer_pop_locked(w *CoroWorker) *Coro",
+      "params": [
+        "w *CoroWorker"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_poll_worker_timers": {
+      "name": "coro_poll_worker_timers",
+      "pkg": "threads",
+      "sig": "func coro_poll_worker_timers(owner *CoroWorker, victim *CoroWorker, now int, out_first **Coro) int",
+      "params": [
+        "owner *CoroWorker",
+        "victim *CoroWorker",
+        "now int",
+        "out_first **Coro"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_poll_timers_all": {
+      "name": "coro_poll_timers_all",
+      "pkg": "threads",
+      "sig": "func coro_poll_timers_all(w *CoroWorker, now int, out_first **Coro) int",
+      "params": [
+        "w *CoroWorker",
+        "now int",
+        "out_first **Coro"
+      ],
+      "returns": [
+        "int"
+      ],
       "desc": "",
       "example": "",
       "primary": false
@@ -21987,7 +22959,7 @@
         "milliseconds int"
       ],
       "returns": [],
-      "desc": "Pause the current thread for the given number of milliseconds.",
+      "desc": "Pause the current coroutine (via the scheduler timer heap) or OS thread for the given number of milliseconds.",
       "example": "time.Sleep(100)",
       "primary": true
     },

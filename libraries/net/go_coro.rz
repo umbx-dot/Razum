@@ -1,0 +1,72 @@
+import (
+    net.address
+    net.socket
+    net.transfer
+    net.transport
+    net.types
+    threads.coro_hooks
+)
+
+func net_coro_ensure_conn(conn *NetConn) {
+    if !conn.nonblock {
+        net_set_blocking(conn.socket, false)
+        conn.nonblock = true
+    }
+    if conn.poll_desc == 0 {
+        conn.poll_desc = coro_net_open(conn.socket)
+    }
+}
+
+func net_coro_send_all(conn *NetConn, data *byte, size i32) bool {
+    net_coro_ensure_conn(conn)
+    var sent_total i32 = 0
+    for sent_total < size {
+        var n i32 = net_send(conn.socket, &data[sent_total], size - sent_total)
+        if n > 0 {
+            sent_total += n
+            continue
+        }
+        if net_would_block(n) && coro_net_wait(conn.poll_desc, true) {
+            continue
+        }
+        return false
+    }
+    return true
+}
+
+func net_coro_read(conn *NetConn, buffer []byte) (int, error) {
+    net_coro_ensure_conn(conn)
+    for {
+        var got i32 = net_receive(conn.socket, &buffer[0], i32(buffer.length))
+        if got > 0 {
+            return int(got), nil
+        }
+        if got == 0 {
+            return 0, "EOF"
+        }
+        if net_would_block(got) && coro_net_wait(conn.poll_desc, false) {
+            continue
+        }
+        return 0, "read failed"
+    }
+}
+
+func net_coro_accept(ln *NetListener, peer *NetAddress) int {
+    if !ln.nonblock {
+        net_set_blocking(ln.socket, false)
+        ln.nonblock = true
+    }
+    if ln.poll_desc == 0 {
+        ln.poll_desc = coro_net_open(ln.socket)
+    }
+    for {
+        var sock int = net_accept(ln.socket, peer)
+        if sock >= 0 {
+            return sock
+        }
+        if net_would_block(i32(sock)) && coro_net_wait(ln.poll_desc, false) {
+            continue
+        }
+        return -1
+    }
+}

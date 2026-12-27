@@ -1,0 +1,10 @@
+import (
+    threads.thread
+)
+
+func __rz_coro_spawn(work func(int), argument int) {
+    var handle int = thread_start(work, argument)
+    if handle != 0 {
+        thread_detach(handle)
+    }
+}

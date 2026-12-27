@@ -1,129 +1,119 @@
 CORE_RECIPES = [
     (
         "errors",
-        "Error Handling with check(err)",
-        "Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and pass err to a tiny helper.",
+        "Error Handling with check(err) and Custom Errors",
+        "Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and handle errors with a tiny helper.",
         '''import (
     "fmt"
     "os"
 )
 
+// Reusable helper: stops the program immediately if an error happened.
 func check(err error) {
     if err != nil {
         panic(err)
     }
 }
 
+// Returning (int, error): return nil on success, or a message string on failure.
+func divide(a int, b int) (int, error) {
+    if b == 0 {
+        return 0, "cannot divide by zero"
+    }
+    return a / b, nil
+}
+
 func main() {
+    // Check an error directly with if err != nil.
+    q, derr := divide(20, 4)
+    if derr != nil {
+        fmt.Println("Math error:", derr)
+        os.Exit(1)
+    }
+    fmt.Println("20 / 4 =", q)
+
+    // Or pass the error straight to check() for concise scripts.
     err := os.WriteFile("hello.txt", "Razum 0.4\\n")
     check(err)
 
     content, rerr := os.ReadFile("hello.txt")
     check(rerr)
-    fmt.Println(content)
+    fmt.Print(content)
+    _ = os.Remove("hello.txt")
 }''',
-        "error check panic multi return unpack nil",
+        "error check panic multi return unpack nil custom error",
     ),
     (
-        "files",
-        "Read, Write, and Append Files",
-        "Import os for everyday file operations. os.ReadFile automatically frees the returned string when it goes out of scope.",
+        "cli",
+        "Command-Line Arguments, Environment Variables, and Exit Codes",
+        "Read arguments directly from os.Args without declaring main parameters, look up environment variables with os.Getenv, and exit with os.Exit.",
         '''import (
     "fmt"
     "os"
+    "text"
 )
 
 func main() {
-    if err := os.WriteFile("notes.txt", "line 1\\n"); err != nil {
-        panic(err)
+    // os.Args[0] is the executable path; user arguments start at index 1.
+    if len(os.Args) < 2 {
+        fmt.Println("Usage:", os.Args[0], "<count>")
+        os.Exit(1)
     }
-    _ = os.AppendFile("notes.txt", "line 2\\n")
 
-    if os.Exists("notes.txt") {
-        sz, _ := os.FileSize("notes.txt")
-        body, _ := os.ReadFile("notes.txt")
-        fmt.Println("bytes:", sz)
-        fmt.Print(body)
+    // Parse the first argument from text into an integer.
+    count, err := text.ParseInt(os.Args[1])
+    if err != nil {
+        fmt.Println("Invalid number:", os.Args[1])
+        os.Exit(1)
     }
-    _ = os.Remove("notes.txt")
+
+    // Read an environment variable (returns "" if not set).
+    user := os.Getenv("USER")
+    if len(user) == 0 {
+        user = "friend"
+    }
+    fmt.Println("Hello", user, "- pid:", os.Getpid(), "count:", count)
 }''',
-        "read file write file append file delete exists filesize os",
+        "args cli argv flags getenv env exit pid os.Args",
     ),
     (
-        "strings",
-        "Reverse, Trim, Replace, and Parse Strings",
-        "Use the text package for high-level string helpers that return managed strings automatically.",
+        "structs",
+        "Structs, Methods, defer, and Automatic Cleanup",
+        "Group fields with type Name struct, attach methods with a receiver, use defer for guaranteed cleanup, and clone() when an independent copy needs to escape scope.",
         '''import (
     "fmt"
     "text"
 )
 
-func main() {
-    clean := text.Trim("   Hello Razum   ")
-    fmt.Println("Reversed:", text.Reverse(clean))
-    fmt.Println("Upper:", text.ToUpper(clean))
-    fmt.Println("Replaced:", text.Replace(clean, "Razum", "World"))
+type User struct {
+    name string
+    score int
+}
 
-    n, err := text.ParseInt("42")
-    if err == nil {
-        fmt.Println("Parsed:", n * 2, "As text:", text.Int(n * 2))
-    }
-}''',
-        "reverse string trim uppercase lowercase replace parse int text",
-    ),
-    (
-        "slices",
-        "Slice Literals, Sub-slicing, and append()",
-        "Build dynamic slices with []T{...}, grow them with append(s, x), and take zero-copy bounds-checked views with s[lo:hi], s[:hi], or s[lo:].",
-        '''import (
-    "fmt"
-)
+// Value receiver: reads fields without mutating the caller's struct.
+func (u User) describe() string {
+    return f"{u.name} (score: {u.score})"
+}
 
-func sum_all(xs []int) int {
-    total := 0
-    for i := 0; i < len(xs); i++ {
-        total += xs[i]
-    }
-    return total
+// Pointer receiver: mutates the struct in place.
+func (u *User) add_points(pts int) {
+    u.score += pts
 }
 
 func main() {
-    nums := []int{10, 20, 30}
-    nums = append(nums, 40, 50)
-    mid := nums[1:4]
-    fmt.Println("len:", len(nums), "mid sum:", sum_all(mid), "first two:", sum_all(nums[:2]))
+    // defer runs automatically when main() returns, in reverse order.
+    defer fmt.Println("Cleanup finished.")
+
+    var u User
+    u.name = "Alice"
+    u.score = 10
+    u.add_points(25)
+
+    // b := a creates a zero-cost alias; use clone() for an independent copy.
+    tag := text.ToUpper(u.name)
+    saved := clone(tag)
+    fmt.Println(u.describe(), "tag:", saved)
 }''',
-        "slice literal append subslice range view dynamic array",
-    ),
-    (
-        "channels",
-        "Threads and Passing Strings over Channels",
-        "Spawn background OS threads with go and pass strings safely through threads.NewStringChannel without manual locks or pointer casts.",
-        '''import (
-    "fmt"
-    "text"
-    "threads"
-)
-
-func worker(in_ch *StringChannel, out_ch *StringChannel) {
-    msg, ok := in_ch.Receive()
-    if ok {
-        out_ch.Send(text.Reverse(msg))
-    }
-}
-
-func main() {
-    in_ch := threads.NewStringChannel(4)
-    out_ch := threads.NewStringChannel(4)
-    defer in_ch.Free()
-    defer out_ch.Free()
-
-    go worker(in_ch, out_ch)
-
-    in_ch.Send("Hello Razum")
-    reply, _ := out_ch.Receive()
-    fmt.Println("Reversed:", reply)
-}''',
-        "threads channel goroutine go send receive string concurrent",
+        "struct method receiver pointer defer ownership clone raii",
     ),
 ]

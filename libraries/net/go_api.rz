@@ -10,6 +10,8 @@ type NetConn struct {
     socket int
     open bool
     is_udp bool
+    nonblock bool
+    poll_desc int
     peer NetAddress
     local NetAddress
 }
@@ -17,6 +19,8 @@ type NetConn struct {
 type NetListener struct {
     socket int
     open bool
+    nonblock bool
+    poll_desc int
     address NetAddress
 }
 

@@ -84,7 +84,7 @@
     
 <h1><code>time.Sleep</code></h1>
 <p class="lead">Package <a href="/docs/stdlib/time/"><code>time</code></a> | kind: <code>func</code></p>
-<p>Pause the current thread for the given number of milliseconds.</p><div class="sig-box"><pre><code class="lang-razum">func time__Sleep(milliseconds int)</code></pre></div><h2>Usage Example</h2>
+<p>Pause the current coroutine (via the scheduler timer heap) or OS thread for the given number of milliseconds.</p><div class="sig-box"><pre><code class="lang-razum">func time__Sleep(milliseconds int)</code></pre></div><h2>Usage Example</h2>
 <pre><code class="lang-razum">time.Sleep(100)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
     &quot;time&quot;
@@ -93,6 +93,9 @@
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func time__Sleep(milliseconds int) {
     if milliseconds &lt;= 0 {
+        return
+    }
+    if coro_sleep_ms(u32(milliseconds)) {
         return
     }
     if LINUX_32BIT {
@@ -109,7 +112,7 @@
     for system_call(SYS_NANOSLEEP, int(&amp;ts[0]), int(&amp;ts[0]), 0, 0) == EINTR {
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/linux/time_sleep.rz#L5" target="_blank" rel="noopener">libraries/time/linux/time_sleep.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/windows/time_sleep.rz#L5" target="_blank" rel="noopener">libraries/time/windows/time_sleep.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/linux/time_sleep.rz#L6" target="_blank" rel="noopener">libraries/time/linux/time_sleep.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/windows/time_sleep.rz#L5" target="_blank" rel="noopener">libraries/time/windows/time_sleep.rz:5</a></p>
 
   </main>
 </div>

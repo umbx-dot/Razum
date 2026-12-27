@@ -2,4 +2,6 @@ type WaitGroup struct {
     lock int
     finished int
     count int
+    waiters int
+    coro_waiters int
 }

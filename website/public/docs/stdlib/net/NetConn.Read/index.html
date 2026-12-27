@@ -100,6 +100,12 @@ n, err := conn.Read(buf)</code></pre><h2>Import</h2>
     if buffer.length == 0 {
         return 0, nil
     }
+    if coro_is_active() {
+        var n int
+        var err error
+        n, err = net_coro_read(conn, buffer)
+        return n, err
+    }
     var got i32 = net_receive(conn.socket, &amp;buffer[0], i32(buffer.length))
     if got &lt; 0 {
         return 0, &quot;read failed&quot;
@@ -109,7 +115,7 @@ n, err := conn.Read(buf)</code></pre><h2>Import</h2>
     }
     return int(got), nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_conn.rz#L59" target="_blank" rel="noopener">libraries/net/go_conn.rz:59</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/go_conn.rz#L72" target="_blank" rel="noopener">libraries/net/go_conn.rz:72</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/NetConn.Write/">NetConn.Write</a></li><li><a href="/docs/stdlib/net/NetConn.WriteString/">NetConn.WriteString</a></li><li><a href="/docs/stdlib/net/NetConn.SetTimeout/">NetConn.SetTimeout</a></li><li><a href="/docs/stdlib/net/NetConn.SetNoDelay/">NetConn.SetNoDelay</a></li><li><a href="/docs/stdlib/net/NetConn.Socket/">NetConn.Socket</a></li><li><a href="/docs/stdlib/net/NetConn.LocalPort/">NetConn.LocalPort</a></li><li><a href="/docs/stdlib/net/NetConn.RemotePort/">NetConn.RemotePort</a></li><li><a href="/docs/stdlib/net/NetConn.Close/">NetConn.Close</a></li><li><a href="/docs/stdlib/net/NetListener.Accept/">NetListener.Accept</a></li><li><a href="/docs/stdlib/net/NetListener.Port/">NetListener.Port</a></li><li><a href="/docs/stdlib/net/NetListener.Socket/">NetListener.Socket</a></li><li><a href="/docs/stdlib/net/NetListener.Close/">NetListener.Close</a></li></ul>
 
   </main>

@@ -82,70 +82,177 @@
   <main class="wiki-main">
     <div class="crumb"><a href="/docs/">Docs</a> / Cookbook</div>
     <h1>Cookbook &amp; Everyday Recipes</h1>
-<p class="lead">Short, complete, copy-pasteable examples for everyday tasks in Razum 0.4: error checking, files, strings, threads, channels, networking, HTTP, and crypto.</p>
-<div class="toc-box"><p class="toc-title">Recipes</p><ul><li><a href="#errors">Error Handling with check(err)</a></li><li><a href="#files">Read, Write, and Append Files</a></li><li><a href="#strings">Reverse, Trim, Replace, and Parse Strings</a></li><li><a href="#slices">Slice Literals, Sub-slicing, and append()</a></li><li><a href="#channels">Threads and Passing Strings over Channels</a></li><li><a href="#tcp">Simple TCP Server and Client</a></li><li><a href="#poller">High-Concurrency TCP Server (100k+ Connections)</a></li><li><a href="#udp">UDP Server and Batched Packets (sendmmsg)</a></li><li><a href="#http">HTTP / HTTPS Client Request</a></li><li><a href="#timing">Benchmarking Time, JSON, and SHA-256</a></li></ul></div>
-<h2 id="errors">Error Handling with check(err)</h2>
-<p>Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and pass err to a tiny helper.</p>
+<p class="lead">20 complete, commented, compile-verified examples for everyday Razum 0.4 programs: error handling, CLI tools, files, strings, slices, M:N coroutines, channels, TCP/UDP servers, HTTP, JSON, and hardware crypto.</p>
+<div class="toc-box"><p class="toc-title" style="margin-top:0.65rem;">Language & Everyday Basics</p><ul><li><a href="#errors">Error Handling with check(err) and Custom Errors</a></li><li><a href="#cli">Command-Line Arguments, Environment Variables, and Exit Codes</a></li><li><a href="#structs">Structs, Methods, defer, and Automatic Cleanup</a></li><li><a href="#files">Read, Write, Append, and Binary Files</a></li><li><a href="#strings">Strings, Interpolation, and []byte Conversions</a></li><li><a href="#slices">Slice Literals, Sub-slicing, and append()</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Concurrency: Coroutines, Channels & OS Threads</p><ul><li><a href="#coroutines">Lightweight Coroutines (go) vs OS Threads (go thread)</a></li><li><a href="#channels">Passing Strings and Integers Over Channels</a></li><li><a href="#select">Multiplexing Channels with threads.Select2 and Worker Pools</a></li><li><a href="#sleep_yield">Concurrent Timers (time.Sleep) and Cooperative Yielding</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">Networking & Web</p><ul><li><a href="#tcp_server">Concurrent TCP Echo Server (1 Coroutine per Client)</a></li><li><a href="#tcp_client">TCP Client with Timeout</a></li><li><a href="#poller">Bare-Metal Event-Loop TCP Server (100k+ Connections)</a></li><li><a href="#udp">UDP Server and Client (Datagrams)</a></li><li><a href="#http_server">HTTP Web Server with Routes and JSON</a></li><li><a href="#http_client">HTTP / HTTPS Client (GET and POST)</a></li></ul><p class="toc-title" style="margin-top:0.65rem;">JSON, Crypto & Performance</p><ul><li><a href="#json">Parsing JSON Objects with json.Parse</a></li><li><a href="#sha256">Hashing Bytes with Hardware-Accelerated SHA-256</a></li><li><a href="#aes_gcm">Authenticated Encryption with AES-GCM</a></li><li><a href="#timing">Benchmarking Code and Sorting Slices</a></li></ul></div>
+<h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">Language & Everyday Basics</h2>
+<h3 id="errors">Error Handling with check(err) and Custom Errors</h3>
+<p>Functions that can fail return an error as their last value (nil means success). Unpack both values with a, err := ... and handle errors with a tiny helper.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;os&quot;
 )
 
+// Reusable helper: stops the program immediately if an error happened.
 func check(err error) {
     if err != nil {
         panic(err)
     }
 }
 
+// Returning (int, error): return nil on success, or a message string on failure.
+func divide(a int, b int) (int, error) {
+    if b == 0 {
+        return 0, &quot;cannot divide by zero&quot;
+    }
+    return a / b, nil
+}
+
 func main() {
+    // Check an error directly with if err != nil.
+    q, derr := divide(20, 4)
+    if derr != nil {
+        fmt.Println(&quot;Math error:&quot;, derr)
+        os.Exit(1)
+    }
+    fmt.Println(&quot;20 / 4 =&quot;, q)
+
+    // Or pass the error straight to check() for concise scripts.
     err := os.WriteFile(&quot;hello.txt&quot;, &quot;Razum 0.4\n&quot;)
     check(err)
 
     content, rerr := os.ReadFile(&quot;hello.txt&quot;)
     check(rerr)
-    fmt.Println(content)
+    fmt.Print(content)
+    _ = os.Remove(&quot;hello.txt&quot;)
 }</code></pre>
-<h2 id="files">Read, Write, and Append Files</h2>
-<p>Import os for everyday file operations. os.ReadFile automatically frees the returned string when it goes out of scope.</p>
+<h3 id="cli">Command-Line Arguments, Environment Variables, and Exit Codes</h3>
+<p>Read arguments directly from os.Args without declaring main parameters, look up environment variables with os.Getenv, and exit with os.Exit.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;os&quot;
+    &quot;text&quot;
+)
+
+func main() {
+    // os.Args[0] is the executable path; user arguments start at index 1.
+    if len(os.Args) &lt; 2 {
+        fmt.Println(&quot;Usage:&quot;, os.Args[0], &quot;&lt;count&gt;&quot;)
+        os.Exit(1)
+    }
+
+    // Parse the first argument from text into an integer.
+    count, err := text.ParseInt(os.Args[1])
+    if err != nil {
+        fmt.Println(&quot;Invalid number:&quot;, os.Args[1])
+        os.Exit(1)
+    }
+
+    // Read an environment variable (returns &quot;&quot; if not set).
+    user := os.Getenv(&quot;USER&quot;)
+    if len(user) == 0 {
+        user = &quot;friend&quot;
+    }
+    fmt.Println(&quot;Hello&quot;, user, &quot;- pid:&quot;, os.Getpid(), &quot;count:&quot;, count)
+}</code></pre>
+<h3 id="structs">Structs, Methods, defer, and Automatic Cleanup</h3>
+<p>Group fields with type Name struct, attach methods with a receiver, use defer for guaranteed cleanup, and clone() when an independent copy needs to escape scope.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;text&quot;
+)
+
+type User struct {
+    name string
+    score int
+}
+
+// Value receiver: reads fields without mutating the caller&#x27;s struct.
+func (u User) describe() string {
+    return f&quot;{u.name} (score: {u.score})&quot;
+}
+
+// Pointer receiver: mutates the struct in place.
+func (u *User) add_points(pts int) {
+    u.score += pts
+}
+
+func main() {
+    // defer runs automatically when main() returns, in reverse order.
+    defer fmt.Println(&quot;Cleanup finished.&quot;)
+
+    var u User
+    u.name = &quot;Alice&quot;
+    u.score = 10
+    u.add_points(25)
+
+    // b := a creates a zero-cost alias; use clone() for an independent copy.
+    tag := text.ToUpper(u.name)
+    saved := clone(tag)
+    fmt.Println(u.describe(), &quot;tag:&quot;, saved)
+}</code></pre>
+<h3 id="files">Read, Write, Append, and Binary Files</h3>
+<p>Import os for everyday file and directory operations. Strings and byte slices returned by os.ReadFile and os.ReadBytes are freed automatically when they leave scope.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;os&quot;
 )
 
 func main() {
+    // Write a new text file (overwrites if it already exists).
     if err := os.WriteFile(&quot;notes.txt&quot;, &quot;line 1\n&quot;); err != nil {
         panic(err)
     }
+    // Append a second line; discard the error explicitly with _.
     _ = os.AppendFile(&quot;notes.txt&quot;, &quot;line 2\n&quot;)
 
-    if os.Exists(&quot;notes.txt&quot;) {
+    if os.Exists(&quot;notes.txt&quot;) &amp;&amp; os.IsFile(&quot;notes.txt&quot;) {
         sz, _ := os.FileSize(&quot;notes.txt&quot;)
         body, _ := os.ReadFile(&quot;notes.txt&quot;)
-        fmt.Println(&quot;bytes:&quot;, sz)
+        fmt.Println(&quot;Text file bytes:&quot;, sz)
         fmt.Print(body)
     }
+
+    // Write and read raw binary bytes with []byte.
+    raw := []byte{0x52, 0x5A, 0x00, 0x04}
+    _ = os.WriteBytes(&quot;header.bin&quot;, raw)
+    loaded, rerr := os.ReadBytes(&quot;header.bin&quot;)
+    if rerr == nil {
+        fmt.Println(&quot;Binary bytes read:&quot;, len(loaded), &quot;first byte:&quot;, int(loaded[0]))
+    }
+
+    // Clean up both temporary files.
     _ = os.Remove(&quot;notes.txt&quot;)
+    _ = os.Remove(&quot;header.bin&quot;)
 }</code></pre>
-<h2 id="strings">Reverse, Trim, Replace, and Parse Strings</h2>
-<p>Use the text package for high-level string helpers that return managed strings automatically.</p>
+<h3 id="strings">Strings, Interpolation, and []byte Conversions</h3>
+<p>Use the text package for managed string helpers, f-strings for formatting, and []byte(s) / string(b) to convert between strings and byte slices.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;text&quot;
 )
 
 func main() {
+    // Trim whitespace and transform text (results are auto-freed).
     clean := text.Trim(&quot;   Hello Razum   &quot;)
     fmt.Println(&quot;Reversed:&quot;, text.Reverse(clean))
     fmt.Println(&quot;Upper:&quot;, text.ToUpper(clean))
     fmt.Println(&quot;Replaced:&quot;, text.Replace(clean, &quot;Razum&quot;, &quot;World&quot;))
 
+    // Convert a string to []byte (e.g. for sockets or hashing) and back.
+    bytes := []byte(clean)
+    bytes[0] = byte(104)
+    back := string(bytes)
+    fmt.Println(&quot;Modified bytes:&quot;, back, &quot;len:&quot;, len(bytes))
+
+    // Parse numbers and format values with f&quot;...&quot; interpolation.
     n, err := text.ParseInt(&quot;42&quot;)
     if err == nil {
-        fmt.Println(&quot;Parsed:&quot;, n * 2, &quot;As text:&quot;, text.Int(n * 2))
+        msg := f&quot;double({n}) = {n * 2}&quot;
+        fmt.Println(msg)
     }
 }</code></pre>
-<h2 id="slices">Slice Literals, Sub-slicing, and append()</h2>
-<p>Build dynamic slices with []T{...}, grow them with append(s, x), and take zero-copy bounds-checked views with s[lo:hi], s[:hi], or s[lo:].</p>
+<h3 id="slices">Slice Literals, Sub-slicing, and append()</h3>
+<p>Build dynamic slices with []T{...}, grow them with append(s, x), iterate with range, and take zero-copy bounds-checked views with s[lo:hi], s[:hi], or s[lo:].</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
 )
@@ -159,13 +266,58 @@ func sum_all(xs []int) int {
 }
 
 func main() {
+    // Create a dynamic slice literal and append extra elements.
     nums := []int{10, 20, 30}
     nums = append(nums, 40, 50)
+
+    // Zero-copy sub-slices share memory with nums (bounds-checked).
     mid := nums[1:4]
-    fmt.Println(&quot;len:&quot;, len(nums), &quot;mid sum:&quot;, sum_all(mid), &quot;first two:&quot;, sum_all(nums[:2]))
+    head := nums[:2]
+    tail := nums[3:]
+
+    fmt.Println(&quot;len:&quot;, len(nums), &quot;mid:&quot;, sum_all(mid), &quot;head:&quot;, sum_all(head), &quot;tail:&quot;, sum_all(tail))
 }</code></pre>
-<h2 id="channels">Threads and Passing Strings over Channels</h2>
-<p>Spawn background OS threads with go and pass strings safely through threads.NewStringChannel without manual locks or pointer casts.</p>
+<h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">Concurrency: Coroutines, Channels & OS Threads</h2>
+<h3 id="coroutines">Lightweight Coroutines (go) vs OS Threads (go thread)</h3>
+<p>Use go for lightweight M:N coroutines scheduled across all CPU cores (ideal for thousands of concurrent tasks or connections). Use go thread when you explicitly want a dedicated 1:1 OS thread.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;threads&quot;
+)
+
+func main() {
+    // WaitGroup tracks how many concurrent tasks are still running (zero-initialized).
+    var wg WaitGroup
+    ch := threads.NewChannel(64)
+    defer ch.Free()
+
+    // Launch 10 lightweight M:N coroutines on the work-stealing scheduler.
+    for i := 0; i &lt; 10; i++ {
+        wait_group_add(wg, 1)
+        go func(id int) {
+            ch.Send(id * id)
+            wait_group_done(wg)
+        }(i)
+    }
+
+    // Launch a dedicated 1:1 OS thread (e.g. for blocking C FFI or CPU pinning).
+    wait_group_add(wg, 1)
+    go thread func() {
+        ch.Send(1000)
+        wait_group_done(wg)
+    }()
+
+    // Wait for every coroutine and thread to finish, then sum all 11 values.
+    wait_group_wait(wg)
+    total := 0
+    for i := 0; i &lt; 11; i++ {
+        v, _ := ch.Receive()
+        total += v
+    }
+    fmt.Println(&quot;Total:&quot;, total)
+}</code></pre>
+<h3 id="channels">Passing Strings and Integers Over Channels</h3>
+<p>Pass strings safely between coroutines or OS threads with threads.NewStringChannel (copies payloads cleanly with automatic cleanup) or ints with threads.NewChannel.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;text&quot;
@@ -173,8 +325,12 @@ func main() {
 )
 
 func worker(in_ch *StringChannel, out_ch *StringChannel) {
-    msg, ok := in_ch.Receive()
-    if ok {
+    // Loop until the input channel is closed (ok becomes false).
+    for {
+        msg, ok := in_ch.Receive()
+        if !ok {
+            break
+        }
         out_ch.Send(text.Reverse(msg))
     }
 }
@@ -185,25 +341,99 @@ func main() {
     defer in_ch.Free()
     defer out_ch.Free()
 
+    // Start the worker coroutine in the background.
     go worker(in_ch, out_ch)
 
+    // Send two messages, then close in_ch so the worker exits cleanly.
     in_ch.Send(&quot;Hello Razum&quot;)
-    reply, _ := out_ch.Receive()
-    fmt.Println(&quot;Reversed:&quot;, reply)
+    in_ch.Send(&quot;Coroutines&quot;)
+    in_ch.Close()
+
+    first, _ := out_ch.Receive()
+    second, _ := out_ch.Receive()
+    fmt.Println(&quot;1:&quot;, first, &quot;| 2:&quot;, second)
 }</code></pre>
-<h2 id="tcp">Simple TCP Server and Client</h2>
-<p>net.Listen and net.Dial enable TCP_NODELAY automatically and return clean (*NetListener, error) and (*NetConn, error) handles.</p>
+<h3 id="select">Multiplexing Channels with threads.Select2 and Worker Pools</h3>
+<p>Fan work out across a pool of coroutines and collect results from whichever channel finishes first using threads.Select2 (or threads.Select3).</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;threads&quot;
+    &quot;time&quot;
+)
+
+func main() {
+    fast := threads.NewChannel(4)
+    slow := threads.NewChannel(4)
+    defer fast.Free()
+    defer slow.Free()
+
+    // Fast coroutine finishes in 5 ms; slow coroutine finishes in 25 ms.
+    go func() {
+        time.Sleep(5)
+        fast.Send(100)
+    }()
+    go func() {
+        time.Sleep(25)
+        slow.Send(200)
+    }()
+
+    // Select2 returns (channel_index, value, ok) for whichever is ready first.
+    for i := 0; i &lt; 2; i++ {
+        idx, val, ok := threads.Select2(fast, slow)
+        if ok {
+            fmt.Println(&quot;Received from channel&quot;, idx, &quot;value:&quot;, val)
+        }
+    }
+}</code></pre>
+<h3 id="sleep_yield">Concurrent Timers (time.Sleep) and Cooperative Yielding</h3>
+<p>Inside a coroutine, time.Sleep parks on the scheduler's O(log N) timer heap without blocking an OS thread, and threads.Yield hands the core to another ready coroutine.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;threads&quot;
+    &quot;time&quot;
+)
+
+func main() {
+    var wg WaitGroup
+    t0 := time.NowMonotonicNs()
+
+    // All 500 coroutines sleep 20 ms concurrently (~20 ms total, not 10 seconds!).
+    for i := 0; i &lt; 500; i++ {
+        wait_group_add(wg, 1)
+        go func() {
+            threads.Yield()
+            time.Sleep(20)
+            wait_group_done(wg)
+        }()
+    }
+
+    wait_group_wait(wg)
+    ms := (time.NowMonotonicNs() - t0) / 1000000
+    fmt.Println(&quot;500 sleepers finished in&quot;, ms, &quot;ms&quot;)
+}</code></pre>
+<h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">Networking & Web</h2>
+<h3 id="tcp_server">Concurrent TCP Echo Server (1 Coroutine per Client)</h3>
+<p>net.Listen and conn.Read/Write integrate automatically with Razum's epoll netpoller inside go coroutines, letting you write simple blocking-style code that handles thousands of live connections in a few megabytes of RAM.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;net&quot;
 )
 
 func handle_client(conn *NetConn) {
+    // Always close the client socket when this coroutine finishes.
     defer conn.Close()
     var buf [1024]byte
-    n, err := conn.Read(buf)
-    if err == nil &amp;&amp; n &gt; 0 {
-        _, _ = conn.Write(buf)
+    for {
+        // Parks this coroutine on epoll until data arrives (does not block an OS thread).
+        n, err := conn.Read(buf)
+        if err != nil || n &lt;= 0 {
+            break
+        }
+        // Echo back only the exact bytes that were read.
+        _, werr := conn.Write(buf[:n])
+        if werr != nil {
+            break
+        }
     }
 }
 
@@ -213,21 +443,55 @@ func main() {
         panic(err)
     }
     defer ln.Close()
-    fmt.Println(&quot;Listening on port&quot;, ln.Port())
+    fmt.Println(&quot;TCP echo server listening on port&quot;, ln.Port())
+
     for {
         conn, aerr := ln.Accept()
         if aerr == nil {
+            // Spawn a lightweight coroutine for each incoming connection.
             go handle_client(conn)
         }
     }
 }</code></pre>
-<h2 id="poller">High-Concurrency TCP Server (100k+ Connections)</h2>
-<p>Combine net.ListenReusePort with net.NewPoller (O(1) epoll on Linux) for single-thread event loops holding 100,000+ connections in under 1 MB of RAM.</p>
+<h3 id="tcp_client">TCP Client with Timeout</h3>
+<p>Connect to any host:port using net.Dial or net.DialTimeout, send bytes or strings, and read the server's reply.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;net&quot;
+)
+
+func main() {
+    // Connect with a 3-second timeout (TCP_NODELAY is enabled automatically).
+    conn, err := net.DialTimeout(&quot;tcp&quot;, &quot;127.0.0.1:8080&quot;, 3000)
+    if err != nil {
+        panic(err)
+    }
+    defer conn.Close()
+
+    // Set a 2-second read/write timeout on the established connection.
+    _ = conn.SetTimeout(2000)
+
+    // Send a payload (Write accepts []byte; WriteString accepts string).
+    sent, werr := conn.Write([]byte(&quot;ping\n&quot;))
+    if werr != nil {
+        panic(werr)
+    }
+
+    var buf [1024]byte
+    n, rerr := conn.Read(buf)
+    if rerr != nil {
+        panic(rerr)
+    }
+    fmt.Println(&quot;Sent:&quot;, sent, &quot;Received:&quot;, string(buf[:n]))
+}</code></pre>
+<h3 id="poller">Bare-Metal Event-Loop TCP Server (100k+ Connections)</h3>
+<p>For extreme low-memory servers (100,000+ connections in under 1 MB of RAM), combine net.ListenReusePort with net.NewPoller directly on a single OS thread.</p>
 <pre><code class="lang-razum">import (
     &quot;net&quot;
 )
 
 func main() {
+    // SO_REUSEPORT + non-blocking listener for bare-metal event loops.
     ln, err := net.ListenReusePort(&quot;tcp4&quot;, &quot;127.0.0.1:8080&quot;)
     if err != nil {
         panic(err)
@@ -240,12 +504,14 @@ func main() {
     }
     defer poller.Close()
 
+    // Register the listening socket fd with the O(1) epoll instance.
     srv := ln.Socket()
     _ = poller.Add(srv, NET_READ, u64(srv))
 
     var evs [512]NetPollEvent
     var buf [4096]byte
     for {
+        // Block until one or more sockets are ready.
         n, werr := poller.Wait(evs, -1)
         if werr != nil {
             break
@@ -253,6 +519,7 @@ func main() {
         for i := 0; i &lt; n; i++ {
             fd := int(evs[i].tag)
             if fd == srv {
+                // Drain all pending incoming connections without heap allocations.
                 for {
                     c, cerr := ln.AcceptNonBlock()
                     if cerr != nil {
@@ -272,14 +539,15 @@ func main() {
         }
     }
 }</code></pre>
-<h2 id="udp">UDP Server and Batched Packets (sendmmsg)</h2>
-<p>Use net.ListenPacket for standard UDP datagrams, or ReadBatch / WriteBatch to move up to 64 packets per syscall.</p>
+<h3 id="udp">UDP Server and Client (Datagrams)</h3>
+<p>Bind a UDP socket with net.ListenPacket to receive and reply to datagrams, or send packets directly with net.Dial("udp", ...).</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;net&quot;
 )
 
 func main() {
+    // Bind a UDP socket and increase the kernel receive buffer to 4 MiB.
     pc, err := net.ListenPacket(&quot;udp4&quot;, &quot;127.0.0.1:9000&quot;)
     if err != nil {
         panic(err)
@@ -289,53 +557,161 @@ func main() {
 
     var buf [1500]byte
     var peer NetAddress
+    // Read one datagram and record the sender&#x27;s IP:port in peer.
     n, rerr := pc.ReadFrom(buf, &amp;peer)
     if rerr == nil &amp;&amp; n &gt; 0 {
         fmt.Println(&quot;Received UDP bytes:&quot;, n)
-        _, _ = pc.WriteTo(buf, &amp;peer)
+        // Reply back to the exact sender with the exact slice received.
+        _, _ = pc.WriteTo(buf[:n], &amp;peer)
     }
 }</code></pre>
-<h2 id="http">HTTP / HTTPS Client Request</h2>
-<p>Make HTTPS GET or POST requests with http.Get and http.Post.</p>
+<h3 id="http_server">HTTP Web Server with Routes and JSON</h3>
+<p>Register handlers with http.Handle and start serving with http.ListenAndServe. Response helpers like Status, Header, Text, and Json are chainable.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;http&quot;
+)
+
+func handle_home(req *HttpRequest, res *HttpResponse) {
+    // Inspect the request method and optional query parameter (?name=...).
+    name := req.Query(&quot;name&quot;)
+    if len(name) == 0 {
+        res.Header(&quot;X-Powered-By&quot;, &quot;Razum&quot;).Text(f&quot;Hello, Razum! ({req.Method()})&quot;)
+        return
+    }
+    res.Header(&quot;X-Powered-By&quot;, &quot;Razum&quot;).Text(f&quot;Hello, {name}! ({req.Method()})&quot;)
+}
+
+func handle_status(req *HttpRequest, res *HttpResponse) {
+    _ = req
+    // Return a 200 OK JSON payload with Content-Type: application/json.
+    res.Status(200).Json(&quot;{\&quot;ok\&quot;:true,\&quot;runtime\&quot;:\&quot;razum\&quot;}&quot;)
+}
+
+func main() {
+    http.Handle(&quot;/&quot;, handle_home)
+    http.Handle(&quot;/api/status&quot;, handle_status)
+
+    fmt.Println(&quot;HTTP server running on http://127.0.0.1:8080&quot;)
+    if err := http.ListenAndServe(&quot;127.0.0.1:8080&quot;, nil); err != nil {
+        panic(err)
+    }
+}</code></pre>
+<h3 id="http_client">HTTP / HTTPS Client (GET and POST)</h3>
+<p>Fetch web pages or call REST APIs over HTTP or HTTPS with http.Get and http.Post.</p>
 <pre><code class="lang-razum">import (
     &quot;fmt&quot;
     &quot;http&quot;
 )
 
 func main() {
+    // Perform an HTTPS GET request (always defer resp.Close()).
     resp, err := http.Get(&quot;https://example.com&quot;)
     if err != nil {
         panic(err)
     }
     defer resp.Close()
-    fmt.Println(&quot;Status:&quot;, resp.status)
-    fmt.Println(&quot;Body bytes:&quot;, len(resp.text()))
+    fmt.Println(&quot;GET status:&quot;, resp.status, &quot;bytes:&quot;, len(resp.text()))
+
+    // Send a JSON POST request with explicit Content-Type.
+    post, perr := http.Post(&quot;https://httpbin.org/post&quot;, &quot;application/json&quot;, &quot;{\&quot;hello\&quot;:\&quot;razum\&quot;}&quot;)
+    if perr == nil {
+        defer post.Close()
+        fmt.Println(&quot;POST status:&quot;, post.status)
+    }
 }</code></pre>
-<h2 id="timing">Benchmarking Time, JSON, and SHA-256</h2>
-<p>Measure elapsed nanoseconds with time.NowMonotonicNs, parse JSON fields, and hash bytes with hardware-accelerated SHA-256.</p>
+<h2 style="margin-top:2rem;border-bottom:2px solid var(--border);padding-bottom:0.35rem;">JSON, Crypto & Performance</h2>
+<h3 id="json">Parsing JSON Objects with json.Parse</h3>
+<p>Use json.Parse to decode JSON into a *JsonDoc handle, then read typed fields with GetString, GetInt, GetBool, and GetFloat.</p>
+<pre><code class="lang-razum">import (
+    &quot;fmt&quot;
+    &quot;json&quot;
+)
+
+func main() {
+    raw := &quot;{\&quot;app\&quot;:\&quot;razum\&quot;,\&quot;port\&quot;:8080,\&quot;tls\&quot;:true}&quot;
+
+    // Parse the JSON string and free the document when main() exits.
+    doc, err := json.Parse(raw)
+    if err != nil {
+        panic(err)
+    }
+    defer doc.Close()
+
+    // Each getter returns (value, found).
+    app, _ := doc.GetString(&quot;app&quot;)
+    port, ok_port := doc.GetInt(&quot;port&quot;)
+    tls, _ := doc.GetBool(&quot;tls&quot;)
+
+    if ok_port {
+        fmt.Println(&quot;app:&quot;, app, &quot;port:&quot;, port, &quot;tls:&quot;, tls)
+    }
+}</code></pre>
+<h3 id="sha256">Hashing Bytes with Hardware-Accelerated SHA-256</h3>
+<p>Compute 32-byte SHA-256 digests with crypt.sha256 (automatically uses x86-64 SHA-NI hardware instructions when supported by the CPU).</p>
 <pre><code class="lang-razum">import (
     &quot;crypt&quot;
     &quot;fmt&quot;
-    &quot;json&quot;
-    &quot;text&quot;
+)
+
+func main() {
+    // Convert any string to []byte before hashing.
+    msg := []byte(&quot;hello razum&quot;)
+
+    // Allocate a 32-byte output buffer on the stack (zero heap allocation).
+    var digest [32]byte
+    _ = sha256(digest, &amp;msg[0], len(msg))
+
+    fmt.Println(&quot;SHA-256 first 4 bytes:&quot;, int(digest[0]), int(digest[1]), int(digest[2]), int(digest[3]))
+}</code></pre>
+<h3 id="aes_gcm">Authenticated Encryption with AES-GCM</h3>
+<p>Pre-expand an AesGcmKey once and reuse it to encrypt and authenticate messages with AES-128-GCM (hardware AES-NI + PCLMULQDQ / VAES accelerated).</p>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+    &quot;fmt&quot;
+)
+
+func main() {
+    // 16-byte AES-128 key and 12-byte unique nonce.
+    var key [16]byte
+    var nonce [12]byte
+    for i := 0; i &lt; 16; i++ {
+        key[i] = byte(i + 1)
+    }
+    nonce[0] = byte(7)
+
+    // Pre-expand the key schedule once so repeated encrypts stay fast.
+    var gcm AesGcmKey
+    aes_gcm_key_init(gcm, key, 16)
+
+    plain := []byte(&quot;secret payload&quot;)
+    aad := []byte(&quot;header&quot;)
+    // Ciphertext buffer needs len(plain) + 16 bytes for the GCM auth tag.
+    var sealed [30]byte
+    n := aes_gcm_key_encrypt(sealed, gcm, &amp;nonce[0], &amp;aad[0], len(aad), &amp;plain[0], len(plain))
+    fmt.Println(&quot;Sealed bytes (ciphertext + 16B tag):&quot;, n)
+}</code></pre>
+<h3 id="timing">Benchmarking Code and Sorting Slices</h3>
+<p>Measure elapsed time in nanoseconds with time.NowMonotonicNs and sort integer slices in place with array_sort_int.</p>
+<pre><code class="lang-razum">import (
+    &quot;array&quot;
+    &quot;fmt&quot;
     &quot;time&quot;
 )
 
 func main() {
+    // Build a slice in descending order.
+    nums := make([]int, 10000)
+    for i := 0; i &lt; len(nums); i++ {
+        nums[i] = len(nums) - i
+    }
+
+    // Read the monotonic clock before and after the work.
     t0 := time.NowMonotonicNs()
-    src := &quot;{\&quot;users\&quot;:42}&quot;
-    var toks [16]JsonToken
-    n := json_parse(src, length(src), &amp;toks[0], 16)
-    idx := json_member(src, &amp;toks[0], n, 0, &quot;users&quot;)
-    var users int = 0
-    _ = json_read_long(src, toks[idx], &amp;users)
+    array_sort_int(nums)
+    elapsed_us := (time.NowMonotonicNs() - t0) / 1000
 
-    msg := &quot;hello razum&quot;
-    var digest [32]byte
-    _ = sha256(digest, (*byte)(msg), length(msg))
-
-    elapsed := time.NowMonotonicNs() - t0
-    fmt.Println(&quot;users:&quot;, users, &quot;sha256[0]:&quot;, int(digest[0]), &quot;ns:&quot;, elapsed)
+    fmt.Println(&quot;First:&quot;, nums[0], &quot;Last:&quot;, nums[len(nums) - 1], &quot;Time (us):&quot;, elapsed_us)
 }</code></pre>
   </main>
 </div>

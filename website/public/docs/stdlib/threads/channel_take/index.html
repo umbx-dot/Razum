@@ -96,13 +96,14 @@
     channel.count--
     channel.taken++
     if channel.unbuffered {
+        coro_unpark_all(&amp;channel.coro_send_waiters)
         WakeAllConditionVariable(&amp;channel.writable)
-    } else {
+    } else if !coro_unpark_one(&amp;channel.coro_send_waiters) {
         WakeConditionVariable(&amp;channel.writable)
     }
     return value
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_take.rz#L5" target="_blank" rel="noopener">libraries/threads/channel/channel_take.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_take.rz#L6" target="_blank" rel="noopener">libraries/threads/channel/channel_take.rz:6</a></p>
 
   </main>
 </div>

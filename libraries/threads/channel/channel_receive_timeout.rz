@@ -1,6 +1,7 @@
 import (
     threads.system
     threads.atomic
+    threads.coro_hooks
 )
 
 func channel_receive_timeout(channel *Channel, value *int, milliseconds u32) ChannelResult {
@@ -9,7 +10,9 @@ func channel_receive_timeout(channel *Channel, value *int, milliseconds u32) Cha
         if result != ChannelResult.EMPTY || milliseconds == 0 {
             return result
         }
-        for spin := i32(0); spin < 2048; spin++ {
+        var in_coro bool = milliseconds == INFINITE && coro_is_active()
+        var spins i32 = (in_coro && coro_has_work()) ? 32 : 4096
+        for spin := i32(0); spin < spins; spin++ {
             atomic_pause()
             result = channel_ring_try_receive(channel, value, false)
             if result != ChannelResult.EMPTY {
@@ -22,27 +25,34 @@ func channel_receive_timeout(channel *Channel, value *int, milliseconds u32) Cha
         atomic_store(&channel.recv_notified, 0)
         result = channel_ring_try_receive(channel, value, true)
         for result == ChannelResult.EMPTY {
-            var wait u32 = INFINITE
-            if milliseconds != INFINITE {
-                var now u64 = GetTickCount64()
-                if now >= deadline {
-                    atomic_add(&channel.recv_waiters, -1)
-                    ReleaseSRWLockExclusive(&channel.lock)
-                    return ChannelResult.TIMED_OUT
+            if in_coro && coro_park_unlock(&channel.coro_recv_waiters, &channel.lock) {
+                AcquireSRWLockExclusive(&channel.lock)
+            } else {
+                var wait u32 = INFINITE
+                if milliseconds != INFINITE {
+                    var now u64 = GetTickCount64()
+                    if now >= deadline {
+                        atomic_add(&channel.recv_waiters, -1)
+                        ReleaseSRWLockExclusive(&channel.lock)
+                        return ChannelResult.TIMED_OUT
+                    }
+                    wait = u32(deadline - now)
                 }
-                wait = u32(deadline - now)
+                SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
             }
-            SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
             atomic_store(&channel.recv_notified, 0)
             result = channel_ring_try_receive(channel, value, true)
         }
         var remaining int = atomic_add(&channel.recv_waiters, -1)
         if remaining > 0 && (atomic_load(&channel.closed_flag) != 0 || atomic_load(&channel.dequeue_pos) < atomic_load(&channel.enqueue_pos)) {
-            WakeConditionVariable(&channel.readable)
+            if !coro_unpark_one(&channel.coro_recv_waiters) {
+                WakeConditionVariable(&channel.readable)
+            }
         }
         ReleaseSRWLockExclusive(&channel.lock)
         return result
     }
+    var in_coro2 bool = milliseconds == INFINITE && coro_is_active()
     var deadline u64 = milliseconds != INFINITE && milliseconds != 0 ? GetTickCount64() + milliseconds : 0
     AcquireSRWLockExclusive(&channel.lock)
     for channel.count == 0 && !channel.closed {
@@ -50,16 +60,20 @@ func channel_receive_timeout(channel *Channel, value *int, milliseconds u32) Cha
             ReleaseSRWLockExclusive(&channel.lock)
             return ChannelResult.EMPTY
         }
-        var wait u32 = INFINITE
-        if milliseconds != INFINITE {
-            var now u64 = GetTickCount64()
-            if now >= deadline {
-                ReleaseSRWLockExclusive(&channel.lock)
-                return ChannelResult.TIMED_OUT
+        if in_coro2 && coro_park_unlock(&channel.coro_recv_waiters, &channel.lock) {
+            AcquireSRWLockExclusive(&channel.lock)
+        } else {
+            var wait u32 = INFINITE
+            if milliseconds != INFINITE {
+                var now u64 = GetTickCount64()
+                if now >= deadline {
+                    ReleaseSRWLockExclusive(&channel.lock)
+                    return ChannelResult.TIMED_OUT
+                }
+                wait = u32(deadline - now)
             }
-            wait = u32(deadline - now)
+            SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
         }
-        SleepConditionVariableSRW(&channel.readable, &channel.lock, wait, 0)
     }
     if channel.count == 0 {
         ReleaseSRWLockExclusive(&channel.lock)

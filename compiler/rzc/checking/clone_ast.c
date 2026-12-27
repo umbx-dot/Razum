@@ -188,6 +188,7 @@ static Statement *clone_statement(const Statement *source) {
             copy->defer_body = clone_statement(source->defer_body);
             break;
         case STATEMENT_GO:
+            copy->go_statement.os_thread = source->go_statement.os_thread;
             copy->go_statement.call = clone_expression(source->go_statement.call);
             copy->go_statement.body = clone_statement(source->go_statement.body);
             for (int i = 0; i < source->go_statement.parameters.count; i++) {

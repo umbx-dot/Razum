@@ -1,6 +1,7 @@
 import (
     threads.system
     threads.atomic
+    threads.coro_hooks
 )
 
 func channel_send(channel *Channel, value int) bool {
@@ -9,7 +10,9 @@ func channel_send(channel *Channel, value int) bool {
         if state != 0 {
             return state > 0
         }
-        for spin := i32(0); spin < 2048; spin++ {
+        var in_coro bool = coro_is_active()
+        var spins i32 = (in_coro && coro_has_work()) ? 32 : 4096
+        for spin := i32(0); spin < spins; spin++ {
             atomic_pause()
             state = channel_ring_try_send(channel, value, false)
             if state != 0 {
@@ -21,20 +24,31 @@ func channel_send(channel *Channel, value int) bool {
         atomic_store(&channel.send_notified, 0)
         state = channel_ring_try_send(channel, value, true)
         for state == 0 {
-            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+            if in_coro && coro_park_unlock(&channel.coro_send_waiters, &channel.lock) {
+                AcquireSRWLockExclusive(&channel.lock)
+            } else {
+                SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+            }
             atomic_store(&channel.send_notified, 0)
             state = channel_ring_try_send(channel, value, true)
         }
         var remaining int = atomic_add(&channel.send_waiters, -1)
         if remaining > 0 && (atomic_load(&channel.closed_flag) != 0 || atomic_load(&channel.enqueue_pos) - atomic_load(&channel.dequeue_pos) < channel.capacity) {
-            WakeConditionVariable(&channel.writable)
+            if !coro_unpark_one(&channel.coro_send_waiters) {
+                WakeConditionVariable(&channel.writable)
+            }
         }
         ReleaseSRWLockExclusive(&channel.lock)
         return state > 0
     }
+    var in_coro2 bool = coro_is_active()
     AcquireSRWLockExclusive(&channel.lock)
     for channel.count == channel.capacity && !channel.closed {
-        SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+        if in_coro2 && coro_park_unlock(&channel.coro_send_waiters, &channel.lock) {
+            AcquireSRWLockExclusive(&channel.lock)
+        } else {
+            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+        }
     }
     if channel.closed {
         ReleaseSRWLockExclusive(&channel.lock)
@@ -47,7 +61,11 @@ func channel_send(channel *Channel, value int) bool {
     if channel.unbuffered {
         AcquireSRWLockExclusive(&channel.lock)
         for channel.taken < ticket && !channel.closed {
-            SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+            if in_coro2 && coro_park_unlock(&channel.coro_send_waiters, &channel.lock) {
+                AcquireSRWLockExclusive(&channel.lock)
+            } else {
+                SleepConditionVariableSRW(&channel.writable, &channel.lock, INFINITE, 0)
+            }
         }
         ReleaseSRWLockExclusive(&channel.lock)
     }

@@ -93,24 +93,30 @@
 <pre><code class="lang-razum">func channel_ring_try_send(channel *Channel, value int, locked bool) i32 {
     var cap int = channel.capacity
     var mask int = channel.mask
+    var stride int = channel.stride
     for {
         if atomic_load(&amp;channel.closed_flag) != 0 {
             return -1
         }
         var pos int = atomic_load(&amp;channel.enqueue_pos)
         var slot int = mask &gt;= 0 ? pos &amp; mask : pos % cap
-        var seq int = atomic_load(&amp;channel.sequences[slot])
+        var off int = slot * stride
+        var seq int = atomic_load(&amp;channel.sequences[off])
         var diff int = seq - pos
         if diff == 0 {
             if atomic_compare_exchange(&amp;channel.enqueue_pos, pos, pos + 1) {
-                channel.items[slot] = value
-                atomic_store(&amp;channel.sequences[slot], pos + 1)
+                channel.sequences[off + 1] = value
+                atomic_store(&amp;channel.sequences[off], pos + 1)
                 if atomic_load(&amp;channel.recv_waiters) &gt; 0 &amp;&amp; atomic_compare_exchange(&amp;channel.recv_notified, 0, 1) {
                     if locked {
-                        WakeConditionVariable(&amp;channel.readable)
+                        if !coro_unpark_one(&amp;channel.coro_recv_waiters) {
+                            WakeConditionVariable(&amp;channel.readable)
+                        }
                     } else {
                         AcquireSRWLockExclusive(&amp;channel.lock)
-                        WakeConditionVariable(&amp;channel.readable)
+                        if !coro_unpark_one(&amp;channel.coro_recv_waiters) {
+                            WakeConditionVariable(&amp;channel.readable)
+                        }
                         ReleaseSRWLockExclusive(&amp;channel.lock)
                     }
                 }
@@ -124,7 +130,7 @@
         }
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_ring_try_send.rz#L6" target="_blank" rel="noopener">libraries/threads/channel/channel_ring_try_send.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/channel/channel_ring_try_send.rz#L7" target="_blank" rel="noopener">libraries/threads/channel/channel_ring_try_send.rz:7</a></p>
 
   </main>
 </div>
