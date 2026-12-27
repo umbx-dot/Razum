@@ -1,0 +1,154 @@
+import (
+    threads.atomic
+    threads.system
+)
+
+func coro_on_exit(c *Coro) {
+    var w *CoroWorker = &coro_rt.workers[c.worker_id]
+    w.done_coro = c
+    coro_switch_ctx(&c.ctx, &w.sched_ctx)
+}
+
+func coro_arm_slot(w *CoroWorker, c *Coro) {
+    var slot *int = c.poll_slot
+    c.poll_slot = nil
+    if slot == nil {
+        coro_worker_push(w, c)
+        return
+    }
+    for {
+        var old int = atomic_load(slot)
+        if old == 1 {
+            if atomic_compare_exchange(slot, 1, 0) {
+                coro_worker_push(w, c)
+                return
+            }
+            continue
+        }
+        if old == 0 {
+            if atomic_compare_exchange(slot, 0, int(c)) {
+                coro_os_on_net_park()
+                return
+            }
+            continue
+        }
+        coro_worker_push(w, c)
+        return
+    }
+}
+
+func coro_signal_slot(slot *int) *Coro {
+    for {
+        var old int = atomic_load(slot)
+        if old == 1 {
+            return nil
+        }
+        if old == 0 {
+            if atomic_compare_exchange(slot, 0, 1) {
+                return nil
+            }
+            continue
+        }
+        if atomic_compare_exchange(slot, old, 0) {
+            return (*Coro)(old)
+        }
+    }
+}
+
+func coro_post_switch(w *CoroWorker) {
+    if w.done_coro != nil {
+        var done *Coro = w.done_coro
+        w.done_coro = nil
+        coro_recycle(w, done)
+        return
+    }
+    var c *Coro = w.park_coro
+    if c == nil {
+        return
+    }
+    w.park_coro = nil
+    var kind i32 = c.park_kind
+    c.park_kind = CORO_PARK_NONE
+    if kind == CORO_PARK_YIELD {
+        coro_worker_push_ring(w, c)
+    } else if kind == CORO_PARK_UNLOCK {
+        var lock *int = c.park_unlock
+        c.park_unlock = nil
+        if lock != nil {
+            ReleaseSRWLockExclusive(lock)
+        }
+    } else if kind == CORO_PARK_SLEEP {
+        coro_timer_add(w, c, c.deadline)
+    } else if kind == CORO_PARK_IO {
+        coro_arm_slot(w, c)
+    }
+}
+
+func coro_run_one(w *CoroWorker, c *Coro) {
+    c.worker_id = w.id
+    w.current = c
+    coro_switch_ctx(&w.sched_ctx, &c.ctx)
+    w.current = nil
+    coro_post_switch(w)
+}
+
+func coro_worker_loop(arg int) {
+    var w *CoroWorker = (*CoroWorker)(arg)
+    for {
+        var tn int = atomic_load(&w.timer_next_ns)
+        if tn != 0 && (w.ticks & 7) == 0 {
+            var now int = coro_os_now_ns()
+            if tn <= now {
+                var tc *Coro = nil
+                coro_poll_worker_timers(w, w, now, &tc)
+                if tc != nil {
+                    coro_run_one(w, tc)
+                    continue
+                }
+            }
+        }
+        var c *Coro = coro_worker_pop(w)
+        if c == nil && (w.ticks & 15) == 0 {
+            c = coro_os_poll_io(w, false)
+        }
+        if c != nil {
+            coro_run_one(w, c)
+            continue
+        }
+        if atomic_compare_exchange(&coro_rt.poller_active, 0, 1) {
+            c = coro_os_poll_io(w, true)
+            atomic_store(&coro_rt.poller_active, 0)
+            if c != nil {
+                coro_run_one(w, c)
+            }
+            continue
+        }
+        atomic_add(&coro_rt.spinning_workers, 1)
+        var found *Coro = nil
+        for spin := i32(0); spin < 64; spin++ {
+            found = coro_worker_pop(w)
+            if found != nil {
+                break
+            }
+            atomic_pause()
+        }
+        atomic_add(&coro_rt.spinning_workers, -1)
+        if found != nil {
+            if atomic_load(&coro_rt.sleeping_workers) > 0 && atomic_load(&coro_rt.spinning_workers) == 0 {
+                coro_wake_workers(1)
+            }
+            coro_run_one(w, found)
+            continue
+        }
+        var seq int = atomic_load(&coro_rt.work_futex)
+        atomic_add(&coro_rt.sleeping_workers, 1)
+        found = coro_worker_pop(w)
+        if found == nil && atomic_load(&coro_rt.global_count) <= 0 {
+            coro_os_sleep_worker(seq)
+        }
+        atomic_add(&coro_rt.sleeping_workers, -1)
+        if found != nil {
+            coro_run_one(w, found)
+        }
+    }
+}

@@ -1,0 +1,91 @@
+import (
+    threads.atomic
+)
+
+func coro_trampoline() {
+    asm {
+        mov x0, x20
+        blr x19
+        mov x0, x22
+        blr x21
+        .inst 0xd4200000
+    }
+}
+
+func coro_switch_ctx(from *CoroContext, to *CoroContext) {
+    asm {
+        ldr x0, [sp, .from]
+        ldr x1, [sp, .to]
+        str x19, [x0, 0]
+        str x20, [x0, 8]
+        str x21, [x0, 16]
+        str x22, [x0, 24]
+        str x23, [x0, 32]
+        str x24, [x0, 40]
+        str x25, [x0, 48]
+        str x26, [x0, 56]
+        str x27, [x0, 64]
+        str x28, [x0, 72]
+        str x29, [x0, 80]
+        add x2, sp, 32
+        str x2, [x0, 88]
+        ldr x2, [sp, 16]
+        str x2, [x0, 96]
+        str d8, [x0, 104]
+        str d9, [x0, 112]
+        str d10, [x0, 120]
+        str d11, [x0, 128]
+        str d12, [x0, 136]
+        str d13, [x0, 144]
+        str d14, [x0, 152]
+        str d15, [x0, 160]
+        ldr d8, [x1, 104]
+        ldr d9, [x1, 112]
+        ldr d10, [x1, 120]
+        ldr d11, [x1, 128]
+        ldr d12, [x1, 136]
+        ldr d13, [x1, 144]
+        ldr d14, [x1, 152]
+        ldr d15, [x1, 160]
+        ldr x19, [x1, 0]
+        ldr x20, [x1, 8]
+        ldr x21, [x1, 16]
+        ldr x22, [x1, 24]
+        ldr x23, [x1, 32]
+        ldr x24, [x1, 40]
+        ldr x25, [x1, 48]
+        ldr x26, [x1, 56]
+        ldr x27, [x1, 64]
+        ldr x28, [x1, 72]
+        ldr x29, [x1, 80]
+        ldr x2, [x1, 88]
+        mov sp, x2
+        ldr x30, [x1, 96]
+        .inst 0xd65f03c0
+    }
+}
+
+func coro_get_rsp() int {
+    asm {
+        mov x0, sp
+    }
+}
+
+func coro_store_rel(target *int, value int) {
+    atomic_store(target, value)
+}
+
+func coro_arch_init() {
+    coro_rt.trampoline_addr = int(coro_trampoline)
+}
+
+func coro_init_ctx(c *Coro, work func(int), argument int, exit_fn func(*Coro)) {
+    c.worker_id = -1
+    var stack_top int = c.slot_base + CORO_SLOT_SIZE
+    c.ctx.words[0] = int(work)
+    c.ctx.words[1] = argument
+    c.ctx.words[2] = int(exit_fn)
+    c.ctx.words[3] = int(c)
+    c.ctx.words[11] = stack_top
+    c.ctx.words[12] = coro_rt.trampoline_addr
+}

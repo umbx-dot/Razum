@@ -99,7 +99,7 @@
     descriptor.requested = i16(((events &amp; NET_READ) != 0 ? 1 : 0) | ((events &amp; NET_WRITE) != 0 ? 4 : 0))
     return i32(linux_poll(int(&amp;descriptor), 1, timeout_ms))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_wait.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_wait.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_wait.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_wait.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_wait.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_wait.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_wait.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_wait.rz:6</a></p>
 
   </main>
 </div>

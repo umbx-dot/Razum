@@ -108,6 +108,7 @@
         }
         if old == 0 {
             if atomic_compare_exchange(slot, 0, int(c)) {
+                coro_os_on_net_park()
                 return
             }
             continue
@@ -116,8 +117,8 @@
         return
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/linux/native-x64/coro_poll.rz#L6" target="_blank" rel="noopener">libraries/threads/coro/linux/native-x64/coro_poll.rz:6</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_epoll_wait_ns/">coro_epoll_wait_ns</a></li><li><a href="/docs/stdlib/threads/coro_collect_ready/">coro_collect_ready</a></li><li><a href="/docs/stdlib/threads/coro_poll_io/">coro_poll_io</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/native-coro/coro_sched.rz#L12" target="_blank" rel="noopener">libraries/threads/coro/native-coro/coro_sched.rz:12</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_on_exit/">coro_on_exit</a></li><li><a href="/docs/stdlib/threads/coro_signal_slot/">coro_signal_slot</a></li><li><a href="/docs/stdlib/threads/coro_post_switch/">coro_post_switch</a></li><li><a href="/docs/stdlib/threads/coro_run_one/">coro_run_one</a></li><li><a href="/docs/stdlib/threads/coro_worker_loop/">coro_worker_loop</a></li></ul>
 
   </main>
 </div>

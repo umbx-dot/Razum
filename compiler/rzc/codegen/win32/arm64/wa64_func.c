@@ -17,7 +17,7 @@ bool wa64_skip_builtin(const Function *fn) {
            strcmp(fn->name, "os__IsFile") == 0 || strcmp(fn->name, "os__FileSize") == 0 ||
            strcmp(fn->name, "os__Rename") == 0 || strcmp(fn->name, "os__RemoveDir") == 0 ||
            strcmp(fn->name, "os__Getwd") == 0 || strcmp(fn->name, "os__Chdir") == 0 ||
-           strcmp(fn->name, "__rz_go_spawn") == 0 ||
+           strcmp(fn->name, "__rz_go_spawn") == 0 || strcmp(fn->name, "__rz_coro_spawn") == 0 ||
            strcmp(fn->name, "time__NowUnixMs") == 0 || strcmp(fn->name, "time__NowMonotonicNs") == 0 ||
            strcmp(fn->name, "time_monotonic_ns") == 0 ||
            strcmp(fn->name, "length") == 0 || strcmp(fn->name, "sqrt") == 0 ||

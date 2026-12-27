@@ -95,7 +95,7 @@
     for {
         var tn int = atomic_load(&amp;w.timer_next_ns)
         if tn != 0 &amp;&amp; (w.ticks &amp; 7) == 0 {
-            var now int = coro_now_ns()
+            var now int = coro_os_now_ns()
             if tn &lt;= now {
                 var tc *Coro = nil
                 coro_poll_worker_timers(w, w, now, &amp;tc)
@@ -107,14 +107,14 @@
         }
         var c *Coro = coro_worker_pop(w)
         if c == nil &amp;&amp; (w.ticks &amp; 15) == 0 {
-            c = coro_poll_io(w, false)
+            c = coro_os_poll_io(w, false)
         }
         if c != nil {
             coro_run_one(w, c)
             continue
         }
         if atomic_compare_exchange(&amp;coro_rt.poller_active, 0, 1) {
-            c = coro_poll_io(w, true)
+            c = coro_os_poll_io(w, true)
             atomic_store(&amp;coro_rt.poller_active, 0)
             if c != nil {
                 coro_run_one(w, c)
@@ -142,7 +142,7 @@
         atomic_add(&amp;coro_rt.sleeping_workers, 1)
         found = coro_worker_pop(w)
         if found == nil &amp;&amp; atomic_load(&amp;coro_rt.global_count) &lt;= 0 {
-            futex(&amp;coro_rt.work_futex, FUTEX_WAIT_PRIVATE, seq, 0)
+            coro_os_sleep_worker(seq)
         }
         atomic_add(&amp;coro_rt.sleeping_workers, -1)
         if found != nil {
@@ -150,8 +150,8 @@
         }
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/linux/native-x64/coro_sched.rz#L50" target="_blank" rel="noopener">libraries/threads/coro/linux/native-x64/coro_sched.rz:50</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_on_exit/">coro_on_exit</a></li><li><a href="/docs/stdlib/threads/coro_post_switch/">coro_post_switch</a></li><li><a href="/docs/stdlib/threads/coro_run_one/">coro_run_one</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/native-coro/coro_sched.rz#L95" target="_blank" rel="noopener">libraries/threads/coro/native-coro/coro_sched.rz:95</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_on_exit/">coro_on_exit</a></li><li><a href="/docs/stdlib/threads/coro_arm_slot/">coro_arm_slot</a></li><li><a href="/docs/stdlib/threads/coro_signal_slot/">coro_signal_slot</a></li><li><a href="/docs/stdlib/threads/coro_post_switch/">coro_post_switch</a></li><li><a href="/docs/stdlib/threads/coro_run_one/">coro_run_one</a></li></ul>
 
   </main>
 </div>

@@ -1,9 +1,13 @@
 import (
+    threads.coro_hooks
     windows
 )
 
 func time__Sleep(milliseconds int) {
     if milliseconds <= 0 {
+        return
+    }
+    if coro_sleep_ms(u32(milliseconds)) {
         return
     }
     Sleep(u32(milliseconds))

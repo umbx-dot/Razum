@@ -1,0 +1,145 @@
+import (
+    threads.atomic
+)
+
+func coro_worker_timer_grow(w *CoroWorker) bool {
+    var next_cap i32 = w.timer_cap == 0 ? 128 : w.timer_cap * 2
+    var next **Coro = new(*Coro, next_cap)
+    if next == nil {
+        return false
+    }
+    for i := i32(0); i < w.timer_count; i++ {
+        next[i] = w.timer_heap[i]
+    }
+    if w.timer_heap != nil {
+        free(w.timer_heap)
+    }
+    w.timer_heap = next
+    w.timer_cap = next_cap
+    return true
+}
+
+func coro_timer_add(w *CoroWorker, c *Coro, deadline int) {
+    c.deadline = deadline
+    coro_spin_lock(&w.timer_lock)
+    if w.timer_count >= w.timer_cap && !coro_worker_timer_grow(w) {
+        coro_spin_unlock(&w.timer_lock)
+        coro_global_push(c)
+        return
+    }
+    var idx i32 = w.timer_count
+    w.timer_count++
+    var heap **Coro = w.timer_heap
+    for idx > 0 {
+        var parent i32 = (idx - 1) >> 1
+        if heap[parent].deadline <= deadline {
+            break
+        }
+        heap[idx] = heap[parent]
+        idx = parent
+    }
+    heap[idx] = c
+    var earliest bool = idx == 0
+    if earliest {
+        coro_store_rel(&w.timer_next_ns, deadline)
+    }
+    coro_spin_unlock(&w.timer_lock)
+    atomic_add(&coro_rt.timer_total, 1)
+    if earliest && atomic_load(&coro_rt.poller_active) != 0 {
+        var pw int = atomic_load(&coro_rt.poller_wake_ns)
+        if pw == 0 || deadline < pw {
+            coro_os_signal_poller()
+        }
+    }
+}
+
+func coro_timer_pop_locked(w *CoroWorker) *Coro {
+    var heap **Coro = w.timer_heap
+    var top *Coro = heap[0]
+    w.timer_count--
+    var n i32 = w.timer_count
+    if n > 0 {
+        var last *Coro = heap[n]
+        var idx i32 = 0
+        for {
+            var left i32 = (idx << 1) + 1
+            if left >= n {
+                break
+            }
+            var best i32 = left
+            var right i32 = left + 1
+            if right < n && heap[right].deadline < heap[left].deadline {
+                best = right
+            }
+            if last.deadline <= heap[best].deadline {
+                break
+            }
+            heap[idx] = heap[best]
+            idx = best
+        }
+        heap[idx] = last
+        coro_store_rel(&w.timer_next_ns, heap[0].deadline)
+    } else {
+        coro_store_rel(&w.timer_next_ns, 0)
+    }
+    return top
+}
+
+func coro_poll_worker_timers(owner *CoroWorker, victim *CoroWorker, now int, out_first **Coro) int {
+    var next_ns int = atomic_load(&victim.timer_next_ns)
+    if next_ns == 0 || next_ns > now {
+        return next_ns
+    }
+    coro_spin_lock(&victim.timer_lock)
+    var expired *Coro = nil
+    var expired_tail *Coro = nil
+    var count int = 0
+    for victim.timer_count > 0 && victim.timer_heap[0].deadline <= now {
+        var c *Coro = coro_timer_pop_locked(victim)
+        c.timer_next = nil
+        if expired_tail == nil {
+            expired = c
+            expired_tail = c
+        } else {
+            expired_tail.timer_next = c
+            expired_tail = c
+        }
+        count++
+    }
+    var remaining_ns int = victim.timer_count > 0 ? victim.timer_heap[0].deadline : 0
+    coro_spin_unlock(&victim.timer_lock)
+    if count == 0 {
+        return remaining_ns
+    }
+    atomic_add(&coro_rt.timer_total, -count)
+    var pushed int = 0
+    var cur *Coro = expired
+    for cur != nil {
+        var nxt *Coro = cur.timer_next
+        cur.timer_next = nil
+        if *out_first == nil {
+            *out_first = cur
+        } else {
+            coro_worker_push_ring(owner, cur)
+            pushed++
+        }
+        cur = nxt
+    }
+    if pushed > 0 {
+        coro_wake_workers(pushed)
+    }
+    return remaining_ns
+}
+
+func coro_poll_timers_all(w *CoroWorker, now int, out_first **Coro) int {
+    var n i32 = i32(atomic_load(&coro_rt.started_workers))
+    var min_ns int = 0
+    for i := i32(0); i < n; i++ {
+        var vw *CoroWorker = &coro_rt.workers[i]
+        var next_ns int = coro_poll_worker_timers(w, vw, now, out_first)
+        if next_ns > 0 && (min_ns == 0 || next_ns < min_ns) {
+            min_ns = next_ns
+        }
+    }
+    return min_ns
+}

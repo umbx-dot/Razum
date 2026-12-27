@@ -1,0 +1,113 @@
+import (
+    threads.atomic
+    windows
+)
+
+const CORO_WIN_MEM_COMMIT u32 = 4096
+const CORO_WIN_MEM_RESERVE u32 = 8192
+const CORO_WIN_PAGE_RW u32 = 4
+const CORO_WIN_CHUNK int = 1048576
+
+func coro_os_arena_init() bool {
+    var freq int = 0
+    QueryPerformanceFrequency(&freq)
+    coro_rt.win_qpc_freq = freq > 0 ? freq : 10000000
+    var sizes [3]int
+    sizes[0] = 536870912
+    sizes[1] = 268435456
+    sizes[2] = 67108864
+    var raw int = 0
+    var mapped int = 0
+    for i := i32(0); i < 3; i++ {
+        raw = VirtualAlloc(0, u64(sizes[i] + CORO_SLOT_SIZE), CORO_WIN_MEM_RESERVE, CORO_WIN_PAGE_RW)
+        if raw != 0 {
+            mapped = sizes[i]
+            break
+        }
+    }
+    if raw == 0 {
+        return false
+    }
+    var aligned int = (raw + CORO_SLOT_SIZE - 1) & CORO_SLOT_MASK
+    var slots int = mapped / CORO_SLOT_SIZE
+    var hdr_bytes int = slots * sizeof(Coro)
+    var hdr_raw int = VirtualAlloc(0, u64(hdr_bytes), CORO_WIN_MEM_RESERVE | CORO_WIN_MEM_COMMIT, CORO_WIN_PAGE_RW)
+    if hdr_raw == 0 {
+        return false
+    }
+    var first_chunk int = mapped < CORO_WIN_CHUNK ? mapped : CORO_WIN_CHUNK
+    if VirtualAlloc(aligned, u64(first_chunk), CORO_WIN_MEM_COMMIT, CORO_WIN_PAGE_RW) == 0 {
+        return false
+    }
+    coro_rt.arena_base = aligned
+    coro_rt.arena_end = aligned + slots * CORO_SLOT_SIZE
+    coro_rt.arena_slots = slots
+    coro_rt.headers = (*Coro)(hdr_raw)
+    coro_rt.win_commit_limit = aligned + first_chunk
+    coro_rt.arena_next = 0
+    return true
+}
+
+func coro_os_commit_slot(slot int, idx int) bool {
+    _ = idx
+    var need int = slot + CORO_SLOT_SIZE
+    if need <= atomic_load(&coro_rt.win_commit_limit) {
+        return true
+    }
+    coro_spin_lock(&coro_rt.win_commit_lock)
+    var cur int = atomic_load(&coro_rt.win_commit_limit)
+    for cur < need {
+        var rem int = coro_rt.arena_end - cur
+        var step int = rem < CORO_WIN_CHUNK ? rem : CORO_WIN_CHUNK
+        if step <= 0 || VirtualAlloc(cur, u64(step), CORO_WIN_MEM_COMMIT, CORO_WIN_PAGE_RW) == 0 {
+            coro_spin_unlock(&coro_rt.win_commit_lock)
+            return false
+        }
+        cur = cur + step
+        atomic_store(&coro_rt.win_commit_limit, cur)
+    }
+    coro_spin_unlock(&coro_rt.win_commit_lock)
+    return true
+}
+
+func coro_os_now_ns() int {
+    var cnt int = 0
+    QueryPerformanceCounter(&cnt)
+    var freq int = coro_rt.win_qpc_freq
+    return (cnt / freq) * 1000000000 + ((cnt % freq) * 1000000000) / freq
+}
+
+func coro_os_sleep_worker(seq int) {
+    AcquireSRWLockExclusive(&coro_rt.win_wait_lock)
+    if atomic_load(&coro_rt.work_futex) == seq {
+        SleepConditionVariableSRW(&coro_rt.win_wait_cv, &coro_rt.win_wait_lock, u32(4294967295), 0)
+    }
+    ReleaseSRWLockExclusive(&coro_rt.win_wait_lock)
+}
+
+func coro_os_wake_workers(count int) {
+    AcquireSRWLockExclusive(&coro_rt.win_wait_lock)
+    atomic_add(&coro_rt.work_futex, 1)
+    ReleaseSRWLockExclusive(&coro_rt.win_wait_lock)
+    if count <= 1 {
+        WakeConditionVariable(&coro_rt.win_wait_cv)
+    } else {
+        WakeAllConditionVariable(&coro_rt.win_wait_cv)
+    }
+}
+
+func coro_os_poll_init() {
+}
+
+func coro_os_signal_poller() {
+    AcquireSRWLockExclusive(&coro_rt.win_poll_lock)
+    atomic_store(&coro_rt.wake_pending, 1)
+    ReleaseSRWLockExclusive(&coro_rt.win_poll_lock)
+    WakeConditionVariable(&coro_rt.win_poll_cv)
+}
+
+func coro_os_on_net_park() {
+    if atomic_load(&coro_rt.poller_active) != 0 {
+        coro_os_signal_poller()
+    }
+}

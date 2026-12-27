@@ -100,8 +100,7 @@
     var sleeping int = atomic_load(&amp;coro_rt.sleeping_workers)
     if sleeping &gt; 0 {
         var wake int = count &gt; sleeping ? sleeping : count
-        atomic_add(&amp;coro_rt.work_futex, 1)
-        futex(&amp;coro_rt.work_futex, FUTEX_WAKE_PRIVATE, wake, 0)
+        coro_os_wake_workers(wake)
         return
     }
     if atomic_load(&amp;coro_rt.started_workers) &lt; int(coro_rt.worker_count) {
@@ -110,11 +109,11 @@
         }
     }
     if atomic_load(&amp;coro_rt.poller_active) != 0 {
-        coro_signal_poller()
+        coro_os_signal_poller()
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/linux/native-x64/coro_steal.rz#L33" target="_blank" rel="noopener">libraries/threads/coro/linux/native-x64/coro_steal.rz:33</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_signal_poller/">coro_signal_poller</a></li><li><a href="/docs/stdlib/threads/coro_maybe_start_worker/">coro_maybe_start_worker</a></li><li><a href="/docs/stdlib/threads/coro_steal/">coro_steal</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/native-coro/coro_steal.rz#L21" target="_blank" rel="noopener">libraries/threads/coro/native-coro/coro_steal.rz:21</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_maybe_start_worker/">coro_maybe_start_worker</a></li><li><a href="/docs/stdlib/threads/coro_steal/">coro_steal</a></li></ul>
 
   </main>
 </div>

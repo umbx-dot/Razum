@@ -1,10 +1,11 @@
 import (
     net.types
+    winsock
 )
 
 func net_wait_many(items []NetPollState, count i32, timeout_ms i32) i32 {
     if count <= 0 || count > items.length || timeout_ms < -1 {
         return NET_INVALID
     }
-    return net_wsa_result(WSAPoll(items, u32(count), timeout_ms))
+    return net_wsa_result(WSAPoll((*WSAPOLLFD)(int(&items[0])), u32(count), timeout_ms))
 }

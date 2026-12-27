@@ -4850,6 +4850,22 @@
       "example": "err := os.Chdir(\"..\")",
       "primary": true
     },
+    "WSAPoll": {
+      "name": "WSAPoll",
+      "pkg": "os",
+      "sig": "func WSAPoll(fds *WSAPOLLFD, count u32, timeout_ms i32) i32",
+      "params": [
+        "fds *WSAPOLLFD",
+        "count u32",
+        "timeout_ms i32"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "WSAStartup": {
       "name": "WSAStartup",
       "pkg": "os",
@@ -13521,22 +13537,6 @@
       "example": "",
       "primary": false
     },
-    "WSAPoll": {
-      "name": "WSAPoll",
-      "pkg": "net",
-      "sig": "func WSAPoll(descriptors *NetPollState, count u32, timeout_ms i32) i32",
-      "params": [
-        "descriptors *NetPollState",
-        "count u32",
-        "timeout_ms i32"
-      ],
-      "returns": [
-        "i32"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
     "net_win_msg_flags": {
       "name": "net_win_msg_flags",
       "pkg": "net",
@@ -17882,6 +17882,91 @@
       "example": "",
       "primary": false
     },
+    "coro_trampoline": {
+      "name": "coro_trampoline",
+      "pkg": "threads",
+      "sig": "func coro_trampoline()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_switch_ctx": {
+      "name": "coro_switch_ctx",
+      "pkg": "threads",
+      "sig": "func coro_switch_ctx(from *CoroContext, to *CoroContext)",
+      "params": [
+        "from *CoroContext",
+        "to *CoroContext"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_get_rsp": {
+      "name": "coro_get_rsp",
+      "pkg": "threads",
+      "sig": "func coro_get_rsp() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_store_rel": {
+      "name": "coro_store_rel",
+      "pkg": "threads",
+      "sig": "func coro_store_rel(target *int, value int)",
+      "params": [
+        "target *int",
+        "value int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_arch_init": {
+      "name": "coro_arch_init",
+      "pkg": "threads",
+      "sig": "func coro_arch_init()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_init_ctx": {
+      "name": "coro_init_ctx",
+      "pkg": "threads",
+      "sig": "func coro_init_ctx(c *Coro, work func(int) , argument int, exit_fn func(*Coro))",
+      "params": [
+        "c *Coro",
+        "work func(int"
+      ],
+      "returns": [
+        ", argument int, exit_fn func(*Coro))"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_trampoline_addr": {
+      "name": "coro_trampoline_addr",
+      "pkg": "threads",
+      "sig": "func coro_trampoline_addr() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "coro_impl_is_active": {
       "name": "coro_impl_is_active",
       "pkg": "threads",
@@ -17999,32 +18084,6 @@
       "example": "",
       "primary": false
     },
-    "coro_arena_try_map": {
-      "name": "coro_arena_try_map",
-      "pkg": "threads",
-      "sig": "func coro_arena_try_map(bytes int) int",
-      "params": [
-        "bytes int"
-      ],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_arena_init": {
-      "name": "coro_arena_init",
-      "pkg": "threads",
-      "sig": "func coro_arena_init() bool",
-      "params": [],
-      "returns": [
-        "bool"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
     "coro_alloc_fresh": {
       "name": "coro_alloc_fresh",
       "pkg": "threads",
@@ -18041,18 +18100,6 @@
       "name": "coro_alloc_ext_locked",
       "pkg": "threads",
       "sig": "func coro_alloc_ext_locked() *Coro",
-      "params": [],
-      "returns": [
-        "*Coro"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_alloc_external": {
-      "name": "coro_alloc_external",
-      "pkg": "threads",
-      "sig": "func coro_alloc_external() *Coro",
       "params": [],
       "returns": [
         "*Coro"
@@ -18100,70 +18147,6 @@
       "example": "",
       "primary": false
     },
-    "coro_init_frame": {
-      "name": "coro_init_frame",
-      "pkg": "threads",
-      "sig": "func coro_init_frame(c *Coro, work func(int) , argument int)",
-      "params": [
-        "c *Coro",
-        "work func(int"
-      ],
-      "returns": [
-        ", argument int)"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_switch_ctx": {
-      "name": "coro_switch_ctx",
-      "pkg": "threads",
-      "sig": "func coro_switch_ctx(from *CoroContext, to *CoroContext)",
-      "params": [
-        "from *CoroContext",
-        "to *CoroContext"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_get_rsp": {
-      "name": "coro_get_rsp",
-      "pkg": "threads",
-      "sig": "func coro_get_rsp() int",
-      "params": [],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_trampoline_addr": {
-      "name": "coro_trampoline_addr",
-      "pkg": "threads",
-      "sig": "func coro_trampoline_addr() int",
-      "params": [],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_now_ns": {
-      "name": "coro_now_ns",
-      "pkg": "threads",
-      "sig": "func coro_now_ns() int",
-      "params": [],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
     "coro_current": {
       "name": "coro_current",
       "pkg": "threads",
@@ -18188,19 +18171,6 @@
       "example": "",
       "primary": false
     },
-    "coro_store_rel": {
-      "name": "coro_store_rel",
-      "pkg": "threads",
-      "sig": "func coro_store_rel(target *int, value int)",
-      "params": [
-        "target *int",
-        "value int"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
     "coro_spin_lock": {
       "name": "coro_spin_lock",
       "pkg": "threads",
@@ -18221,119 +18191,6 @@
         "lock *int"
       ],
       "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_pd_alloc": {
-      "name": "coro_pd_alloc",
-      "pkg": "threads",
-      "sig": "func coro_pd_alloc() *CoroPollDesc",
-      "params": [],
-      "returns": [
-        "*CoroPollDesc"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_impl_net_open": {
-      "name": "coro_impl_net_open",
-      "pkg": "threads",
-      "sig": "func coro_impl_net_open(fd int) int",
-      "params": [
-        "fd int"
-      ],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_signal_slot": {
-      "name": "coro_signal_slot",
-      "pkg": "threads",
-      "sig": "func coro_signal_slot(slot *int) *Coro",
-      "params": [
-        "slot *int"
-      ],
-      "returns": [
-        "*Coro"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_impl_net_close": {
-      "name": "coro_impl_net_close",
-      "pkg": "threads",
-      "sig": "func coro_impl_net_close(fd int, pd_raw int)",
-      "params": [
-        "fd int",
-        "pd_raw int"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_arm_slot": {
-      "name": "coro_arm_slot",
-      "pkg": "threads",
-      "sig": "func coro_arm_slot(w *CoroWorker, c *Coro)",
-      "params": [
-        "w *CoroWorker",
-        "c *Coro"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_epoll_wait_ns": {
-      "name": "coro_epoll_wait_ns",
-      "pkg": "threads",
-      "sig": "func coro_epoll_wait_ns(events *LinuxEpollEvent, max_events int, block bool, rem_ns int) int",
-      "params": [
-        "events *LinuxEpollEvent",
-        "max_events int",
-        "block bool",
-        "rem_ns int"
-      ],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_collect_ready": {
-      "name": "coro_collect_ready",
-      "pkg": "threads",
-      "sig": "func coro_collect_ready(w *CoroWorker, first **Coro, pushed *int, c *Coro)",
-      "params": [
-        "w *CoroWorker",
-        "first **Coro",
-        "pushed *int",
-        "c *Coro"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_poll_io": {
-      "name": "coro_poll_io",
-      "pkg": "threads",
-      "sig": "func coro_poll_io(w *CoroWorker, block bool) *Coro",
-      "params": [
-        "w *CoroWorker",
-        "block bool"
-      ],
-      "returns": [
-        "*Coro"
-      ],
       "desc": "",
       "example": "",
       "primary": false
@@ -18484,6 +18341,33 @@
       "example": "",
       "primary": false
     },
+    "coro_arm_slot": {
+      "name": "coro_arm_slot",
+      "pkg": "threads",
+      "sig": "func coro_arm_slot(w *CoroWorker, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_signal_slot": {
+      "name": "coro_signal_slot",
+      "pkg": "threads",
+      "sig": "func coro_signal_slot(slot *int) *Coro",
+      "params": [
+        "slot *int"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "coro_post_switch": {
       "name": "coro_post_switch",
       "pkg": "threads",
@@ -18516,16 +18400,6 @@
       "params": [
         "arg int"
       ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "coro_signal_poller": {
-      "name": "coro_signal_poller",
-      "pkg": "threads",
-      "sig": "func coro_signal_poller()",
-      "params": [],
       "returns": [],
       "desc": "",
       "example": "",
@@ -18640,6 +18514,228 @@
       "returns": [
         "int"
       ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_try_map": {
+      "name": "coro_os_try_map",
+      "pkg": "threads",
+      "sig": "func coro_os_try_map(bytes int) int",
+      "params": [
+        "bytes int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_arena_init": {
+      "name": "coro_os_arena_init",
+      "pkg": "threads",
+      "sig": "func coro_os_arena_init() bool",
+      "params": [],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_commit_slot": {
+      "name": "coro_os_commit_slot",
+      "pkg": "threads",
+      "sig": "func coro_os_commit_slot(slot int, idx int) bool",
+      "params": [
+        "slot int",
+        "idx int"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_now_ns": {
+      "name": "coro_os_now_ns",
+      "pkg": "threads",
+      "sig": "func coro_os_now_ns() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_sleep_worker": {
+      "name": "coro_os_sleep_worker",
+      "pkg": "threads",
+      "sig": "func coro_os_sleep_worker(seq int)",
+      "params": [
+        "seq int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_wake_workers": {
+      "name": "coro_os_wake_workers",
+      "pkg": "threads",
+      "sig": "func coro_os_wake_workers(count int)",
+      "params": [
+        "count int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_poll_init": {
+      "name": "coro_os_poll_init",
+      "pkg": "threads",
+      "sig": "func coro_os_poll_init()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_signal_poller": {
+      "name": "coro_os_signal_poller",
+      "pkg": "threads",
+      "sig": "func coro_os_signal_poller()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_on_net_park": {
+      "name": "coro_os_on_net_park",
+      "pkg": "threads",
+      "sig": "func coro_os_on_net_park()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_pd_alloc": {
+      "name": "coro_pd_alloc",
+      "pkg": "threads",
+      "sig": "func coro_pd_alloc() *CoroPollDesc",
+      "params": [],
+      "returns": [
+        "*CoroPollDesc"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_net_open": {
+      "name": "coro_impl_net_open",
+      "pkg": "threads",
+      "sig": "func coro_impl_net_open(fd int) int",
+      "params": [
+        "fd int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_impl_net_close": {
+      "name": "coro_impl_net_close",
+      "pkg": "threads",
+      "sig": "func coro_impl_net_close(fd int, pd_raw int)",
+      "params": [
+        "fd int",
+        "pd_raw int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_epoll_wait_ns": {
+      "name": "coro_epoll_wait_ns",
+      "pkg": "threads",
+      "sig": "func coro_epoll_wait_ns(events *LinuxEpollEvent, max_events int, block bool, rem_ns int) int",
+      "params": [
+        "events *LinuxEpollEvent",
+        "max_events int",
+        "block bool",
+        "rem_ns int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_collect_ready": {
+      "name": "coro_collect_ready",
+      "pkg": "threads",
+      "sig": "func coro_collect_ready(w *CoroWorker, first **Coro, pushed *int, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "first **Coro",
+        "pushed *int",
+        "c *Coro"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_os_poll_io": {
+      "name": "coro_os_poll_io",
+      "pkg": "threads",
+      "sig": "func coro_os_poll_io(w *CoroWorker, block bool) *Coro",
+      "params": [
+        "w *CoroWorker",
+        "block bool"
+      ],
+      "returns": [
+        "*Coro"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_win_pd_alloc": {
+      "name": "coro_win_pd_alloc",
+      "pkg": "threads",
+      "sig": "func coro_win_pd_alloc(fd int) *CoroPollDesc",
+      "params": [
+        "fd int"
+      ],
+      "returns": [
+        "*CoroPollDesc"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "coro_win_collect": {
+      "name": "coro_win_collect",
+      "pkg": "threads",
+      "sig": "func coro_win_collect(w *CoroWorker, first **Coro, pushed *int, c *Coro)",
+      "params": [
+        "w *CoroWorker",
+        "first **Coro",
+        "pushed *int",
+        "c *Coro"
+      ],
+      "returns": [],
       "desc": "",
       "example": "",
       "primary": false

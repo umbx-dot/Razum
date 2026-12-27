@@ -7,7 +7,7 @@ void la64_emit_call(LA64Ctx *ctx, const Expression *expr) {
         return;
     }
     TextBuffer *c = &ctx->code;
-    if (expr->call.name != NULL && strcmp(expr->call.name, "__rz_go_spawn") == 0 && expr->call.arguments.count == 2) {
+    if (expr->call.name != NULL && (strcmp(expr->call.name, "__rz_go_spawn") == 0 || strcmp(expr->call.name, "__rz_coro_spawn") == 0) && expr->call.arguments.count == 2) {
         la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
         la64_push_a0(c);
         la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));

@@ -1,13 +1,14 @@
 import (
     net.types
+    winsock
 )
 
 func net_wait(socket int, events i32, timeout_ms i32) i32 {
     if socket < 0 || events <= 0 || events > (NET_READ | NET_WRITE) || timeout_ms < -1 {
         return NET_INVALID
     }
-    var descriptor NetPollState
+    var descriptor WSAPOLLFD
     descriptor.socket = socket
-    descriptor.requested = i16(((events & NET_READ) != 0 ? 768 : 0) | ((events & NET_WRITE) != 0 ? 16 : 0))
+    descriptor.events = i16(((events & NET_READ) != 0 ? 768 : 0) | ((events & NET_WRITE) != 0 ? 16 : 0))
     return net_wsa_result(WSAPoll(&descriptor, 1, timeout_ms))
 }

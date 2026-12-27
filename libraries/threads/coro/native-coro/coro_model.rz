@@ -1,0 +1,155 @@
+import (
+    threads.atomic
+)
+
+const CORO_SLOT_SIZE int = 32768
+const CORO_SLOT_SHIFT int = 15
+const CORO_SLOT_MASK int = -32768
+const CORO_MAX_WORKERS i32 = 32
+const CORO_LOCAL_CAP int = 256
+const CORO_LOCAL_MASK int = 255
+const CORO_FREE_CAP i32 = 128
+
+const CORO_PARK_NONE i32 = 0
+const CORO_PARK_YIELD i32 = 1
+const CORO_PARK_UNLOCK i32 = 2
+const CORO_PARK_SLEEP i32 = 3
+const CORO_PARK_IO i32 = 4
+
+type CoroContext struct {
+    words [32]int
+}
+
+type CoroPollDesc struct {
+    read_state int
+    write_state int
+    socket int
+    active int
+    next *CoroPollDesc
+}
+
+type Coro struct {
+    ctx CoroContext
+    next *Coro
+    wait_next *Coro
+    timer_next *Coro
+    slot_base int
+    deadline int
+    park_unlock *int
+    poll_slot *int
+    worker_id i32
+    park_kind i32
+}
+
+type CoroWorker struct {
+    id i32
+    sched_ctx CoroContext
+    current *Coro
+    done_coro *Coro
+    park_coro *Coro
+    runnext *Coro
+    q_head int
+    pad_qh [7]int
+    q_tail int
+    pad_qt [7]int
+    q [256]*Coro
+    inbox int
+    pad_in [7]int
+    free_head *Coro
+    free_count i32
+    rng u64
+    ticks u32
+    timer_next_ns int
+    timer_lock int
+    timer_heap **Coro
+    timer_count i32
+    timer_cap i32
+    pad_end [8]int
+}
+
+type CoroRuntime struct {
+    init_state int
+    arena_base int
+    arena_end int
+    arena_slots int
+    headers *Coro
+    trampoline_addr int
+    worker_count i32
+    workers *CoroWorker
+    epfd int
+    wake_fd int
+    win_qpc_freq int
+    win_commit_limit int
+    win_commit_lock int
+    win_wait_lock int
+    win_wait_cv int
+    win_poll_lock int
+    win_poll_cv int
+    win_pd_count i32
+    win_pd_cap i32
+    win_pd_table **CoroPollDesc
+    pad0 [4]int
+    arena_next int
+    pad1 [7]int
+    started_workers int
+    pad2 [7]int
+    spinning_workers int
+    pad3 [7]int
+    sleeping_workers int
+    work_futex int
+    pad4 [6]int
+    poller_active int
+    wake_pending int
+    poller_wake_ns int
+    timer_total int
+    pad5 [4]int
+    global_lock int
+    global_count int
+    global_head *Coro
+    global_tail *Coro
+    pad6 [4]int
+    free_lock int
+    free_head *Coro
+    pad7 [6]int
+    ext_lock int
+    ext_free_head *Coro
+    ext_free_count i32
+    ext_rr int
+    pad8 [4]int
+    pd_lock int
+    pd_free *CoroPollDesc
+    pad9 [6]int
+}
+
+var coro_rt CoroRuntime
+
+func coro_current() *Coro {
+    var base int = coro_rt.arena_base
+    if base == 0 {
+        return nil
+    }
+    var sp int = coro_get_rsp()
+    if sp < base || sp >= coro_rt.arena_end {
+        return nil
+    }
+    var idx int = (sp - base) >> CORO_SLOT_SHIFT
+    return &coro_rt.headers[idx]
+}
+
+func coro_current_worker() *CoroWorker {
+    var c *Coro = coro_current()
+    if c == nil || c.worker_id < 0 || c.worker_id >= coro_rt.worker_count {
+        return nil
+    }
+    return &coro_rt.workers[c.worker_id]
+}
+
+func coro_spin_lock(lock *int) {
+    for !atomic_compare_exchange(lock, 0, 1) {
+        atomic_pause()
+    }
+}
+
+func coro_spin_unlock(lock *int) {
+    coro_store_rel(lock, 0)
+}

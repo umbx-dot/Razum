@@ -1,0 +1,102 @@
+import (
+    threads.atomic
+    threads.coro_hooks
+    threads.thread
+)
+
+func coro_ensure_init() bool {
+    if atomic_load(&coro_rt.init_state) == 2 {
+        return true
+    }
+    if atomic_compare_exchange(&coro_rt.init_state, 0, 1) {
+        if !coro_os_arena_init() {
+            atomic_store(&coro_rt.init_state, 0)
+            return false
+        }
+        coro_arch_init()
+        coro_os_poll_init()
+        var n i32 = cpu_count()
+        if n < 2 {
+            n = 2
+        }
+        if n > CORO_MAX_WORKERS {
+            n = CORO_MAX_WORKERS
+        }
+        coro_rt.workers = new(CoroWorker, n)
+        coro_rt.worker_count = n
+        for i := i32(0); i < n; i++ {
+            coro_rt.workers[i].id = i
+            coro_rt.workers[i].rng = u64(i + 1) * u64(6364136223846793005) + u64(1442695040888963407)
+        }
+        __rz_coro_active_fn = coro_impl_is_active
+        __rz_coro_has_work_fn = coro_impl_has_work
+        __rz_coro_yield_fn = coro_impl_yield
+        __rz_coro_sleep_fn = coro_impl_sleep
+        __rz_coro_park_fn = coro_impl_park_unlock
+        __rz_coro_unpark_one_fn = coro_impl_unpark_one
+        __rz_coro_unpark_all_fn = coro_impl_unpark_all
+        __rz_coro_net_open_fn = coro_impl_net_open
+        __rz_coro_net_wait_fn = coro_impl_net_wait
+        __rz_coro_net_close_fn = coro_impl_net_close
+        var initial i32 = n > 8 ? 8 : n
+        atomic_store(&coro_rt.started_workers, int(initial))
+        atomic_store(&coro_rt.init_state, 2)
+        for i := i32(0); i < initial; i++ {
+            var h int = thread_start(coro_worker_loop, int(&coro_rt.workers[i]))
+            if h != 0 {
+                thread_detach(h)
+            }
+        }
+        return true
+    }
+    for atomic_load(&coro_rt.init_state) != 2 {
+        atomic_pause()
+    }
+    return true
+}
+
+func __rz_coro_spawn(work func(int), argument int) {
+    if coro_rt.init_state != 2 && !coro_ensure_init() {
+        var h int = thread_start(work, argument)
+        if h != 0 {
+            thread_detach(h)
+        }
+        return
+    }
+    var w *CoroWorker = coro_current_worker()
+    if w != nil {
+        var c *Coro = coro_alloc(w)
+        if c == nil {
+            var h int = thread_start(work, argument)
+            if h != 0 {
+                thread_detach(h)
+            }
+            return
+        }
+        coro_init_ctx(c, work, argument, coro_on_exit)
+        coro_worker_push(w, c)
+        return
+    }
+    coro_spin_lock(&coro_rt.ext_lock)
+    var ec *Coro = coro_alloc_ext_locked()
+    var cursor int = coro_rt.ext_rr
+    coro_rt.ext_rr = cursor + 1
+    coro_spin_unlock(&coro_rt.ext_lock)
+    if ec == nil {
+        var h int = thread_start(work, argument)
+        if h != 0 {
+            thread_detach(h)
+        }
+        return
+    }
+    coro_init_ctx(ec, work, argument, coro_on_exit)
+    var n int = atomic_load(&coro_rt.started_workers)
+    if n > 0 {
+        var target *CoroWorker = &coro_rt.workers[i32(cursor % n)]
+        if coro_inbox_push(target, ec) {
+            coro_wake_workers(1)
+        }
+        return
+    }
+    coro_global_push(ec)
+}

@@ -10,6 +10,14 @@ type GUID struct {
     data4 [8]byte
 }
 
+type WSAPOLLFD struct {
+    socket int
+    events i16
+    revents i16
+}
+
+extern "ws2_32" func WSAPoll(fds *WSAPOLLFD, count u32, timeout_ms i32) i32
+
 extern "ws2_32" func WSAStartup(version u16, data *byte) i32
 
 extern "ws2_32" func WSACleanup() i32

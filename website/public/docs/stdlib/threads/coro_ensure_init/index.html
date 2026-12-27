@@ -95,16 +95,12 @@
         return true
     }
     if atomic_compare_exchange(&amp;coro_rt.init_state, 0, 1) {
-        if !coro_arena_init() {
+        if !coro_os_arena_init() {
             atomic_store(&amp;coro_rt.init_state, 0)
             return false
         }
-        coro_rt.trampoline_addr = coro_trampoline_addr()
-        coro_rt.epfd = linux_epoll_create()
-        coro_rt.wake_fd = system_call(CORO_SYS_EVENTFD2, 0, CORO_EFD_FLAGS, 0, 0)
-        if coro_rt.epfd &gt;= 0 &amp;&amp; coro_rt.wake_fd &gt;= 0 {
-            linux_epoll_add(coro_rt.epfd, coro_rt.wake_fd, u32(EPOLLIN), u64(0))
-        }
+        coro_arch_init()
+        coro_os_poll_init()
         var n i32 = cpu_count()
         if n &lt; 2 {
             n = 2
@@ -144,8 +140,7 @@
     }
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/linux/native-x64/coro_init.rz#L8" target="_blank" rel="noopener">libraries/threads/coro/linux/native-x64/coro_init.rz:8</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_init_frame/">coro_init_frame</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/native-coro/coro_init.rz#L7" target="_blank" rel="noopener">libraries/threads/coro/native-coro/coro_init.rz:7</a></p>
 
   </main>
 </div>

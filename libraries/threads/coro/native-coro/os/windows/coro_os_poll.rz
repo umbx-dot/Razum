@@ -1,0 +1,192 @@
+import (
+    threads.atomic
+    windows
+    winsock
+)
+
+func coro_win_pd_alloc(fd int) *CoroPollDesc {
+    coro_spin_lock(&coro_rt.pd_lock)
+    var pd *CoroPollDesc = coro_rt.pd_free
+    if pd != nil {
+        coro_rt.pd_free = pd.next
+        pd.next = nil
+    } else {
+        var slab *CoroPollDesc = new(CoroPollDesc, 64)
+        if slab == nil {
+            coro_spin_unlock(&coro_rt.pd_lock)
+            return nil
+        }
+        for i := i32(1); i < 63; i++ {
+            slab[i].next = &slab[i + 1]
+        }
+        slab[63].next = coro_rt.pd_free
+        coro_rt.pd_free = &slab[1]
+        pd = &slab[0]
+        pd.next = nil
+    }
+    atomic_store(&pd.read_state, 0)
+    atomic_store(&pd.write_state, 0)
+    pd.socket = fd
+    pd.active = 1
+    if coro_rt.win_pd_count >= coro_rt.win_pd_cap {
+        var next_cap i32 = coro_rt.win_pd_cap == 0 ? 64 : coro_rt.win_pd_cap * 2
+        var next **CoroPollDesc = new(*CoroPollDesc, next_cap)
+        if next != nil {
+            for i := i32(0); i < coro_rt.win_pd_count; i++ {
+                next[i] = coro_rt.win_pd_table[i]
+            }
+            if coro_rt.win_pd_table != nil {
+                free(coro_rt.win_pd_table)
+            }
+            coro_rt.win_pd_table = next
+            coro_rt.win_pd_cap = next_cap
+        }
+    }
+    if coro_rt.win_pd_count < coro_rt.win_pd_cap {
+        coro_rt.win_pd_table[coro_rt.win_pd_count] = pd
+        coro_rt.win_pd_count++
+    }
+    coro_spin_unlock(&coro_rt.pd_lock)
+    return pd
+}
+
+func coro_impl_net_open(fd int) int {
+    var pd *CoroPollDesc = coro_win_pd_alloc(fd)
+    return pd == nil ? 0 : int(pd)
+}
+
+func coro_impl_net_close(fd int, pd_raw int) {
+    _ = fd
+    if pd_raw == 0 {
+        return
+    }
+    var pd *CoroPollDesc = (*CoroPollDesc)(pd_raw)
+    coro_spin_lock(&coro_rt.pd_lock)
+    pd.active = 0
+    pd.socket = -1
+    for i := i32(0); i < coro_rt.win_pd_count; i++ {
+        if coro_rt.win_pd_table[i] == pd {
+            coro_rt.win_pd_count--
+            coro_rt.win_pd_table[i] = coro_rt.win_pd_table[coro_rt.win_pd_count]
+            break
+        }
+    }
+    coro_spin_unlock(&coro_rt.pd_lock)
+    var r *Coro = coro_signal_slot(&pd.read_state)
+    if r != nil {
+        coro_ready(r)
+    }
+    var wr *Coro = coro_signal_slot(&pd.write_state)
+    if wr != nil {
+        coro_ready(wr)
+    }
+    atomic_store(&pd.read_state, 0)
+    atomic_store(&pd.write_state, 0)
+    coro_spin_lock(&coro_rt.pd_lock)
+    pd.next = coro_rt.pd_free
+    coro_rt.pd_free = pd
+    coro_spin_unlock(&coro_rt.pd_lock)
+}
+
+func coro_win_collect(w *CoroWorker, first **Coro, pushed *int, c *Coro) {
+    if c == nil {
+        return
+    }
+    if *first == nil {
+        *first = c
+    } else {
+        coro_worker_push_ring(w, c)
+        *pushed = *pushed + 1
+    }
+}
+
+func coro_os_poll_io(w *CoroWorker, block bool) *Coro {
+    var first *Coro = nil
+    var min_ns int = 0
+    var has_timers bool = atomic_load(&coro_rt.timer_total) > 0
+    var now int = 0
+    if has_timers {
+        now = coro_os_now_ns()
+        min_ns = coro_poll_timers_all(w, now, &first)
+        if first != nil {
+            return first
+        }
+    }
+    var fds [128]WSAPOLLFD
+    var pds [128]*CoroPollDesc
+    var nfds i32 = 0
+    if coro_rt.win_pd_count > 0 {
+        coro_spin_lock(&coro_rt.pd_lock)
+        for i := i32(0); i < coro_rt.win_pd_count && nfds < 128; i++ {
+            var pd *CoroPollDesc = coro_rt.win_pd_table[i]
+            if pd.active == 0 || pd.socket < 0 {
+                continue
+            }
+            var ev i32 = 0
+            if atomic_load(&pd.read_state) > 1 {
+                ev = ev | 768
+            }
+            if atomic_load(&pd.write_state) > 1 {
+                ev = ev | 16
+            }
+            if ev != 0 {
+                fds[nfds].socket = pd.socket
+                fds[nfds].events = i16(ev)
+                fds[nfds].revents = 0
+                pds[nfds] = pd
+                nfds++
+            }
+        }
+        coro_spin_unlock(&coro_rt.pd_lock)
+    }
+    if nfds > 0 {
+        var wait_ms i32 = 0
+        if block && atomic_load(&coro_rt.global_count) <= 0 {
+            wait_ms = 2
+            if min_ns > 0 {
+                var rem_ms i32 = i32((min_ns - now + 999999) / 1000000)
+                if rem_ms < wait_ms {
+                    wait_ms = rem_ms > 0 ? rem_ms : 0
+                }
+            }
+        }
+        var ready i32 = WSAPoll(&fds[0], u32(nfds), wait_ms)
+        var pushed int = 0
+        if ready > 0 {
+            for i := i32(0); i < nfds; i++ {
+                var rv i16 = fds[i].revents
+                if rv == 0 {
+                    continue
+                }
+                if (rv & i16(775)) != 0 {
+                    coro_win_collect(w, &first, &pushed, coro_signal_slot(&pds[i].read_state))
+                }
+                if (rv & i16(23)) != 0 {
+                    coro_win_collect(w, &first, &pushed, coro_signal_slot(&pds[i].write_state))
+                }
+            }
+        }
+        if pushed > 0 {
+            coro_wake_workers(pushed)
+        }
+    } else if block {
+        atomic_store(&coro_rt.poller_wake_ns, min_ns)
+        AcquireSRWLockExclusive(&coro_rt.win_poll_lock)
+        if atomic_exchange(&coro_rt.wake_pending, 0) == 0 && atomic_load(&coro_rt.global_count) <= 0 {
+            var ms u32 = u32(4294967295)
+            if min_ns > 0 {
+                var rem int = (min_ns - now + 999999) / 1000000
+                ms = rem <= 0 ? u32(0) : (rem > 60000 ? u32(60000) : u32(rem))
+            }
+            if ms > 0 {
+                SleepConditionVariableSRW(&coro_rt.win_poll_cv, &coro_rt.win_poll_lock, ms, 0)
+            }
+        }
+        ReleaseSRWLockExclusive(&coro_rt.win_poll_lock)
+        atomic_store(&coro_rt.poller_wake_ns, 0)
+    }
+    if first == nil && atomic_load(&coro_rt.timer_total) > 0 {
+        coro_poll_timers_all(w, coro_os_now_ns(), &first)
+    }
+    return first
+}

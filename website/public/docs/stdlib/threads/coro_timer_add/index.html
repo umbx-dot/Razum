@@ -119,11 +119,11 @@
     if earliest &amp;&amp; atomic_load(&amp;coro_rt.poller_active) != 0 {
         var pw int = atomic_load(&amp;coro_rt.poller_wake_ns)
         if pw == 0 || deadline &lt; pw {
-            coro_signal_poller()
+            coro_os_signal_poller()
         }
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/linux/native-x64/coro_timers.rz#L22" target="_blank" rel="noopener">libraries/threads/coro/linux/native-x64/coro_timers.rz:22</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/coro/native-coro/coro_timers.rz#L22" target="_blank" rel="noopener">libraries/threads/coro/native-coro/coro_timers.rz:22</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/threads/coro_worker_timer_grow/">coro_worker_timer_grow</a></li><li><a href="/docs/stdlib/threads/coro_timer_pop_locked/">coro_timer_pop_locked</a></li><li><a href="/docs/stdlib/threads/coro_poll_worker_timers/">coro_poll_worker_timers</a></li><li><a href="/docs/stdlib/threads/coro_poll_timers_all/">coro_poll_timers_all</a></li></ul>
 
   </main>

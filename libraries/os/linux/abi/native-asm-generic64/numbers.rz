@@ -78,3 +78,5 @@ const SYS_FACCESSAT int = 48
 const SYS_RECVMMSG int = 243
 const SYS_SENDMMSG int = 269
 const SYS_SENDFILE int = 71
+const SYS_EVENTFD2 int = 19
+const SYS_MADVISE int = 233

@@ -1,7 +1,11 @@
 import (
+    threads.coro_hooks
     windows
 )
 
 func thread_sleep(milliseconds u32) {
+    if coro_sleep_ms(milliseconds) {
+        return
+    }
     Sleep(milliseconds)
 }

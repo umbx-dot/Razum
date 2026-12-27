@@ -331,6 +331,14 @@ static bool path_has_segment(const char *path, const char *name) {
 }
 
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
+    bool has_native_coro = cpu == TARGET_CPU_X64 ||
+                           (target == TARGET_LINUX && (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64));
+    if (path_has_segment(path, "native-coro") && !has_native_coro) {
+        return false;
+    }
+    if (path_has_segment(path, "native-no-coro") && has_native_coro) {
+        return false;
+    }
     if (!fits_cpu(path, cpu)) {
         return false;
     }

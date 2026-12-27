@@ -7,7 +7,7 @@ void s390_emit_call(S390Ctx *ctx, const Expression *expr) {
         return;
     }
     TextBuffer *c = &ctx->code;
-    if (expr->call.name != NULL && strcmp(expr->call.name, "__rz_go_spawn") == 0 && expr->call.arguments.count == 2) {
+    if (expr->call.name != NULL && (strcmp(expr->call.name, "__rz_go_spawn") == 0 || strcmp(expr->call.name, "__rz_coro_spawn") == 0) && expr->call.arguments.count == 2) {
         s390_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
         s390_push_r2(c);
         s390_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));

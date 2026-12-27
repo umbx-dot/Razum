@@ -1,0 +1,44 @@
+func coro_switch_ctx(from *CoroContext, to *CoroContext) {
+    asm {
+        mov rcx, qword [rsp + .from]
+        mov rdx, qword [rsp + .to]
+        call rz@coro_switch
+    }
+}
+
+func coro_get_rsp() int {
+    asm {
+        call rz@coro_get_rsp
+    }
+}
+
+func coro_trampoline_addr() int {
+    asm {
+        call rz@coro_trampoline_addr
+    }
+}
+
+func coro_store_rel(target *int, value int) {
+    asm {
+        mov rcx, qword [rsp + .target]
+        mov rax, qword [rsp + .value]
+        mov qword [rcx], rax
+    }
+}
+
+func coro_arch_init() {
+    coro_rt.trampoline_addr = coro_trampoline_addr()
+}
+
+func coro_init_ctx(c *Coro, work func(int), argument int, exit_fn func(*Coro)) {
+    c.worker_id = -1
+    var stack_top int = c.slot_base + CORO_SLOT_SIZE
+    c.ctx.words[4] = int(work)
+    c.ctx.words[5] = argument
+    c.ctx.words[6] = int(exit_fn)
+    c.ctx.words[7] = int(c)
+    c.ctx.words[8] = stack_top
+    c.ctx.words[9] = coro_rt.trampoline_addr
+    c.ctx.words[30] = stack_top
+    c.ctx.words[31] = c.slot_base
+}

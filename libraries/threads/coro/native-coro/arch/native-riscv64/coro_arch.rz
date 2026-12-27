@@ -1,0 +1,124 @@
+import (
+    threads.atomic
+)
+
+func coro_trampoline() {
+    asm {
+        mv a0, s1
+        .word 0x000400e7
+        mv a0, s3
+        .word 0x000900e7
+        .word 0x00100073
+    }
+}
+
+func coro_switch_ctx(from *CoroContext, to *CoroContext) {
+    asm {
+        ld a0, .from(sp)
+        ld a1, .to(sp)
+        sd s0, 0(a0)
+        sd s1, 8(a0)
+        sd s2, 16(a0)
+        sd s3, 24(a0)
+        sd s4, 32(a0)
+        sd s5, 40(a0)
+        sd s6, 48(a0)
+        sd s7, 56(a0)
+        sd s8, 64(a0)
+        sd s9, 72(a0)
+        sd s10, 80(a0)
+        sd s11, 88(a0)
+        addi t0, sp, 32
+        sd t0, 96(a0)
+        ld t0, 16(sp)
+        sd t0, 104(a0)
+        fmv.x.d t0, fs0
+        sd t0, 112(a0)
+        fmv.x.d t0, fs1
+        sd t0, 120(a0)
+        fmv.x.d t0, fs2
+        sd t0, 128(a0)
+        fmv.x.d t0, fs3
+        sd t0, 136(a0)
+        fmv.x.d t0, fs4
+        sd t0, 144(a0)
+        fmv.x.d t0, fs5
+        sd t0, 152(a0)
+        fmv.x.d t0, fs6
+        sd t0, 160(a0)
+        fmv.x.d t0, fs7
+        sd t0, 168(a0)
+        fmv.x.d t0, fs8
+        sd t0, 176(a0)
+        fmv.x.d t0, fs9
+        sd t0, 184(a0)
+        fmv.x.d t0, fs10
+        sd t0, 192(a0)
+        fmv.x.d t0, fs11
+        sd t0, 200(a0)
+        ld t0, 112(a1)
+        fmv.d.x fs0, t0
+        ld t0, 120(a1)
+        fmv.d.x fs1, t0
+        ld t0, 128(a1)
+        fmv.d.x fs2, t0
+        ld t0, 136(a1)
+        fmv.d.x fs3, t0
+        ld t0, 144(a1)
+        fmv.d.x fs4, t0
+        ld t0, 152(a1)
+        fmv.d.x fs5, t0
+        ld t0, 160(a1)
+        fmv.d.x fs6, t0
+        ld t0, 168(a1)
+        fmv.d.x fs7, t0
+        ld t0, 176(a1)
+        fmv.d.x fs8, t0
+        ld t0, 184(a1)
+        fmv.d.x fs9, t0
+        ld t0, 192(a1)
+        fmv.d.x fs10, t0
+        ld t0, 200(a1)
+        fmv.d.x fs11, t0
+        ld s0, 0(a1)
+        ld s1, 8(a1)
+        ld s2, 16(a1)
+        ld s3, 24(a1)
+        ld s4, 32(a1)
+        ld s5, 40(a1)
+        ld s6, 48(a1)
+        ld s7, 56(a1)
+        ld s8, 64(a1)
+        ld s9, 72(a1)
+        ld s10, 80(a1)
+        ld s11, 88(a1)
+        ld sp, 96(a1)
+        ld ra, 104(a1)
+        .word 0x00008067
+    }
+}
+
+func coro_get_rsp() int {
+    asm {
+        mv a0, sp
+    }
+}
+
+func coro_store_rel(target *int, value int) {
+    atomic_store(target, value)
+}
+
+func coro_arch_init() {
+    coro_rt.trampoline_addr = int(coro_trampoline)
+}
+
+func coro_init_ctx(c *Coro, work func(int), argument int, exit_fn func(*Coro)) {
+    c.worker_id = -1
+    var stack_top int = c.slot_base + CORO_SLOT_SIZE
+    c.ctx.words[0] = int(work)
+    c.ctx.words[1] = argument
+    c.ctx.words[2] = int(exit_fn)
+    c.ctx.words[3] = int(c)
+    c.ctx.words[12] = stack_top
+    c.ctx.words[13] = coro_rt.trampoline_addr
+}
