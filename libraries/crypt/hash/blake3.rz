@@ -1,0 +1,187 @@
+var blake3_iv [8]u32 = {1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225}
+var blake3_msg_perm [16]i32 = {2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8}
+
+func blake3_rotr32(x u32, n i32) u32 {
+    return (x >> n) | (x << (32 - n))
+}
+
+func blake3_load32_le(p *byte) u32 {
+    return u32(p[0]) | (u32(p[1]) << 8) | (u32(p[2]) << 16) | (u32(p[3]) << 24)
+}
+
+func blake3_store32_le(p *byte, v u32) {
+    p[0] = byte(v)
+    p[1] = byte(v >> 8)
+    p[2] = byte(v >> 16)
+    p[3] = byte(v >> 24)
+}
+
+func blake3_g(s []u32, a i32, b i32, c i32, d i32, mx u32, my u32) {
+    s[a] = s[a] + s[b] + mx
+    s[d] = blake3_rotr32(s[d] ^ s[a], 16)
+    s[c] = s[c] + s[d]
+    s[b] = blake3_rotr32(s[b] ^ s[c], 12)
+    s[a] = s[a] + s[b] + my
+    s[d] = blake3_rotr32(s[d] ^ s[a], 8)
+    s[c] = s[c] + s[d]
+    s[b] = blake3_rotr32(s[b] ^ s[c], 7)
+}
+
+func blake3_round(s []u32, m []u32) {
+    blake3_g(s, 0, 4, 8, 12, m[0], m[1])
+    blake3_g(s, 1, 5, 9, 13, m[2], m[3])
+    blake3_g(s, 2, 6, 10, 14, m[4], m[5])
+    blake3_g(s, 3, 7, 11, 15, m[6], m[7])
+    blake3_g(s, 0, 5, 10, 15, m[8], m[9])
+    blake3_g(s, 1, 6, 11, 12, m[10], m[11])
+    blake3_g(s, 2, 7, 8, 13, m[12], m[13])
+    blake3_g(s, 3, 4, 9, 14, m[14], m[15])
+}
+
+func blake3_compress(out_state []u32, cv []u32, block *byte, block_len i32, counter u64, flags u32) {
+    var m [16]u32
+    var tmp [16]u32
+    var s [16]u32
+    for i := i32(0); i < 16; i++ {
+        m[i] = blake3_load32_le(&block[i * 4])
+    }
+    for i := i32(0); i < 8; i++ {
+        s[i] = cv[i]
+    }
+    s[8] = blake3_iv[0]
+    s[9] = blake3_iv[1]
+    s[10] = blake3_iv[2]
+    s[11] = blake3_iv[3]
+    s[12] = u32(counter)
+    s[13] = u32(counter >> 32)
+    s[14] = u32(block_len)
+    s[15] = flags
+    for r := i32(0); r < 7; r++ {
+        blake3_round(s, m)
+        if r < 6 {
+            for i := i32(0); i < 16; i++ {
+                tmp[i] = m[blake3_msg_perm[i]]
+            }
+            for i := i32(0); i < 16; i++ {
+                m[i] = tmp[i]
+            }
+        }
+    }
+    for i := i32(0); i < 8; i++ {
+        out_state[i] = s[i] ^ s[i + 8]
+        out_state[i + 8] = s[i + 8] ^ cv[i]
+    }
+}
+
+func blake3_root_xof(cv []u32, block *byte, block_len i32, counter u64, flags u32, out *byte, out_len int) {
+    var words [16]u32
+    var buf [64]byte
+    var done int = 0
+    var blk_ctr u64 = 0
+    for done < out_len {
+        blake3_compress(words, cv, block, block_len, blk_ctr, flags | 8)
+        for i := i32(0); i < 16; i++ {
+            blake3_store32_le(&buf[i * 4], words[i])
+        }
+        var take int = out_len - done
+        if take > 64 {
+            take = 64
+        }
+        for i := 0; i < take; i++ {
+            out[done + i] = buf[i]
+        }
+        done += take
+        blk_ctr = blk_ctr + 1
+    }
+}
+
+func blake3_process_chunk(cv []u32, data *byte, chunk_len i32, chunk_idx u64, is_single bool, out *byte, out_len int) {
+    var block [64]byte
+    var words [16]u32
+    for i := i32(0); i < 8; i++ {
+        cv[i] = blake3_iv[i]
+    }
+    var offset i32 = 0
+    var blocks_done i32 = 0
+    for offset + 64 < chunk_len {
+        var flags u32 = blocks_done == 0 ? u32(1) : u32(0)
+        blake3_compress(words, cv, &data[offset], 64, chunk_idx, flags)
+        for i := i32(0); i < 8; i++ { cv[i] = words[i] }
+        offset += 64
+        blocks_done += 1
+    }
+    var rem i32 = chunk_len - offset
+    for i := i32(0); i < 64; i++ { block[i] = 0 }
+    for i := i32(0); i < rem; i++ { block[i] = data[offset + i] }
+    var end_flags u32 = blocks_done == 0 ? u32(3) : u32(2)
+    if is_single {
+        blake3_root_xof(cv, &block[0], rem, chunk_idx, end_flags, out, out_len)
+        return
+    }
+    blake3_compress(words, cv, &block[0], rem, chunk_idx, end_flags)
+    for i := i32(0); i < 8; i++ { cv[i] = words[i] }
+}
+
+func blake3_merge_top(stack []u32, stack_len *i32, cv []u32, is_root bool, out *byte, out_len int) {
+    var pblock [64]byte
+    var words [16]u32
+    *stack_len -= 1
+    var base i32 = *stack_len * 8
+    for i := i32(0); i < 8; i++ {
+        blake3_store32_le(&pblock[i * 4], stack[base + i])
+        blake3_store32_le(&pblock[32 + i * 4], cv[i])
+    }
+    if is_root {
+        blake3_root_xof(blake3_iv, &pblock[0], 64, 0, 4, out, out_len)
+        return
+    }
+    blake3_compress(words, blake3_iv, &pblock[0], 64, 0, 4)
+    for i := i32(0); i < 8; i++ { cv[i] = words[i] }
+}
+
+func blake3(out *byte, out_len int, data *byte, data_len int) int {
+    if out_len < 0 || data_len < 0 || (out_len > 0 && out == nil) || (data_len > 0 && data == nil) {
+        return -1
+    }
+    if out_len == 0 {
+        return 0
+    }
+    var cv [8]u32
+    if data_len <= 1024 {
+        blake3_process_chunk(cv, data, i32(data_len), 0, true, out, out_len)
+        return out_len
+    }
+    var stack [432]u32
+    var stack_len i32 = 0
+    var offset int = 0
+    var chunk_idx u64 = 0
+    for offset < data_len {
+        var rem int = data_len - offset
+        var is_last bool = rem <= 1024
+        var clen i32 = is_last ? i32(rem) : i32(1024)
+        blake3_process_chunk(cv, &data[offset], clen, chunk_idx, false, out, out_len)
+        chunk_idx = chunk_idx + 1
+        if is_last {
+            for stack_len > 1 {
+                blake3_merge_top(stack, &stack_len, cv, false, out, out_len)
+            }
+            blake3_merge_top(stack, &stack_len, cv, true, out, out_len)
+            break
+        }
+        var total u64 = chunk_idx
+        for (total & 1) == 0 {
+            blake3_merge_top(stack, &stack_len, cv, false, out, out_len)
+            total = total >> 1
+        }
+        for i := i32(0); i < 8; i++ {
+            stack[stack_len * 8 + i] = cv[i]
+        }
+        stack_len += 1
+        offset += 1024
+    }
+    return out_len
+}
+
+func blake3_256(out *byte, data *byte, data_len int) int {
+    return blake3(out, 32, data, data_len)
+}

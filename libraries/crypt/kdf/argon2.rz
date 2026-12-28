@@ -1,0 +1,172 @@
+import (
+    crypt.hash
+)
+
+func argon2_put_field(buf *byte, pos *int, data *byte, length int) {
+    argon2_store32_le(&buf[*pos], u32(length))
+    *pos += 4
+    for i := 0; i < length; i++ {
+        buf[*pos + i] = data[i]
+    }
+    *pos += length
+}
+
+func argon2_h0(h0 *byte, p int, out_len int, m int, t int, pwd *byte, plen int, salt *byte, slen int, sec *byte, klen int, ad *byte, alen int) int {
+    var total int = 40 + plen + slen + klen + alen
+    var buf *byte = new(byte, total)
+    if buf == nil {
+        return -1
+    }
+    argon2_store32_le(&buf[0], u32(p))
+    argon2_store32_le(&buf[4], u32(out_len))
+    argon2_store32_le(&buf[8], u32(m))
+    argon2_store32_le(&buf[12], u32(t))
+    argon2_store32_le(&buf[16], u32(19))
+    argon2_store32_le(&buf[20], u32(2))
+    var pos int = 24
+    argon2_put_field(buf, &pos, pwd, plen)
+    argon2_put_field(buf, &pos, salt, slen)
+    argon2_put_field(buf, &pos, sec, klen)
+    argon2_put_field(buf, &pos, ad, alen)
+    var ret int = blake2b(h0, 64, buf, total, nil, 0)
+    for i := 0; i < total; i++ {
+        buf[i] = 0
+    }
+    free(buf)
+    return ret
+}
+
+func argon2_init_blocks(mem *u64, h0 *byte, lanes int, lane_len int) {
+    var seed [72]byte
+    var block [1024]byte
+    for i := i32(0); i < 64; i++ {
+        seed[i] = h0[i]
+    }
+    for lane := 0; lane < lanes; lane++ {
+        argon2_store32_le(&seed[68], u32(lane))
+        for b := i32(0); b < 2; b++ {
+            argon2_store32_le(&seed[64], u32(b))
+            argon2_hprime(&block[0], 1024, &seed[0], 72)
+            var base int = (lane * lane_len + int(b)) * 128
+            for w := i32(0); w < 128; w++ {
+                mem[base + w] = argon2_load64_le(&block[w * 8])
+            }
+        }
+    }
+    for i := i32(0); i < 72; i++ {
+        seed[i] = 0
+    }
+    for i := i32(0); i < 1024; i++ {
+        block[i] = 0
+    }
+}
+
+func argon2_fill_segment(mem *u64, pass int, lane int, slice int, lanes int, lane_len int, seg_len int, mem_blocks int, t_cost int) {
+    var indep bool = pass == 0 && slice < 2
+    var input [128]u64
+    var addr [128]u64
+    if indep {
+        for i := i32(0); i < 128; i++ {
+            input[i] = 0
+            addr[i] = 0
+        }
+        input[0] = u64(pass)
+        input[1] = u64(lane)
+        input[2] = u64(slice)
+        input[3] = u64(mem_blocks)
+        input[4] = u64(t_cost)
+        input[5] = 2
+    }
+    var start_idx int = (pass == 0 && slice == 0) ? 2 : 0
+    var lane_base int = lane * lane_len
+    if indep && start_idx == 2 {
+        argon2_next_addresses(addr, input)
+    }
+    for idx := start_idx; idx < seg_len; idx++ {
+        var cur_in_lane int = slice * seg_len + idx
+        var prev_in_lane int = cur_in_lane == 0 ? lane_len - 1 : cur_in_lane - 1
+        var pr u64 = 0
+        if indep {
+            if (idx & 127) == 0 {
+                argon2_next_addresses(addr, input)
+            }
+            pr = addr[idx & 127]
+        } else {
+            pr = mem[(lane_base + prev_in_lane) * 128]
+        }
+        var j1 u32 = u32(pr)
+        var j2 u32 = u32(pr >> 32)
+        var ref_lane int = int(j2 % u32(lanes))
+        if pass == 0 && slice == 0 {
+            ref_lane = lane
+        }
+        var ref_idx int = argon2_index_alpha(pass, slice, lane_len, seg_len, idx, j1, ref_lane == lane)
+        argon2_fill_at(mem, lane_base + cur_in_lane, lane_base + prev_in_lane, ref_lane * lane_len + ref_idx, pass != 0)
+    }
+}
+
+func argon2id_ex(password *byte, pass_len int, salt *byte, salt_len int, secret *byte, secret_len int, ad *byte, ad_len int, t_cost int, m_cost_kb int, lanes int, out *byte, out_len int) int {
+    if out == nil || t_cost < 1 || m_cost_kb < 8 || lanes < 1 || out_len < 4 {
+        return -1
+    }
+    if pass_len < 0 || salt_len < 0 || secret_len < 0 || ad_len < 0 {
+        return -1
+    }
+    if (pass_len > 0 && password == nil) || (salt_len > 0 && salt == nil) || (secret_len > 0 && secret == nil) || (ad_len > 0 && ad == nil) {
+        return -1
+    }
+    var m_blocks int = m_cost_kb
+    if m_blocks < 8 * lanes {
+        m_blocks = 8 * lanes
+    }
+    var seg_len int = m_blocks / (lanes * 4)
+    var lane_len int = seg_len * 4
+    m_blocks = lane_len * lanes
+    var h0 [64]byte
+    if argon2_h0(&h0[0], lanes, out_len, m_blocks, t_cost, password, pass_len, salt, salt_len, secret, secret_len, ad, ad_len) != 64 {
+        return -1
+    }
+    var total_words int = m_blocks * 128
+    var mem *u64 = new(u64, total_words)
+    if mem == nil {
+        return -1
+    }
+    argon2_init_blocks(mem, &h0[0], lanes, lane_len)
+    for i := i32(0); i < 64; i++ {
+        h0[i] = 0
+    }
+    for pass := 0; pass < t_cost; pass++ {
+        for slice := 0; slice < 4; slice++ {
+            for lane := 0; lane < lanes; lane++ {
+                argon2_fill_segment(mem, pass, lane, slice, lanes, lane_len, seg_len, m_blocks, t_cost)
+            }
+        }
+    }
+    var final_w [128]u64
+    for i := i32(0); i < 128; i++ {
+        final_w[i] = mem[(lane_len - 1) * 128 + i]
+    }
+    for lane := 1; lane < lanes; lane++ {
+        var base int = (lane * lane_len + lane_len - 1) * 128
+        for i := i32(0); i < 128; i++ {
+            final_w[i] = final_w[i] ^ mem[base + i]
+        }
+    }
+    var final_b [1024]byte
+    for i := i32(0); i < 128; i++ {
+        argon2_store64_le(&final_b[i * 8], final_w[i])
+    }
+    var ret int = argon2_hprime(out, out_len, &final_b[0], 1024)
+    for i := 0; i < total_words; i++ {
+        mem[i] = 0
+    }
+    free(mem)
+    for i := i32(0); i < 1024; i++ {
+        final_b[i] = 0
+    }
+    return ret
+}
+
+func argon2id(password *byte, pass_len int, salt *byte, salt_len int, t_cost int, m_cost_kb int, out *byte, out_len int) int {
+    return argon2id_ex(password, pass_len, salt, salt_len, nil, 0, nil, 0, t_cost, m_cost_kb, 1, out, out_len)
+}

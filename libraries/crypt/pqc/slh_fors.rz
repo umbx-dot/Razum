@@ -1,0 +1,80 @@
+func slh_fors_sk_gen(out *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs, idx u32) {
+    var sk_adrs SlhAdrs
+    slh_adrs_copy(&sk_adrs, adrs)
+    slh_adrs_set_type(&sk_adrs, SLH_ADRS_FORS_PRF)
+    slh_adrs_set_keypair(&sk_adrs, slh_adrs_get_keypair(adrs))
+    slh_adrs_set_tree_height(&sk_adrs, 0)
+    slh_adrs_set_tree_index(&sk_adrs, idx)
+    slh_prf(out, pk_seed, sk_seed, &sk_adrs)
+}
+
+func slh_fors_node(out *byte, sk_seed *byte, idx u32, height u32, pk_seed *byte, adrs *SlhAdrs) {
+    if height == 0 {
+        var sk [16]byte
+        slh_fors_sk_gen(&sk[0], sk_seed, pk_seed, adrs, idx)
+        slh_adrs_set_tree_height(adrs, 0)
+        slh_adrs_set_tree_index(adrs, idx)
+        slh_f(out, pk_seed, adrs, &sk[0])
+        return
+    }
+    var lnode [16]byte
+    var rnode [16]byte
+    slh_fors_node(&lnode[0], sk_seed, 2 * idx, height - 1, pk_seed, adrs)
+    slh_fors_node(&rnode[0], sk_seed, 2 * idx + 1, height - 1, pk_seed, adrs)
+    slh_adrs_set_tree_height(adrs, height)
+    slh_adrs_set_tree_index(adrs, idx)
+    slh_h(out, pk_seed, adrs, &lnode[0], &rnode[0])
+}
+
+func slh_fors_sign(sig *byte, md *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs) {
+    var indices [33]u32
+    slh_base_2b(&indices[0], md, 6, 33)
+    var off int = 0
+    for i := u32(0); i < 33; i++ {
+        var idx u32 = indices[i]
+        slh_fors_sk_gen(&sig[off], sk_seed, pk_seed, adrs, i * 64 + idx)
+        off += 16
+        for j := u32(0); j < 6; j++ {
+            var s u32 = (idx >> j) ^ 1
+            var base u32 = i * (u32(64) >> j)
+            slh_fors_node(&sig[off], sk_seed, base + s, j, pk_seed, adrs)
+            off += 16
+        }
+    }
+}
+
+func slh_fors_pk_from_sig(out *byte, sig *byte, md *byte, pk_seed *byte, adrs *SlhAdrs) {
+    var indices [33]u32
+    slh_base_2b(&indices[0], md, 6, 33)
+    var roots [528]byte
+    var node0 [16]byte
+    var node1 [16]byte
+    var off int = 0
+    for i := u32(0); i < 33; i++ {
+        var idx u32 = indices[i]
+        slh_adrs_set_tree_height(adrs, 0)
+        slh_adrs_set_tree_index(adrs, i * 64 + idx)
+        slh_f(&node0[0], pk_seed, adrs, &sig[off])
+        off += 16
+        for j := u32(0); j < 6; j++ {
+            slh_adrs_set_tree_height(adrs, j + 1)
+            var auth *byte = &sig[off]
+            off += 16
+            var ti u32 = slh_adrs_get_tree_index(adrs)
+            if ((idx >> j) & 1) == 0 {
+                slh_adrs_set_tree_index(adrs, ti >> 1)
+                slh_h(&node1[0], pk_seed, adrs, &node0[0], auth)
+            } else {
+                slh_adrs_set_tree_index(adrs, (ti - 1) >> 1)
+                slh_h(&node1[0], pk_seed, adrs, auth, &node0[0])
+            }
+            slh_copy(&node0[0], &node1[0], 16)
+        }
+        slh_copy(&roots[int(i) * 16], &node0[0], 16)
+    }
+    var pk_adrs SlhAdrs
+    slh_adrs_copy(&pk_adrs, adrs)
+    slh_adrs_set_type(&pk_adrs, SLH_ADRS_FORS_ROOTS)
+    slh_adrs_set_keypair(&pk_adrs, slh_adrs_get_keypair(adrs))
+    slh_t(out, pk_seed, &pk_adrs, &roots[0], 528)
+}

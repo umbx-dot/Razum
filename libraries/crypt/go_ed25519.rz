@@ -1,0 +1,32 @@
+import (
+    crypt.signature
+)
+
+func crypt__Ed25519Keygen(seed []byte) ([]byte, error) {
+    if seed.length != 32 {
+        return make([]byte, 0), "ed25519 seed must be 32 bytes"
+    }
+    var pk []byte = make([]byte, 32)
+    ed25519_public_from_seed(&pk[0], &seed[0])
+    return pk, nil
+}
+
+func crypt__Ed25519Sign(msg []byte, seed []byte) ([]byte, error) {
+    if seed.length != 32 {
+        return make([]byte, 0), "ed25519 seed must be 32 bytes"
+    }
+    var sig []byte = make([]byte, 64)
+    var dummy byte = 0
+    var mp *byte = msg.length > 0 ? &msg[0] : &dummy
+    ed25519_sign(&sig[0], mp, msg.length, &seed[0])
+    return sig, nil
+}
+
+func crypt__Ed25519Verify(msg []byte, sig []byte, pk []byte) bool {
+    if sig.length != 64 || pk.length != 32 {
+        return false
+    }
+    var dummy byte = 0
+    var mp *byte = msg.length > 0 ? &msg[0] : &dummy
+    return ed25519_verify(pk, sig, mp, msg.length)
+}

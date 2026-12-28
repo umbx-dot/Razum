@@ -61,15 +61,24 @@ func main() {
 }''',
     "crypt": '''import (
     "crypt"
-    "fmt"
-    "text"
+    "stdio"
 )
 
 func main() {
-    msg := "hello"
-    var digest [32]byte
-    _ = sha256(digest, (*byte)(msg), length(msg))
-    fmt.Println("byte 0:", int(digest[0]))
+    fmt.Println("BLAKE3:", crypt.Blake3Hex("hello"))
+    masked := crypt.XorString("secret", "key")
+    plain := crypt.XorKey(masked, []byte("key"))
+    fmt.Println("XOR roundtrip:", string(plain))
+
+    kp, err := crypt.MlKem768Keygen()
+    if err != nil {
+        panic(err)
+    }
+    defer kp.Close()
+    enc, _ := crypt.MlKem768Encaps(kp.PublicKey())
+    defer enc.Close()
+    ss2, _ := crypt.MlKem768Decaps(enc.Ciphertext(), kp.SecretKey())
+    fmt.Println("ML-KEM-768 match:", crypt.Equal(enc.SharedSecret(), ss2))
 }''',
     "json": '''import (
     "fmt"

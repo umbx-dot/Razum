@@ -1,0 +1,59 @@
+const ML_KEM_768_EK_SIZE int = 1184
+const ML_KEM_768_DK_SIZE int = 2400
+const ML_KEM_768_CT_SIZE int = 1088
+const ML_KEM_768_SS_SIZE int = 32
+
+const ML_KEM_N int = 256
+const ML_KEM_Q int = 3329
+const ML_KEM_K int = 3
+const ML_KEM_ETA1 int = 2
+const ML_KEM_ETA2 int = 2
+const ML_KEM_DU int = 10
+const ML_KEM_DV int = 4
+const ML_KEM_POLY_BYTES int = 384
+const ML_KEM_EK_PKE_SIZE int = 1152
+const ML_KEM_C1_SIZE int = 960
+const ML_KEM_C2_SIZE int = 128
+
+type MlkemPoly struct {
+    c [256]i32
+}
+
+func mlkem_cond_sub_q(x i32) i32 {
+    var diff i32 = x - 3329
+    var neg i32 = i32(u32(diff) >> 31)
+    return diff + ((0 - neg) & 3329)
+}
+
+func mlkem_mod_pos(x int) i32 {
+    var q int = (x * 5039) >> 24
+    var r i32 = i32(x - q * 3329)
+    r = mlkem_cond_sub_q(r)
+    r = mlkem_cond_sub_q(r)
+    return r
+}
+
+func mlkem_add_q(a i32, b i32) i32 {
+    return mlkem_cond_sub_q(a + b)
+}
+
+func mlkem_sub_q(a i32, b i32) i32 {
+    return mlkem_cond_sub_q(a + 3329 - b)
+}
+
+func mlkem_mul_q(a i32, b i32) i32 {
+    return mlkem_mod_pos(int(a) * int(b))
+}
+
+func mlkem_copy(dst *byte, src *byte, n int) {
+    for i := 0; i < n; i++ {
+        dst[i] = src[i]
+    }
+}
+
+func mlkem_cselect(dst *byte, a *byte, b *byte, n int, pick_a byte) {
+    var mask byte = byte(0 - i32(pick_a & 1))
+    for i := 0; i < n; i++ {
+        dst[i] = byte(b[i] ^ (mask & (a[i] ^ b[i])))
+    }
+}

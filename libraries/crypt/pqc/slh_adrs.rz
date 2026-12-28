@@ -1,0 +1,187 @@
+import (
+    crypt.hash
+)
+
+const SLH_DSA_128F_PK_SIZE int = 32
+const SLH_DSA_128F_SK_SIZE int = 64
+const SLH_DSA_128F_SIG_SIZE int = 17088
+
+const SLH_N int = 16
+const SLH_H int = 66
+const SLH_D int = 22
+const SLH_HP int = 3
+const SLH_A int = 6
+const SLH_K int = 33
+const SLH_W int = 16
+const SLH_LEN1 int = 32
+const SLH_LEN2 int = 3
+const SLH_LEN int = 35
+const SLH_M int = 34
+const SLH_MD_LEN int = 25
+const SLH_FORS_SIG_SIZE int = 3696
+
+const SLH_ADRS_WOTS_HASH u32 = 0
+const SLH_ADRS_WOTS_PK u32 = 1
+const SLH_ADRS_TREE u32 = 2
+const SLH_ADRS_FORS_TREE u32 = 3
+const SLH_ADRS_FORS_ROOTS u32 = 4
+const SLH_ADRS_WOTS_PRF u32 = 5
+const SLH_ADRS_FORS_PRF u32 = 6
+
+type SlhAdrs struct {
+    b [32]byte
+}
+
+func slh_copy(dst *byte, src *byte, n int) {
+    for i := 0; i < n; i++ {
+        dst[i] = src[i]
+    }
+}
+
+func slh_store_u32_be(dst *byte, v u32) {
+    dst[0] = byte((v >> 24) & 255)
+    dst[1] = byte((v >> 16) & 255)
+    dst[2] = byte((v >> 8) & 255)
+    dst[3] = byte(v & 255)
+}
+
+func slh_load_u32_be(src *byte) u32 {
+    return (u32(src[0]) << 24) | (u32(src[1]) << 16) | (u32(src[2]) << 8) | u32(src[3])
+}
+
+func slh_adrs_zero(a *SlhAdrs) {
+    for i := 0; i < 32; i++ {
+        a.b[i] = 0
+    }
+}
+
+func slh_adrs_copy(dst *SlhAdrs, src *SlhAdrs) {
+    slh_copy(&dst.b[0], &src.b[0], 32)
+}
+
+func slh_adrs_set_layer(a *SlhAdrs, layer u32) {
+    slh_store_u32_be(&a.b[0], layer)
+}
+
+func slh_adrs_set_tree(a *SlhAdrs, tree u64) {
+    for i := 4; i < 8; i++ {
+        a.b[i] = 0
+    }
+    for i := 0; i < 8; i++ {
+        a.b[8 + i] = byte((tree >> ((7 - i) * 8)) & 255)
+    }
+}
+
+func slh_adrs_set_type(a *SlhAdrs, t u32) {
+    slh_store_u32_be(&a.b[16], t)
+    for i := 20; i < 32; i++ {
+        a.b[i] = 0
+    }
+}
+
+func slh_adrs_set_keypair(a *SlhAdrs, kp u32) {
+    slh_store_u32_be(&a.b[20], kp)
+}
+
+func slh_adrs_get_keypair(a *SlhAdrs) u32 {
+    return slh_load_u32_be(&a.b[20])
+}
+
+func slh_adrs_set_chain(a *SlhAdrs, ch u32) {
+    slh_store_u32_be(&a.b[24], ch)
+}
+
+func slh_adrs_set_tree_height(a *SlhAdrs, h u32) {
+    slh_store_u32_be(&a.b[24], h)
+}
+
+func slh_adrs_set_hash(a *SlhAdrs, h u32) {
+    slh_store_u32_be(&a.b[28], h)
+}
+
+func slh_adrs_set_tree_index(a *SlhAdrs, idx u32) {
+    slh_store_u32_be(&a.b[28], idx)
+}
+
+func slh_adrs_get_tree_index(a *SlhAdrs) u32 {
+    return slh_load_u32_be(&a.b[28])
+}
+
+func slh_f(out *byte, pk_seed *byte, adrs *SlhAdrs, m1 *byte) {
+    var buf [64]byte
+    slh_copy(&buf[0], pk_seed, 16)
+    slh_copy(&buf[16], &adrs.b[0], 32)
+    slh_copy(&buf[48], m1, 16)
+    shake256(out, 16, &buf[0], 64)
+}
+
+func slh_h(out *byte, pk_seed *byte, adrs *SlhAdrs, m1 *byte, m2 *byte) {
+    var buf [80]byte
+    slh_copy(&buf[0], pk_seed, 16)
+    slh_copy(&buf[16], &adrs.b[0], 32)
+    slh_copy(&buf[48], m1, 16)
+    slh_copy(&buf[64], m2, 16)
+    shake256(out, 16, &buf[0], 80)
+}
+
+func slh_t(out *byte, pk_seed *byte, adrs *SlhAdrs, ml *byte, ml_len int) {
+    var s ShakeState
+    shake_init(&s, 136, 31)
+    shake_absorb(&s, pk_seed, 16)
+    shake_absorb(&s, &adrs.b[0], 32)
+    shake_absorb(&s, ml, ml_len)
+    shake_squeeze(&s, out, 16)
+}
+
+func slh_prf(out *byte, pk_seed *byte, sk_seed *byte, adrs *SlhAdrs) {
+    var buf [64]byte
+    slh_copy(&buf[0], pk_seed, 16)
+    slh_copy(&buf[16], &adrs.b[0], 32)
+    slh_copy(&buf[48], sk_seed, 16)
+    shake256(out, 16, &buf[0], 64)
+}
+
+func slh_prf_msg(out *byte, sk_prf *byte, opt_rand *byte, prefix *byte, prefix_len int, msg *byte, msg_len int) {
+    var s ShakeState
+    shake_init(&s, 136, 31)
+    shake_absorb(&s, sk_prf, 16)
+    shake_absorb(&s, opt_rand, 16)
+    if prefix_len > 0 {
+        shake_absorb(&s, prefix, prefix_len)
+    }
+    if msg_len > 0 {
+        shake_absorb(&s, msg, msg_len)
+    }
+    shake_squeeze(&s, out, 16)
+}
+
+func slh_h_msg(out *byte, r *byte, pk_seed *byte, pk_root *byte, prefix *byte, prefix_len int, msg *byte, msg_len int) {
+    var s ShakeState
+    shake_init(&s, 136, 31)
+    shake_absorb(&s, r, 16)
+    shake_absorb(&s, pk_seed, 16)
+    shake_absorb(&s, pk_root, 16)
+    if prefix_len > 0 {
+        shake_absorb(&s, prefix, prefix_len)
+    }
+    if msg_len > 0 {
+        shake_absorb(&s, msg, msg_len)
+    }
+    shake_squeeze(&s, out, 34)
+}
+
+func slh_base_2b(out *u32, src *byte, b int, out_len int) {
+    var idx int = 0
+    var bits int = 0
+    var total u32 = 0
+    var mask u32 = (u32(1) << b) - 1
+    for i := 0; i < out_len; i++ {
+        for bits < b {
+            total = (total << 8) | u32(src[idx])
+            idx += 1
+            bits += 8
+        }
+        bits -= b
+        out[i] = (total >> bits) & mask
+    }
+}

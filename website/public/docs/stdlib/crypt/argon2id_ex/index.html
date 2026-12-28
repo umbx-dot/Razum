@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>argon2id_ex (crypt) | Razum</title>
+  <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
+    </div>
+  </div>
+</header>
+<div id="app-root">
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/" class="active">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/crypt/">crypt</a> / argon2id_ex</div>
+    
+<h1><code>argon2id_ex</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/crypt/"><code>crypt</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func argon2id_ex(password *byte, pass_len int, salt *byte, salt_len int, secret *byte, secret_len int, ad *byte, ad_len int, t_cost int, m_cost_kb int, lanes int, out *byte, out_len int) int</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>password</code></td><td><code>*byte</code></td></tr><tr><td><code>pass_len</code></td><td><code>int</code></td></tr><tr><td><code>salt</code></td><td><code>*byte</code></td></tr><tr><td><code>salt_len</code></td><td><code>int</code></td></tr><tr><td><code>secret</code></td><td><code>*byte</code></td></tr><tr><td><code>secret_len</code></td><td><code>int</code></td></tr><tr><td><code>ad</code></td><td><code>*byte</code></td></tr><tr><td><code>ad_len</code></td><td><code>int</code></td></tr><tr><td><code>t_cost</code></td><td><code>int</code></td></tr><tr><td><code>m_cost_kb</code></td><td><code>int</code></td></tr><tr><td><code>lanes</code></td><td><code>int</code></td></tr><tr><td><code>out</code></td><td><code>*byte</code></td></tr><tr><td><code>out_len</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
+<pre><code class="lang-razum">func argon2id_ex(password *byte, pass_len int, salt *byte, salt_len int, secret *byte, secret_len int, ad *byte, ad_len int, t_cost int, m_cost_kb int, lanes int, out *byte, out_len int) int {
+    if out == nil || t_cost &lt; 1 || m_cost_kb &lt; 8 || lanes &lt; 1 || out_len &lt; 4 {
+        return -1
+    }
+    if pass_len &lt; 0 || salt_len &lt; 0 || secret_len &lt; 0 || ad_len &lt; 0 {
+        return -1
+    }
+    if (pass_len &gt; 0 &amp;&amp; password == nil) || (salt_len &gt; 0 &amp;&amp; salt == nil) || (secret_len &gt; 0 &amp;&amp; secret == nil) || (ad_len &gt; 0 &amp;&amp; ad == nil) {
+        return -1
+    }
+    var m_blocks int = m_cost_kb
+    if m_blocks &lt; 8 * lanes {
+        m_blocks = 8 * lanes
+    }
+    var seg_len int = m_blocks / (lanes * 4)
+    var lane_len int = seg_len * 4
+    m_blocks = lane_len * lanes
+    var h0 [64]byte
+    if argon2_h0(&amp;h0[0], lanes, out_len, m_blocks, t_cost, password, pass_len, salt, salt_len, secret, secret_len, ad, ad_len) != 64 {
+        return -1
+    }
+    var total_words int = m_blocks * 128
+    var mem *u64 = new(u64, total_words)
+    if mem == nil {
+        return -1
+    }
+    argon2_init_blocks(mem, &amp;h0[0], lanes, lane_len)
+    for i := i32(0); i &lt; 64; i++ {
+        h0[i] = 0
+    }
+    for pass := 0; pass &lt; t_cost; pass++ {
+        for slice := 0; slice &lt; 4; slice++ {
+            for lane := 0; lane &lt; lanes; lane++ {
+                argon2_fill_segment(mem, pass, lane, slice, lanes, lane_len, seg_len, m_blocks, t_cost)
+            }
+        }
+    }
+    var final_w [128]u64
+    for i := i32(0); i &lt; 128; i++ {
+        final_w[i] = mem[(lane_len - 1) * 128 + i]
+    }
+    for lane := 1; lane &lt; lanes; lane++ {
+        var base int = (lane * lane_len + lane_len - 1) * 128
+        for i := i32(0); i &lt; 128; i++ {
+            final_w[i] = final_w[i] ^ mem[base + i]
+        }
+    }
+    var final_b [1024]byte
+    for i := i32(0); i &lt; 128; i++ {
+        argon2_store64_le(&amp;final_b[i * 8], final_w[i])
+    }
+    var ret int = argon2_hprime(out, out_len, &amp;final_b[0], 1024)
+    for i := 0; i &lt; total_words; i++ {
+        mem[i] = 0
+    }
+    free(mem)
+    for i := i32(0); i &lt; 1024; i++ {
+        final_b[i] = 0
+    }
+    return ret</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/kdf/argon2.rz#L108" target="_blank" rel="noopener">libraries/crypt/kdf/argon2.rz:108</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/argon2_put_field/">argon2_put_field</a></li><li><a href="/docs/stdlib/crypt/argon2_h0/">argon2_h0</a></li><li><a href="/docs/stdlib/crypt/argon2_init_blocks/">argon2_init_blocks</a></li><li><a href="/docs/stdlib/crypt/argon2_fill_segment/">argon2_fill_segment</a></li><li><a href="/docs/stdlib/crypt/argon2id/">argon2id</a></li></ul>
+
+  </main>
+</div>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

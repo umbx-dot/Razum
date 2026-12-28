@@ -1,0 +1,68 @@
+import (
+    crypt.hash
+)
+
+func mlkem_poly_zero(p *MlkemPoly) {
+    for i := 0; i < 256; i++ {
+        p.c[i] = 0
+    }
+}
+
+func mlkem_poly_add(out *MlkemPoly, a *MlkemPoly, b *MlkemPoly) {
+    for i := 0; i < 256; i++ {
+        out.c[i] = mlkem_add_q(a.c[i], b.c[i])
+    }
+}
+
+func mlkem_poly_sub(out *MlkemPoly, a *MlkemPoly, b *MlkemPoly) {
+    for i := 0; i < 256; i++ {
+        out.c[i] = mlkem_sub_q(a.c[i], b.c[i])
+    }
+}
+
+func mlkem_poly_mul_acc(acc *MlkemPoly, a *MlkemPoly, b *MlkemPoly) {
+    var prod MlkemPoly
+    mlkem_mul_ntts(&prod, a, b)
+    mlkem_poly_add(acc, acc, &prod)
+}
+
+func mlkem_sample_ntt(out *MlkemPoly, rho *byte, j byte, i byte) {
+    var s ShakeState
+    shake_init(&s, 168, 31)
+    shake_absorb(&s, rho, 32)
+    var coords [2]byte
+    coords[0] = j
+    coords[1] = i
+    shake_absorb(&s, &coords[0], 2)
+    shake_finalize(&s)
+    var buf [3]byte
+    var idx int = 0
+    for idx < 256 {
+        shake_squeeze(&s, &buf[0], 3)
+        var d1 i32 = i32(buf[0]) + (i32(buf[1] & 15) << 8)
+        var d2 i32 = (i32(buf[1]) >> 4) + (i32(buf[2]) << 4)
+        if d1 < 3329 {
+            out.c[idx] = d1
+            idx += 1
+        }
+        if d2 < 3329 && idx < 256 {
+            out.c[idx] = d2
+            idx += 1
+        }
+    }
+}
+
+func mlkem_sample_cbd2(out *MlkemPoly, seed *byte, nonce byte) {
+    var input [33]byte
+    mlkem_copy(&input[0], seed, 32)
+    input[32] = nonce
+    var buf [128]byte
+    shake256(&buf[0], 128, &input[0], 33)
+    for i := 0; i < 256; i++ {
+        var b i32 = i32(buf[i >> 1])
+        var nibble i32 = (b >> ((i & 1) * 4)) & 15
+        var x i32 = (nibble & 1) + ((nibble >> 1) & 1)
+        var y i32 = ((nibble >> 2) & 1) + ((nibble >> 3) & 1)
+        out.c[i] = mlkem_sub_q(x, y)
+    }
+}

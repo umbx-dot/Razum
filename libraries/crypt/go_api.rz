@@ -1,0 +1,177 @@
+import (
+    crypt.bytes
+    crypt.cipher
+    crypt.encoding
+    crypt.hash
+    crypt.hmac
+    crypt.kdf
+    crypt.random
+    text
+)
+
+func __crypt_hex_str(bytes *byte, n int) string {
+    var buf []char = make([]char, n * 2 + 1)
+    hex_encode(buf, bytes, n)
+    return clone(string(&buf[0]))
+}
+
+func crypt__Sha256(data []byte) []byte {
+    var out []byte = make([]byte, 32)
+    var ptr *byte = data.length > 0 ? &data[0] : &out[0]
+    _ = sha256(out, ptr, data.length)
+    return out
+}
+
+func crypt__Sha256Hex(s string) string {
+    var d [32]byte
+    var n int = length(s)
+    var ptr *byte = n > 0 ? (*byte)(s) : &d[0]
+    _ = sha256(d, ptr, n)
+    return __crypt_hex_str(&d[0], 32)
+}
+
+func crypt__Sha512Hex(s string) string {
+    var d [64]byte
+    var n int = length(s)
+    var ptr *byte = n > 0 ? (*byte)(s) : &d[0]
+    _ = sha512(d, ptr, n)
+    return __crypt_hex_str(&d[0], 64)
+}
+
+func crypt__Sha3Hex(s string) string {
+    var d [32]byte
+    var n int = length(s)
+    var ptr *byte = n > 0 ? (*byte)(s) : &d[0]
+    _ = sha3_256(&d[0], ptr, n)
+    return __crypt_hex_str(&d[0], 32)
+}
+
+func crypt__Blake3Hex(s string) string {
+    var d [32]byte
+    var n int = length(s)
+    var ptr *byte = n > 0 ? (*byte)(s) : &d[0]
+    _ = blake3_256(&d[0], ptr, n)
+    return __crypt_hex_str(&d[0], 32)
+}
+
+func crypt__Blake2bHex(s string) string {
+    var d [32]byte
+    var n int = length(s)
+    var ptr *byte = n > 0 ? (*byte)(s) : &d[0]
+    _ = blake2b_256(&d[0], ptr, n)
+    return __crypt_hex_str(&d[0], 32)
+}
+
+func crypt__HmacSha256Hex(key string, msg string) string {
+    var d [32]byte
+    var kn int = length(key)
+    var mn int = length(msg)
+    var kp *byte = kn > 0 ? (*byte)(key) : &d[0]
+    var mp *byte = mn > 0 ? (*byte)(msg) : &d[0]
+    _ = hmac(Hash.SHA256, d, kp, kn, mp, mn)
+    return __crypt_hex_str(&d[0], 32)
+}
+
+func crypt__EncryptChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error) {
+    if key.length != 32 || nonce.length != 12 {
+        return make([]byte, 0), "chacha20 requires 32-byte key and 12-byte nonce"
+    }
+    var out []byte = make([]byte, plain.length + 16)
+    var pp *byte = plain.length > 0 ? &plain[0] : &out[0]
+    var ap *byte = aad.length > 0 ? &aad[0] : &out[0]
+    if chacha20_poly1305_encrypt(&out[0], &key[0], &nonce[0], ap, aad.length, pp, plain.length) < 0 {
+        return make([]byte, 0), "chacha20 encryption failed"
+    }
+    return out, nil
+}
+
+func crypt__DecryptChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error) {
+    if key.length != 32 || nonce.length != 12 || ct.length < 16 {
+        return make([]byte, 0), "invalid chacha20 inputs"
+    }
+    var plen int = ct.length - 16
+    var out []byte = make([]byte, plen)
+    var dummy byte = 0
+    var op *byte = plen > 0 ? &out[0] : &dummy
+    var ap *byte = aad.length > 0 ? &aad[0] : &dummy
+    if chacha20_poly1305_decrypt(op, &key[0], &nonce[0], ap, aad.length, &ct[0], ct.length) < 0 {
+        return make([]byte, 0), "authentication tag mismatch"
+    }
+    return out, nil
+}
+
+func crypt__EncryptXChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error) {
+    if key.length != 32 || nonce.length != 24 {
+        return make([]byte, 0), "xchacha20 requires 32-byte key and 24-byte nonce"
+    }
+    var out []byte = make([]byte, plain.length + 16)
+    var pp *byte = plain.length > 0 ? &plain[0] : &out[0]
+    var ap *byte = aad.length > 0 ? &aad[0] : &out[0]
+    if xchacha20_poly1305_encrypt(&out[0], &key[0], &nonce[0], ap, aad.length, pp, plain.length) < 0 {
+        return make([]byte, 0), "xchacha20 encryption failed"
+    }
+    return out, nil
+}
+
+func crypt__DecryptXChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error) {
+    if key.length != 32 || nonce.length != 24 || ct.length < 16 {
+        return make([]byte, 0), "invalid xchacha20 inputs"
+    }
+    var plen int = ct.length - 16
+    var out []byte = make([]byte, plen)
+    var dummy byte = 0
+    var op *byte = plen > 0 ? &out[0] : &dummy
+    var ap *byte = aad.length > 0 ? &aad[0] : &dummy
+    if xchacha20_poly1305_decrypt(op, &key[0], &nonce[0], ap, aad.length, &ct[0], ct.length) < 0 {
+        return make([]byte, 0), "authentication tag mismatch"
+    }
+    return out, nil
+}
+
+func crypt__Argon2id(password string, salt []byte, t_cost int, m_cost_kb int, out_len int) ([]byte, error) {
+    if out_len < 4 || t_cost < 1 || m_cost_kb < 8 {
+        return make([]byte, 0), "invalid argon2id parameters"
+    }
+    var pn int = length(password)
+    var out []byte = make([]byte, out_len)
+    var dummy byte = 0
+    var pp *byte = pn > 0 ? (*byte)(password) : &dummy
+    var sp *byte = salt.length > 0 ? &salt[0] : &dummy
+    if argon2id(pp, pn, sp, salt.length, t_cost, m_cost_kb, &out[0], out_len) < 0 {
+        return make([]byte, 0), "argon2id failed"
+    }
+    return out, nil
+}
+
+func crypt__RandomBytes(n int) ([]byte, error) {
+    if n < 0 {
+        return make([]byte, 0), "negative random length"
+    }
+    var out []byte = make([]byte, n)
+    if n > 0 && !secure_bytes(&out[0], n) {
+        return make([]byte, 0), "os csprng failed"
+    }
+    return out, nil
+}
+
+func crypt__Uuid4() string {
+    var buf [37]char
+    _ = uuid4(buf)
+    return clone(string(&buf[0]))
+}
+
+func crypt__Base64Encode(data []byte) string {
+    var cap int = ((data.length + 2) / 3) * 4 + 1
+    var buf []char = make([]char, cap)
+    var dummy byte = 0
+    var ptr *byte = data.length > 0 ? &data[0] : &dummy
+    _ = base64_encode(buf, ptr, data.length)
+    return clone(string(&buf[0]))
+}
+
+func crypt__HexEncode(data []byte) string {
+    if data.length <= 0 {
+        return clone("")
+    }
+    return __crypt_hex_str(&data[0], data.length)
+}

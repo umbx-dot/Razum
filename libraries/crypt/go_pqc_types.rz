@@ -1,0 +1,113 @@
+import (
+    crypt.bytes
+)
+
+type PqcKeyPair struct {
+    public_key *byte
+    public_len int
+    secret_key *byte
+    secret_len int
+}
+
+type PqcEncapsResult struct {
+    ciphertext *byte
+    ct_len int
+    shared_secret *byte
+    ss_len int
+}
+
+func __pqc_slice_copy(src *byte, n int) []byte {
+    var out []byte = make([]byte, n)
+    for i := 0; i < n; i++ {
+        out[i] = src[i]
+    }
+    return out
+}
+
+func (kp *PqcKeyPair) PublicKey() []byte {
+    if kp == nil || kp.public_key == nil || kp.public_len <= 0 {
+        return make([]byte, 0)
+    }
+    return __pqc_slice_copy(kp.public_key, kp.public_len)
+}
+
+func (kp *PqcKeyPair) SecretKey() []byte {
+    if kp == nil || kp.secret_key == nil || kp.secret_len <= 0 {
+        return make([]byte, 0)
+    }
+    return __pqc_slice_copy(kp.secret_key, kp.secret_len)
+}
+
+func (kp *PqcKeyPair) Close() {
+    if kp == nil {
+        return
+    }
+    if kp.secret_key != nil {
+        zero_bytes(kp.secret_key, kp.secret_len)
+        free(kp.secret_key)
+    }
+    if kp.public_key != nil {
+        free(kp.public_key)
+    }
+    free(kp)
+}
+
+func (er *PqcEncapsResult) Ciphertext() []byte {
+    if er == nil || er.ciphertext == nil || er.ct_len <= 0 {
+        return make([]byte, 0)
+    }
+    return __pqc_slice_copy(er.ciphertext, er.ct_len)
+}
+
+func (er *PqcEncapsResult) SharedSecret() []byte {
+    if er == nil || er.shared_secret == nil || er.ss_len <= 0 {
+        return make([]byte, 0)
+    }
+    return __pqc_slice_copy(er.shared_secret, er.ss_len)
+}
+
+func (er *PqcEncapsResult) Close() {
+    if er == nil {
+        return
+    }
+    if er.shared_secret != nil {
+        zero_bytes(er.shared_secret, er.ss_len)
+        free(er.shared_secret)
+    }
+    if er.ciphertext != nil {
+        free(er.ciphertext)
+    }
+    free(er)
+}
+
+func __pqc_alloc_kp(pk_len int, sk_len int) *PqcKeyPair {
+    var kp *PqcKeyPair = new(PqcKeyPair)
+    if kp == nil {
+        return nil
+    }
+    kp.public_key = new(byte, pk_len)
+    kp.secret_key = new(byte, sk_len)
+    if kp.public_key == nil || kp.secret_key == nil {
+        kp.Close()
+        return nil
+    }
+    kp.public_len = pk_len
+    kp.secret_len = sk_len
+    return kp
+}
+
+func __pqc_alloc_enc(ct_len int, ss_len int) *PqcEncapsResult {
+    var er *PqcEncapsResult = new(PqcEncapsResult)
+    if er == nil {
+        return nil
+    }
+    er.ciphertext = new(byte, ct_len)
+    er.shared_secret = new(byte, ss_len)
+    if er.ciphertext == nil || er.shared_secret == nil {
+        er.Close()
+        return nil
+    }
+    er.ct_len = ct_len
+    er.ss_len = ss_len
+    return er
+}

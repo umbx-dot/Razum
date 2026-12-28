@@ -1,0 +1,114 @@
+func mlkem_compress_d(x i32, d int) i32 {
+    var mask int = (1 << d) - 1
+    var v int = ((int(x) << d) + 1664) / 3329
+    return i32(v & mask)
+}
+
+func mlkem_decompress_d(y i32, d int) i32 {
+    var half int = 1 << (d - 1)
+    return i32((int(y) * 3329 + half) >> d)
+}
+
+func mlkem_encode_12(out *byte, f *MlkemPoly) {
+    for i := 0; i < 128; i++ {
+        var a i32 = mlkem_cond_sub_q(f.c[2 * i])
+        var b i32 = mlkem_cond_sub_q(f.c[2 * i + 1])
+        out[3 * i] = byte(a & 255)
+        out[3 * i + 1] = byte((a >> 8) | ((b & 15) << 4))
+        out[3 * i + 2] = byte((b >> 4) & 255)
+    }
+}
+
+func mlkem_decode_12(out *MlkemPoly, buf *byte) {
+    for i := 0; i < 128; i++ {
+        var b0 i32 = i32(buf[3 * i])
+        var b1 i32 = i32(buf[3 * i + 1])
+        var b2 i32 = i32(buf[3 * i + 2])
+        out.c[2 * i] = b0 | ((b1 & 15) << 8)
+        out.c[2 * i + 1] = (b1 >> 4) | (b2 << 4)
+    }
+}
+
+func mlkem_check_ek(ek *byte) bool {
+    if ek == nil {
+        return false
+    }
+    for p := 0; p < 3; p++ {
+        var off int = p * 384
+        for i := 0; i < 128; i++ {
+            var b0 i32 = i32(ek[off + 3 * i])
+            var b1 i32 = i32(ek[off + 3 * i + 1])
+            var b2 i32 = i32(ek[off + 3 * i + 2])
+            var a i32 = b0 | ((b1 & 15) << 8)
+            var b i32 = (b1 >> 4) | (b2 << 4)
+            if a >= 3329 || b >= 3329 {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+func mlkem_encode_1(out *byte, f *MlkemPoly) {
+    for i := 0; i < 32; i++ {
+        var acc byte = 0
+        for b := 0; b < 8; b++ {
+            var bit i32 = mlkem_compress_d(f.c[8 * i + b], 1)
+            acc = byte(acc | byte(bit << b))
+        }
+        out[i] = acc
+    }
+}
+
+func mlkem_decode_1(out *MlkemPoly, buf *byte) {
+    for i := 0; i < 32; i++ {
+        var v i32 = i32(buf[i])
+        for b := 0; b < 8; b++ {
+            out.c[8 * i + b] = mlkem_decompress_d((v >> b) & 1, 1)
+        }
+    }
+}
+
+func mlkem_encode_4(out *byte, f *MlkemPoly) {
+    for i := 0; i < 128; i++ {
+        var c0 i32 = mlkem_compress_d(f.c[2 * i], 4)
+        var c1 i32 = mlkem_compress_d(f.c[2 * i + 1], 4)
+        out[i] = byte(c0 | (c1 << 4))
+    }
+}
+
+func mlkem_decode_4(out *MlkemPoly, buf *byte) {
+    for i := 0; i < 128; i++ {
+        var v i32 = i32(buf[i])
+        out.c[2 * i] = mlkem_decompress_d(v & 15, 4)
+        out.c[2 * i + 1] = mlkem_decompress_d((v >> 4) & 15, 4)
+    }
+}
+
+func mlkem_encode_10(out *byte, f *MlkemPoly) {
+    for i := 0; i < 64; i++ {
+        var c0 i32 = mlkem_compress_d(f.c[4 * i], 10)
+        var c1 i32 = mlkem_compress_d(f.c[4 * i + 1], 10)
+        var c2 i32 = mlkem_compress_d(f.c[4 * i + 2], 10)
+        var c3 i32 = mlkem_compress_d(f.c[4 * i + 3], 10)
+        out[5 * i] = byte(c0 & 255)
+        out[5 * i + 1] = byte(((c0 >> 8) & 3) | ((c1 & 63) << 2))
+        out[5 * i + 2] = byte(((c1 >> 6) & 15) | ((c2 & 15) << 4))
+        out[5 * i + 3] = byte(((c2 >> 4) & 63) | ((c3 & 3) << 6))
+        out[5 * i + 4] = byte((c3 >> 2) & 255)
+    }
+}
+
+func mlkem_decode_10(out *MlkemPoly, buf *byte) {
+    for i := 0; i < 64; i++ {
+        var b0 i32 = i32(buf[5 * i])
+        var b1 i32 = i32(buf[5 * i + 1])
+        var b2 i32 = i32(buf[5 * i + 2])
+        var b3 i32 = i32(buf[5 * i + 3])
+        var b4 i32 = i32(buf[5 * i + 4])
+        out.c[4 * i] = mlkem_decompress_d(b0 | ((b1 & 3) << 8), 10)
+        out.c[4 * i + 1] = mlkem_decompress_d((b1 >> 2) | ((b2 & 15) << 6), 10)
+        out.c[4 * i + 2] = mlkem_decompress_d((b2 >> 4) | ((b3 & 63) << 4), 10)
+        out.c[4 * i + 3] = mlkem_decompress_d((b3 >> 6) | (b4 << 2), 10)
+    }
+}

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>slh_base_2b (crypt) | Razum</title>
+  <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/site.js" defer></script>
+  
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
+      </a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="/get-started/">Get Started</a>
+        <a href="/download/">Download</a>
+        <a href="/docs/" class="active">Docs</a>
+        <a href="/try/">Try Razum</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="search-wrap">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <div id="wiki-search-results" class="search-results" hidden></div>
+      </div>
+      <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
+    </div>
+  </div>
+</header>
+<div id="app-root">
+<div class="wiki-layout">
+  <aside class="wiki-sidebar" aria-label="Documentation sidebar">
+  <div class="sb-section">
+    <p class="sb-heading">General</p>
+    <ul class="sb-list">
+      <li><a href="/docs/">Docs Index</a></li>
+      <li><a href="/docs/cookbook/">Cookbook &amp; Recipes</a></li>
+      <li><a href="/get-started/">Get Started</a></li>
+      <li><a href="/download/">Download</a></li>
+      <li><a href="/docs/language/">Language Reference</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Compiler &amp; Tools</p>
+    <ul class="sb-list">
+      <li><a href="/docs/internals/rzc/">rzc Compiler</a></li>
+      <li><a href="/docs/internals/rz/">rz Build Driver</a></li>
+      <li><a href="/docs/internals/rasm/">rasm &amp; Target Arches</a></li>
+      <li><a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a></li>
+    </ul>
+  </div>
+  <div class="sb-section">
+    <p class="sb-heading">Standard Library</p>
+    <ul class="sb-list">
+      <li><a href="/docs/stdlib/stdio/">stdio</a></li>
+<li><a href="/docs/stdlib/os/">os</a></li>
+<li><a href="/docs/stdlib/net/">net</a></li>
+<li><a href="/docs/stdlib/http/">http</a></li>
+<li><a href="/docs/stdlib/threads/">threads</a></li>
+<li><a href="/docs/stdlib/crypt/" class="active">crypt</a></li>
+<li><a href="/docs/stdlib/json/">json</a></li>
+<li><a href="/docs/stdlib/text/">text</a></li>
+<li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
+<li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
+<li><a href="/docs/stdlib/archive/">archive</a></li>
+<li><a href="/docs/stdlib/process/">process</a></li>
+<li><a href="/docs/stdlib/gui/">gui</a></li>
+<li><a href="/docs/stdlib/android/">android</a></li>
+    </ul>
+  </div>
+</aside>
+  <main class="wiki-main">
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/crypt/">crypt</a> / slh_base_2b</div>
+    
+<h1><code>slh_base_2b</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/crypt/"><code>crypt</code></a> | kind: <code>func</code></p>
+<div class="sig-box"><pre><code class="lang-razum">func slh_base_2b(out *u32, src *byte, b int, out_len int)</code></pre></div><h2>Import</h2>
+<pre><code class="lang-razum">import (
+    &quot;crypt&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>out</code></td><td><code>*u32</code></td></tr><tr><td><code>src</code></td><td><code>*byte</code></td></tr><tr><td><code>b</code></td><td><code>int</code></td></tr><tr><td><code>out_len</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
+<p><code>void</code> (no return value).</p><h2>Definition</h2>
+<pre><code class="lang-razum">func slh_base_2b(out *u32, src *byte, b int, out_len int) {
+    var idx int = 0
+    var bits int = 0
+    var total u32 = 0
+    var mask u32 = (u32(1) &lt;&lt; b) - 1
+    for i := 0; i &lt; out_len; i++ {
+        for bits &lt; b {
+            total = (total &lt;&lt; 8) | u32(src[idx])
+            idx += 1
+            bits += 8
+        }
+        bits -= b
+        out[i] = (total &gt;&gt; bits) &amp; mask
+    }
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/pqc/slh_adrs.rz#L173" target="_blank" rel="noopener">libraries/crypt/pqc/slh_adrs.rz:173</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/SLH_DSA_128F_PK_SIZE/">SLH_DSA_128F_PK_SIZE</a></li><li><a href="/docs/stdlib/crypt/SLH_DSA_128F_SK_SIZE/">SLH_DSA_128F_SK_SIZE</a></li><li><a href="/docs/stdlib/crypt/SLH_DSA_128F_SIG_SIZE/">SLH_DSA_128F_SIG_SIZE</a></li><li><a href="/docs/stdlib/crypt/SLH_N/">SLH_N</a></li><li><a href="/docs/stdlib/crypt/SLH_H/">SLH_H</a></li><li><a href="/docs/stdlib/crypt/SLH_D/">SLH_D</a></li><li><a href="/docs/stdlib/crypt/SLH_HP/">SLH_HP</a></li><li><a href="/docs/stdlib/crypt/SLH_A/">SLH_A</a></li><li><a href="/docs/stdlib/crypt/SLH_K/">SLH_K</a></li><li><a href="/docs/stdlib/crypt/SLH_W/">SLH_W</a></li><li><a href="/docs/stdlib/crypt/SLH_LEN1/">SLH_LEN1</a></li><li><a href="/docs/stdlib/crypt/SLH_LEN2/">SLH_LEN2</a></li><li><a href="/docs/stdlib/crypt/SLH_LEN/">SLH_LEN</a></li><li><a href="/docs/stdlib/crypt/SLH_M/">SLH_M</a></li><li><a href="/docs/stdlib/crypt/SLH_MD_LEN/">SLH_MD_LEN</a></li><li><a href="/docs/stdlib/crypt/SLH_FORS_SIG_SIZE/">SLH_FORS_SIG_SIZE</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_WOTS_HASH/">SLH_ADRS_WOTS_HASH</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_WOTS_PK/">SLH_ADRS_WOTS_PK</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_TREE/">SLH_ADRS_TREE</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_FORS_TREE/">SLH_ADRS_FORS_TREE</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_FORS_ROOTS/">SLH_ADRS_FORS_ROOTS</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_WOTS_PRF/">SLH_ADRS_WOTS_PRF</a></li><li><a href="/docs/stdlib/crypt/SLH_ADRS_FORS_PRF/">SLH_ADRS_FORS_PRF</a></li><li><a href="/docs/stdlib/crypt/SlhAdrs/">SlhAdrs</a></li></ul>
+
+  </main>
+</div>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
+    <span>
+      <a href="/get-started/">Get Started</a> |
+      <a href="/download/">Download</a> |
+      <a href="/docs/">Docs</a> |
+      <a href="/try/">Try Razum</a> |
+      <a href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
+    </span>
+  </div>
+</footer>
+</body>
+</html>

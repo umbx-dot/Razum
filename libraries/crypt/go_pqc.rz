@@ -1,0 +1,113 @@
+import (
+    crypt.pqc
+)
+
+func crypt__MlKem768Keygen() (*PqcKeyPair, error) {
+    var kp *PqcKeyPair = __pqc_alloc_kp(ML_KEM_768_EK_SIZE, ML_KEM_768_DK_SIZE)
+    if kp == nil {
+        return nil, "out of memory"
+    }
+    if !ml_kem_768_keygen(kp.public_key, kp.secret_key) {
+        kp.Close()
+        return nil, "ml-kem-768 keygen failed"
+    }
+    return kp, nil
+}
+
+func crypt__MlKem768Encaps(ek []byte) (*PqcEncapsResult, error) {
+    if ek.length != ML_KEM_768_EK_SIZE {
+        return nil, "invalid ml-kem-768 encapsulation key size"
+    }
+    var er *PqcEncapsResult = __pqc_alloc_enc(ML_KEM_768_CT_SIZE, ML_KEM_768_SS_SIZE)
+    if er == nil {
+        return nil, "out of memory"
+    }
+    if !ml_kem_768_encaps(er.ciphertext, er.shared_secret, &ek[0]) {
+        er.Close()
+        return nil, "ml-kem-768 encaps failed"
+    }
+    return er, nil
+}
+
+func crypt__MlKem768Decaps(ct []byte, dk []byte) ([]byte, error) {
+    if ct.length != ML_KEM_768_CT_SIZE || dk.length != ML_KEM_768_DK_SIZE {
+        return make([]byte, 0), "invalid ml-kem-768 decaps inputs"
+    }
+    var ss []byte = make([]byte, ML_KEM_768_SS_SIZE)
+    if !ml_kem_768_decaps(&ss[0], &ct[0], &dk[0]) {
+        return make([]byte, 0), "ml-kem-768 decaps failed"
+    }
+    return ss, nil
+}
+
+func crypt__HybridKemKeygen() (*PqcKeyPair, error) {
+    var kp *PqcKeyPair = __pqc_alloc_kp(HYBRID_KEM_EK_SIZE, HYBRID_KEM_DK_SIZE)
+    if kp == nil {
+        return nil, "out of memory"
+    }
+    if !x25519_mlkem768_keygen(kp.public_key, kp.secret_key) {
+        kp.Close()
+        return nil, "hybrid kem keygen failed"
+    }
+    return kp, nil
+}
+
+func crypt__HybridKemEncaps(ek []byte) (*PqcEncapsResult, error) {
+    if ek.length != HYBRID_KEM_EK_SIZE {
+        return nil, "invalid hybrid kem encapsulation key size"
+    }
+    var er *PqcEncapsResult = __pqc_alloc_enc(HYBRID_KEM_CT_SIZE, HYBRID_KEM_SS_SIZE)
+    if er == nil {
+        return nil, "out of memory"
+    }
+    if !x25519_mlkem768_encaps(er.ciphertext, er.shared_secret, &ek[0]) {
+        er.Close()
+        return nil, "hybrid kem encaps failed"
+    }
+    return er, nil
+}
+
+func crypt__HybridKemDecaps(ct []byte, dk []byte) ([]byte, error) {
+    if ct.length != HYBRID_KEM_CT_SIZE || dk.length != HYBRID_KEM_DK_SIZE {
+        return make([]byte, 0), "invalid hybrid kem decaps inputs"
+    }
+    var ss []byte = make([]byte, HYBRID_KEM_SS_SIZE)
+    if !x25519_mlkem768_decaps(&ss[0], &ct[0], &dk[0]) {
+        return make([]byte, 0), "hybrid kem decaps failed"
+    }
+    return ss, nil
+}
+
+func crypt__SlhDsaKeygen() (*PqcKeyPair, error) {
+    var kp *PqcKeyPair = __pqc_alloc_kp(SLH_DSA_128F_PK_SIZE, SLH_DSA_128F_SK_SIZE)
+    if kp == nil {
+        return nil, "out of memory"
+    }
+    if !slh_dsa_128f_keygen(kp.public_key, kp.secret_key) {
+        kp.Close()
+        return nil, "slh-dsa keygen failed"
+    }
+    return kp, nil
+}
+
+func crypt__SlhDsaSign(msg []byte, sk []byte) ([]byte, error) {
+    if sk.length != SLH_DSA_128F_SK_SIZE {
+        return make([]byte, 0), "invalid slh-dsa secret key size"
+    }
+    var sig []byte = make([]byte, SLH_DSA_128F_SIG_SIZE)
+    var dummy byte = 0
+    var mp *byte = msg.length > 0 ? &msg[0] : &dummy
+    if !slh_dsa_128f_sign(&sig[0], mp, msg.length, &sk[0]) {
+        return make([]byte, 0), "slh-dsa sign failed"
+    }
+    return sig, nil
+}
+
+func crypt__SlhDsaVerify(msg []byte, sig []byte, pk []byte) bool {
+    if sig.length != SLH_DSA_128F_SIG_SIZE || pk.length != SLH_DSA_128F_PK_SIZE {
+        return false
+    }
+    var dummy byte = 0
+    var mp *byte = msg.length > 0 ? &msg[0] : &dummy
+    return slh_dsa_128f_verify(mp, msg.length, &sig[0], &pk[0])
+}

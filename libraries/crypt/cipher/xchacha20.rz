@@ -1,0 +1,67 @@
+func hchacha20(subkey *byte, key *byte, nonce16 *byte) {
+    var state [16]u32
+    state[0] = 1634760805
+    state[1] = 857760878
+    state[2] = 2036477234
+    state[3] = 1797285236
+    for i := i32(0); i < 8; i++ {
+        state[4 + i] = chacha20_load32_le(&key[i * 4])
+    }
+    for i := i32(0); i < 4; i++ {
+        state[12 + i] = chacha20_load32_le(&nonce16[i * 4])
+    }
+    for round := i32(0); round < 10; round++ {
+        chacha20_quarter_round(state, 0, 4, 8, 12)
+        chacha20_quarter_round(state, 1, 5, 9, 13)
+        chacha20_quarter_round(state, 2, 6, 10, 14)
+        chacha20_quarter_round(state, 3, 7, 11, 15)
+        chacha20_quarter_round(state, 0, 5, 10, 15)
+        chacha20_quarter_round(state, 1, 6, 11, 12)
+        chacha20_quarter_round(state, 2, 7, 8, 13)
+        chacha20_quarter_round(state, 3, 4, 9, 14)
+    }
+    for i := i32(0); i < 4; i++ {
+        chacha20_store32_le(&subkey[i * 4], state[i])
+        chacha20_store32_le(&subkey[16 + i * 4], state[12 + i])
+    }
+}
+
+func xchacha20_poly1305_encrypt(out *byte, key *byte, nonce24 *byte, aad *byte, aad_len int, plain *byte, plain_len int) int {
+    if out == nil || key == nil || nonce24 == nil {
+        return -1
+    }
+    var subkey [32]byte
+    var subnonce [12]byte
+    hchacha20(&subkey[0], key, nonce24)
+    for i := i32(0); i < 4; i++ {
+        subnonce[i] = 0
+    }
+    for i := i32(0); i < 8; i++ {
+        subnonce[4 + i] = nonce24[16 + i]
+    }
+    var ret int = chacha20_poly1305_encrypt(out, &subkey[0], &subnonce[0], aad, aad_len, plain, plain_len)
+    for i := i32(0); i < 32; i++ {
+        subkey[i] = 0
+    }
+    return ret
+}
+
+func xchacha20_poly1305_decrypt(out *byte, key *byte, nonce24 *byte, aad *byte, aad_len int, ct *byte, ct_len int) int {
+    if out == nil || key == nil || nonce24 == nil {
+        return -1
+    }
+    var subkey [32]byte
+    var subnonce [12]byte
+    hchacha20(&subkey[0], key, nonce24)
+    for i := i32(0); i < 4; i++ {
+        subnonce[i] = 0
+    }
+    for i := i32(0); i < 8; i++ {
+        subnonce[4 + i] = nonce24[16 + i]
+    }
+    var ret int = chacha20_poly1305_decrypt(out, &subkey[0], &subnonce[0], aad, aad_len, ct, ct_len)
+    for i := i32(0); i < 32; i++ {
+        subkey[i] = 0
+    }
+    return ret
+}

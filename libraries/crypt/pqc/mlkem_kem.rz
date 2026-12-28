@@ -1,0 +1,97 @@
+import (
+    crypt.bytes
+    crypt.hash
+    crypt.random
+)
+
+func ml_kem_768_keygen_seed(ek *byte, dk *byte, d *byte, z *byte) bool {
+    if ek == nil || dk == nil || d == nil || z == nil {
+        return false
+    }
+    mlkem_pke_keygen(ek, dk, d)
+    mlkem_copy(&dk[1152], ek, 1184)
+    sha3_256(&dk[2336], ek, 1184)
+    mlkem_copy(&dk[2368], z, 32)
+    return true
+}
+
+func ml_kem_768_keygen(ek *byte, dk *byte) bool {
+    if ek == nil || dk == nil {
+        return false
+    }
+    var seeds [64]byte
+    if !secure_bytes(&seeds[0], 64) {
+        return false
+    }
+    var ok bool = ml_kem_768_keygen_seed(ek, dk, &seeds[0], &seeds[32])
+    zero_bytes(&seeds[0], 64)
+    return ok
+}
+
+func ml_kem_768_encaps_seed(ct *byte, ss *byte, ek *byte, m *byte) bool {
+    if ct == nil || ss == nil || ek == nil || m == nil {
+        return false
+    }
+    if !mlkem_check_ek(ek) {
+        return false
+    }
+    var g_in [64]byte
+    mlkem_copy(&g_in[0], m, 32)
+    sha3_256(&g_in[32], ek, 1184)
+    var g_out [64]byte
+    sha3_512(&g_out[0], &g_in[0], 64)
+    mlkem_pke_encrypt(ct, ek, m, &g_out[32])
+    mlkem_copy(ss, &g_out[0], 32)
+    zero_bytes(&g_in[0], 64)
+    zero_bytes(&g_out[0], 64)
+    return true
+}
+
+func ml_kem_768_encaps(ct *byte, ss *byte, ek *byte) bool {
+    if ct == nil || ss == nil || ek == nil {
+        return false
+    }
+    var m [32]byte
+    if !secure_bytes(&m[0], 32) {
+        return false
+    }
+    var ok bool = ml_kem_768_encaps_seed(ct, ss, ek, &m[0])
+    zero_bytes(&m[0], 32)
+    return ok
+}
+
+func ml_kem_768_decaps(ss *byte, ct *byte, dk *byte) bool {
+    if ss == nil || ct == nil || dk == nil {
+        return false
+    }
+    var ek_hash [32]byte
+    sha3_256(&ek_hash[0], &dk[1152], 1184)
+    if !compare_digest(&ek_hash[0], 32, &dk[2336], 32) {
+        return false
+    }
+    var m_prime [32]byte
+    mlkem_pke_decrypt(&m_prime[0], dk, ct)
+    var g_in [64]byte
+    mlkem_copy(&g_in[0], &m_prime[0], 32)
+    mlkem_copy(&g_in[32], &dk[2336], 32)
+    var g_out [64]byte
+    sha3_512(&g_out[0], &g_in[0], 64)
+    var j_in [1120]byte
+    mlkem_copy(&j_in[0], &dk[2368], 32)
+    mlkem_copy(&j_in[32], ct, 1088)
+    var k_bar [32]byte
+    shake256(&k_bar[0], 32, &j_in[0], 1120)
+    var ct_prime [1088]byte
+    mlkem_pke_encrypt(&ct_prime[0], &dk[1152], &m_prime[0], &g_out[32])
+    var pick_k byte = 0
+    if compare_digest(ct, 1088, &ct_prime[0], 1088) {
+        pick_k = 1
+    }
+    mlkem_cselect(ss, &g_out[0], &k_bar[0], 32, pick_k)
+    zero_bytes(&m_prime[0], 32)
+    zero_bytes(&g_in[0], 64)
+    zero_bytes(&g_out[0], 64)
+    zero_bytes(&j_in[0], 1120)
+    zero_bytes(&k_bar[0], 32)
+    return true
+}

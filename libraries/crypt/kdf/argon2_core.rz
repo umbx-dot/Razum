@@ -1,0 +1,190 @@
+import (
+    crypt.hash
+)
+
+func argon2_rotr64(x u64, n i32) u64 {
+    return (x >> n) | (x << (64 - n))
+}
+
+func argon2_load64_le(p *byte) u64 {
+    var v u64 = 0
+    for i := i32(0); i < 8; i++ {
+        v = v | (u64(p[i]) << (i * 8))
+    }
+    return v
+}
+
+func argon2_store64_le(p *byte, v u64) {
+    for i := i32(0); i < 8; i++ {
+        p[i] = byte(v >> (i * 8))
+    }
+}
+
+func argon2_store32_le(p *byte, v u32) {
+    p[0] = byte(v)
+    p[1] = byte(v >> 8)
+    p[2] = byte(v >> 16)
+    p[3] = byte(v >> 24)
+}
+
+func argon2_fblamka(x u64, y u64) u64 {
+    var m u64 = u64(4294967295)
+    var xy u64 = (x & m) * (y & m)
+    return x + y + xy + xy
+}
+
+func argon2_g(v []u64, a i32, b i32, c i32, d i32) {
+    v[a] = argon2_fblamka(v[a], v[b])
+    v[d] = argon2_rotr64(v[d] ^ v[a], 32)
+    v[c] = argon2_fblamka(v[c], v[d])
+    v[b] = argon2_rotr64(v[b] ^ v[c], 24)
+    v[a] = argon2_fblamka(v[a], v[b])
+    v[d] = argon2_rotr64(v[d] ^ v[a], 16)
+    v[c] = argon2_fblamka(v[c], v[d])
+    v[b] = argon2_rotr64(v[b] ^ v[c], 63)
+}
+
+func argon2_p(v []u64) {
+    argon2_g(v, 0, 4, 8, 12)
+    argon2_g(v, 1, 5, 9, 13)
+    argon2_g(v, 2, 6, 10, 14)
+    argon2_g(v, 3, 7, 11, 15)
+    argon2_g(v, 0, 5, 10, 15)
+    argon2_g(v, 1, 6, 11, 12)
+    argon2_g(v, 2, 7, 8, 13)
+    argon2_g(v, 3, 4, 9, 14)
+}
+
+func argon2_hprime(out *byte, out_len int, input *byte, in_len int) int {
+    var tmp *byte = new(byte, in_len + 4)
+    if tmp == nil {
+        return -1
+    }
+    argon2_store32_le(tmp, u32(out_len))
+    for i := 0; i < in_len; i++ {
+        tmp[4 + i] = input[i]
+    }
+    if out_len <= 64 {
+        var ret int = blake2b(out, out_len, tmp, in_len + 4, nil, 0)
+        free(tmp)
+        return ret
+    }
+    var r int = (out_len + 31) / 32 - 2
+    var vprev [64]byte
+    var vnext [64]byte
+    blake2b(&vprev[0], 64, tmp, in_len + 4, nil, 0)
+    free(tmp)
+    for i := i32(0); i < 32; i++ {
+        out[i] = vprev[i]
+    }
+    var pos int = 32
+    for step := 1; step < r; step++ {
+        blake2b(&vnext[0], 64, &vprev[0], 64, nil, 0)
+        for i := i32(0); i < 32; i++ {
+            out[pos + i] = vnext[i]
+        }
+        for i := i32(0); i < 64; i++ {
+            vprev[i] = vnext[i]
+        }
+        pos += 32
+    }
+    var rem int = out_len - pos
+    return blake2b(&out[pos], rem, &vprev[0], 64, nil, 0)
+}
+
+func argon2_fill_block(dst []u64, prev []u64, ref []u64, with_xor bool) {
+    var r [128]u64
+    var z [128]u64
+    var v [16]u64
+    for i := i32(0); i < 128; i++ {
+        r[i] = prev[i] ^ ref[i]
+        z[i] = r[i]
+    }
+    for row := i32(0); row < 8; row++ {
+        var base i32 = row * 16
+        for i := i32(0); i < 16; i++ {
+            v[i] = z[base + i]
+        }
+        argon2_p(v)
+        for i := i32(0); i < 16; i++ {
+            z[base + i] = v[i]
+        }
+    }
+    for col := i32(0); col < 8; col++ {
+        var c2 i32 = col * 2
+        for k := i32(0); k < 8; k++ {
+            v[k * 2] = z[k * 16 + c2]
+            v[k * 2 + 1] = z[k * 16 + c2 + 1]
+        }
+        argon2_p(v)
+        for k := i32(0); k < 8; k++ {
+            z[k * 16 + c2] = v[k * 2]
+            z[k * 16 + c2 + 1] = v[k * 2 + 1]
+        }
+    }
+    if with_xor {
+        for i := i32(0); i < 128; i++ {
+            dst[i] = dst[i] ^ r[i] ^ z[i]
+        }
+    } else {
+        for i := i32(0); i < 128; i++ {
+            dst[i] = r[i] ^ z[i]
+        }
+    }
+}
+
+func argon2_fill_at(mem *u64, dst_blk int, prev_blk int, ref_blk int, with_xor bool) {
+    var d int = dst_blk * 128
+    var p int = prev_blk * 128
+    var rf int = ref_blk * 128
+    var prev_arr [128]u64
+    var ref_arr [128]u64
+    var dst_arr [128]u64
+    for i := i32(0); i < 128; i++ {
+        prev_arr[i] = mem[p + i]
+        ref_arr[i] = mem[rf + i]
+        dst_arr[i] = mem[d + i]
+    }
+    argon2_fill_block(dst_arr, prev_arr, ref_arr, with_xor)
+    for i := i32(0); i < 128; i++ {
+        mem[d + i] = dst_arr[i]
+    }
+}
+
+func argon2_index_alpha(pass int, slice int, lane_len int, seg_len int, idx int, j1 u32, same_lane bool) int {
+    var area int = 0
+    if pass == 0 {
+        if slice == 0 {
+            area = idx - 1
+        } else if same_lane {
+            area = slice * seg_len + idx - 1
+        } else {
+            area = slice * seg_len - (idx == 0 ? 1 : 0)
+        }
+    } else {
+        if same_lane {
+            area = lane_len - seg_len + idx - 1
+        } else {
+            area = lane_len - seg_len - (idx == 0 ? 1 : 0)
+        }
+    }
+    var rp u64 = u64(j1)
+    rp = (rp * rp) >> 32
+    var area64 u64 = u64(area)
+    rp = area64 - 1 - ((area64 * rp) >> 32)
+    var start int = 0
+    if pass != 0 && slice != 3 {
+        start = (slice + 1) * seg_len
+    }
+    return (start + int(rp)) % lane_len
+}
+
+func argon2_next_addresses(addr []u64, input []u64) {
+    var zero [128]u64
+    for i := i32(0); i < 128; i++ {
+        zero[i] = 0
+    }
+    input[6] = input[6] + 1
+    argon2_fill_block(addr, zero, input, false)
+    argon2_fill_block(addr, zero, addr, false)
+}

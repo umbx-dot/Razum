@@ -1,0 +1,145 @@
+var blake2b_iv [8]u64 = {7640891576956012808, 13503953896175478587, 4354685564936845355, 11912009170470909681, 5840696475078001361, 11170449401992604703, 2270897969802886507, 6620516959819538809}
+var blake2b_sigma [192]i32 = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3,
+    11, 8, 12, 0, 5, 2, 15, 13, 10, 14, 3, 6, 7, 1, 9, 4,
+    7, 9, 3, 1, 13, 12, 11, 14, 2, 6, 5, 10, 4, 0, 15, 8,
+    9, 0, 5, 7, 2, 4, 10, 15, 14, 1, 11, 12, 6, 8, 3, 13,
+    2, 12, 6, 10, 0, 11, 8, 3, 4, 13, 7, 5, 15, 14, 1, 9,
+    12, 5, 1, 15, 14, 13, 4, 10, 0, 7, 6, 3, 9, 2, 8, 11,
+    13, 11, 7, 14, 12, 1, 3, 9, 5, 0, 15, 4, 8, 6, 2, 10,
+    6, 15, 14, 9, 11, 3, 0, 8, 12, 2, 13, 7, 1, 4, 10, 5,
+    10, 2, 8, 4, 7, 6, 1, 5, 15, 11, 9, 14, 3, 12, 13, 0,
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    14, 10, 4, 8, 9, 15, 13, 6, 1, 12, 0, 2, 11, 7, 5, 3
+}
+
+func blake2b_rotr64(x u64, n i32) u64 {
+    return (x >> n) | (x << (64 - n))
+}
+
+func blake2b_load64_le(p *byte) u64 {
+    var v u64 = 0
+    for i := i32(0); i < 8; i++ {
+        v = v | (u64(p[i]) << (i * 8))
+    }
+    return v
+}
+
+func blake2b_store64_le(p *byte, v u64) {
+    for i := i32(0); i < 8; i++ {
+        p[i] = byte(v >> (i * 8))
+    }
+}
+
+func blake2b_g(v []u64, a i32, b i32, c i32, d i32, x u64, y u64) {
+    v[a] = v[a] + v[b] + x
+    v[d] = blake2b_rotr64(v[d] ^ v[a], 32)
+    v[c] = v[c] + v[d]
+    v[b] = blake2b_rotr64(v[b] ^ v[c], 24)
+    v[a] = v[a] + v[b] + y
+    v[d] = blake2b_rotr64(v[d] ^ v[a], 16)
+    v[c] = v[c] + v[d]
+    v[b] = blake2b_rotr64(v[b] ^ v[c], 63)
+}
+
+func blake2b_compress(h []u64, buf *byte, t0 u64, t1 u64, is_last bool) {
+    var m [16]u64
+    var v [16]u64
+    for i := i32(0); i < 16; i++ {
+        m[i] = blake2b_load64_le(&buf[i * 8])
+    }
+    for i := i32(0); i < 8; i++ {
+        v[i] = h[i]
+        v[i + 8] = blake2b_iv[i]
+    }
+    v[12] = v[12] ^ t0
+    v[13] = v[13] ^ t1
+    if is_last {
+        v[14] = ~v[14]
+    }
+    for r := i32(0); r < 12; r++ {
+        var s i32 = r * 16
+        blake2b_g(v, 0, 4, 8, 12, m[blake2b_sigma[s + 0]], m[blake2b_sigma[s + 1]])
+        blake2b_g(v, 1, 5, 9, 13, m[blake2b_sigma[s + 2]], m[blake2b_sigma[s + 3]])
+        blake2b_g(v, 2, 6, 10, 14, m[blake2b_sigma[s + 4]], m[blake2b_sigma[s + 5]])
+        blake2b_g(v, 3, 7, 11, 15, m[blake2b_sigma[s + 6]], m[blake2b_sigma[s + 7]])
+        blake2b_g(v, 0, 5, 10, 15, m[blake2b_sigma[s + 8]], m[blake2b_sigma[s + 9]])
+        blake2b_g(v, 1, 6, 11, 12, m[blake2b_sigma[s + 10]], m[blake2b_sigma[s + 11]])
+        blake2b_g(v, 2, 7, 8, 13, m[blake2b_sigma[s + 12]], m[blake2b_sigma[s + 13]])
+        blake2b_g(v, 3, 4, 9, 14, m[blake2b_sigma[s + 14]], m[blake2b_sigma[s + 15]])
+    }
+    for i := i32(0); i < 8; i++ {
+        h[i] = h[i] ^ v[i] ^ v[i + 8]
+    }
+}
+
+func blake2b(out *byte, out_len int, data *byte, data_len int, key *byte, key_len int) int {
+    if out == nil || out_len < 1 || out_len > 64 || data_len < 0 || key_len < 0 || key_len > 64 {
+        return -1
+    }
+    if (data_len > 0 && data == nil) || (key_len > 0 && key == nil) {
+        return -1
+    }
+    var h [8]u64
+    var buf [128]byte
+    for i := i32(0); i < 8; i++ {
+        h[i] = blake2b_iv[i]
+    }
+    h[0] = h[0] ^ u64(16842752 ^ (key_len << 8) ^ out_len)
+    for i := i32(0); i < 128; i++ {
+        buf[i] = 0
+    }
+    var t0 u64 = 0
+    var t1 u64 = 0
+    var buflen i32 = 0
+    if key_len > 0 {
+        for i := 0; i < key_len; i++ {
+            buf[i] = key[i]
+        }
+        buflen = 128
+    }
+    for i := 0; i < data_len; i++ {
+        if buflen == 128 {
+            t0 = t0 + 128
+            if t0 < 128 {
+                t1 = t1 + 1
+            }
+            blake2b_compress(h, &buf[0], t0, t1, false)
+            buflen = 0
+        }
+        buf[buflen] = data[i]
+        buflen += 1
+    }
+    var inc u64 = u64(buflen)
+    t0 = t0 + inc
+    if t0 < inc {
+        t1 = t1 + 1
+    }
+    for i := buflen; i < 128; i++ {
+        buf[i] = 0
+    }
+    blake2b_compress(h, &buf[0], t0, t1, true)
+    var full [64]byte
+    for i := i32(0); i < 8; i++ {
+        blake2b_store64_le(&full[i * 8], h[i])
+    }
+    for i := 0; i < out_len; i++ {
+        out[i] = full[i]
+    }
+    for i := i32(0); i < 128; i++ {
+        buf[i] = 0
+    }
+    for i := i32(0); i < 64; i++ {
+        full[i] = 0
+    }
+    return out_len
+}
+
+func blake2b_256(out *byte, data *byte, data_len int) int {
+    return blake2b(out, 32, data, data_len, nil, 0)
+}
+
+func blake2b_512(out *byte, data *byte, data_len int) int {
+    return blake2b(out, 64, data, data_len, nil, 0)
+}

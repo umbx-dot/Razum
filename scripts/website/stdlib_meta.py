@@ -4,7 +4,7 @@ STDLIB_META = [
     ("net", "Networking: high-level net.Dial and net.Listen, native TLS 1.3 (DialTLS, ListenTLS), Unix domain sockets, TCP/UDP, DNS resolution, multicast, vectored I/O, and raw packet construction."),
     ("http", "HTTP/1.1 and HTTPS client (Get, Post, Put, Patch, Delete, Do) and concurrent HTTP/HTTPS server with routing, cookies, route params, static files, and WebSockets."),
     ("threads", "OS threads, M:N coroutines, bounded lock-free channels, Mutex, RWMutex, Once, Cond, Semaphore, WaitGroup, futexes, and AtomicInt / AtomicBool."),
-    ("crypt", "Cryptographic primitives: SHA-256/384/512, SHA3-256, HMAC, HKDF, PBKDF2-SHA256, AES-GCM, ChaCha20-Poly1305, X25519, Ed25519, P-256, Base64/Hex, UUIDv4, CRC32, Adler-32, and OS CSPRNG."),
+    ("crypt", "Classical & post-quantum cryptography: XOR, SHA-256/512, SHA3/SHAKE, BLAKE2b, BLAKE3, HMAC, HKDF, PBKDF2, Argon2id, AES-GCM, (X)ChaCha20-Poly1305, X25519, Ed25519, P-256, NIST ML-KEM-768, Hybrid X25519+ML-KEM-768, and SLH-DSA-SHAKE-128f."),
     ("json", "JSON parser with flat and nested JsonValue lookup, fluent JsonBuilder (Object/Array), UTF-8 string decoder, and encoder."),
     ("text", "String manipulation: Split, Lines, Fields, Trim, TrimPrefix/Suffix, PadLeft/Right, Reverse, Replace, byte/char conversions, growable buffers, and number parsing."),
     ("time", "Monotonic and Unix wall-clock timestamps, sleep, TimeDate UTC calendar, RFC3339 format/parse, Ticker, After, and duration helpers."),

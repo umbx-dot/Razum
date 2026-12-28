@@ -1,0 +1,92 @@
+import (
+    crypt.bytes
+)
+
+func slh_xmss_node(out *byte, sk_seed *byte, idx u32, height u32, pk_seed *byte, adrs *SlhAdrs) {
+    if height == 0 {
+        slh_adrs_set_type(adrs, SLH_ADRS_WOTS_HASH)
+        slh_adrs_set_keypair(adrs, idx)
+        slh_wots_pk_gen(out, sk_seed, pk_seed, adrs)
+        return
+    }
+    var lnode [16]byte
+    var rnode [16]byte
+    slh_xmss_node(&lnode[0], sk_seed, 2 * idx, height - 1, pk_seed, adrs)
+    slh_xmss_node(&rnode[0], sk_seed, 2 * idx + 1, height - 1, pk_seed, adrs)
+    slh_adrs_set_type(adrs, SLH_ADRS_TREE)
+    slh_adrs_set_tree_height(adrs, height)
+    slh_adrs_set_tree_index(adrs, idx)
+    slh_h(out, pk_seed, adrs, &lnode[0], &rnode[0])
+}
+
+func slh_xmss_sign(sig *byte, msg *byte, sk_seed *byte, idx u32, pk_seed *byte, adrs *SlhAdrs) {
+    for j := u32(0); j < 3; j++ {
+        var sib u32 = (idx >> j) ^ 1
+        slh_xmss_node(&sig[560 + int(j) * 16], sk_seed, sib, j, pk_seed, adrs)
+    }
+    slh_adrs_set_type(adrs, SLH_ADRS_WOTS_HASH)
+    slh_adrs_set_keypair(adrs, idx)
+    slh_wots_sign(sig, msg, sk_seed, pk_seed, adrs)
+}
+
+func slh_xmss_pk_from_sig(out *byte, idx u32, sig *byte, msg *byte, pk_seed *byte, adrs *SlhAdrs) {
+    slh_adrs_set_type(adrs, SLH_ADRS_WOTS_HASH)
+    slh_adrs_set_keypair(adrs, idx)
+    var node0 [16]byte
+    var node1 [16]byte
+    slh_wots_pk_from_sig(&node0[0], sig, msg, pk_seed, adrs)
+    slh_adrs_set_type(adrs, SLH_ADRS_TREE)
+    slh_adrs_set_tree_index(adrs, idx)
+    for k := u32(0); k < 3; k++ {
+        slh_adrs_set_tree_height(adrs, k + 1)
+        var auth *byte = &sig[560 + int(k) * 16]
+        var ti u32 = slh_adrs_get_tree_index(adrs)
+        if ((idx >> k) & 1) == 0 {
+            slh_adrs_set_tree_index(adrs, ti >> 1)
+            slh_h(&node1[0], pk_seed, adrs, &node0[0], auth)
+        } else {
+            slh_adrs_set_tree_index(adrs, (ti - 1) >> 1)
+            slh_h(&node1[0], pk_seed, adrs, auth, &node0[0])
+        }
+        slh_copy(&node0[0], &node1[0], 16)
+    }
+    slh_copy(out, &node0[0], 16)
+}
+
+func slh_ht_sign(sig *byte, msg *byte, sk_seed *byte, pk_seed *byte, idx_tree u64, idx_leaf u32) {
+    var adrs SlhAdrs
+    slh_adrs_zero(&adrs)
+    var root [16]byte
+    slh_copy(&root[0], msg, 16)
+    var cur_tree u64 = idx_tree
+    var cur_leaf u32 = idx_leaf
+    for j := u32(0); j < 22; j++ {
+        slh_adrs_set_layer(&adrs, j)
+        slh_adrs_set_tree(&adrs, cur_tree)
+        var layer_sig *byte = &sig[int(j) * 608]
+        slh_xmss_sign(layer_sig, &root[0], sk_seed, cur_leaf, pk_seed, &adrs)
+        if j < 21 {
+            slh_xmss_pk_from_sig(&root[0], cur_leaf, layer_sig, &root[0], pk_seed, &adrs)
+            cur_leaf = u32(cur_tree & 7)
+            cur_tree = cur_tree >> 3
+        }
+    }
+}
+
+func slh_ht_verify(msg *byte, sig *byte, pk_seed *byte, idx_tree u64, idx_leaf u32, pk_root *byte) bool {
+    var adrs SlhAdrs
+    slh_adrs_zero(&adrs)
+    var node [16]byte
+    slh_copy(&node[0], msg, 16)
+    var cur_tree u64 = idx_tree
+    var cur_leaf u32 = idx_leaf
+    for j := u32(0); j < 22; j++ {
+        slh_adrs_set_layer(&adrs, j)
+        slh_adrs_set_tree(&adrs, cur_tree)
+        var layer_sig *byte = &sig[int(j) * 608]
+        slh_xmss_pk_from_sig(&node[0], cur_leaf, layer_sig, &node[0], pk_seed, &adrs)
+        cur_leaf = u32(cur_tree & 7)
+        cur_tree = cur_tree >> 3
+    }
+    return compare_digest(&node[0], 16, pk_root, 16)
+}

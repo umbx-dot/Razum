@@ -1,0 +1,126 @@
+type ShakeState struct {
+    state [25]u64
+    buf [200]byte
+    rate i32
+    pos i32
+    domain byte
+    squeezing bool
+}
+
+func shake_init(s *ShakeState, rate i32, domain byte) {
+    for i := i32(0); i < 25; i++ {
+        s.state[i] = 0
+    }
+    for i := i32(0); i < 200; i++ {
+        s.buf[i] = 0
+    }
+    s.rate = rate
+    s.pos = 0
+    s.domain = domain
+    s.squeezing = false
+}
+
+func shake_xor_block(s *ShakeState) {
+    var lanes i32 = s.rate / 8
+    for i := i32(0); i < lanes; i++ {
+        var lane u64 = 0
+        for b := i32(0); b < 8; b++ {
+            lane = lane | u64(s.buf[i * 8 + b]) << (b * 8)
+        }
+        s.state[i] = s.state[i] ^ lane
+    }
+    keccak_f1600(s.state)
+}
+
+func shake_absorb(s *ShakeState, data *byte, length int) {
+    if data == nil || length <= 0 || s.squeezing {
+        return
+    }
+    var i int = 0
+    for i < length {
+        s.buf[s.pos] = data[i]
+        s.pos += 1
+        i += 1
+        if s.pos == s.rate {
+            shake_xor_block(s)
+            s.pos = 0
+        }
+    }
+}
+
+func shake_extract_block(s *ShakeState) {
+    var lanes i32 = s.rate / 8
+    for i := i32(0); i < lanes; i++ {
+        for b := i32(0); b < 8; b++ {
+            s.buf[i * 8 + b] = byte(s.state[i] >> (b * 8))
+        }
+    }
+}
+
+func shake_finalize(s *ShakeState) {
+    if s.squeezing {
+        return
+    }
+    for i := s.pos; i < s.rate; i++ {
+        s.buf[i] = 0
+    }
+    s.buf[s.pos] = s.domain
+    s.buf[s.rate - 1] = byte(s.buf[s.rate - 1] | 128)
+    shake_xor_block(s)
+    shake_extract_block(s)
+    s.pos = 0
+    s.squeezing = true
+}
+
+func shake_squeeze(s *ShakeState, out *byte, length int) {
+    if out == nil || length <= 0 {
+        return
+    }
+    if !s.squeezing {
+        shake_finalize(s)
+    }
+    var i int = 0
+    for i < length {
+        if s.pos == s.rate {
+            keccak_f1600(s.state)
+            shake_extract_block(s)
+            s.pos = 0
+        }
+        out[i] = s.buf[s.pos]
+        s.pos += 1
+        i += 1
+    }
+}
+
+func sha3_512(out *byte, data *byte, length int) int {
+    if out == nil || length < 0 || (length > 0 && data == nil) {
+        return -1
+    }
+    var s ShakeState
+    shake_init(&s, 72, 6)
+    shake_absorb(&s, data, length)
+    shake_squeeze(&s, out, 64)
+    return 64
+}
+
+func shake128(out *byte, out_len int, data *byte, length int) int {
+    if out_len < 0 || length < 0 || (out_len > 0 && out == nil) || (length > 0 && data == nil) {
+        return -1
+    }
+    var s ShakeState
+    shake_init(&s, 168, 31)
+    shake_absorb(&s, data, length)
+    shake_squeeze(&s, out, out_len)
+    return out_len
+}
+
+func shake256(out *byte, out_len int, data *byte, length int) int {
+    if out_len < 0 || length < 0 || (out_len > 0 && out == nil) || (length > 0 && data == nil) {
+        return -1
+    }
+    var s ShakeState
+    shake_init(&s, 136, 31)
+    shake_absorb(&s, data, length)
+    shake_squeeze(&s, out, out_len)
+    return out_len
+}

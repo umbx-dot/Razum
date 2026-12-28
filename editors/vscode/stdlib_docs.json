@@ -1130,26 +1130,6 @@
     ],
     "crypt": [
       {
-        "name": "aes_gcm_key_encrypt",
-        "pkg": "crypt",
-        "sig": "func aes_gcm_key_encrypt(target []byte, key AesGcmKey, nonce *byte, aad *byte, aad_length int, data *byte, length int) int",
-        "params": [
-          "target []byte",
-          "key AesGcmKey",
-          "nonce *byte",
-          "aad *byte",
-          "aad_length int",
-          "data *byte",
-          "length int"
-        ],
-        "returns": [
-          "int"
-        ],
-        "desc": "Encrypt and authenticate plaintext with a pre-expanded AesGcmKey.",
-        "example": "n := aes_gcm_key_encrypt(out, gcm, nonce, aad, plain)",
-        "primary": true
-      },
-      {
         "name": "aes_gcm_key_init",
         "pkg": "crypt",
         "sig": "func aes_gcm_key_init(key AesGcmKey, bytes *byte, length int) bool",
@@ -1166,12 +1146,18 @@
         "primary": true
       },
       {
-        "name": "base64_decode",
+        "name": "argon2id",
         "pkg": "crypt",
-        "sig": "func base64_decode(target []byte, encoded string) int",
+        "sig": "func argon2id(password *byte, pass_len int, salt *byte, salt_len int, t_cost int, m_cost_kb int, out *byte, out_len int) int",
         "params": [
-          "target []byte",
-          "encoded string"
+          "password *byte",
+          "pass_len int",
+          "salt *byte",
+          "salt_len int",
+          "t_cost int",
+          "m_cost_kb int",
+          "out *byte",
+          "out_len int"
         ],
         "returns": [
           "int"
@@ -1181,31 +1167,31 @@
         "primary": true
       },
       {
-        "name": "base64_encode",
+        "name": "blake2b",
         "pkg": "crypt",
-        "sig": "func base64_encode(target []char, data *byte, length int) int",
-        "params": [
-          "target []char",
-          "data *byte",
-          "length int"
-        ],
-        "returns": [
-          "int"
-        ],
-        "desc": "",
-        "example": "",
-        "primary": true
-      },
-      {
-        "name": "chacha20_poly1305_decrypt",
-        "pkg": "crypt",
-        "sig": "func chacha20_poly1305_decrypt(out *byte, key *byte, nonce *byte, aad *byte, aad_len int, data *byte, data_len int) int",
+        "sig": "func blake2b(out *byte, out_len int, data *byte, data_len int, key *byte, key_len int) int",
         "params": [
           "out *byte",
+          "out_len int",
+          "data *byte",
+          "data_len int",
           "key *byte",
-          "nonce *byte",
-          "aad *byte",
-          "aad_len int",
+          "key_len int"
+        ],
+        "returns": [
+          "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "blake3",
+        "pkg": "crypt",
+        "sig": "func blake3(out *byte, out_len int, data *byte, data_len int) int",
+        "params": [
+          "out *byte",
+          "out_len int",
           "data *byte",
           "data_len int"
         ],
@@ -1231,6 +1217,490 @@
         ],
         "returns": [
           "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Argon2id",
+        "pkg": "crypt",
+        "sig": "func crypt.Argon2id(password string, salt []byte, t_cost int, m_cost_kb int, out_len int) ([]byte, error)",
+        "params": [
+          "password string",
+          "salt []byte",
+          "t_cost int",
+          "m_cost_kb int",
+          "out_len int"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Base64Encode",
+        "pkg": "crypt",
+        "sig": "func crypt.Base64Encode(data []byte) string",
+        "params": [
+          "data []byte"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Blake2bHex",
+        "pkg": "crypt",
+        "sig": "func crypt.Blake2bHex(s string) string",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Blake3Hex",
+        "pkg": "crypt",
+        "sig": "func crypt.Blake3Hex(s string) string",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.DecryptChaCha20",
+        "pkg": "crypt",
+        "sig": "func crypt.DecryptChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error)",
+        "params": [
+          "key []byte",
+          "nonce []byte",
+          "ct []byte",
+          "aad []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.DecryptXChaCha20",
+        "pkg": "crypt",
+        "sig": "func crypt.DecryptXChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error)",
+        "params": [
+          "key []byte",
+          "nonce []byte",
+          "ct []byte",
+          "aad []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Ed25519Keygen",
+        "pkg": "crypt",
+        "sig": "func crypt.Ed25519Keygen(seed []byte) ([]byte, error)",
+        "params": [
+          "seed []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Ed25519Sign",
+        "pkg": "crypt",
+        "sig": "func crypt.Ed25519Sign(msg []byte, seed []byte) ([]byte, error)",
+        "params": [
+          "msg []byte",
+          "seed []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Ed25519Verify",
+        "pkg": "crypt",
+        "sig": "func crypt.Ed25519Verify(msg []byte, sig []byte, pk []byte) bool",
+        "params": [
+          "msg []byte",
+          "sig []byte",
+          "pk []byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.EncryptChaCha20",
+        "pkg": "crypt",
+        "sig": "func crypt.EncryptChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error)",
+        "params": [
+          "key []byte",
+          "nonce []byte",
+          "plain []byte",
+          "aad []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.EncryptXChaCha20",
+        "pkg": "crypt",
+        "sig": "func crypt.EncryptXChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error)",
+        "params": [
+          "key []byte",
+          "nonce []byte",
+          "plain []byte",
+          "aad []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Equal",
+        "pkg": "crypt",
+        "sig": "func crypt.Equal(a []byte, b []byte) bool",
+        "params": [
+          "a []byte",
+          "b []byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.HexEncode",
+        "pkg": "crypt",
+        "sig": "func crypt.HexEncode(data []byte) string",
+        "params": [
+          "data []byte"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.HmacSha256Hex",
+        "pkg": "crypt",
+        "sig": "func crypt.HmacSha256Hex(key string, msg string) string",
+        "params": [
+          "key string",
+          "msg string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.HybridKemDecaps",
+        "pkg": "crypt",
+        "sig": "func crypt.HybridKemDecaps(ct []byte, dk []byte) ([]byte, error)",
+        "params": [
+          "ct []byte",
+          "dk []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.HybridKemEncaps",
+        "pkg": "crypt",
+        "sig": "func crypt.HybridKemEncaps(ek []byte) (*PqcEncapsResult, error)",
+        "params": [
+          "ek []byte"
+        ],
+        "returns": [
+          "*PqcEncapsResult",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.HybridKemKeygen",
+        "pkg": "crypt",
+        "sig": "func crypt.HybridKemKeygen() (*PqcKeyPair, error)",
+        "params": [],
+        "returns": [
+          "*PqcKeyPair",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.MlKem768Decaps",
+        "pkg": "crypt",
+        "sig": "func crypt.MlKem768Decaps(ct []byte, dk []byte) ([]byte, error)",
+        "params": [
+          "ct []byte",
+          "dk []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.MlKem768Encaps",
+        "pkg": "crypt",
+        "sig": "func crypt.MlKem768Encaps(ek []byte) (*PqcEncapsResult, error)",
+        "params": [
+          "ek []byte"
+        ],
+        "returns": [
+          "*PqcEncapsResult",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.MlKem768Keygen",
+        "pkg": "crypt",
+        "sig": "func crypt.MlKem768Keygen() (*PqcKeyPair, error)",
+        "params": [],
+        "returns": [
+          "*PqcKeyPair",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.RandomBytes",
+        "pkg": "crypt",
+        "sig": "func crypt.RandomBytes(n int) ([]byte, error)",
+        "params": [
+          "n int"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Sha256Hex",
+        "pkg": "crypt",
+        "sig": "func crypt.Sha256Hex(s string) string",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Sha3Hex",
+        "pkg": "crypt",
+        "sig": "func crypt.Sha3Hex(s string) string",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.SlhDsaKeygen",
+        "pkg": "crypt",
+        "sig": "func crypt.SlhDsaKeygen() (*PqcKeyPair, error)",
+        "params": [],
+        "returns": [
+          "*PqcKeyPair",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.SlhDsaSign",
+        "pkg": "crypt",
+        "sig": "func crypt.SlhDsaSign(msg []byte, sk []byte) ([]byte, error)",
+        "params": [
+          "msg []byte",
+          "sk []byte"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.SlhDsaVerify",
+        "pkg": "crypt",
+        "sig": "func crypt.SlhDsaVerify(msg []byte, sig []byte, pk []byte) bool",
+        "params": [
+          "msg []byte",
+          "sig []byte",
+          "pk []byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Uuid4",
+        "pkg": "crypt",
+        "sig": "func crypt.Uuid4() string",
+        "params": [],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Xor",
+        "pkg": "crypt",
+        "sig": "func crypt.Xor(a []byte, b []byte) []byte",
+        "params": [
+          "a []byte",
+          "b []byte"
+        ],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.XorKey",
+        "pkg": "crypt",
+        "sig": "func crypt.XorKey(data []byte, key []byte) []byte",
+        "params": [
+          "data []byte",
+          "key []byte"
+        ],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.XorString",
+        "pkg": "crypt",
+        "sig": "func crypt.XorString(input string, key string) []byte",
+        "params": [
+          "input string",
+          "key string"
+        ],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.ZeroBytes",
+        "pkg": "crypt",
+        "sig": "func crypt.ZeroBytes(data []byte)",
+        "params": [
+          "data []byte"
+        ],
+        "returns": [],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ml_kem_768_keygen",
+        "pkg": "crypt",
+        "sig": "func ml_kem_768_keygen(ek *byte, dk *byte) bool",
+        "params": [
+          "ek *byte",
+          "dk *byte"
+        ],
+        "returns": [
+          "bool"
         ],
         "desc": "",
         "example": "",
@@ -1289,11 +1759,13 @@
         "primary": true
       },
       {
-        "name": "uuid4",
+        "name": "sha3_512",
         "pkg": "crypt",
-        "sig": "func uuid4(target []char) int",
+        "sig": "func sha3_512(out *byte, data *byte, length int) int",
         "params": [
-          "target []char"
+          "out *byte",
+          "data *byte",
+          "length int"
         ],
         "returns": [
           "int"
@@ -1301,6 +1773,133 @@
         "desc": "",
         "example": "",
         "primary": true
+      },
+      {
+        "name": "shake128",
+        "pkg": "crypt",
+        "sig": "func shake128(out *byte, out_len int, data *byte, length int) int",
+        "params": [
+          "out *byte",
+          "out_len int",
+          "data *byte",
+          "length int"
+        ],
+        "returns": [
+          "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "shake256",
+        "pkg": "crypt",
+        "sig": "func shake256(out *byte, out_len int, data *byte, length int) int",
+        "params": [
+          "out *byte",
+          "out_len int",
+          "data *byte",
+          "length int"
+        ],
+        "returns": [
+          "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "slh_dsa_128f_keygen",
+        "pkg": "crypt",
+        "sig": "func slh_dsa_128f_keygen(pk *byte, sk *byte) bool",
+        "params": [
+          "pk *byte",
+          "sk *byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "x25519_mlkem768_keygen",
+        "pkg": "crypt",
+        "sig": "func x25519_mlkem768_keygen(ek *byte, dk *byte) bool",
+        "params": [
+          "ek *byte",
+          "dk *byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "xchacha20_poly1305_encrypt",
+        "pkg": "crypt",
+        "sig": "func xchacha20_poly1305_encrypt(out *byte, key *byte, nonce24 *byte, aad *byte, aad_len int, plain *byte, plain_len int) int",
+        "params": [
+          "out *byte",
+          "key *byte",
+          "nonce24 *byte",
+          "aad *byte",
+          "aad_len int",
+          "plain *byte",
+          "plain_len int"
+        ],
+        "returns": [
+          "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "crypt.Sha256",
+        "pkg": "crypt",
+        "sig": "func crypt.Sha256(data []byte) []byte",
+        "params": [
+          "data []byte"
+        ],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "crypt.Sha512Hex",
+        "pkg": "crypt",
+        "sig": "func crypt.Sha512Hex(s string) string",
+        "params": [
+          "s string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "crypt.XorInPlace",
+        "pkg": "crypt",
+        "sig": "func crypt.XorInPlace(data []byte, key []byte) bool",
+        "params": [
+          "data []byte",
+          "key []byte"
+        ],
+        "returns": [
+          "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
       }
     ],
     "json": [
@@ -5684,6 +6283,78 @@
         ],
         "returns": [
           "bool"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      }
+    ],
+    "PqcKeyPair": [
+      {
+        "name": "PqcKeyPair.Close",
+        "pkg": "crypt",
+        "sig": "func PqcKeyPair.Close()",
+        "params": [],
+        "returns": [],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "PqcKeyPair.PublicKey",
+        "pkg": "crypt",
+        "sig": "func PqcKeyPair.PublicKey() []byte",
+        "params": [],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "PqcKeyPair.SecretKey",
+        "pkg": "crypt",
+        "sig": "func PqcKeyPair.SecretKey() []byte",
+        "params": [],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      }
+    ],
+    "PqcEncapsResult": [
+      {
+        "name": "PqcEncapsResult.Ciphertext",
+        "pkg": "crypt",
+        "sig": "func PqcEncapsResult.Ciphertext() []byte",
+        "params": [],
+        "returns": [
+          "[]byte"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "PqcEncapsResult.Close",
+        "pkg": "crypt",
+        "sig": "func PqcEncapsResult.Close()",
+        "params": [],
+        "returns": [],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "PqcEncapsResult.SharedSecret",
+        "pkg": "crypt",
+        "sig": "func PqcEncapsResult.SharedSecret() []byte",
+        "params": [],
+        "returns": [
+          "[]byte"
         ],
         "desc": "",
         "example": "",
@@ -24451,6 +25122,19 @@
       "example": "",
       "primary": false
     },
+    "zero_bytes": {
+      "name": "zero_bytes",
+      "pkg": "crypt",
+      "sig": "func zero_bytes(target *byte, length int)",
+      "params": [
+        "target *byte",
+        "length int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "der_read": {
       "name": "der_read",
       "pkg": "crypt",
@@ -24887,7 +25571,7 @@
       ],
       "desc": "",
       "example": "",
-      "primary": true
+      "primary": false
     },
     "des_permute": {
       "name": "des_permute",
@@ -25185,7 +25869,7 @@
       ],
       "desc": "Encrypt and authenticate plaintext with a pre-expanded AesGcmKey.",
       "example": "n := aes_gcm_key_encrypt(out, gcm, nonce, aad, plain)",
-      "primary": true
+      "primary": false
     },
     "aes_gcm_key_init": {
       "name": "aes_gcm_key_init",
@@ -25497,6 +26181,60 @@
       "example": "",
       "primary": false
     },
+    "hchacha20": {
+      "name": "hchacha20",
+      "pkg": "crypt",
+      "sig": "func hchacha20(subkey *byte, key *byte, nonce16 *byte)",
+      "params": [
+        "subkey *byte",
+        "key *byte",
+        "nonce16 *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "xchacha20_poly1305_encrypt": {
+      "name": "xchacha20_poly1305_encrypt",
+      "pkg": "crypt",
+      "sig": "func xchacha20_poly1305_encrypt(out *byte, key *byte, nonce24 *byte, aad *byte, aad_len int, plain *byte, plain_len int) int",
+      "params": [
+        "out *byte",
+        "key *byte",
+        "nonce24 *byte",
+        "aad *byte",
+        "aad_len int",
+        "plain *byte",
+        "plain_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "xchacha20_poly1305_decrypt": {
+      "name": "xchacha20_poly1305_decrypt",
+      "pkg": "crypt",
+      "sig": "func xchacha20_poly1305_decrypt(out *byte, key *byte, nonce24 *byte, aad *byte, aad_len int, ct *byte, ct_len int) int",
+      "params": [
+        "out *byte",
+        "key *byte",
+        "nonce24 *byte",
+        "aad *byte",
+        "aad_len int",
+        "ct *byte",
+        "ct_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "base16_encode": {
       "name": "base16_encode",
       "pkg": "crypt",
@@ -25557,7 +26295,7 @@
       ],
       "desc": "",
       "example": "",
-      "primary": true
+      "primary": false
     },
     "base64_decode_with": {
       "name": "base64_decode_with",
@@ -25589,7 +26327,7 @@
       ],
       "desc": "",
       "example": "",
-      "primary": true
+      "primary": false
     },
     "base64_encode_with": {
       "name": "base64_encode_with",
@@ -25908,6 +26646,889 @@
         "private_key *byte"
       ],
       "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "crypt.Sha256": {
+      "name": "crypt.Sha256",
+      "pkg": "crypt",
+      "sig": "func crypt.Sha256(data []byte) []byte",
+      "params": [
+        "data []byte"
+      ],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "crypt.Sha256Hex": {
+      "name": "crypt.Sha256Hex",
+      "pkg": "crypt",
+      "sig": "func crypt.Sha256Hex(s string) string",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Sha512Hex": {
+      "name": "crypt.Sha512Hex",
+      "pkg": "crypt",
+      "sig": "func crypt.Sha512Hex(s string) string",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "crypt.Sha3Hex": {
+      "name": "crypt.Sha3Hex",
+      "pkg": "crypt",
+      "sig": "func crypt.Sha3Hex(s string) string",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Blake3Hex": {
+      "name": "crypt.Blake3Hex",
+      "pkg": "crypt",
+      "sig": "func crypt.Blake3Hex(s string) string",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Blake2bHex": {
+      "name": "crypt.Blake2bHex",
+      "pkg": "crypt",
+      "sig": "func crypt.Blake2bHex(s string) string",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.HmacSha256Hex": {
+      "name": "crypt.HmacSha256Hex",
+      "pkg": "crypt",
+      "sig": "func crypt.HmacSha256Hex(key string, msg string) string",
+      "params": [
+        "key string",
+        "msg string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.EncryptChaCha20": {
+      "name": "crypt.EncryptChaCha20",
+      "pkg": "crypt",
+      "sig": "func crypt.EncryptChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error)",
+      "params": [
+        "key []byte",
+        "nonce []byte",
+        "plain []byte",
+        "aad []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.DecryptChaCha20": {
+      "name": "crypt.DecryptChaCha20",
+      "pkg": "crypt",
+      "sig": "func crypt.DecryptChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error)",
+      "params": [
+        "key []byte",
+        "nonce []byte",
+        "ct []byte",
+        "aad []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.EncryptXChaCha20": {
+      "name": "crypt.EncryptXChaCha20",
+      "pkg": "crypt",
+      "sig": "func crypt.EncryptXChaCha20(key []byte, nonce []byte, plain []byte, aad []byte) ([]byte, error)",
+      "params": [
+        "key []byte",
+        "nonce []byte",
+        "plain []byte",
+        "aad []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.DecryptXChaCha20": {
+      "name": "crypt.DecryptXChaCha20",
+      "pkg": "crypt",
+      "sig": "func crypt.DecryptXChaCha20(key []byte, nonce []byte, ct []byte, aad []byte) ([]byte, error)",
+      "params": [
+        "key []byte",
+        "nonce []byte",
+        "ct []byte",
+        "aad []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Argon2id": {
+      "name": "crypt.Argon2id",
+      "pkg": "crypt",
+      "sig": "func crypt.Argon2id(password string, salt []byte, t_cost int, m_cost_kb int, out_len int) ([]byte, error)",
+      "params": [
+        "password string",
+        "salt []byte",
+        "t_cost int",
+        "m_cost_kb int",
+        "out_len int"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.RandomBytes": {
+      "name": "crypt.RandomBytes",
+      "pkg": "crypt",
+      "sig": "func crypt.RandomBytes(n int) ([]byte, error)",
+      "params": [
+        "n int"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Uuid4": {
+      "name": "crypt.Uuid4",
+      "pkg": "crypt",
+      "sig": "func crypt.Uuid4() string",
+      "params": [],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Base64Encode": {
+      "name": "crypt.Base64Encode",
+      "pkg": "crypt",
+      "sig": "func crypt.Base64Encode(data []byte) string",
+      "params": [
+        "data []byte"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.HexEncode": {
+      "name": "crypt.HexEncode",
+      "pkg": "crypt",
+      "sig": "func crypt.HexEncode(data []byte) string",
+      "params": [
+        "data []byte"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Ed25519Keygen": {
+      "name": "crypt.Ed25519Keygen",
+      "pkg": "crypt",
+      "sig": "func crypt.Ed25519Keygen(seed []byte) ([]byte, error)",
+      "params": [
+        "seed []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Ed25519Sign": {
+      "name": "crypt.Ed25519Sign",
+      "pkg": "crypt",
+      "sig": "func crypt.Ed25519Sign(msg []byte, seed []byte) ([]byte, error)",
+      "params": [
+        "msg []byte",
+        "seed []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Ed25519Verify": {
+      "name": "crypt.Ed25519Verify",
+      "pkg": "crypt",
+      "sig": "func crypt.Ed25519Verify(msg []byte, sig []byte, pk []byte) bool",
+      "params": [
+        "msg []byte",
+        "sig []byte",
+        "pk []byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.MlKem768Keygen": {
+      "name": "crypt.MlKem768Keygen",
+      "pkg": "crypt",
+      "sig": "func crypt.MlKem768Keygen() (*PqcKeyPair, error)",
+      "params": [],
+      "returns": [
+        "*PqcKeyPair",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.MlKem768Encaps": {
+      "name": "crypt.MlKem768Encaps",
+      "pkg": "crypt",
+      "sig": "func crypt.MlKem768Encaps(ek []byte) (*PqcEncapsResult, error)",
+      "params": [
+        "ek []byte"
+      ],
+      "returns": [
+        "*PqcEncapsResult",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.MlKem768Decaps": {
+      "name": "crypt.MlKem768Decaps",
+      "pkg": "crypt",
+      "sig": "func crypt.MlKem768Decaps(ct []byte, dk []byte) ([]byte, error)",
+      "params": [
+        "ct []byte",
+        "dk []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.HybridKemKeygen": {
+      "name": "crypt.HybridKemKeygen",
+      "pkg": "crypt",
+      "sig": "func crypt.HybridKemKeygen() (*PqcKeyPair, error)",
+      "params": [],
+      "returns": [
+        "*PqcKeyPair",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.HybridKemEncaps": {
+      "name": "crypt.HybridKemEncaps",
+      "pkg": "crypt",
+      "sig": "func crypt.HybridKemEncaps(ek []byte) (*PqcEncapsResult, error)",
+      "params": [
+        "ek []byte"
+      ],
+      "returns": [
+        "*PqcEncapsResult",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.HybridKemDecaps": {
+      "name": "crypt.HybridKemDecaps",
+      "pkg": "crypt",
+      "sig": "func crypt.HybridKemDecaps(ct []byte, dk []byte) ([]byte, error)",
+      "params": [
+        "ct []byte",
+        "dk []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.SlhDsaKeygen": {
+      "name": "crypt.SlhDsaKeygen",
+      "pkg": "crypt",
+      "sig": "func crypt.SlhDsaKeygen() (*PqcKeyPair, error)",
+      "params": [],
+      "returns": [
+        "*PqcKeyPair",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.SlhDsaSign": {
+      "name": "crypt.SlhDsaSign",
+      "pkg": "crypt",
+      "sig": "func crypt.SlhDsaSign(msg []byte, sk []byte) ([]byte, error)",
+      "params": [
+        "msg []byte",
+        "sk []byte"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.SlhDsaVerify": {
+      "name": "crypt.SlhDsaVerify",
+      "pkg": "crypt",
+      "sig": "func crypt.SlhDsaVerify(msg []byte, sig []byte, pk []byte) bool",
+      "params": [
+        "msg []byte",
+        "sig []byte",
+        "pk []byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "PqcKeyPair.PublicKey": {
+      "name": "PqcKeyPair.PublicKey",
+      "pkg": "crypt",
+      "sig": "func PqcKeyPair.PublicKey() []byte",
+      "params": [],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "PqcKeyPair.SecretKey": {
+      "name": "PqcKeyPair.SecretKey",
+      "pkg": "crypt",
+      "sig": "func PqcKeyPair.SecretKey() []byte",
+      "params": [],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "PqcKeyPair.Close": {
+      "name": "PqcKeyPair.Close",
+      "pkg": "crypt",
+      "sig": "func PqcKeyPair.Close()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "PqcEncapsResult.Ciphertext": {
+      "name": "PqcEncapsResult.Ciphertext",
+      "pkg": "crypt",
+      "sig": "func PqcEncapsResult.Ciphertext() []byte",
+      "params": [],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "PqcEncapsResult.SharedSecret": {
+      "name": "PqcEncapsResult.SharedSecret",
+      "pkg": "crypt",
+      "sig": "func PqcEncapsResult.SharedSecret() []byte",
+      "params": [],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "PqcEncapsResult.Close": {
+      "name": "PqcEncapsResult.Close",
+      "pkg": "crypt",
+      "sig": "func PqcEncapsResult.Close()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "crypt.Xor": {
+      "name": "crypt.Xor",
+      "pkg": "crypt",
+      "sig": "func crypt.Xor(a []byte, b []byte) []byte",
+      "params": [
+        "a []byte",
+        "b []byte"
+      ],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.XorKey": {
+      "name": "crypt.XorKey",
+      "pkg": "crypt",
+      "sig": "func crypt.XorKey(data []byte, key []byte) []byte",
+      "params": [
+        "data []byte",
+        "key []byte"
+      ],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.XorInPlace": {
+      "name": "crypt.XorInPlace",
+      "pkg": "crypt",
+      "sig": "func crypt.XorInPlace(data []byte, key []byte) bool",
+      "params": [
+        "data []byte",
+        "key []byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "crypt.XorString": {
+      "name": "crypt.XorString",
+      "pkg": "crypt",
+      "sig": "func crypt.XorString(input string, key string) []byte",
+      "params": [
+        "input string",
+        "key string"
+      ],
+      "returns": [
+        "[]byte"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.ZeroBytes": {
+      "name": "crypt.ZeroBytes",
+      "pkg": "crypt",
+      "sig": "func crypt.ZeroBytes(data []byte)",
+      "params": [
+        "data []byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "crypt.Equal": {
+      "name": "crypt.Equal",
+      "pkg": "crypt",
+      "sig": "func crypt.Equal(a []byte, b []byte) bool",
+      "params": [
+        "a []byte",
+        "b []byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "blake2b_rotr64": {
+      "name": "blake2b_rotr64",
+      "pkg": "crypt",
+      "sig": "func blake2b_rotr64(x u64, n i32) u64",
+      "params": [
+        "x u64",
+        "n i32"
+      ],
+      "returns": [
+        "u64"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b_load64_le": {
+      "name": "blake2b_load64_le",
+      "pkg": "crypt",
+      "sig": "func blake2b_load64_le(p *byte) u64",
+      "params": [
+        "p *byte"
+      ],
+      "returns": [
+        "u64"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b_store64_le": {
+      "name": "blake2b_store64_le",
+      "pkg": "crypt",
+      "sig": "func blake2b_store64_le(p *byte, v u64)",
+      "params": [
+        "p *byte",
+        "v u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b_g": {
+      "name": "blake2b_g",
+      "pkg": "crypt",
+      "sig": "func blake2b_g(v []u64, a i32, b i32, c i32, d i32, x u64, y u64)",
+      "params": [
+        "v []u64",
+        "a i32",
+        "b i32",
+        "c i32",
+        "d i32",
+        "x u64",
+        "y u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b_compress": {
+      "name": "blake2b_compress",
+      "pkg": "crypt",
+      "sig": "func blake2b_compress(h []u64, buf *byte, t0 u64, t1 u64, is_last bool)",
+      "params": [
+        "h []u64",
+        "buf *byte",
+        "t0 u64",
+        "t1 u64",
+        "is_last bool"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b": {
+      "name": "blake2b",
+      "pkg": "crypt",
+      "sig": "func blake2b(out *byte, out_len int, data *byte, data_len int, key *byte, key_len int) int",
+      "params": [
+        "out *byte",
+        "out_len int",
+        "data *byte",
+        "data_len int",
+        "key *byte",
+        "key_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "blake2b_256": {
+      "name": "blake2b_256",
+      "pkg": "crypt",
+      "sig": "func blake2b_256(out *byte, data *byte, data_len int) int",
+      "params": [
+        "out *byte",
+        "data *byte",
+        "data_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake2b_512": {
+      "name": "blake2b_512",
+      "pkg": "crypt",
+      "sig": "func blake2b_512(out *byte, data *byte, data_len int) int",
+      "params": [
+        "out *byte",
+        "data *byte",
+        "data_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_rotr32": {
+      "name": "blake3_rotr32",
+      "pkg": "crypt",
+      "sig": "func blake3_rotr32(x u32, n i32) u32",
+      "params": [
+        "x u32",
+        "n i32"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_load32_le": {
+      "name": "blake3_load32_le",
+      "pkg": "crypt",
+      "sig": "func blake3_load32_le(p *byte) u32",
+      "params": [
+        "p *byte"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_store32_le": {
+      "name": "blake3_store32_le",
+      "pkg": "crypt",
+      "sig": "func blake3_store32_le(p *byte, v u32)",
+      "params": [
+        "p *byte",
+        "v u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_g": {
+      "name": "blake3_g",
+      "pkg": "crypt",
+      "sig": "func blake3_g(s []u32, a i32, b i32, c i32, d i32, mx u32, my u32)",
+      "params": [
+        "s []u32",
+        "a i32",
+        "b i32",
+        "c i32",
+        "d i32",
+        "mx u32",
+        "my u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_round": {
+      "name": "blake3_round",
+      "pkg": "crypt",
+      "sig": "func blake3_round(s []u32, m []u32)",
+      "params": [
+        "s []u32",
+        "m []u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_compress": {
+      "name": "blake3_compress",
+      "pkg": "crypt",
+      "sig": "func blake3_compress(out_state []u32, cv []u32, block *byte, block_len i32, counter u64, flags u32)",
+      "params": [
+        "out_state []u32",
+        "cv []u32",
+        "block *byte",
+        "block_len i32",
+        "counter u64",
+        "flags u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_root_xof": {
+      "name": "blake3_root_xof",
+      "pkg": "crypt",
+      "sig": "func blake3_root_xof(cv []u32, block *byte, block_len i32, counter u64, flags u32, out *byte, out_len int)",
+      "params": [
+        "cv []u32",
+        "block *byte",
+        "block_len i32",
+        "counter u64",
+        "flags u32",
+        "out *byte",
+        "out_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_process_chunk": {
+      "name": "blake3_process_chunk",
+      "pkg": "crypt",
+      "sig": "func blake3_process_chunk(cv []u32, data *byte, chunk_len i32, chunk_idx u64, is_single bool, out *byte, out_len int)",
+      "params": [
+        "cv []u32",
+        "data *byte",
+        "chunk_len i32",
+        "chunk_idx u64",
+        "is_single bool",
+        "out *byte",
+        "out_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3_merge_top": {
+      "name": "blake3_merge_top",
+      "pkg": "crypt",
+      "sig": "func blake3_merge_top(stack []u32, stack_len *i32, cv []u32, is_root bool, out *byte, out_len int)",
+      "params": [
+        "stack []u32",
+        "stack_len *i32",
+        "cv []u32",
+        "is_root bool",
+        "out *byte",
+        "out_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "blake3": {
+      "name": "blake3",
+      "pkg": "crypt",
+      "sig": "func blake3(out *byte, out_len int, data *byte, data_len int) int",
+      "params": [
+        "out *byte",
+        "out_len int",
+        "data *byte",
+        "data_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "blake3_256": {
+      "name": "blake3_256",
+      "pkg": "crypt",
+      "sig": "func blake3_256(out *byte, data *byte, data_len int) int",
+      "params": [
+        "out *byte",
+        "data *byte",
+        "data_len int"
+      ],
+      "returns": [
+        "int"
+      ],
       "desc": "",
       "example": "",
       "primary": false
@@ -26267,6 +27888,134 @@
       "example": "",
       "primary": false
     },
+    "shake_init": {
+      "name": "shake_init",
+      "pkg": "crypt",
+      "sig": "func shake_init(s *ShakeState, rate i32, domain byte)",
+      "params": [
+        "s *ShakeState",
+        "rate i32",
+        "domain byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "shake_xor_block": {
+      "name": "shake_xor_block",
+      "pkg": "crypt",
+      "sig": "func shake_xor_block(s *ShakeState)",
+      "params": [
+        "s *ShakeState"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "shake_absorb": {
+      "name": "shake_absorb",
+      "pkg": "crypt",
+      "sig": "func shake_absorb(s *ShakeState, data *byte, length int)",
+      "params": [
+        "s *ShakeState",
+        "data *byte",
+        "length int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "shake_extract_block": {
+      "name": "shake_extract_block",
+      "pkg": "crypt",
+      "sig": "func shake_extract_block(s *ShakeState)",
+      "params": [
+        "s *ShakeState"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "shake_finalize": {
+      "name": "shake_finalize",
+      "pkg": "crypt",
+      "sig": "func shake_finalize(s *ShakeState)",
+      "params": [
+        "s *ShakeState"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "shake_squeeze": {
+      "name": "shake_squeeze",
+      "pkg": "crypt",
+      "sig": "func shake_squeeze(s *ShakeState, out *byte, length int)",
+      "params": [
+        "s *ShakeState",
+        "out *byte",
+        "length int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "sha3_512": {
+      "name": "sha3_512",
+      "pkg": "crypt",
+      "sig": "func sha3_512(out *byte, data *byte, length int) int",
+      "params": [
+        "out *byte",
+        "data *byte",
+        "length int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "shake128": {
+      "name": "shake128",
+      "pkg": "crypt",
+      "sig": "func shake128(out *byte, out_len int, data *byte, length int) int",
+      "params": [
+        "out *byte",
+        "out_len int",
+        "data *byte",
+        "length int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "shake256": {
+      "name": "shake256",
+      "pkg": "crypt",
+      "sig": "func shake256(out *byte, out_len int, data *byte, length int) int",
+      "params": [
+        "out *byte",
+        "out_len int",
+        "data *byte",
+        "length int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
     "hmac": {
       "name": "hmac",
       "pkg": "crypt",
@@ -26318,6 +28067,308 @@
       "returns": [
         "bool"
       ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_put_field": {
+      "name": "argon2_put_field",
+      "pkg": "crypt",
+      "sig": "func argon2_put_field(buf *byte, pos *int, data *byte, length int)",
+      "params": [
+        "buf *byte",
+        "pos *int",
+        "data *byte",
+        "length int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_h0": {
+      "name": "argon2_h0",
+      "pkg": "crypt",
+      "sig": "func argon2_h0(h0 *byte, p int, out_len int, m int, t int, pwd *byte, plen int, salt *byte, slen int, sec *byte, klen int, ad *byte, alen int) int",
+      "params": [
+        "h0 *byte",
+        "p int",
+        "out_len int",
+        "m int",
+        "t int",
+        "pwd *byte",
+        "plen int",
+        "salt *byte",
+        "slen int",
+        "sec *byte",
+        "klen int",
+        "ad *byte",
+        "alen int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_init_blocks": {
+      "name": "argon2_init_blocks",
+      "pkg": "crypt",
+      "sig": "func argon2_init_blocks(mem *u64, h0 *byte, lanes int, lane_len int)",
+      "params": [
+        "mem *u64",
+        "h0 *byte",
+        "lanes int",
+        "lane_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_fill_segment": {
+      "name": "argon2_fill_segment",
+      "pkg": "crypt",
+      "sig": "func argon2_fill_segment(mem *u64, pass int, lane int, slice int, lanes int, lane_len int, seg_len int, mem_blocks int, t_cost int)",
+      "params": [
+        "mem *u64",
+        "pass int",
+        "lane int",
+        "slice int",
+        "lanes int",
+        "lane_len int",
+        "seg_len int",
+        "mem_blocks int",
+        "t_cost int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2id_ex": {
+      "name": "argon2id_ex",
+      "pkg": "crypt",
+      "sig": "func argon2id_ex(password *byte, pass_len int, salt *byte, salt_len int, secret *byte, secret_len int, ad *byte, ad_len int, t_cost int, m_cost_kb int, lanes int, out *byte, out_len int) int",
+      "params": [
+        "password *byte",
+        "pass_len int",
+        "salt *byte",
+        "salt_len int",
+        "secret *byte",
+        "secret_len int",
+        "ad *byte",
+        "ad_len int",
+        "t_cost int",
+        "m_cost_kb int",
+        "lanes int",
+        "out *byte",
+        "out_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2id": {
+      "name": "argon2id",
+      "pkg": "crypt",
+      "sig": "func argon2id(password *byte, pass_len int, salt *byte, salt_len int, t_cost int, m_cost_kb int, out *byte, out_len int) int",
+      "params": [
+        "password *byte",
+        "pass_len int",
+        "salt *byte",
+        "salt_len int",
+        "t_cost int",
+        "m_cost_kb int",
+        "out *byte",
+        "out_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "argon2_rotr64": {
+      "name": "argon2_rotr64",
+      "pkg": "crypt",
+      "sig": "func argon2_rotr64(x u64, n i32) u64",
+      "params": [
+        "x u64",
+        "n i32"
+      ],
+      "returns": [
+        "u64"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_load64_le": {
+      "name": "argon2_load64_le",
+      "pkg": "crypt",
+      "sig": "func argon2_load64_le(p *byte) u64",
+      "params": [
+        "p *byte"
+      ],
+      "returns": [
+        "u64"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_store64_le": {
+      "name": "argon2_store64_le",
+      "pkg": "crypt",
+      "sig": "func argon2_store64_le(p *byte, v u64)",
+      "params": [
+        "p *byte",
+        "v u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_store32_le": {
+      "name": "argon2_store32_le",
+      "pkg": "crypt",
+      "sig": "func argon2_store32_le(p *byte, v u32)",
+      "params": [
+        "p *byte",
+        "v u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_fblamka": {
+      "name": "argon2_fblamka",
+      "pkg": "crypt",
+      "sig": "func argon2_fblamka(x u64, y u64) u64",
+      "params": [
+        "x u64",
+        "y u64"
+      ],
+      "returns": [
+        "u64"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_g": {
+      "name": "argon2_g",
+      "pkg": "crypt",
+      "sig": "func argon2_g(v []u64, a i32, b i32, c i32, d i32)",
+      "params": [
+        "v []u64",
+        "a i32",
+        "b i32",
+        "c i32",
+        "d i32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_p": {
+      "name": "argon2_p",
+      "pkg": "crypt",
+      "sig": "func argon2_p(v []u64)",
+      "params": [
+        "v []u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_hprime": {
+      "name": "argon2_hprime",
+      "pkg": "crypt",
+      "sig": "func argon2_hprime(out *byte, out_len int, input *byte, in_len int) int",
+      "params": [
+        "out *byte",
+        "out_len int",
+        "input *byte",
+        "in_len int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_fill_block": {
+      "name": "argon2_fill_block",
+      "pkg": "crypt",
+      "sig": "func argon2_fill_block(dst []u64, prev []u64, ref []u64, with_xor bool)",
+      "params": [
+        "dst []u64",
+        "prev []u64",
+        "ref []u64",
+        "with_xor bool"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_fill_at": {
+      "name": "argon2_fill_at",
+      "pkg": "crypt",
+      "sig": "func argon2_fill_at(mem *u64, dst_blk int, prev_blk int, ref_blk int, with_xor bool)",
+      "params": [
+        "mem *u64",
+        "dst_blk int",
+        "prev_blk int",
+        "ref_blk int",
+        "with_xor bool"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_index_alpha": {
+      "name": "argon2_index_alpha",
+      "pkg": "crypt",
+      "sig": "func argon2_index_alpha(pass int, slice int, lane_len int, seg_len int, idx int, j1 u32, same_lane bool) int",
+      "params": [
+        "pass int",
+        "slice int",
+        "lane_len int",
+        "seg_len int",
+        "idx int",
+        "j1 u32",
+        "same_lane bool"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "argon2_next_addresses": {
+      "name": "argon2_next_addresses",
+      "pkg": "crypt",
+      "sig": "func argon2_next_addresses(addr []u64, input []u64)",
+      "params": [
+        "addr []u64",
+        "input []u64"
+      ],
+      "returns": [],
       "desc": "",
       "example": "",
       "primary": false
@@ -26400,6 +28451,1256 @@
       "desc": "",
       "example": "",
       "primary": true
+    },
+    "hybrid_is_zero_32": {
+      "name": "hybrid_is_zero_32",
+      "pkg": "crypt",
+      "sig": "func hybrid_is_zero_32(buf *byte) bool",
+      "params": [
+        "buf *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "hybrid_combine": {
+      "name": "hybrid_combine",
+      "pkg": "crypt",
+      "sig": "func hybrid_combine(ss *byte, mlkem_ss *byte, x_ss *byte, x_ct *byte, x_ek *byte)",
+      "params": [
+        "ss *byte",
+        "mlkem_ss *byte",
+        "x_ss *byte",
+        "x_ct *byte",
+        "x_ek *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "x25519_mlkem768_keygen": {
+      "name": "x25519_mlkem768_keygen",
+      "pkg": "crypt",
+      "sig": "func x25519_mlkem768_keygen(ek *byte, dk *byte) bool",
+      "params": [
+        "ek *byte",
+        "dk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "x25519_mlkem768_encaps": {
+      "name": "x25519_mlkem768_encaps",
+      "pkg": "crypt",
+      "sig": "func x25519_mlkem768_encaps(ct *byte, ss *byte, ek *byte) bool",
+      "params": [
+        "ct *byte",
+        "ss *byte",
+        "ek *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "x25519_mlkem768_decaps": {
+      "name": "x25519_mlkem768_decaps",
+      "pkg": "crypt",
+      "sig": "func x25519_mlkem768_decaps(ss *byte, ct *byte, dk *byte) bool",
+      "params": [
+        "ss *byte",
+        "ct *byte",
+        "dk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_compress_d": {
+      "name": "mlkem_compress_d",
+      "pkg": "crypt",
+      "sig": "func mlkem_compress_d(x i32, d int) i32",
+      "params": [
+        "x i32",
+        "d int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_decompress_d": {
+      "name": "mlkem_decompress_d",
+      "pkg": "crypt",
+      "sig": "func mlkem_decompress_d(y i32, d int) i32",
+      "params": [
+        "y i32",
+        "d int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_encode_12": {
+      "name": "mlkem_encode_12",
+      "pkg": "crypt",
+      "sig": "func mlkem_encode_12(out *byte, f *MlkemPoly)",
+      "params": [
+        "out *byte",
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_decode_12": {
+      "name": "mlkem_decode_12",
+      "pkg": "crypt",
+      "sig": "func mlkem_decode_12(out *MlkemPoly, buf *byte)",
+      "params": [
+        "out *MlkemPoly",
+        "buf *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_check_ek": {
+      "name": "mlkem_check_ek",
+      "pkg": "crypt",
+      "sig": "func mlkem_check_ek(ek *byte) bool",
+      "params": [
+        "ek *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_encode_1": {
+      "name": "mlkem_encode_1",
+      "pkg": "crypt",
+      "sig": "func mlkem_encode_1(out *byte, f *MlkemPoly)",
+      "params": [
+        "out *byte",
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_decode_1": {
+      "name": "mlkem_decode_1",
+      "pkg": "crypt",
+      "sig": "func mlkem_decode_1(out *MlkemPoly, buf *byte)",
+      "params": [
+        "out *MlkemPoly",
+        "buf *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_encode_4": {
+      "name": "mlkem_encode_4",
+      "pkg": "crypt",
+      "sig": "func mlkem_encode_4(out *byte, f *MlkemPoly)",
+      "params": [
+        "out *byte",
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_decode_4": {
+      "name": "mlkem_decode_4",
+      "pkg": "crypt",
+      "sig": "func mlkem_decode_4(out *MlkemPoly, buf *byte)",
+      "params": [
+        "out *MlkemPoly",
+        "buf *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_encode_10": {
+      "name": "mlkem_encode_10",
+      "pkg": "crypt",
+      "sig": "func mlkem_encode_10(out *byte, f *MlkemPoly)",
+      "params": [
+        "out *byte",
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_decode_10": {
+      "name": "mlkem_decode_10",
+      "pkg": "crypt",
+      "sig": "func mlkem_decode_10(out *MlkemPoly, buf *byte)",
+      "params": [
+        "out *MlkemPoly",
+        "buf *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ml_kem_768_keygen_seed": {
+      "name": "ml_kem_768_keygen_seed",
+      "pkg": "crypt",
+      "sig": "func ml_kem_768_keygen_seed(ek *byte, dk *byte, d *byte, z *byte) bool",
+      "params": [
+        "ek *byte",
+        "dk *byte",
+        "d *byte",
+        "z *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ml_kem_768_keygen": {
+      "name": "ml_kem_768_keygen",
+      "pkg": "crypt",
+      "sig": "func ml_kem_768_keygen(ek *byte, dk *byte) bool",
+      "params": [
+        "ek *byte",
+        "dk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ml_kem_768_encaps_seed": {
+      "name": "ml_kem_768_encaps_seed",
+      "pkg": "crypt",
+      "sig": "func ml_kem_768_encaps_seed(ct *byte, ss *byte, ek *byte, m *byte) bool",
+      "params": [
+        "ct *byte",
+        "ss *byte",
+        "ek *byte",
+        "m *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ml_kem_768_encaps": {
+      "name": "ml_kem_768_encaps",
+      "pkg": "crypt",
+      "sig": "func ml_kem_768_encaps(ct *byte, ss *byte, ek *byte) bool",
+      "params": [
+        "ct *byte",
+        "ss *byte",
+        "ek *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ml_kem_768_decaps": {
+      "name": "ml_kem_768_decaps",
+      "pkg": "crypt",
+      "sig": "func ml_kem_768_decaps(ss *byte, ct *byte, dk *byte) bool",
+      "params": [
+        "ss *byte",
+        "ct *byte",
+        "dk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_ntt": {
+      "name": "mlkem_ntt",
+      "pkg": "crypt",
+      "sig": "func mlkem_ntt(f *MlkemPoly)",
+      "params": [
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_inv_ntt": {
+      "name": "mlkem_inv_ntt",
+      "pkg": "crypt",
+      "sig": "func mlkem_inv_ntt(f *MlkemPoly)",
+      "params": [
+        "f *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_base_case_mul": {
+      "name": "mlkem_base_case_mul",
+      "pkg": "crypt",
+      "sig": "func mlkem_base_case_mul(a0 i32, a1 i32, b0 i32, b1 i32, gamma i32, out0 *i32, out1 *i32)",
+      "params": [
+        "a0 i32",
+        "a1 i32",
+        "b0 i32",
+        "b1 i32",
+        "gamma i32",
+        "out0 *i32",
+        "out1 *i32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_mul_ntts": {
+      "name": "mlkem_mul_ntts",
+      "pkg": "crypt",
+      "sig": "func mlkem_mul_ntts(out *MlkemPoly, f *MlkemPoly, g *MlkemPoly)",
+      "params": [
+        "out *MlkemPoly",
+        "f *MlkemPoly",
+        "g *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_cond_sub_q": {
+      "name": "mlkem_cond_sub_q",
+      "pkg": "crypt",
+      "sig": "func mlkem_cond_sub_q(x i32) i32",
+      "params": [
+        "x i32"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_mod_pos": {
+      "name": "mlkem_mod_pos",
+      "pkg": "crypt",
+      "sig": "func mlkem_mod_pos(x int) i32",
+      "params": [
+        "x int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_add_q": {
+      "name": "mlkem_add_q",
+      "pkg": "crypt",
+      "sig": "func mlkem_add_q(a i32, b i32) i32",
+      "params": [
+        "a i32",
+        "b i32"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_sub_q": {
+      "name": "mlkem_sub_q",
+      "pkg": "crypt",
+      "sig": "func mlkem_sub_q(a i32, b i32) i32",
+      "params": [
+        "a i32",
+        "b i32"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_mul_q": {
+      "name": "mlkem_mul_q",
+      "pkg": "crypt",
+      "sig": "func mlkem_mul_q(a i32, b i32) i32",
+      "params": [
+        "a i32",
+        "b i32"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_copy": {
+      "name": "mlkem_copy",
+      "pkg": "crypt",
+      "sig": "func mlkem_copy(dst *byte, src *byte, n int)",
+      "params": [
+        "dst *byte",
+        "src *byte",
+        "n int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_cselect": {
+      "name": "mlkem_cselect",
+      "pkg": "crypt",
+      "sig": "func mlkem_cselect(dst *byte, a *byte, b *byte, n int, pick_a byte)",
+      "params": [
+        "dst *byte",
+        "a *byte",
+        "b *byte",
+        "n int",
+        "pick_a byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_pke_keygen": {
+      "name": "mlkem_pke_keygen",
+      "pkg": "crypt",
+      "sig": "func mlkem_pke_keygen(ek_pke *byte, dk_pke *byte, d *byte)",
+      "params": [
+        "ek_pke *byte",
+        "dk_pke *byte",
+        "d *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_pke_encrypt": {
+      "name": "mlkem_pke_encrypt",
+      "pkg": "crypt",
+      "sig": "func mlkem_pke_encrypt(ct *byte, ek_pke *byte, m *byte, r *byte)",
+      "params": [
+        "ct *byte",
+        "ek_pke *byte",
+        "m *byte",
+        "r *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_pke_decrypt": {
+      "name": "mlkem_pke_decrypt",
+      "pkg": "crypt",
+      "sig": "func mlkem_pke_decrypt(m *byte, dk_pke *byte, ct *byte)",
+      "params": [
+        "m *byte",
+        "dk_pke *byte",
+        "ct *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_poly_zero": {
+      "name": "mlkem_poly_zero",
+      "pkg": "crypt",
+      "sig": "func mlkem_poly_zero(p *MlkemPoly)",
+      "params": [
+        "p *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_poly_add": {
+      "name": "mlkem_poly_add",
+      "pkg": "crypt",
+      "sig": "func mlkem_poly_add(out *MlkemPoly, a *MlkemPoly, b *MlkemPoly)",
+      "params": [
+        "out *MlkemPoly",
+        "a *MlkemPoly",
+        "b *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_poly_sub": {
+      "name": "mlkem_poly_sub",
+      "pkg": "crypt",
+      "sig": "func mlkem_poly_sub(out *MlkemPoly, a *MlkemPoly, b *MlkemPoly)",
+      "params": [
+        "out *MlkemPoly",
+        "a *MlkemPoly",
+        "b *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_poly_mul_acc": {
+      "name": "mlkem_poly_mul_acc",
+      "pkg": "crypt",
+      "sig": "func mlkem_poly_mul_acc(acc *MlkemPoly, a *MlkemPoly, b *MlkemPoly)",
+      "params": [
+        "acc *MlkemPoly",
+        "a *MlkemPoly",
+        "b *MlkemPoly"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_sample_ntt": {
+      "name": "mlkem_sample_ntt",
+      "pkg": "crypt",
+      "sig": "func mlkem_sample_ntt(out *MlkemPoly, rho *byte, j byte, i byte)",
+      "params": [
+        "out *MlkemPoly",
+        "rho *byte",
+        "j byte",
+        "i byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "mlkem_sample_cbd2": {
+      "name": "mlkem_sample_cbd2",
+      "pkg": "crypt",
+      "sig": "func mlkem_sample_cbd2(out *MlkemPoly, seed *byte, nonce byte)",
+      "params": [
+        "out *MlkemPoly",
+        "seed *byte",
+        "nonce byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_copy": {
+      "name": "slh_copy",
+      "pkg": "crypt",
+      "sig": "func slh_copy(dst *byte, src *byte, n int)",
+      "params": [
+        "dst *byte",
+        "src *byte",
+        "n int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_store_u32_be": {
+      "name": "slh_store_u32_be",
+      "pkg": "crypt",
+      "sig": "func slh_store_u32_be(dst *byte, v u32)",
+      "params": [
+        "dst *byte",
+        "v u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_load_u32_be": {
+      "name": "slh_load_u32_be",
+      "pkg": "crypt",
+      "sig": "func slh_load_u32_be(src *byte) u32",
+      "params": [
+        "src *byte"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_zero": {
+      "name": "slh_adrs_zero",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_zero(a *SlhAdrs)",
+      "params": [
+        "a *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_copy": {
+      "name": "slh_adrs_copy",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_copy(dst *SlhAdrs, src *SlhAdrs)",
+      "params": [
+        "dst *SlhAdrs",
+        "src *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_layer": {
+      "name": "slh_adrs_set_layer",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_layer(a *SlhAdrs, layer u32)",
+      "params": [
+        "a *SlhAdrs",
+        "layer u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_tree": {
+      "name": "slh_adrs_set_tree",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_tree(a *SlhAdrs, tree u64)",
+      "params": [
+        "a *SlhAdrs",
+        "tree u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_type": {
+      "name": "slh_adrs_set_type",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_type(a *SlhAdrs, t u32)",
+      "params": [
+        "a *SlhAdrs",
+        "t u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_keypair": {
+      "name": "slh_adrs_set_keypair",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_keypair(a *SlhAdrs, kp u32)",
+      "params": [
+        "a *SlhAdrs",
+        "kp u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_get_keypair": {
+      "name": "slh_adrs_get_keypair",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_get_keypair(a *SlhAdrs) u32",
+      "params": [
+        "a *SlhAdrs"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_chain": {
+      "name": "slh_adrs_set_chain",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_chain(a *SlhAdrs, ch u32)",
+      "params": [
+        "a *SlhAdrs",
+        "ch u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_tree_height": {
+      "name": "slh_adrs_set_tree_height",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_tree_height(a *SlhAdrs, h u32)",
+      "params": [
+        "a *SlhAdrs",
+        "h u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_hash": {
+      "name": "slh_adrs_set_hash",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_hash(a *SlhAdrs, h u32)",
+      "params": [
+        "a *SlhAdrs",
+        "h u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_set_tree_index": {
+      "name": "slh_adrs_set_tree_index",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_set_tree_index(a *SlhAdrs, idx u32)",
+      "params": [
+        "a *SlhAdrs",
+        "idx u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_adrs_get_tree_index": {
+      "name": "slh_adrs_get_tree_index",
+      "pkg": "crypt",
+      "sig": "func slh_adrs_get_tree_index(a *SlhAdrs) u32",
+      "params": [
+        "a *SlhAdrs"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_f": {
+      "name": "slh_f",
+      "pkg": "crypt",
+      "sig": "func slh_f(out *byte, pk_seed *byte, adrs *SlhAdrs, m1 *byte)",
+      "params": [
+        "out *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs",
+        "m1 *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_h": {
+      "name": "slh_h",
+      "pkg": "crypt",
+      "sig": "func slh_h(out *byte, pk_seed *byte, adrs *SlhAdrs, m1 *byte, m2 *byte)",
+      "params": [
+        "out *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs",
+        "m1 *byte",
+        "m2 *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_t": {
+      "name": "slh_t",
+      "pkg": "crypt",
+      "sig": "func slh_t(out *byte, pk_seed *byte, adrs *SlhAdrs, ml *byte, ml_len int)",
+      "params": [
+        "out *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs",
+        "ml *byte",
+        "ml_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_prf": {
+      "name": "slh_prf",
+      "pkg": "crypt",
+      "sig": "func slh_prf(out *byte, pk_seed *byte, sk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "pk_seed *byte",
+        "sk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_prf_msg": {
+      "name": "slh_prf_msg",
+      "pkg": "crypt",
+      "sig": "func slh_prf_msg(out *byte, sk_prf *byte, opt_rand *byte, prefix *byte, prefix_len int, msg *byte, msg_len int)",
+      "params": [
+        "out *byte",
+        "sk_prf *byte",
+        "opt_rand *byte",
+        "prefix *byte",
+        "prefix_len int",
+        "msg *byte",
+        "msg_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_h_msg": {
+      "name": "slh_h_msg",
+      "pkg": "crypt",
+      "sig": "func slh_h_msg(out *byte, r *byte, pk_seed *byte, pk_root *byte, prefix *byte, prefix_len int, msg *byte, msg_len int)",
+      "params": [
+        "out *byte",
+        "r *byte",
+        "pk_seed *byte",
+        "pk_root *byte",
+        "prefix *byte",
+        "prefix_len int",
+        "msg *byte",
+        "msg_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_base_2b": {
+      "name": "slh_base_2b",
+      "pkg": "crypt",
+      "sig": "func slh_base_2b(out *u32, src *byte, b int, out_len int)",
+      "params": [
+        "out *u32",
+        "src *byte",
+        "b int",
+        "out_len int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_split_digest": {
+      "name": "slh_split_digest",
+      "pkg": "crypt",
+      "sig": "func slh_split_digest(digest *byte, idx_tree *u64, idx_leaf *u32)",
+      "params": [
+        "digest *byte",
+        "idx_tree *u64",
+        "idx_leaf *u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_dsa_128f_keygen_seed": {
+      "name": "slh_dsa_128f_keygen_seed",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_keygen_seed(pk *byte, sk *byte, seed *byte) bool",
+      "params": [
+        "pk *byte",
+        "sk *byte",
+        "seed *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_dsa_128f_keygen": {
+      "name": "slh_dsa_128f_keygen",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_keygen(pk *byte, sk *byte) bool",
+      "params": [
+        "pk *byte",
+        "sk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "slh_dsa_128f_sign_prefixed": {
+      "name": "slh_dsa_128f_sign_prefixed",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_sign_prefixed(sig *byte, prefix *byte, prefix_len int, msg *byte, msg_len int, sk *byte, opt_rand *byte) bool",
+      "params": [
+        "sig *byte",
+        "prefix *byte",
+        "prefix_len int",
+        "msg *byte",
+        "msg_len int",
+        "sk *byte",
+        "opt_rand *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_dsa_128f_sign": {
+      "name": "slh_dsa_128f_sign",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_sign(sig *byte, msg *byte, msg_len int, sk *byte) bool",
+      "params": [
+        "sig *byte",
+        "msg *byte",
+        "msg_len int",
+        "sk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_dsa_128f_verify_prefixed": {
+      "name": "slh_dsa_128f_verify_prefixed",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_verify_prefixed(prefix *byte, prefix_len int, msg *byte, msg_len int, sig *byte, pk *byte) bool",
+      "params": [
+        "prefix *byte",
+        "prefix_len int",
+        "msg *byte",
+        "msg_len int",
+        "sig *byte",
+        "pk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_dsa_128f_verify": {
+      "name": "slh_dsa_128f_verify",
+      "pkg": "crypt",
+      "sig": "func slh_dsa_128f_verify(msg *byte, msg_len int, sig *byte, pk *byte) bool",
+      "params": [
+        "msg *byte",
+        "msg_len int",
+        "sig *byte",
+        "pk *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_fors_sk_gen": {
+      "name": "slh_fors_sk_gen",
+      "pkg": "crypt",
+      "sig": "func slh_fors_sk_gen(out *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs, idx u32)",
+      "params": [
+        "out *byte",
+        "sk_seed *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs",
+        "idx u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_fors_node": {
+      "name": "slh_fors_node",
+      "pkg": "crypt",
+      "sig": "func slh_fors_node(out *byte, sk_seed *byte, idx u32, height u32, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "sk_seed *byte",
+        "idx u32",
+        "height u32",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_fors_sign": {
+      "name": "slh_fors_sign",
+      "pkg": "crypt",
+      "sig": "func slh_fors_sign(sig *byte, md *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "sig *byte",
+        "md *byte",
+        "sk_seed *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_fors_pk_from_sig": {
+      "name": "slh_fors_pk_from_sig",
+      "pkg": "crypt",
+      "sig": "func slh_fors_pk_from_sig(out *byte, sig *byte, md *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "sig *byte",
+        "md *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_wots_chain": {
+      "name": "slh_wots_chain",
+      "pkg": "crypt",
+      "sig": "func slh_wots_chain(out *byte, x *byte, start u32, steps u32, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "x *byte",
+        "start u32",
+        "steps u32",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_wots_msg_to_steps": {
+      "name": "slh_wots_msg_to_steps",
+      "pkg": "crypt",
+      "sig": "func slh_wots_msg_to_steps(steps *u32, msg *byte)",
+      "params": [
+        "steps *u32",
+        "msg *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_wots_pk_gen": {
+      "name": "slh_wots_pk_gen",
+      "pkg": "crypt",
+      "sig": "func slh_wots_pk_gen(out *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "sk_seed *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_wots_sign": {
+      "name": "slh_wots_sign",
+      "pkg": "crypt",
+      "sig": "func slh_wots_sign(sig *byte, msg *byte, sk_seed *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "sig *byte",
+        "msg *byte",
+        "sk_seed *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_wots_pk_from_sig": {
+      "name": "slh_wots_pk_from_sig",
+      "pkg": "crypt",
+      "sig": "func slh_wots_pk_from_sig(out *byte, sig *byte, msg *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "sig *byte",
+        "msg *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_xmss_node": {
+      "name": "slh_xmss_node",
+      "pkg": "crypt",
+      "sig": "func slh_xmss_node(out *byte, sk_seed *byte, idx u32, height u32, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "sk_seed *byte",
+        "idx u32",
+        "height u32",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_xmss_sign": {
+      "name": "slh_xmss_sign",
+      "pkg": "crypt",
+      "sig": "func slh_xmss_sign(sig *byte, msg *byte, sk_seed *byte, idx u32, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "sig *byte",
+        "msg *byte",
+        "sk_seed *byte",
+        "idx u32",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_xmss_pk_from_sig": {
+      "name": "slh_xmss_pk_from_sig",
+      "pkg": "crypt",
+      "sig": "func slh_xmss_pk_from_sig(out *byte, idx u32, sig *byte, msg *byte, pk_seed *byte, adrs *SlhAdrs)",
+      "params": [
+        "out *byte",
+        "idx u32",
+        "sig *byte",
+        "msg *byte",
+        "pk_seed *byte",
+        "adrs *SlhAdrs"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_ht_sign": {
+      "name": "slh_ht_sign",
+      "pkg": "crypt",
+      "sig": "func slh_ht_sign(sig *byte, msg *byte, sk_seed *byte, pk_seed *byte, idx_tree u64, idx_leaf u32)",
+      "params": [
+        "sig *byte",
+        "msg *byte",
+        "sk_seed *byte",
+        "pk_seed *byte",
+        "idx_tree u64",
+        "idx_leaf u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "slh_ht_verify": {
+      "name": "slh_ht_verify",
+      "pkg": "crypt",
+      "sig": "func slh_ht_verify(msg *byte, sig *byte, pk_seed *byte, idx_tree u64, idx_leaf u32, pk_root *byte) bool",
+      "params": [
+        "msg *byte",
+        "sig *byte",
+        "pk_seed *byte",
+        "idx_tree u64",
+        "idx_leaf u32",
+        "pk_root *byte"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
     },
     "secure_bytes": {
       "name": "secure_bytes",
@@ -26485,7 +29786,7 @@
       ],
       "desc": "",
       "example": "",
-      "primary": true
+      "primary": false
     },
     "ecdsa_der_integer": {
       "name": "ecdsa_der_integer",
@@ -26921,6 +30222,76 @@
       "params": [
         "reduced *byte",
         "wide *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ed25519_clamp": {
+      "name": "ed25519_clamp",
+      "pkg": "crypt",
+      "sig": "func ed25519_clamp(scalar *byte, src *byte)",
+      "params": [
+        "scalar *byte",
+        "src *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ed25519_load_base": {
+      "name": "ed25519_load_base",
+      "pkg": "crypt",
+      "sig": "func ed25519_load_base(point *Ed25519Point) bool",
+      "params": [
+        "point *Ed25519Point"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ed25519_mul_add_mod_l": {
+      "name": "ed25519_mul_add_mod_l",
+      "pkg": "crypt",
+      "sig": "func ed25519_mul_add_mod_l(out *byte, k *byte, a *byte, r *byte)",
+      "params": [
+        "out *byte",
+        "k *byte",
+        "a *byte",
+        "r *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ed25519_public_from_seed": {
+      "name": "ed25519_public_from_seed",
+      "pkg": "crypt",
+      "sig": "func ed25519_public_from_seed(pk *byte, seed *byte)",
+      "params": [
+        "pk *byte",
+        "seed *byte"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ed25519_sign": {
+      "name": "ed25519_sign",
+      "pkg": "crypt",
+      "sig": "func ed25519_sign(sig *byte, msg *byte, msg_len int, seed *byte)",
+      "params": [
+        "sig *byte",
+        "msg *byte",
+        "msg_len int",
+        "seed *byte"
       ],
       "returns": [],
       "desc": "",

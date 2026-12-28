@@ -1,0 +1,113 @@
+import (
+    crypt.hash
+)
+
+func ed25519_clamp(scalar *byte, src *byte) {
+    for i := i32(0); i < 32; i++ {
+        scalar[i] = src[i]
+    }
+    scalar[0] = byte(scalar[0] & 248)
+    scalar[31] = byte((scalar[31] & 127) | 64)
+}
+
+func ed25519_load_base(point *Ed25519Point) bool {
+    var base [32]byte
+    base[0] = 88
+    for i := i32(1); i < 32; i++ {
+        base[i] = 102
+    }
+    return ed25519_point_decode(point, &base[0])
+}
+
+func ed25519_mul_add_mod_l(out *byte, k *byte, a *byte, r *byte) {
+    var acc [64]u64
+    var wide [64]byte
+    for i := i32(0); i < 64; i++ {
+        acc[i] = 0
+    }
+    for i := i32(0); i < 32; i++ {
+        acc[i] = u64(r[i])
+    }
+    for i := i32(0); i < 32; i++ {
+        var ki u64 = u64(k[i])
+        for j := i32(0); j < 32; j++ {
+            acc[i + j] = acc[i + j] + ki * u64(a[j])
+        }
+    }
+    var carry u64 = 0
+    for i := i32(0); i < 64; i++ {
+        var sum u64 = acc[i] + carry
+        wide[i] = byte(sum)
+        carry = sum >> 8
+    }
+    ed25519_scalar_reduce(out, &wide[0])
+}
+
+func ed25519_public_from_seed(pk *byte, seed *byte) {
+    var hasher Hasher
+    var digest [64]byte
+    var a [32]byte
+    var base Ed25519Point
+    var pub Ed25519Point
+    hash_start(hasher, Hash.SHA512)
+    hash_update(hasher, seed, 32)
+    hash_finish(hasher, digest)
+    ed25519_clamp(&a[0], &digest[0])
+    ed25519_load_base(&base)
+    ed25519_point_multiply(&pub, &base, &a[0])
+    ed25519_point_encode(pk, &pub)
+    for i := i32(0); i < 64; i++ {
+        digest[i] = 0
+    }
+    for i := i32(0); i < 32; i++ {
+        a[i] = 0
+    }
+}
+
+func ed25519_sign(sig *byte, msg *byte, msg_len int, seed *byte) {
+    var hasher Hasher
+    var h [64]byte
+    var a [32]byte
+    var pk [32]byte
+    var base Ed25519Point
+    var pt Ed25519Point
+    hash_start(hasher, Hash.SHA512)
+    hash_update(hasher, seed, 32)
+    hash_finish(hasher, h)
+    ed25519_clamp(&a[0], &h[0])
+    ed25519_load_base(&base)
+    ed25519_point_multiply(&pt, &base, &a[0])
+    ed25519_point_encode(&pk[0], &pt)
+    var r_hash [64]byte
+    var r [32]byte
+    hash_start(hasher, Hash.SHA512)
+    hash_update(hasher, &h[32], 32)
+    if msg_len > 0 {
+        hash_update(hasher, msg, msg_len)
+    }
+    hash_finish(hasher, r_hash)
+    ed25519_scalar_reduce(&r[0], &r_hash[0])
+    ed25519_point_multiply(&pt, &base, &r[0])
+    ed25519_point_encode(&sig[0], &pt)
+    var k_hash [64]byte
+    var k [32]byte
+    hash_start(hasher, Hash.SHA512)
+    hash_update(hasher, &sig[0], 32)
+    hash_update(hasher, &pk[0], 32)
+    if msg_len > 0 {
+        hash_update(hasher, msg, msg_len)
+    }
+    hash_finish(hasher, k_hash)
+    ed25519_scalar_reduce(&k[0], &k_hash[0])
+    ed25519_mul_add_mod_l(&sig[32], &k[0], &a[0], &r[0])
+    for i := i32(0); i < 64; i++ {
+        h[i] = 0
+        r_hash[i] = 0
+        k_hash[i] = 0
+    }
+    for i := i32(0); i < 32; i++ {
+        a[i] = 0
+        r[i] = 0
+        k[i] = 0
+    }
+}

@@ -1,0 +1,92 @@
+import (
+    crypt.hash
+)
+
+func mlkem_pke_keygen(ek_pke *byte, dk_pke *byte, d *byte) {
+    var g_in [33]byte
+    mlkem_copy(&g_in[0], d, 32)
+    g_in[32] = byte(3)
+    var g_out [64]byte
+    sha3_512(&g_out[0], &g_in[0], 33)
+    var rho *byte = &g_out[0]
+    var sigma *byte = &g_out[32]
+    var s [3]MlkemPoly
+    var e [3]MlkemPoly
+    for i := 0; i < 3; i++ {
+        mlkem_sample_cbd2(&s[i], sigma, byte(i))
+        mlkem_sample_cbd2(&e[i], sigma, byte(3 + i))
+        mlkem_ntt(&s[i])
+        mlkem_ntt(&e[i])
+    }
+    var t MlkemPoly
+    var a MlkemPoly
+    for i := 0; i < 3; i++ {
+        mlkem_poly_zero(&t)
+        for j := 0; j < 3; j++ {
+            mlkem_sample_ntt(&a, rho, byte(j), byte(i))
+            mlkem_poly_mul_acc(&t, &a, &s[j])
+        }
+        mlkem_poly_add(&t, &t, &e[i])
+        mlkem_encode_12(&ek_pke[i * 384], &t)
+        mlkem_encode_12(&dk_pke[i * 384], &s[i])
+    }
+    mlkem_copy(&ek_pke[1152], rho, 32)
+}
+
+func mlkem_pke_encrypt(ct *byte, ek_pke *byte, m *byte, r *byte) {
+    var t_hat [3]MlkemPoly
+    for i := 0; i < 3; i++ {
+        mlkem_decode_12(&t_hat[i], &ek_pke[i * 384])
+    }
+    var rho *byte = &ek_pke[1152]
+    var y [3]MlkemPoly
+    var e1 [3]MlkemPoly
+    var e2 MlkemPoly
+    for i := 0; i < 3; i++ {
+        mlkem_sample_cbd2(&y[i], r, byte(i))
+        mlkem_sample_cbd2(&e1[i], r, byte(3 + i))
+        mlkem_ntt(&y[i])
+    }
+    mlkem_sample_cbd2(&e2, r, byte(6))
+    var u MlkemPoly
+    var a MlkemPoly
+    for i := 0; i < 3; i++ {
+        mlkem_poly_zero(&u)
+        for j := 0; j < 3; j++ {
+            mlkem_sample_ntt(&a, rho, byte(i), byte(j))
+            mlkem_poly_mul_acc(&u, &a, &y[j])
+        }
+        mlkem_inv_ntt(&u)
+        mlkem_poly_add(&u, &u, &e1[i])
+        mlkem_encode_10(&ct[i * 320], &u)
+    }
+    var v MlkemPoly
+    var mu MlkemPoly
+    mlkem_poly_zero(&v)
+    for j := 0; j < 3; j++ {
+        mlkem_poly_mul_acc(&v, &t_hat[j], &y[j])
+    }
+    mlkem_inv_ntt(&v)
+    mlkem_poly_add(&v, &v, &e2)
+    mlkem_decode_1(&mu, m)
+    mlkem_poly_add(&v, &v, &mu)
+    mlkem_encode_4(&ct[960], &v)
+}
+
+func mlkem_pke_decrypt(m *byte, dk_pke *byte, ct *byte) {
+    var s_hat MlkemPoly
+    var u MlkemPoly
+    var acc MlkemPoly
+    mlkem_poly_zero(&acc)
+    for i := 0; i < 3; i++ {
+        mlkem_decode_10(&u, &ct[i * 320])
+        mlkem_ntt(&u)
+        mlkem_decode_12(&s_hat, &dk_pke[i * 384])
+        mlkem_poly_mul_acc(&acc, &s_hat, &u)
+    }
+    mlkem_inv_ntt(&acc)
+    var v MlkemPoly
+    mlkem_decode_4(&v, &ct[960])
+    mlkem_poly_sub(&v, &v, &acc)
+    mlkem_encode_1(m, &v)
+}

@@ -1,0 +1,8 @@
+func zero_bytes(target *byte, length int) {
+    if target == nil || length <= 0 {
+        return
+    }
+    for i := 0; i < length; i++ {
+        target[i] = 0
+    }
+}
