@@ -1,0 +1,23 @@
+func ct_mask_u64(bit u64) u64 {
+    return u64(0) - (bit & u64(1))
+}
+
+func ct_select_u64(a u64, b u64, mask u64) u64 {
+    return b ^ (mask & (a ^ b))
+}
+
+func ct_mask_int(bit int) int {
+    return 0 - (bit & 1)
+}
+
+func ct_select_int(a int, b int, mask int) int {
+    return b ^ (mask & (a ^ b))
+}
+
+func ct_nonzero_u64(v u64) u64 {
+    return (v | (u64(0) - v)) >> 63
+}
+
+func ct_is_zero_u64(v u64) u64 {
+    return ct_nonzero_u64(v) ^ u64(1)
+}

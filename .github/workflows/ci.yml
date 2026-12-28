@@ -20,6 +20,7 @@ jobs:
       - name: Build and verify installer
         run: |
           ./build.sh --installer
+          python3 scripts/verify_constant_time.py build/rzc
           bash .github/smoke-linux.sh build/razum-setup.sh
 
   linux-arm64:
@@ -53,6 +54,7 @@ jobs:
       - name: Build and verify Linux package
         run: |
           ./build.sh --installer
+          python3 scripts/verify_constant_time.py build/rzc
           bash .github/smoke-linux.sh build/razum-setup.sh
       - uses: actions/upload-artifact@v7
         with:

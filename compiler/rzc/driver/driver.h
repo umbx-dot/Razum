@@ -67,7 +67,24 @@ extern const TemplateType TEMPLATE_TYPES[];
 extern const int TEMPLATE_TYPE_COUNT;
 char *instantiate_template(const char *text, const TemplateType *type, TextBuffer *output);
 
+typedef struct {
+    const char *text;
+    size_t len;
+    uint32_t hash;
+} IdentEntry;
+
+typedef struct {
+    IdentEntry *buckets;
+    int capacity;
+    int count;
+} IdentSet;
+
 extern PointerList import_folders;
+extern bool load_all_embedded;
+
+bool ident_set_has(const IdentSet *set, const char *s, size_t len);
+void ident_set_scan(IdentSet *set, const char *text, size_t length);
+bool embedded_symbols_match(const IdentSet *set, const char *symbols);
 
 LoadedProgram load_program(const char *main_path, const char *main_text, size_t main_length, Target target, TargetCPU cpu,
                            bool allow_module, TextBuffer *inputs);

@@ -17,6 +17,12 @@ type P256Curve struct {
 
 var p256 P256Curve
 
+func p256_point_select(target P256Point, chosen P256Point, mask int) {
+    number_select(target.x, chosen.x, mask)
+    number_select(target.y, chosen.y, mask)
+    number_select(target.z, chosen.z, mask)
+}
+
 func p256_prepare() {
     if p256.ready {
         return
@@ -37,9 +43,11 @@ func p256_prepare() {
 }
 
 func p256_double(point P256Point) {
-    if number_is_zero(point.z) {
-        return
-    }
+    var z_zero int = number_is_zero_mask(point.z)
+    var saved P256Point
+    number_copy(saved.x, point.x)
+    number_copy(saved.y, point.y)
+    number_copy(saved.z, point.z)
     var field Modulus = p256.field
     var delta [16]int
     var gamma [16]int
@@ -76,18 +84,21 @@ func p256_double(point P256Point) {
     modular_add(gamma_squared, gamma_squared, gamma_squared, field)
     modular_add(gamma_squared, gamma_squared, gamma_squared, field)
     modular_subtract(point.y, work, gamma_squared, field)
+    p256_point_select(point, saved, z_zero)
 }
 
 func p256_add(target P256Point, other P256Point) {
-    if number_is_zero(other.z) {
-        return
-    }
-    if number_is_zero(target.z) {
-        number_copy(target.x, other.x)
-        number_copy(target.y, other.y)
-        number_copy(target.z, other.z)
-        return
-    }
+    var other_zero int = number_is_zero_mask(other.z)
+    var target_zero int = number_is_zero_mask(target.z)
+    var saved P256Point
+    number_copy(saved.x, target.x)
+    number_copy(saved.y, target.y)
+    number_copy(saved.z, target.z)
+    var doubled P256Point
+    number_copy(doubled.x, target.x)
+    number_copy(doubled.y, target.y)
+    number_copy(doubled.z, target.z)
+    p256_double(doubled)
     var field Modulus = p256.field
     var z1z1 [16]int
     var z2z2 [16]int
@@ -107,16 +118,8 @@ func p256_add(target P256Point, other P256Point) {
     modular_multiply(s2, s2, z1z1, field)
     modular_subtract(h, u2, u1, field)
     modular_subtract(r, s2, s1, field)
-    if number_is_zero(h) {
-        if number_is_zero(r) {
-            p256_double(target)
-        } else {
-            number_set(target.x, 0)
-            number_set(target.y, 0)
-            number_set(target.z, 0)
-        }
-        return
-    }
+    var h_zero int = number_is_zero_mask(h)
+    var r_zero int = number_is_zero_mask(r)
     modular_add(r, r, r, field)
     var i [16]int
     var j [16]int
@@ -144,6 +147,14 @@ func p256_add(target P256Point, other P256Point) {
     modular_subtract(work, work, z2z2, field)
     modular_multiply(target.z, work, h, field)
     number_copy(target.x, x3)
+    var inf P256Point
+    number_set(inf.x, 0)
+    number_set(inf.y, 0)
+    number_set(inf.z, 0)
+    p256_point_select(target, inf, h_zero & ~r_zero)
+    p256_point_select(target, doubled, h_zero & r_zero)
+    p256_point_select(target, other, target_zero)
+    p256_point_select(target, saved, other_zero)
 }
 
 func p256_multiply(target P256Point, scalar []int, point P256Point) {
@@ -151,11 +162,15 @@ func p256_multiply(target P256Point, scalar []int, point P256Point) {
     number_set(result.x, 0)
     number_set(result.y, 0)
     number_set(result.z, 0)
+    var sum P256Point
     for bit := i32(255); bit >= 0; bit-- {
         p256_double(result)
-        if (scalar[bit / 16] >> bit % 16 & 1) != 0 {
-            p256_add(result, point)
-        }
+        number_copy(sum.x, result.x)
+        number_copy(sum.y, result.y)
+        number_copy(sum.z, result.z)
+        p256_add(sum, point)
+        var chosen int = (scalar[bit >> 4] >> (bit & 15)) & 1
+        p256_point_select(result, sum, 0 - chosen)
     }
     number_copy(target.x, result.x)
     number_copy(target.y, result.y)

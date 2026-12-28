@@ -7,13 +7,40 @@ OUT_WASM="${1:-$ROOT/website/public/wasm/rzc.wasm}"
 mkdir -p "$OUT_DIR/obj" "$(dirname "$OUT_WASM")"
 
 python3 - "$ROOT/libraries" "$OUT_DIR/wasm_embedded_files.c" << 'PY'
-import os, sys
+import os, re, sys
 
 lib_root = sys.argv[1]
 out_path = sys.argv[2]
 
 skip_top = {"android", "archive", "crypt", "gui", "http", "image", "internal", "net", "process", "program", "threads"}
 entries = []
+
+def extract_syms(rel, text):
+    if (rel.startswith(("stdio/", "program/", "array/", "internal/", "testing/", "threads/coro/"))
+            or "/internal/" in rel or rel == "os/args.rz" or re.search(r"enum[ \t]*\{", text)):
+        return "*"
+    syms = []
+    seen = set()
+    def add(s):
+        if s and s not in seen:
+            seen.add(s)
+            syms.append(s)
+    for m in re.finditer(r"(?:^|\n)(?:export[ \t]+|extern[ \t]+(?:\"[^\"]*\"[ \t]+)?)?func[ \t]+([A-Za-z_][A-Za-z0-9_]*)", text):
+        n = m.group(1)
+        add(n)
+        if "__" in n:
+            pfx, sfx = n.split("__", 1)
+            if pfx and pfx[0].isupper():
+                add(pfx)
+            else:
+                add(sfx)
+    for m in re.finditer(r"(?:^|\n)func[ \t]*\([ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]+\*?([A-Za-z_][A-Za-z0-9_]*)[ \t]*\)[ \t]*([A-Za-z_][A-Za-z0-9_]*)", text):
+        add(m.group(1))
+    for m in re.finditer(r"(?:^|\n)(?:type|struct)[ \t]+([A-Za-z_][A-Za-z0-9_]*)", text):
+        add(m.group(1))
+    for m in re.finditer(r"(?:^|\n)(?:const|var|export[ \t]+var)[ \t]+([A-Za-z_][A-Za-z0-9_]*)", text):
+        add(m.group(1))
+    return " ".join(syms) if syms else "*"
 
 for dirpath, dirnames, filenames in os.walk(lib_root):
     dirnames.sort()
@@ -34,14 +61,15 @@ for dirpath, dirnames, filenames in os.walk(lib_root):
         full = os.path.join(dirpath, fn)
         rel = os.path.relpath(full, lib_root).replace(os.sep, "/")
         data = open(full, "rb").read()
-        entries.append((rel, data))
+        syms = extract_syms(rel, data.decode("utf-8"))
+        entries.append((rel, data, syms))
 
 entries.sort(key=lambda x: x[0])
 
 with open(out_path, "w", encoding="utf-8") as f:
     f.write('#include "embedded/embedded_files.h"\n\n')
     f.write('const EmbeddedFile EMBEDDED_FILES[] = {\n')
-    for rel, data in entries:
+    for rel, data, syms in entries:
         esc = (
             data.decode("utf-8")
             .replace("\\", "\\\\")
@@ -49,7 +77,7 @@ with open(out_path, "w", encoding="utf-8") as f:
             .replace("\r", "")
             .replace("\n", "\\n")
         )
-        f.write(f'    {{"{rel}", "{esc}"}},\n')
+        f.write(f'    {{"{rel}", "{esc}", "{syms}"}},\n')
     f.write('};\n\n')
     f.write(f'const int EMBEDDED_FILE_COUNT = {len(entries)};\n')
 
@@ -59,6 +87,7 @@ PY
 SOURCES=(
     "$OUT_DIR/wasm_embedded_files.c"
     "$ROOT/compiler/rzc/driver/load_program.c"
+    "$ROOT/compiler/rzc/driver/lazy_embedded.c"
     "$ROOT/compiler/rzc/driver/instantiate_template.c"
     "$ROOT/compiler/rzc/driver/record_input.c"
 )

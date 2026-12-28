@@ -7,18 +7,23 @@ func gcm_multiply(value []u64, key []u64, hardware bool) {
     var low u64 = 0
     var vector_high u64 = key[0]
     var vector_low u64 = key[1]
-    for bit := i32(0); bit < 128; bit++ {
-        var word u64 = bit < 64 ? value[0] : value[1]
-        if (word >> 63 - bit % 64 & 1) != 0 {
-            high = high ^ vector_high
-            low = low ^ vector_low
-        }
-        var carry bool = (vector_low & 1) != 0
-        vector_low = vector_low >> 1 | vector_high << 63
-        vector_high = vector_high >> 1
-        if carry {
-            vector_high = vector_high ^ 16212958658533785600
-        }
+    var w0 u64 = value[0]
+    for bit := i32(0); bit < 64; bit++ {
+        var bit_mask u64 = u64(0) - ((w0 >> (63 - bit)) & u64(1))
+        high = high ^ (vector_high & bit_mask)
+        low = low ^ (vector_low & bit_mask)
+        var carry_mask u64 = u64(0) - (vector_low & u64(1))
+        vector_low = (vector_low >> 1) | (vector_high << 63)
+        vector_high = (vector_high >> 1) ^ (u64(16212958658533785600) & carry_mask)
+    }
+    var w1 u64 = value[1]
+    for bit := i32(0); bit < 64; bit++ {
+        var bit_mask u64 = u64(0) - ((w1 >> (63 - bit)) & u64(1))
+        high = high ^ (vector_high & bit_mask)
+        low = low ^ (vector_low & bit_mask)
+        var carry_mask u64 = u64(0) - (vector_low & u64(1))
+        vector_low = (vector_low >> 1) | (vector_high << 63)
+        vector_high = (vector_high >> 1) ^ (u64(16212958658533785600) & carry_mask)
     }
     value[0] = high
     value[1] = low

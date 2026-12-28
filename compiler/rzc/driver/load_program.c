@@ -25,9 +25,15 @@ typedef struct {
     TextBuffer *inputs;
     const char **loaded_buckets;
     int loaded_capacity;
+    IdentSet idents;
+    int *lazy_indices;
+    int lazy_count;
+    int lazy_capacity;
+    uint8_t *lazy_state;
 } Loader;
 
 PointerList import_folders = {0};
+bool load_all_embedded = false;
 
 static char *joined(const char *first, const char *second, const char *third) {
     size_t size = strlen(first) + strlen(second) + strlen(third) + 1;
@@ -167,6 +173,9 @@ static TemplateSet template_set(const char *path) {
 static void parse_source(Loader *loader, const char *path, const char *text, size_t length, bool is_library) {
     if (is_loaded(loader, path)) {
         return;
+    }
+    if (!is_library || strncmp(path, "<rzc>/libraries/stdio/", 22) != 0) {
+        ident_set_scan(&loader->idents, text, length);
     }
     diagnostic_source_path = path;
     register_diagnostic_source(path, text);
@@ -413,6 +422,61 @@ static const char *canonical_embedded_relative(const char *relative) {
     return relative;
 }
 
+static bool is_eager_embedded_package(const char *relative) {
+    if (load_all_embedded) {
+        return true;
+    }
+    if (strstr(relative, "internal") != NULL || strstr(relative, "coro") != NULL) {
+        return true;
+    }
+    static const char *const EAGER[] = {"stdio", "program", "array", "internal", "testing"};
+    for (size_t i = 0; i < sizeof EAGER / sizeof EAGER[0]; i++) {
+        size_t len = strlen(EAGER[i]);
+        if (strncmp(relative, EAGER[i], len) == 0 && (relative[len] == '\0' || relative[len] == '/')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void queue_lazy_embedded(Loader *loader, int index) {
+    if (loader->lazy_state == NULL) {
+        loader->lazy_state = arena_alloc((size_t)(EMBEDDED_FILE_COUNT > 0 ? EMBEDDED_FILE_COUNT : 1));
+        memset(loader->lazy_state, 0, (size_t)(EMBEDDED_FILE_COUNT > 0 ? EMBEDDED_FILE_COUNT : 1));
+    }
+    if (loader->lazy_state[index] != 0) {
+        return;
+    }
+    loader->lazy_state[index] = 1;
+    if (loader->lazy_count == loader->lazy_capacity) {
+        int next = loader->lazy_capacity == 0 ? 128 : loader->lazy_capacity * 2;
+        int *grown = arena_alloc((size_t)next * sizeof *grown);
+        if (loader->lazy_count > 0) {
+            memcpy(grown, loader->lazy_indices, (size_t)loader->lazy_count * sizeof *grown);
+        }
+        loader->lazy_indices = grown;
+        loader->lazy_capacity = next;
+    }
+    loader->lazy_indices[loader->lazy_count++] = index;
+}
+
+static bool flush_lazy_embedded(Loader *loader) {
+    bool loaded_any = false;
+    for (int i = 0; i < loader->lazy_count; i++) {
+        int idx = loader->lazy_indices[i];
+        if (loader->lazy_state[idx] != 1) {
+            continue;
+        }
+        const EmbeddedFile *embedded = &EMBEDDED_FILES[idx];
+        if (embedded_symbols_match(&loader->idents, embedded->symbols)) {
+            loader->lazy_state[idx] = 2;
+            parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
+            loaded_any = true;
+        }
+    }
+    return loaded_any;
+}
+
 static bool load_embedded(Loader *loader, const char *relative) {
     relative = canonical_embedded_relative(relative);
     char *hit_key = joined("\x01", relative, "");
@@ -447,7 +511,29 @@ static bool load_embedded(Loader *loader, const char *relative) {
     bool includes_private_stdio = strncmp(folder, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) == 0;
     bool includes_private_text = strncmp(folder, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) == 0;
     bool includes_private_math = strncmp(folder, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) == 0;
-    bool found = false;
+    bool eager = is_eager_embedded_package(relative);
+    int match_count = 0;
+    bool single_file = false;
+    for (int index = scan_start; index < scan_end; index++) {
+        const EmbeddedFile *embedded = &EMBEDDED_FILES[index];
+        bool exact = strcmp(embedded->path, file) == 0;
+        bool in_folder = strncmp(embedded->path, folder, folder_length) == 0 && has_suffix(embedded->path, ".rz");
+        if ((exact || in_folder) &&
+            (includes_private_stdio || strncmp(embedded->path, PRIVATE_STDIO, sizeof PRIVATE_STDIO - 1) != 0) &&
+            (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
+            (includes_private_math || strncmp(embedded->path, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) != 0) &&
+            fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
+            match_count++;
+            single_file |= exact;
+        }
+    }
+    if (match_count == 0) {
+        is_loaded(loader, miss_key);
+        return false;
+    }
+    if (single_file || match_count <= 8) {
+        eager = true;
+    }
     bool riscv64_input = false;
     for (int index = scan_start; index < scan_end; index++) {
         const EmbeddedFile *embedded = &EMBEDDED_FILES[index];
@@ -457,16 +543,19 @@ static bool load_embedded(Loader *loader, const char *relative) {
             (includes_private_text || strncmp(embedded->path, PRIVATE_TEXT, sizeof PRIVATE_TEXT - 1) != 0) &&
             (includes_private_math || strncmp(embedded->path, PRIVATE_MATH, sizeof PRIVATE_MATH - 1) != 0) &&
             fits_target(embedded->path, loader->program->target, loader->program->cpu)) {
-            parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
-            found = true;
+            if (eager || (embedded->symbols != NULL && embedded->symbols[0] == '*')) {
+                parse_source(loader, joined(EMBEDDED_PREFIX, embedded->path, ""), embedded->text, strlen(embedded->text), true);
+            } else {
+                queue_lazy_embedded(loader, index);
+            }
             riscv64_input |= loader->program->cpu == TARGET_CPU_RISCV64 && strncmp(embedded->path, STDIO_INPUT, sizeof STDIO_INPUT - 1) == 0;
         }
     }
     if (riscv64_input) {
         load_embedded(loader, "stdio/internal/native-riscv64");
     }
-    is_loaded(loader, found ? hit_key : miss_key);
-    return found;
+    is_loaded(loader, hit_key);
+    return true;
 }
 
 static void load_disk_file(Loader *loader, const char *path) {
@@ -669,6 +758,7 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
             continue;
         }
         is_loaded(loader, path);
+        ident_set_scan(&loader->idents, text, text_length);
         append_all(&loader->program->imports, &sibling.imports);
         append_all(&loader->program->structs, &sibling.structs);
         append_all(&loader->program->enums, &sibling.enums);
@@ -702,8 +792,19 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
     if (result.is_module) {
         load_module_siblings(&loader, main_path);
     }
-    for (int index = 0; index < result.program->imports.count; index++) {
-        load_import(&loader, LIST_AT(result.program->imports, Import, index));
+    int import_cursor = 0;
+    for (;;) {
+        bool progress = false;
+        while (import_cursor < result.program->imports.count) {
+            load_import(&loader, LIST_AT(result.program->imports, Import, import_cursor++));
+            progress = true;
+        }
+        if (flush_lazy_embedded(&loader)) {
+            progress = true;
+        }
+        if (!progress) {
+            break;
+        }
     }
     if (inputs != NULL && loader.inputs == NULL) {
         inputs->length = 0;

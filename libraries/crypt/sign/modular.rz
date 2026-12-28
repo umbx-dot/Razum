@@ -30,28 +30,42 @@ func number_copy(target []int, value []int) {
     }
 }
 
-func number_is_zero(value []int) bool {
-    var any int = 0
+func number_select(target []int, chosen []int, mask int) {
     for index := i32(0); index < 16; index++ {
-        any = any | value[index]
+        target[index] ^= mask & (target[index] ^ chosen[index])
     }
-    return any == 0
+}
+
+func number_is_zero_mask(value []int) int {
+    var any u64 = 0
+    for index := i32(0); index < 16; index++ {
+        any |= u64(value[index])
+    }
+    return 0 - int(((any | (u64(0) - any)) >> 63) ^ u64(1))
+}
+
+func number_is_zero(value []int) bool {
+    return number_is_zero_mask(value) != 0
 }
 
 func number_compare(left []int, right []int) i32 {
+    var gt i32 = 0
+    var lt i32 = 0
     for index := i32(15); index >= 0; index-- {
-        if left[index] != right[index] {
-            return left[index] < right[index] ? -1 : 1
-        }
+        var undecided i32 = (gt | lt) ^ 1
+        var d1 int = right[index] - left[index]
+        var d2 int = left[index] - right[index]
+        gt |= undecided & i32(u64(d1) >> 63)
+        lt |= undecided & i32(u64(d2) >> 63)
     }
-    return 0
+    return gt - lt
 }
 
 func number_subtract(target []int, left []int, right []int) int {
     var borrow int = 0
     for index := i32(0); index < 16; index++ {
         var difference int = left[index] - right[index] - borrow
-        borrow = difference < 0 ? 1 : 0
+        borrow = int(u64(difference) >> 63)
         target[index] = difference & 65535
     }
     return borrow
@@ -64,20 +78,22 @@ func modular_add(target []int, left []int, right []int, modulus Modulus) {
         target[index] = sum & 65535
         carry = sum >> 16
     }
-    if carry != 0 || number_compare(target, modulus.value) >= 0 {
-        number_subtract(target, target, modulus.value)
-    }
+    var reduced [16]int
+    var borrow int = number_subtract(reduced, target, modulus.value)
+    var use_reduced int = 0 - ((carry | (1 - borrow)) & 1)
+    number_select(target, reduced, use_reduced)
 }
 
 func modular_subtract(target []int, left []int, right []int, modulus Modulus) {
-    if number_subtract(target, left, right) != 0 {
-        var carry int = 0
-        for index := i32(0); index < 16; index++ {
-            var sum int = target[index] + modulus.value[index] + carry
-            target[index] = sum & 65535
-            carry = sum >> 16
-        }
+    var borrow int = number_subtract(target, left, right)
+    var added [16]int
+    var carry int = 0
+    for index := i32(0); index < 16; index++ {
+        var sum int = target[index] + modulus.value[index] + carry
+        added[index] = sum & 65535
+        carry = sum >> 16
     }
+    number_select(target, added, 0 - borrow)
 }
 
 func modular_multiply(target []int, left []int, right []int, modulus Modulus) {
@@ -111,9 +127,12 @@ func modular_multiply(target []int, left []int, right []int, modulus Modulus) {
     for index := i32(0); index < 16; index++ {
         result[index] = work[index]
     }
-    if work[16] != 0 || number_compare(result, modulus.value) >= 0 {
-        number_subtract(result, result, modulus.value)
-    }
+    var reduced [16]int
+    var borrow int = number_subtract(reduced, result, modulus.value)
+    var w16 u64 = u64(work[16])
+    var top_nz int = int((w16 | (u64(0) - w16)) >> 63)
+    var use_reduced int = 0 - ((top_nz | (1 - borrow)) & 1)
+    number_select(result, reduced, use_reduced)
     number_copy(target, result)
 }
 
@@ -144,14 +163,15 @@ func modular_leave(target []int, value []int, modulus Modulus) {
 
 func modular_power(target []int, base []int, exponent []int, modulus Modulus) {
     var result [16]int
+    var prod [16]int
     var one [16]int
     number_set(one, 1)
     modular_enter(result, one, modulus)
     for bit := i32(255); bit >= 0; bit-- {
         modular_multiply(result, result, result, modulus)
-        if (exponent[bit / 16] >> bit % 16 & 1) != 0 {
-            modular_multiply(result, result, base, modulus)
-        }
+        modular_multiply(prod, result, base, modulus)
+        var chosen int = (exponent[bit >> 4] >> (bit & 15)) & 1
+        number_select(result, prod, 0 - chosen)
     }
     number_copy(target, result)
 }
