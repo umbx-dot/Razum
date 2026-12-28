@@ -1,0 +1,113 @@
+import (
+    text
+)
+
+func flag__String(name string, default_val string, usage string) *string {
+    var existing int = __flag_find(name)
+    if existing >= 0 && __flag_defs[existing].kind == FLAG_STRING {
+        *__flag_defs[existing].str_ptr = default_val
+        __flag_defs[existing].str_def = default_val
+        __flag_defs[existing].usage = usage
+        return __flag_defs[existing].str_ptr
+    }
+    var p *string = new(string)
+    *p = default_val
+    if !__flag_ensure_defs() {
+        return p
+    }
+    var d FlagDef
+    d.name = name
+    d.usage = usage
+    d.kind = FLAG_STRING
+    d.str_ptr = p
+    d.int_ptr = nil
+    d.bool_ptr = nil
+    d.str_def = default_val
+    d.int_def = 0
+    d.bool_def = false
+    __flag_defs[__flag_count] = d
+    __flag_count++
+    return p
+}
+
+func flag__Int(name string, default_val int, usage string) *int {
+    var existing int = __flag_find(name)
+    if existing >= 0 && __flag_defs[existing].kind == FLAG_INT {
+        *__flag_defs[existing].int_ptr = default_val
+        __flag_defs[existing].int_def = default_val
+        __flag_defs[existing].usage = usage
+        return __flag_defs[existing].int_ptr
+    }
+    var p *int = new(int)
+    *p = default_val
+    if !__flag_ensure_defs() {
+        return p
+    }
+    var d FlagDef
+    d.name = name
+    d.usage = usage
+    d.kind = FLAG_INT
+    d.str_ptr = nil
+    d.int_ptr = p
+    d.bool_ptr = nil
+    d.str_def = ""
+    d.int_def = default_val
+    d.bool_def = false
+    __flag_defs[__flag_count] = d
+    __flag_count++
+    return p
+}
+
+func flag__Bool(name string, default_val bool, usage string) *bool {
+    var existing int = __flag_find(name)
+    if existing >= 0 && __flag_defs[existing].kind == FLAG_BOOL {
+        *__flag_defs[existing].bool_ptr = default_val
+        __flag_defs[existing].bool_def = default_val
+        __flag_defs[existing].usage = usage
+        return __flag_defs[existing].bool_ptr
+    }
+    var p *bool = new(bool)
+    *p = default_val
+    if !__flag_ensure_defs() {
+        return p
+    }
+    var d FlagDef
+    d.name = name
+    d.usage = usage
+    d.kind = FLAG_BOOL
+    d.str_ptr = nil
+    d.int_ptr = nil
+    d.bool_ptr = p
+    d.str_def = ""
+    d.int_def = 0
+    d.bool_def = default_val
+    __flag_defs[__flag_count] = d
+    __flag_count++
+    return p
+}
+
+func flag__Reset() {
+    for i := 0; i < __flag_count; i++ {
+        if __flag_defs[i].str_ptr != nil {
+            free(__flag_defs[i].str_ptr)
+        }
+        if __flag_defs[i].int_ptr != nil {
+            free(__flag_defs[i].int_ptr)
+        }
+        if __flag_defs[i].bool_ptr != nil {
+            free(__flag_defs[i].bool_ptr)
+        }
+    }
+    if __flag_defs != nil {
+        free(__flag_defs)
+        __flag_defs = nil
+    }
+    if __flag_args != nil {
+        free(__flag_args)
+        __flag_args = nil
+    }
+    __flag_count = 0
+    __flag_cap = 0
+    __flag_arg_count = 0
+    __flag_arg_cap = 0
+}

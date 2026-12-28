@@ -1,0 +1,187 @@
+import (
+    text
+)
+
+func sql_exec_insert(db *SqlDB, src string, toks *SqlTok, tok_count int) (int, error) {
+    var pos int = 1
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "INTO") {
+        return 0, "expected INTO after INSERT"
+    }
+    pos++
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return 0, "expected table name"
+    }
+    var tidx int = sql_find_table(db, sql_tok_text(src, &toks[pos]))
+    if tidx < 0 {
+        return 0, "no such table"
+    }
+    var t *SqlTable = &db.tables[tidx]
+    pos++
+    var col_map [128]int
+    var map_count int = 0
+    if pos < tok_count && sql_tok_is(src, &toks[pos], "(") {
+        pos++
+        for pos < tok_count && !sql_tok_is(src, &toks[pos], ")") {
+            if toks[pos].kind != SQL_TOK_WORD {
+                return 0, "expected column name in INSERT"
+            }
+            var cidx int = sql_find_col(t, sql_tok_text(src, &toks[pos]))
+            if cidx < 0 {
+                return 0, "unknown column in INSERT"
+            }
+            if map_count < 128 {
+                col_map[map_count] = cidx
+                map_count++
+            }
+            pos++
+            if pos < tok_count && sql_tok_is(src, &toks[pos], ",") {
+                pos++
+            }
+        }
+        if pos >= tok_count || !sql_tok_is(src, &toks[pos], ")") {
+            return 0, "expected ) after INSERT column list"
+        }
+        pos++
+    } else {
+        for ci := 0; ci < t.col_count && ci < 128; ci++ {
+            col_map[ci] = ci
+        }
+        map_count = t.col_count
+    }
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "VALUES") {
+        return 0, "expected VALUES"
+    }
+    pos++
+    var inserted int = 0
+    for pos < tok_count && sql_tok_is(src, &toks[pos], "(") {
+        pos++
+        var vals *SqlVal = new(SqlVal, t.col_count)
+        if vals == nil {
+            return inserted, "out of memory"
+        }
+        for ci := 0; ci < t.col_count; ci++ {
+            sql_val_set_null(&vals[ci])
+        }
+        var vi int = 0
+        for pos < tok_count && !sql_tok_is(src, &toks[pos], ")") {
+            var tmp SqlVal
+            err := sql_parse_val_tok(src, &toks[pos], &tmp)
+            if err != nil {
+                free(vals)
+                return inserted, err
+            }
+            if vi < map_count {
+                sql_val_free(&vals[col_map[vi]])
+                sql_val_copy_into(&vals[col_map[vi]], &tmp)
+            }
+            sql_val_free(&tmp)
+            vi++
+            pos++
+            if pos < tok_count && sql_tok_is(src, &toks[pos], ",") {
+                pos++
+            }
+        }
+        if pos >= tok_count || !sql_tok_is(src, &toks[pos], ")") {
+            free(vals)
+            return inserted, "expected ) after VALUES"
+        }
+        pos++
+        if !sql_table_add_row(t, vals, t.col_count) {
+            return inserted, "out of memory"
+        }
+        inserted++
+        if pos < tok_count && sql_tok_is(src, &toks[pos], ",") {
+            pos++
+            continue
+        }
+        break
+    }
+    serr := sql_save_db(db)
+    return inserted, serr
+}
+
+func sql_exec_update(db *SqlDB, src string, toks *SqlTok, tok_count int) (int, error) {
+    var pos int = 1
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return 0, "expected table name after UPDATE"
+    }
+    var tidx int = sql_find_table(db, sql_tok_text(src, &toks[pos]))
+    if tidx < 0 {
+        return 0, "no such table"
+    }
+    var t *SqlTable = &db.tables[tidx]
+    pos++
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "SET") {
+        return 0, "expected SET"
+    }
+    pos++
+    var set_cols [64]int
+    var set_vals [64]SqlVal
+    var set_count int = 0
+    for pos < tok_count {
+        if toks[pos].kind != SQL_TOK_WORD {
+            return 0, "expected column name in SET"
+        }
+        var cidx int = sql_find_col(t, sql_tok_text(src, &toks[pos]))
+        if cidx < 0 {
+            sql_free_set_vals(&set_vals[0], set_count)
+            return 0, "unknown column in SET"
+        }
+        pos++
+        if pos >= tok_count || !sql_tok_is(src, &toks[pos], "=") {
+            sql_free_set_vals(&set_vals[0], set_count)
+            return 0, "expected = in SET"
+        }
+        pos++
+        var tmp SqlVal
+        err := sql_parse_val_tok(src, &toks[pos], &tmp)
+        if err != nil {
+            sql_free_set_vals(&set_vals[0], set_count)
+            return 0, err
+        }
+        pos++
+        if set_count < 64 {
+            set_cols[set_count] = cidx
+            sql_val_copy_into(&set_vals[set_count], &tmp)
+            set_count++
+        }
+        sql_val_free(&tmp)
+        if pos < tok_count && sql_tok_is(src, &toks[pos], ",") {
+            pos++
+            continue
+        }
+        break
+    }
+    var preds [8]SqlPred
+    var pred_count int = 0
+    if pos < tok_count && sql_tok_is(src, &toks[pos], "WHERE") {
+        pos++
+        pc, werr := sql_parse_where(src, toks, tok_count, &pos, t, &preds[0], 8)
+        if werr != nil {
+            sql_free_set_vals(&set_vals[0], set_count)
+            return 0, werr
+        }
+        pred_count = pc
+    }
+    var affected int = 0
+    for ri := 0; ri < t.row_count; ri++ {
+        if sql_row_matches(&t.rows[ri], &preds[0], pred_count) {
+            for si := 0; si < set_count; si++ {
+                var cidx int = set_cols[si]
+                sql_val_free(&t.rows[ri].vals[cidx])
+                sql_val_copy_into(&t.rows[ri].vals[cidx], &set_vals[si])
+            }
+            affected++
+        }
+    }
+    sql_free_preds(&preds[0], pred_count)
+    sql_free_set_vals(&set_vals[0], set_count)
+    serr := sql_save_db(db)
+    return affected, serr
+}
+
+func sql_free_set_vals(vals *SqlVal, count int) {
+    for i := 0; i < count; i++ {
+        sql_val_free(&vals[i])
+    }
+}

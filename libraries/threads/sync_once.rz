@@ -1,0 +1,30 @@
+import (
+    threads.system
+)
+
+type Once struct {
+    state i32
+    lock int
+    cond int
+}
+
+func (once *Once) Do(fn func()) {
+    if once == nil || fn == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&once.lock)
+    for once.state == 1 {
+        SleepConditionVariableSRW(&once.cond, &once.lock, INFINITE, 0)
+    }
+    if once.state == 2 {
+        ReleaseSRWLockExclusive(&once.lock)
+        return
+    }
+    once.state = 1
+    ReleaseSRWLockExclusive(&once.lock)
+    fn()
+    AcquireSRWLockExclusive(&once.lock)
+    once.state = 2
+    WakeAllConditionVariable(&once.cond)
+    ReleaseSRWLockExclusive(&once.lock)
+}

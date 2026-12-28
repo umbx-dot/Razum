@@ -1,0 +1,193 @@
+import (
+    text
+)
+
+func os_is_sep(c char) bool {
+    return c == "/" || c == "\\"
+}
+
+func os__Clean(path string) string {
+    var n int = length(path)
+    if n == 0 {
+        return clone(".")
+    }
+    var abs bool = os_is_sep(path[0])
+    var seg_starts []int = make([]int, n + 1)
+    var seg_lens []int = make([]int, n + 1)
+    var seg_count int = 0
+    var i int = 0
+    for i < n {
+        for i < n && os_is_sep(path[i]) {
+            i++
+        }
+        if i >= n {
+            break
+        }
+        var start int = i
+        for i < n && !os_is_sep(path[i]) {
+            i++
+        }
+        var slen int = i - start
+        if slen == 1 && path[start] == "." {
+            continue
+        }
+        if slen == 2 && path[start] == "." && path[start + 1] == "." {
+            if seg_count > 0 {
+                var prev_start int = seg_starts[seg_count - 1]
+                var prev_len int = seg_lens[seg_count - 1]
+                var is_dotdot bool = prev_len == 2 && path[prev_start] == "." && path[prev_start + 1] == "."
+                if !is_dotdot {
+                    seg_count--
+                    continue
+                }
+            }
+            if !abs {
+                seg_starts[seg_count] = start
+                seg_lens[seg_count] = slen
+                seg_count++
+            }
+            continue
+        }
+        seg_starts[seg_count] = start
+        seg_lens[seg_count] = slen
+        seg_count++
+    }
+    if seg_count == 0 {
+        return abs ? clone("/") : clone(".")
+    }
+    var total int = abs ? 1 : 0
+    for k := 0; k < seg_count; k++ {
+        if k > 0 {
+            total++
+        }
+        total += seg_lens[k]
+    }
+    var buf []char = make([]char, total + 1)
+    var pos int = 0
+    if abs {
+        buf[pos] = "/"
+        pos++
+    }
+    for k := 0; k < seg_count; k++ {
+        if k > 0 {
+            buf[pos] = "/"
+            pos++
+        }
+        var s int = seg_starts[k]
+        var l int = seg_lens[k]
+        for j := 0; j < l; j++ {
+            buf[pos] = path[s + j]
+            pos++
+        }
+    }
+    buf[pos] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func os__PathJoin(a string, b string) string {
+    var la int = length(a)
+    var lb int = length(b)
+    if la == 0 {
+        return lb == 0 ? clone("") : os__Clean(b)
+    }
+    if lb == 0 {
+        return os__Clean(a)
+    }
+    var buf []char = make([]char, la + lb + 2)
+    var pos int = 0
+    for i := 0; i < la; i++ {
+        buf[pos] = a[i]
+        pos++
+    }
+    if !os_is_sep(a[la - 1]) {
+        buf[pos] = "/"
+        pos++
+    }
+    for i := 0; i < lb; i++ {
+        buf[pos] = b[i]
+        pos++
+    }
+    buf[pos] = "\0"
+    return os__Clean(string(&buf[0]))
+}
+
+func os__Dir(path string) string {
+    var n int = length(path)
+    if n == 0 {
+        return clone(".")
+    }
+    var last int = n - 1
+    for last > 0 && os_is_sep(path[last]) {
+        last--
+    }
+    for last >= 0 && !os_is_sep(path[last]) {
+        last--
+    }
+    if last < 0 {
+        return clone(".")
+    }
+    for last > 0 && os_is_sep(path[last]) {
+        last--
+    }
+    var take int = last + 1
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = path[i]
+    }
+    buf[take] = "\0"
+    return os__Clean(string(&buf[0]))
+}
+
+func os__Base(path string) string {
+    var n int = length(path)
+    if n == 0 {
+        return clone(".")
+    }
+    var end int = n
+    for end > 1 && os_is_sep(path[end - 1]) {
+        end--
+    }
+    if end == 1 && os_is_sep(path[0]) {
+        return clone("/")
+    }
+    var start int = end
+    for start > 0 && !os_is_sep(path[start - 1]) {
+        start--
+    }
+    var take int = end - start
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = path[start + i]
+    }
+    buf[take] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func os__Ext(path string) string {
+    var n int = length(path)
+    var end int = n
+    for end > 1 && os_is_sep(path[end - 1]) {
+        end--
+    }
+    var start int = end
+    for start > 0 && !os_is_sep(path[start - 1]) {
+        start--
+    }
+    var dot int = -1
+    for i := end - 1; i > start; i-- {
+        if path[i] == "." {
+            dot = i
+            break
+        }
+    }
+    if dot < 0 {
+        return clone("")
+    }
+    var take int = end - dot
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = path[dot + i]
+    }
+    buf[take] = "\0"
+    return clone(string(&buf[0]))
+}

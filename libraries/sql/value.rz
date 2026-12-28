@@ -1,0 +1,128 @@
+import (
+    text
+)
+
+func sql_val_set_null(v *SqlVal) {
+    v.kind = SQL_NULL
+    v.ival = 0
+    v.fval = 0.0
+    v.sval = nil
+}
+
+func sql_val_set_text(v *SqlVal, s string) {
+    v.kind = SQL_TEXT
+    v.ival = 0
+    v.fval = 0.0
+    v.sval = sql_dup(s)
+}
+
+func sql_val_set_int(v *SqlVal, x int) {
+    v.kind = SQL_INT
+    v.ival = x
+    v.fval = 0.0
+    v.sval = nil
+}
+
+func sql_val_set_float(v *SqlVal, x float) {
+    v.kind = SQL_FLOAT
+    v.ival = 0
+    v.fval = x
+    v.sval = nil
+}
+
+func sql_val_copy_into(dst *SqlVal, src *SqlVal) {
+    dst.kind = src.kind
+    dst.ival = src.ival
+    dst.fval = src.fval
+    if src.kind == SQL_TEXT && src.sval != nil {
+        dst.sval = sql_dup(string(src.sval))
+    } else {
+        dst.sval = nil
+    }
+}
+
+func sql_val_free(v *SqlVal) {
+    if v.kind == SQL_TEXT && v.sval != nil {
+        free(v.sval)
+        v.sval = nil
+    }
+    v.kind = SQL_NULL
+}
+
+func sql_val_to_string(v *SqlVal) string {
+    if v.kind == SQL_TEXT && v.sval != nil {
+        return clone(string(v.sval))
+    }
+    if v.kind == SQL_INT {
+        var buf [32]char
+        int_to_text(buf, v.ival)
+        return clone(string(&buf[0]))
+    }
+    if v.kind == SQL_FLOAT {
+        var buf [64]char
+        double_to_text(buf, v.fval)
+        return clone(string(&buf[0]))
+    }
+    return clone("")
+}
+
+func sql_val_to_int(v *SqlVal) int {
+    if v.kind == SQL_INT {
+        return v.ival
+    }
+    if v.kind == SQL_FLOAT {
+        return int(v.fval)
+    }
+    if v.kind == SQL_TEXT && v.sval != nil {
+        return parse_int(string(v.sval))
+    }
+    return 0
+}
+
+func sql_val_to_float(v *SqlVal) float {
+    if v.kind == SQL_FLOAT {
+        return v.fval
+    }
+    if v.kind == SQL_INT {
+        return float(v.ival)
+    }
+    if v.kind == SQL_TEXT && v.sval != nil {
+        return parse_double(string(v.sval))
+    }
+    return 0.0
+}
+
+func sql_val_cmp(a *SqlVal, b *SqlVal) int {
+    if a.kind == SQL_NULL && b.kind == SQL_NULL {
+        return 0
+    }
+    if a.kind == SQL_NULL {
+        return -1
+    }
+    if b.kind == SQL_NULL {
+        return 1
+    }
+    if a.kind == SQL_INT && b.kind == SQL_INT {
+        if a.ival < b.ival {
+            return -1
+        }
+        if a.ival > b.ival {
+            return 1
+        }
+        return 0
+    }
+    if (a.kind == SQL_INT || a.kind == SQL_FLOAT) && (b.kind == SQL_INT || b.kind == SQL_FLOAT) {
+        var fa float = sql_val_to_float(a)
+        var fb float = sql_val_to_float(b)
+        if fa < fb {
+            return -1
+        }
+        if fa > fb {
+            return 1
+        }
+        return 0
+    }
+    var sa string = sql_val_to_string(a)
+    var sb string = sql_val_to_string(b)
+    return compare(sa, sb)
+}

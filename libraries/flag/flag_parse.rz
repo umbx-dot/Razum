@@ -1,0 +1,156 @@
+import (
+    text
+)
+
+func __flag_substr(s string, start int, end int) string {
+    if start < 0 {
+        start = 0
+    }
+    var n int = length(s)
+    if end > n {
+        end = n
+    }
+    if start >= end {
+        return clone("")
+    }
+    var take int = end - start
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = s[start + i]
+    }
+    buf[take] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func __flag_parse_bool(s string) (bool, bool) {
+    if equals_ignore_case(s, "true") || equals(s, "1") || equals_ignore_case(s, "t") || equals_ignore_case(s, "yes") {
+        return true, true
+    }
+    if equals_ignore_case(s, "false") || equals(s, "0") || equals_ignore_case(s, "f") || equals_ignore_case(s, "no") {
+        return false, true
+    }
+    return false, false
+}
+
+func __flag_parse_int(s string) (int, bool) {
+    var val int
+    var err error
+    val, err = text__ParseInt(s)
+    if err != nil {
+        return 0, false
+    }
+    return val, true
+}
+
+func __flag_heap_copy(s string) string {
+    var n int = length(s)
+    var buf *char = new(char, n + 1)
+    if buf == nil {
+        return ""
+    }
+    for i := 0; i < n; i++ {
+        buf[i] = s[i]
+    }
+    buf[n] = "\0"
+    return string(buf)
+}
+
+func __flag_set_value(idx int, val string) error {
+    var kind i32 = __flag_defs[idx].kind
+    if kind == FLAG_STRING {
+        *__flag_defs[idx].str_ptr = __flag_heap_copy(val)
+        return nil
+    }
+    if kind == FLAG_INT {
+        var parsed int
+        var ok bool
+        parsed, ok = __flag_parse_int(val)
+        if !ok {
+            return "invalid integer value for flag"
+        }
+        *__flag_defs[idx].int_ptr = parsed
+        return nil
+    }
+    if kind == FLAG_BOOL {
+        var b bool
+        var ok bool
+        b, ok = __flag_parse_bool(val)
+        if !ok {
+            return "invalid boolean value for flag"
+        }
+        *__flag_defs[idx].bool_ptr = b
+        return nil
+    }
+    return "unknown flag type"
+}
+
+func flag__Parse(args []string) error {
+    __flag_clear_args()
+    var n int = args.length
+    var i int = 0
+    if n > 0 && length(args[0]) > 0 && args[0][0] != "-" {
+        i = 1
+    }
+    for i < n {
+        var arg string = args[i]
+        var alen int = length(arg)
+        if alen == 0 || arg[0] != "-" || alen == 1 {
+            for i < n {
+                __flag_add_arg(args[i])
+                i++
+            }
+            return nil
+        }
+        var dashes int = 1
+        if alen >= 2 && arg[1] == "-" {
+            dashes = 2
+            if alen == 2 {
+                i++
+                for i < n {
+                    __flag_add_arg(args[i])
+                    i++
+                }
+                return nil
+            }
+        }
+        var eq int = -1
+        for k := dashes; k < alen; k++ {
+            if arg[k] == "=" {
+                eq = k
+                break
+            }
+        }
+        var name string = eq >= 0 ? __flag_substr(arg, dashes, eq) : __flag_substr(arg, dashes, alen)
+        if equals(name, "h") || equals(name, "help") {
+            flag__Usage()
+            return nil
+        }
+        var idx int = __flag_find(name)
+        if idx < 0 {
+            return "unknown flag"
+        }
+        if eq >= 0 {
+            var val string = __flag_substr(arg, eq + 1, alen)
+            var err error = __flag_set_value(idx, val)
+            if err != nil {
+                return err
+            }
+            i++
+            continue
+        }
+        if __flag_defs[idx].kind == FLAG_BOOL {
+            *__flag_defs[idx].bool_ptr = true
+            i++
+            continue
+        }
+        if i + 1 >= n {
+            return "missing value for flag"
+        }
+        var err error = __flag_set_value(idx, args[i + 1])
+        if err != nil {
+            return err
+        }
+        i += 2
+    }
+    return nil
+}

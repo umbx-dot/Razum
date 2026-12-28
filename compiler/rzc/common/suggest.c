@@ -95,6 +95,8 @@ const char *missing_import_hint(const char *name) {
     static const char *const PACKAGES[] = {
         "fmt", "os", "net", "http", "time", "stdio", "threads",
         "json", "math", "crypt", "filesystem", "text", "process", "archive",
+        "array", "gui", "android", "flag", "log", "url", "regex",
+        "csv", "toml", "yaml", "sql", "image", "testing",
     };
     for (size_t i = 0; i < sizeof PACKAGES / sizeof PACKAGES[0]; i++) {
         if (strcmp(name, PACKAGES[i]) == 0) {

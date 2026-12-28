@@ -125,7 +125,7 @@ func main() {
   </div>
 
   <h2>Standard Library ({total_syms} symbols)</h2>
-  <p class="lead">15 embedded packages. Unused imports and dead functions are stripped to 0 bytes.</p>
+  <p class="lead">25 embedded packages. Unused imports and dead functions are stripped to 0 bytes.</p>
   {table_html(["Package", "Contents", "Description"], pkg_rows)}
 </main>"""
     scripts = [

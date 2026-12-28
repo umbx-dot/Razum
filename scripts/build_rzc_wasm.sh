@@ -12,7 +12,7 @@ import os, sys
 lib_root = sys.argv[1]
 out_path = sys.argv[2]
 
-skip_top = {"android", "archive", "crypt", "gui", "http", "internal", "net", "process", "program", "threads"}
+skip_top = {"android", "archive", "crypt", "gui", "http", "image", "internal", "net", "process", "program", "threads"}
 entries = []
 
 for dirpath, dirnames, filenames in os.walk(lib_root):
@@ -29,7 +29,7 @@ for dirpath, dirnames, filenames in os.walk(lib_root):
     for fn in filenames:
         if not fn.endswith(".rz"):
             continue
-        if fn == "os_fs.rz":
+        if fn in ("os_fs.rz", "os_dir.rz", "os_dir_list.rz", "os_env.rz"):
             continue
         full = os.path.join(dirpath, fn)
         rel = os.path.relpath(full, lib_root).replace(os.sep, "/")

@@ -1,0 +1,105 @@
+import (
+    text
+)
+
+func sql_parse_where(src string, toks *SqlTok, tok_count int, pos *int, t *SqlTable, preds *SqlPred, max_preds int) (int, error) {
+    var count int = 0
+    for *pos < tok_count {
+        if count >= max_preds {
+            return 0, "too many WHERE conditions"
+        }
+        if toks[*pos].kind != SQL_TOK_WORD {
+            return 0, "expected column name in WHERE"
+        }
+        var cname string = sql_tok_text(src, &toks[*pos])
+        var cidx int = sql_find_col(t, cname)
+        if cidx < 0 {
+            return 0, "unknown column in WHERE"
+        }
+        *pos++
+        if *pos >= tok_count {
+            return 0, "expected operator in WHERE"
+        }
+        var opt string = sql_tok_text(src, &toks[*pos])
+        var op i32 = 0
+        if equals(opt, "=") {
+            op = SQL_OP_EQ
+        } else if equals(opt, "!=") || equals(opt, "<>") {
+            op = SQL_OP_NE
+        } else if equals(opt, "<") {
+            op = SQL_OP_LT
+        } else if equals(opt, "<=") {
+            op = SQL_OP_LE
+        } else if equals(opt, ">") {
+            op = SQL_OP_GT
+        } else if equals(opt, ">=") {
+            op = SQL_OP_GE
+        } else if sql_eq_ci(opt, "LIKE") {
+            op = SQL_OP_LIKE
+        } else {
+            return 0, "unsupported WHERE operator"
+        }
+        *pos++
+        if *pos >= tok_count {
+            return 0, "expected value in WHERE"
+        }
+        err := sql_parse_val_tok(src, &toks[*pos], &preds[count].val)
+        if err != nil {
+            return 0, err
+        }
+        *pos++
+        preds[count].col_idx = cidx
+        preds[count].op = op
+        count++
+        if *pos < tok_count && sql_tok_is(src, &toks[*pos], "AND") {
+            *pos++
+            continue
+        }
+        break
+    }
+    return count, nil
+}
+
+func sql_row_matches(row *SqlRow, preds *SqlPred, pred_count int) bool {
+    for i := 0; i < pred_count; i++ {
+        var cidx int = preds[i].col_idx
+        var lhs *SqlVal = &row.vals[cidx]
+        var rhs *SqlVal = &preds[i].val
+        var op i32 = preds[i].op
+        if op == SQL_OP_LIKE {
+            if lhs.kind == SQL_NULL || rhs.kind == SQL_NULL {
+                return false
+            }
+            if !sql_like_match(sql_val_to_string(lhs), sql_val_to_string(rhs)) {
+                return false
+            }
+            continue
+        }
+        var cmp int = sql_val_cmp(lhs, rhs)
+        if op == SQL_OP_EQ && cmp != 0 {
+            return false
+        }
+        if op == SQL_OP_NE && cmp == 0 {
+            return false
+        }
+        if op == SQL_OP_LT && cmp >= 0 {
+            return false
+        }
+        if op == SQL_OP_LE && cmp > 0 {
+            return false
+        }
+        if op == SQL_OP_GT && cmp <= 0 {
+            return false
+        }
+        if op == SQL_OP_GE && cmp < 0 {
+            return false
+        }
+    }
+    return true
+}
+
+func sql_free_preds(preds *SqlPred, count int) {
+    for i := 0; i < count; i++ {
+        sql_val_free(&preds[i].val)
+    }
+}

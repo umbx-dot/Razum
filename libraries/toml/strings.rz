@@ -1,0 +1,187 @@
+import (
+    text
+)
+
+func toml_is_squote(ch char) bool {
+    return byte(ch) == 39
+}
+
+func toml_is_ws(ch char) bool {
+    return ch == " " || ch == "\t"
+}
+
+func toml_is_bare_key_char(ch char) bool {
+    if ch >= "a" && ch <= "z" {
+        return true
+    }
+    if ch >= "A" && ch <= "Z" {
+        return true
+    }
+    if ch >= "0" && ch <= "9" {
+        return true
+    }
+    return ch == "_" || ch == "-"
+}
+
+func toml_skip_ws(src string, n int, pos *int) {
+    for *pos < n && toml_is_ws(src[*pos]) {
+        *pos++
+    }
+}
+
+func toml_skip_ws_nl_comments(src string, n int, pos *int) {
+    for *pos < n {
+        var ch char = src[*pos]
+        if ch == " " || ch == "\t" || ch == "\r" || ch == "\n" {
+            *pos++
+        } else if ch == "#" {
+            for *pos < n && src[*pos] != "\n" {
+                *pos++
+            }
+        } else {
+            break
+        }
+    }
+}
+
+func toml_read_basic_str(src string, n int, pos *int, out *char, out_cap int) (int, error) {
+    if *pos >= n || src[*pos] != "\"" {
+        return -1, "expected quote"
+    }
+    *pos++
+    var len int = 0
+    for *pos < n {
+        var ch char = src[*pos]
+        if ch == "\"" {
+            *pos++
+            if len < out_cap {
+                out[len] = "\0"
+            }
+            return len, nil
+        }
+        if ch == "\n" || ch == "\r" {
+            return -1, "unterminated string"
+        }
+        if ch == "\\" {
+            *pos++
+            if *pos >= n {
+                return -1, "unterminated escape"
+            }
+            var esc char = src[*pos]
+            var mapped char = esc
+            if esc == "n" {
+                mapped = "\n"
+            } else if esc == "r" {
+                mapped = "\r"
+            } else if esc == "t" {
+                mapped = "\t"
+            } else if esc == "b" {
+                mapped = char(8)
+            } else if esc == "f" {
+                mapped = char(12)
+            } else if esc == "\\" {
+                mapped = "\\"
+            } else if esc == "\"" {
+                mapped = "\""
+            } else {
+                return -1, "invalid escape sequence"
+            }
+            if len + 1 < out_cap {
+                out[len] = mapped
+                len++
+            }
+            *pos++
+        } else {
+            if len + 1 < out_cap {
+                out[len] = ch
+                len++
+            }
+            *pos++
+        }
+    }
+    return -1, "unterminated string"
+}
+
+func toml_read_literal_str(src string, n int, pos *int, out *char, out_cap int) (int, error) {
+    if *pos >= n || !toml_is_squote(src[*pos]) {
+        return -1, "expected literal quote"
+    }
+    *pos++
+    var len int = 0
+    for *pos < n {
+        var ch char = src[*pos]
+        if toml_is_squote(ch) {
+            *pos++
+            if len < out_cap {
+                out[len] = "\0"
+            }
+            return len, nil
+        }
+        if ch == "\n" || ch == "\r" {
+            return -1, "unterminated literal string"
+        }
+        if len + 1 < out_cap {
+            out[len] = ch
+            len++
+        }
+        *pos++
+    }
+    return -1, "unterminated literal string"
+}
+
+func toml_read_key_path(src string, n int, pos *int, out *char, out_cap int) (int, error) {
+    var len int = 0
+    for {
+        toml_skip_ws(src, n, pos)
+        if *pos >= n {
+            return -1, "expected key"
+        }
+        if len > 0 && len + 1 < out_cap {
+            out[len] = "."
+            len++
+        }
+        if src[*pos] == "\"" {
+            var tmp [512]char
+            tlen, err := toml_read_basic_str(src, n, pos, &tmp[0], 512)
+            if err != nil {
+                return -1, err
+            }
+            for i := 0; i < tlen && len + 1 < out_cap; i++ {
+                out[len] = tmp[i]
+                len++
+            }
+        } else if toml_is_squote(src[*pos]) {
+            var tmp [512]char
+            tlen, err := toml_read_literal_str(src, n, pos, &tmp[0], 512)
+            if err != nil {
+                return -1, err
+            }
+            for i := 0; i < tlen && len + 1 < out_cap; i++ {
+                out[len] = tmp[i]
+                len++
+            }
+        } else {
+            var start int = *pos
+            for *pos < n && toml_is_bare_key_char(src[*pos]) {
+                if len + 1 < out_cap {
+                    out[len] = src[*pos]
+                    len++
+                }
+                *pos++
+            }
+            if *pos == start {
+                return -1, "invalid key character"
+            }
+        }
+        toml_skip_ws(src, n, pos)
+        if *pos < n && src[*pos] == "." {
+            *pos++
+            continue
+        }
+        break
+    }
+    if len < out_cap {
+        out[len] = "\0"
+    }
+    return len, nil
+}

@@ -1,0 +1,188 @@
+import (
+    text
+)
+
+func sql__Open(driver string, dsn string) (*SqlDB, error) {
+    var db *SqlDB = new(SqlDB)
+    if db == nil {
+        return nil, "out of memory"
+    }
+    db.driver = sql_dup(driver)
+    db.tables = nil
+    db.table_count = 0
+    db.table_cap = 0
+    var is_mem bool = sql_eq_ci(driver, "memory") || length(dsn) == 0 || equals(dsn, ":memory:")
+    if is_mem {
+        db.persistent = false
+        db.path = nil
+        return db, nil
+    }
+    db.persistent = true
+    db.path = sql_dup(dsn)
+    lerr := sql_load_db(db)
+    if lerr != nil {
+        db.Close()
+        return nil, lerr
+    }
+    return db, nil
+}
+
+func (db *SqlDB) Exec(query string) (int, error) {
+    if db == nil {
+        return 0, "database is closed"
+    }
+    var toks *SqlTok = new(SqlTok, 512)
+    if toks == nil {
+        return 0, "out of memory"
+    }
+    count, terr := sql_tokenize(query, toks, 512)
+    if terr != nil {
+        free(toks)
+        return 0, terr
+    }
+    if count == 0 {
+        free(toks)
+        return 0, nil
+    }
+    var cmd string = sql_tok_text(query, &toks[0])
+    var affected int = 0
+    var err error = nil
+    if sql_eq_ci(cmd, "CREATE") {
+        affected, err = sql_exec_create(db, query, toks, count)
+    } else if sql_eq_ci(cmd, "DROP") {
+        affected, err = sql_exec_drop(db, query, toks, count)
+    } else if sql_eq_ci(cmd, "INSERT") {
+        affected, err = sql_exec_insert(db, query, toks, count)
+    } else if sql_eq_ci(cmd, "UPDATE") {
+        affected, err = sql_exec_update(db, query, toks, count)
+    } else if sql_eq_ci(cmd, "DELETE") {
+        affected, err = sql_exec_delete(db, query, toks, count)
+    } else {
+        err = "unsupported SQL statement"
+    }
+    free(toks)
+    return affected, err
+}
+
+func (db *SqlDB) Query(query string) (*SqlRows, error) {
+    if db == nil {
+        return nil, "database is closed"
+    }
+    var toks *SqlTok = new(SqlTok, 512)
+    if toks == nil {
+        return nil, "out of memory"
+    }
+    count, terr := sql_tokenize(query, toks, 512)
+    if terr != nil {
+        free(toks)
+        return nil, terr
+    }
+    if count == 0 || !sql_tok_is(query, &toks[0], "SELECT") {
+        free(toks)
+        return nil, "expected SELECT query"
+    }
+    rows, err := sql_query_select(db, query, toks, count)
+    free(toks)
+    return rows, err
+}
+
+func (db *SqlDB) Close() error {
+    if db == nil {
+        return nil
+    }
+    var serr error = sql_save_db(db)
+    for i := 0; i < db.table_count; i++ {
+        sql_free_table(&db.tables[i])
+    }
+    if db.tables != nil {
+        free(db.tables)
+        db.tables = nil
+    }
+    if db.driver != nil {
+        free(db.driver)
+        db.driver = nil
+    }
+    if db.path != nil {
+        free(db.path)
+        db.path = nil
+    }
+    free(db)
+    return serr
+}
+
+func (rows *SqlRows) Next() bool {
+    if rows == nil {
+        return false
+    }
+    rows.cursor++
+    return rows.cursor < rows.row_count
+}
+
+func (rows *SqlRows) ColumnCount() int {
+    if rows == nil {
+        return 0
+    }
+    return rows.col_count
+}
+
+func (rows *SqlRows) ColumnName(i int) string {
+    if rows == nil || i < 0 || i >= rows.col_count || rows.name_buf == nil {
+        return clone("")
+    }
+    return clone(string(&rows.name_buf[rows.name_offs[i]]))
+}
+
+func (rows *SqlRows) GetString(col int) string {
+    if rows == nil || rows.cursor < 0 || rows.cursor >= rows.row_count {
+        return clone("")
+    }
+    var r *SqlRow = &rows.rows[rows.cursor]
+    if col < 0 || col >= r.count {
+        return clone("")
+    }
+    return sql_val_to_string(&r.vals[col])
+}
+
+func (rows *SqlRows) GetInt(col int) int {
+    if rows == nil || rows.cursor < 0 || rows.cursor >= rows.row_count {
+        return 0
+    }
+    var r *SqlRow = &rows.rows[rows.cursor]
+    if col < 0 || col >= r.count {
+        return 0
+    }
+    return sql_val_to_int(&r.vals[col])
+}
+
+func (rows *SqlRows) GetFloat(col int) float {
+    if rows == nil || rows.cursor < 0 || rows.cursor >= rows.row_count {
+        return 0.0
+    }
+    var r *SqlRow = &rows.rows[rows.cursor]
+    if col < 0 || col >= r.count {
+        return 0.0
+    }
+    return sql_val_to_float(&r.vals[col])
+}
+
+func (rows *SqlRows) Close() {
+    if rows == nil {
+        return
+    }
+    if rows.rows != nil {
+        for i := 0; i < rows.row_count; i++ {
+            sql_free_row(&rows.rows[i])
+        }
+        free(rows.rows)
+        rows.rows = nil
+    }
+    if rows.name_buf != nil {
+        free(rows.name_buf)
+        rows.name_buf = nil
+    }
+    if rows.name_offs != nil {
+        free(rows.name_offs)
+        rows.name_offs = nil
+    }
+    free(rows)
+}

@@ -59,6 +59,7 @@ def build_language_guide():
     <li><a href="#memory">Ownership and nil safety</a></li>
     <li><a href="#concurrency">Concurrency (go)</a></li>
     <li><a href="#verify">Formal verification (requires / ensures)</a></li>
+    <li><a href="#testing">Built-in unit testing (rzc test / rz test)</a></li>
     <li><a href="#warnings">Warnings and dead-code stripping</a></li>
     <li><a href="#ffi">Inline assembly and C FFI</a></li>
   </ul>
@@ -168,6 +169,21 @@ func main() {
         return hi
     }
     return x
+}''', "razum")}
+
+<h2 id="testing">Built-in unit testing (<code>rzc test</code>, <code>rz test</code>, and <code>razum.toml</code>)</h2>
+<p>Write <code>func test_*()</code> functions directly inside your source files alongside normal code (or in dedicated <code>*_test.rz</code> files). Normal builds automatically strip unused <code>test_*</code> functions to 0 bytes with zero warnings. Run tests standalone with <code>rzc test file.rz</code> or <code>rz test</code>, gate builds with <code>rzc file.rz --test</code> or <code>rz build --test</code> (override with <code>--no-test</code>), or set <code>test = true</code> in <code>razum.toml</code> under <code>[project]</code>, <code>[profile.*]</code>, or <code>[[target]]</code>.</p>
+{code_block('''import (
+    "testing"
+)
+
+func add(a int, b int) int {
+    return a + b
+}
+
+func test_add() {
+    testing.EqualInt(add(2, 3), 5, "2 + 3")
+    testing.Assert(add(-1, 1) == 0, "inverse")
 }''', "razum")}
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>

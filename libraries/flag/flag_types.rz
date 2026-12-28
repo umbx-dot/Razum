@@ -1,0 +1,83 @@
+const FLAG_STRING i32 = 1
+const FLAG_INT i32 = 2
+const FLAG_BOOL i32 = 3
+
+type FlagDef struct {
+    name string
+    usage string
+    kind i32
+    str_ptr *string
+    int_ptr *int
+    bool_ptr *bool
+    str_def string
+    int_def int
+    bool_def bool
+}
+
+var __flag_defs *FlagDef = nil
+var __flag_count int = 0
+var __flag_cap int = 0
+var __flag_args *string = nil
+var __flag_arg_count int = 0
+var __flag_arg_cap int = 0
+
+func __flag_ensure_defs() bool {
+    if __flag_count < __flag_cap && __flag_defs != nil {
+        return true
+    }
+    var new_cap int = __flag_cap == 0 ? 16 : __flag_cap * 2
+    var next *FlagDef = new(FlagDef, new_cap)
+    if next == nil {
+        return false
+    }
+    for i := 0; i < __flag_count; i++ {
+        next[i] = __flag_defs[i]
+    }
+    if __flag_defs != nil {
+        free(__flag_defs)
+    }
+    __flag_defs = next
+    __flag_cap = new_cap
+    return true
+}
+
+func __flag_ensure_args() bool {
+    if __flag_arg_count < __flag_arg_cap && __flag_args != nil {
+        return true
+    }
+    var new_cap int = __flag_arg_cap == 0 ? 16 : __flag_arg_cap * 2
+    var next *string = new(string, new_cap)
+    if next == nil {
+        return false
+    }
+    for i := 0; i < __flag_arg_count; i++ {
+        next[i] = __flag_args[i]
+    }
+    if __flag_args != nil {
+        free(__flag_args)
+    }
+    __flag_args = next
+    __flag_arg_cap = new_cap
+    return true
+}
+
+func __flag_find(name string) int {
+    for i := 0; i < __flag_count; i++ {
+        if equals(__flag_defs[i].name, name) {
+            return i
+        }
+    }
+    return -1
+}
+
+func __flag_add_arg(val string) {
+    if !__flag_ensure_args() {
+        return
+    }
+    __flag_args[__flag_arg_count] = val
+    __flag_arg_count++
+}
+
+func __flag_clear_args() {
+    __flag_arg_count = 0
+}

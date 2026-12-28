@@ -1,0 +1,82 @@
+func chacha20_rotl32(value u32, shift i32) u32 {
+    return value << shift | value >> (32 - shift)
+}
+
+func chacha20_load32_le(data *byte) u32 {
+    return u32(data[0]) | u32(data[1]) << 8 | u32(data[2]) << 16 | u32(data[3]) << 24
+}
+
+func chacha20_store32_le(target *byte, value u32) {
+    target[0] = byte(value)
+    target[1] = byte(value >> 8)
+    target[2] = byte(value >> 16)
+    target[3] = byte(value >> 24)
+}
+
+func chacha20_quarter_round(state []u32, a i32, b i32, c i32, d i32) {
+    state[a] = state[a] + state[b]
+    state[d] = chacha20_rotl32(state[d] ^ state[a], 16)
+    state[c] = state[c] + state[d]
+    state[b] = chacha20_rotl32(state[b] ^ state[c], 12)
+    state[a] = state[a] + state[b]
+    state[d] = chacha20_rotl32(state[d] ^ state[a], 8)
+    state[c] = state[c] + state[d]
+    state[b] = chacha20_rotl32(state[b] ^ state[c], 7)
+}
+
+func chacha20_block(key *byte, counter u32, nonce *byte, out *byte) {
+    var initial [16]u32
+    var working [16]u32
+    initial[0] = 1634760805
+    initial[1] = 857760878
+    initial[2] = 2036477234
+    initial[3] = 1797285236
+    for i := i32(0); i < 8; i++ {
+        initial[4 + i] = chacha20_load32_le(&key[i * 4])
+    }
+    initial[12] = counter
+    initial[13] = chacha20_load32_le(&nonce[0])
+    initial[14] = chacha20_load32_le(&nonce[4])
+    initial[15] = chacha20_load32_le(&nonce[8])
+    for i := i32(0); i < 16; i++ {
+        working[i] = initial[i]
+    }
+    for round := i32(0); round < 10; round++ {
+        chacha20_quarter_round(working, 0, 4, 8, 12)
+        chacha20_quarter_round(working, 1, 5, 9, 13)
+        chacha20_quarter_round(working, 2, 6, 10, 14)
+        chacha20_quarter_round(working, 3, 7, 11, 15)
+        chacha20_quarter_round(working, 0, 5, 10, 15)
+        chacha20_quarter_round(working, 1, 6, 11, 12)
+        chacha20_quarter_round(working, 2, 7, 8, 13)
+        chacha20_quarter_round(working, 3, 4, 9, 14)
+    }
+    for i := i32(0); i < 16; i++ {
+        chacha20_store32_le(&out[i * 4], working[i] + initial[i])
+    }
+}
+
+func chacha20_xor(out *byte, data *byte, length int, key *byte, counter u32, nonce *byte) int {
+    if out == nil || key == nil || nonce == nil || length < 0 || (length > 0 && data == nil) {
+        return -1
+    }
+    var stream [64]byte
+    var offset int = 0
+    var ctr u32 = counter
+    for offset < length {
+        chacha20_block(key, ctr, nonce, &stream[0])
+        ctr = ctr + 1
+        var chunk int = length - offset
+        if chunk > 64 {
+            chunk = 64
+        }
+        for i := 0; i < chunk; i++ {
+            out[offset + i] = byte(data[offset + i] ^ stream[i])
+        }
+        offset += chunk
+    }
+    for i := i32(0); i < 64; i++ {
+        stream[i] = 0
+    }
+    return length
+}

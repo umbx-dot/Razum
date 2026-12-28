@@ -168,6 +168,154 @@ func main() {
     n := 42
     fmt.Println("name:", name, "n:", n)
     stdio.Print(f"formatted: {name} ({n})\\n")
-    print("Direct print also works")
+    stdio.Eprintln("stderr note")
+}''',
+    "flag": '''import (
+    "flag"
+    "os"
+    "stdio"
+)
+
+func main() {
+    host := flag.String("host", "127.0.0.1", "bind host")
+    port := flag.Int("port", 8080, "listen port")
+    verbose := flag.Bool("verbose", false, "enable verbose logs")
+    err := flag.Parse(os.Args)
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println("host:", *host, "port:", *port, "verbose:", *verbose)
+}''',
+    "log": '''import (
+    "log"
+)
+
+func main() {
+    log.SetLevel(LOG_DEBUG)
+    log.Info("server starting")
+    log.InfoKV("listening", "addr", "127.0.0.1:8080")
+    log.SetJson(true)
+    log.Warn("switching to json logs")
+}''',
+    "url": '''import (
+    "stdio"
+    "url"
+)
+
+func main() {
+    u, err := url.Parse("https://example.com:8443/api/search?q=hello%20world&page=2#top")
+    if err != nil {
+        panic(err)
+    }
+    defer u.Close()
+    fmt.Println(u.scheme, u.host, u.port, u.path, "q =", u.Query("q"))
+}''',
+    "regex": '''import (
+    "regex"
+    "stdio"
+)
+
+func main() {
+    re, err := regex.Compile("[a-z]+-[0-9]+")
+    if err != nil {
+        panic(err)
+    }
+    defer re.Close()
+    m := re.Find("order id: item-42 ready")
+    defer m.Close()
+    fmt.Println("matched:", m.matched, "text:", m.text)
+    fmt.Println("replaced:", re.ReplaceAll("a-1 and b-2", "X"))
+}''',
+    "csv": '''import (
+    "csv"
+    "stdio"
+)
+
+func main() {
+    doc, err := csv.Parse("name,score\\nAlice,95\\nBob,88\\n")
+    if err != nil {
+        panic(err)
+    }
+    defer doc.Close()
+    for r := 0; r < doc.RowCount(); r++ {
+        fmt.Println(doc.Cell(r, 0), "->", doc.Cell(r, 1))
+    }
+}''',
+    "toml": '''import (
+    "stdio"
+    "toml"
+)
+
+func main() {
+    doc, err := toml.Parse("[server]\\nhost = \\"127.0.0.1\\"\\nport = 8080\\n")
+    if err != nil {
+        panic(err)
+    }
+    defer doc.Close()
+    host, _ := doc.GetString("server.host")
+    port, _ := doc.GetInt("server.port")
+    fmt.Println(host, port)
+}''',
+    "yaml": '''import (
+    "stdio"
+    "yaml"
+)
+
+func main() {
+    doc, err := yaml.Parse("server:\\n  host: localhost\\n  port: 8080\\n")
+    if err != nil {
+        panic(err)
+    }
+    defer doc.Close()
+    host, _ := doc.GetString("server.host")
+    port, _ := doc.GetInt("server.port")
+    fmt.Println(host, port)
+}''',
+    "sql": '''import (
+    "sql"
+    "stdio"
+)
+
+func main() {
+    db, err := sql.Open("memory", "")
+    if err != nil {
+        panic(err)
+    }
+    defer db.Close()
+    _, _ = db.Exec("CREATE TABLE users (id INT, name TEXT)")
+    _, _ = db.Exec("INSERT INTO users VALUES (1, 'Alice'), (2, 'Bob')")
+    rows, qerr := db.Query("SELECT id, name FROM users ORDER BY id ASC")
+    if qerr != nil {
+        panic(qerr)
+    }
+    defer rows.Close()
+    for rows.Next() {
+        fmt.Println(rows.GetInt(0), rows.GetString(1))
+    }
+}''',
+    "image": '''import (
+    "image"
+    "stdio"
+)
+
+func main() {
+    img := image.New(32, 32)
+    defer img.Close()
+    img.Fill(10, 10, 14, 255)
+    img.FillRect(4, 4, 24, 24, 249, 115, 22, 255)
+    png := image.EncodePNG(img)
+    fmt.Println("PNG bytes:", len(png))
+}''',
+    "testing": '''import (
+    "testing"
+)
+
+func add(a int, b int) int {
+    return a + b
+}
+
+func test_add() {
+    testing.EqualInt(add(2, 3), 5, "2 + 3")
+    testing.Assert(add(-1, 1) == 0, "inverse")
 }''',
 }

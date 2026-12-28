@@ -1,0 +1,140 @@
+import (
+    text
+)
+
+func yaml_strip_comment(line *char, len int) int {
+    var in_dq bool = false
+    var in_sq bool = false
+    var i int = 0
+    for i < len {
+        var ch char = line[i]
+        if in_dq {
+            if ch == "\\" && i + 1 < len {
+                i += 2
+                continue
+            }
+            if ch == "\"" {
+                in_dq = false
+            }
+        } else if in_sq {
+            if yaml_is_squote(ch) {
+                if i + 1 < len && yaml_is_squote(line[i + 1]) {
+                    i += 2
+                    continue
+                }
+                in_sq = false
+            }
+        } else {
+            if ch == "\"" {
+                in_dq = true
+            } else if yaml_is_squote(ch) {
+                in_sq = true
+            } else if ch == "#" && (i == 0 || line[i - 1] == " " || line[i - 1] == "\t") {
+                return i
+            }
+        }
+        i++
+    }
+    return len
+}
+
+func yaml_trim_bounds(line *char, start int, end int, out_start *int, out_end *int) {
+    var s int = start
+    var e int = end
+    for s < e && (line[s] == " " || line[s] == "\t") {
+        s++
+    }
+    for e > s && (line[e - 1] == " " || line[e - 1] == "\t" || line[e - 1] == "\r") {
+        e--
+    }
+    *out_start = s
+    *out_end = e
+}
+
+func yaml_find_colon(line *char, start int, end int) int {
+    var in_dq bool = false
+    var in_sq bool = false
+    for i := start; i < end; i++ {
+        var ch char = line[i]
+        if in_dq {
+            if ch == "\\" && i + 1 < end {
+                i++
+                continue
+            }
+            if ch == "\"" {
+                in_dq = false
+            }
+        } else if in_sq {
+            if yaml_is_squote(ch) {
+                in_sq = false
+            }
+        } else {
+            if ch == "\"" {
+                in_dq = true
+            } else if yaml_is_squote(ch) {
+                in_sq = true
+            } else if ch == ":" && (i + 1 >= end || line[i + 1] == " " || line[i + 1] == "\t") {
+                return i
+            }
+        }
+    }
+    return -1
+}
+
+func yaml_parse_flow_list(doc *YamlDoc, line *char, start int, end int) (int, int, error) {
+    var s int = 0
+    var e int = 0
+    yaml_trim_bounds(line, start, end, &s, &e)
+    if s >= e || line[s] != "[" || line[e - 1] != "]" {
+        return 0, 0, "invalid flow sequence"
+    }
+    var lstart int = doc.item_count
+    var count int = 0
+    var cur int = s + 1
+    var limit int = e - 1
+    var in_dq bool = false
+    var in_sq bool = false
+    for cur < limit {
+        var seg_end int = cur
+        for seg_end < limit {
+            var ch char = line[seg_end]
+            if in_dq {
+                if ch == "\\" && seg_end + 1 < limit {
+                    seg_end += 2
+                    continue
+                }
+                if ch == "\"" {
+                    in_dq = false
+                }
+            } else if in_sq {
+                if yaml_is_squote(ch) {
+                    in_sq = false
+                }
+            } else {
+                if ch == "\"" {
+                    in_dq = true
+                } else if yaml_is_squote(ch) {
+                    in_sq = true
+                } else if ch == "," {
+                    break
+                }
+            }
+            seg_end++
+        }
+        var ts int = 0
+        var te int = 0
+        yaml_trim_bounds(line, cur, seg_end, &ts, &te)
+        if ts < te {
+            voff, _, err := yaml_decode_scalar(doc, line, ts, te)
+            if err != nil {
+                return 0, 0, err
+            }
+            if !yaml_push_item(doc, voff) {
+                return 0, 0, "out of memory"
+            }
+            count++
+        }
+        cur = seg_end + 1
+    }
+    return lstart, count, nil
+}

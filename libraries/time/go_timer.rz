@@ -1,0 +1,62 @@
+type Ticker struct {
+    interval_ms int
+    next_ns int
+    stopped bool
+}
+
+func time__NewTicker(interval_ms int) *Ticker {
+    if interval_ms <= 0 {
+        return nil
+    }
+    var t *Ticker = new(Ticker)
+    if t == nil {
+        return nil
+    }
+    t.interval_ms = interval_ms
+    t.next_ns = time_monotonic_ns() + interval_ms * 1000000
+    t.stopped = false
+    return t
+}
+
+func (t *Ticker) Tick() bool {
+    if t == nil || t.stopped || t.interval_ms <= 0 {
+        return false
+    }
+    var now int = time_monotonic_ns()
+    var step int = t.interval_ms * 1000000
+    if now < t.next_ns {
+        var wait_ms int = (t.next_ns - now + 999999) / 1000000
+        if wait_ms > 0 {
+            time__Sleep(wait_ms)
+        }
+    }
+    if t.stopped {
+        return false
+    }
+    t.next_ns = t.next_ns + step
+    var after int = time_monotonic_ns()
+    if t.next_ns < after {
+        t.next_ns = after + step
+    }
+    return true
+}
+
+func (t *Ticker) Stop() {
+    if t != nil {
+        t.stopped = true
+    }
+}
+
+func (t *Ticker) Close() {
+    if t != nil {
+        t.stopped = true
+        free(t)
+    }
+}
+
+func time__After(ms int) int {
+    if ms > 0 {
+        time__Sleep(ms)
+    }
+    return time__NowUnixMs()
+}

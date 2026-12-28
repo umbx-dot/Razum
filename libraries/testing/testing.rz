@@ -1,0 +1,86 @@
+import (
+    stdio
+    text
+    time
+)
+
+var __rz_test_total i32 = 0
+var __rz_test_failed i32 = 0
+var __rz_test_current_failed bool = false
+var __rz_test_current_name string = ""
+var __rz_test_started_ns int = 0
+var __rz_test_suite_ns int = 0
+
+func __rz_test_begin(name string) {
+    if __rz_test_total == 0 {
+        __rz_test_suite_ns = time_monotonic_ns()
+    }
+    __rz_test_total += 1
+    __rz_test_current_failed = false
+    __rz_test_current_name = name
+    __rz_test_started_ns = time_monotonic_ns()
+}
+
+func __rz_test_end() {
+    var elapsed_us int = (time_monotonic_ns() - __rz_test_started_ns) / 1000
+    var ms_whole int = elapsed_us / 1000
+    var ms_frac int = (elapsed_us % 1000) / 10
+    if __rz_test_current_failed {
+        __rz_test_failed += 1
+        print(f"  [FAIL] {__rz_test_current_name} ({ms_whole}.{ms_frac} ms)")
+    } else {
+        print(f"  [PASS] {__rz_test_current_name} ({ms_whole}.{ms_frac} ms)")
+    }
+}
+
+func __rz_test_summary() i32 {
+    var passed i32 = __rz_test_total - __rz_test_failed
+    var total_us int = (time_monotonic_ns() - __rz_test_suite_ns) / 1000
+    var ms_whole int = total_us / 1000
+    var ms_frac int = (total_us % 1000) / 10
+    print(f"\nTests: {passed} passed, {__rz_test_failed} failed, {__rz_test_total} total ({ms_whole}.{ms_frac} ms)")
+    return __rz_test_failed == 0 ? i32(0) : i32(1)
+}
+
+func testing__Fail(msg string) {
+    __rz_test_current_failed = true
+    write_error(f"    FAIL ({__rz_test_current_name}): {msg}\n")
+}
+
+func testing__Log(msg string) {
+    print(f"    [{__rz_test_current_name}] {msg}")
+}
+
+func testing__Assert(cond bool, msg string) {
+    if !cond {
+        testing__Fail(msg)
+    }
+}
+
+func testing__EqualInt(got int, want int, msg string) {
+    if got != want {
+        testing__Fail(f"{msg}: got {got}, want {want}")
+    }
+}
+
+func testing__EqualStr(got string, want string, msg string) {
+    if !equals(got, want) {
+        testing__Fail(f"{msg}: got \"{got}\", want \"{want}\"")
+    }
+}
+
+func testing__EqualBool(got bool, want bool, msg string) {
+    if got != want {
+        testing__Fail(f"{msg}: got {got}, want {want}")
+    }
+}
+
+func testing__EqualFloat(got float, want float, eps float, msg string) {
+    var diff float = got - want
+    if diff < 0.0 {
+        diff = -diff
+    }
+    if diff > eps {
+        testing__Fail(f"{msg}: got {got}, want {want}")
+    }
+}

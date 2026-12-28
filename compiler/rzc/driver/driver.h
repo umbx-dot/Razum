@@ -27,6 +27,8 @@ typedef struct {
     bool verify_only;
     bool verify_build;
     bool verify_json;
+    bool test_only;
+    bool test_build;
     bool help;
     const char *show_source;
     int window_program;
@@ -79,6 +81,7 @@ void print_symbols(const Program *program);
 bool print_embedded_source(const char *path);
 int print_doc_command(int argc, char **argv);
 LoadedProgram analyze_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu);
+int run_source_tests(const Options *options, const char *source, size_t length);
 
 int compile_command(int argc, char **argv, const char *receipt_path);
 int compile_project_batch(const char *path);

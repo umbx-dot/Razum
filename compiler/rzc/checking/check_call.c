@@ -250,13 +250,22 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
         return false;
     }
     bool is_fmt_or_stdio = strcmp(pkg, "fmt") == 0 || strcmp(pkg, "stdio") == 0;
-    if (is_fmt_or_stdio && (strcmp(member, "Println") == 0 || strcmp(member, "Print") == 0) &&
-        has_stdio_import(checker->program)) {
-        checker->program->uses_fmt = true;
-        checker->program->uses_stdio = true;
-        call->call.callee = NULL;
-        call->call.name = strcmp(member, "Println") == 0 ? "print" : "printf";
-        return true;
+    if (is_fmt_or_stdio && has_stdio_import(checker->program)) {
+        if (strcmp(member, "Println") == 0 || strcmp(member, "Print") == 0) {
+            checker->program->uses_fmt = true;
+            checker->program->uses_stdio = true;
+            call->call.callee = NULL;
+            call->call.name = strcmp(member, "Println") == 0 ? "print" : "printf";
+            return true;
+        }
+        if (strcmp(member, "Eprintln") == 0 || strcmp(member, "Eprint") == 0 || strcmp(member, "Sprintf") == 0) {
+            checker->program->uses_fmt = true;
+            checker->program->uses_stdio = true;
+            call->call.callee = NULL;
+            call->call.name = strcmp(member, "Eprintln") == 0 ? "stdio__Eprintln"
+                            : strcmp(member, "Eprint") == 0 ? "stdio__Eprint" : "stdio__Sprintf";
+            return true;
+        }
     }
     size_t size = strlen(pkg) + strlen(member) + 3;
     char *mangled = arena_alloc(size);
@@ -267,6 +276,9 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
             suggest_init(&suggest, member);
             suggest_consider(&suggest, member, "Println");
             suggest_consider(&suggest, member, "Print");
+            suggest_consider(&suggest, member, "Eprintln");
+            suggest_consider(&suggest, member, "Eprint");
+            suggest_consider(&suggest, member, "Sprintf");
             if (suggest.best != NULL) {
                 compile_error(call->line, call->column, "package '%s' has no function '%s'; did you mean '%s.%s'?",
                               pkg, member, pkg, suggest.best);

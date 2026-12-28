@@ -1,0 +1,136 @@
+type Image struct {
+    width int
+    height int
+    pixels *byte
+}
+
+func image__New(width int, height int) *Image {
+    if width <= 0 || height <= 0 {
+        return nil
+    }
+    var img *Image = new(Image)
+    if img == nil {
+        return nil
+    }
+    var total int = width * height * 4
+    var px *byte = new(byte, total)
+    if px == nil {
+        free(img)
+        return nil
+    }
+    for i := 0; i < total; i++ {
+        px[i] = 0
+    }
+    img.width = width
+    img.height = height
+    img.pixels = px
+    return img
+}
+
+func (img *Image) SetPixel(x int, y int, r byte, g byte, b byte, a byte) {
+    if img == nil || img.pixels == nil || x < 0 || y < 0 || x >= img.width || y >= img.height {
+        return
+    }
+    var off int = (y * img.width + x) * 4
+    img.pixels[off] = r
+    img.pixels[off + 1] = g
+    img.pixels[off + 2] = b
+    img.pixels[off + 3] = a
+}
+
+func (img *Image) GetPixel(x int, y int) (byte, byte, byte, byte) {
+    if img == nil || img.pixels == nil || x < 0 || y < 0 || x >= img.width || y >= img.height {
+        return 0, 0, 0, 0
+    }
+    var off int = (y * img.width + x) * 4
+    return img.pixels[off], img.pixels[off + 1], img.pixels[off + 2], img.pixels[off + 3]
+}
+
+func (img *Image) Fill(r byte, g byte, b byte, a byte) {
+    if img == nil || img.pixels == nil {
+        return
+    }
+    var count int = img.width * img.height
+    for i := 0; i < count; i++ {
+        var off int = i * 4
+        img.pixels[off] = r
+        img.pixels[off + 1] = g
+        img.pixels[off + 2] = b
+        img.pixels[off + 3] = a
+    }
+}
+
+func (img *Image) FillRect(x int, y int, w int, h int, r byte, g byte, b byte, a byte) {
+    if img == nil || img.pixels == nil || w <= 0 || h <= 0 {
+        return
+    }
+    var x0 int = x < 0 ? 0 : x
+    var y0 int = y < 0 ? 0 : y
+    var x1 int = x + w > img.width ? img.width : x + w
+    var y1 int = y + h > img.height ? img.height : y + h
+    for py := y0; py < y1; py++ {
+        var row int = py * img.width * 4
+        for px := x0; px < x1; px++ {
+            var off int = row + px * 4
+            img.pixels[off] = r
+            img.pixels[off + 1] = g
+            img.pixels[off + 2] = b
+            img.pixels[off + 3] = a
+        }
+    }
+}
+
+func (img *Image) Resize(new_w int, new_h int) *Image {
+    if img == nil || img.pixels == nil || new_w <= 0 || new_h <= 0 {
+        return nil
+    }
+    var out *Image = image__New(new_w, new_h)
+    if out == nil {
+        return nil
+    }
+    var sw int = img.width
+    var sh int = img.height
+    for dy := 0; dy < new_h; dy++ {
+        var fy float = new_h > 1 ? float(dy) * float(sh - 1) / float(new_h - 1) : 0.0
+        var y0 int = int(fy)
+        var y1 int = y0 + 1 < sh ? y0 + 1 : sh - 1
+        var ty float = fy - float(y0)
+        for dx := 0; dx < new_w; dx++ {
+            var fx float = new_w > 1 ? float(dx) * float(sw - 1) / float(new_w - 1) : 0.0
+            var x0 int = int(fx)
+            var x1 int = x0 + 1 < sw ? x0 + 1 : sw - 1
+            var tx float = fx - float(x0)
+            var o00 int = (y0 * sw + x0) * 4
+            var o10 int = (y0 * sw + x1) * 4
+            var o01 int = (y1 * sw + x0) * 4
+            var o11 int = (y1 * sw + x1) * 4
+            var doff int = (dy * new_w + dx) * 4
+            for c := 0; c < 4; c++ {
+                var top float = float(img.pixels[o00 + c]) * (1.0 - tx) + float(img.pixels[o10 + c]) * tx
+                var bot float = float(img.pixels[o01 + c]) * (1.0 - tx) + float(img.pixels[o11 + c]) * tx
+                var val int = int(top * (1.0 - ty) + bot * ty + 0.5)
+                if val < 0 {
+                    val = 0
+                }
+                if val > 255 {
+                    val = 255
+                }
+                out.pixels[doff + c] = byte(val)
+            }
+        }
+    }
+    return out
+}
+
+func (img *Image) Close() {
+    if img == nil {
+        return
+    }
+    if img.pixels != nil {
+        free(img.pixels)
+        img.pixels = nil
+    }
+    img.width = 0
+    img.height = 0
+    free(img)
+}

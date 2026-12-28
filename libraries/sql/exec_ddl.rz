@@ -1,0 +1,116 @@
+import (
+    text
+)
+
+func sql_col_kind_from_type(tname string) i32 {
+    if sql_eq_ci(tname, "INT") || sql_eq_ci(tname, "INTEGER") || sql_eq_ci(tname, "BIGINT") || sql_eq_ci(tname, "SMALLINT") || sql_eq_ci(tname, "BOOL") || sql_eq_ci(tname, "BOOLEAN") {
+        return SQL_INT
+    }
+    if sql_eq_ci(tname, "REAL") || sql_eq_ci(tname, "FLOAT") || sql_eq_ci(tname, "DOUBLE") || sql_eq_ci(tname, "NUMERIC") || sql_eq_ci(tname, "DECIMAL") {
+        return SQL_FLOAT
+    }
+    return SQL_TEXT
+}
+
+func sql_exec_create(db *SqlDB, src string, toks *SqlTok, tok_count int) (int, error) {
+    var pos int = 1
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "TABLE") {
+        return 0, "expected TABLE after CREATE"
+    }
+    pos++
+    var if_not_exists bool = false
+    if pos + 2 < tok_count && sql_tok_is(src, &toks[pos], "IF") && sql_tok_is(src, &toks[pos + 1], "NOT") && sql_tok_is(src, &toks[pos + 2], "EXISTS") {
+        if_not_exists = true
+        pos += 3
+    }
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return 0, "expected table name"
+    }
+    var tname string = sql_tok_text(src, &toks[pos])
+    pos++
+    if sql_find_table(db, tname) >= 0 {
+        if if_not_exists {
+            return 0, nil
+        }
+        return 0, "table already exists"
+    }
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "(") {
+        return 0, "expected ( in CREATE TABLE"
+    }
+    pos++
+    var tidx int = sql_add_table(db, tname)
+    if tidx < 0 {
+        return 0, "out of memory"
+    }
+    var t *SqlTable = &db.tables[tidx]
+    for pos < tok_count {
+        if sql_tok_is(src, &toks[pos], ")") {
+            pos++
+            break
+        }
+        if toks[pos].kind != SQL_TOK_WORD {
+            return 0, "expected column name"
+        }
+        var cname string = sql_tok_text(src, &toks[pos])
+        pos++
+        var ckind i32 = SQL_TEXT
+        if pos < tok_count && toks[pos].kind == SQL_TOK_WORD {
+            ckind = sql_col_kind_from_type(sql_tok_text(src, &toks[pos]))
+            pos++
+        }
+        var depth int = 0
+        for pos < tok_count {
+            if sql_tok_is(src, &toks[pos], "(") {
+                depth++
+                pos++
+            } else if sql_tok_is(src, &toks[pos], ")") {
+                if depth == 0 {
+                    break
+                }
+                depth--
+                pos++
+            } else if depth == 0 && sql_tok_is(src, &toks[pos], ",") {
+                pos++
+                break
+            } else {
+                pos++
+            }
+        }
+        if !sql_table_add_col(t, cname, ckind) {
+            return 0, "out of memory"
+        }
+    }
+    serr := sql_save_db(db)
+    return 0, serr
+}
+
+func sql_exec_drop(db *SqlDB, src string, toks *SqlTok, tok_count int) (int, error) {
+    var pos int = 1
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "TABLE") {
+        return 0, "expected TABLE after DROP"
+    }
+    pos++
+    var if_exists bool = false
+    if pos + 1 < tok_count && sql_tok_is(src, &toks[pos], "IF") && sql_tok_is(src, &toks[pos + 1], "EXISTS") {
+        if_exists = true
+        pos += 2
+    }
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return 0, "expected table name"
+    }
+    var tname string = sql_tok_text(src, &toks[pos])
+    var tidx int = sql_find_table(db, tname)
+    if tidx < 0 {
+        if if_exists {
+            return 0, nil
+        }
+        return 0, "table does not exist"
+    }
+    sql_free_table(&db.tables[tidx])
+    for i := tidx; i + 1 < db.table_count; i++ {
+        db.tables[i] = db.tables[i + 1]
+    }
+    db.table_count--
+    serr := sql_save_db(db)
+    return 0, serr
+}

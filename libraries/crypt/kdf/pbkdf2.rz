@@ -1,0 +1,53 @@
+import (
+    crypt.hash
+    crypt.hmac
+)
+
+func pbkdf2_sha256(password *byte, pass_len int, salt *byte, salt_len int, iterations int, out *byte, out_len int) int {
+    if pass_len < 0 || salt_len < 0 || iterations < 1 || out_len < 0 {
+        return -1
+    }
+    if (pass_len > 0 && password == nil) || (salt_len > 0 && salt == nil) || (out_len > 0 && out == nil) {
+        return -1
+    }
+    if out_len == 0 {
+        return 0
+    }
+    var keyed Hasher
+    if !hmac_start(keyed, Hash.SHA256, password, pass_len) {
+        return -1
+    }
+    var block [32]byte
+    var mixed [32]byte
+    var counter [4]byte
+    var done int = 0
+    for number := 1; done < out_len; number++ {
+        var round Hasher
+        round = keyed
+        if salt_len > 0 {
+            hash_update(round, salt, salt_len)
+        }
+        counter[0] = byte(number >> 24)
+        counter[1] = byte(number >> 16)
+        counter[2] = byte(number >> 8)
+        counter[3] = byte(number)
+        hash_update(round, &counter[0], 4)
+        hash_finish(round, block)
+        for index := i32(0); index < 32; index++ {
+            mixed[index] = block[index]
+        }
+        for iteration := 1; iteration < iterations; iteration++ {
+            round = keyed
+            hash_update(round, &block[0], 32)
+            hash_finish(round, block)
+            for index := i32(0); index < 32; index++ {
+                mixed[index] = byte(mixed[index] ^ block[index])
+            }
+        }
+        for index := i32(0); index < 32 && done < out_len; index++ {
+            out[done] = mixed[index]
+            done++
+        }
+    }
+    return out_len
+}

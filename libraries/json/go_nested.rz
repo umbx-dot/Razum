@@ -1,0 +1,148 @@
+import (
+    json.read
+    json.types
+    text
+)
+
+type JsonValue struct {
+    doc *JsonDoc
+    index i32
+}
+
+func json_make_value(doc *JsonDoc, index i32) (*JsonValue, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || index < 0 || index >= doc.count {
+        return nil, false
+    }
+    var v *JsonValue = new(JsonValue)
+    if v == nil {
+        return nil, false
+    }
+    v.doc = doc
+    v.index = index
+    return v, true
+}
+
+func (doc *JsonDoc) Root() (*JsonValue, bool) {
+    val, ok := json_make_value(doc, 0)
+    return val, ok
+}
+
+func (doc *JsonDoc) GetObject(key string) (*JsonValue, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return nil, false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 || doc.tokens[idx].kind != JSON_OBJECT {
+        return nil, false
+    }
+    val, ok := json_make_value(doc, idx)
+    return val, ok
+}
+
+func (doc *JsonDoc) GetArray(key string) (*JsonValue, bool) {
+    if doc == nil || doc.source == nil || doc.tokens == nil || doc.count <= 0 {
+        return nil, false
+    }
+    var idx i32 = json_member(string(doc.source), doc.tokens, doc.count, 0, key)
+    if idx < 0 || doc.tokens[idx].kind != JSON_ARRAY {
+        return nil, false
+    }
+    val, ok := json_make_value(doc, idx)
+    return val, ok
+}
+
+func (v *JsonValue) Has(key string) bool {
+    if !v.Valid() {
+        return false
+    }
+    return json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key) >= 0
+}
+
+func (v *JsonValue) GetObject(key string) (*JsonValue, bool) {
+    if !v.Valid() {
+        return nil, false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 || v.doc.tokens[idx].kind != JSON_OBJECT {
+        return nil, false
+    }
+    val, ok := json_make_value(v.doc, idx)
+    return val, ok
+}
+
+func (v *JsonValue) GetArray(key string) (*JsonValue, bool) {
+    if !v.Valid() {
+        return nil, false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 || v.doc.tokens[idx].kind != JSON_ARRAY {
+        return nil, false
+    }
+    val, ok := json_make_value(v.doc, idx)
+    return val, ok
+}
+
+func (v *JsonValue) GetString(key string) (string, bool) {
+    if !v.Valid() {
+        return clone(""), false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 {
+        return clone(""), false
+    }
+    var child JsonValue
+    child.doc = v.doc
+    child.index = idx
+    s, ok := (&child).AsString()
+    return s, ok
+}
+
+func (v *JsonValue) GetInt(key string) (int, bool) {
+    if !v.Valid() {
+        return 0, false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 {
+        return 0, false
+    }
+    var value int = 0
+    if !json_read_long(string(v.doc.source), v.doc.tokens[idx], &value) {
+        return 0, false
+    }
+    return value, true
+}
+
+func (v *JsonValue) GetBool(key string) (bool, bool) {
+    if !v.Valid() {
+        return false, false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 {
+        return false, false
+    }
+    var kind i32 = v.doc.tokens[idx].kind
+    if kind == JSON_TRUE {
+        return true, true
+    }
+    if kind == JSON_FALSE {
+        return false, true
+    }
+    return false, false
+}
+
+func (v *JsonValue) GetFloat(key string) (float, bool) {
+    if !v.Valid() {
+        return 0.0, false
+    }
+    var idx i32 = json_member(string(v.doc.source), v.doc.tokens, v.doc.count, v.index, key)
+    if idx < 0 || v.doc.tokens[idx].kind != JSON_NUMBER {
+        return 0.0, false
+    }
+    var tok JsonToken = v.doc.tokens[idx]
+    var cap int = int(tok.end - tok.start) + 1
+    var buf []char = make([]char, cap)
+    if json_copy_raw(string(v.doc.source), tok, buf) < 0 {
+        return 0.0, false
+    }
+    return parse_double(string(&buf[0])), true
+}

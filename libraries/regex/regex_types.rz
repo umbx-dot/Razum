@@ -1,0 +1,194 @@
+const RX_MATCH i32 = 0
+const RX_SPLIT i32 = 1
+const RX_LITERAL i32 = 2
+const RX_ANY i32 = 3
+const RX_CLASS i32 = 4
+const RX_ANCHOR_START i32 = 5
+const RX_ANCHOR_END i32 = 6
+const RX_EPS i32 = 7
+
+const RX_TOK_LIT i32 = 1
+const RX_TOK_ANY i32 = 2
+const RX_TOK_CLASS i32 = 3
+const RX_TOK_START i32 = 4
+const RX_TOK_END i32 = 5
+const RX_TOK_EPS i32 = 6
+const RX_TOK_CAT i32 = 7
+const RX_TOK_ALT i32 = 8
+const RX_TOK_STAR i32 = 9
+const RX_TOK_PLUS i32 = 10
+const RX_TOK_QUEST i32 = 11
+
+type RegexClass struct {
+    bits [32]byte
+    negated bool
+}
+
+type RegexState struct {
+    kind i32
+    lit byte
+    class_id i32
+    out i32
+    out1 i32
+}
+
+type RegexTok struct {
+    kind i32
+    val i32
+}
+
+type RegexMatch struct {
+    matched bool
+    start int
+    end int
+    text string
+}
+
+type RegexMatches struct {
+    items *RegexMatch
+    count int
+}
+
+type Regex struct {
+    states *RegexState
+    state_count i32
+    state_cap i32
+    classes *RegexClass
+    class_count i32
+    class_cap i32
+    start i32
+}
+
+func __rx_class_set(cls *RegexClass, b i32) {
+    var idx i32 = (b & 255) >> 3
+    var mask byte = byte(i32(1) << (b & 7))
+    cls.bits[idx] = byte(cls.bits[idx] | mask)
+}
+
+func __rx_class_range(cls *RegexClass, lo i32, hi i32) {
+    for b := i32(lo); b <= hi; b++ {
+        __rx_class_set(cls, b)
+    }
+}
+
+func __rx_class_has(cls *RegexClass, b i32) bool {
+    var idx i32 = (b & 255) >> 3
+    var mask byte = byte(i32(1) << (b & 7))
+    return (cls.bits[idx] & mask) != 0
+}
+
+func __rx_class_matches(cls *RegexClass, b i32) bool {
+    var hit bool = __rx_class_has(cls, b)
+    return cls.negated ? !hit : hit
+}
+
+func __rx_is_digit(b i32) bool {
+    return b >= 48 && b <= 57
+}
+
+func __rx_is_word(b i32) bool {
+    return (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95
+}
+
+func __rx_is_space(b i32) bool {
+    return b == 32 || b == 9 || b == 10 || b == 13 || b == 12 || b == 11
+}
+
+func __rx_class_add_escape(cls *RegexClass, esc char) bool {
+    if esc == "d" {
+        __rx_class_range(cls, 48, 57)
+        return true
+    }
+    if esc == "D" {
+        for b := i32(0); b < 256; b++ {
+            if !__rx_is_digit(b) {
+                __rx_class_set(cls, b)
+            }
+        }
+        return true
+    }
+    if esc == "w" {
+        __rx_class_range(cls, 48, 57)
+        __rx_class_range(cls, 65, 90)
+        __rx_class_range(cls, 97, 122)
+        __rx_class_set(cls, 95)
+        return true
+    }
+    if esc == "W" {
+        for b := i32(0); b < 256; b++ {
+            if !__rx_is_word(b) {
+                __rx_class_set(cls, b)
+            }
+        }
+        return true
+    }
+    if esc == "s" {
+        __rx_class_set(cls, 32)
+        __rx_class_set(cls, 9)
+        __rx_class_set(cls, 10)
+        __rx_class_set(cls, 13)
+        __rx_class_set(cls, 12)
+        __rx_class_set(cls, 11)
+        return true
+    }
+    if esc == "S" {
+        for b := i32(0); b < 256; b++ {
+            if !__rx_is_space(b) {
+                __rx_class_set(cls, b)
+            }
+        }
+        return true
+    }
+    return false
+}
+
+func __rx_add_class(re *Regex, negated bool) i32 {
+    if re.class_count >= re.class_cap {
+        var new_cap i32 = re.class_cap == 0 ? 8 : re.class_cap * 2
+        var next *RegexClass = new(RegexClass, new_cap)
+        if next == nil {
+            return -1
+        }
+        for i := i32(0); i < re.class_count; i++ {
+            next[i] = re.classes[i]
+        }
+        if re.classes != nil {
+            free(re.classes)
+        }
+        re.classes = next
+        re.class_cap = new_cap
+    }
+    var id i32 = re.class_count
+    for i := i32(0); i < 32; i++ {
+        re.classes[id].bits[i] = 0
+    }
+    re.classes[id].negated = negated
+    re.class_count++
+    return id
+}
+
+func __rx_add_state(re *Regex, kind i32, lit byte, class_id i32, out i32, out1 i32) i32 {
+    if re.state_count >= re.state_cap {
+        var new_cap i32 = re.state_cap == 0 ? 32 : re.state_cap * 2
+        var next *RegexState = new(RegexState, new_cap)
+        if next == nil {
+            return -1
+        }
+        for i := i32(0); i < re.state_count; i++ {
+            next[i] = re.states[i]
+        }
+        if re.states != nil {
+            free(re.states)
+        }
+        re.states = next
+        re.state_cap = new_cap
+    }
+    var id i32 = re.state_count
+    re.states[id].kind = kind
+    re.states[id].lit = lit
+    re.states[id].class_id = class_id
+    re.states[id].out = out
+    re.states[id].out1 = out1
+    re.state_count++
+    return id
+}

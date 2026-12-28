@@ -1,0 +1,94 @@
+import (
+    crypt.bytes
+)
+
+func img_png_write_chunk(out []byte, pos int, t0 byte, t1 byte, t2 byte, t3 byte, payload []byte) int {
+    var plen int = payload.length
+    img_put_u32_be(out, pos, u32(plen))
+    pos += 4
+    var crc_start int = pos
+    out[pos] = t0
+    out[pos + 1] = t1
+    out[pos + 2] = t2
+    out[pos + 3] = t3
+    pos += 4
+    for i := 0; i < plen; i++ {
+        out[pos + i] = payload[i]
+    }
+    pos += plen
+    var c u32 = crc32(0, &out[crc_start], 4 + plen)
+    img_put_u32_be(out, pos, c)
+    return pos + 4
+}
+
+func image__EncodePNG(img *Image) []byte {
+    if img == nil || img.pixels == nil || img.width <= 0 || img.height <= 0 {
+        return make([]byte, 0)
+    }
+    var w int = img.width
+    var h int = img.height
+    var row_bytes int = w * 4
+    var raw_len int = h * (1 + row_bytes)
+    var raw []byte = make([]byte, raw_len)
+    var rp int = 0
+    for y := 0; y < h; y++ {
+        raw[rp] = 0
+        rp++
+        var src int = y * row_bytes
+        for x := 0; x < row_bytes; x++ {
+            raw[rp + x] = img.pixels[src + x]
+        }
+        rp += row_bytes
+    }
+    var blocks int = (raw_len + 65534) / 65535
+    if blocks < 1 {
+        blocks = 1
+    }
+    var idat_len int = 2 + blocks * 5 + raw_len + 4
+    var idat []byte = make([]byte, idat_len)
+    idat[0] = 120
+    idat[1] = 1
+    var dp int = 2
+    var rem int = raw_len
+    var sp int = 0
+    for b := 0; b < blocks; b++ {
+        var chunk int = rem > 65535 ? 65535 : rem
+        var last byte = b == blocks - 1 ? byte(1) : byte(0)
+        idat[dp] = last
+        img_put_u16_le(idat, dp + 1, u32(chunk))
+        img_put_u16_le(idat, dp + 3, u32(chunk) ^ 65535)
+        dp += 5
+        for i := 0; i < chunk; i++ {
+            idat[dp + i] = raw[sp + i]
+        }
+        dp += chunk
+        sp += chunk
+        rem -= chunk
+    }
+    var sum u32 = adler32(1, &raw[0], raw_len)
+    img_put_u32_be(idat, dp, sum)
+    var ihdr []byte = make([]byte, 13)
+    img_put_u32_be(ihdr, 0, u32(w))
+    img_put_u32_be(ihdr, 4, u32(h))
+    ihdr[8] = 8
+    ihdr[9] = 6
+    ihdr[10] = 0
+    ihdr[11] = 0
+    ihdr[12] = 0
+    var empty []byte = make([]byte, 0)
+    var total int = 8 + (12 + 13) + (12 + idat_len) + 12
+    var out []byte = make([]byte, total)
+    out[0] = 137
+    out[1] = 80
+    out[2] = 78
+    out[3] = 71
+    out[4] = 13
+    out[5] = 10
+    out[6] = 26
+    out[7] = 10
+    var pos int = 8
+    pos = img_png_write_chunk(out, pos, 73, 72, 68, 82, ihdr)
+    pos = img_png_write_chunk(out, pos, 73, 68, 65, 84, idat)
+    pos = img_png_write_chunk(out, pos, 73, 69, 78, 68, empty)
+    return out
+}

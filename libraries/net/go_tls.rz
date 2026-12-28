@@ -1,0 +1,133 @@
+import (
+    crypt.bytes
+    crypt.exchange
+    crypt.hash
+    crypt.hmac
+    crypt.random
+    text
+)
+
+func net_tls_client_handshake(tc *TlsConn, server_name string) bool {
+    var priv [32]byte
+    var pub [32]byte
+    var rand [32]byte
+    if !secure_bytes(&priv[0], 32) || !secure_bytes(&rand[0], 32) {
+        return false
+    }
+    x25519_public(&pub[0], &priv[0])
+    var ch [1024]byte
+    var ch_len int = net_tls_build_client_hello(ch, &rand[0], &pub[0], server_name)
+    var transcript Hasher
+    hash_start(transcript, Hash.SHA256)
+    hash_update(transcript, &ch[0], ch_len)
+    if !net_tls_send_record(tc.conn, 22, &ch[0], ch_len) {
+        return false
+    }
+    var rec_type i32 = 0
+    var rec [16640]byte
+    var rec_len int = net_tls_recv_record(tc.conn, &rec_type, rec)
+    if rec_len <= 0 || rec_type != 22 {
+        return false
+    }
+    var peer_pub [32]byte
+    if !net_tls_parse_server_share(&rec[0], rec_len, &peer_pub[0]) {
+        return false
+    }
+    hash_update(transcript, &rec[0], rec_len)
+    var shared [32]byte
+    x25519(&shared[0], &priv[0], &peer_pub[0])
+    var empty_hash [32]byte
+    var hs_secret [32]byte
+    net_tls_derive_hs(&shared[0], hs_secret, empty_hash)
+    var thash [32]byte
+    net_tls_snapshot(transcript, thash)
+    var c_hs [32]byte
+    var s_hs [32]byte
+    net_tls_label(&hs_secret[0], "c hs traffic", &thash[0], 32, c_hs, 32)
+    net_tls_label(&hs_secret[0], "s hs traffic", &thash[0], 32, s_hs, 32)
+    net_tls_traffic(&c_hs[0], tc.write_key, tc.write_iv)
+    net_tls_traffic(&s_hs[0], tc.read_key, tc.read_iv)
+    tc.read_seq = 0
+    tc.write_seq = 0
+    var fin_seen bool = false
+    for !fin_seen {
+        var itype i32 = 0
+        var plain_len int = net_tls_recv_sealed(tc, &itype, rec)
+        if plain_len <= 0 || itype != 22 {
+            return false
+        }
+        var at int = 0
+        for at + 4 <= plain_len {
+            var htype i32 = i32(rec[at])
+            var hlen int = net_tls_num(&rec[0], at + 1, 3)
+            if at + 4 + hlen > plain_len {
+                return false
+            }
+            if htype == 20 {
+                var s_finkey [32]byte
+                net_tls_label(&s_hs[0], "finished", nil, 0, s_finkey, 32)
+                net_tls_snapshot(transcript, thash)
+                var expected [32]byte
+                hmac(Hash.SHA256, expected, &s_finkey[0], 32, &thash[0], 32)
+                if hlen != 32 || !compare_digest(&expected[0], 32, &rec[at + 4], 32) {
+                    return false
+                }
+                hash_update(transcript, &rec[at], 4 + hlen)
+                fin_seen = true
+                break
+            }
+            hash_update(transcript, &rec[at], 4 + hlen)
+            at += 4 + hlen
+        }
+    }
+    net_tls_snapshot(transcript, thash)
+    var c_finkey [32]byte
+    net_tls_label(&c_hs[0], "finished", nil, 0, c_finkey, 32)
+    var c_verify [32]byte
+    hmac(Hash.SHA256, c_verify, &c_finkey[0], 32, &thash[0], 32)
+    var fin_msg [36]byte
+    net_tls_put(fin_msg, 0, 20, 1)
+    net_tls_put(fin_msg, 1, 32, 3)
+    net_tls_put_bytes(fin_msg, 4, &c_verify[0], 32)
+    if !net_tls_send_sealed(tc, 22, &fin_msg[0], 36) {
+        return false
+    }
+    net_tls_derive_app(&hs_secret[0], &empty_hash[0], &thash[0], tc.write_key, tc.write_iv, tc.read_key, tc.read_iv)
+    tc.read_seq = 0
+    tc.write_seq = 0
+    tc.handshake_done = true
+    return true
+}
+
+func net__DialTLSConfig(address string, cfg *TlsConfig) (*TlsConn, error) {
+    var timeout i32 = cfg != nil && cfg.timeout_ms > 0 ? cfg.timeout_ms : 15000
+    conn, err := net__DialTimeout("tcp", address, timeout)
+    if err != nil {
+        return nil, err
+    }
+    var tc *TlsConn = new(TlsConn)
+    if tc == nil {
+        conn.Close()
+        return nil, "out of memory"
+    }
+    tc.conn = conn
+    tc.is_server = false
+    tc.handshake_done = false
+    tc.plain_pos = 0
+    tc.plain_len = 0
+    var sni string = cfg != nil ? cfg.server_name : ""
+    if !net_tls_client_handshake(tc, sni) {
+        conn.Close()
+        free(tc)
+        return nil, "tls handshake failed"
+    }
+    return tc, nil
+}
+
+func net__DialTLS(address string, server_name string) (*TlsConn, error) {
+    var cfg TlsConfig
+    cfg.server_name = server_name
+    cfg.timeout_ms = 15000
+    tc, err := net__DialTLSConfig(address, &cfg)
+    return tc, err
+}

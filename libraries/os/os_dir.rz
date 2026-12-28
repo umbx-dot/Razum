@@ -1,0 +1,105 @@
+import (
+    os.filesystem
+)
+
+func os__ReadDir(path string) (*DirEntries, error) {
+    var dir Directory
+    if !open_directory(dir, path) {
+        return nil, "cannot open directory"
+    }
+    var out *DirEntries = new(DirEntries)
+    if out == nil {
+        close_directory(dir)
+        return nil, "out of memory"
+    }
+    out.data = nil
+    out.data_len = 0
+    out.data_cap = 0
+    out.offsets = nil
+    out.is_dirs = nil
+    out.sizes = nil
+    out.count = 0
+    out.cap = 0
+    var name_buf [1024]char
+    for next_entry(dir, name_buf) {
+        var is_d bool = entry_is_directory(dir)
+        var sz int = is_d ? 0 : entry_size(dir)
+        if !os_dir_entries_push(out, string(&name_buf[0]), is_d, sz) {
+            close_directory(dir)
+            out.Close()
+            return nil, "out of memory"
+        }
+    }
+    close_directory(dir)
+    return out, nil
+}
+
+func os__CopyFile(src string, dst string) error {
+    if !copy_file(src, dst) {
+        return "cannot copy file"
+    }
+    return nil
+}
+
+func os__RemoveAll(path string) error {
+    if !exists(path) {
+        return nil
+    }
+    if !is_directory(path) {
+        if !delete_file(path) {
+            return "cannot remove file"
+        }
+        return nil
+    }
+    entries, err := os__ReadDir(path)
+    if err != nil {
+        return err
+    }
+    var count int = entries.Len()
+    for i := 0; i < count; i++ {
+        var child string = os__PathJoin(path, entries.Name(i))
+        var rerr error = os__RemoveAll(child)
+        if rerr != nil {
+            entries.Close()
+            return rerr
+        }
+    }
+    entries.Close()
+    if !delete_directory(path) {
+        return "cannot remove directory"
+    }
+    return nil
+}
+
+func os_walk_rec(path string, is_dir bool, fn func(string, bool)) error {
+    fn(path, is_dir)
+    if !is_dir {
+        return nil
+    }
+    entries, err := os__ReadDir(path)
+    if err != nil {
+        return err
+    }
+    var count int = entries.Len()
+    for i := 0; i < count; i++ {
+        var child string = os__PathJoin(path, entries.Name(i))
+        var child_dir bool = entries.IsDir(i)
+        var werr error = os_walk_rec(child, child_dir, fn)
+        if werr != nil {
+            entries.Close()
+            return werr
+        }
+    }
+    entries.Close()
+    return nil
+}
+
+func os__Walk(root string, fn func(string, bool)) error {
+    if fn == nil {
+        return "nil walk callback"
+    }
+    if !exists(root) {
+        return "path not found"
+    }
+    return os_walk_rec(root, is_directory(root), fn)
+}

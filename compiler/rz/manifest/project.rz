@@ -33,7 +33,7 @@ func rz_project_platforms(table *RzTomlNode) int {
 
 func rz_load_project(path string, profile string, profile_set bool, platform i32, architecture i32) *RzProject {
     var keys []string = {"manifest_version", "project", "profile", "target", "dependencies"}
-    var metadata_keys []string = {"name", "version", "platforms", "profile", "optimize", "keep_asm", "cpu", "verify"}
+    var metadata_keys []string = {"name", "version", "platforms", "profile", "optimize", "keep_asm", "cpu", "verify", "test"}
     var project *RzProject = new(RzProject)
     if project == nil {
         rz_fail("out of memory")

@@ -1,0 +1,37 @@
+func net__ListenUnix(path string) (*NetListener, error) {
+    sock, err := net_unix_open_listen(path)
+    if err != nil {
+        return nil, err
+    }
+    var ln *NetListener = new(NetListener)
+    if ln == nil {
+        net_close(sock)
+        return nil, "out of memory"
+    }
+    ln.socket = sock
+    ln.open = true
+    ln.nonblock = false
+    ln.poll_desc = 0
+    ln.address.length = 0
+    return ln, nil
+}
+
+func net__DialUnix(path string) (*NetConn, error) {
+    sock, err := net_unix_open_dial(path)
+    if err != nil {
+        return nil, err
+    }
+    var conn *NetConn = new(NetConn)
+    if conn == nil {
+        net_close(sock)
+        return nil, "out of memory"
+    }
+    conn.socket = sock
+    conn.open = true
+    conn.is_udp = false
+    conn.nonblock = false
+    conn.poll_desc = 0
+    conn.peer.length = 0
+    conn.local.length = 0
+    return conn, nil
+}

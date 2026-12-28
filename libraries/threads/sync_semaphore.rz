@@ -1,0 +1,63 @@
+import (
+    threads.system
+)
+
+type Semaphore struct {
+    count i32
+    lock int
+    cond int
+}
+
+func threads__NewSemaphore(permits int) *Semaphore {
+    var sem *Semaphore = new(Semaphore)
+    if sem == nil {
+        return nil
+    }
+    sem.count = permits < 0 ? i32(0) : i32(permits)
+    sem.lock = 0
+    sem.cond = 0
+    return sem
+}
+
+func (sem *Semaphore) Acquire() {
+    if sem == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&sem.lock)
+    for sem.count <= 0 {
+        SleepConditionVariableSRW(&sem.cond, &sem.lock, INFINITE, 0)
+    }
+    sem.count--
+    ReleaseSRWLockExclusive(&sem.lock)
+}
+
+func (sem *Semaphore) TryAcquire() bool {
+    if sem == nil {
+        return false
+    }
+    AcquireSRWLockExclusive(&sem.lock)
+    var ok bool = false
+    if sem.count > 0 {
+        sem.count--
+        ok = true
+    }
+    ReleaseSRWLockExclusive(&sem.lock)
+    return ok
+}
+
+func (sem *Semaphore) Release() {
+    if sem == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&sem.lock)
+    sem.count++
+    WakeConditionVariable(&sem.cond)
+    ReleaseSRWLockExclusive(&sem.lock)
+}
+
+func (sem *Semaphore) Free() {
+    if sem == nil {
+        return
+    }
+    free(sem)
+}

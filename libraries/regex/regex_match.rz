@@ -1,0 +1,57 @@
+import (
+    text
+)
+
+func __rx_substr_heap(s string, start int, end int) string {
+    if start < 0 {
+        start = 0
+    }
+    var n int = length(s)
+    if end > n {
+        end = n
+    }
+    if start >= end {
+        return ""
+    }
+    var take int = end - start
+    var buf *char = new(char, take + 1)
+    if buf == nil {
+        return ""
+    }
+    for i := 0; i < take; i++ {
+        buf[i] = s[start + i]
+    }
+    buf[take] = "\0"
+    return string(buf)
+}
+
+func (m *RegexMatch) Close() {
+    if m == nil {
+        return
+    }
+    m.text = ""
+    free(m)
+}
+
+func (ms *RegexMatches) Len() int {
+    return ms == nil ? 0 : ms.count
+}
+
+func (ms *RegexMatches) Get(i int) *RegexMatch {
+    if ms == nil || ms.items == nil || i < 0 || i >= ms.count {
+        return nil
+    }
+    return &ms.items[i]
+}
+
+func (ms *RegexMatches) Close() {
+    if ms == nil {
+        return
+    }
+    if ms.items != nil {
+        free(ms.items)
+        ms.items = nil
+    }
+    ms.count = 0
+    free(ms)
+}

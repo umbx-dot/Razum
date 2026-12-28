@@ -1,0 +1,25 @@
+const TOML_STRING i32 = 1
+const TOML_INT i32 = 2
+const TOML_FLOAT i32 = 3
+const TOML_BOOL i32 = 4
+const TOML_LIST i32 = 5
+
+type TomlEntry struct {
+    key_off int
+    val_off int
+    kind i32
+    list_start int
+    list_len int
+}
+
+type TomlDoc struct {
+    buf *char
+    buf_len int
+    buf_cap int
+    entries *TomlEntry
+    entry_count int
+    entry_cap int
+    items *int
+    item_count int
+    item_cap int
+}

@@ -1,0 +1,59 @@
+import (
+    linux
+    text
+)
+
+func net_unix_open_listen(path string) (int, error) {
+    var size int = length(path)
+    if size <= 0 || size > 107 {
+        return -1, "invalid unix socket path"
+    }
+    var sock int = system_call(SYS_SOCKET, AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, 0)
+    if sock < 0 {
+        return -1, "cannot open unix socket"
+    }
+    system_call(SYS_UNLINKAT, AT_FDCWD, int(path), 0, 0)
+    var addr [110]byte
+    for i := i32(0); i < 110; i++ {
+        addr[i] = 0
+    }
+    addr[0] = byte(AF_UNIX)
+    addr[1] = 0
+    for i := 0; i < size; i++ {
+        addr[i + 2] = byte(path[i])
+    }
+    if system_call(SYS_BIND, sock, int(&addr[0]), size + 3, 0) < 0 {
+        system_call(SYS_CLOSE, sock, 0, 0, 0)
+        return -1, "unix bind failed"
+    }
+    if system_call(SYS_LISTEN, sock, 128, 0, 0) < 0 {
+        system_call(SYS_CLOSE, sock, 0, 0, 0)
+        return -1, "unix listen failed"
+    }
+    return sock, nil
+}
+
+func net_unix_open_dial(path string) (int, error) {
+    var size int = length(path)
+    if size <= 0 || size > 107 {
+        return -1, "invalid unix socket path"
+    }
+    var sock int = system_call(SYS_SOCKET, AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, 0)
+    if sock < 0 {
+        return -1, "cannot open unix socket"
+    }
+    var addr [110]byte
+    for i := i32(0); i < 110; i++ {
+        addr[i] = 0
+    }
+    addr[0] = byte(AF_UNIX)
+    addr[1] = 0
+    for i := 0; i < size; i++ {
+        addr[i + 2] = byte(path[i])
+    }
+    if system_call(SYS_CONNECT, sock, int(&addr[0]), size + 3, 0) < 0 {
+        system_call(SYS_CLOSE, sock, 0, 0, 0)
+        return -1, "unix connect failed"
+    }
+    return sock, nil
+}

@@ -1,0 +1,132 @@
+import (
+    json.types
+    json.write
+    text
+)
+
+type JsonBuilder struct {
+    out JsonOutput
+    is_array bool
+    has_items bool
+    failed bool
+}
+
+func json_builder_new(is_array bool) *JsonBuilder {
+    var b *JsonBuilder = new(JsonBuilder)
+    if b == nil {
+        return nil
+    }
+    var cap int = 256
+    var data *char = new(char, cap)
+    if data == nil {
+        free(b)
+        return nil
+    }
+    b.out.data = data
+    b.out.capacity = cap
+    b.out.used = 1
+    b.out.depth = 0
+    b.out.root = true
+    b.is_array = is_array
+    b.has_items = false
+    b.failed = false
+    data[0] = is_array ? "[" : "{"
+    return b
+}
+
+func json_builder_ensure(b *JsonBuilder, need int) bool {
+    if b == nil || b.failed {
+        return false
+    }
+    if b.out.used + need <= b.out.capacity {
+        return true
+    }
+    var next int = b.out.capacity * 2
+    for next < b.out.used + need {
+        next = next * 2
+    }
+    var data *char = new(char, next)
+    if data == nil {
+        b.failed = true
+        return false
+    }
+    for i := 0; i < b.out.used; i++ {
+        data[i] = b.out.data[i]
+    }
+    free(b.out.data)
+    b.out.data = data
+    b.out.capacity = next
+    return true
+}
+
+func json_builder_raw(b *JsonBuilder, raw string) {
+    var n int = length(raw)
+    if !json_builder_ensure(b, n + 2) {
+        return
+    }
+    for i := 0; i < n; i++ {
+        b.out.data[b.out.used + i] = raw[i]
+    }
+    b.out.used += n
+}
+
+func json_builder_quoted(b *JsonBuilder, val string) {
+    var n int = length(val)
+    if !json_builder_ensure(b, n * 6 + 4) {
+        return
+    }
+    var rc i32 = json_emit_quoted(&b.out, val, i32(n), b.out.capacity - 2)
+    if rc < 0 {
+        b.failed = true
+    }
+}
+
+func json_builder_begin_key(b *JsonBuilder, key string) {
+    if b.has_items {
+        json_builder_raw(b, ",")
+    }
+    b.has_items = true
+    json_builder_quoted(b, key)
+    json_builder_raw(b, ":")
+}
+
+func json_builder_begin_elem(b *JsonBuilder) {
+    if b.has_items {
+        json_builder_raw(b, ",")
+    }
+    b.has_items = true
+}
+
+func json__Object() *JsonBuilder {
+    return json_builder_new(false)
+}
+
+func json__Array() *JsonBuilder {
+    return json_builder_new(true)
+}
+
+func (b *JsonBuilder) String() string {
+    if b == nil || b.failed || b.out.data == nil {
+        return clone("")
+    }
+    var buf []char = make([]char, b.out.used + 2)
+    for i := 0; i < b.out.used; i++ {
+        buf[i] = b.out.data[i]
+    }
+    buf[b.out.used] = b.is_array ? "]" : "}"
+    buf[b.out.used + 1] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func (b *JsonBuilder) Close() {
+    if b == nil {
+        return
+    }
+    if b.out.data != nil {
+        free(b.out.data)
+        b.out.data = nil
+    }
+    b.out.capacity = 0
+    b.out.used = 0
+    free(b)
+}

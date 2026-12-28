@@ -68,10 +68,20 @@
 <li><a href="/docs/stdlib/threads/">threads</a></li>
 <li><a href="/docs/stdlib/crypt/">crypt</a></li>
 <li><a href="/docs/stdlib/json/">json</a></li>
-<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/text/">text</a></li>
 <li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
 <li><a href="/docs/stdlib/archive/">archive</a></li>
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
@@ -88,7 +98,8 @@
 <pre><code class="lang-razum">import (
     &quot;http&quot;
 )</code></pre><h2>Fields</h2>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>open</code></td><td><code>bool</code></td></tr><tr><td><code>binary</code></td><td><code>bool</code></td></tr><tr><td><code>close_code</code></td><td><code>i32</code></td></tr><tr><td><code>max_message</code></td><td><code>i32</code></td></tr><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>native_one</code></td><td><code>int</code></td></tr><tr><td><code>native_two</code></td><td><code>int</code></td></tr><tr><td><code>state</code></td><td><code>*void</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>open</code></td><td><code>bool</code></td></tr><tr><td><code>binary</code></td><td><code>bool</code></td></tr><tr><td><code>close_code</code></td><td><code>i32</code></td></tr><tr><td><code>max_message</code></td><td><code>i32</code></td></tr><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>native_one</code></td><td><code>int</code></td></tr><tr><td><code>native_two</code></td><td><code>int</code></td></tr><tr><td><code>state</code></td><td><code>*void</code></td></tr></tbody></table></div><h2>Methods</h2>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/http/HttpWebSocket.SendText/"><code>HttpWebSocket.SendText</code></a></td><td><code>func (ws *HttpWebSocket) SendText(message string) error</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpWebSocket.SendBinary/"><code>HttpWebSocket.SendBinary</code></a></td><td><code>func (ws *HttpWebSocket) SendBinary(data []byte) error</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpWebSocket.Receive/"><code>HttpWebSocket.Receive</code></a></td><td><code>func (ws *HttpWebSocket) Receive(buffer []byte) (int, error)</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpWebSocket.Close/"><code>HttpWebSocket.Close</code></a></td><td><code>func (ws *HttpWebSocket) Close()</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type HttpWebSocket struct {
     open bool
     binary bool

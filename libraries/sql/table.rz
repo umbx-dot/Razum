@@ -1,0 +1,150 @@
+import (
+    text
+)
+
+func sql_find_table(db *SqlDB, name string) int {
+    for i := 0; i < db.table_count; i++ {
+        if sql_eq_ci(string(db.tables[i].name), name) {
+            return i
+        }
+    }
+    return -1
+}
+
+func sql_find_col(t *SqlTable, name string) int {
+    for i := 0; i < t.col_count; i++ {
+        if sql_eq_ci(string(t.cols[i].name), name) {
+            return i
+        }
+    }
+    return -1
+}
+
+func sql_free_row(row *SqlRow) {
+    if row.vals != nil {
+        for i := 0; i < row.count; i++ {
+            sql_val_free(&row.vals[i])
+        }
+        free(row.vals)
+        row.vals = nil
+    }
+    row.count = 0
+}
+
+func sql_free_table(t *SqlTable) {
+    if t.name != nil {
+        free(t.name)
+        t.name = nil
+    }
+    if t.cols != nil {
+        for i := 0; i < t.col_count; i++ {
+            if t.cols[i].name != nil {
+                free(t.cols[i].name)
+                t.cols[i].name = nil
+            }
+        }
+        free(t.cols)
+        t.cols = nil
+    }
+    if t.rows != nil {
+        for i := 0; i < t.row_count; i++ {
+            sql_free_row(&t.rows[i])
+        }
+        free(t.rows)
+        t.rows = nil
+    }
+    t.col_count = 0
+    t.col_cap = 0
+    t.row_count = 0
+    t.row_cap = 0
+}
+
+func sql_add_table(db *SqlDB, name string) int {
+    if db.table_count + 1 > db.table_cap {
+        var ncap int = db.table_cap
+        if ncap < 8 {
+            ncap = 8
+        }
+        for ncap < db.table_count + 1 {
+            ncap = ncap * 2
+        }
+        var nt *SqlTable = new(SqlTable, ncap)
+        if nt == nil {
+            return -1
+        }
+        for i := 0; i < db.table_count; i++ {
+            nt[i] = db.tables[i]
+        }
+        if db.tables != nil {
+            free(db.tables)
+        }
+        db.tables = nt
+        db.table_cap = ncap
+    }
+    var idx int = db.table_count
+    db.tables[idx].name = sql_dup(name)
+    db.tables[idx].cols = nil
+    db.tables[idx].col_count = 0
+    db.tables[idx].col_cap = 0
+    db.tables[idx].rows = nil
+    db.tables[idx].row_count = 0
+    db.tables[idx].row_cap = 0
+    db.table_count++
+    return idx
+}
+
+func sql_table_add_col(t *SqlTable, name string, kind i32) bool {
+    if t.col_count + 1 > t.col_cap {
+        var ncap int = t.col_cap
+        if ncap < 8 {
+            ncap = 8
+        }
+        for ncap < t.col_count + 1 {
+            ncap = ncap * 2
+        }
+        var nc *SqlCol = new(SqlCol, ncap)
+        if nc == nil {
+            return false
+        }
+        for i := 0; i < t.col_count; i++ {
+            nc[i] = t.cols[i]
+        }
+        if t.cols != nil {
+            free(t.cols)
+        }
+        t.cols = nc
+        t.col_cap = ncap
+    }
+    t.cols[t.col_count].name = sql_dup(name)
+    t.cols[t.col_count].kind = kind
+    t.col_count++
+    return true
+}
+
+func sql_table_add_row(t *SqlTable, vals *SqlVal, count int) bool {
+    if t.row_count + 1 > t.row_cap {
+        var ncap int = t.row_cap
+        if ncap < 16 {
+            ncap = 16
+        }
+        for ncap < t.row_count + 1 {
+            ncap = ncap * 2
+        }
+        var nr *SqlRow = new(SqlRow, ncap)
+        if nr == nil {
+            return false
+        }
+        for i := 0; i < t.row_count; i++ {
+            nr[i] = t.rows[i]
+        }
+        if t.rows != nil {
+            free(t.rows)
+        }
+        t.rows = nr
+        t.row_cap = ncap
+    }
+    t.rows[t.row_count].vals = vals
+    t.rows[t.row_count].count = count
+    t.row_count++
+    return true
+}

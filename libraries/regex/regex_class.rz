@@ -1,0 +1,72 @@
+func __rx_escape_byte(esc char) i32 {
+    if esc == "n" {
+        return 10
+    }
+    if esc == "r" {
+        return 13
+    }
+    if esc == "t" {
+        return 9
+    }
+    return i32(byte(esc))
+}
+
+func __rx_parse_class(re *Regex, pat string, n int, pos *int) (i32, error) {
+    var i int = *pos + 1
+    var negated bool = false
+    if i < n && pat[i] == "^" {
+        negated = true
+        i++
+    }
+    var cid i32 = __rx_add_class(re, negated)
+    if cid < 0 {
+        return -1, "out of memory"
+    }
+    var first bool = true
+    for i < n && (pat[i] != "]" || first) {
+        first = false
+        var start_b i32 = 0
+        var is_esc_class bool = false
+        if pat[i] == "\\" {
+            i++
+            if i >= n {
+                return -1, "trailing backslash in character class"
+            }
+            is_esc_class = __rx_class_add_escape(&re.classes[cid], pat[i])
+            if !is_esc_class {
+                start_b = __rx_escape_byte(pat[i])
+            }
+        } else {
+            start_b = i32(byte(pat[i]))
+        }
+        i++
+        if is_esc_class {
+            continue
+        }
+        if i + 1 < n && pat[i] == "-" && pat[i + 1] != "]" {
+            i++
+            var end_b i32 = 0
+            if pat[i] == "\\" {
+                i++
+                if i >= n {
+                    return -1, "trailing backslash in range"
+                }
+                end_b = __rx_escape_byte(pat[i])
+            } else {
+                end_b = i32(byte(pat[i]))
+            }
+            i++
+            if start_b > end_b {
+                return -1, "invalid character class range"
+            }
+            __rx_class_range(&re.classes[cid], start_b, end_b)
+        } else {
+            __rx_class_set(&re.classes[cid], start_b)
+        }
+    }
+    if i >= n || pat[i] != "]" {
+        return -1, "unclosed character class"
+    }
+    *pos = i + 1
+    return cid, nil
+}

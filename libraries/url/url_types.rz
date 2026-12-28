@@ -1,0 +1,26 @@
+type Url struct {
+    scheme string
+    host string
+    port string
+    path string
+    raw_query string
+    fragment string
+    buf *char
+}
+
+func (u *Url) Close() {
+    if u == nil {
+        return
+    }
+    u.scheme = ""
+    u.host = ""
+    u.port = ""
+    u.path = ""
+    u.raw_query = ""
+    u.fragment = ""
+    if u.buf != nil {
+        free(u.buf)
+        u.buf = nil
+    }
+    free(u)
+}

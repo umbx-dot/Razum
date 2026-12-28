@@ -1,0 +1,56 @@
+import (
+    text
+    windows
+)
+
+var __os_win_sig_handler func(int) = nil
+
+func os_win_ctrl_trampoline(ctrl u32) i32 {
+    if __os_win_sig_handler != nil {
+        __os_win_sig_handler(int(ctrl))
+        return 1
+    }
+    return 0
+}
+
+func os_create_exclusive(path string) bool {
+    var wide [1024]u16
+    if to_utf16(wide, path) < 0 {
+        return false
+    }
+    var h int = CreateFileW(wide, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0)
+    if h == INVALID_HANDLE_VALUE {
+        return false
+    }
+    CloseHandle(h)
+    return true
+}
+
+func os_hostname(buf []char) int {
+    if buf.length <= 1 {
+        return 0
+    }
+    var sz u32 = u32(buf.length - 1)
+    if GetComputerNameA(&buf[0], &sz) == 0 {
+        buf[0] = "\0"
+        return 0
+    }
+    buf[sz] = "\0"
+    return int(sz)
+}
+
+func os_setenv(key string, value string) error {
+    if SetEnvironmentVariableA(key, value) == 0 {
+        return "cannot set environment variable"
+    }
+    return nil
+}
+
+func os_on_signal(sig int, handler func(int)) bool {
+    if handler == nil {
+        __os_win_sig_handler = nil
+        return SetConsoleCtrlHandler(os_win_ctrl_trampoline, 0) != 0
+    }
+    __os_win_sig_handler = handler
+    return SetConsoleCtrlHandler(os_win_ctrl_trampoline, 1) != 0
+}

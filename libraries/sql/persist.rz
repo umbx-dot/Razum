@@ -1,0 +1,129 @@
+import (
+    os
+    text
+)
+
+func sql_sb_reserve(buf **char, len int, cap *int, needed int) bool {
+    if needed <= *cap {
+        return true
+    }
+    var ncap int = *cap
+    if ncap < 256 {
+        ncap = 256
+    }
+    for ncap < needed {
+        ncap = ncap * 2
+    }
+    var nb *char = new(char, ncap)
+    if nb == nil {
+        return false
+    }
+    var old *char = *buf
+    for i := 0; i < len; i++ {
+        nb[i] = old[i]
+    }
+    if old != nil {
+        free(old)
+    }
+    *buf = nb
+    *cap = ncap
+    return true
+}
+
+func sql_sb_push(buf **char, len *int, cap *int, ch char) {
+    if sql_sb_reserve(buf, *len, cap, *len + 2) {
+        var b *char = *buf
+        b[*len] = ch
+        *len++
+        b[*len] = "\0"
+    }
+}
+
+func sql_sb_str(buf **char, len *int, cap *int, s string) {
+    var n int = length(s)
+    if sql_sb_reserve(buf, *len, cap, *len + n + 1) {
+        var b *char = *buf
+        for i := 0; i < n; i++ {
+            b[*len + i] = s[i]
+        }
+        *len += n
+        b[*len] = "\0"
+    }
+}
+
+func sql_sb_escaped(buf **char, len *int, cap *int, s string) {
+    var n int = length(s)
+    for i := 0; i < n; i++ {
+        var ch char = s[i]
+        if ch == "\\" {
+            sql_sb_str(buf, len, cap, "\\\\")
+        } else if ch == "\n" {
+            sql_sb_str(buf, len, cap, "\\n")
+        } else if ch == "\r" {
+            sql_sb_str(buf, len, cap, "\\r")
+        } else if ch == "\t" {
+            sql_sb_str(buf, len, cap, "\\t")
+        } else {
+            sql_sb_push(buf, len, cap, ch)
+        }
+    }
+}
+
+func sql_save_db(db *SqlDB) error {
+    if db == nil || !db.persistent || db.path == nil {
+        return nil
+    }
+    var buf *char = nil
+    var len int = 0
+    var cap int = 0
+    sql_sb_str(&buf, &len, &cap, "RZSQL1\n")
+    for ti := 0; ti < db.table_count; ti++ {
+        var t *SqlTable = &db.tables[ti]
+        sql_sb_str(&buf, &len, &cap, "T\t")
+        sql_sb_escaped(&buf, &len, &cap, string(t.name))
+        sql_sb_push(&buf, &len, &cap, "\n")
+        for ci := 0; ci < t.col_count; ci++ {
+            sql_sb_str(&buf, &len, &cap, "C\t")
+            var kbuf [16]char
+            int_to_text(kbuf, int(t.cols[ci].kind))
+            sql_sb_str(&buf, &len, &cap, string(&kbuf[0]))
+            sql_sb_push(&buf, &len, &cap, "\t")
+            sql_sb_escaped(&buf, &len, &cap, string(t.cols[ci].name))
+            sql_sb_push(&buf, &len, &cap, "\n")
+        }
+        for ri := 0; ri < t.row_count; ri++ {
+            sql_sb_str(&buf, &len, &cap, "R\n")
+            var r *SqlRow = &t.rows[ri]
+            for ci := 0; ci < r.count; ci++ {
+                var v *SqlVal = &r.vals[ci]
+                if v.kind == SQL_NULL {
+                    sql_sb_str(&buf, &len, &cap, "V\t0\t\n")
+                } else if v.kind == SQL_INT {
+                    sql_sb_str(&buf, &len, &cap, "V\t2\t")
+                    sql_sb_str(&buf, &len, &cap, sql_val_to_string(v))
+                    sql_sb_push(&buf, &len, &cap, "\n")
+                } else if v.kind == SQL_FLOAT {
+                    sql_sb_str(&buf, &len, &cap, "V\t3\t")
+                    sql_sb_str(&buf, &len, &cap, sql_val_to_string(v))
+                    sql_sb_push(&buf, &len, &cap, "\n")
+                } else {
+                    sql_sb_str(&buf, &len, &cap, "V\t1\t")
+                    sql_sb_escaped(&buf, &len, &cap, sql_val_to_string(v))
+                    sql_sb_push(&buf, &len, &cap, "\n")
+                }
+            }
+        }
+    }
+    var path_s string = string(db.path)
+    var tmp_s string = text__Join(path_s, ".tmp")
+    var out string = buf != nil ? string(buf) : ""
+    err := os__WriteFile(tmp_s, out)
+    if buf != nil {
+        free(buf)
+    }
+    if err != nil {
+        return err
+    }
+    rerr := os__Rename(tmp_s, path_s)
+    return rerr
+}

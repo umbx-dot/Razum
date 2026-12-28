@@ -1,0 +1,74 @@
+import (
+    http.client
+    http.websocket
+    text
+)
+
+func http__WebSocketDial(url string) (*HttpWebSocket, error) {
+    var ws *HttpWebSocket = new(HttpWebSocket)
+    if ws == nil {
+        return nil, "out of memory"
+    }
+    ws.open = false
+    ws.binary = false
+    ws.close_code = 0
+    ws.max_message = 1048576
+    ws.socket = -1
+    ws.native_one = 0
+    ws.native_two = 0
+    ws.state = nil
+    var status i32 = http_wss_open(ws, url, 15000, 1048576, "")
+    if status != 0 {
+        free(ws)
+        return nil, "websocket dial failed"
+    }
+    return ws, nil
+}
+
+func (ws *HttpWebSocket) SendText(message string) error {
+    if ws == nil || !ws.open {
+        return "websocket closed"
+    }
+    var n i32 = i32(length(message))
+    var ptr *byte = n > 0 ? (*byte)(message) : nil
+    var status i32 = http_wss_send(ws, ptr, n, false, 15000)
+    if status != 0 {
+        return "websocket send failed"
+    }
+    return nil
+}
+
+func (ws *HttpWebSocket) SendBinary(data []byte) error {
+    if ws == nil || !ws.open {
+        return "websocket closed"
+    }
+    var n i32 = i32(data.length)
+    var ptr *byte = n > 0 ? &data[0] : nil
+    var status i32 = http_wss_send(ws, ptr, n, true, 15000)
+    if status != 0 {
+        return "websocket send failed"
+    }
+    return nil
+}
+
+func (ws *HttpWebSocket) Receive(buffer []byte) (int, error) {
+    if ws == nil || !ws.open {
+        return 0, "websocket closed"
+    }
+    if buffer.length == 0 {
+        return 0, nil
+    }
+    var n i32 = http_wss_receive(ws, &buffer[0], i32(buffer.length), 15000)
+    if n < 0 {
+        return 0, n == HTTP_WSS_CLOSED ? "EOF" : "websocket receive failed"
+    }
+    return int(n), nil
+}
+
+func (ws *HttpWebSocket) Close() {
+    if ws == nil {
+        return
+    }
+    http_wss_close(ws)
+    free(ws)
+}

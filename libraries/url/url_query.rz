@@ -1,0 +1,107 @@
+import (
+    text
+)
+
+func __url_query_lookup(raw_query string, key string) (string, bool) {
+    var n int = length(raw_query)
+    if n == 0 {
+        return clone(""), false
+    }
+    var start int = 0
+    for start <= n {
+        var end int = start
+        for end < n && raw_query[end] != "&" {
+            end++
+        }
+        if end > start {
+            var eq int = __url_find_char(raw_query, start, end, "=")
+            var k_end int = eq >= 0 ? eq : end
+            var raw_k string = __url_slice(raw_query, start, k_end)
+            var dec_k string = url__Decode(raw_k)
+            if equals(dec_k, key) {
+                if eq >= 0 {
+                    var raw_v string = __url_slice(raw_query, eq + 1, end)
+                    return url__Decode(raw_v), true
+                }
+                return clone(""), true
+            }
+        }
+        start = end + 1
+    }
+    return clone(""), false
+}
+
+func (u *Url) Query(key string) string {
+    if u == nil {
+        return clone("")
+    }
+    var val string
+    var found bool
+    val, found = __url_query_lookup(u.raw_query, key)
+    if !found {
+        return clone("")
+    }
+    return clone(val)
+}
+
+func (u *Url) HasQuery(key string) bool {
+    if u == nil {
+        return false
+    }
+    var val string
+    var found bool
+    val, found = __url_query_lookup(u.raw_query, key)
+    return found
+}
+
+func __url_append(buf []char, out int, s string) int {
+    var n int = length(s)
+    for i := 0; i < n; i++ {
+        buf[out] = s[i]
+        out++
+    }
+    return out
+}
+
+func (u *Url) String() string {
+    if u == nil {
+        return clone("")
+    }
+    var total int = length(u.scheme) + 3 + length(u.host) + 2 + length(u.port) + 1 + length(u.path) + 1 + length(u.raw_query) + 1 + length(u.fragment) + 4
+    var buf []char = make([]char, total)
+    var out int = 0
+    if length(u.scheme) > 0 {
+        out = __url_append(buf, out, u.scheme)
+        out = __url_append(buf, out, "://")
+    }
+    if length(u.host) > 0 {
+        var is_ipv6 bool = __url_find_char(u.host, 0, length(u.host), ":") >= 0
+        if is_ipv6 {
+            buf[out] = "["
+            out++
+        }
+        out = __url_append(buf, out, u.host)
+        if is_ipv6 {
+            buf[out] = "]"
+            out++
+        }
+        if length(u.port) > 0 {
+            buf[out] = ":"
+            out++
+            out = __url_append(buf, out, u.port)
+        }
+    }
+    out = __url_append(buf, out, u.path)
+    if length(u.raw_query) > 0 {
+        buf[out] = "?"
+        out++
+        out = __url_append(buf, out, u.raw_query)
+    }
+    if length(u.fragment) > 0 {
+        buf[out] = "#"
+        out++
+        out = __url_append(buf, out, u.fragment)
+    }
+    buf[out] = "\0"
+    return clone(string(&buf[0]))
+}

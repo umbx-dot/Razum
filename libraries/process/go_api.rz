@@ -1,0 +1,117 @@
+import (
+    text
+)
+
+type ProcessOutput struct {
+    exit_code int
+    stdout *char
+    stdout_len int
+    timed_out bool
+}
+
+func (o *ProcessOutput) Stdout() string {
+    if o == nil || o.stdout == nil {
+        return clone("")
+    }
+    return clone(string(o.stdout))
+}
+
+func (o *ProcessOutput) Close() {
+    if o == nil {
+        return
+    }
+    if o.stdout != nil {
+        free(o.stdout)
+        o.stdout = nil
+    }
+    o.stdout_len = 0
+    free(o)
+}
+
+func process_build_command(program string, args string) string {
+    var plen int = length(program)
+    var alen int = length(args)
+    var needs_quote bool = find_char(program, " ") >= 0
+    var total int = plen + (needs_quote ? 2 : 0) + (alen > 0 ? alen + 1 : 0)
+    var buf []char = make([]char, total + 1)
+    var pos int = 0
+    if needs_quote {
+        buf[pos] = "\""
+        pos++
+    }
+    for i := 0; i < plen; i++ {
+        buf[pos] = program[i]
+        pos++
+    }
+    if needs_quote {
+        buf[pos] = "\""
+        pos++
+    }
+    if alen > 0 {
+        buf[pos] = " "
+        pos++
+        for i := 0; i < alen; i++ {
+            buf[pos] = args[i]
+            pos++
+        }
+    }
+    buf[pos] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func process_exec(dir string, program string, args string, timeout_ms int) (*ProcessOutput, error) {
+    if length(program) == 0 {
+        return nil, "empty program"
+    }
+    var cmd string = process_build_command(program, args)
+    var limits ProcessLimits
+    limits.timeout_milliseconds = timeout_ms > 0 ? u32(timeout_ms) : 30000
+    limits.max_output = 4194304
+    limits.max_memory = 0
+    limits.max_processes = 0
+    var result ProcessResult
+    var ok bool = process_run(result, cmd, "", dir, limits)
+    if !ok {
+        process_free(result)
+        return nil, "failed to run process"
+    }
+    var out *ProcessOutput = new(ProcessOutput)
+    if out == nil {
+        process_free(result)
+        return nil, "out of memory"
+    }
+    out.exit_code = int(result.exit_code)
+    out.stdout = result.output
+    out.stdout_len = result.output_length
+    out.timed_out = result.timed_out
+    if out.stdout != nil {
+        out.stdout[out.stdout_len] = "\0"
+    }
+    return out, nil
+}
+
+func process__Run(program string, args string) (*ProcessOutput, error) {
+    out, err := process_exec("", program, args, 30000)
+    return out, err
+}
+
+func process__RunInDir(dir string, program string, args string) (*ProcessOutput, error) {
+    out, err := process_exec(dir, program, args, 30000)
+    return out, err
+}
+
+func process__RunTimeout(program string, args string, timeout_ms int) (*ProcessOutput, error) {
+    out, err := process_exec("", program, args, timeout_ms)
+    return out, err
+}
+
+func process__CpuCount() int {
+    return process_cpu_count()
+}
+
+func process__Kill(pid int) error {
+    if pid <= 0 {
+        return "invalid pid"
+    }
+    return process_kill_pid(pid)
+}

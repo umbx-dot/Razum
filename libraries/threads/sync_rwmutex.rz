@@ -1,0 +1,61 @@
+import (
+    threads.system
+)
+
+type RWMutex struct {
+    lock int
+    cond int
+    readers int
+    writer bool
+    wait_writers int
+}
+
+func (rw *RWMutex) RLock() {
+    if rw == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&rw.lock)
+    for rw.writer || rw.wait_writers > 0 {
+        SleepConditionVariableSRW(&rw.cond, &rw.lock, INFINITE, 0)
+    }
+    rw.readers++
+    ReleaseSRWLockExclusive(&rw.lock)
+}
+
+func (rw *RWMutex) RUnlock() {
+    if rw == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&rw.lock)
+    if rw.readers > 0 {
+        rw.readers--
+    }
+    if rw.readers == 0 {
+        WakeAllConditionVariable(&rw.cond)
+    }
+    ReleaseSRWLockExclusive(&rw.lock)
+}
+
+func (rw *RWMutex) Lock() {
+    if rw == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&rw.lock)
+    rw.wait_writers++
+    for rw.writer || rw.readers > 0 {
+        SleepConditionVariableSRW(&rw.cond, &rw.lock, INFINITE, 0)
+    }
+    rw.wait_writers--
+    rw.writer = true
+    ReleaseSRWLockExclusive(&rw.lock)
+}
+
+func (rw *RWMutex) Unlock() {
+    if rw == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&rw.lock)
+    rw.writer = false
+    WakeAllConditionVariable(&rw.cond)
+    ReleaseSRWLockExclusive(&rw.lock)
+}

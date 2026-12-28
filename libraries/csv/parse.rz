@@ -1,0 +1,77 @@
+import (
+    text
+)
+
+func csv_parse_into(doc *CsvDoc, src string) error {
+    var n int = length(src)
+    var i int = 0
+    for i < n {
+        var row_start int = doc.cell_count
+        var cols int = 0
+        var done_row bool = false
+        for !done_row {
+            var cell_off int = doc.data_len
+            if i < n && src[i] == "\"" {
+                i++
+                var closed bool = false
+                for i < n {
+                    if src[i] == "\"" {
+                        if i + 1 < n && src[i + 1] == "\"" {
+                            if !csv_doc_push_char(doc, "\"") {
+                                return "out of memory"
+                            }
+                            i += 2
+                        } else {
+                            i++
+                            closed = true
+                            break
+                        }
+                    } else {
+                        if !csv_doc_push_char(doc, src[i]) {
+                            return "out of memory"
+                        }
+                        i++
+                    }
+                }
+                if !closed {
+                    return "unterminated quoted field"
+                }
+                for i < n && src[i] != "," && src[i] != "\n" && src[i] != "\r" {
+                    i++
+                }
+            } else {
+                for i < n && src[i] != "," && src[i] != "\n" && src[i] != "\r" {
+                    if !csv_doc_push_char(doc, src[i]) {
+                        return "out of memory"
+                    }
+                    i++
+                }
+            }
+            if !csv_doc_push_char(doc, "\0") {
+                return "out of memory"
+            }
+            if !csv_doc_push_cell(doc, cell_off) {
+                return "out of memory"
+            }
+            cols++
+            if i >= n {
+                done_row = true
+            } else if src[i] == "," {
+                i++
+            } else if src[i] == "\r" {
+                i++
+                if i < n && src[i] == "\n" {
+                    i++
+                }
+                done_row = true
+            } else if src[i] == "\n" {
+                i++
+                done_row = true
+            }
+        }
+        if !csv_doc_add_row(doc, row_start, cols) {
+            return "out of memory"
+        }
+    }
+    return nil
+}

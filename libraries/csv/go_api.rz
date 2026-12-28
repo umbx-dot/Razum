@@ -1,0 +1,155 @@
+import (
+    os
+    text
+)
+
+func csv__Parse(src string) (*CsvDoc, error) {
+    var doc *CsvDoc = new(CsvDoc)
+    if doc == nil {
+        return nil, "out of memory"
+    }
+    doc.data = nil
+    doc.data_len = 0
+    doc.data_cap = 0
+    doc.cell_offsets = nil
+    doc.cell_count = 0
+    doc.cell_cap = 0
+    doc.row_starts = nil
+    doc.row_lens = nil
+    doc.row_count = 0
+    doc.row_cap = 0
+    var err error = csv_parse_into(doc, src)
+    if err != nil {
+        doc.Close()
+        return nil, err
+    }
+    return doc, nil
+}
+
+func csv__ReadFile(path string) (*CsvDoc, error) {
+    src, err := os__ReadFile(path)
+    if err != nil {
+        return nil, err
+    }
+    doc, perr := csv__Parse(src)
+    return doc, perr
+}
+
+func (doc *CsvDoc) RowCount() int {
+    if doc == nil {
+        return 0
+    }
+    return doc.row_count
+}
+
+func (doc *CsvDoc) ColCount(row int) int {
+    if doc == nil || row < 0 || row >= doc.row_count {
+        return 0
+    }
+    return doc.row_lens[row]
+}
+
+func (doc *CsvDoc) Cell(row int, col int) string {
+    if doc == nil || row < 0 || row >= doc.row_count {
+        return clone("")
+    }
+    if col < 0 || col >= doc.row_lens[row] {
+        return clone("")
+    }
+    var idx int = doc.row_starts[row] + col
+    var off int = doc.cell_offsets[idx]
+    return clone(string(&doc.data[off]))
+}
+
+func (doc *CsvDoc) Close() {
+    if doc == nil {
+        return
+    }
+    if doc.data != nil {
+        free(doc.data)
+        doc.data = nil
+    }
+    if doc.cell_offsets != nil {
+        free(doc.cell_offsets)
+        doc.cell_offsets = nil
+    }
+    if doc.row_starts != nil {
+        free(doc.row_starts)
+        doc.row_starts = nil
+    }
+    if doc.row_lens != nil {
+        free(doc.row_lens)
+        doc.row_lens = nil
+    }
+    free(doc)
+}
+
+func csv__NewWriter() *CsvWriter {
+    var w *CsvWriter = new(CsvWriter)
+    if w == nil {
+        return nil
+    }
+    w.buf = nil
+    w.len = 0
+    w.cap = 0
+    csv_reserve_chars(&w.buf, &w.cap, 64)
+    if w.buf != nil {
+        w.buf[0] = "\0"
+    }
+    return w
+}
+
+func (w *CsvWriter) WriteRow(fields []string) {
+    if w == nil {
+        return
+    }
+    for i := 0; i < fields.length; i++ {
+        if i > 0 {
+            csv_writer_push(w, ",")
+        }
+        var f string = fields[i]
+        var flen int = length(f)
+        var quote bool = false
+        for j := 0; j < flen; j++ {
+            var ch char = f[j]
+            if ch == "," || ch == "\"" || ch == "\n" || ch == "\r" {
+                quote = true
+                break
+            }
+        }
+        if quote {
+            csv_writer_push(w, "\"")
+            for j := 0; j < flen; j++ {
+                var ch char = f[j]
+                if ch == "\"" {
+                    csv_writer_push(w, "\"")
+                }
+                csv_writer_push(w, ch)
+            }
+            csv_writer_push(w, "\"")
+        } else {
+            for j := 0; j < flen; j++ {
+                csv_writer_push(w, f[j])
+            }
+        }
+    }
+    csv_writer_push(w, "\n")
+}
+
+func (w *CsvWriter) String() string {
+    if w == nil || w.buf == nil {
+        return clone("")
+    }
+    return clone(string(w.buf))
+}
+
+func (w *CsvWriter) Close() {
+    if w == nil {
+        return
+    }
+    if w.buf != nil {
+        free(w.buf)
+        w.buf = nil
+    }
+    free(w)
+}

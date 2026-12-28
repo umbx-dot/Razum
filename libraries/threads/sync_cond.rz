@@ -1,0 +1,44 @@
+import (
+    threads.mutex
+    threads.system
+)
+
+type Cond struct {
+    seq i32
+    mu *Mutex
+    inner int
+}
+
+func threads__NewCond(mu *Mutex) *Cond {
+    var cond *Cond = new(Cond)
+    if cond == nil {
+        return nil
+    }
+    cond.seq = 0
+    cond.mu = mu
+    cond.inner = 0
+    return cond
+}
+
+func (cond *Cond) Wait() {
+    if cond == nil || cond.mu == nil {
+        return
+    }
+    SleepConditionVariableSRW(&cond.inner, &cond.mu.lock, INFINITE, 0)
+}
+
+func (cond *Cond) Signal() {
+    if cond == nil {
+        return
+    }
+    cond.seq++
+    WakeConditionVariable(&cond.inner)
+}
+
+func (cond *Cond) Broadcast() {
+    if cond == nil {
+        return
+    }
+    cond.seq++
+    WakeAllConditionVariable(&cond.inner)
+}

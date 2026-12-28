@@ -1,0 +1,49 @@
+func img_put_u16_le(buf []byte, off int, v u32) {
+    buf[off] = byte(v & 255)
+    buf[off + 1] = byte((v >> 8) & 255)
+}
+
+func img_put_u32_le(buf []byte, off int, v u32) {
+    buf[off] = byte(v & 255)
+    buf[off + 1] = byte((v >> 8) & 255)
+    buf[off + 2] = byte((v >> 16) & 255)
+    buf[off + 3] = byte((v >> 24) & 255)
+}
+
+func img_put_u32_be(buf []byte, off int, v u32) {
+    buf[off] = byte((v >> 24) & 255)
+    buf[off + 1] = byte((v >> 16) & 255)
+    buf[off + 2] = byte((v >> 8) & 255)
+    buf[off + 3] = byte(v & 255)
+}
+
+func img_get_u16_le(data []byte, off int) u32 {
+    return u32(data[off]) | (u32(data[off + 1]) << 8)
+}
+
+func img_get_u32_le(data []byte, off int) u32 {
+    return u32(data[off]) | (u32(data[off + 1]) << 8) | (u32(data[off + 2]) << 16) | (u32(data[off + 3]) << 24)
+}
+
+func img_get_i32_le(data []byte, off int) int {
+    var v u32 = img_get_u32_le(data, off)
+    if (v & 2147483648) != 0 {
+        return int(v) - 4294967296
+    }
+    return int(v)
+}
+
+func img_get_u32_be(data []byte, off int) u32 {
+    return (u32(data[off]) << 24) | (u32(data[off + 1]) << 16) | (u32(data[off + 2]) << 8) | u32(data[off + 3])
+}
+
+func img_match4(data []byte, off int, a byte, b byte, c byte, d byte) bool {
+    if off + 4 > data.length {
+        return false
+    }
+    return data[off] == a && data[off + 1] == b && data[off + 2] == c && data[off + 3] == d
+}
+
+func img_abs_int(x int) int {
+    return x < 0 ? -x : x
+}

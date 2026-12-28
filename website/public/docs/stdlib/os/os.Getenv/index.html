@@ -68,10 +68,20 @@
 <li><a href="/docs/stdlib/threads/">threads</a></li>
 <li><a href="/docs/stdlib/crypt/">crypt</a></li>
 <li><a href="/docs/stdlib/json/">json</a></li>
-<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/text/">text</a></li>
 <li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
 <li><a href="/docs/stdlib/archive/">archive</a></li>
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
@@ -92,6 +102,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>string</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func os__Getenv(name string) string {
+    var overridden *char = os_env_lookup(name)
+    if overridden != nil {
+        return string(overridden)
+    }
     var entries *int = environment_entries()
     if entries == nil {
         return &quot;&quot;

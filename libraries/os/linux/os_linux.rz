@@ -8,6 +8,10 @@ func os__Exit(code int) {
 }
 
 func os__Getenv(name string) string {
+    var overridden *char = os_env_lookup(name)
+    if overridden != nil {
+        return string(overridden)
+    }
     var entries *int = environment_entries()
     if entries == nil {
         return ""

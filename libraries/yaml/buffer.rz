@@ -1,0 +1,144 @@
+import (
+    text
+)
+
+func yaml_reserve_buf(doc *YamlDoc, needed int) bool {
+    if needed <= doc.buf_cap {
+        return true
+    }
+    var ncap int = doc.buf_cap
+    if ncap < 128 {
+        ncap = 128
+    }
+    for ncap < needed {
+        ncap = ncap * 2
+    }
+    var nb *char = new(char, ncap)
+    if nb == nil {
+        return false
+    }
+    for i := 0; i < doc.buf_len; i++ {
+        nb[i] = doc.buf[i]
+    }
+    if doc.buf != nil {
+        free(doc.buf)
+    }
+    doc.buf = nb
+    doc.buf_cap = ncap
+    return true
+}
+
+func yaml_store_str(doc *YamlDoc, s string) int {
+    var n int = length(s)
+    var off int = doc.buf_len
+    if !yaml_reserve_buf(doc, off + n + 1) {
+        return -1
+    }
+    for i := 0; i < n; i++ {
+        doc.buf[off + i] = s[i]
+    }
+    doc.buf[off + n] = "\0"
+    doc.buf_len = off + n + 1
+    return off
+}
+
+func yaml_store_slice(doc *YamlDoc, data *char, n int) int {
+    var off int = doc.buf_len
+    if !yaml_reserve_buf(doc, off + n + 1) {
+        return -1
+    }
+    for i := 0; i < n; i++ {
+        doc.buf[off + i] = data[i]
+    }
+    doc.buf[off + n] = "\0"
+    doc.buf_len = off + n + 1
+    return off
+}
+
+func yaml_reserve_items(doc *YamlDoc, needed int) bool {
+    if needed <= doc.item_cap {
+        return true
+    }
+    var ncap int = doc.item_cap
+    if ncap < 32 {
+        ncap = 32
+    }
+    for ncap < needed {
+        ncap = ncap * 2
+    }
+    var nb *int = new(int, ncap)
+    if nb == nil {
+        return false
+    }
+    for i := 0; i < doc.item_count; i++ {
+        nb[i] = doc.items[i]
+    }
+    if doc.items != nil {
+        free(doc.items)
+    }
+    doc.items = nb
+    doc.item_cap = ncap
+    return true
+}
+
+func yaml_push_item(doc *YamlDoc, val_off int) bool {
+    if !yaml_reserve_items(doc, doc.item_count + 1) {
+        return false
+    }
+    doc.items[doc.item_count] = val_off
+    doc.item_count++
+    return true
+}
+
+func yaml_find(doc *YamlDoc, key string) int {
+    for i := 0; i < doc.entry_count; i++ {
+        if equals(string(&doc.buf[doc.entries[i].key_off]), key) {
+            return i
+        }
+    }
+    return -1
+}
+
+func yaml_set_entry(doc *YamlDoc, key string, val_off int, kind i32, list_start int, list_len int) int {
+    var existing int = yaml_find(doc, key)
+    if existing >= 0 {
+        doc.entries[existing].val_off = val_off
+        doc.entries[existing].kind = kind
+        doc.entries[existing].list_start = list_start
+        doc.entries[existing].list_len = list_len
+        return existing
+    }
+    if doc.entry_count + 1 > doc.entry_cap {
+        var ncap int = doc.entry_cap
+        if ncap < 32 {
+            ncap = 32
+        }
+        for ncap < doc.entry_count + 1 {
+            ncap = ncap * 2
+        }
+        var nb *YamlEntry = new(YamlEntry, ncap)
+        if nb == nil {
+            return -1
+        }
+        for i := 0; i < doc.entry_count; i++ {
+            nb[i] = doc.entries[i]
+        }
+        if doc.entries != nil {
+            free(doc.entries)
+        }
+        doc.entries = nb
+        doc.entry_cap = ncap
+    }
+    var koff int = yaml_store_str(doc, key)
+    if koff < 0 {
+        return -1
+    }
+    var idx int = doc.entry_count
+    doc.entries[idx].key_off = koff
+    doc.entries[idx].val_off = val_off
+    doc.entries[idx].kind = kind
+    doc.entries[idx].list_start = list_start
+    doc.entries[idx].list_len = list_len
+    doc.entry_count++
+    return idx
+}

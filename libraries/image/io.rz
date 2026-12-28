@@ -1,0 +1,46 @@
+import (
+    os
+    text
+)
+
+func image__Save(img *Image, path string) error {
+    if img == nil {
+        return "nil image"
+    }
+    var low string = text__ToLower(path)
+    var data []byte = make([]byte, 0)
+    if ends_with(low, ".png") {
+        data = image__EncodePNG(img)
+    } else if ends_with(low, ".bmp") {
+        data = image__EncodeBMP(img)
+    } else if ends_with(low, ".ppm") {
+        data = image__EncodePPM(img)
+    } else {
+        return "unsupported image extension"
+    }
+    if data.length == 0 {
+        return "encode failed"
+    }
+    err := os__WriteBytes(path, data)
+    return err
+}
+
+func image__Load(path string) (*Image, error) {
+    data, err := os__ReadBytes(path)
+    if err != nil {
+        return nil, err
+    }
+    if data.length >= 8 && data[0] == 137 && data[1] == 80 && data[2] == 78 && data[3] == 71 {
+        img, perr := image__DecodePNG(data)
+        return img, perr
+    }
+    if data.length >= 2 && data[0] == 66 && data[1] == 77 {
+        img, berr := image__DecodeBMP(data)
+        return img, berr
+    }
+    if data.length >= 2 && data[0] == 80 && data[1] == 54 {
+        img, merr := image__DecodePPM(data)
+        return img, merr
+    }
+    return nil, "unrecognized image format"
+}

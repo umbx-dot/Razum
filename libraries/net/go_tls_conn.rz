@@ -1,0 +1,78 @@
+func (tc *TlsConn) Read(buffer []byte) (int, error) {
+    if tc == nil || tc.conn == nil || !tc.handshake_done {
+        return 0, "tls connection closed"
+    }
+    if buffer.length == 0 {
+        return 0, nil
+    }
+    if tc.plain_pos < tc.plain_len {
+        var avail int = tc.plain_len - tc.plain_pos
+        var n int = avail < buffer.length ? avail : buffer.length
+        for i := 0; i < n; i++ {
+            buffer[i] = tc.plain_buf[tc.plain_pos + i]
+        }
+        tc.plain_pos += n
+        return n, nil
+    }
+    for {
+        var itype i32 = 0
+        var plain_len int = net_tls_recv_sealed(tc, &itype, tc.plain_buf)
+        if plain_len < 0 {
+            return 0, "tls read failed"
+        }
+        if itype == 21 {
+            return 0, "EOF"
+        }
+        if itype != 23 {
+            continue
+        }
+        tc.plain_pos = 0
+        tc.plain_len = plain_len
+        var n int = plain_len < buffer.length ? plain_len : buffer.length
+        for i := 0; i < n; i++ {
+            buffer[i] = tc.plain_buf[i]
+        }
+        tc.plain_pos = n
+        return n, nil
+    }
+}
+
+func (tc *TlsConn) Write(data []byte) (int, error) {
+    if tc == nil || tc.conn == nil || !tc.handshake_done {
+        return 0, "tls connection closed"
+    }
+    if data.length == 0 {
+        return 0, nil
+    }
+    if !net_tls_send_sealed(tc, 23, &data[0], data.length) {
+        return 0, "tls write failed"
+    }
+    return data.length, nil
+}
+
+func (tc *TlsConn) WriteString(payload string) (int, error) {
+    if tc == nil || tc.conn == nil || !tc.handshake_done {
+        return 0, "tls connection closed"
+    }
+    var size int = length(payload)
+    if size == 0 {
+        return 0, nil
+    }
+    if !net_tls_send_sealed(tc, 23, (*byte)(payload), size) {
+        return 0, "tls write failed"
+    }
+    return size, nil
+}
+
+func (tc *TlsConn) Close() error {
+    if tc == nil {
+        return nil
+    }
+    if tc.conn != nil {
+        tc.conn.Close()
+        tc.conn = nil
+    }
+    tc.handshake_done = false
+    free(tc)
+    return nil
+}

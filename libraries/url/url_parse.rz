@@ -1,0 +1,162 @@
+import (
+    text
+)
+
+func __url_slice(s string, start int, end int) string {
+    if start < 0 {
+        start = 0
+    }
+    var n int = length(s)
+    if end > n {
+        end = n
+    }
+    if start >= end {
+        return clone("")
+    }
+    var take int = end - start
+    var buf []char = make([]char, take + 1)
+    for i := 0; i < take; i++ {
+        buf[i] = s[start + i]
+    }
+    buf[take] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func __url_find_char(s string, start int, end int, ch char) int {
+    for i := start; i < end; i++ {
+        if s[i] == ch {
+            return i
+        }
+    }
+    return -1
+}
+
+func __url_is_scheme_char(c char, first bool) bool {
+    if (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") {
+        return true
+    }
+    if first {
+        return false
+    }
+    return (c >= "0" && c <= "9") || c == "+" || c == "-" || c == "."
+}
+
+func __url_valid_port(s string, start int, end int) bool {
+    if start >= end {
+        return true
+    }
+    for i := start; i < end; i++ {
+        if s[i] < "0" || s[i] > "9" {
+            return false
+        }
+    }
+    return true
+}
+
+func __url_put_part(buf *char, off *int, raw string, start int, end int) string {
+    if start >= end {
+        return ""
+    }
+    var begin int = *off
+    for i := start; i < end; i++ {
+        buf[*off] = raw[i]
+        *off = *off + 1
+    }
+    buf[*off] = "\0"
+    *off = *off + 1
+    return string(&buf[begin])
+}
+
+func url__Parse(raw string) (*Url, error) {
+    var n int = length(raw)
+    if n == 0 {
+        return nil, "empty url"
+    }
+    var buf *char = new(char, n + 16)
+    if buf == nil {
+        return nil, "out of memory"
+    }
+    var u *Url = new(Url)
+    if u == nil {
+        free(buf)
+        return nil, "out of memory"
+    }
+    u.buf = buf
+    u.scheme = ""
+    u.host = ""
+    u.port = ""
+    u.path = ""
+    u.raw_query = ""
+    u.fragment = ""
+    var off int = 0
+    var pos int = 0
+    var scheme_end int = -1
+    if __url_is_scheme_char(raw[0], true) {
+        var i int = 1
+        for i < n && __url_is_scheme_char(raw[i], false) {
+            i++
+        }
+        if i + 2 < n && raw[i] == ":" && raw[i + 1] == "/" && raw[i + 2] == "/" {
+            scheme_end = i
+        }
+    }
+    if scheme_end >= 0 {
+        u.scheme = __url_put_part(buf, &off, raw, 0, scheme_end)
+        pos = scheme_end + 3
+        var auth_end int = pos
+        for auth_end < n && raw[auth_end] != "/" && raw[auth_end] != "?" && raw[auth_end] != "#" {
+            auth_end++
+        }
+        var at int = -1
+        for i := pos; i < auth_end; i++ {
+            if raw[i] == "@" {
+                at = i
+            }
+        }
+        var hstart int = at >= 0 ? at + 1 : pos
+        if hstart >= auth_end {
+            u.Close()
+            return nil, "empty host in url"
+        }
+        if raw[hstart] == "[" {
+            var close int = __url_find_char(raw, hstart + 1, auth_end, "]")
+            if close < 0 {
+                u.Close()
+                return nil, "unclosed ipv6 bracket in url"
+            }
+            u.host = __url_put_part(buf, &off, raw, hstart + 1, close)
+            if close + 1 < auth_end {
+                if raw[close + 1] != ":" || !__url_valid_port(raw, close + 2, auth_end) {
+                    u.Close()
+                    return nil, "invalid port in url"
+                }
+                u.port = __url_put_part(buf, &off, raw, close + 2, auth_end)
+            }
+        } else {
+            var colon int = __url_find_char(raw, hstart, auth_end, ":")
+            if colon >= 0 {
+                if !__url_valid_port(raw, colon + 1, auth_end) {
+                    u.Close()
+                    return nil, "invalid port in url"
+                }
+                u.host = __url_put_part(buf, &off, raw, hstart, colon)
+                u.port = __url_put_part(buf, &off, raw, colon + 1, auth_end)
+            } else {
+                u.host = __url_put_part(buf, &off, raw, hstart, auth_end)
+            }
+        }
+        pos = auth_end
+    }
+    var frag_pos int = __url_find_char(raw, pos, n, "#")
+    var before_frag int = frag_pos >= 0 ? frag_pos : n
+    if frag_pos >= 0 {
+        u.fragment = __url_put_part(buf, &off, raw, frag_pos + 1, n)
+    }
+    var q_pos int = __url_find_char(raw, pos, before_frag, "?")
+    var path_end int = q_pos >= 0 ? q_pos : before_frag
+    if q_pos >= 0 {
+        u.raw_query = __url_put_part(buf, &off, raw, q_pos + 1, before_frag)
+    }
+    u.path = __url_put_part(buf, &off, raw, pos, path_end)
+    return u, nil
+}

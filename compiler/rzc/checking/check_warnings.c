@@ -156,7 +156,7 @@ void check_program_warnings(Program *program, bool requires_main) {
         if (strcmp(imp->name, "text") == 0 && program->native_text) {
             continue;
         }
-        if (strcmp(imp->name, "program") == 0) {
+        if (strcmp(imp->name, "program") == 0 || strcmp(imp->name, "testing") == 0) {
             continue;
         }
         diagnostic_source_path = imp->source_path;
@@ -172,7 +172,8 @@ void check_program_warnings(Program *program, bool requires_main) {
                 continue;
             }
             if (strcmp(fn->name, "main") == 0 || strcmp(fn->name, "DllMain") == 0 ||
-                strncmp(fn->name, "__rz_", 5) == 0 || fn->name[0] == '@' || fn->name[0] == '_') {
+                strncmp(fn->name, "__rz_", 5) == 0 || strncmp(fn->name, "test_", 5) == 0 ||
+                fn->name[0] == '@' || fn->name[0] == '_') {
                 continue;
             }
             if (any_user_asm_mentions(program, fn->name, NULL)) {

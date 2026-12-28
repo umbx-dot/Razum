@@ -17,6 +17,7 @@ static const char USAGE[] =
     "  --run                Build and run immediately (host target)\n"
     "  --check              Type-check only; emit no output\n"
     "  --verify             Verify contracts, bounds & overflow before building\n"
+    "  --test               Run inline test_* functions before building\n"
     "  -I <dir>             Add module search directory\n"
     "\n"
     "Output modes:\n"
@@ -27,6 +28,7 @@ static const char USAGE[] =
     "\n"
     "Tools & info:\n"
     "  doc [topic]          Quick terminal docs (tldr) for packages, symbols & recipes\n"
+    "  test                 Discover and run inline test_* functions in a file\n"
     "  verify [--json]      Formally verify contracts, bounds, div-by-zero & overflow\n"
     "  --fmt [-w]           Format Razum source (use -w to edit in place)\n"
     "  --migrate-v4         Migrate a Razum 0.3 file to 0.4 syntax\n"
@@ -108,45 +110,27 @@ bool parse_options(int argc, char **argv, Options *options) {
                 return usage_error("-I needs a folder", "");
             }
             list_push(&import_folders, argv[++index]);
-        } else if (strcmp(argument, "-O") == 0) {
-            options->optimize = true;
-        } else if (strcmp(argument, "-march=znver3") == 0) {
-            options->optimize = true;
-            options->zen3 = true;
-        } else if (strcmp(argument, "-S") == 0) {
-            options->asm_only = true;
-        } else if (strcmp(argument, "--asm") == 0) {
-            options->keep_asm = true;
-        } else if (strcmp(argument, "--check") == 0) {
-            options->check_only = true;
-        } else if (strcmp(argument, "--stdin") == 0) {
-            options->read_stdin = true;
-        } else if (strcmp(argument, "--dll") == 0) {
-            options->dll = true;
-        } else if (strcmp(argument, "--object") == 0) {
-            options->object = true;
-        } else if (strcmp(argument, "--shared") == 0) {
-            options->shared = true;
-        } else if (strcmp(argument, "--run") == 0) {
-            options->run = true;
-        } else if (strcmp(argument, "--gui") == 0) {
-            options->window_program = 1;
-        } else if (strcmp(argument, "--console") == 0) {
-            options->window_program = -1;
-        } else if (strcmp(argument, "--symbols") == 0) {
-            options->symbols = true;
-        } else if (strcmp(argument, "--migrate-v4") == 0 || strcmp(argument, "--convert-tov4") == 0) {
-            options->migrate_v4 = true;
-        } else if (strcmp(argument, "--fmt") == 0 || (index == 1 && strcmp(argument, "fmt") == 0)) {
-            options->format_only = true;
-        } else if (index == 1 && strcmp(argument, "verify") == 0) {
-            options->verify_only = true;
-        } else if (strcmp(argument, "--verify") == 0) {
-            options->verify_build = true;
-        } else if (strcmp(argument, "--json") == 0) {
-            options->verify_json = true;
-        } else if (strcmp(argument, "-w") == 0) {
-            options->format_write = true;
+        } else if (strcmp(argument, "-O") == 0) { options->optimize = true;
+        } else if (strcmp(argument, "-march=znver3") == 0) { options->optimize = true; options->zen3 = true;
+        } else if (strcmp(argument, "-S") == 0) { options->asm_only = true;
+        } else if (strcmp(argument, "--asm") == 0) { options->keep_asm = true;
+        } else if (strcmp(argument, "--check") == 0) { options->check_only = true;
+        } else if (strcmp(argument, "--stdin") == 0) { options->read_stdin = true;
+        } else if (strcmp(argument, "--dll") == 0) { options->dll = true;
+        } else if (strcmp(argument, "--object") == 0) { options->object = true;
+        } else if (strcmp(argument, "--shared") == 0) { options->shared = true;
+        } else if (strcmp(argument, "--run") == 0) { options->run = true;
+        } else if (strcmp(argument, "--gui") == 0) { options->window_program = 1;
+        } else if (strcmp(argument, "--console") == 0) { options->window_program = -1;
+        } else if (strcmp(argument, "--symbols") == 0) { options->symbols = true;
+        } else if (strcmp(argument, "--migrate-v4") == 0 || strcmp(argument, "--convert-tov4") == 0) { options->migrate_v4 = true;
+        } else if (strcmp(argument, "--fmt") == 0 || (index == 1 && strcmp(argument, "fmt") == 0)) { options->format_only = true;
+        } else if (index == 1 && strcmp(argument, "verify") == 0) { options->verify_only = true;
+        } else if (strcmp(argument, "--verify") == 0) { options->verify_build = true;
+        } else if (index == 1 && strcmp(argument, "test") == 0) { options->test_only = true;
+        } else if (strcmp(argument, "--test") == 0) { options->test_build = true;
+        } else if (strcmp(argument, "--json") == 0) { options->verify_json = true;
+        } else if (strcmp(argument, "-w") == 0) { options->format_write = true;
         } else if (strcmp(argument, "--source") == 0) {
             if (index + 1 >= argc) {
                 return usage_error("--source needs a library path", "");

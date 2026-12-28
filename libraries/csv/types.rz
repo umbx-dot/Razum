@@ -1,0 +1,18 @@
+type CsvDoc struct {
+    data *char
+    data_len int
+    data_cap int
+    cell_offsets *int
+    cell_count int
+    cell_cap int
+    row_starts *int
+    row_lens *int
+    row_count int
+    row_cap int
+}
+
+type CsvWriter struct {
+    buf *char
+    len int
+    cap int
+}

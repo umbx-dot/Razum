@@ -1,0 +1,186 @@
+type RxPatch struct {
+    state i32
+    field i32
+    next i32
+}
+
+type RxFrag struct {
+    start i32
+    head i32
+    tail i32
+}
+
+func __rx_new_patch(patches *RxPatch, pcount *i32, pcap i32, state i32, field i32) i32 {
+    if *pcount >= pcap {
+        return -1
+    }
+    var id i32 = *pcount
+    patches[id].state = state
+    patches[id].field = field
+    patches[id].next = -1
+    *pcount = *pcount + 1
+    return id
+}
+
+func __rx_patch_list(re *Regex, patches *RxPatch, head i32, target i32) {
+    var cur i32 = head
+    for cur >= 0 {
+        var st i32 = patches[cur].state
+        if patches[cur].field == 0 {
+            re.states[st].out = target
+        } else {
+            re.states[st].out1 = target
+        }
+        cur = patches[cur].next
+    }
+}
+
+func __rx_concat_patch(patches *RxPatch, a_head i32, a_tail i32, b_head i32) i32 {
+    if a_head < 0 {
+        return b_head
+    }
+    if b_head < 0 {
+        return a_head
+    }
+    patches[a_tail].next = b_head
+    return a_head
+}
+
+func __rx_compile_postfix(re *Regex, toks *RegexTok, tok_len i32) error {
+    var max_p i32 = tok_len * 4 + 16
+    var patches *RxPatch = new(RxPatch, max_p)
+    if patches == nil {
+        return "out of memory"
+    }
+    var pcount i32 = 0
+    var stack []RxFrag = make([]RxFrag, tok_len + 4)
+    var sp i32 = 0
+    for i := i32(0); i < tok_len; i++ {
+        var tk i32 = toks[i].kind
+        var tv i32 = toks[i].val
+        if tk == RX_TOK_LIT || tk == RX_TOK_ANY || tk == RX_TOK_CLASS || tk == RX_TOK_START || tk == RX_TOK_END || tk == RX_TOK_EPS {
+            var sk i32 = RX_EPS
+            var lit byte = 0
+            var cid i32 = -1
+            if tk == RX_TOK_LIT {
+                sk = RX_LITERAL
+                lit = byte(tv)
+            } else if tk == RX_TOK_ANY {
+                sk = RX_ANY
+            } else if tk == RX_TOK_CLASS {
+                sk = RX_CLASS
+                cid = tv
+            } else if tk == RX_TOK_START {
+                sk = RX_ANCHOR_START
+            } else if tk == RX_TOK_END {
+                sk = RX_ANCHOR_END
+            }
+            var s i32 = __rx_add_state(re, sk, lit, cid, -1, -1)
+            var p i32 = __rx_new_patch(patches, &pcount, max_p, s, 0)
+            if s < 0 || p < 0 {
+                free(patches)
+                return "out of memory"
+            }
+            stack[sp].start = s
+            stack[sp].head = p
+            stack[sp].tail = p
+            sp++
+        } else if tk == RX_TOK_CAT {
+            if sp < 2 {
+                free(patches)
+                return "invalid regex concatenation"
+            }
+            var e2 RxFrag = stack[sp - 1]
+            var e1 RxFrag = stack[sp - 2]
+            sp -= 2
+            __rx_patch_list(re, patches, e1.head, e2.start)
+            stack[sp].start = e1.start
+            stack[sp].head = e2.head
+            stack[sp].tail = e2.tail
+            sp++
+        } else if tk == RX_TOK_ALT {
+            if sp < 2 {
+                free(patches)
+                return "invalid regex alternation"
+            }
+            var e2 RxFrag = stack[sp - 1]
+            var e1 RxFrag = stack[sp - 2]
+            sp -= 2
+            var s i32 = __rx_add_state(re, RX_SPLIT, 0, -1, e1.start, e2.start)
+            if s < 0 {
+                free(patches)
+                return "out of memory"
+            }
+            stack[sp].start = s
+            stack[sp].head = __rx_concat_patch(patches, e1.head, e1.tail, e2.head)
+            stack[sp].tail = e2.tail >= 0 ? e2.tail : e1.tail
+            sp++
+        } else if tk == RX_TOK_QUEST {
+            if sp < 1 {
+                free(patches)
+                return "invalid optional quantifier"
+            }
+            var e RxFrag = stack[sp - 1]
+            sp--
+            var s i32 = __rx_add_state(re, RX_SPLIT, 0, -1, e.start, -1)
+            var p i32 = __rx_new_patch(patches, &pcount, max_p, s, 1)
+            if s < 0 || p < 0 {
+                free(patches)
+                return "out of memory"
+            }
+            stack[sp].start = s
+            stack[sp].head = __rx_concat_patch(patches, e.head, e.tail, p)
+            stack[sp].tail = p
+            sp++
+        } else if tk == RX_TOK_STAR {
+            if sp < 1 {
+                free(patches)
+                return "invalid star quantifier"
+            }
+            var e RxFrag = stack[sp - 1]
+            sp--
+            var s i32 = __rx_add_state(re, RX_SPLIT, 0, -1, e.start, -1)
+            var p i32 = __rx_new_patch(patches, &pcount, max_p, s, 1)
+            if s < 0 || p < 0 {
+                free(patches)
+                return "out of memory"
+            }
+            __rx_patch_list(re, patches, e.head, s)
+            stack[sp].start = s
+            stack[sp].head = p
+            stack[sp].tail = p
+            sp++
+        } else if tk == RX_TOK_PLUS {
+            if sp < 1 {
+                free(patches)
+                return "invalid plus quantifier"
+            }
+            var e RxFrag = stack[sp - 1]
+            sp--
+            var s i32 = __rx_add_state(re, RX_SPLIT, 0, -1, e.start, -1)
+            var p i32 = __rx_new_patch(patches, &pcount, max_p, s, 1)
+            if s < 0 || p < 0 {
+                free(patches)
+                return "out of memory"
+            }
+            __rx_patch_list(re, patches, e.head, s)
+            stack[sp].start = e.start
+            stack[sp].head = p
+            stack[sp].tail = p
+            sp++
+        }
+    }
+    if sp != 1 {
+        free(patches)
+        return "invalid regex expression"
+    }
+    var ms i32 = __rx_add_state(re, RX_MATCH, 0, -1, -1, -1)
+    if ms < 0 {
+        free(patches)
+        return "out of memory"
+    }
+    __rx_patch_list(re, patches, stack[0].head, ms)
+    re.start = stack[0].start
+    free(patches)
+    return nil
+}

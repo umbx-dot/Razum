@@ -1,0 +1,78 @@
+import (
+    text
+)
+
+func sql_dup(s string) *char {
+    var n int = length(s)
+    var p *char = new(char, n + 1)
+    if p == nil {
+        return nil
+    }
+    for i := 0; i < n; i++ {
+        p[i] = s[i]
+    }
+    p[n] = "\0"
+    return p
+}
+
+func sql_dup_slice(src *char, n int) *char {
+    var p *char = new(char, n + 1)
+    if p == nil {
+        return nil
+    }
+    for i := 0; i < n; i++ {
+        p[i] = src[i]
+    }
+    p[n] = "\0"
+    return p
+}
+
+func sql_lower_char(ch char) char {
+    if ch >= "A" && ch <= "Z" {
+        return char(int(byte(ch)) + 32)
+    }
+    return ch
+}
+
+func sql_eq_ci(a string, b string) bool {
+    var la int = length(a)
+    var lb int = length(b)
+    if la != lb {
+        return false
+    }
+    for i := 0; i < la; i++ {
+        if sql_lower_char(a[i]) != sql_lower_char(b[i]) {
+            return false
+        }
+    }
+    return true
+}
+
+func sql_like_match(text_s string, pattern string) bool {
+    var ti int = 0
+    var pi int = 0
+    var tlen int = length(text_s)
+    var plen int = length(pattern)
+    var star_p int = -1
+    var star_t int = 0
+    for ti < tlen {
+        if pi < plen && (pattern[pi] == "_" || sql_lower_char(pattern[pi]) == sql_lower_char(text_s[ti])) {
+            ti++
+            pi++
+        } else if pi < plen && pattern[pi] == "%" {
+            star_p = pi
+            star_t = ti
+            pi++
+        } else if star_p >= 0 {
+            pi = star_p + 1
+            star_t++
+            ti = star_t
+        } else {
+            return false
+        }
+    }
+    for pi < plen && pattern[pi] == "%" {
+        pi++
+    }
+    return pi == plen
+}

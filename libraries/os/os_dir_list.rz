@@ -1,0 +1,150 @@
+import (
+    text
+)
+
+type DirEntry struct {
+    name *char
+    is_dir bool
+    size int
+}
+
+type DirEntries struct {
+    data *char
+    data_len int
+    data_cap int
+    offsets *int
+    is_dirs *bool
+    sizes *int
+    count int
+    cap int
+}
+
+func os_dir_entries_grow_data(d *DirEntries, need int) bool {
+    if d.data_len + need <= d.data_cap {
+        return true
+    }
+    var next int = d.data_cap > 0 ? d.data_cap * 2 : 256
+    for next < d.data_len + need {
+        next = next * 2
+    }
+    var buf *char = new(char, next)
+    if buf == nil {
+        return false
+    }
+    for i := 0; i < d.data_len; i++ {
+        buf[i] = d.data[i]
+    }
+    if d.data != nil {
+        free(d.data)
+    }
+    d.data = buf
+    d.data_cap = next
+    return true
+}
+
+func os_dir_entries_push(d *DirEntries, name string, is_dir bool, size int) bool {
+    if d.count >= d.cap {
+        var next int = d.cap > 0 ? d.cap * 2 : 16
+        var noff *int = new(int, next)
+        var ndir *bool = new(bool, next)
+        var nsz *int = new(int, next)
+        if noff == nil || ndir == nil || nsz == nil {
+            if noff != nil {
+                free(noff)
+            }
+            if ndir != nil {
+                free(ndir)
+            }
+            if nsz != nil {
+                free(nsz)
+            }
+            return false
+        }
+        for i := 0; i < d.count; i++ {
+            noff[i] = d.offsets[i]
+            ndir[i] = d.is_dirs[i]
+            nsz[i] = d.sizes[i]
+        }
+        if d.offsets != nil {
+            free(d.offsets)
+        }
+        if d.is_dirs != nil {
+            free(d.is_dirs)
+        }
+        if d.sizes != nil {
+            free(d.sizes)
+        }
+        d.offsets = noff
+        d.is_dirs = ndir
+        d.sizes = nsz
+        d.cap = next
+    }
+    var nlen int = length(name)
+    if !os_dir_entries_grow_data(d, nlen + 1) {
+        return false
+    }
+    var off int = d.data_len
+    for i := 0; i < nlen; i++ {
+        d.data[off + i] = name[i]
+    }
+    d.data[off + nlen] = "\0"
+    d.data_len += nlen + 1
+    d.offsets[d.count] = off
+    d.is_dirs[d.count] = is_dir
+    d.sizes[d.count] = size
+    d.count++
+    return true
+}
+
+func (d *DirEntries) Len() int {
+    if d == nil {
+        return 0
+    }
+    return d.count
+}
+
+func (d *DirEntries) Name(idx int) string {
+    if d == nil || idx < 0 || idx >= d.count {
+        return clone("")
+    }
+    return clone(string(&d.data[d.offsets[idx]]))
+}
+
+func (d *DirEntries) IsDir(idx int) bool {
+    if d == nil || idx < 0 || idx >= d.count {
+        return false
+    }
+    return d.is_dirs[idx]
+}
+
+func (d *DirEntries) Size(idx int) int {
+    if d == nil || idx < 0 || idx >= d.count {
+        return 0
+    }
+    return d.sizes[idx]
+}
+
+func (d *DirEntries) Close() {
+    if d == nil {
+        return
+    }
+    if d.data != nil {
+        free(d.data)
+        d.data = nil
+    }
+    if d.offsets != nil {
+        free(d.offsets)
+        d.offsets = nil
+    }
+    if d.is_dirs != nil {
+        free(d.is_dirs)
+        d.is_dirs = nil
+    }
+    if d.sizes != nil {
+        free(d.sizes)
+        d.sizes = nil
+    }
+    d.count = 0
+    d.cap = 0
+    free(d)
+}

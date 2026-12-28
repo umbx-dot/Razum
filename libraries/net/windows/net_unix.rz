@@ -1,0 +1,7 @@
+func net_unix_open_listen(path string) (int, error) {
+    return -1, "unix sockets are not supported on windows"
+}
+
+func net_unix_open_dial(path string) (int, error) {
+    return -1, "unix sockets are not supported on windows"
+}

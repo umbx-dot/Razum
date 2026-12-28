@@ -1,0 +1,135 @@
+import (
+    os
+    text
+)
+
+func yaml__Parse(src string) (*YamlDoc, error) {
+    var doc *YamlDoc = new(YamlDoc)
+    if doc == nil {
+        return nil, "out of memory"
+    }
+    doc.buf = nil
+    doc.buf_len = 0
+    doc.buf_cap = 0
+    doc.entries = nil
+    doc.entry_count = 0
+    doc.entry_cap = 0
+    doc.items = nil
+    doc.item_count = 0
+    doc.item_cap = 0
+    var err error = yaml_parse_into(doc, src)
+    if err != nil {
+        doc.Close()
+        return nil, err
+    }
+    return doc, nil
+}
+
+func yaml__ReadFile(path string) (*YamlDoc, error) {
+    src, err := os__ReadFile(path)
+    if err != nil {
+        return nil, err
+    }
+    doc, perr := yaml__Parse(src)
+    return doc, perr
+}
+
+func (doc *YamlDoc) Has(key string) bool {
+    if doc == nil {
+        return false
+    }
+    return yaml_find(doc, key) >= 0
+}
+
+func (doc *YamlDoc) GetString(key string) (string, bool) {
+    if doc == nil {
+        return clone(""), false
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 || doc.entries[idx].kind == YAML_LIST || doc.entries[idx].kind == YAML_NULL {
+        return clone(""), false
+    }
+    return clone(string(&doc.buf[doc.entries[idx].val_off])), true
+}
+
+func (doc *YamlDoc) GetInt(key string) (int, bool) {
+    if doc == nil {
+        return 0, false
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 || doc.entries[idx].kind != YAML_INT {
+        return 0, false
+    }
+    return parse_int(string(&doc.buf[doc.entries[idx].val_off])), true
+}
+
+func (doc *YamlDoc) GetBool(key string) (bool, bool) {
+    if doc == nil {
+        return false, false
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 || doc.entries[idx].kind != YAML_BOOL {
+        return false, false
+    }
+    return equals(string(&doc.buf[doc.entries[idx].val_off]), "true"), true
+}
+
+func (doc *YamlDoc) GetFloat(key string) (float, bool) {
+    if doc == nil {
+        return 0.0, false
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 {
+        return 0.0, false
+    }
+    var kind i32 = doc.entries[idx].kind
+    if kind != YAML_FLOAT && kind != YAML_INT {
+        return 0.0, false
+    }
+    return parse_double(string(&doc.buf[doc.entries[idx].val_off])), true
+}
+
+func (doc *YamlDoc) ListLen(key string) int {
+    if doc == nil {
+        return 0
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 || doc.entries[idx].kind != YAML_LIST {
+        return 0
+    }
+    return doc.entries[idx].list_len
+}
+
+func (doc *YamlDoc) ListAt(key string, index int) (string, bool) {
+    if doc == nil {
+        return clone(""), false
+    }
+    var idx int = yaml_find(doc, key)
+    if idx < 0 || doc.entries[idx].kind != YAML_LIST {
+        return clone(""), false
+    }
+    if index < 0 || index >= doc.entries[idx].list_len {
+        return clone(""), false
+    }
+    var voff int = doc.items[doc.entries[idx].list_start + index]
+    return clone(string(&doc.buf[voff])), true
+}
+
+func (doc *YamlDoc) Close() {
+    if doc == nil {
+        return
+    }
+    if doc.buf != nil {
+        free(doc.buf)
+        doc.buf = nil
+    }
+    if doc.entries != nil {
+        free(doc.entries)
+        doc.entries = nil
+    }
+    if doc.items != nil {
+        free(doc.items)
+        doc.items = nil
+    }
+    free(doc)
+}

@@ -1,0 +1,121 @@
+func csv_reserve_chars(ptr **char, cur_cap *int, needed int) bool {
+    if needed <= *cur_cap {
+        return true
+    }
+    var ncap int = *cur_cap
+    if ncap < 64 {
+        ncap = 64
+    }
+    for ncap < needed {
+        ncap = ncap * 2
+    }
+    var nb *char = new(char, ncap)
+    if nb == nil {
+        return false
+    }
+    var old *char = *ptr
+    if old != nil {
+        for i := 0; i < *cur_cap; i++ {
+            nb[i] = old[i]
+        }
+        free(old)
+    }
+    *ptr = nb
+    *cur_cap = ncap
+    return true
+}
+
+func csv_reserve_ints(ptr **int, cur_cap *int, needed int) bool {
+    if needed <= *cur_cap {
+        return true
+    }
+    var ncap int = *cur_cap
+    if ncap < 32 {
+        ncap = 32
+    }
+    for ncap < needed {
+        ncap = ncap * 2
+    }
+    var nb *int = new(int, ncap)
+    if nb == nil {
+        return false
+    }
+    var old *int = *ptr
+    if old != nil {
+        for i := 0; i < *cur_cap; i++ {
+            nb[i] = old[i]
+        }
+        free(old)
+    }
+    *ptr = nb
+    *cur_cap = ncap
+    return true
+}
+
+func csv_doc_push_char(doc *CsvDoc, ch char) bool {
+    if !csv_reserve_chars(&doc.data, &doc.data_cap, doc.data_len + 1) {
+        return false
+    }
+    doc.data[doc.data_len] = ch
+    doc.data_len++
+    return true
+}
+
+func csv_doc_push_cell(doc *CsvDoc, offset int) bool {
+    if !csv_reserve_ints(&doc.cell_offsets, &doc.cell_cap, doc.cell_count + 1) {
+        return false
+    }
+    doc.cell_offsets[doc.cell_count] = offset
+    doc.cell_count++
+    return true
+}
+
+func csv_doc_add_row(doc *CsvDoc, start int, count int) bool {
+    if doc.row_count + 1 > doc.row_cap {
+        var ncap int = doc.row_cap
+        if ncap < 32 {
+            ncap = 32
+        }
+        for ncap < doc.row_count + 1 {
+            ncap = ncap * 2
+        }
+        var ns *int = new(int, ncap)
+        var nl *int = new(int, ncap)
+        if ns == nil || nl == nil {
+            if ns != nil {
+                free(ns)
+            }
+            if nl != nil {
+                free(nl)
+            }
+            return false
+        }
+        for i := 0; i < doc.row_count; i++ {
+            ns[i] = doc.row_starts[i]
+            nl[i] = doc.row_lens[i]
+        }
+        if doc.row_starts != nil {
+            free(doc.row_starts)
+        }
+        if doc.row_lens != nil {
+            free(doc.row_lens)
+        }
+        doc.row_starts = ns
+        doc.row_lens = nl
+        doc.row_cap = ncap
+    }
+    doc.row_starts[doc.row_count] = start
+    doc.row_lens[doc.row_count] = count
+    doc.row_count++
+    return true
+}
+
+func csv_writer_push(w *CsvWriter, ch char) bool {
+    if !csv_reserve_chars(&w.buf, &w.cap, w.len + 2) {
+        return false
+    }
+    w.buf[w.len] = ch
+    w.len++
+    w.buf[w.len] = "\0"
+    return true
+}

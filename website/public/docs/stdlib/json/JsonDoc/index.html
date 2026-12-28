@@ -68,10 +68,20 @@
 <li><a href="/docs/stdlib/threads/">threads</a></li>
 <li><a href="/docs/stdlib/crypt/">crypt</a></li>
 <li><a href="/docs/stdlib/json/" class="active">json</a></li>
-<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/text/">text</a></li>
 <li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
 <li><a href="/docs/stdlib/archive/">archive</a></li>
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
@@ -89,7 +99,7 @@
     &quot;json&quot;
 )</code></pre><h2>Fields</h2>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>source</code></td><td><code>*char</code></td></tr><tr><td><code>tokens</code></td><td><code>*JsonToken</code></td></tr><tr><td><code>count</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Methods</h2>
-<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/json/JsonDoc.Close/"><code>JsonDoc.Close</code></a></td><td><code>func (doc *JsonDoc) Close()</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.Has/"><code>JsonDoc.Has</code></a></td><td><code>func (doc *JsonDoc) Has(key string) bool</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetInt/"><code>JsonDoc.GetInt</code></a></td><td><code>func (doc *JsonDoc) GetInt(key string) (int, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetString/"><code>JsonDoc.GetString</code></a></td><td><code>func (doc *JsonDoc) GetString(key string) (string, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetBool/"><code>JsonDoc.GetBool</code></a></td><td><code>func (doc *JsonDoc) GetBool(key string) (bool, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetFloat/"><code>JsonDoc.GetFloat</code></a></td><td><code>func (doc *JsonDoc) GetFloat(key string) (float, bool)</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/json/JsonDoc.Close/"><code>JsonDoc.Close</code></a></td><td><code>func (doc *JsonDoc) Close()</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.Has/"><code>JsonDoc.Has</code></a></td><td><code>func (doc *JsonDoc) Has(key string) bool</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetInt/"><code>JsonDoc.GetInt</code></a></td><td><code>func (doc *JsonDoc) GetInt(key string) (int, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetString/"><code>JsonDoc.GetString</code></a></td><td><code>func (doc *JsonDoc) GetString(key string) (string, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetBool/"><code>JsonDoc.GetBool</code></a></td><td><code>func (doc *JsonDoc) GetBool(key string) (bool, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetFloat/"><code>JsonDoc.GetFloat</code></a></td><td><code>func (doc *JsonDoc) GetFloat(key string) (float, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.Root/"><code>JsonDoc.Root</code></a></td><td><code>func (doc *JsonDoc) Root() (*JsonValue, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetObject/"><code>JsonDoc.GetObject</code></a></td><td><code>func (doc *JsonDoc) GetObject(key string) (*JsonValue, bool)</code></td></tr><tr><td><a href="/docs/stdlib/json/JsonDoc.GetArray/"><code>JsonDoc.GetArray</code></a></td><td><code>func (doc *JsonDoc) GetArray(key string) (*JsonValue, bool)</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type JsonDoc struct {
     source *char
     tokens *JsonToken

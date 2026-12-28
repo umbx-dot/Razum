@@ -68,10 +68,20 @@
 <li><a href="/docs/stdlib/threads/">threads</a></li>
 <li><a href="/docs/stdlib/crypt/">crypt</a></li>
 <li><a href="/docs/stdlib/json/">json</a></li>
-<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/text/">text</a></li>
 <li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
 <li><a href="/docs/stdlib/archive/">archive</a></li>
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
@@ -89,7 +99,7 @@
     &quot;http&quot;
 )</code></pre><h2>Fields</h2>
 <div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>method</code></td><td><code>string</code></td></tr><tr><td><code>path</code></td><td><code>string</code></td></tr><tr><td><code>query</code></td><td><code>string</code></td></tr><tr><td><code>rest</code></td><td><code>string</code></td></tr><tr><td><code>header_count</code></td><td><code>i32</code></td></tr><tr><td><code>headers</code></td><td><code>[32]HttpHeader</code></td></tr><tr><td><code>param_count</code></td><td><code>i32</code></td></tr><tr><td><code>params</code></td><td><code>[8]HttpHeader</code></td></tr><tr><td><code>body</code></td><td><code>*char</code></td></tr><tr><td><code>body_length</code></td><td><code>int</code></td></tr><tr><td><code>keep_alive</code></td><td><code>bool</code></td></tr><tr><td><code>head</code></td><td><code>bool</code></td></tr><tr><td><code>expects_continue</code></td><td><code>bool</code></td></tr></tbody></table></div><h2>Methods</h2>
-<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/http/HttpRequest.Method/"><code>HttpRequest.Method</code></a></td><td><code>func (request *HttpRequest) Method() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Path/"><code>HttpRequest.Path</code></a></td><td><code>func (request *HttpRequest) Path() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Body/"><code>HttpRequest.Body</code></a></td><td><code>func (request *HttpRequest) Body() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Header/"><code>HttpRequest.Header</code></a></td><td><code>func (request *HttpRequest) Header(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Query/"><code>HttpRequest.Query</code></a></td><td><code>func (request *HttpRequest) Query(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.header-method/"><code>HttpRequest.header</code></a></td><td><code>func (request *HttpRequest) header(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.param/"><code>HttpRequest.param</code></a></td><td><code>func (request *HttpRequest) param(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.query_value/"><code>HttpRequest.query_value</code></a></td><td><code>func (request *HttpRequest) query_value(key string, target []char) bool</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.body_text/"><code>HttpRequest.body_text</code></a></td><td><code>func (request *HttpRequest) body_text(target []char) int</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Signature</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/http/HttpRequest.Method/"><code>HttpRequest.Method</code></a></td><td><code>func (request *HttpRequest) Method() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Path/"><code>HttpRequest.Path</code></a></td><td><code>func (request *HttpRequest) Path() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Body/"><code>HttpRequest.Body</code></a></td><td><code>func (request *HttpRequest) Body() string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Header/"><code>HttpRequest.Header</code></a></td><td><code>func (request *HttpRequest) Header(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Query/"><code>HttpRequest.Query</code></a></td><td><code>func (request *HttpRequest) Query(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Cookie/"><code>HttpRequest.Cookie</code></a></td><td><code>func (request *HttpRequest) Cookie(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.Param/"><code>HttpRequest.Param</code></a></td><td><code>func (request *HttpRequest) Param(pattern string, name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.header-method/"><code>HttpRequest.header</code></a></td><td><code>func (request *HttpRequest) header(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.param-method/"><code>HttpRequest.param</code></a></td><td><code>func (request *HttpRequest) param(name string) string</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.query_value/"><code>HttpRequest.query_value</code></a></td><td><code>func (request *HttpRequest) query_value(key string, target []char) bool</code></td></tr><tr><td><a href="/docs/stdlib/http/HttpRequest.body_text/"><code>HttpRequest.body_text</code></a></td><td><code>func (request *HttpRequest) body_text(target []char) int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type HttpRequest struct {
     method string
     path string

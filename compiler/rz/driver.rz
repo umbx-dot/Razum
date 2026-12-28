@@ -4,6 +4,7 @@ import (
     cli.init
     cli.doc
     cli.fmt
+    cli.test
     cli.verify
     cli.migrate
     base.manifest_path
@@ -49,6 +50,9 @@ func main(args []string) i32 {
     }
     if equals(command, "fmt") || equals(command, "format") {
         return rz_format_project(options)
+    }
+    if equals(command, "test") {
+        return rz_test_project(options)
     }
     if equals(command, "verify") {
         return rz_verify_project(options)
@@ -139,6 +143,7 @@ func main(args []string) i32 {
     }
     if building {
         rz_verify_build_targets(project, options, &imports)
+        rz_test_build_targets(project, options, &imports)
         var multi bool = rz_single_target_index(build_mask) < 0
         var total_platforms i32 = 0
         for count_idx := i32(0); count_idx < RZ_TARGET_COUNT; count_idx++ {

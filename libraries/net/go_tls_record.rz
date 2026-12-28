@@ -1,0 +1,124 @@
+import (
+    crypt.cipher
+    net.socket
+    net.transfer
+)
+
+func net_tls_read_exact(conn *NetConn, buf *byte, need int) bool {
+    var got_total int = 0
+    for got_total < need {
+        var got i32 = net_receive(conn.socket, &buf[got_total], i32(need - got_total))
+        if got <= 0 {
+            return false
+        }
+        got_total += int(got)
+    }
+    return true
+}
+
+func net_tls_send_record(conn *NetConn, rec_type i32, data *byte, count int) bool {
+    var header [5]byte
+    header[0] = byte(rec_type)
+    header[1] = 3
+    header[2] = 3
+    header[3] = byte(count >> 8)
+    header[4] = byte(count)
+    if net_send_all(conn.socket, &header[0], 5) < 0 {
+        return false
+    }
+    if count > 0 && net_send_all(conn.socket, data, i32(count)) < 0 {
+        return false
+    }
+    return true
+}
+
+func net_tls_recv_record(conn *NetConn, rec_type *i32, body []byte) int {
+    var header [5]byte
+    if !net_tls_read_exact(conn, &header[0], 5) {
+        return -1
+    }
+    var size int = net_tls_num(&header[0], 3, 2)
+    if size < 0 || size > body.length {
+        return -1
+    }
+    if size > 0 && !net_tls_read_exact(conn, &body[0], size) {
+        return -1
+    }
+    *rec_type = i32(header[0])
+    return size
+}
+
+func net_tls_send_sealed(tc *TlsConn, inner_type i32, data *byte, count int) bool {
+    var inner [16385]byte
+    var record [16401]byte
+    var header [5]byte
+    var nonce [12]byte
+    var at int = 0
+    for at < count || (count == 0 && at == 0) {
+        var part int = count - at < 16384 ? count - at : 16384
+        for i := 0; i < part; i++ {
+            inner[i] = data[at + i]
+        }
+        inner[part] = byte(inner_type)
+        header[0] = 23
+        header[1] = 3
+        header[2] = 3
+        header[3] = byte((part + 17) >> 8)
+        header[4] = byte(part + 17)
+        net_tls_nonce(tc.write_iv, tc.write_seq, nonce)
+        var size int = aes_gcm_encrypt(record, &tc.write_key[0], 16, &nonce[0], &header[0], 5, &inner[0], part + 1)
+        if size < 0 {
+            return false
+        }
+        tc.write_seq++
+        if net_send_all(tc.conn.socket, &header[0], 5) < 0 {
+            return false
+        }
+        if net_send_all(tc.conn.socket, &record[0], i32(size)) < 0 {
+            return false
+        }
+        at += part
+        if count == 0 {
+            break
+        }
+    }
+    return true
+}
+
+func net_tls_recv_sealed(tc *TlsConn, inner_type *i32, plain []byte) int {
+    var header [5]byte
+    var cipher [16640]byte
+    for {
+        if !net_tls_read_exact(tc.conn, &header[0], 5) {
+            return -1
+        }
+        var size int = net_tls_num(&header[0], 3, 2)
+        if size < 0 || size > 16640 {
+            return -1
+        }
+        if size > 0 && !net_tls_read_exact(tc.conn, &cipher[0], size) {
+            return -1
+        }
+        if header[0] == 20 {
+            continue
+        }
+        if header[0] != 23 || size < 17 {
+            return -1
+        }
+        var nonce [12]byte
+        net_tls_nonce(tc.read_iv, tc.read_seq, nonce)
+        var plain_len int = aes_gcm_decrypt(plain, &tc.read_key[0], 16, &nonce[0], &header[0], 5, &cipher[0], size)
+        if plain_len < 0 {
+            return -1
+        }
+        tc.read_seq++
+        for plain_len > 0 && plain[plain_len - 1] == 0 {
+            plain_len--
+        }
+        if plain_len == 0 {
+            return -1
+        }
+        *inner_type = i32(plain[plain_len - 1])
+        return plain_len - 1
+    }
+}

@@ -68,10 +68,20 @@
 <li><a href="/docs/stdlib/threads/">threads</a></li>
 <li><a href="/docs/stdlib/crypt/">crypt</a></li>
 <li><a href="/docs/stdlib/json/">json</a></li>
-<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/text/">text</a></li>
 <li><a href="/docs/stdlib/time/">time</a></li>
+<li><a href="/docs/stdlib/math/">math</a></li>
 <li><a href="/docs/stdlib/array/">array</a></li>
+<li><a href="/docs/stdlib/flag/">flag</a></li>
+<li><a href="/docs/stdlib/log/">log</a></li>
+<li><a href="/docs/stdlib/url/">url</a></li>
+<li><a href="/docs/stdlib/regex/">regex</a></li>
+<li><a href="/docs/stdlib/csv/">csv</a></li>
+<li><a href="/docs/stdlib/toml/">toml</a></li>
+<li><a href="/docs/stdlib/yaml/">yaml</a></li>
+<li><a href="/docs/stdlib/sql/">sql</a></li>
+<li><a href="/docs/stdlib/image/">image</a></li>
+<li><a href="/docs/stdlib/testing/">testing</a></li>
 <li><a href="/docs/stdlib/archive/">archive</a></li>
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
@@ -95,6 +105,7 @@
     <li><a href="#memory">Ownership and nil safety</a></li>
     <li><a href="#concurrency">Concurrency (go)</a></li>
     <li><a href="#verify">Formal verification (requires / ensures)</a></li>
+    <li><a href="#testing">Built-in unit testing (rzc test / rz test)</a></li>
     <li><a href="#warnings">Warnings and dead-code stripping</a></li>
     <li><a href="#ffi">Inline assembly and C FFI</a></li>
   </ul>
@@ -192,6 +203,21 @@ func main() {
         return hi
     }
     return x
+}</code></pre>
+
+<h2 id="testing">Built-in unit testing (<code>rzc test</code>, <code>rz test</code>, and <code>razum.toml</code>)</h2>
+<p>Write <code>func test_*()</code> functions directly inside your source files alongside normal code (or in dedicated <code>*_test.rz</code> files). Normal builds automatically strip unused <code>test_*</code> functions to 0 bytes with zero warnings. Run tests standalone with <code>rzc test file.rz</code> or <code>rz test</code>, gate builds with <code>rzc file.rz --test</code> or <code>rz build --test</code> (override with <code>--no-test</code>), or set <code>test = true</code> in <code>razum.toml</code> under <code>[project]</code>, <code>[profile.*]</code>, or <code>[[target]]</code>.</p>
+<pre><code class="lang-razum">import (
+    &quot;testing&quot;
+)
+
+func add(a int, b int) int {
+    return a + b
+}
+
+func test_add() {
+    testing.EqualInt(add(2, 3), 5, &quot;2 + 3&quot;)
+    testing.Assert(add(-1, 1) == 0, &quot;inverse&quot;)
 }</code></pre>
 
 <h2 id="warnings">Warnings and dead-code stripping</h2>

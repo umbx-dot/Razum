@@ -1,0 +1,78 @@
+import (
+    threads.atomic
+    threads.system
+)
+
+type AtomicInt struct {
+    value int
+}
+
+type AtomicBool struct {
+    value i32
+    lock int
+}
+
+func (a *AtomicInt) Load() int {
+    if a == nil {
+        return 0
+    }
+    return atomic_load(&a.value)
+}
+
+func (a *AtomicInt) Store(v int) {
+    if a == nil {
+        return
+    }
+    atomic_store(&a.value, v)
+}
+
+func (a *AtomicInt) Add(delta int) int {
+    if a == nil {
+        return 0
+    }
+    return atomic_add(&a.value, delta)
+}
+
+func (a *AtomicInt) Swap(v int) int {
+    if a == nil {
+        return 0
+    }
+    return atomic_exchange(&a.value, v)
+}
+
+func (a *AtomicInt) CompareAndSwap(old int, next int) bool {
+    if a == nil {
+        return false
+    }
+    return atomic_compare_exchange(&a.value, old, next)
+}
+
+func (a *AtomicBool) Load() bool {
+    if a == nil {
+        return false
+    }
+    AcquireSRWLockExclusive(&a.lock)
+    var out bool = a.value != 0
+    ReleaseSRWLockExclusive(&a.lock)
+    return out
+}
+
+func (a *AtomicBool) Store(v bool) {
+    if a == nil {
+        return
+    }
+    AcquireSRWLockExclusive(&a.lock)
+    a.value = v ? i32(1) : i32(0)
+    ReleaseSRWLockExclusive(&a.lock)
+}
+
+func (a *AtomicBool) Swap(v bool) bool {
+    if a == nil {
+        return false
+    }
+    AcquireSRWLockExclusive(&a.lock)
+    var prev bool = a.value != 0
+    a.value = v ? i32(1) : i32(0)
+    ReleaseSRWLockExclusive(&a.lock)
+    return prev
+}

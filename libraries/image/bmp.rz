@@ -1,0 +1,79 @@
+func image__EncodeBMP(img *Image) []byte {
+    if img == nil || img.width <= 0 || img.height <= 0 {
+        return make([]byte, 0)
+    }
+    var w int = img.width
+    var h int = img.height
+    var row_size int = w * 4
+    var img_size int = row_size * h
+    var total int = 54 + img_size
+    var out []byte = make([]byte, total)
+    out[0] = 66
+    out[1] = 77
+    img_put_u32_le(out, 2, u32(total))
+    img_put_u32_le(out, 10, 54)
+    img_put_u32_le(out, 14, 40)
+    img_put_u32_le(out, 18, u32(w))
+    img_put_u32_le(out, 22, u32(h))
+    img_put_u16_le(out, 26, 1)
+    img_put_u16_le(out, 28, 32)
+    img_put_u32_le(out, 30, 0)
+    img_put_u32_le(out, 34, u32(img_size))
+    for y := 0; y < h; y++ {
+        var sy int = h - 1 - y
+        var dst int = 54 + y * row_size
+        var src int = sy * w * 4
+        for x := 0; x < w; x++ {
+            var sp int = src + x * 4
+            var dp int = dst + x * 4
+            out[dp] = img.pixels[sp + 2]
+            out[dp + 1] = img.pixels[sp + 1]
+            out[dp + 2] = img.pixels[sp]
+            out[dp + 3] = img.pixels[sp + 3]
+        }
+    }
+    return out
+}
+
+func image__DecodeBMP(data []byte) (*Image, error) {
+    if data.length < 54 || data[0] != 66 || data[1] != 77 {
+        return nil, "invalid bmp magic"
+    }
+    var pix_off int = int(img_get_u32_le(data, 10))
+    var dib_size int = int(img_get_u32_le(data, 14))
+    if dib_size < 40 {
+        return nil, "unsupported bmp header"
+    }
+    var w int = img_get_i32_le(data, 18)
+    var h_raw int = img_get_i32_le(data, 22)
+    var top_down bool = h_raw < 0
+    var h int = top_down ? -h_raw : h_raw
+    var bpp int = int(img_get_u16_le(data, 28))
+    var comp u32 = img_get_u32_le(data, 30)
+    if w <= 0 || h <= 0 || (bpp != 24 && bpp != 32) || comp != 0 {
+        return nil, "unsupported bmp format"
+    }
+    var bytes_pp int = bpp / 8
+    var row_stride int = (w * bytes_pp + 3) & (~3)
+    if pix_off + row_stride * h > data.length {
+        return nil, "truncated bmp pixel data"
+    }
+    var img *Image = image__New(w, h)
+    if img == nil {
+        return nil, "out of memory"
+    }
+    for y := 0; y < h; y++ {
+        var sy int = top_down ? y : h - 1 - y
+        var srow int = pix_off + sy * row_stride
+        var drow int = y * w * 4
+        for x := 0; x < w; x++ {
+            var sp int = srow + x * bytes_pp
+            var dp int = drow + x * 4
+            img.pixels[dp] = data[sp + 2]
+            img.pixels[dp + 1] = data[sp + 1]
+            img.pixels[dp + 2] = data[sp]
+            img.pixels[dp + 3] = bpp == 32 ? data[sp + 3] : byte(255)
+        }
+    }
+    return img, nil
+}

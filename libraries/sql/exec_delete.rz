@@ -1,0 +1,47 @@
+import (
+    text
+)
+
+func sql_exec_delete(db *SqlDB, src string, toks *SqlTok, tok_count int) (int, error) {
+    var pos int = 1
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "FROM") {
+        return 0, "expected FROM after DELETE"
+    }
+    pos++
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return 0, "expected table name"
+    }
+    var tidx int = sql_find_table(db, sql_tok_text(src, &toks[pos]))
+    if tidx < 0 {
+        return 0, "no such table"
+    }
+    var t *SqlTable = &db.tables[tidx]
+    pos++
+    var preds [8]SqlPred
+    var pred_count int = 0
+    if pos < tok_count && sql_tok_is(src, &toks[pos], "WHERE") {
+        pos++
+        pc, werr := sql_parse_where(src, toks, tok_count, &pos, t, &preds[0], 8)
+        if werr != nil {
+            return 0, werr
+        }
+        pred_count = pc
+    }
+    var kept int = 0
+    var deleted int = 0
+    for ri := 0; ri < t.row_count; ri++ {
+        if sql_row_matches(&t.rows[ri], &preds[0], pred_count) {
+            sql_free_row(&t.rows[ri])
+            deleted++
+        } else {
+            if kept != ri {
+                t.rows[kept] = t.rows[ri]
+            }
+            kept++
+        }
+    }
+    t.row_count = kept
+    sql_free_preds(&preds[0], pred_count)
+    serr := sql_save_db(db)
+    return deleted, serr
+}

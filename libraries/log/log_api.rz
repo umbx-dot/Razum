@@ -1,0 +1,47 @@
+func log__Debug(msg string) {
+    __log_emit(LOG_DEBUG, "", msg, "", "", false)
+}
+
+func log__Info(msg string) {
+    __log_emit(LOG_INFO, "", msg, "", "", false)
+}
+
+func log__Warn(msg string) {
+    __log_emit(LOG_WARN, "", msg, "", "", false)
+}
+
+func log__Error(msg string) {
+    __log_emit(LOG_ERROR, "", msg, "", "", false)
+}
+
+func log__Debugf(tag string, msg string) {
+    __log_emit(LOG_DEBUG, tag, msg, "", "", false)
+}
+
+func log__Infof(tag string, msg string) {
+    __log_emit(LOG_INFO, tag, msg, "", "", false)
+}
+
+func log__Warnf(tag string, msg string) {
+    __log_emit(LOG_WARN, tag, msg, "", "", false)
+}
+
+func log__Errorf(tag string, msg string) {
+    __log_emit(LOG_ERROR, tag, msg, "", "", false)
+}
+
+func log__DebugKV(msg string, key string, val string) {
+    __log_emit(LOG_DEBUG, "", msg, key, val, true)
+}
+
+func log__InfoKV(msg string, key string, val string) {
+    __log_emit(LOG_INFO, "", msg, key, val, true)
+}
+
+func log__WarnKV(msg string, key string, val string) {
+    __log_emit(LOG_WARN, "", msg, key, val, true)
+}
+
+func log__ErrorKV(msg string, key string, val string) {
+    __log_emit(LOG_ERROR, "", msg, key, val, true)
+}

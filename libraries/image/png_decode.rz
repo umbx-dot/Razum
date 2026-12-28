@@ -1,0 +1,148 @@
+import (
+    crypt.bytes
+)
+
+func img_paeth(a int, b int, c int) int {
+    var p int = a + b - c
+    var pa int = img_abs_int(p - a)
+    var pb int = img_abs_int(p - b)
+    var pc int = img_abs_int(p - c)
+    if pa <= pb && pa <= pc {
+        return a
+    }
+    if pb <= pc {
+        return b
+    }
+    return c
+}
+
+func img_unfilter_png(raw []byte, dec []byte, w int, h int, bpp int) {
+    var stride int = w * bpp
+    for y := 0; y < h; y++ {
+        var ftype byte = raw[y * (1 + stride)]
+        var srow int = y * (1 + stride) + 1
+        var drow int = y * stride
+        for x := 0; x < stride; x++ {
+            var cur int = int(raw[srow + x])
+            var left int = x >= bpp ? int(dec[drow + x - bpp]) : 0
+            var up int = y > 0 ? int(dec[drow - stride + x]) : 0
+            var ul int = (y > 0 && x >= bpp) ? int(dec[drow - stride + x - bpp]) : 0
+            var val int = cur
+            if ftype == 1 {
+                val = cur + left
+            } else if ftype == 2 {
+                val = cur + up
+            } else if ftype == 3 {
+                val = cur + (left + up) / 2
+            } else if ftype == 4 {
+                val = cur + img_paeth(left, up, ul)
+            }
+            dec[drow + x] = byte(val & 255)
+        }
+    }
+}
+
+func image__DecodePNG(data []byte) (*Image, error) {
+    if data.length < 33 || data[0] != 137 || data[1] != 80 || data[2] != 78 || data[3] != 71 {
+        return nil, "invalid png signature"
+    }
+    var pos int = 8
+    var w int = 0
+    var h int = 0
+    var bpp int = 0
+    var has_ihdr bool = false
+    var idat_total int = 0
+    for pos + 12 <= data.length {
+        var clen int = int(img_get_u32_be(data, pos))
+        if clen < 0 || pos + 12 + clen > data.length {
+            return nil, "corrupt png chunk"
+        }
+        if img_match4(data, pos + 4, 73, 72, 68, 82) {
+            if clen != 13 {
+                return nil, "invalid ihdr"
+            }
+            w = int(img_get_u32_be(data, pos + 8))
+            h = int(img_get_u32_be(data, pos + 12))
+            var depth byte = data[pos + 16]
+            var ctype byte = data[pos + 17]
+            if w <= 0 || h <= 0 || depth != 8 || (ctype != 6 && ctype != 2) || data[pos + 20] != 0 {
+                return nil, "unsupported png format"
+            }
+            bpp = ctype == 6 ? 4 : 3
+            has_ihdr = true
+        } else if img_match4(data, pos + 4, 73, 68, 65, 84) {
+            idat_total += clen
+        } else if img_match4(data, pos + 4, 73, 69, 78, 68) {
+            break
+        }
+        pos += 12 + clen
+    }
+    if !has_ihdr || idat_total < 7 {
+        return nil, "missing png headers"
+    }
+    var idat []byte = make([]byte, idat_total)
+    var ip int = 0
+    pos = 8
+    for pos + 12 <= data.length {
+        var clen int = int(img_get_u32_be(data, pos))
+        if img_match4(data, pos + 4, 73, 68, 65, 84) {
+            for i := 0; i < clen; i++ {
+                idat[ip + i] = data[pos + 8 + i]
+            }
+            ip += clen
+        } else if img_match4(data, pos + 4, 73, 69, 78, 68) {
+            break
+        }
+        pos += 12 + clen
+    }
+    var raw_len int = h * (1 + w * bpp)
+    var raw []byte = make([]byte, raw_len)
+    var zp int = 2
+    var rp int = 0
+    for zp < idat_total {
+        var hdr byte = idat[zp]
+        zp++
+        if ((hdr >> 1) & 3) != 0 {
+            return nil, "compressed png deflate not supported"
+        }
+        if zp + 4 > idat_total {
+            return nil, "truncated deflate block"
+        }
+        var blen int = int(img_get_u16_le(idat, zp))
+        zp += 4
+        if zp + blen > idat_total || rp + blen > raw_len {
+            return nil, "invalid deflate block length"
+        }
+        for i := 0; i < blen; i++ {
+            raw[rp + i] = idat[zp + i]
+        }
+        zp += blen
+        rp += blen
+        if (hdr & 1) != 0 {
+            break
+        }
+    }
+    if rp != raw_len {
+        return nil, "incomplete png pixel stream"
+    }
+    var img *Image = image__New(w, h)
+    if img == nil {
+        return nil, "out of memory"
+    }
+    var stride int = w * bpp
+    var dec []byte = make([]byte, h * stride)
+    img_unfilter_png(raw, dec, w, h, bpp)
+    for y := 0; y < h; y++ {
+        var srow int = y * stride
+        var drow int = y * w * 4
+        for x := 0; x < w; x++ {
+            var sp int = srow + x * bpp
+            var dp int = drow + x * 4
+            img.pixels[dp] = dec[sp]
+            img.pixels[dp + 1] = dec[sp + 1]
+            img.pixels[dp + 2] = dec[sp + 2]
+            img.pixels[dp + 3] = bpp == 4 ? dec[sp + 3] : byte(255)
+        }
+    }
+    return img, nil
+}

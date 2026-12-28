@@ -1,0 +1,145 @@
+import (
+    text
+)
+
+type RxGroupFrame struct {
+    nalt i32
+    natom i32
+}
+
+func __rx_push_tok(buf *RegexTok, count *i32, cap i32, kind i32, val i32) bool {
+    if *count >= cap {
+        return false
+    }
+    buf[*count].kind = kind
+    buf[*count].val = val
+    *count = *count + 1
+    return true
+}
+
+func __rx_flush_cats(buf *RegexTok, count *i32, cap i32, natom *i32) {
+    if *natom == 0 {
+        __rx_push_tok(buf, count, cap, RX_TOK_EPS, 0)
+        return
+    }
+    for *natom > 1 {
+        *natom = *natom - 1
+        __rx_push_tok(buf, count, cap, RX_TOK_CAT, 0)
+    }
+}
+
+func __rx_flush_alts(buf *RegexTok, count *i32, cap i32, nalt *i32) {
+    for *nalt > 0 {
+        __rx_push_tok(buf, count, cap, RX_TOK_ALT, 0)
+        *nalt = *nalt - 1
+    }
+}
+
+func __rx_emit_atom(out *RegexTok, out_len *i32, out_cap i32, natom *i32, kind i32, val i32) error {
+    if *natom > 1 {
+        *natom = *natom - 1
+        if !__rx_push_tok(out, out_len, out_cap, RX_TOK_CAT, 0) {
+            return "pattern too complex"
+        }
+    }
+    if !__rx_push_tok(out, out_len, out_cap, kind, val) {
+        return "pattern too complex"
+    }
+    *natom = *natom + 1
+    return nil
+}
+
+func __rx_to_postfix(re *Regex, pat string, out *RegexTok, out_cap i32) (i32, error) {
+    var n int = length(pat)
+    var frames *RxGroupFrame = new(RxGroupFrame, n + 4)
+    if frames == nil {
+        return 0, "out of memory"
+    }
+    var depth i32 = 0
+    var nalt i32 = 0
+    var natom i32 = 0
+    var out_len i32 = 0
+    var i int = 0
+    var err error = nil
+    for i < n && err == nil {
+        var c char = pat[i]
+        if c == "(" {
+            if natom > 1 {
+                natom--
+                __rx_push_tok(out, &out_len, out_cap, RX_TOK_CAT, 0)
+            }
+            frames[depth].nalt = nalt
+            frames[depth].natom = natom
+            depth++
+            nalt = 0
+            natom = 0
+            i++
+        } else if c == ")" {
+            if depth == 0 {
+                err = "unmatched closing parenthesis"
+                break
+            }
+            __rx_flush_cats(out, &out_len, out_cap, &natom)
+            __rx_flush_alts(out, &out_len, out_cap, &nalt)
+            depth--
+            nalt = frames[depth].nalt
+            natom = frames[depth].natom + 1
+            i++
+        } else if c == "|" {
+            __rx_flush_cats(out, &out_len, out_cap, &natom)
+            natom = 0
+            nalt++
+            i++
+        } else if c == "*" || c == "+" || c == "?" {
+            if natom == 0 {
+                err = "quantifier has nothing to repeat"
+                break
+            }
+            var qk i32 = c == "*" ? RX_TOK_STAR : (c == "+" ? RX_TOK_PLUS : RX_TOK_QUEST)
+            __rx_push_tok(out, &out_len, out_cap, qk, 0)
+            i++
+        } else if c == "." {
+            err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_ANY, 0)
+            i++
+        } else if c == "^" {
+            err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_START, 0)
+            i++
+        } else if c == "$" {
+            err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_END, 0)
+            i++
+        } else if c == "[" {
+            var cid i32 = 0
+            cid, err = __rx_parse_class(re, pat, n, &i)
+            if err == nil {
+                err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_CLASS, cid)
+            }
+        } else if c == "\\" {
+            i++
+            if i >= n {
+                err = "trailing backslash in pattern"
+                break
+            }
+            var cid i32 = __rx_add_class(re, false)
+            if __rx_class_add_escape(&re.classes[cid], pat[i]) {
+                err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_CLASS, cid)
+            } else {
+                re.class_count--
+                err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_LIT, __rx_escape_byte(pat[i]))
+            }
+            i++
+        } else {
+            err = __rx_emit_atom(out, &out_len, out_cap, &natom, RX_TOK_LIT, i32(byte(c)))
+            i++
+        }
+    }
+    free(frames)
+    if err != nil {
+        return 0, err
+    }
+    if depth != 0 {
+        return 0, "unclosed parenthesis"
+    }
+    __rx_flush_cats(out, &out_len, out_cap, &natom)
+    __rx_flush_alts(out, &out_len, out_cap, &nalt)
+    return out_len, nil
+}

@@ -1,0 +1,169 @@
+func text__Index(s string, sub string) int {
+    return find(s, sub)
+}
+
+func text__LastIndex(s string, sub string) int {
+    var n int = length(s)
+    var m int = length(sub)
+    if m == 0 {
+        return n
+    }
+    if m > n {
+        return -1
+    }
+    for i := n - m; i >= 0; i-- {
+        var matched bool = true
+        for j := 0; j < m && matched; j++ {
+            matched = s[i + j] == sub[j]
+        }
+        if matched {
+            return i
+        }
+    }
+    return -1
+}
+
+func text__Split(s string, sep string) *TextList {
+    var out *TextList = text_list_new()
+    if out == nil {
+        return nil
+    }
+    var n int = length(s)
+    var m int = length(sep)
+    if m == 0 {
+        text_list_push(out, s, 0, n)
+        return out
+    }
+    var start int = 0
+    var i int = 0
+    for i <= n - m {
+        var matched bool = true
+        for j := 0; j < m && matched; j++ {
+            matched = s[i + j] == sep[j]
+        }
+        if matched {
+            text_list_push(out, s, start, i - start)
+            i += m
+            start = i
+        } else {
+            i++
+        }
+    }
+    text_list_push(out, s, start, n - start)
+    return out
+}
+
+func text__Lines(s string) *TextList {
+    var out *TextList = text_list_new()
+    if out == nil {
+        return nil
+    }
+    var n int = length(s)
+    if n == 0 {
+        return out
+    }
+    var start int = 0
+    for i := 0; i < n; i++ {
+        if s[i] == "\n" {
+            var end int = i
+            if end > start && s[end - 1] == "\r" {
+                end--
+            }
+            text_list_push(out, s, start, end - start)
+            start = i + 1
+        }
+    }
+    if start < n {
+        var end int = n
+        if end > start && s[end - 1] == "\r" {
+            end--
+        }
+        text_list_push(out, s, start, end - start)
+    }
+    return out
+}
+
+func text__Fields(s string) *TextList {
+    var out *TextList = text_list_new()
+    if out == nil {
+        return nil
+    }
+    var n int = length(s)
+    var i int = 0
+    for i < n {
+        for i < n && is_space(s[i]) {
+            i++
+        }
+        if i >= n {
+            break
+        }
+        var start int = i
+        for i < n && !is_space(s[i]) {
+            i++
+        }
+        text_list_push(out, s, start, i - start)
+    }
+    return out
+}
+
+func text__TrimPrefix(s string, prefix string) string {
+    var n int = length(s)
+    var p int = length(prefix)
+    if p == 0 || !starts_with(s, prefix) {
+        return clone(s)
+    }
+    return text__Substr(s, p, n - p)
+}
+
+func text__TrimSuffix(s string, suffix string) string {
+    var n int = length(s)
+    var p int = length(suffix)
+    if p == 0 || !ends_with(s, suffix) {
+        return clone(s)
+    }
+    return text__Substr(s, 0, n - p)
+}
+
+func text__PadLeft(s string, width int, pad string) string {
+    var n int = length(s)
+    if width <= n {
+        return clone(s)
+    }
+    var plen int = length(pad)
+    if plen == 0 {
+        pad = " "
+        plen = 1
+    }
+    var need int = width - n
+    var buf []char = make([]char, width + 1)
+    for i := 0; i < need; i++ {
+        buf[i] = pad[i % plen]
+    }
+    for i := 0; i < n; i++ {
+        buf[need + i] = s[i]
+    }
+    buf[width] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func text__PadRight(s string, width int, pad string) string {
+    var n int = length(s)
+    if width <= n {
+        return clone(s)
+    }
+    var plen int = length(pad)
+    if plen == 0 {
+        pad = " "
+        plen = 1
+    }
+    var need int = width - n
+    var buf []char = make([]char, width + 1)
+    for i := 0; i < n; i++ {
+        buf[i] = s[i]
+    }
+    for i := 0; i < need; i++ {
+        buf[n + i] = pad[i % plen]
+    }
+    buf[width] = "\0"
+    return clone(string(&buf[0]))
+}

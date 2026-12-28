@@ -1,0 +1,123 @@
+import (
+    text
+)
+
+func yaml_parse_into(doc *YamlDoc, src string) error {
+    var n int = length(src)
+    var pos int = 0
+    var indents [64]int
+    var prefix_offs [64]int
+    var depth int = 0
+    var active_list_idx int = -1
+    var active_list_indent int = -1
+    for pos < n {
+        var line_start int = pos
+        for pos < n && src[pos] != "\n" {
+            pos++
+        }
+        var raw_len int = pos - line_start
+        if pos < n && src[pos] == "\n" {
+            pos++
+        }
+        var line [4096]char
+        var copy_len int = raw_len < 4095 ? raw_len : 4095
+        for i := 0; i < copy_len; i++ {
+            line[i] = src[line_start + i]
+        }
+        line[copy_len] = "\0"
+        var clean_len int = yaml_strip_comment(&line[0], copy_len)
+        var s int = 0
+        var e int = 0
+        yaml_trim_bounds(&line[0], 0, clean_len, &s, &e)
+        if s >= e {
+            continue
+        }
+        var indent int = s
+        if line[s] == "-" && s + 2 < e && line[s + 1] == "-" && line[s + 2] == "-" && s + 3 == e {
+            depth = 0
+            active_list_idx = -1
+            continue
+        }
+        if line[s] == "." && s + 2 < e && line[s + 1] == "." && line[s + 2] == "." && s + 3 == e {
+            break
+        }
+        if line[s] == "-" && (s + 1 >= e || line[s + 1] == " " || line[s + 1] == "\t") {
+            if active_list_idx >= 0 && indent >= active_list_indent {
+                voff, _, err := yaml_decode_scalar(doc, &line[0], s + 1, e)
+                if err != nil {
+                    return err
+                }
+                if !yaml_push_item(doc, voff) {
+                    return "out of memory"
+                }
+                doc.entries[active_list_idx].list_len++
+                continue
+            }
+        }
+        active_list_idx = -1
+        active_list_indent = -1
+        for depth > 0 && indent <= indents[depth - 1] {
+            depth--
+        }
+        var colon int = yaml_find_colon(&line[0], s, e)
+        if colon < 0 {
+            return "expected key: value"
+        }
+        var ks int = 0
+        var ke int = 0
+        yaml_trim_bounds(&line[0], s, colon, &ks, &ke)
+        var full [1024]char
+        var flen int = 0
+        if depth > 0 {
+            var pfx string = string(&doc.buf[prefix_offs[depth - 1]])
+            var plen int = length(pfx)
+            for i := 0; i < plen && flen + 1 < 1024; i++ {
+                full[flen] = pfx[i]
+                flen++
+            }
+            if flen + 1 < 1024 {
+                full[flen] = "."
+                flen++
+            }
+        }
+        for i := ks; i < ke && flen + 1 < 1024; i++ {
+            full[flen] = line[i]
+            flen++
+        }
+        full[flen] = "\0"
+        var full_key string = string(&full[0])
+        var vs int = 0
+        var ve int = 0
+        yaml_trim_bounds(&line[0], colon + 1, e, &vs, &ve)
+        if vs >= ve {
+            var idx int = yaml_set_entry(doc, full_key, -1, YAML_LIST, doc.item_count, 0)
+            if idx < 0 {
+                return "out of memory"
+            }
+            active_list_idx = idx
+            active_list_indent = indent
+            if depth < 64 {
+                indents[depth] = indent
+                prefix_offs[depth] = doc.entries[idx].key_off
+                depth++
+            }
+        } else if line[vs] == "[" && line[ve - 1] == "]" {
+            lstart, count, err := yaml_parse_flow_list(doc, &line[0], vs, ve)
+            if err != nil {
+                return err
+            }
+            if yaml_set_entry(doc, full_key, -1, YAML_LIST, lstart, count) < 0 {
+                return "out of memory"
+            }
+        } else {
+            voff, kind, err := yaml_decode_scalar(doc, &line[0], vs, ve)
+            if err != nil {
+                return err
+            }
+            if yaml_set_entry(doc, full_key, voff, kind, 0, 0) < 0 {
+                return "out of memory"
+            }
+        }
+    }
+    return nil
+}

@@ -1,0 +1,183 @@
+import (
+    linux
+    text
+)
+
+var __os_env_keys [128]*char
+var __os_env_vals [128]*char
+var __os_env_count int = 0
+var __os_sig_handlers [64]func(int)
+var __os_sig_page int = 0
+
+func os_dup_cstr(s string) *char {
+    var n int = length(s)
+    var buf *char = new(char, n + 1)
+    if buf == nil {
+        return nil
+    }
+    for i := 0; i < n; i++ {
+        buf[i] = s[i]
+    }
+    buf[n] = "\0"
+    return buf
+}
+
+func os_env_lookup(key string) *char {
+    for i := 0; i < __os_env_count; i++ {
+        if __os_env_keys[i] != nil && equals(string(__os_env_keys[i]), key) {
+            return __os_env_vals[i]
+        }
+    }
+    return nil
+}
+
+func os_setenv(key string, value string) error {
+    for i := 0; i < __os_env_count; i++ {
+        if __os_env_keys[i] != nil && equals(string(__os_env_keys[i]), key) {
+            var nval *char = os_dup_cstr(value)
+            if nval == nil {
+                return "out of memory"
+            }
+            if __os_env_vals[i] != nil {
+                free(__os_env_vals[i])
+            }
+            __os_env_vals[i] = nval
+            return nil
+        }
+    }
+    if __os_env_count >= 128 {
+        return "environment override table full"
+    }
+    var nkey *char = os_dup_cstr(key)
+    var nval *char = os_dup_cstr(value)
+    if nkey == nil || nval == nil {
+        if nkey != nil {
+            free(nkey)
+        }
+        if nval != nil {
+            free(nval)
+        }
+        return "out of memory"
+    }
+    __os_env_keys[__os_env_count] = nkey
+    __os_env_vals[__os_env_count] = nval
+    __os_env_count++
+    return nil
+}
+
+func os_create_exclusive(path string) bool {
+    var flags int = O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)(path)), flags, 384)
+    if fd < 0 {
+        return false
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    return true
+}
+
+func os_hostname(buf []char) int {
+    if buf.length <= 1 {
+        return 0
+    }
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)("/proc/sys/kernel/hostname")), O_RDONLY | O_CLOEXEC, 0)
+    if fd >= 0 {
+        var got int = system_call(SYS_READ, fd, int(&buf[0]), buf.length - 1, 0)
+        system_call(SYS_CLOSE, fd, 0, 0, 0)
+        if got > 0 {
+            for got > 0 && (buf[got - 1] == "\n" || buf[got - 1] == "\r" || buf[got - 1] == "\0") {
+                got--
+            }
+            buf[got] = "\0"
+            return got
+        }
+    }
+    return environment_value("HOSTNAME", buf)
+}
+
+func __os_sig_dispatch(sig int) {
+    if sig > 0 && sig < 64 {
+        var h func(int) = __os_sig_handlers[sig]
+        if h != nil {
+            h(sig)
+        }
+    }
+}
+
+func os_ensure_sig_page() int {
+    if __os_sig_page != 0 {
+        return __os_sig_page
+    }
+    var page int = system_call6(SYS_MMAP, 0, 4096, PROT_READ_WRITE, 34, -1, 0)
+    if page < 0 && page > -4096 {
+        return 0
+    }
+    var code *byte = (*byte)(page)
+    var disp func(int) = __os_sig_dispatch
+    var disp_addr int = 0
+    asm {
+        mov rax, [rsp + .disp]
+        mov [rsp + .disp_addr], rax
+    }
+    code[0] = 85
+    code[1] = 72
+    code[2] = 137
+    code[3] = 229
+    code[4] = 72
+    code[5] = 131
+    code[6] = 228
+    code[7] = 240
+    code[8] = 72
+    code[9] = 131
+    code[10] = 236
+    code[11] = 32
+    code[12] = 72
+    code[13] = 137
+    code[14] = 249
+    code[15] = 72
+    code[16] = 184
+    for i := 0; i < 8; i++ {
+        code[17 + i] = byte((disp_addr >> (i * 8)) & 255)
+    }
+    code[25] = 255
+    code[26] = 208
+    code[27] = 201
+    code[28] = 195
+    code[32] = 184
+    code[33] = 15
+    code[34] = 0
+    code[35] = 0
+    code[36] = 0
+    code[37] = 15
+    code[38] = 5
+    if system_call(SYS_MPROTECT, page, 4096, 5, 0) != 0 {
+        return 0
+    }
+    __os_sig_page = page
+    return page
+}
+
+func os_on_signal(sig int, handler func(int)) bool {
+    if sig <= 0 || sig >= 64 {
+        return false
+    }
+    if handler == nil {
+        __os_sig_handlers[sig] = nil
+        var def_act LinuxSignalAction
+        def_act.handler = 0
+        def_act.flags = 0
+        def_act.restorer = 0
+        def_act.mask = 0
+        return system_call(SYS_RT_SIGACTION, sig, int(&def_act), 0, LINUX_SIGSET_SIZE) == 0
+    }
+    var page int = os_ensure_sig_page()
+    if page == 0 {
+        return false
+    }
+    __os_sig_handlers[sig] = handler
+    var action LinuxSignalAction
+    action.handler = page
+    action.flags = SA_RESTORER | SA_RESTART
+    action.restorer = page + 32
+    action.mask = 0
+    return system_call(SYS_RT_SIGACTION, sig, int(&action), 0, LINUX_SIGSET_SIZE) == 0
+}

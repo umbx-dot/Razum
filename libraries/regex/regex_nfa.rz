@@ -1,0 +1,173 @@
+import (
+    text
+)
+
+type RxList struct {
+    states *i32
+    starts *int
+    vis *i32
+    len i32
+    gen i32
+}
+
+func __rx_list_init(list *RxList, cap i32) bool {
+    list.states = new(i32, cap)
+    list.starts = new(int, cap)
+    list.vis = new(i32, cap)
+    if list.states == nil || list.starts == nil || list.vis == nil {
+        if list.states != nil { free(list.states) }
+        if list.starts != nil { free(list.starts) }
+        if list.vis != nil { free(list.vis) }
+        return false
+    }
+    for i := i32(0); i < cap; i++ {
+        list.vis[i] = 0
+        list.starts[i] = -1
+    }
+    list.len = 0
+    list.gen = 1
+    return true
+}
+
+func __rx_list_free(list *RxList) {
+    if list.states != nil { free(list.states) }
+    if list.starts != nil { free(list.starts) }
+    if list.vis != nil { free(list.vis) }
+}
+
+func __rx_push_step(stk_s *i32, stk_p *int, sp *i32, target i32, st_pos int) {
+    if target >= 0 {
+        stk_s[*sp] = target
+        stk_p[*sp] = st_pos
+        *sp = *sp + 1
+    }
+}
+
+func __rx_add_state_iter(re *Regex, list *RxList, stk_s *i32, stk_p *int, sid i32, cand_start int, pos int, n int) {
+    if sid < 0 {
+        return
+    }
+    var sp i32 = 0
+    __rx_push_step(stk_s, stk_p, &sp, sid, cand_start)
+    for sp > 0 {
+        sp--
+        var s i32 = stk_s[sp]
+        var st_pos int = stk_p[sp]
+        if list.vis[s] == list.gen {
+            if st_pos < list.starts[s] {
+                list.starts[s] = st_pos
+            } else {
+                continue
+            }
+        } else {
+            list.vis[s] = list.gen
+            list.starts[s] = st_pos
+            list.states[list.len] = s
+            list.len++
+        }
+        var k i32 = re.states[s].kind
+        if k == RX_SPLIT {
+            __rx_push_step(stk_s, stk_p, &sp, re.states[s].out1, st_pos)
+            __rx_push_step(stk_s, stk_p, &sp, re.states[s].out, st_pos)
+        } else if k == RX_EPS {
+            __rx_push_step(stk_s, stk_p, &sp, re.states[s].out, st_pos)
+        } else if k == RX_ANCHOR_START && pos == 0 {
+            __rx_push_step(stk_s, stk_p, &sp, re.states[s].out, st_pos)
+        } else if k == RX_ANCHOR_END && pos == n {
+            __rx_push_step(stk_s, stk_p, &sp, re.states[s].out, st_pos)
+        }
+    }
+}
+
+func __rx_state_matches_byte(re *Regex, s i32, b i32) bool {
+    var k i32 = re.states[s].kind
+    if k == RX_LITERAL {
+        return i32(re.states[s].lit) == b
+    }
+    if k == RX_ANY {
+        return b != 10
+    }
+    if k == RX_CLASS {
+        return __rx_class_matches(&re.classes[re.states[s].class_id], b)
+    }
+    return false
+}
+
+func __rx_find_bounds(re *Regex, text string, min_pos int, out_start *int, out_end *int) bool {
+    *out_start = -1
+    *out_end = -1
+    if re == nil || re.states == nil || re.state_count <= 0 {
+        return false
+    }
+    var n int = length(text)
+    if min_pos < 0 {
+        min_pos = 0
+    }
+    if min_pos > n {
+        return false
+    }
+    var cap i32 = re.state_count
+    var clist RxList
+    var nlist RxList
+    if !__rx_list_init(&clist, cap) {
+        return false
+    }
+    if !__rx_list_init(&nlist, cap) {
+        __rx_list_free(&clist)
+        return false
+    }
+    var stk_cap i32 = cap * 4 + 8
+    var stk_s *i32 = new(i32, stk_cap)
+    var stk_p *int = new(int, stk_cap)
+    var best_start int = -1
+    var best_end int = -1
+    for i := min_pos; i <= n; i++ {
+        if best_start < 0 || i <= best_start {
+            __rx_add_state_iter(re, &clist, stk_s, stk_p, re.start, i, i, n)
+        }
+        var active bool = false
+        for j := i32(0); j < clist.len; j++ {
+            var s i32 = clist.states[j]
+            var st_pos int = clist.starts[s]
+            if best_start >= 0 && st_pos > best_start {
+                continue
+            }
+            active = true
+            if re.states[s].kind == RX_MATCH {
+                if best_start < 0 || st_pos < best_start || (st_pos == best_start && i > best_end) {
+                    best_start = st_pos
+                    best_end = i
+                }
+            }
+        }
+        if !active || i == n {
+            break
+        }
+        var b i32 = i32(byte(text[i]))
+        nlist.len = 0
+        nlist.gen++
+        for j := i32(0); j < clist.len; j++ {
+            var s i32 = clist.states[j]
+            var st_pos int = clist.starts[s]
+            if best_start >= 0 && st_pos > best_start {
+                continue
+            }
+            if __rx_state_matches_byte(re, s, b) && re.states[s].out >= 0 {
+                __rx_add_state_iter(re, &nlist, stk_s, stk_p, re.states[s].out, st_pos, i + 1, n)
+            }
+        }
+        var tmp RxList = clist
+        clist = nlist
+        nlist = tmp
+    }
+    free(stk_s)
+    free(stk_p)
+    __rx_list_free(&clist)
+    __rx_list_free(&nlist)
+    if best_start < 0 {
+        return false
+    }
+    *out_start = best_start
+    *out_end = best_end
+    return true
+}

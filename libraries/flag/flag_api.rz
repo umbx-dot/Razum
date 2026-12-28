@@ -1,0 +1,49 @@
+import (
+    stdio.output
+)
+
+func flag__Args() *string {
+    return __flag_args
+}
+
+func flag__NArg() int {
+    return __flag_arg_count
+}
+
+func flag__Arg(i int) string {
+    if i < 0 || i >= __flag_arg_count || __flag_args == nil {
+        return ""
+    }
+    return __flag_args[i]
+}
+
+func flag__Usage() {
+    print_string("Usage:")
+    for i := 0; i < __flag_count; i++ {
+        write_string("  --")
+        write_string(__flag_defs[i].name)
+        var kind i32 = __flag_defs[i].kind
+        if kind == FLAG_STRING {
+            write_string(" string")
+        } else if kind == FLAG_INT {
+            write_string(" int")
+        }
+        write_string("\n")
+        write_string("        ")
+        write_string(__flag_defs[i].usage)
+        if kind == FLAG_STRING {
+            write_string(" (default \"")
+            write_string(__flag_defs[i].str_def)
+            write_string("\")")
+        } else if kind == FLAG_INT {
+            write_string(" (default ")
+            write_long(__flag_defs[i].int_def)
+            write_string(")")
+        } else if kind == FLAG_BOOL {
+            write_string(" (default ")
+            write_string(__flag_defs[i].bool_def ? "true" : "false")
+            write_string(")")
+        }
+        write_string("\n")
+    }
+}

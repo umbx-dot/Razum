@@ -1,0 +1,188 @@
+type Poly1305 struct {
+    r [5]u64
+    h [5]u64
+    pad [4]u32
+    leftover int
+    buffer [16]byte
+    final_block bool
+}
+
+func poly1305_init(st *Poly1305, key *byte) {
+    st.r[0] = u64(chacha20_load32_le(&key[0]) & 67108863)
+    st.r[1] = u64((chacha20_load32_le(&key[3]) >> 2) & 67108611)
+    st.r[2] = u64((chacha20_load32_le(&key[6]) >> 4) & 67092735)
+    st.r[3] = u64((chacha20_load32_le(&key[9]) >> 6) & 66076671)
+    st.r[4] = u64((chacha20_load32_le(&key[12]) >> 8) & 1048575)
+    for i := i32(0); i < 5; i++ {
+        st.h[i] = 0
+    }
+    st.pad[0] = chacha20_load32_le(&key[16])
+    st.pad[1] = chacha20_load32_le(&key[20])
+    st.pad[2] = chacha20_load32_le(&key[24])
+    st.pad[3] = chacha20_load32_le(&key[28])
+    st.leftover = 0
+    st.final_block = false
+    for i := i32(0); i < 16; i++ {
+        st.buffer[i] = 0
+    }
+}
+
+func poly1305_blocks(st *Poly1305, m *byte, bytes int) {
+    var hibit u64 = st.final_block ? u64(0) : u64(16777216)
+    var r0 u64 = st.r[0]
+    var r1 u64 = st.r[1]
+    var r2 u64 = st.r[2]
+    var r3 u64 = st.r[3]
+    var r4 u64 = st.r[4]
+    var s1 u64 = r1 * 5
+    var s2 u64 = r2 * 5
+    var s3 u64 = r3 * 5
+    var s4 u64 = r4 * 5
+    var h0 u64 = st.h[0]
+    var h1 u64 = st.h[1]
+    var h2 u64 = st.h[2]
+    var h3 u64 = st.h[3]
+    var h4 u64 = st.h[4]
+    var pos int = 0
+    for bytes >= 16 {
+        h0 = h0 + u64(chacha20_load32_le(&m[pos + 0]) & 67108863)
+        h1 = h1 + u64((chacha20_load32_le(&m[pos + 3]) >> 2) & 67108863)
+        h2 = h2 + u64((chacha20_load32_le(&m[pos + 6]) >> 4) & 67108863)
+        h3 = h3 + u64((chacha20_load32_le(&m[pos + 9]) >> 6) & 67108863)
+        h4 = h4 + (u64(chacha20_load32_le(&m[pos + 12]) >> 8) | hibit)
+        var d0 u64 = h0 * r0 + h1 * s4 + h2 * s3 + h3 * s2 + h4 * s1
+        var d1 u64 = h0 * r1 + h1 * r0 + h2 * s4 + h3 * s3 + h4 * s2
+        var d2 u64 = h0 * r2 + h1 * r1 + h2 * r0 + h3 * s4 + h4 * s3
+        var d3 u64 = h0 * r3 + h1 * r2 + h2 * r1 + h3 * r0 + h4 * s4
+        var d4 u64 = h0 * r4 + h1 * r3 + h2 * r2 + h3 * r1 + h4 * r0
+        var c u64 = d0 >> 26
+        h0 = d0 & 67108863
+        d1 = d1 + c
+        c = d1 >> 26
+        h1 = d1 & 67108863
+        d2 = d2 + c
+        c = d2 >> 26
+        h2 = d2 & 67108863
+        d3 = d3 + c
+        c = d3 >> 26
+        h3 = d3 & 67108863
+        d4 = d4 + c
+        c = d4 >> 26
+        h4 = d4 & 67108863
+        h0 = h0 + c * 5
+        c = h0 >> 26
+        h0 = h0 & 67108863
+        h1 = h1 + c
+        pos += 16
+        bytes -= 16
+    }
+    st.h[0] = h0
+    st.h[1] = h1
+    st.h[2] = h2
+    st.h[3] = h3
+    st.h[4] = h4
+}
+
+func poly1305_update(st *Poly1305, m *byte, bytes int) {
+    var pos int = 0
+    if st.leftover > 0 {
+        var want int = 16 - st.leftover
+        if want > bytes {
+            want = bytes
+        }
+        for i := 0; i < want; i++ {
+            st.buffer[st.leftover + i] = m[pos + i]
+        }
+        bytes -= want
+        pos += want
+        st.leftover += want
+        if st.leftover < 16 {
+            return
+        }
+        poly1305_blocks(st, &st.buffer[0], 16)
+        st.leftover = 0
+    }
+    if bytes >= 16 {
+        var want int = bytes & ~15
+        poly1305_blocks(st, &m[pos], want)
+        pos += want
+        bytes -= want
+    }
+    if bytes > 0 {
+        for i := 0; i < bytes; i++ {
+            st.buffer[st.leftover + i] = m[pos + i]
+        }
+        st.leftover += bytes
+    }
+}
+
+func poly1305_finish(st *Poly1305, mac *byte) {
+    if st.leftover > 0 {
+        var i int = st.leftover
+        st.buffer[i] = 1
+        i++
+        for i < 16 {
+            st.buffer[i] = 0
+            i++
+        }
+        st.final_block = true
+        poly1305_blocks(st, &st.buffer[0], 16)
+    }
+    var h [5]u64 = {st.h[0], st.h[1], st.h[2], st.h[3], st.h[4]}
+    var c u64 = h[1] >> 26
+    h[1] = h[1] & 67108863
+    for i := i32(2); i < 5; i++ {
+        h[i] = h[i] + c
+        c = h[i] >> 26
+        h[i] = h[i] & 67108863
+    }
+    h[0] = h[0] + c * 5
+    c = h[0] >> 26
+    h[0] = h[0] & 67108863
+    h[1] = h[1] + c
+    var g [5]u64
+    g[0] = h[0] + 5
+    c = g[0] >> 26
+    g[0] = g[0] & 67108863
+    for i := i32(1); i < 4; i++ {
+        g[i] = h[i] + c
+        c = g[i] >> 26
+        g[i] = g[i] & 67108863
+    }
+    g[4] = h[4] + c - 67108864
+    var mask u64 = (g[4] >> 63) - 1
+    var inv u64 = ~mask
+    for i := i32(0); i < 5; i++ {
+        h[i] = (h[i] & inv) | (g[i] & mask)
+    }
+    var w [4]u64
+    w[0] = (h[0] | (h[1] << 26)) & 4294967295
+    w[1] = ((h[1] >> 6) | (h[2] << 20)) & 4294967295
+    w[2] = ((h[2] >> 12) | (h[3] << 14)) & 4294967295
+    w[3] = ((h[3] >> 18) | (h[4] << 8)) & 4294967295
+    var f u64 = 0
+    for i := i32(0); i < 4; i++ {
+        f = w[i] + u64(st.pad[i]) + (f >> 32)
+        chacha20_store32_le(&mac[i * 4], u32(f & 4294967295))
+    }
+    for i := i32(0); i < 5; i++ {
+        st.h[i] = 0
+        st.r[i] = 0
+    }
+    for i := i32(0); i < 4; i++ {
+        st.pad[i] = 0
+    }
+}
+
+func poly1305_mac(tag *byte, key *byte, msg *byte, length int) int {
+    if tag == nil || key == nil || length < 0 || (length > 0 && msg == nil) {
+        return -1
+    }
+    var st Poly1305
+    poly1305_init(&st, key)
+    if length > 0 {
+        poly1305_update(&st, msg, length)
+    }
+    poly1305_finish(&st, tag)
+    return 16
+}

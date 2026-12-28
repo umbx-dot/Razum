@@ -1,0 +1,17 @@
+import (
+    stdio.errors
+    text
+)
+
+func stdio__Eprint(msg string) {
+    write_error(msg)
+}
+
+func stdio__Eprintln(msg string) {
+    write_error(msg)
+    write_error("\n")
+}
+
+func stdio__Sprintf(msg string) string {
+    return clone(msg)
+}

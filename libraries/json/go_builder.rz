@@ -1,0 +1,119 @@
+import (
+    text
+)
+
+func (b *JsonBuilder) SetString(key string, val string) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    json_builder_begin_key(b, key)
+    json_builder_quoted(b, val)
+    return b
+}
+
+func (b *JsonBuilder) SetInt(key string, val int) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    var buf [32]char
+    int_to_text(buf, val)
+    json_builder_begin_key(b, key)
+    json_builder_raw(b, string(&buf[0]))
+    return b
+}
+
+func (b *JsonBuilder) SetBool(key string, val bool) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    json_builder_begin_key(b, key)
+    json_builder_raw(b, val ? "true" : "false")
+    return b
+}
+
+func (b *JsonBuilder) SetFloat(key string, val float) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    var buf [64]char
+    double_to_text(buf, val)
+    json_builder_begin_key(b, key)
+    json_builder_raw(b, string(&buf[0]))
+    return b
+}
+
+func (b *JsonBuilder) SetNull(key string) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    json_builder_begin_key(b, key)
+    json_builder_raw(b, "null")
+    return b
+}
+
+func (b *JsonBuilder) SetRaw(key string, raw string) *JsonBuilder {
+    if b == nil || b.failed || b.is_array {
+        return b
+    }
+    json_builder_begin_key(b, key)
+    json_builder_raw(b, raw)
+    return b
+}
+
+func (b *JsonBuilder) AddString(val string) *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    json_builder_begin_elem(b)
+    json_builder_quoted(b, val)
+    return b
+}
+
+func (b *JsonBuilder) AddInt(val int) *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    var buf [32]char
+    int_to_text(buf, val)
+    json_builder_begin_elem(b)
+    json_builder_raw(b, string(&buf[0]))
+    return b
+}
+
+func (b *JsonBuilder) AddBool(val bool) *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    json_builder_begin_elem(b)
+    json_builder_raw(b, val ? "true" : "false")
+    return b
+}
+
+func (b *JsonBuilder) AddFloat(val float) *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    var buf [64]char
+    double_to_text(buf, val)
+    json_builder_begin_elem(b)
+    json_builder_raw(b, string(&buf[0]))
+    return b
+}
+
+func (b *JsonBuilder) AddNull() *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    json_builder_begin_elem(b)
+    json_builder_raw(b, "null")
+    return b
+}
+
+func (b *JsonBuilder) AddRaw(raw string) *JsonBuilder {
+    if b == nil || b.failed || !b.is_array {
+        return b
+    }
+    json_builder_begin_elem(b)
+    json_builder_raw(b, raw)
+    return b
+}

@@ -1,0 +1,31 @@
+const LOG_DEBUG int = 0
+const LOG_INFO int = 1
+const LOG_WARN int = 2
+const LOG_ERROR int = 3
+
+var __log_level int = 1
+var __log_json bool = false
+var __log_timestamps bool = true
+var __log_color bool = true
+
+func log__SetLevel(level int) {
+    if level < LOG_DEBUG {
+        level = LOG_DEBUG
+    }
+    if level > LOG_ERROR {
+        level = LOG_ERROR
+    }
+    __log_level = level
+}
+
+func log__SetJson(enabled bool) {
+    __log_json = enabled
+}
+
+func log__SetTimestamps(enabled bool) {
+    __log_timestamps = enabled
+}
+
+func log__SetColor(enabled bool) {
+    __log_color = enabled
+}

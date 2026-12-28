@@ -132,6 +132,14 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
         }
         return verify_program(analyzed.program, options.verify_json);
     }
+    if (options.test_only) {
+        return run_source_tests(&options, source, length);
+    }
+    if (options.test_build) {
+        if (run_source_tests(&options, source, length) != 0) {
+            return 1;
+        }
+    }
     bool windows = options.target == TARGET_WINDOWS;
     if (options.dll && !windows) {
         fatal_error("--dll makes a Windows DLL; use --shared for a Linux shared library");

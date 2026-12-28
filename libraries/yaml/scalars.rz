@@ -1,0 +1,153 @@
+import (
+    text
+)
+
+func yaml_is_squote(ch char) bool {
+    return byte(ch) == 39
+}
+
+func yaml_classify_unquoted(s string, slen int) i32 {
+    if equals(s, "true") || equals(s, "false") || equals(s, "True") || equals(s, "False") || equals(s, "TRUE") || equals(s, "FALSE") {
+        return YAML_BOOL
+    }
+    if equals(s, "null") || equals(s, "Null") || equals(s, "NULL") || equals(s, "~") {
+        return YAML_NULL
+    }
+    var i int = 0
+    if i < slen && (s[i] == "+" || s[i] == "-") {
+        i++
+    }
+    var digits int = 0
+    var is_float bool = false
+    for i < slen && s[i] >= "0" && s[i] <= "9" {
+        digits++
+        i++
+    }
+    if i < slen && s[i] == "." {
+        is_float = true
+        i++
+        var frac int = 0
+        for i < slen && s[i] >= "0" && s[i] <= "9" {
+            frac++
+            digits++
+            i++
+        }
+        if frac == 0 {
+            return YAML_STRING
+        }
+    }
+    if i < slen && (s[i] == "e" || s[i] == "E") {
+        is_float = true
+        i++
+        if i < slen && (s[i] == "+" || s[i] == "-") {
+            i++
+        }
+        var expd int = 0
+        for i < slen && s[i] >= "0" && s[i] <= "9" {
+            expd++
+            i++
+        }
+        if expd == 0 {
+            return YAML_STRING
+        }
+    }
+    if digits > 0 && i == slen {
+        if is_float {
+            return YAML_FLOAT
+        }
+        return YAML_INT
+    }
+    return YAML_STRING
+}
+
+func yaml_decode_scalar(doc *YamlDoc, line *char, start int, end int) (int, i32, error) {
+    var s int = 0
+    var e int = 0
+    yaml_trim_bounds(line, start, end, &s, &e)
+    if s >= e {
+        return yaml_store_str(doc, ""), YAML_NULL, nil
+    }
+    var out [4096]char
+    var k int = 0
+    if line[s] == "\"" {
+        var i int = s + 1
+        var closed bool = false
+        for i < e {
+            var ch char = line[i]
+            if ch == "\"" {
+                closed = true
+                i++
+                break
+            }
+            if ch == "\\" && i + 1 < e {
+                i++
+                var esc char = line[i]
+                var m char = esc
+                if esc == "n" {
+                    m = "\n"
+                } else if esc == "r" {
+                    m = "\r"
+                } else if esc == "t" {
+                    m = "\t"
+                }
+                if k + 1 < 4096 {
+                    out[k] = m
+                    k++
+                }
+            } else {
+                if k + 1 < 4096 {
+                    out[k] = ch
+                    k++
+                }
+            }
+            i++
+        }
+        if !closed {
+            return -1, 0, "unterminated double-quoted string"
+        }
+        out[k] = "\0"
+        return yaml_store_slice(doc, &out[0], k), YAML_STRING, nil
+    }
+    if yaml_is_squote(line[s]) {
+        var i int = s + 1
+        var closed bool = false
+        for i < e {
+            var ch char = line[i]
+            if yaml_is_squote(ch) {
+                if i + 1 < e && yaml_is_squote(line[i + 1]) {
+                    if k + 1 < 4096 {
+                        out[k] = char(39)
+                        k++
+                    }
+                    i += 2
+                    continue
+                }
+                closed = true
+                i++
+                break
+            }
+            if k + 1 < 4096 {
+                out[k] = ch
+                k++
+            }
+            i++
+        }
+        if !closed {
+            return -1, 0, "unterminated single-quoted string"
+        }
+        out[k] = "\0"
+        return yaml_store_slice(doc, &out[0], k), YAML_STRING, nil
+    }
+    for i := s; i < e && k + 1 < 4096; i++ {
+        out[k] = line[i]
+        k++
+    }
+    out[k] = "\0"
+    var val string = string(&out[0])
+    var kind i32 = yaml_classify_unquoted(val, k)
+    if kind == YAML_BOOL {
+        var low string = text__ToLower(val)
+        return yaml_store_str(doc, low), YAML_BOOL, nil
+    }
+    return yaml_store_slice(doc, &out[0], k), kind, nil
+}

@@ -1,0 +1,121 @@
+type TextList struct {
+    data *char
+    data_len int
+    data_cap int
+    offsets *int
+    lengths *int
+    count int
+    cap int
+}
+
+func text_list_new() *TextList {
+    var l *TextList = new(TextList)
+    if l == nil {
+        return nil
+    }
+    l.data = nil
+    l.data_len = 0
+    l.data_cap = 0
+    l.offsets = nil
+    l.lengths = nil
+    l.count = 0
+    l.cap = 0
+    return l
+}
+
+func text_list_push(l *TextList, s string, start int, slen int) bool {
+    if l == nil {
+        return false
+    }
+    if l.count >= l.cap {
+        var next int = l.cap > 0 ? l.cap * 2 : 16
+        var noff *int = new(int, next)
+        var nlen *int = new(int, next)
+        if noff == nil || nlen == nil {
+            if noff != nil {
+                free(noff)
+            }
+            if nlen != nil {
+                free(nlen)
+            }
+            return false
+        }
+        for i := 0; i < l.count; i++ {
+            noff[i] = l.offsets[i]
+            nlen[i] = l.lengths[i]
+        }
+        if l.offsets != nil {
+            free(l.offsets)
+        }
+        if l.lengths != nil {
+            free(l.lengths)
+        }
+        l.offsets = noff
+        l.lengths = nlen
+        l.cap = next
+    }
+    var need int = slen + 1
+    if l.data_len + need > l.data_cap {
+        var next_cap int = l.data_cap > 0 ? l.data_cap * 2 : 256
+        for next_cap < l.data_len + need {
+            next_cap = next_cap * 2
+        }
+        var nbuf *char = new(char, next_cap)
+        if nbuf == nil {
+            return false
+        }
+        for i := 0; i < l.data_len; i++ {
+            nbuf[i] = l.data[i]
+        }
+        if l.data != nil {
+            free(l.data)
+        }
+        l.data = nbuf
+        l.data_cap = next_cap
+    }
+    var off int = l.data_len
+    for i := 0; i < slen; i++ {
+        l.data[off + i] = s[start + i]
+    }
+    l.data[off + slen] = "\0"
+    l.data_len += need
+    l.offsets[l.count] = off
+    l.lengths[l.count] = slen
+    l.count++
+    return true
+}
+
+func (l *TextList) Len() int {
+    if l == nil {
+        return 0
+    }
+    return l.count
+}
+
+func (l *TextList) At(idx int) string {
+    if l == nil || idx < 0 || idx >= l.count {
+        return clone("")
+    }
+    return clone(string(&l.data[l.offsets[idx]]))
+}
+
+func (l *TextList) Close() {
+    if l == nil {
+        return
+    }
+    if l.data != nil {
+        free(l.data)
+        l.data = nil
+    }
+    if l.offsets != nil {
+        free(l.offsets)
+        l.offsets = nil
+    }
+    if l.lengths != nil {
+        free(l.lengths)
+        l.lengths = nil
+    }
+    l.count = 0
+    l.cap = 0
+    free(l)
+}

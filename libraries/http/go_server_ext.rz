@@ -1,0 +1,197 @@
+import (
+    http.parse
+    http.respond
+    http.routing
+    http.server
+    http.state
+    net.address
+    os
+    text
+)
+
+func http__ServeFile(res *HttpResponse, path string) error {
+    if res == nil || length(path) == 0 {
+        return "invalid file response"
+    }
+    if contains(path, "..") {
+        http_status(res, 403)
+        http_text(res, "Forbidden")
+        return "forbidden path"
+    }
+    data, err := os.ReadBytes(path)
+    if err != nil {
+        http_status(res, 404)
+        http_text(res, "Not Found")
+        return err
+    }
+    var mime string = http_mime_type(path)
+    http_content_type(res, mime)
+    res.body_length = 0
+    if data.length > 0 {
+        if res.body_capacity <= 0 || res.body == nil {
+            res.body = new(char, data.length)
+            if res.body == nil {
+                return "out of memory"
+            }
+            res.body_capacity = data.length
+        }
+        http_write_bytes(res, (*char)(&data[0]), data.length)
+    }
+    return nil
+}
+
+func http__FileServer(url_prefix string, dir string) {
+    if __http_default_server == nil {
+        __http_default_server = http_new()
+    }
+    if __http_default_server != nil {
+        http_files(__http_default_server, url_prefix, dir)
+    }
+}
+
+func http__ListenAndServeTLS(addr string, pfx_path string, password string, handler func(*HttpRequest, *HttpResponse)) error {
+    var host_buf [256]char
+    var port i32 = 0
+    if !net_split_host_port(addr, host_buf, &port) {
+        return "invalid address (expected host:port or :port)"
+    }
+    var host string = host_buf[0] == "\0" ? "0.0.0.0" : string(&host_buf[0])
+    var server *HttpServer = __http_default_server
+    if server == nil {
+        server = http_new()
+        if server == nil {
+            return "cannot create http server"
+        }
+    }
+    if handler != nil {
+        http_route(server, "*", "/", handler)
+    }
+    if !http_listen_tls(server, host, port, pfx_path, password) {
+        return "http tls listen failed"
+    }
+    if !http_run(server) {
+        return "http serve failed"
+    }
+    return nil
+}
+
+func (request *HttpRequest) Cookie(name string) string {
+    if request == nil || length(name) == 0 {
+        return clone("")
+    }
+    var header string = http_header(request, "Cookie")
+    var hlen int = length(header)
+    var nlen int = length(name)
+    var pos int = 0
+    for pos < hlen {
+        for pos < hlen && (header[pos] == " " || header[pos] == "\t" || header[pos] == ";") {
+            pos++
+        }
+        var end int = pos
+        for end < hlen && header[end] != ";" {
+            end++
+        }
+        var eq int = pos
+        for eq < end && header[eq] != "=" {
+            eq++
+        }
+        if eq < end {
+            var klen int = eq - pos
+            for klen > 0 && (header[pos + klen - 1] == " " || header[pos + klen - 1] == "\t") {
+                klen--
+            }
+            if klen == nlen && http_slice_equals(header, pos, name, nlen) {
+                var vstart int = eq + 1
+                for vstart < end && (header[vstart] == " " || header[vstart] == "\t") {
+                    vstart++
+                }
+                var vend int = end
+                for vend > vstart && (header[vend - 1] == " " || header[vend - 1] == "\t") {
+                    vend--
+                }
+                return http_clone_slice(header, vstart, vend - vstart)
+            }
+        }
+        pos = end + 1
+    }
+    return clone("")
+}
+
+func http_slice_equals(text string, start int, target string, count int) bool {
+    for i := 0; i < count; i++ {
+        if text[start + i] != target[i] {
+            return false
+        }
+    }
+    return true
+}
+
+func http_clone_slice(text string, start int, count int) string {
+    var out []char = make([]char, count + 1)
+    for i := 0; i < count; i++ {
+        out[i] = text[start + i]
+    }
+    out[count] = "\0"
+    return clone(string(&out[0]))
+}
+
+func (response *HttpResponse) SetCookie(name string, value string, path string, max_age int) *HttpResponse {
+    if response == nil || length(name) == 0 {
+        return response
+    }
+    var buf [512]char
+    copy(buf, name)
+    concat(buf, "=")
+    concat(buf, value)
+    if length(path) > 0 {
+        concat(buf, "; Path=")
+        concat(buf, path)
+    }
+    if max_age >= 0 {
+        concat(buf, "; Max-Age=")
+        var age_buf [24]char
+        int_to_text(age_buf, max_age)
+        concat(buf, age_buf)
+    }
+    http_set_header(response, "Set-Cookie", string(&buf[0]))
+    return response
+}
+
+func (request *HttpRequest) Param(pattern string, name string) string {
+    if request == nil || length(name) == 0 {
+        return clone("")
+    }
+    if length(pattern) == 0 {
+        return clone(http_param(request, name))
+    }
+    var path string = request.path
+    var pat_len int = length(pattern)
+    var path_len int = length(path)
+    var nlen int = length(name)
+    var pi int = 0
+    var si int = 0
+    for pi < pat_len {
+        if pattern[pi] == ":" {
+            pi++
+            var pstart int = pi
+            for pi < pat_len && pattern[pi] != "/" {
+                pi++
+            }
+            var vstart int = si
+            for si < path_len && path[si] != "/" {
+                si++
+            }
+            var plen int = pi - pstart
+            if plen == nlen && http_slice_equals(pattern, pstart, name, nlen) {
+                return http_clone_slice(path, vstart, si - vstart)
+            }
+        } else {
+            if si >= path_len || path[si] != pattern[pi] {
+                return clone("")
+            }
+            pi++
+            si++
+        }
+    }
+    return clone("")
+}

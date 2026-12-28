@@ -1,0 +1,71 @@
+import (
+    os.filesystem
+    text
+)
+
+var __os_temp_counter int = 0
+
+func os__TempDir() string {
+    var buf [1024]char
+    var n int = temp_directory(buf)
+    if n <= 0 {
+        return clone("/tmp")
+    }
+    return clone(string(&buf[0]))
+}
+
+func os__CreateTemp(dir string, prefix string) (string, error) {
+    var base string = length(dir) > 0 ? clone(dir) : os__TempDir()
+    var pid int = os__Getpid()
+    var pid_buf [32]char
+    var cnt_buf [32]char
+    int_to_text(pid_buf, pid)
+    for attempt := 0; attempt < 128; attempt++ {
+        __os_temp_counter++
+        var seq int = __os_temp_counter * 2654435761 + attempt
+        if seq < 0 {
+            seq = -seq
+        }
+        int_to_text(cnt_buf, seq)
+        var p1 string = text__Join(prefix, string(&pid_buf[0]))
+        var p2 string = text__Join(p1, "_")
+        var name string = text__Join(p2, string(&cnt_buf[0]))
+        var full string = os__PathJoin(base, name)
+        if os_create_exclusive(full) {
+            return full, nil
+        }
+    }
+    return clone(""), "cannot create temp file"
+}
+
+func os__UserHomeDir() string {
+    var home string = os__Getenv("HOME")
+    if length(home) > 0 {
+        return clone(home)
+    }
+    var profile string = os__Getenv("USERPROFILE")
+    if length(profile) > 0 {
+        return clone(profile)
+    }
+    return clone("")
+}
+
+func os__Hostname() string {
+    var buf [256]char
+    var n int = os_hostname(buf)
+    if n <= 0 {
+        return clone("")
+    }
+    return clone(string(&buf[0]))
+}
+
+func os__Setenv(key string, value string) error {
+    if length(key) == 0 {
+        return "empty environment key"
+    }
+    return os_setenv(key, value)
+}
+
+func os__OnSignal(sig int, handler func(int)) bool {
+    return os_on_signal(sig, handler)
+}

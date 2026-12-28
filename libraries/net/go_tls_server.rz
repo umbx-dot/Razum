@@ -1,0 +1,191 @@
+import (
+    crypt.bytes
+    crypt.certificate
+    crypt.exchange
+    crypt.hash
+    crypt.hmac
+    crypt.random
+)
+
+func net_tls_server_handshake(tc *TlsConn, cert *Pfx) bool {
+    var rec_type i32 = 0
+    var body [4096]byte
+    var body_len int = net_tls_recv_record(tc.conn, &rec_type, body)
+    if body_len < 42 || rec_type != 22 || body[0] != 1 {
+        return false
+    }
+    var end int = 4 + net_tls_num(&body[0], 1, 3)
+    if end > body_len {
+        return false
+    }
+    var at int = 4 + 2 + 32
+    var sid_len int = int(body[at])
+    var sid_at int = at + 1
+    at = sid_at + sid_len
+    at += 2 + net_tls_num(&body[0], at, 2)
+    at += 1 + int(body[at])
+    var ext_end int = at + 2 + net_tls_num(&body[0], at, 2)
+    at += 2
+    var share int = -1
+    for at + 4 <= ext_end && ext_end <= end {
+        var kind int = net_tls_num(&body[0], at, 2)
+        var size int = net_tls_num(&body[0], at + 2, 2)
+        if kind == 51 {
+            var entry int = at + 6
+            for entry + 4 <= at + 4 + size {
+                var grp int = net_tls_num(&body[0], entry, 2)
+                var klen int = net_tls_num(&body[0], entry + 2, 2)
+                if grp == 29 && klen == 32 {
+                    share = entry + 4
+                }
+                entry += 4 + klen
+            }
+        }
+        at += 4 + size
+    }
+    if share < 0 || sid_len > 32 {
+        return false
+    }
+    var transcript Hasher
+    hash_start(transcript, Hash.SHA256)
+    hash_update(transcript, &body[0], end)
+    var priv [32]byte
+    var pub [32]byte
+    var shared [32]byte
+    var rand [32]byte
+    if !secure_bytes(&priv[0], 32) || !secure_bytes(&rand[0], 32) {
+        return false
+    }
+    x25519_public(&pub[0], &priv[0])
+    x25519(&shared[0], &priv[0], &body[share])
+    var msg [16384]byte
+    var pos int = net_tls_write_server_hello(msg, &rand[0], &body[sid_at], sid_len, &pub[0])
+    hash_update(transcript, &msg[0], pos)
+    if !net_tls_send_record(tc.conn, 22, &msg[0], pos) {
+        return false
+    }
+    var empty_hash [32]byte
+    var hs_secret [32]byte
+    net_tls_derive_hs(&shared[0], hs_secret, empty_hash)
+    var thash [32]byte
+    net_tls_snapshot(transcript, thash)
+    var c_hs [32]byte
+    var s_hs [32]byte
+    net_tls_label(&hs_secret[0], "c hs traffic", &thash[0], 32, c_hs, 32)
+    net_tls_label(&hs_secret[0], "s hs traffic", &thash[0], 32, s_hs, 32)
+    net_tls_traffic(&c_hs[0], tc.read_key, tc.read_iv)
+    net_tls_traffic(&s_hs[0], tc.write_key, tc.write_iv)
+    tc.read_seq = 0
+    tc.write_seq = 0
+    pos = net_tls_write_server_cert(msg, transcript, cert)
+    if pos < 0 {
+        return false
+    }
+    var finkey [32]byte
+    net_tls_label(&s_hs[0], "finished", nil, 0, finkey, 32)
+    net_tls_snapshot(transcript, thash)
+    var verify [32]byte
+    hmac(Hash.SHA256, verify, &finkey[0], 32, &thash[0], 32)
+    var fstart int = pos
+    pos = net_tls_put(msg, pos, 20, 1)
+    pos = net_tls_put(msg, pos, 32, 3)
+    pos = net_tls_put_bytes(msg, pos, &verify[0], 32)
+    hash_update(transcript, &msg[fstart], pos - fstart)
+    if !net_tls_send_sealed(tc, 22, &msg[0], pos) {
+        return false
+    }
+    net_tls_snapshot(transcript, thash)
+    var c_finkey [32]byte
+    net_tls_label(&c_hs[0], "finished", nil, 0, c_finkey, 32)
+    var expected [32]byte
+    hmac(Hash.SHA256, expected, &c_finkey[0], 32, &thash[0], 32)
+    var itype i32 = 0
+    var plain [16640]byte
+    var plen int = net_tls_recv_sealed(tc, &itype, plain)
+    if plen != 36 || itype != 22 || plain[0] != 20 || !compare_digest(&expected[0], 32, &plain[4], 32) {
+        return false
+    }
+    net_tls_derive_app(&hs_secret[0], &empty_hash[0], &thash[0], tc.read_key, tc.read_iv, tc.write_key, tc.write_iv)
+    tc.read_seq = 0
+    tc.write_seq = 0
+    tc.handshake_done = true
+    return true
+}
+
+func net__ListenTLS(address string, cert_file string, password string) (*TlsListener, error) {
+    var cert *Pfx = nil
+    if length(cert_file) > 0 {
+        loaded, cerr := net_tls_load_pfx(cert_file, password)
+        if cerr != nil {
+            return nil, cerr
+        }
+        cert = loaded
+    }
+    ln, err := net__Listen("tcp", address)
+    if err != nil {
+        if cert != nil {
+            free(cert.certificates)
+            free(cert)
+        }
+        return nil, err
+    }
+    var tls_ln *TlsListener = new(TlsListener)
+    if tls_ln == nil {
+        ln.Close()
+        if cert != nil {
+            free(cert.certificates)
+            free(cert)
+        }
+        return nil, "out of memory"
+    }
+    tls_ln.listener = ln
+    tls_ln.certificate = cert
+    return tls_ln, nil
+}
+
+func (ln *TlsListener) Accept() (*TlsConn, error) {
+    if ln == nil || ln.listener == nil {
+        return nil, "tls listener closed"
+    }
+    conn, err := ln.listener.Accept()
+    if err != nil {
+        return nil, err
+    }
+    var tc *TlsConn = new(TlsConn)
+    if tc == nil {
+        conn.Close()
+        return nil, "out of memory"
+    }
+    tc.conn = conn
+    tc.is_server = true
+    tc.handshake_done = false
+    tc.plain_pos = 0
+    tc.plain_len = 0
+    if !net_tls_server_handshake(tc, ln.certificate) {
+        conn.Close()
+        free(tc)
+        return nil, "tls server handshake failed"
+    }
+    return tc, nil
+}
+
+func (ln *TlsListener) Port() i32 {
+    return ln == nil || ln.listener == nil ? i32(-1) : ln.listener.Port()
+}
+
+func (ln *TlsListener) Close() error {
+    if ln == nil {
+        return nil
+    }
+    if ln.listener != nil {
+        ln.listener.Close()
+        ln.listener = nil
+    }
+    if ln.certificate != nil {
+        free(ln.certificate.certificates)
+        free(ln.certificate)
+        ln.certificate = nil
+    }
+    free(ln)
+    return nil
+}

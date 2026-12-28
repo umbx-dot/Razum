@@ -16,7 +16,8 @@
   const RZ_PKGS = new Set([
     "os", "fmt", "net", "http", "threads", "crypt", "json", "math",
     "text", "time", "array", "archive", "process", "gui", "android",
-    "stdio", "program"
+    "stdio", "flag", "log", "url", "regex", "csv", "toml", "yaml",
+    "sql", "image", "testing"
   ]);
 
   const SH_CMDS = new Set([

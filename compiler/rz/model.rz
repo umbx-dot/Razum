@@ -79,6 +79,7 @@ type RzFlags struct {
     assembly i32
     cpu i32
     verify i32
+    test i32
 }
 
 type RzTarget struct {
@@ -136,6 +137,7 @@ type RzOptions struct {
     library bool
     dry_run bool
     verify_mode i32
+    test_mode i32
     migrate_path string
     jobs i32
 }

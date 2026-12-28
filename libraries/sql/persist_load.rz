@@ -1,0 +1,103 @@
+import (
+    os
+    text
+)
+
+func sql_unescape_into(src string, start int, end int) string {
+    var buf []char = make([]char, end - start + 1)
+    var k int = 0
+    var i int = start
+    for i < end {
+        if src[i] == "\\" && i + 1 < end {
+            i++
+            if src[i] == "n" {
+                buf[k] = "\n"
+            } else if src[i] == "r" {
+                buf[k] = "\r"
+            } else if src[i] == "t" {
+                buf[k] = "\t"
+            } else {
+                buf[k] = src[i]
+            }
+            k++
+        } else {
+            buf[k] = src[i]
+            k++
+        }
+        i++
+    }
+    buf[k] = "\0"
+    return clone(string(&buf[0]))
+}
+
+func sql_load_db(db *SqlDB) error {
+    var path_s string = string(db.path)
+    if !os__Exists(path_s) {
+        return nil
+    }
+    data, err := os__ReadFile(path_s)
+    if err != nil {
+        return err
+    }
+    var n int = length(data)
+    if n < 7 || !starts_with(data, "RZSQL1\n") {
+        return "invalid database file"
+    }
+    var pos int = 7
+    var cur_t int = -1
+    var cur_r int = -1
+    for pos < n {
+        var lstart int = pos
+        for pos < n && data[pos] != "\n" {
+            pos++
+        }
+        var lend int = pos
+        if pos < n && data[pos] == "\n" {
+            pos++
+        }
+        if lend <= lstart {
+            continue
+        }
+        var tag char = data[lstart]
+        if tag == "T" && lstart + 2 <= lend {
+            cur_t = sql_add_table(db, sql_unescape_into(data, lstart + 2, lend))
+            cur_r = -1
+        } else if tag == "C" && cur_t >= 0 {
+            var tab int = lstart + 2
+            for tab < lend && data[tab] != "\t" {
+                tab++
+            }
+            var kind i32 = i32(parse_int(sql_unescape_into(data, lstart + 2, tab)))
+            var cname string = sql_unescape_into(data, tab + 1, lend)
+            sql_table_add_col(&db.tables[cur_t], cname, kind)
+        } else if tag == "R" && cur_t >= 0 {
+            var t *SqlTable = &db.tables[cur_t]
+            var vals *SqlVal = new(SqlVal, t.col_count)
+            for ci := 0; ci < t.col_count; ci++ {
+                sql_val_set_null(&vals[ci])
+            }
+            sql_table_add_row(t, vals, t.col_count)
+            cur_r = 0
+        } else if tag == "V" && cur_t >= 0 && cur_r >= 0 {
+            var t *SqlTable = &db.tables[cur_t]
+            var r *SqlRow = &t.rows[t.row_count - 1]
+            if cur_r < r.count {
+                var tab int = lstart + 2
+                for tab < lend && data[tab] != "\t" {
+                    tab++
+                }
+                var kind i32 = i32(parse_int(sql_unescape_into(data, lstart + 2, tab)))
+                var raw string = sql_unescape_into(data, tab + 1, lend)
+                if kind == SQL_INT {
+                    sql_val_set_int(&r.vals[cur_r], parse_int(raw))
+                } else if kind == SQL_FLOAT {
+                    sql_val_set_float(&r.vals[cur_r], parse_double(raw))
+                } else if kind == SQL_TEXT {
+                    sql_val_set_text(&r.vals[cur_r], raw)
+                }
+                cur_r++
+            }
+        }
+    }
+    return nil
+}

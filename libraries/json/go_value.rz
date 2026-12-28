@@ -1,0 +1,109 @@
+import (
+    json.read
+    json.types
+    text
+)
+
+func (v *JsonValue) Valid() bool {
+    return v != nil && v.doc != nil && v.doc.source != nil && v.doc.tokens != nil && v.index >= 0 && v.index < v.doc.count
+}
+
+func (v *JsonValue) Close() {
+    if v != nil {
+        v.doc = nil
+        v.index = -1
+        free(v)
+    }
+}
+
+func (v *JsonValue) Kind() i32 {
+    if !v.Valid() {
+        return JSON_INVALID
+    }
+    return v.doc.tokens[v.index].kind
+}
+
+func (v *JsonValue) Len() int {
+    if !v.Valid() {
+        return 0
+    }
+    var kind i32 = v.doc.tokens[v.index].kind
+    if kind != JSON_ARRAY && kind != JSON_OBJECT {
+        return 0
+    }
+    var count int = 0
+    var end i32 = v.doc.tokens[v.index].next
+    if kind == JSON_ARRAY {
+        for i := i32(v.index + 1); i < end; i = v.doc.tokens[i].next {
+            count++
+        }
+        return count
+    }
+    for i := i32(v.index + 1); i < end; i = v.doc.tokens[i + 1].next {
+        count++
+    }
+    return count
+}
+
+func (v *JsonValue) At(idx int) (*JsonValue, bool) {
+    if !v.Valid() || idx < 0 || idx > 2147483647 {
+        return nil, false
+    }
+    var elem i32 = json_at(v.doc.tokens, v.doc.count, v.index, i32(idx))
+    if elem < 0 {
+        return nil, false
+    }
+    val, ok := json_make_value(v.doc, elem)
+    return val, ok
+}
+
+func (v *JsonValue) AsString() (string, bool) {
+    if !v.Valid() || v.doc.tokens[v.index].kind != JSON_STRING {
+        return clone(""), false
+    }
+    var tok JsonToken = v.doc.tokens[v.index]
+    var cap int = int(tok.end - tok.start) + 1
+    var buf []char = make([]char, cap)
+    if json_decode_string(string(v.doc.source), tok, buf) < 0 {
+        return clone(""), false
+    }
+    return clone(string(&buf[0])), true
+}
+
+func (v *JsonValue) AsInt() (int, bool) {
+    if !v.Valid() {
+        return 0, false
+    }
+    var value int = 0
+    if !json_read_long(string(v.doc.source), v.doc.tokens[v.index], &value) {
+        return 0, false
+    }
+    return value, true
+}
+
+func (v *JsonValue) AsBool() (bool, bool) {
+    if !v.Valid() {
+        return false, false
+    }
+    var kind i32 = v.doc.tokens[v.index].kind
+    if kind == JSON_TRUE {
+        return true, true
+    }
+    if kind == JSON_FALSE {
+        return false, true
+    }
+    return false, false
+}
+
+func (v *JsonValue) AsFloat() (float, bool) {
+    if !v.Valid() || v.doc.tokens[v.index].kind != JSON_NUMBER {
+        return 0.0, false
+    }
+    var tok JsonToken = v.doc.tokens[v.index]
+    var cap int = int(tok.end - tok.start) + 1
+    var buf []char = make([]char, cap)
+    if json_copy_raw(string(v.doc.source), tok, buf) < 0 {
+        return 0.0, false
+    }
+    return parse_double(string(&buf[0])), true
+}

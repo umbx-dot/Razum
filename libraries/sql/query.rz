@@ -1,0 +1,178 @@
+import (
+    text
+)
+
+func sql_query_select(db *SqlDB, src string, toks *SqlTok, tok_count int) (*SqlRows, error) {
+    var pos int = 1
+    var is_count bool = false
+    var sel_all bool = false
+    var sel_start int = pos
+    var sel_end int = pos
+    if pos + 3 < tok_count && sql_tok_is(src, &toks[pos], "COUNT") && sql_tok_is(src, &toks[pos + 1], "(") && sql_tok_is(src, &toks[pos + 2], "*") && sql_tok_is(src, &toks[pos + 3], ")") {
+        is_count = true
+        pos += 4
+    } else if pos < tok_count && sql_tok_is(src, &toks[pos], "*") {
+        sel_all = true
+        pos++
+    } else {
+        sel_start = pos
+        for pos < tok_count && !sql_tok_is(src, &toks[pos], "FROM") {
+            pos++
+        }
+        sel_end = pos
+    }
+    if pos >= tok_count || !sql_tok_is(src, &toks[pos], "FROM") {
+        return nil, "expected FROM in SELECT"
+    }
+    pos++
+    if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+        return nil, "expected table name after FROM"
+    }
+    var tidx int = sql_find_table(db, sql_tok_text(src, &toks[pos]))
+    if tidx < 0 {
+        return nil, "no such table"
+    }
+    var t *SqlTable = &db.tables[tidx]
+    pos++
+    var col_idxs [128]int
+    var out_cols int = 0
+    var nbuf *char = nil
+    var nlen int = 0
+    var ncap int = 0
+    var noffs [128]int
+    if is_count {
+        out_cols = 1
+        noffs[0] = 0
+        sql_sb_str(&nbuf, &nlen, &ncap, "COUNT(*)")
+        sql_sb_push(&nbuf, &nlen, &ncap, "\0")
+    } else if sel_all {
+        for ci := 0; ci < t.col_count && ci < 128; ci++ {
+            col_idxs[ci] = ci
+            noffs[ci] = nlen
+            sql_sb_str(&nbuf, &nlen, &ncap, string(t.cols[ci].name))
+            sql_sb_push(&nbuf, &nlen, &ncap, "\0")
+            out_cols++
+        }
+    } else {
+        var sp int = sel_start
+        for sp < sel_end {
+            if sql_tok_is(src, &toks[sp], ",") {
+                sp++
+                continue
+            }
+            var cname string = sql_tok_text(src, &toks[sp])
+            var cidx int = sql_find_col(t, cname)
+            if cidx < 0 {
+                if nbuf != nil {
+                    free(nbuf)
+                }
+                return nil, "unknown column in SELECT"
+            }
+            if out_cols < 128 {
+                col_idxs[out_cols] = cidx
+                noffs[out_cols] = nlen
+                sql_sb_str(&nbuf, &nlen, &ncap, string(t.cols[cidx].name))
+                sql_sb_push(&nbuf, &nlen, &ncap, "\0")
+                out_cols++
+            }
+            sp++
+        }
+    }
+    var preds [8]SqlPred
+    var pred_count int = 0
+    if pos < tok_count && sql_tok_is(src, &toks[pos], "WHERE") {
+        pos++
+        pc, werr := sql_parse_where(src, toks, tok_count, &pos, t, &preds[0], 8)
+        if werr != nil {
+            if nbuf != nil {
+                free(nbuf)
+            }
+            return nil, werr
+        }
+        pred_count = pc
+    }
+    var order_col int = -1
+    var order_desc bool = false
+    if pos + 1 < tok_count && sql_tok_is(src, &toks[pos], "ORDER") && sql_tok_is(src, &toks[pos + 1], "BY") {
+        pos += 2
+        if pos >= tok_count || toks[pos].kind != SQL_TOK_WORD {
+            sql_free_preds(&preds[0], pred_count)
+            if nbuf != nil {
+                free(nbuf)
+            }
+            return nil, "expected column in ORDER BY"
+        }
+        order_col = sql_find_col(t, sql_tok_text(src, &toks[pos]))
+        if order_col < 0 {
+            sql_free_preds(&preds[0], pred_count)
+            if nbuf != nil {
+                free(nbuf)
+            }
+            return nil, "unknown column in ORDER BY"
+        }
+        pos++
+        if pos < tok_count && sql_tok_is(src, &toks[pos], "DESC") {
+            order_desc = true
+            pos++
+        } else if pos < tok_count && sql_tok_is(src, &toks[pos], "ASC") {
+            pos++
+        }
+    }
+    var limit int = -1
+    if pos < tok_count && sql_tok_is(src, &toks[pos], "LIMIT") {
+        pos++
+        if pos >= tok_count || toks[pos].kind != SQL_TOK_INT {
+            sql_free_preds(&preds[0], pred_count)
+            if nbuf != nil {
+                free(nbuf)
+            }
+            return nil, "expected integer after LIMIT"
+        }
+        limit = parse_int(sql_tok_text(src, &toks[pos]))
+        pos++
+    }
+    var matched *int = new(int, t.row_count > 0 ? t.row_count : 1)
+    var mcount int = 0
+    for ri := 0; ri < t.row_count; ri++ {
+        if sql_row_matches(&t.rows[ri], &preds[0], pred_count) {
+            matched[mcount] = ri
+            mcount++
+        }
+    }
+    sql_free_preds(&preds[0], pred_count)
+    var res *SqlRows = new(SqlRows)
+    res.cursor = -1
+    sql_build_col_names(res, out_cols, nbuf, &noffs[0], nlen)
+    if nbuf != nil {
+        free(nbuf)
+    }
+    if is_count {
+        res.rows = new(SqlRow, 1)
+        res.rows[0].vals = new(SqlVal, 1)
+        sql_val_set_int(&res.rows[0].vals[0], mcount)
+        res.rows[0].count = 1
+        res.row_count = 1
+        free(matched)
+        return res, nil
+    }
+    if order_col >= 0 && mcount > 1 {
+        sql_sort_indices(t, matched, mcount, order_col, order_desc)
+    }
+    var out_n int = mcount
+    if limit >= 0 && limit < out_n {
+        out_n = limit
+    }
+    res.rows = out_n > 0 ? new(SqlRow, out_n) : nil
+    res.row_count = out_n
+    for i := 0; i < out_n; i++ {
+        var sr *SqlRow = &t.rows[matched[i]]
+        var vals *SqlVal = new(SqlVal, out_cols)
+        for ci := 0; ci < out_cols; ci++ {
+            sql_val_copy_into(&vals[ci], &sr.vals[col_idxs[ci]])
+        }
+        res.rows[i].vals = vals
+        res.rows[i].count = out_cols
+    }
+    free(matched)
+    return res, nil
+}

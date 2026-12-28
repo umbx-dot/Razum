@@ -1,0 +1,148 @@
+import (
+    stdio.console
+    stdio.output
+    text
+    time
+    time.utc
+)
+
+func __log_level_name(level int) string {
+    if level == LOG_DEBUG {
+        return "DEBUG"
+    }
+    if level == LOG_INFO {
+        return "INFO"
+    }
+    if level == LOG_WARN {
+        return "WARN"
+    }
+    return "ERROR"
+}
+
+func __log_level_color(level int) i32 {
+    if level == LOG_DEBUG {
+        return COLOR_CYAN
+    }
+    if level == LOG_INFO {
+        return COLOR_GREEN
+    }
+    if level == LOG_WARN {
+        return COLOR_YELLOW
+    }
+    return COLOR_RED
+}
+
+func __log_hex_digit(v i32) char {
+    if v < 10 {
+        return char(48 + v)
+    }
+    return char(87 + v)
+}
+
+func __log_write_json_str(s string) {
+    write_char("\"")
+    var n int = length(s)
+    for i := 0; i < n; i++ {
+        var c char = s[i]
+        var code i32 = i32(byte(c))
+        if c == "\"" {
+            write_string("\\\"")
+        } else if c == "\\" {
+            write_string("\\\\")
+        } else if c == "\n" {
+            write_string("\\n")
+        } else if c == "\r" {
+            write_string("\\r")
+        } else if c == "\t" {
+            write_string("\\t")
+        } else if code < 32 {
+            write_string("\\u00")
+            write_char(__log_hex_digit((code >> 4) & 15))
+            write_char(__log_hex_digit(code & 15))
+        } else {
+            write_char(c)
+        }
+    }
+    write_char("\"")
+}
+
+func __log_emit_json(level int, tag string, msg string, key string, val string, has_kv bool) {
+    write_char("{")
+    var need_comma bool = false
+    if __log_timestamps {
+        var ts_buf [32]char
+        if time_format_utc(time_unix_us(), ts_buf) {
+            write_string("\"ts\":")
+            __log_write_json_str(string(&ts_buf[0]))
+            need_comma = true
+        }
+    }
+    if need_comma {
+        write_char(",")
+    }
+    write_string("\"level\":")
+    __log_write_json_str(__log_level_name(level))
+    if length(tag) > 0 {
+        write_string(",\"tag\":")
+        __log_write_json_str(tag)
+    }
+    write_string(",\"msg\":")
+    __log_write_json_str(msg)
+    if has_kv && length(key) > 0 {
+        write_char(",")
+        __log_write_json_str(key)
+        write_char(":")
+        __log_write_json_str(val)
+    }
+    write_string("}\n")
+}
+
+func __log_emit_text(level int, tag string, msg string, key string, val string, has_kv bool) {
+    if __log_timestamps {
+        var ts_buf [32]char
+        if time_format_utc(time_unix_us(), ts_buf) {
+            if __log_color {
+                set_color(COLOR_WHITE)
+            }
+            write_string(string(&ts_buf[0]))
+            write_char(" ")
+            if __log_color {
+                reset_color()
+            }
+        }
+    }
+    if __log_color {
+        set_color(__log_level_color(level))
+    }
+    write_char("[")
+    write_string(__log_level_name(level))
+    write_char("]")
+    if __log_color {
+        reset_color()
+    }
+    write_char(" ")
+    if length(tag) > 0 {
+        write_char("[")
+        write_string(tag)
+        write_string("] ")
+    }
+    write_string(msg)
+    if has_kv && length(key) > 0 {
+        write_char(" ")
+        write_string(key)
+        write_char("=")
+        write_string(val)
+    }
+    write_char("\n")
+}
+
+func __log_emit(level int, tag string, msg string, key string, val string, has_kv bool) {
+    if level < __log_level {
+        return
+    }
+    if __log_json {
+        __log_emit_json(level, tag, msg, key, val, has_kv)
+    } else {
+        __log_emit_text(level, tag, msg, key, val, has_kv)
+    }
+}

@@ -1,0 +1,114 @@
+import (
+    text
+)
+
+func img_skip_ppm_ws(data []byte, pos *int) {
+    for *pos < data.length {
+        var b byte = data[*pos]
+        if b == 32 || b == 9 || b == 10 || b == 13 {
+            *pos++
+        } else if b == 35 {
+            for *pos < data.length && data[*pos] != 10 {
+                *pos++
+            }
+        } else {
+            break
+        }
+    }
+}
+
+func img_read_ppm_int(data []byte, pos *int) (int, error) {
+    img_skip_ppm_ws(data, pos)
+    if *pos >= data.length || data[*pos] < 48 || data[*pos] > 57 {
+        return 0, "invalid ppm integer"
+    }
+    var val int = 0
+    for *pos < data.length && data[*pos] >= 48 && data[*pos] <= 57 {
+        val = val * 10 + int(data[*pos] - 48)
+        *pos++
+    }
+    return val, nil
+}
+
+func image__EncodePPM(img *Image) []byte {
+    if img == nil || img.width <= 0 || img.height <= 0 {
+        return make([]byte, 0)
+    }
+    var wbuf [32]char
+    var hbuf [32]char
+    var wlen int = int_to_text(wbuf, img.width)
+    var hlen int = int_to_text(hbuf, img.height)
+    var hdr_len int = 3 + wlen + 1 + hlen + 5
+    var pix_count int = img.width * img.height
+    var out []byte = make([]byte, hdr_len + pix_count * 3)
+    var p int = 0
+    out[p] = 80
+    out[p + 1] = 54
+    out[p + 2] = 10
+    p += 3
+    for i := 0; i < wlen; i++ {
+        out[p] = byte(wbuf[i])
+        p++
+    }
+    out[p] = 32
+    p++
+    for i := 0; i < hlen; i++ {
+        out[p] = byte(hbuf[i])
+        p++
+    }
+    out[p] = 10
+    out[p + 1] = 50
+    out[p + 2] = 53
+    out[p + 3] = 53
+    out[p + 4] = 10
+    p += 5
+    for i := 0; i < pix_count; i++ {
+        var soff int = i * 4
+        out[p] = img.pixels[soff]
+        out[p + 1] = img.pixels[soff + 1]
+        out[p + 2] = img.pixels[soff + 2]
+        p += 3
+    }
+    return out
+}
+
+func image__DecodePPM(data []byte) (*Image, error) {
+    if data.length < 9 || data[0] != 80 || data[1] != 54 {
+        return nil, "invalid ppm magic"
+    }
+    var pos int = 2
+    w, werr := img_read_ppm_int(data, &pos)
+    if werr != nil || w <= 0 {
+        return nil, "invalid ppm width"
+    }
+    h, herr := img_read_ppm_int(data, &pos)
+    if herr != nil || h <= 0 {
+        return nil, "invalid ppm height"
+    }
+    maxv, merr := img_read_ppm_int(data, &pos)
+    if merr != nil || maxv != 255 {
+        return nil, "unsupported ppm maxval"
+    }
+    if pos >= data.length {
+        return nil, "truncated ppm header"
+    }
+    pos++
+    var need int = w * h * 3
+    if pos + need > data.length {
+        return nil, "truncated ppm pixel data"
+    }
+    var img *Image = image__New(w, h)
+    if img == nil {
+        return nil, "out of memory"
+    }
+    var count int = w * h
+    for i := 0; i < count; i++ {
+        var doff int = i * 4
+        img.pixels[doff] = data[pos]
+        img.pixels[doff + 1] = data[pos + 1]
+        img.pixels[doff + 2] = data[pos + 2]
+        img.pixels[doff + 3] = 255
+        pos += 3
+    }
+    return img, nil
+}

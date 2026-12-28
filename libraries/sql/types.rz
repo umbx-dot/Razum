@@ -1,0 +1,76 @@
+const SQL_NULL i32 = 0
+const SQL_TEXT i32 = 1
+const SQL_INT i32 = 2
+const SQL_FLOAT i32 = 3
+
+const SQL_TOK_EOF i32 = 0
+const SQL_TOK_WORD i32 = 1
+const SQL_TOK_STR i32 = 2
+const SQL_TOK_INT i32 = 3
+const SQL_TOK_FLOAT i32 = 4
+const SQL_TOK_SYM i32 = 5
+
+const SQL_OP_EQ i32 = 1
+const SQL_OP_NE i32 = 2
+const SQL_OP_LT i32 = 3
+const SQL_OP_LE i32 = 4
+const SQL_OP_GT i32 = 5
+const SQL_OP_GE i32 = 6
+const SQL_OP_LIKE i32 = 7
+
+type SqlVal struct {
+    kind i32
+    ival int
+    fval float
+    sval *char
+}
+
+type SqlCol struct {
+    name *char
+    kind i32
+}
+
+type SqlRow struct {
+    vals *SqlVal
+    count int
+}
+
+type SqlTable struct {
+    name *char
+    cols *SqlCol
+    col_count int
+    col_cap int
+    rows *SqlRow
+    row_count int
+    row_cap int
+}
+
+type SqlDB struct {
+    driver *char
+    path *char
+    persistent bool
+    tables *SqlTable
+    table_count int
+    table_cap int
+}
+
+type SqlRows struct {
+    name_buf *char
+    name_offs *int
+    col_count int
+    rows *SqlRow
+    row_count int
+    cursor int
+}
+
+type SqlTok struct {
+    kind i32
+    start int
+    len int
+}
+
+type SqlPred struct {
+    col_idx int
+    op i32
+    val SqlVal
+}

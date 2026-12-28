@@ -1,0 +1,79 @@
+import (
+    crypt.bytes
+    text
+)
+
+func net_tls_build_client_hello(buf []byte, random *byte, pub_key *byte, server_name string) int {
+    var pos int = net_tls_put(buf, 0, 1, 1)
+    var len_at int = pos
+    pos = net_tls_put(buf, pos, 0, 3)
+    pos = net_tls_put(buf, pos, 771, 2)
+    pos = net_tls_put_bytes(buf, pos, random, 32)
+    pos = net_tls_put(buf, pos, 0, 1)
+    pos = net_tls_put(buf, pos, 2, 2)
+    pos = net_tls_put(buf, pos, 4865, 2)
+    pos = net_tls_put(buf, pos, 1, 1)
+    pos = net_tls_put(buf, pos, 0, 1)
+    var ext_len_at int = pos
+    pos = net_tls_put(buf, pos, 0, 2)
+    var name_len int = length(server_name)
+    if name_len > 0 && name_len <= 253 {
+        pos = net_tls_put(buf, pos, 0, 2)
+        pos = net_tls_put(buf, pos, name_len + 5, 2)
+        pos = net_tls_put(buf, pos, name_len + 3, 2)
+        pos = net_tls_put(buf, pos, 0, 1)
+        pos = net_tls_put(buf, pos, name_len, 2)
+        pos = net_tls_put_bytes(buf, pos, as_bytes(server_name), name_len)
+    }
+    pos = net_tls_put(buf, pos, 10, 2)
+    pos = net_tls_put(buf, pos, 4, 2)
+    pos = net_tls_put(buf, pos, 2, 2)
+    pos = net_tls_put(buf, pos, 29, 2)
+    pos = net_tls_put(buf, pos, 13, 2)
+    pos = net_tls_put(buf, pos, 4, 2)
+    pos = net_tls_put(buf, pos, 2, 2)
+    pos = net_tls_put(buf, pos, 1027, 2)
+    pos = net_tls_put(buf, pos, 43, 2)
+    pos = net_tls_put(buf, pos, 3, 2)
+    pos = net_tls_put(buf, pos, 2, 1)
+    pos = net_tls_put(buf, pos, 772, 2)
+    pos = net_tls_put(buf, pos, 51, 2)
+    pos = net_tls_put(buf, pos, 38, 2)
+    pos = net_tls_put(buf, pos, 36, 2)
+    pos = net_tls_put(buf, pos, 29, 2)
+    pos = net_tls_put(buf, pos, 32, 2)
+    pos = net_tls_put_bytes(buf, pos, pub_key, 32)
+    net_tls_put(buf, ext_len_at, pos - ext_len_at - 2, 2)
+    net_tls_put(buf, len_at, pos - 4, 3)
+    return pos
+}
+
+func net_tls_parse_server_share(body *byte, body_len int, peer_pub *byte) bool {
+    if body_len < 42 || body[0] != 2 {
+        return false
+    }
+    var end int = 4 + net_tls_num(body, 1, 3)
+    if end > body_len {
+        return false
+    }
+    var at int = 4 + 2 + 32
+    var sid_len int = int(body[at])
+    at += 1 + sid_len + 2 + 1
+    if at + 2 > end {
+        return false
+    }
+    var ext_end int = at + 2 + net_tls_num(body, at, 2)
+    at += 2
+    for at + 4 <= ext_end && ext_end <= end {
+        var kind int = net_tls_num(body, at, 2)
+        var size int = net_tls_num(body, at + 2, 2)
+        if kind == 51 && size >= 36 && net_tls_num(body, at + 4, 2) == 29 && net_tls_num(body, at + 6, 2) == 32 {
+            for i := i32(0); i < 32; i++ {
+                peer_pub[i] = body[at + 8 + i]
+            }
+            return true
+        }
+        at += 4 + size
+    }
+    return false
+}
