@@ -4,6 +4,7 @@
 #include "common/diagnostics.h"
 #include "driver/driver.h"
 #include "format/format.h"
+#include "verify/verify.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -14,6 +15,9 @@ void wasm_heap_reset(void);
 void wasm_diag_clear(void);
 const char *wasm_diag_data(void);
 size_t wasm_diag_size(void);
+void wasm_stdout_clear(void);
+const char *wasm_stdout_data(void);
+size_t wasm_stdout_size(void);
 
 static Arena wasm_arena = {0};
 static const char *out_ptr = NULL;
@@ -25,6 +29,7 @@ void rzc_wasm_reset(void) {
     arena_select(&wasm_arena);
     wasm_heap_reset();
     wasm_diag_clear();
+    wasm_stdout_clear();
     diagnostic_count = 0;
     diagnostic_silent = false;
     diagnostic_recovery = NULL;
@@ -44,6 +49,9 @@ int rzc_wasm_compile(const char *source, size_t length) {
     out_ptr = NULL;
     out_len = 0;
     LoadedProgram loaded = load_program("main.rz", source, length, TARGET_LINUX, TARGET_CPU_WASM32, false, NULL);
+    if (diagnostic_count > 0) {
+        return 1;
+    }
     check_program(loaded.program, true);
     if (diagnostic_count > 0) {
         return 1;
@@ -55,6 +63,25 @@ int rzc_wasm_compile(const char *source, size_t length) {
     out_ptr = wasm.data;
     out_len = wasm.length;
     return 0;
+}
+
+__attribute__((export_name("rzc_wasm_verify")))
+int rzc_wasm_verify(const char *source, size_t length) {
+    out_ptr = NULL;
+    out_len = 0;
+    wasm_stdout_clear();
+    LoadedProgram loaded = load_program("main.rz", source, length, TARGET_LINUX, TARGET_CPU_WASM32, false, NULL);
+    if (diagnostic_count > 0) {
+        return 2;
+    }
+    check_program(loaded.program, true);
+    if (diagnostic_count > 0) {
+        return 2;
+    }
+    int status = verify_program(loaded.program, false);
+    out_ptr = wasm_stdout_data();
+    out_len = wasm_stdout_size();
+    return status;
 }
 
 __attribute__((export_name("rzc_wasm_fmt")))

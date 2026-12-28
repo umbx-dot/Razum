@@ -134,8 +134,11 @@ bool veval_interval(const VState *s, const Expression *expr, int64_t *lo, int64_
                     *hi = lhi > 0 ? (mag - 1) : 0;
                     return true;
                 }
-            default:
+            case OP_BIT_AND:
+                if (rlo >= 0 && rlo == rhi) { *lo = 0; *hi = rhi; return true; }
+                if (llo >= 0 && llo == lhi) { *lo = 0; *hi = lhi; return true; }
                 return false;
+            default: return false;
         }
     }
     return false;

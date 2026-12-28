@@ -15,9 +15,11 @@ FILE *stdin = &file_stdin;
 FILE *stdout = &file_stdout;
 FILE *stderr = &file_stderr;
 
-enum { DIAG_CAP = 65536 };
+enum { DIAG_CAP = 65536, OUT_CAP = 65536 };
 static char diag_buf[DIAG_CAP];
 static size_t diag_len = 0;
+static char out_buf[OUT_CAP];
+static size_t out_len = 0;
 
 void wasm_diag_clear(void) {
     diag_len = 0;
@@ -32,17 +34,38 @@ size_t wasm_diag_size(void) {
     return diag_len;
 }
 
-static void diag_append(const char *s, size_t n) {
-    if (n == 0 || diag_len >= DIAG_CAP - 1) {
+void wasm_stdout_clear(void) {
+    out_len = 0;
+    out_buf[0] = '\0';
+}
+
+const char *wasm_stdout_data(void) {
+    return out_buf;
+}
+
+size_t wasm_stdout_size(void) {
+    return out_len;
+}
+
+static void buf_append(char *dst, size_t cap, size_t *len, const char *s, size_t n) {
+    if (n == 0 || *len >= cap - 1) {
         return;
     }
-    size_t avail = (DIAG_CAP - 1) - diag_len;
+    size_t avail = (cap - 1) - *len;
     if (n > avail) {
         n = avail;
     }
-    memcpy(diag_buf + diag_len, s, n);
-    diag_len += n;
-    diag_buf[diag_len] = '\0';
+    memcpy(dst + *len, s, n);
+    *len += n;
+    dst[*len] = '\0';
+}
+
+static void stream_append(FILE *stream, const char *s, size_t n) {
+    if (stream == stderr) {
+        buf_append(diag_buf, DIAG_CAP, &diag_len, s, n);
+    } else if (stream == stdout) {
+        buf_append(out_buf, OUT_CAP, &out_len, s, n);
+    }
 }
 
 int snprintf(char *buf, size_t size, const char *fmt, ...) {
@@ -64,9 +87,9 @@ int sprintf(char *buf, const char *fmt, ...) {
 int vfprintf(FILE *stream, const char *fmt, va_list ap) {
     char tmp[2048];
     int n = vsnprintf(tmp, sizeof tmp, fmt, ap);
-    if (stream == stderr && n > 0) {
+    if (n > 0) {
         size_t len = (size_t)n < sizeof tmp - 1 ? (size_t)n : sizeof tmp - 1;
-        diag_append(tmp, len);
+        stream_append(stream, tmp, len);
     }
     return n;
 }
@@ -88,26 +111,34 @@ int printf(const char *fmt, ...) {
 }
 
 int fputs(const char *s, FILE *stream) {
-    if (stream == stderr && s != NULL) {
-        diag_append(s, strlen(s));
+    if (s != NULL) {
+        stream_append(stream, s, strlen(s));
     }
     return 0;
 }
 
 int fputc(int c, FILE *stream) {
-    if (stream == stderr) {
-        char ch = (char)c;
-        diag_append(&ch, 1);
-    }
+    char ch = (char)c;
+    stream_append(stream, &ch, 1);
     return c;
 }
 
-int puts(const char *s) { (void)s; return 0; }
-int putchar(int c) { return c; }
+int puts(const char *s) {
+    if (s != NULL) {
+        stream_append(stdout, s, strlen(s));
+    }
+    char nl = '\n';
+    stream_append(stdout, &nl, 1);
+    return 0;
+}
+
+int putchar(int c) {
+    return fputc(c, stdout);
+}
 
 size_t fwrite(const void *ptr, size_t size, size_t count, FILE *stream) {
-    if (stream == stderr && ptr != NULL) {
-        diag_append((const char *)ptr, size * count);
+    if (ptr != NULL) {
+        stream_append(stream, (const char *)ptr, size * count);
     }
     return count;
 }

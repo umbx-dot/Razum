@@ -36,9 +36,9 @@ def topbar_html(active: str) -> str:
     return f"""<header class="topbar">
   <div class="topbar-inner">
     <div class="topbar-left">
-      <a class="brand" href="/">
-        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
-        <span>Razum</span>
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
       </a>
       <nav class="topnav" aria-label="Main navigation">
         <a href="/get-started/"{cls("get-started")}>Get Started</a>
@@ -49,11 +49,11 @@ def topbar_html(active: str) -> str:
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
     </div>
   </div>
 </header>"""
@@ -62,7 +62,7 @@ def topbar_html(active: str) -> str:
 def footer_html() -> str:
     return """<footer class="footer">
   <div class="footer-inner">
-    <span>Razum Documentation</span>
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
     <span>
       <a href="/get-started/">Get Started</a> |
       <a href="/download/">Download</a> |
@@ -74,23 +74,29 @@ def footer_html() -> str:
 </footer>"""
 
 
-def page_shell(title: str, active: str, body: str, scripts=None, desc: str = "Razum programming language documentation and standard library reference.") -> str:
+THEME_BOOT = """<script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>"""
+
+
+def page_shell(title: str, active: str, body: str, scripts=None, desc: str = "Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.") -> str:
     extra = "".join(f'<script src="{s}" defer></script>\n' for s in (scripts or []))
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{esc(title)} | Razum</title>
   <meta name="description" content="{esc(desc)}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  {THEME_BOOT}
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/site.js" defer></script>
   {extra}
 </head>
 <body>
 {topbar_html(active)}
+<div id="app-root">
 {body}
+</div>
 {footer_html()}
 </body>
 </html>

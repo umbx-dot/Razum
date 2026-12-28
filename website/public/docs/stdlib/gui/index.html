@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>gui package | Razum</title>
-  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/site.js" defer></script>
   
@@ -14,9 +15,9 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="topbar-left">
-      <a class="brand" href="/">
-        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
-        <span>Razum</span>
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
       </a>
       <nav class="topnav" aria-label="Main navigation">
         <a href="/get-started/">Get Started</a>
@@ -27,14 +28,15 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
     </div>
   </div>
 </header>
+<div id="app-root">
 <div class="wiki-layout">
   <aside class="wiki-sidebar" aria-label="Documentation sidebar">
   <div class="sb-section">
@@ -105,9 +107,10 @@ func main() {
 <details class="lowlevel-box"><summary>Show all 110 constants</summary><ul class="sym-grid"><li><a href="/docs/stdlib/gui/GUI_BODY/">GUI_BODY</a></li><li><a href="/docs/stdlib/gui/GUI_CIRCLE-const/">GUI_CIRCLE</a></li><li><a href="/docs/stdlib/gui/GUI_CLIP/">GUI_CLIP</a></li><li><a href="/docs/stdlib/gui/GUI_CURSOR_ARROW/">GUI_CURSOR_ARROW</a></li><li><a href="/docs/stdlib/gui/GUI_CURSOR_HAND/">GUI_CURSOR_HAND</a></li><li><a href="/docs/stdlib/gui/GUI_CURSOR_TEXT/">GUI_CURSOR_TEXT</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_COPY/">GUI_EDIT_COPY</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_EXTEND_END/">GUI_EDIT_EXTEND_END</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_EXTEND_HOME/">GUI_EDIT_EXTEND_HOME</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_EXTEND_LEFT/">GUI_EDIT_EXTEND_LEFT</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_EXTEND_RIGHT/">GUI_EDIT_EXTEND_RIGHT</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_PASTE/">GUI_EDIT_PASTE</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_PASTE_READY/">GUI_EDIT_PASTE_READY</a></li><li><a href="/docs/stdlib/gui/GUI_EDIT_SELECT_ALL/">GUI_EDIT_SELECT_ALL</a></li><li><a href="/docs/stdlib/gui/GUI_FILL-const/">GUI_FILL</a></li><li><a href="/docs/stdlib/gui/GUI_FONT_CACHE_SIZE/">GUI_FONT_CACHE_SIZE</a></li><li><a href="/docs/stdlib/gui/GUI_HEADING/">GUI_HEADING</a></li><li><a href="/docs/stdlib/gui/GUI_IMAGE-const/">GUI_IMAGE</a></li><li><a href="/docs/stdlib/gui/GUI_INPUT_RECT_COUNT/">GUI_INPUT_RECT_COUNT</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_0/">GUI_KEY_0</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_1/">GUI_KEY_1</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_2/">GUI_KEY_2</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_3/">GUI_KEY_3</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_4/">GUI_KEY_4</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_5/">GUI_KEY_5</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_6/">GUI_KEY_6</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_7/">GUI_KEY_7</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_8/">GUI_KEY_8</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_9/">GUI_KEY_9</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_A/">GUI_KEY_A</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_B/">GUI_KEY_B</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_BACKSPACE/">GUI_KEY_BACKSPACE</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_C/">GUI_KEY_C</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_D/">GUI_KEY_D</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_DELETE/">GUI_KEY_DELETE</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_DOWN/">GUI_KEY_DOWN</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_E/">GUI_KEY_E</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_END/">GUI_KEY_END</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_ENTER/">GUI_KEY_ENTER</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_ESCAPE/">GUI_KEY_ESCAPE</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F/">GUI_KEY_F</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F1/">GUI_KEY_F1</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F10/">GUI_KEY_F10</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F11/">GUI_KEY_F11</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F12/">GUI_KEY_F12</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F2/">GUI_KEY_F2</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F3/">GUI_KEY_F3</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F4/">GUI_KEY_F4</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F5/">GUI_KEY_F5</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F6/">GUI_KEY_F6</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F7/">GUI_KEY_F7</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F8/">GUI_KEY_F8</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_F9/">GUI_KEY_F9</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_G/">GUI_KEY_G</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_H/">GUI_KEY_H</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_HOME/">GUI_KEY_HOME</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_I/">GUI_KEY_I</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_J/">GUI_KEY_J</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_K/">GUI_KEY_K</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_L/">GUI_KEY_L</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_LEFT/">GUI_KEY_LEFT</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_M/">GUI_KEY_M</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_N/">GUI_KEY_N</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_O/">GUI_KEY_O</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_P/">GUI_KEY_P</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_PAGE_DOWN/">GUI_KEY_PAGE_DOWN</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_PAGE_UP/">GUI_KEY_PAGE_UP</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_Q/">GUI_KEY_Q</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_R/">GUI_KEY_R</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_RIGHT/">GUI_KEY_RIGHT</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_S/">GUI_KEY_S</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_SPACE/">GUI_KEY_SPACE</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_T/">GUI_KEY_T</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_TAB/">GUI_KEY_TAB</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_U/">GUI_KEY_U</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_UP/">GUI_KEY_UP</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_V/">GUI_KEY_V</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_W/">GUI_KEY_W</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_X/">GUI_KEY_X</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_Y/">GUI_KEY_Y</a></li><li><a href="/docs/stdlib/gui/GUI_KEY_Z/">GUI_KEY_Z</a></li><li><a href="/docs/stdlib/gui/GUI_LINE-const/">GUI_LINE</a></li><li><a href="/docs/stdlib/gui/GUI_MAX_EDGE/">GUI_MAX_EDGE</a></li><li><a href="/docs/stdlib/gui/GUI_MOD_ALT/">GUI_MOD_ALT</a></li><li><a href="/docs/stdlib/gui/GUI_MOD_CONTROL/">GUI_MOD_CONTROL</a></li><li><a href="/docs/stdlib/gui/GUI_MOD_SHIFT/">GUI_MOD_SHIFT</a></li><li><a href="/docs/stdlib/gui/GUI_MOD_SUPER/">GUI_MOD_SUPER</a></li><li><a href="/docs/stdlib/gui/GUI_SHADOW-const/">GUI_SHADOW</a></li><li><a href="/docs/stdlib/gui/GUI_SMALL/">GUI_SMALL</a></li><li><a href="/docs/stdlib/gui/GUI_STROKE-const/">GUI_STROKE</a></li><li><a href="/docs/stdlib/gui/GUI_STRONG/">GUI_STRONG</a></li><li><a href="/docs/stdlib/gui/GUI_TEXT/">GUI_TEXT</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_CLOSE/">GUI_TITLE_CLOSE</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_CLOSE_HOVER/">GUI_TITLE_CLOSE_HOVER</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_CONTROL/">GUI_TITLE_CONTROL</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_HEIGHT/">GUI_TITLE_HEIGHT</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_MAXIMIZE/">GUI_TITLE_MAXIMIZE</a></li><li><a href="/docs/stdlib/gui/GUI_TITLE_MINIMIZE/">GUI_TITLE_MINIMIZE</a></li><li><a href="/docs/stdlib/gui/GUI_TITLEBAR_CLIENT/">GUI_TITLEBAR_CLIENT</a></li><li><a href="/docs/stdlib/gui/GUI_TITLEBAR_NONE/">GUI_TITLEBAR_NONE</a></li><li><a href="/docs/stdlib/gui/GUI_TITLEBAR_SYSTEM/">GUI_TITLEBAR_SYSTEM</a></li><li><a href="/docs/stdlib/gui/GUI_UNCLIP/">GUI_UNCLIP</a></li><li><a href="/docs/stdlib/gui/GUI_WAYLAND/">GUI_WAYLAND</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_CLICK_THROUGH/">GUI_WINDOW_CLICK_THROUGH</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_NO_ACTIVATE/">GUI_WINDOW_NO_ACTIVATE</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_SCREEN_CANVAS/">GUI_WINDOW_SCREEN_CANVAS</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_TOOL/">GUI_WINDOW_TOOL</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_TOPMOST/">GUI_WINDOW_TOPMOST</a></li><li><a href="/docs/stdlib/gui/GUI_WINDOW_TRANSPARENT/">GUI_WINDOW_TRANSPARENT</a></li><li><a href="/docs/stdlib/gui/GUI_X11/">GUI_X11</a></li></ul></details>
   </main>
 </div>
+</div>
 <footer class="footer">
   <div class="footer-inner">
-    <span>Razum Documentation</span>
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
     <span>
       <a href="/get-started/">Get Started</a> |
       <a href="/download/">Download</a> |

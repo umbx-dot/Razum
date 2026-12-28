@@ -2,9 +2,10 @@
   const RZ_KW = new Set([
     "import", "func", "type", "struct", "enum", "const", "var",
     "if", "else", "for", "switch", "case", "default", "break",
-    "continue", "return", "defer", "go", "range", "in", "new",
-    "free", "sizeof", "export", "extern", "asm", "program",
-    "true", "false", "nil", "panic", "len", "clone", "make"
+    "continue", "return", "defer", "go", "scope", "thread", "range",
+    "in", "new", "free", "sizeof", "export", "extern", "asm", "program",
+    "true", "false", "nil", "panic", "len", "clone", "make",
+    "requires", "ensures", "assert"
   ]);
 
   const RZ_TYPES = new Set([
@@ -188,32 +189,11 @@
     if (btn) btn.textContent = theme === "dark" ? "Light" : "Dark";
   }
 
-  const saved = (function () {
-    try { return localStorage.getItem("razum-theme"); } catch (_) { return null; }
-  })();
-  applyTheme(saved || "light");
-
-  let searchData = null;
-  async function loadSearch() {
-    if (searchData) return searchData;
-    try {
-      const r = await fetch("/assets/search-index.json");
-      if (r.ok) searchData = await r.json();
-    } catch (_) {}
-    return searchData || [];
-  }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    const btn = document.getElementById("theme-toggle");
-    if (btn) {
-      btn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "Light" : "Dark";
-      btn.addEventListener("click", function () {
-        const cur = document.documentElement.getAttribute("data-theme");
-        applyTheme(cur === "dark" ? "light" : "dark");
-      });
-    }
-
-    document.querySelectorAll("pre code").forEach(function (el) {
+  function hydrateRoot(root) {
+    if (!root) return;
+    root.querySelectorAll("pre code").forEach(function (el) {
+      if (el.dataset.hl) return;
+      el.dataset.hl = "1";
       const cls = el.className || "";
       const txt = el.textContent || "";
       if (cls.indexOf("lang-razum") >= 0) {
@@ -225,9 +205,9 @@
       }
     });
 
-    document.querySelectorAll("pre").forEach(function (pre) {
+    root.querySelectorAll("pre").forEach(function (pre) {
       if (pre.classList.contains("editor-hl") || pre.classList.contains("out-pre")) return;
-      if (pre.parentElement && (pre.parentElement.classList.contains("code-box") || pre.parentElement.classList.contains("sig-box"))) return;
+      if (pre.parentElement && (pre.parentElement.classList.contains("code-wrap") || pre.parentElement.classList.contains("code-box") || pre.parentElement.classList.contains("sig-box"))) return;
       const wrap = document.createElement("div");
       wrap.className = "code-wrap";
       pre.parentNode.insertBefore(wrap, pre);
@@ -246,10 +226,165 @@
       });
       wrap.appendChild(copy);
     });
+  }
+
+  const pageCache = new Map();
+  const loadedScripts = new Set();
+
+  function loadScriptOnce(src) {
+    if (loadedScripts.has(src) || document.querySelector('script[src="' + src + '"]')) {
+      loadedScripts.add(src);
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve, reject) {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = function () { loadedScripts.add(src); resolve(); };
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function normUrl(href) {
+    try {
+      const u = new URL(href, window.location.origin);
+      if (u.origin !== window.location.origin) return null;
+      return u;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function prefetchUrl(href) {
+    const u = normUrl(href);
+    if (!u) return null;
+    const key = u.pathname + u.search;
+    if (pageCache.has(key)) return pageCache.get(key);
+    const p = fetch(key, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).catch(function () {
+      pageCache.delete(key);
+      return null;
+    });
+    pageCache.set(key, p);
+    return p;
+  }
+
+  function updateActiveNav(pathname) {
+    document.querySelectorAll(".topnav a").forEach(function (a) {
+      const u = normUrl(a.getAttribute("href"));
+      if (!u) return;
+      const p = u.pathname;
+      const active = (p === "/docs/" && pathname.startsWith("/docs/")) ||
+                     (p !== "/" && p !== "/docs/" && pathname.startsWith(p));
+      a.classList.toggle("active", active);
+    });
+  }
+
+  async function navigateInstant(href, push) {
+    const u = normUrl(href);
+    if (!u) { window.location.href = href; return; }
+    const html = await prefetchUrl(u.href);
+    if (!html) { window.location.href = u.href; return; }
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const nextRoot = doc.getElementById("app-root");
+    const curRoot = document.getElementById("app-root");
+    if (!nextRoot || !curRoot) { window.location.href = u.href; return; }
+
+    document.title = doc.title;
+    curRoot.innerHTML = nextRoot.innerHTML;
+    updateActiveNav(u.pathname);
+    if (push) history.pushState({ path: u.href }, "", u.pathname + u.search + u.hash);
+    hydrateRoot(curRoot);
+
+    const needed = [];
+    doc.querySelectorAll("script[src]").forEach(function (s) {
+      const src = s.getAttribute("src");
+      if (src && src !== "/assets/site.js") needed.push(src);
+    });
+    for (let i = 0; i < needed.length; i++) {
+      await loadScriptOnce(needed[i]);
+    }
+    if (window.initRazumRunner) window.initRazumRunner();
+
+    const box = document.getElementById("wiki-search-results");
+    if (box) box.hidden = true;
+    if (u.hash) {
+      const target = document.getElementById(u.hash.slice(1));
+      if (target) { target.scrollIntoView(); return; }
+    }
+    window.scrollTo(0, 0);
+  }
+
+  let searchData = null;
+  async function loadSearch() {
+    if (searchData) return searchData;
+    try {
+      const r = await fetch("/assets/search-index.json");
+      if (r.ok) searchData = await r.json();
+    } catch (_) {}
+    return searchData || [];
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    const btn = document.getElementById("theme-toggle");
+    if (btn) {
+      btn.textContent = curTheme === "dark" ? "Light" : "Dark";
+      btn.addEventListener("click", function () {
+        const cur = document.documentElement.getAttribute("data-theme");
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+    }
+
+    hydrateRoot(document.getElementById("app-root"));
+
+    const warmTabs = ["/", "/get-started/", "/download/", "/docs/", "/try/"];
+    const warmFn = function () {
+      warmTabs.forEach(function (p) {
+        if (p !== window.location.pathname) prefetchUrl(p);
+      });
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(warmFn, { timeout: 600 });
+    else setTimeout(warmFn, 150);
+
+    document.addEventListener("pointerover", function (e) {
+      const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      prefetchUrl(href);
+    }, { passive: true });
+
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+      const href = a.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const u = normUrl(href);
+      if (!u) return;
+      if (u.pathname === window.location.pathname && u.search === window.location.search && u.hash) return;
+      e.preventDefault();
+      navigateInstant(u.href, true);
+    });
+
+    window.addEventListener("popstate", function () {
+      navigateInstant(window.location.href, false);
+    });
 
     const input = document.getElementById("wiki-search");
     const box = document.getElementById("wiki-search-results");
     if (input && box) {
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "/" && document.activeElement !== input &&
+            !/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || "")) {
+          e.preventDefault();
+          input.focus();
+        }
+      });
+      input.addEventListener("focus", function () { loadSearch(); });
       input.addEventListener("input", async function () {
         const q = input.value.trim().toLowerCase();
         if (!q) {
@@ -289,7 +424,7 @@
         });
         const top = matches.slice(0, 14);
         if (top.length === 0) {
-          box.innerHTML = '<div style="padding:8px 10px;font-size:0.82rem;color:var(--text-dim);">No matching symbols or recipes</div>';
+          box.innerHTML = '<div style="padding:8px 12px;font-size:0.82rem;color:var(--text-dim);">No matching symbols or recipes</div>';
         } else {
           box.innerHTML = top.map(function (m) {
             const desc = m.item.d ? '<span class="search-desc">' + esc(m.item.d.slice(0, 72)) + "</span>" : "";

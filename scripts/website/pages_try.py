@@ -15,6 +15,7 @@ def build_try():
       <label for="runner-preset" style="font-size:0.84rem;color:var(--text-muted);">Example:</label>
       <select id="runner-preset" class="runner-select">
         <option value="hello">Hello &amp; fmt</option>
+        <option value="verify">Formal Verification (requires / ensures)</option>
         <option value="fib">Fibonacci &amp; Struct Methods</option>
         <option value="errors">Multi-Return &amp; error</option>
         <option value="slices">Slices &amp; Loops</option>
@@ -25,9 +26,10 @@ def build_try():
       <input id="runner-args" class="runner-input" type="text" value="alpha beta" placeholder="CLI args for os.Args">
     </div>
     <div class="runner-group">
-      <button type="button" id="runner-fmt" class="btn btn-sm">Format (rz fmt)</button>
-      <button type="button" id="runner-download" class="btn btn-sm" disabled>Download .wasm</button>
-      <button type="button" id="runner-run" class="btn btn-accent btn-sm">Run (Ctrl+Enter)</button>
+      <button type="button" id="runner-fmt" class="btn btn-sm">Format</button>
+      <button type="button" id="runner-download" class="btn btn-sm" disabled>.wasm</button>
+      <button type="button" id="runner-verify" class="btn btn-sm">Verify</button>
+      <button type="button" id="runner-run" class="btn btn-accent btn-sm">Run</button>
     </div>
   </div>
 

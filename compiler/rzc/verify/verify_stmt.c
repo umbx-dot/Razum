@@ -2,15 +2,24 @@
 
 #include "analysis/analysis.h"
 
-static bool is_scalar_int(ValueType t) {
-    return is_integer(t) || t == TYPE_BOOL;
+static bool is_scalar_int(ValueType t) { return is_integer(t) || t == TYPE_BOOL; }
+
+static bool is_monotonic_inc(const Statement *step, const Symbol *sym) {
+    if (step == NULL || sym == NULL) { return false; }
+    if (step->kind == STATEMENT_INCREMENT) {
+        return step->increment.is_increment && step->increment.target != NULL &&
+               step->increment.target->kind == EXPRESSION_NAME && step->increment.target->name.symbol == sym;
+    }
+    return step->kind == STATEMENT_ASSIGNMENT && step->assignment.operator == OP_ADD &&
+           step->assignment.target != NULL && step->assignment.target->kind == EXPRESSION_NAME &&
+           step->assignment.target->name.symbol == sym && step->assignment.value != NULL &&
+           step->assignment.value->kind == EXPRESSION_INT && !step->assignment.value->int_literal.too_large &&
+           step->assignment.value->int_literal.value > 0;
 }
 
 static void widen_written(VState *s, const Statement *stmt) {
     for (int i = 0; i < s->count; i++) {
-        if (s->vars[i].symbol != NULL && !s->vars[i].is_len && statement_writes_symbol(stmt, s->vars[i].symbol)) {
-            vstate_kill_var(s, i);
-        }
+        if (s->vars[i].symbol != NULL && statement_writes_symbol(stmt, s->vars[i].symbol)) { vstate_kill_var(s, i); }
     }
 }
 
@@ -94,7 +103,7 @@ static bool vverify_stmt(VContext *ctx, VState *s, const Statement *stmt) {
             if (then_ret && else_ret) { s->unsat = true; return true; }
             if (then_ret) { *s = else_s; return false; }
             if (else_ret) { *s = then_s; return false; }
-            widen_written(s, stmt);
+            vstate_join(s, &then_s, &else_s);
             return false;
         }
         case STATEMENT_FOR: {
@@ -107,7 +116,9 @@ static bool vverify_stmt(VContext *ctx, VState *s, const Statement *stmt) {
                 int idx = vstate_find(&body_s, iv, false);
                 int64_t lo = 0, hi = 0;
                 bool ov = false;
-                if (idx >= 0 && stmt->for_statement.initial->declaration.initial != NULL &&
+                if (idx >= 0 && !statement_writes_symbol(stmt->for_statement.body, iv) &&
+                    is_monotonic_inc(stmt->for_statement.step, iv) &&
+                    stmt->for_statement.initial->declaration.initial != NULL &&
                     veval_interval(s, stmt->for_statement.initial->declaration.initial, &lo, &hi, &ov) && !ov) {
                     vstate_set_bounds(&body_s, idx, lo, body_s.vars[idx].hi);
                 }
@@ -147,33 +158,22 @@ static bool vverify_stmt(VContext *ctx, VState *s, const Statement *stmt) {
 
 static void run_requires_and_body(VContext *ctx, VState *s, const Function *fn, int req_idx) {
     if (s->unsat) { return; }
-    if (req_idx >= fn->requires_clauses.count) {
-        vverify_stmt(ctx, s, fn->body);
-        return;
-    }
+    if (req_idx >= fn->requires_clauses.count) { vverify_stmt(ctx, s, fn->body); return; }
     const Expression *req = LIST_AT(fn->requires_clauses, Expression, req_idx);
     if (req->kind == EXPRESSION_BINARY && req->binary.operator == OP_NOT_EQUAL && ctx->paths_used < V_MAX_PATHS) {
         ctx->paths_used++;
-        VState lt_s = *s;
-        Expression lt = *req;
-        lt.binary.operator = OP_LESS;
-        vstate_assume_cond(&lt_s, &lt, true);
-        run_requires_and_body(ctx, &lt_s, fn, req_idx + 1);
-        VState gt_s = *s;
-        Expression gt = *req;
-        gt.binary.operator = OP_GREATER;
-        vstate_assume_cond(&gt_s, &gt, true);
-        run_requires_and_body(ctx, &gt_s, fn, req_idx + 1);
+        VState lt_s = *s, gt_s = *s;
+        Expression lt = *req, gt = *req;
+        lt.binary.operator = OP_LESS; gt.binary.operator = OP_GREATER;
+        vstate_assume_cond(&lt_s, &lt, true); run_requires_and_body(ctx, &lt_s, fn, req_idx + 1);
+        vstate_assume_cond(&gt_s, &gt, true); run_requires_and_body(ctx, &gt_s, fn, req_idx + 1);
         return;
     }
     if (req->kind == EXPRESSION_BINARY && req->binary.operator == OP_OR && ctx->paths_used < V_MAX_PATHS) {
         ctx->paths_used++;
-        VState ls = *s;
-        vstate_assume_cond(&ls, req->binary.left, true);
-        run_requires_and_body(ctx, &ls, fn, req_idx + 1);
-        VState rs = *s;
-        vstate_assume_cond(&rs, req->binary.right, true);
-        run_requires_and_body(ctx, &rs, fn, req_idx + 1);
+        VState ls = *s, rs = *s;
+        vstate_assume_cond(&ls, req->binary.left, true); run_requires_and_body(ctx, &ls, fn, req_idx + 1);
+        vstate_assume_cond(&rs, req->binary.right, true); run_requires_and_body(ctx, &rs, fn, req_idx + 1);
         return;
     }
     vstate_assume_cond(s, req, true);
@@ -188,12 +188,12 @@ void vverify_function(VContext *ctx, const Function *fn) {
     for (int i = 0; i < fn->parameters.count; i++) {
         const Parameter *p = LIST_AT(fn->parameters, Parameter, i);
         if (p->symbol == NULL) { continue; }
-        if (is_scalar_int(p->type)) {
-            vstate_add_var(&init, p->symbol, p->name, p->type, true, false);
-        } else if (p->shape != NULL && p->shape->kind == TYPE_ARRAY) {
+        if (is_scalar_int(p->type)) { vstate_add_var(&init, p->symbol, p->name, p->type, true, false); }
+        else if (p->shape != NULL && p->shape->kind == TYPE_ARRAY) {
             int lidx = vstate_add_var(&init, p->symbol, p->name, TYPE_LONG, false, true);
             if (p->shape->count > 0) { vstate_set_bounds(&init, lidx, p->shape->count, p->shape->count); }
         }
     }
-    run_requires_and_body(ctx, &init, fn, 0);
+    if (ctx->elide_mode && !ctx->trust_requires) { vverify_stmt(ctx, &init, fn->body); }
+    else { run_requires_and_body(ctx, &init, fn, 0); }
 }

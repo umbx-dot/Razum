@@ -24,14 +24,14 @@ bool v_mul_ok(int64_t a, int64_t b, int64_t *out) {
         *out = 0;
         return true;
     }
-    if ((a == INT64_MIN && b == -1) || (b == INT64_MIN && a == -1)) {
-        return false;
+    if (a > 0) {
+        if (b > 0) { if (a > INT64_MAX / b) { return false; } }
+        else { if (b < INT64_MIN / a) { return false; } }
+    } else {
+        if (b > 0) { if (a < INT64_MIN / b) { return false; } }
+        else { if (a != 0 && b < INT64_MAX / a) { return false; } }
     }
-    int64_t prod = (int64_t)((uint64_t)a * (uint64_t)b);
-    if (prod / a != b) {
-        return false;
-    }
-    *out = prod;
+    *out = (int64_t)((uint64_t)a * (uint64_t)b);
     return true;
 }
 
@@ -150,6 +150,23 @@ void vstate_close(VState *s) {
             }
         }
         if (s->vars[i].lo > s->vars[i].hi) { s->unsat = true; return; }
+    }
+}
+
+void vstate_join(VState *dst, const VState *a, const VState *b) {
+    if (a->unsat) { *dst = *b; return; }
+    if (b->unsat) { *dst = *a; return; }
+    int n = dst->count;
+    if (a->count < n) { n = a->count; }
+    if (b->count < n) { n = b->count; }
+    dst->count = n;
+    dst->unsat = false;
+    for (int i = 0; i < n; i++) {
+        dst->vars[i].lo = a->vars[i].lo < b->vars[i].lo ? a->vars[i].lo : b->vars[i].lo;
+        dst->vars[i].hi = a->vars[i].hi > b->vars[i].hi ? a->vars[i].hi : b->vars[i].hi;
+        for (int j = 0; j < n; j++) {
+            dst->diff[i][j] = a->diff[i][j] > b->diff[i][j] ? a->diff[i][j] : b->diff[i][j];
+        }
     }
 }
 

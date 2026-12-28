@@ -12,41 +12,21 @@ static void format_expr_rec(const Expression *e, char *out, size_t cap, size_t *
     if (e == NULL || *pos + 2 >= cap) { return; }
     char num[40];
     switch (e->kind) {
-        case EXPRESSION_INT:
-            snprintf(num, sizeof num, "%lld", (long long)e->int_literal.value);
-            append_str(out, cap, pos, num);
-            return;
-        case EXPRESSION_NAME:
-            append_str(out, cap, pos, e->name.name != NULL ? e->name.name : "?");
-            return;
-        case EXPRESSION_UNARY:
-            append_str(out, cap, pos, operator_text(e->unary.operator));
-            format_expr_rec(e->unary.operand, out, cap, pos);
-            return;
+        case EXPRESSION_INT: snprintf(num, sizeof num, "%lld", (long long)e->int_literal.value); append_str(out, cap, pos, num); return;
+        case EXPRESSION_NAME: append_str(out, cap, pos, e->name.name != NULL ? e->name.name : "?"); return;
+        case EXPRESSION_UNARY: append_str(out, cap, pos, operator_text(e->unary.operator)); format_expr_rec(e->unary.operand, out, cap, pos); return;
         case EXPRESSION_BINARY:
-            format_expr_rec(e->binary.left, out, cap, pos);
-            append_str(out, cap, pos, " ");
-            append_str(out, cap, pos, operator_text(e->binary.operator));
-            append_str(out, cap, pos, " ");
-            format_expr_rec(e->binary.right, out, cap, pos);
-            return;
+            format_expr_rec(e->binary.left, out, cap, pos); append_str(out, cap, pos, " ");
+            append_str(out, cap, pos, operator_text(e->binary.operator)); append_str(out, cap, pos, " ");
+            format_expr_rec(e->binary.right, out, cap, pos); return;
         case EXPRESSION_FIELD:
-            format_expr_rec(e->field.base, out, cap, pos);
-            append_str(out, cap, pos, ".");
-            append_str(out, cap, pos, e->field.name != NULL ? e->field.name : "length");
-            return;
+            format_expr_rec(e->field.base, out, cap, pos); append_str(out, cap, pos, ".");
+            append_str(out, cap, pos, e->field.name != NULL ? e->field.name : "length"); return;
         case EXPRESSION_INDEX:
-            format_expr_rec(e->index.base, out, cap, pos);
-            append_str(out, cap, pos, "[");
-            format_expr_rec(e->index.index, out, cap, pos);
-            append_str(out, cap, pos, "]");
-            return;
-        case EXPRESSION_CAST:
-            format_expr_rec(e->cast.operand, out, cap, pos);
-            return;
-        default:
-            append_str(out, cap, pos, "expr");
-            return;
+            format_expr_rec(e->index.base, out, cap, pos); append_str(out, cap, pos, "[");
+            format_expr_rec(e->index.index, out, cap, pos); append_str(out, cap, pos, "]"); return;
+        case EXPRESSION_CAST: format_expr_rec(e->cast.operand, out, cap, pos); return;
+        default: append_str(out, cap, pos, "expr"); return;
     }
 }
 
@@ -162,10 +142,11 @@ void vcheck_expr_safety(VContext *ctx, const VState *s, const Expression *expr) 
     char desc[160] = {0};
     if (expr->kind == EXPRESSION_UNARY && expr->unary.operator == OP_NEGATE && is_integer(expr->type)) {
         vcheck_expr_safety(ctx, s, expr->unary.operand);
-        check_overflow_expr(ctx, s, expr);
+        if (!ctx->elide_mode) { check_overflow_expr(ctx, s, expr); }
     } else if (expr->kind == EXPRESSION_BINARY) {
         vcheck_expr_safety(ctx, s, expr->binary.left);
         vcheck_expr_safety(ctx, s, expr->binary.right);
+        if (ctx->elide_mode) { return; }
         Operator op = expr->binary.operator;
         if ((op == OP_DIVIDE || op == OP_REMAINDER) && is_integer(expr->type)) {
             Expression zero = {.kind = EXPRESSION_INT, .type = expr->binary.right->type, .int_literal = {.value = 0}};
@@ -189,8 +170,14 @@ void vcheck_expr_safety(VContext *ctx, const VState *s, const Expression *expr) 
                               .binary = {.operator = OP_LESS, .left = expr->index.index, .right = &len_e}};
             Expression both = {.kind = EXPRESSION_BINARY, .type = TYPE_BOOL,
                                .binary = {.operator = OP_AND, .left = &ge0, .right = &ltn}};
-            vexpr_text(expr, desc, sizeof desc);
-            vrecord(ctx, "bounds", desc, expr->line, vprove_cond(s, &both, ce, sizeof ce), ce);
+            if (ctx->elide_mode) {
+                if (expr->index.needs_bounds_check) {
+                    velide_record(ctx, (Expression *)expr, vprove_fast(s, &both));
+                }
+            } else {
+                vexpr_text(expr, desc, sizeof desc);
+                vrecord(ctx, "bounds", desc, expr->line, vprove_cond(s, &both, ce, sizeof ce), ce);
+            }
         }
     } else if (expr->kind == EXPRESSION_CAST) {
         vcheck_expr_safety(ctx, s, expr->cast.operand);

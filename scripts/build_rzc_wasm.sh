@@ -63,7 +63,7 @@ SOURCES=(
     "$ROOT/compiler/rzc/driver/record_input.c"
 )
 
-for dir in common lexing syntax parsing checking analysis format linking codegen/wasm platform/wasm; do
+for dir in common lexing syntax parsing checking analysis format linking verify codegen/wasm platform/wasm; do
     while IFS= read -r src; do
         base="$(basename "$src")"
         if [[ "$base" == "read_file.c" || "$base" == "write_file.c" ]]; then
@@ -73,6 +73,8 @@ for dir in common lexing syntax parsing checking analysis format linking codegen
     done < <(find "$ROOT/compiler/rzc/$dir" -maxdepth 1 -name '*.c' | sort)
 done
 
+NEWEST_HDR="$(find "$ROOT/compiler/rzc" -name '*.h' -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
+
 CFLAGS=(
     --target=wasm32
     -nostdlib
@@ -81,7 +83,7 @@ CFLAGS=(
     -std=c17
     -Wall -Wextra -Werror
     -Wno-unused-parameter
-    -DRAZUM_TOOL_VERSION=\"0.4.1\"
+    -DRAZUM_TOOL_VERSION=\"0.4.2\"
     -isystem "$ROOT/compiler/rzc/platform/wasm/include"
     -I "$ROOT/compiler/rzc"
 )
@@ -93,7 +95,7 @@ for src in "${SOURCES[@]}"; do
     rel="${src#$ROOT/}"
     obj="$OUT_DIR/obj/${rel//\//_}.o"
     OBJS+=("$obj")
-    if [[ ! -f "$obj" || "$src" -nt "$obj" ]]; then
+    if [[ ! -f "$obj" || "$src" -nt "$obj" || ( -n "$NEWEST_HDR" && "$NEWEST_HDR" -nt "$obj" ) ]]; then
         clang "${CFLAGS[@]}" -c "$src" -o "$obj" &
         PIDS+=($!)
         if (( ${#PIDS[@]} >= JOBS )); then
@@ -109,9 +111,9 @@ done
 wasm-ld \
     --no-entry \
     --export-dynamic \
-    --initial-memory=2097152 \
+    --initial-memory=4194304 \
     --max-memory=67108864 \
-    -z stack-size=262144 \
+    -z stack-size=2097152 \
     --gc-sections \
     --strip-all \
     -o "$OUT_WASM" \

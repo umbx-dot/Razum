@@ -14,16 +14,12 @@ typedef struct {
 } FmtOut;
 
 static void fmt_put(FmtOut *o, char ch) {
-    if (o->buf != NULL && o->pos + 1 < o->cap) {
-        o->buf[o->pos] = ch;
-    }
+    if (o->buf != NULL && o->pos + 1 < o->cap) { o->buf[o->pos] = ch; }
     o->pos++;
 }
 
 static void fmt_puts(FmtOut *o, const char *s, size_t n) {
-    for (size_t i = 0; i < n; i++) {
-        fmt_put(o, s[i]);
-    }
+    for (size_t i = 0; i < n; i++) { fmt_put(o, s[i]); }
 }
 
 static void fmt_uint(FmtOut *o, unsigned long long v, int base, bool upper, int width, bool zero_pad) {
@@ -112,8 +108,10 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list ap) {
         }
         p++;
         bool zero_pad = false;
+        bool left_align = false;
         while (*p == '0' || *p == '-' || *p == '+' || *p == ' ') {
             if (*p == '0') zero_pad = true;
+            if (*p == '-') left_align = true;
             p++;
         }
         int width = 0;
@@ -153,8 +151,9 @@ int vsnprintf(char *buf, size_t size, const char *fmt, va_list ap) {
                 if (s == NULL) s = "(null)";
                 size_t len = strlen(s);
                 if (prec >= 0 && (size_t)prec < len) len = (size_t)prec;
-                while ((int)len < width) { fmt_put(&o, ' '); width--; }
+                if (!left_align) { while ((int)len < width) { fmt_put(&o, ' '); width--; } }
                 fmt_puts(&o, s, len);
+                if (left_align) { while ((int)len < width) { fmt_put(&o, ' '); width--; } }
                 break;
             }
             case 'd':

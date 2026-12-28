@@ -65,6 +65,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     loaded.program->optimize = optimize;
     loaded.program->zen3 = zen3;
     if (!check_only && optimize) {
+        verify_elide_bounds(loaded.program, verify_before_build);
         optimize_program(loaded.program);
     }
     bool has_dll_main = dll_name != NULL && check_dll_main(loaded.program);

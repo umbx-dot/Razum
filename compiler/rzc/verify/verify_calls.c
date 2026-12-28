@@ -8,7 +8,7 @@ static bool is_scalar_int(ValueType t) {
 
 void vcheck_ensures_on_return(VContext *ctx, const VState *s, const Expression *ret_val, int line) {
     const Function *fn = ctx->function;
-    if (fn->ensures_clauses.count == 0 || s->unsat) {
+    if (ctx->elide_mode || fn->ensures_clauses.count == 0 || s->unsat) {
         return;
     }
     VState post = *s;
@@ -55,10 +55,12 @@ void vcheck_call_contracts(VContext *ctx, VState *s, const Expression *call, int
     }
     if (call->call.name != NULL && strcmp(call->call.name, "assert") == 0 && call->call.arguments.count == 1) {
         const Expression *arg = LIST_AT(call->call.arguments, Expression, 0);
-        char desc[160] = {0};
-        char ce[256] = {0};
-        vexpr_text(arg, desc, sizeof desc);
-        vrecord(ctx, "assert", desc, call->line, vprove_cond(s, arg, ce, sizeof ce), ce);
+        if (!ctx->elide_mode) {
+            char desc[160] = {0};
+            char ce[256] = {0};
+            vexpr_text(arg, desc, sizeof desc);
+            vrecord(ctx, "assert", desc, call->line, vprove_cond(s, arg, ce, sizeof ce), ce);
+        }
         vstate_assume_cond(s, arg, true);
         return;
     }
@@ -74,14 +76,20 @@ void vcheck_call_contracts(VContext *ctx, VState *s, const Expression *call, int
             vstate_assign_expr(&call_state, pidx, LIST_AT(call->call.arguments, Expression, i));
         }
     }
+    bool reqs_ok = true;
     for (int i = 0; i < callee->requires_clauses.count; i++) {
         const Expression *req = LIST_AT(callee->requires_clauses, Expression, i);
-        char desc[160] = {0};
-        char ce[256] = {0};
-        vexpr_text(req, desc, sizeof desc);
-        vrecord(ctx, "requires", desc, call->line, vprove_cond(&call_state, req, ce, sizeof ce), ce);
+        if (ctx->elide_mode) {
+            if (!vprove_fast(&call_state, req)) { reqs_ok = false; break; }
+        } else {
+            char desc[160] = {0};
+            char ce[256] = {0};
+            vexpr_text(req, desc, sizeof desc);
+            vrecord(ctx, "requires", desc, call->line, vprove_cond(&call_state, req, ce, sizeof ce), ce);
+        }
     }
-    if (dst_idx >= 0 && callee->ensures_clauses.count > 0) {
+    if (dst_idx >= 0 && callee->ensures_clauses.count > 0 &&
+        (!ctx->elide_mode || (reqs_ok && vcallee_is_proved(ctx, callee)))) {
         int ridx = vstate_add_var(&call_state, NULL, "result", callee->return_type, false, false);
         if (ridx >= 0) {
             call_state.vars[ridx].is_result = true;

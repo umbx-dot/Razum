@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Optimizer &amp; Benchmarks | Razum</title>
-  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/site.js" defer></script>
   
@@ -14,9 +15,9 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="topbar-left">
-      <a class="brand" href="/">
-        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
-        <span>Razum</span>
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
       </a>
       <nav class="topnav" aria-label="Main navigation">
         <a href="/get-started/">Get Started</a>
@@ -27,14 +28,15 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
     </div>
   </div>
 </header>
+<div id="app-root">
 <div class="wiki-layout">
   <aside class="wiki-sidebar" aria-label="Documentation sidebar">
   <div class="sb-section">
@@ -86,7 +88,7 @@
 <p class="lead">Compiler optimization passes and benchmark results on Linux x86-64 (AMD Zen 3).</p>
 
 <h2>Optimization Passes</h2>
-<div class="table-wrap"><table><thead><tr><th>Pass</th><th>Mechanism</th><th>Source</th></tr></thead><tbody><tr><td>Loop-weighted register allocation</td><td>Weights local variable uses by loop nesting depth and keeps hot values in registers under <code>-O</code>.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/mark_used_functions.c" target="_blank" rel="noopener">compiler/rzc/analysis/mark_used_functions.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/emit_function.c" target="_blank" rel="noopener">compiler/rzc/codegen/emit_function.c</a></td></tr><tr><td>x86-64 peephole optimizer</td><td>Removes 64-bit self-moves (preserving 32-bit zero-extension), dead fallthrough jumps, round-trip moves, forwarding hops, <code>cmp r, 0</code> to <code>test r, r</code>, and <code>mov r, 0</code> to <code>xor r32, r32</code> when flags are provably dead.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/peephole_x64.c" target="_blank" rel="noopener">compiler/rzc/codegen/peephole_x64.c</a></td></tr><tr><td>Zen 3 SIMD &amp; hardware crypto</td><td>Under <code>-march=znver3</code>, emits inline <code>vsqrtsd</code>, AVX2/FMA inner loops, pairwise double-loop pipelining, VAES/VPCLMULQDQ AES-GCM, and SHA-NI blocks.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/emit_pairwise_double_loop.c" target="_blank" rel="noopener">compiler/rzc/codegen/emit_pairwise_double_loop.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/crypt" target="_blank" rel="noopener">libraries/crypt/</a></td></tr><tr><td>Branchless conditional moves</td><td>Lowers eligible conditional updates in tight scalar loops to <code>cmov</code>.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/emit_statement.c" target="_blank" rel="noopener">compiler/rzc/codegen/emit_statement.c</a></td></tr><tr><td>Fixpoint global &amp; local DCE</td><td>Eliminates dead locals, uncalled functions, unused globals, and unused library modules.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/mark_used_functions.c" target="_blank" rel="noopener">compiler/rzc/analysis/mark_used_functions.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/checking/prune_unused_locals.c" target="_blank" rel="noopener">compiler/rzc/checking/prune_unused_locals.c</a></td></tr><tr><td>O(1) module loader index</td><td>FNV-1a open-addressed dedup table and sorted embedded library ranges reduce stdlib-heavy compile times by 21% to 26%.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/driver/load_program.c" target="_blank" rel="noopener">compiler/rzc/driver/load_program.c</a></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Pass</th><th>Mechanism</th><th>Source</th></tr></thead><tbody><tr><td>Cross-module inliner &amp; propagation</td><td>Inlines multi-statement callees across modules, propagates constants and copies, eliminates dead branches, and hoists multi-decl loop invariants (3.34x speedup on multi-module workloads).</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/inline_function.c" target="_blank" rel="noopener">compiler/rzc/analysis/inline_function.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/opt_function.c" target="_blank" rel="noopener">compiler/rzc/analysis/opt_function.c</a></td></tr><tr><td>Linear-scan register allocation</td><td>Poletto-Sarkar live-interval linear-scan allocator reuses callee-saved registers across disjoint sequential lifetimes under <code>-O</code>.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/live_intervals.c" target="_blank" rel="noopener">compiler/rzc/analysis/live_intervals.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/assign_registers.c" target="_blank" rel="noopener">compiler/rzc/codegen/assign_registers.c</a></td></tr><tr><td>Verified bounds-check elision</td><td>Uses the built-in DBM/interval prover during <code>-O</code> to eliminate runtime array bounds checks when <code>0 &lt;= i &lt; len</code> is mathematically proved via guards, loops, or verified <code>ensures</code> contracts.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/verify/verify_elide.c" target="_blank" rel="noopener">compiler/rzc/verify/verify_elide.c</a></td></tr><tr><td>x86-64 peephole optimizer</td><td>Removes 64-bit self-moves (preserving 32-bit zero-extension), dead fallthrough jumps, round-trip moves, forwarding hops, <code>cmp r, 0</code> to <code>test r, r</code>, and <code>mov r, 0</code> to <code>xor r32, r32</code> when flags are provably dead.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/peephole_x64.c" target="_blank" rel="noopener">compiler/rzc/codegen/peephole_x64.c</a></td></tr><tr><td>Zen 3 SIMD &amp; hardware crypto</td><td>Under <code>-march=znver3</code>, emits inline <code>vsqrtsd</code>, AVX2/FMA inner loops, pairwise double-loop pipelining, VAES/VPCLMULQDQ AES-GCM, and SHA-NI blocks.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/emit_pairwise_double_loop.c" target="_blank" rel="noopener">compiler/rzc/codegen/emit_pairwise_double_loop.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/crypt" target="_blank" rel="noopener">libraries/crypt/</a></td></tr><tr><td>Branchless conditional moves</td><td>Lowers eligible conditional updates in tight scalar loops to <code>cmov</code>.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/codegen/emit_statement.c" target="_blank" rel="noopener">compiler/rzc/codegen/emit_statement.c</a></td></tr><tr><td>Fixpoint global &amp; local DCE</td><td>Eliminates dead locals, uncalled functions, unused globals, and unused library modules.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/analysis/mark_used_functions.c" target="_blank" rel="noopener">compiler/rzc/analysis/mark_used_functions.c</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/checking/prune_unused_locals.c" target="_blank" rel="noopener">compiler/rzc/checking/prune_unused_locals.c</a></td></tr><tr><td>O(1) module loader index</td><td>FNV-1a open-addressed dedup table and sorted embedded library ranges reduce stdlib-heavy compile times by 21% to 26%.</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/compiler/rzc/driver/load_program.c" target="_blank" rel="noopener">compiler/rzc/driver/load_program.c</a></td></tr></tbody></table></div>
 
 <h2>Benchmark Measurements (Linux x86-64, Zen 3)</h2>
 <p>Median wall-clock durations across warm runs. This is the single place benchmarks are tracked; standard library reference pages stay strictly focused on API specifications.</p>
@@ -94,9 +96,10 @@
 
   </main>
 </div>
+</div>
 <footer class="footer">
   <div class="footer-inner">
-    <span>Razum Documentation</span>
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
     <span>
       <a href="/get-started/">Get Started</a> |
       <a href="/download/">Download</a> |

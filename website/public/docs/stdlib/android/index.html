@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>android package | Razum</title>
-  <meta name="description" content="Razum programming language documentation and standard library reference.">
+  <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
   <link rel="stylesheet" href="/assets/style.css">
   <script src="/assets/site.js" defer></script>
   
@@ -14,9 +15,9 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="topbar-left">
-      <a class="brand" href="/">
-        <img class="brand-logo" src="/favicon.svg" alt="Razum logo" width="26" height="26">
-        <span>Razum</span>
+      <a class="brand" href="/" aria-label="Razum home">
+        <span class="brand-mark">rz<span class="brand-cursor">_</span></span>
+        <span class="brand-name">Razum</span>
       </a>
       <nav class="topnav" aria-label="Main navigation">
         <a href="/get-started/">Get Started</a>
@@ -27,14 +28,15 @@
     </div>
     <div class="topbar-right">
       <div class="search-wrap">
-        <input id="wiki-search" class="search-input" type="search" placeholder="Search (e.g. read file, net.Listen, reverse)..." autocomplete="off" aria-label="Search standard library symbols and recipes">
+        <input id="wiki-search" class="search-input" type="search" placeholder="Search docs (/)" autocomplete="off" aria-label="Search standard library symbols and recipes">
         <div id="wiki-search-results" class="search-results" hidden></div>
       </div>
       <a class="top-btn" href="https://github.com/umbx-dot/Razum" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" id="theme-toggle" class="top-btn">Dark</button>
+      <button type="button" id="theme-toggle" class="top-btn">Light</button>
     </div>
   </div>
 </header>
+<div id="app-root">
 <div class="wiki-layout">
   <aside class="wiki-sidebar" aria-label="Documentation sidebar">
   <div class="sb-section">
@@ -102,9 +104,10 @@ export func Java_com_example_App_add(env *byte, cls *byte, a i32, b i32) i32 {
 <div class="table-wrap"><table><thead><tr><th>Constant</th><th>Type</th><th>Value</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_DEBUG/"><code>ANDROID_LOG_DEBUG</code></a></td><td><code>i32</code></td><td><code>3</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_DEFAULT/"><code>ANDROID_LOG_DEFAULT</code></a></td><td><code>i32</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_ERROR/"><code>ANDROID_LOG_ERROR</code></a></td><td><code>i32</code></td><td><code>6</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_FATAL/"><code>ANDROID_LOG_FATAL</code></a></td><td><code>i32</code></td><td><code>7</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_INFO/"><code>ANDROID_LOG_INFO</code></a></td><td><code>i32</code></td><td><code>4</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_SILENT/"><code>ANDROID_LOG_SILENT</code></a></td><td><code>i32</code></td><td><code>8</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_UNKNOWN/"><code>ANDROID_LOG_UNKNOWN</code></a></td><td><code>i32</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_VERBOSE/"><code>ANDROID_LOG_VERBOSE</code></a></td><td><code>i32</code></td><td><code>2</code></td></tr><tr><td><a href="/docs/stdlib/android/ANDROID_LOG_WARN/"><code>ANDROID_LOG_WARN</code></a></td><td><code>i32</code></td><td><code>5</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ABORT/"><code>JNI_ABORT</code></a></td><td><code>i32</code></td><td><code>2</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_COMMIT/"><code>JNI_COMMIT</code></a></td><td><code>i32</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EDETACHED/"><code>JNI_EDETACHED</code></a></td><td><code>i32</code></td><td><code>-2</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EEXIST/"><code>JNI_EEXIST</code></a></td><td><code>i32</code></td><td><code>-5</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EINVAL/"><code>JNI_EINVAL</code></a></td><td><code>i32</code></td><td><code>-6</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ENOMEM/"><code>JNI_ENOMEM</code></a></td><td><code>i32</code></td><td><code>-4</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_ERR/"><code>JNI_ERR</code></a></td><td><code>i32</code></td><td><code>-1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_EVERSION/"><code>JNI_EVERSION</code></a></td><td><code>i32</code></td><td><code>-3</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_FALSE/"><code>JNI_FALSE</code></a></td><td><code>byte</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_OK/"><code>JNI_OK</code></a></td><td><code>i32</code></td><td><code>0</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_TRUE/"><code>JNI_TRUE</code></a></td><td><code>byte</code></td><td><code>1</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_2/"><code>JNI_VERSION_1_2</code></a></td><td><code>i32</code></td><td><code>65538</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_4/"><code>JNI_VERSION_1_4</code></a></td><td><code>i32</code></td><td><code>65540</code></td></tr><tr><td><a href="/docs/stdlib/android/JNI_VERSION_1_6/"><code>JNI_VERSION_1_6</code></a></td><td><code>i32</code></td><td><code>65542</code></td></tr></tbody></table></div>
   </main>
 </div>
+</div>
 <footer class="footer">
   <div class="footer-inner">
-    <span>Razum Documentation</span>
+    <span><strong style="color:var(--accent);font-family:var(--font-mono);">rz_</strong> Razum</span>
     <span>
       <a href="/get-started/">Get Started</a> |
       <a href="/download/">Download</a> |
