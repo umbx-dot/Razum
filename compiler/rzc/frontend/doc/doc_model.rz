@@ -24,6 +24,22 @@ type NativeDocRecipe struct {
     keywords string
 }
 
+type NativeDocRequest struct {
+    pkgs *NativeDocPackage
+    syms *NativeDocSymbol
+    recs *NativeDocRecipe
+    words *string
+    out *byte
+    out_cap int
+    pkg_count i32
+    sym_count i32
+    rec_count i32
+    word_count i32
+    show_all i32
+    help_flag i32
+    use_color i32
+}
+
 type DocBuf struct {
     data *byte
     cap int

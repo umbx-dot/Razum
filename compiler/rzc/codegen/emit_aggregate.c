@@ -11,14 +11,13 @@ static void emit_zero(FunctionContext *context, const char *base, int size) {
         }
         return;
     }
-    const char *loop = new_label(context, "zero");
-    emit(context, "lea rax, [%s]", base);
+    emit(context, "lea r8, [%s]", base);
+    emit(context, "push rdi");
+    emit(context, "mov rdi, r8");
     emit(context, "mov ecx, %d", size / 8);
-    emit_label(context, loop);
-    emit(context, "mov qword [rax], 0");
-    emit(context, "add rax, 8");
-    emit(context, "dec ecx");
-    emit(context, "jnz %s", loop);
+    emit(context, "xor eax, eax");
+    emit(context, "rep stosq");
+    emit(context, "pop rdi");
 }
 
 static void emit_fill_text(FunctionContext *context, const char *base, long long offset, const Expression *text) {

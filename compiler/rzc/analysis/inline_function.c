@@ -49,7 +49,8 @@ static void measure_stmt(const Statement *stmt, CalleeMetrics *m, int loop_depth
 static bool can_inline_callee(const Function *caller, const Function *callee, bool *needs_break) {
     if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
         callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
-        callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape)) {
+        callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape) ||
+        caller->locals.count + callee->locals.count + callee->parameters.count + 2 > 112) {
         return false;
     }
     for (int i = 0; i < callee->parameters.count; i++) {

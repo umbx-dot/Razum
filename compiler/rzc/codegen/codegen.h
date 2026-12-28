@@ -147,6 +147,8 @@ bool double_operand(ProgramContext *program, const Expression *expression, Opera
 bool is_immediate(const Operand *operand);
 bool is_memory_symbol(const Symbol *symbol);
 void emit_new(FunctionContext *context, Expression *expression);
+void emit_zero_stack_buf(FunctionContext *context, const char *label, int size);
+const AsmUnit *single_thread_linux_allocator(void);
 void emit_release_owner(FunctionContext *context, const Symbol *symbol);
 void emit_record_owners(FunctionContext *context, const Symbol *symbol, const StructType *structure, int base, bool clear);
 void emit_owner_drops(FunctionContext *context, const OwnerDrop *drop);
@@ -184,6 +186,7 @@ void emit_address(FunctionContext *context, Expression *expression);
 void emit_array_bounds(FunctionContext *context, const Expression *access);
 void emit_array_value(FunctionContext *context, Expression *value);
 void emit_slice_literal(FunctionContext *context, Expression *value);
+void emit_slice_literal_at(FunctionContext *context, Expression *value, const char *stack_label);
 void emit_append_call(FunctionContext *context, Expression *value);
 void emit_array_binding(FunctionContext *context, const Symbol *symbol, Expression *value, bool replaces_owner);
 void emit_array_parameter_bounds(FunctionContext *context, TextBuffer *output);

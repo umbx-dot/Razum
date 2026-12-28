@@ -89,7 +89,7 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
             signature = internal_linux32_signature(function);
         }
 #endif
-        if (!signature || function->body == NULL || function->locals.count > 128) {
+        if (!signature || function->body == NULL || function->locals.count > 512) {
             return lower_failure(program->cpu, function, "unsupported signature or local layout");
         }
         program->function = function;

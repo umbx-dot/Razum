@@ -143,6 +143,38 @@ Expression *opt_simplify_expr(OptEnv *env, Expression *expr) {
                 if ((op == OP_SUBTRACT || op == OP_BIT_XOR) && same_local(expr->binary.left, expr->binary.right)) {
                     return make_int_like(expr, 0);
                 }
+                if ((op == OP_BIT_AND || op == OP_BIT_OR) && same_local(expr->binary.left, expr->binary.right)) {
+                    return expr->binary.left;
+                }
+                if (rc && (op == OP_ADD || op == OP_SUBTRACT) &&
+                    expr->binary.left->kind == EXPRESSION_BINARY &&
+                    (expr->binary.left->binary.operator == OP_ADD || expr->binary.left->binary.operator == OP_SUBTRACT) &&
+                    expr->binary.left->type == expr->type) {
+                    int64_t c1 = 0;
+                    if (is_const_int(expr->binary.left->binary.right, &c1)) {
+                        int64_t s1 = expr->binary.left->binary.operator == OP_ADD ? c1 : -c1;
+                        int64_t s2 = op == OP_ADD ? rv : -rv;
+                        if (c1 != INT64_MIN && rv != INT64_MIN &&
+                            ((s2 >= 0 && s1 <= INT64_MAX - s2) || (s2 < 0 && s1 >= INT64_MIN - s2))) {
+                            int64_t sum = s1 + s2;
+                            if (sum == 0) {
+                                return expr->binary.left->binary.left;
+                            }
+                            expr->binary.left = expr->binary.left->binary.left;
+                            expr->binary.operator = sum > 0 ? OP_ADD : OP_SUBTRACT;
+                            expr->binary.right = make_int_like(expr->binary.right, sum > 0 ? sum : -sum);
+                            return expr;
+                        }
+                    }
+                }
+            } else if (expr->type == TYPE_BOOL && is_integer(expr->binary.operation) &&
+                       same_local(expr->binary.left, expr->binary.right)) {
+                if (op == OP_EQUAL || op == OP_LESS_EQUAL || op == OP_GREATER_EQUAL) {
+                    return make_int_like(expr, 1);
+                }
+                if (op == OP_NOT_EQUAL || op == OP_LESS || op == OP_GREATER) {
+                    return make_int_like(expr, 0);
+                }
             }
             return expr;
         }

@@ -91,19 +91,22 @@ func doc_finish(b *DocBuf) int {
     return b.used
 }
 
-export func rzc_doc_query(
-    pkgs *NativeDocPackage, pkg_count i32,
-    syms *NativeDocSymbol, sym_count i32,
-    recs *NativeDocRecipe, rec_count i32,
-    words *string, word_count i32,
-    show_all i32, help_flag i32, use_color i32,
-    out *byte, out_cap int
-) int {
+export func rzc_doc_query(req *NativeDocRequest) int {
+    var pkgs *NativeDocPackage = req.pkgs
+    var pkg_count i32 = req.pkg_count
+    var syms *NativeDocSymbol = req.syms
+    var sym_count i32 = req.sym_count
+    var recs *NativeDocRecipe = req.recs
+    var rec_count i32 = req.rec_count
+    var words *string = req.words
+    var word_count i32 = req.word_count
+    var show_all i32 = req.show_all
+    var help_flag i32 = req.help_flag
     var b DocBuf
-    b.data = out
-    b.cap = out_cap
+    b.data = req.out
+    b.cap = req.out_cap
     b.used = 0
-    b.color = use_color
+    b.color = req.use_color
     if help_flag != 0 {
         doc_emit_usage(&b)
         return doc_finish(&b)

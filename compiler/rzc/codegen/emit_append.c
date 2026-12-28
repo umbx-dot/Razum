@@ -23,16 +23,20 @@ static void emit_store_elem(FunctionContext *context, ValueType elem_type, Expre
     emit_store_to(context, elem_type, "r8", false);
 }
 
-void emit_slice_literal(FunctionContext *context, Expression *value) {
+void emit_slice_literal_at(FunctionContext *context, Expression *value, const char *stack_label) {
     int count = value->list.count;
     const Shape *elem = value->shape->element;
     int elem_size = shape_size(elem);
     int64_t bytes = (int64_t)count * (int64_t)elem_size;
-    emit(context, "mov rcx, %lld", (long long)(bytes > 0 ? bytes : 1));
-    emit(context, "call rz@allocate");
-    emit(context, "test rax, rax");
-    emit(context, "jz .@bounds_failure");
-    context->has_bounds_trap = true;
+    if (stack_label != NULL) {
+        emit(context, "lea rax, [rsp + %s]", stack_label);
+    } else {
+        emit(context, "mov rcx, %lld", (long long)(bytes > 0 ? bytes : 1));
+        emit(context, "call rz@allocate");
+        emit(context, "test rax, rax");
+        emit(context, "jz .@bounds_failure");
+        context->has_bounds_trap = true;
+    }
     Operand ptr = acquire_temp(context);
     emit(context, "mov %s, rax", ptr.text);
     for (int i = 0; i < count; i++) {
@@ -42,6 +46,10 @@ void emit_slice_literal(FunctionContext *context, Expression *value) {
     emit(context, "mov rax, %s", ptr.text);
     emit(context, "mov edx, %d", count);
     release_temp(context);
+}
+
+void emit_slice_literal(FunctionContext *context, Expression *value) {
+    emit_slice_literal_at(context, value, NULL);
 }
 
 void emit_append_call(FunctionContext *context, Expression *value) {
@@ -77,8 +85,10 @@ void emit_append_call(FunctionContext *context, Expression *value) {
     emit(context, "mov rcx, %s", old_len.text);
     emit(context, "test rcx, rcx");
     emit(context, "jz %s", skip_copy);
-    if (elem_size != 1) {
-        emit(context, "imul rcx, rcx, %d", elem_size);
+    bool qword_copy = (elem_size % 8) == 0;
+    int copy_scale = qword_copy ? elem_size / 8 : elem_size;
+    if (copy_scale != 1) {
+        emit(context, "imul rcx, rcx, %d", copy_scale);
     }
     emit(context, "mov r8, %s", new_ptr.text);
     emit(context, "mov r9, %s", old_ptr.text);
@@ -87,7 +97,7 @@ void emit_append_call(FunctionContext *context, Expression *value) {
     emit(context, "mov rdi, r8");
     emit(context, "mov rsi, r9");
     emit(context, "cld");
-    emit(context, "rep movsb");
+    emit(context, qword_copy ? "rep movsq" : "rep movsb");
     emit(context, "pop rdi");
     emit(context, "pop rsi");
     emit_label(context, skip_copy);

@@ -31,11 +31,22 @@ int print_doc_command(int argc, char **argv) {
     if (buf == NULL) {
         return 1;
     }
-    int64_t written = rzc_doc_query((NativeDocPackage *)DOC_PACKAGES, DOC_PACKAGE_COUNT,
-                                    (NativeDocSymbol *)DOC_SYMBOLS, DOC_SYMBOL_COUNT,
-                                    (NativeDocRecipe *)DOC_RECIPES, DOC_RECIPE_COUNT,
-                                    (const char **)words, word_count, show_all, help_flag, color,
-                                    (uint8_t *)buf, (int64_t)cap);
+    NativeDocRequest req = {
+        .pkgs = (NativeDocPackage *)DOC_PACKAGES,
+        .syms = (NativeDocSymbol *)DOC_SYMBOLS,
+        .recs = (NativeDocRecipe *)DOC_RECIPES,
+        .words = (const char **)words,
+        .out = (uint8_t *)buf,
+        .out_cap = (int64_t)cap,
+        .pkg_count = DOC_PACKAGE_COUNT,
+        .sym_count = DOC_SYMBOL_COUNT,
+        .rec_count = DOC_RECIPE_COUNT,
+        .word_count = word_count,
+        .show_all = show_all,
+        .help_flag = help_flag,
+        .use_color = color,
+    };
+    int64_t written = rzc_doc_query(&req);
     if (written >= (int64_t)cap) {
         cap = (size_t)written + 1;
         char *grown = realloc(buf, cap);
@@ -44,11 +55,9 @@ int print_doc_command(int argc, char **argv) {
             return 1;
         }
         buf = grown;
-        written = rzc_doc_query((NativeDocPackage *)DOC_PACKAGES, DOC_PACKAGE_COUNT,
-                                (NativeDocSymbol *)DOC_SYMBOLS, DOC_SYMBOL_COUNT,
-                                (NativeDocRecipe *)DOC_RECIPES, DOC_RECIPE_COUNT,
-                                (const char **)words, word_count, show_all, help_flag, color,
-                                (uint8_t *)buf, (int64_t)cap);
+        req.out = (uint8_t *)buf;
+        req.out_cap = (int64_t)cap;
+        written = rzc_doc_query(&req);
     }
     if (written < 0) {
         free(buf);

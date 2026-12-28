@@ -37,8 +37,15 @@ static int emit_frame(TextBuffer *output, const Function *function, const Functi
     int offset = SHADOW_SPACE + SLOT_SIZE * context->stack_argument_count;
     int local_end = offset;
     for (int index = 0; index < function->locals.count; index++) {
-        int width = frame_local_width(LIST_AT(function->locals, Symbol, index));
+        const Symbol *local = LIST_AT(function->locals, Symbol, index);
+        int width = frame_local_width(local);
         local_end = frame_local_offset(local_end, width) + width;
+    }
+    for (int index = 0; index < function->locals.count; index++) {
+        const Symbol *local = LIST_AT(function->locals, Symbol, index);
+        if (local->stack_buf_label != NULL) {
+            local_end = ((local_end + 15) & -16) + local->stack_buf_size;
+        }
     }
     int size = frame_local_offset(local_end, SLOT_SIZE) + SLOT_SIZE * (context->temp_count + context->saved_count) +
                2 * SLOT_SIZE * context->saved_vector_count;
@@ -55,6 +62,14 @@ static int emit_frame(TextBuffer *output, const Function *function, const Functi
             text_line(output, "%s equ %d", local->length_label, offset + SLOT_SIZE);
         }
         offset += width;
+    }
+    for (int index = 0; index < function->locals.count; index++) {
+        const Symbol *local = LIST_AT(function->locals, Symbol, index);
+        if (local->stack_buf_label != NULL) {
+            offset = (offset + 15) & -16;
+            text_line(output, "%s equ %d", local->stack_buf_label, offset);
+            offset += local->stack_buf_size;
+        }
     }
     offset = frame_local_offset(offset, SLOT_SIZE);
     for (int index = 0; index < context->temp_count; index++) {

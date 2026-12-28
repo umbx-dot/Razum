@@ -64,6 +64,7 @@ static StructType *materialize_record(ItemContext *context, const ParseNode *nod
     record->line = node->line;
     record->column = node->column;
     record->source_path = context->source_path;
+    record->is_library = context->is_library;
     const ParseNode *nodes = context->nodes;
     for (int id = node->first; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];

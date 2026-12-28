@@ -1,7 +1,18 @@
 #include "codegen/codegen.h"
 
+#include <inttypes.h>
+
+#include "checking/checking.h"
+
 static void emit_array_allocation(FunctionContext *context, Expression *value) {
     Expression *count = value->allocation.count;
+    if (value->allocation.stack_symbol != NULL) {
+        const Symbol *sym = value->allocation.stack_symbol;
+        const Expression *lit = try_fold_integer(count);
+        emit_zero_stack_buf(context, sym->stack_buf_label, sym->stack_buf_size);
+        emit(context, "mov rdx, %" PRId64, lit->int_literal.value);
+        return;
+    }
     emit_int(context, count);
     emit(context, "cmp rax, 2147483647");
     emit(context, "ja .@bounds_failure");

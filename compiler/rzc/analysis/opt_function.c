@@ -131,6 +131,7 @@ void optimize_program(Program *program) {
     if (program == NULL || !program->optimize) {
         return;
     }
+    pack_internal_structs(program);
     int id_counter = 0;
     for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < program->functions.count; i++) {
@@ -141,4 +142,5 @@ void optimize_program(Program *program) {
             }
         }
     }
+    escape_alloc_program(program);
 }

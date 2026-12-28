@@ -82,12 +82,27 @@ ValueType check_new(Checker *checker, Expression *expression) {
     return TYPE_POINTER;
 }
 
+static void pin_shape_layout(const Shape *shape) {
+    if (shape == NULL) {
+        return;
+    }
+    if (shape->kind == TYPE_STRUCT && shape->structure != NULL && !shape->structure->layout_pinned) {
+        shape->structure->layout_pinned = true;
+        for (int i = 0; i < shape->structure->fields.count; i++) {
+            pin_shape_layout(LIST_AT(shape->structure->fields, Field, i)->shape);
+        }
+    } else if (shape->element != NULL) {
+        pin_shape_layout(shape->element);
+    }
+}
+
 ValueType check_sizeof(Checker *checker, Expression *expression) {
     Shape *shape = expression->size_of;
     resolve_shape(checker->program, shape);
     if (shape->kind == TYPE_VOID || (shape->kind == TYPE_ARRAY && shape->count < 0)) {
         compile_error(expression->line, expression->column, "sizeof needs a type with a size, not %s", describe_shape(shape));
     }
+    pin_shape_layout(shape);
     int size = shape_size(shape);
     expression->kind = EXPRESSION_INT;
     expression->int_literal.value = size;

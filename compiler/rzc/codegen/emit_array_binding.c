@@ -1,7 +1,11 @@
 #include "codegen/codegen.h"
 
 void emit_array_binding(FunctionContext *context, const Symbol *symbol, Expression *value, bool replaces_owner) {
-    emit_array_value(context, value);
+    if (value->kind == EXPRESSION_LIST && symbol->stack_buf_label != NULL) {
+        emit_slice_literal_at(context, value, symbol->stack_buf_label);
+    } else {
+        emit_array_value(context, value);
+    }
     Operand destination = memory_operand(symbol);
     if (replaces_owner) {
         Operand address = acquire_temp(context);

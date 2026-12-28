@@ -37,6 +37,7 @@ bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool
         }
         if (strcmp(unit->origin, arguments) != 0 && strcmp(unit->origin, allocate) != 0 &&
             strcmp(unit->origin, release) != 0 && strcmp(unit->origin, "<rzc>/one thread") != 0 &&
+            strcmp(unit->origin, "<rzc>/one thread allocator") != 0 &&
             strncmp(unit->origin, threads_asm, sizeof threads_asm - 1) != 0 &&
             (!linux_target || (strcmp(unit->origin, heap_state) != 0 && strcmp(unit->origin, environment) != 0 &&
                                strcmp(unit->origin, signal) != 0)) &&

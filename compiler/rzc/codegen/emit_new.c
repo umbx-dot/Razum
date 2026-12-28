@@ -4,7 +4,30 @@
 
 #include "checking/checking.h"
 
+void emit_zero_stack_buf(FunctionContext *context, const char *label, int size) {
+    emit(context, "lea rax, [rsp + %s]", label);
+    if (size <= 128) {
+        for (int off = 0; off < size; off += 8) {
+            emit(context, "mov qword [rax + %d], 0", off);
+        }
+        return;
+    }
+    emit(context, "mov r8, rax");
+    emit(context, "push rdi");
+    emit(context, "mov rdi, r8");
+    emit(context, "mov ecx, %d", size / 8);
+    emit(context, "xor eax, eax");
+    emit(context, "rep stosq");
+    emit(context, "pop rdi");
+    emit(context, "mov rax, r8");
+}
+
 void emit_new(FunctionContext *context, Expression *expression) {
+    if (expression->allocation.stack_symbol != NULL) {
+        const Symbol *sym = expression->allocation.stack_symbol;
+        emit_zero_stack_buf(context, sym->stack_buf_label, sym->stack_buf_size);
+        return;
+    }
     int size = shape_size(expression->allocation.element);
     Expression *count = expression->allocation.count;
     if (count == NULL) {

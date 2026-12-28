@@ -30,7 +30,17 @@ rz@allocate:
     jz .carve
     mov rcx, [rax]
     mov [rdx + rbx*8], rcx
-    jmp .got
+    mov dword [rz@heap_lock], 0
+    mov [rax], r12
+    mov [rax + 8], rbx
+    mov rdx, rax
+    lea rdi, [rax + 16]
+    lea rcx, [r12 - 16]
+    shr rcx, 3
+    xor eax, eax
+    rep stosq
+    lea rax, [rdx + 16]
+    jmp .return
 .carve:
     mov rax, [rz@heap_next]
     mov rcx, [rz@heap_end]
@@ -38,7 +48,7 @@ rz@allocate:
     cmp rcx, r12
     jae .take
     xor edi, edi
-    mov esi, 1048576
+    mov esi, 4194304
     mov edx, 3
     mov r10d, 0x22
     mov r8, -1
@@ -47,21 +57,15 @@ rz@allocate:
     syscall
     cmp rax, -4096
     ja .failed_locked
-    lea rcx, [rax + 1048576]
+    lea rcx, [rax + 4194304]
     mov [rz@heap_end], rcx
 .take:
     lea rcx, [rax + r12]
     mov [rz@heap_next], rcx
-.got:
     mov dword [rz@heap_lock], 0
     mov [rax], r12
     mov [rax + 8], rbx
-    mov rdx, rax
-    lea rdi, [rax + 16]
-    lea rcx, [r12 - 16]
-    xor eax, eax
-    rep stosb
-    lea rax, [rdx + 16]
+    add rax, 16
     jmp .return
 .large:
     lea rbx, [rcx + 4159]

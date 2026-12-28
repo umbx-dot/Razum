@@ -40,3 +40,5 @@ void opt_env_kill_written(OptEnv *env, const Statement *stmt);
 void opt_env_set_const(OptEnv *env, const Symbol *sym, int64_t val);
 void opt_env_set_copy(OptEnv *env, const Symbol *sym, const Symbol *src);
 void opt_function_body(Function *function, TargetCPU cpu);
+void pack_internal_structs(Program *program);
+void escape_alloc_program(Program *program);

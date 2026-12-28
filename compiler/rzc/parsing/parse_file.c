@@ -350,6 +350,7 @@ static void parse_item(void *data) {
         if (stream_accept_keyword(stream, "struct")) {
             StructType *structure = parse_struct(stream, start, name);
             structure->source_path = source_path;
+            structure->is_library = is_library;
             arena_list_push(&program->structs, structure);
         } else if (stream_accept_keyword(stream, "enum")) {
             EnumType *enumeration = parse_enum(stream, start, name);

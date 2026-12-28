@@ -82,6 +82,9 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     };
     if (runs_on_one_thread(program, is_dll || object, true)) {
         arena_list_push(&available, (void *)&NO_LOCK);
+        if (is_linux) {
+            arena_list_push(&available, (void *)single_thread_linux_allocator());
+        }
     }
     for (int index = 0; index < units->count; index++) {
         arena_list_push(&available, units->items[index]);

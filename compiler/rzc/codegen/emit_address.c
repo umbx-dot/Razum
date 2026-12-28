@@ -84,6 +84,20 @@ static void emit_scaled_add(FunctionContext *context, int element_size) {
         emit(context, "lea rax, [rax + rcx*%d]", element_size);
         return;
     }
+    if (context->program->optimize && element_size > 8 && (element_size & (element_size - 1)) == 0) {
+        int shift = 0;
+        for (int v = element_size; v > 1; v >>= 1) {
+            shift++;
+        }
+        emit(context, "shl rcx, %d", shift);
+        emit(context, "add rax, rcx");
+        return;
+    }
+    if (context->program->optimize && (element_size == 24 || element_size == 40 || element_size == 72)) {
+        emit(context, "lea rcx, [rcx + rcx*%d]", (element_size / 8) - 1);
+        emit(context, "lea rax, [rax + rcx*8]");
+        return;
+    }
     emit(context, "imul rcx, rcx, %d", element_size);
     emit(context, "add rax, rcx");
 }

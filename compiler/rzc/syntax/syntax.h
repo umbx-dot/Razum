@@ -166,6 +166,8 @@ struct StructType {
     bool has_owned_fields;
     bool plain;
     DeclarationIndex field_names;
+    bool is_library;
+    bool layout_pinned;
 };
 
 static inline bool owned_record(const Shape *shape) {
@@ -211,6 +213,8 @@ typedef struct Symbol {
     const char *name;
     int line;
     int column;
+    const char *stack_buf_label;
+    int stack_buf_size;
 } Symbol;
 
 typedef struct Function Function;
@@ -296,6 +300,7 @@ struct Expression {
             Shape *element;
             Expression *count;
             bool checked;
+            const Symbol *stack_symbol;
         } allocation;
         Shape *size_of;
         struct {
