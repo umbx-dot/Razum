@@ -101,15 +101,17 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>target</code></td><td><code>P256Point</code></td></tr><tr><td><code>other</code></td><td><code>P256Point</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func p256_add(target P256Point, other P256Point) {
-    if number_is_zero(other.z) {
-        return
-    }
-    if number_is_zero(target.z) {
-        number_copy(target.x, other.x)
-        number_copy(target.y, other.y)
-        number_copy(target.z, other.z)
-        return
-    }
+    var other_zero int = number_is_zero_mask(other.z)
+    var target_zero int = number_is_zero_mask(target.z)
+    var saved P256Point
+    number_copy(saved.x, target.x)
+    number_copy(saved.y, target.y)
+    number_copy(saved.z, target.z)
+    var doubled P256Point
+    number_copy(doubled.x, target.x)
+    number_copy(doubled.y, target.y)
+    number_copy(doubled.z, target.z)
+    p256_double(doubled)
     var field Modulus = p256.field
     var z1z1 [16]int
     var z2z2 [16]int
@@ -129,16 +131,8 @@
     modular_multiply(s2, s2, z1z1, field)
     modular_subtract(h, u2, u1, field)
     modular_subtract(r, s2, s1, field)
-    if number_is_zero(h) {
-        if number_is_zero(r) {
-            p256_double(target)
-        } else {
-            number_set(target.x, 0)
-            number_set(target.y, 0)
-            number_set(target.z, 0)
-        }
-        return
-    }
+    var h_zero int = number_is_zero_mask(h)
+    var r_zero int = number_is_zero_mask(r)
     modular_add(r, r, r, field)
     var i [16]int
     var j [16]int
@@ -159,9 +153,15 @@
     var twice_s1j [16]int
     modular_multiply(twice_s1j, s1, j, field)
     modular_add(twice_s1j, twice_s1j, twice_s1j, field)
-    modular_subtract(target.y, work, twice_s1j, field)</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L81" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:81</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_double/">p256_double</a></li><li><a href="/docs/stdlib/crypt/p256_multiply/">p256_multiply</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
+    modular_subtract(target.y, work, twice_s1j, field)
+    modular_add(work, target.z, other.z, field)
+    modular_multiply(work, work, work, field)
+    modular_subtract(work, work, z1z1, field)
+    modular_subtract(work, work, z2z2, field)
+    modular_multiply(target.z, work, h, field)
+    number_copy(target.x, x3)</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L90" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:90</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_point_select/">p256_point_select</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_double/">p256_double</a></li><li><a href="/docs/stdlib/crypt/p256_multiply/">p256_multiply</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
 
   </main>
 </div>

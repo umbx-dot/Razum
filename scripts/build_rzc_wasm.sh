@@ -112,7 +112,7 @@ CFLAGS=(
     -std=c17
     -Wall -Wextra -Werror
     -Wno-unused-parameter
-    -DRAZUM_TOOL_VERSION=\"0.4.2\"
+    -DRAZUM_TOOL_VERSION=\"0.4.3\"
     -isystem "$ROOT/compiler/rzc/platform/wasm/include"
     -I "$ROOT/compiler/rzc"
 )

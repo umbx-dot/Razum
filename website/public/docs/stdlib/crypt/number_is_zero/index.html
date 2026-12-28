@@ -101,14 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>[]int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func number_is_zero(value []int) bool {
-    var any int = 0
-    for index := i32(0); index &lt; 16; index++ {
-        any = any | value[index]
-    }
-    return any == 0
+    return number_is_zero_mask(value) != 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/modular.rz#L33" target="_blank" rel="noopener">libraries/crypt/sign/modular.rz:33</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/Modulus/">Modulus</a></li><li><a href="/docs/stdlib/crypt/number_from_bytes/">number_from_bytes</a></li><li><a href="/docs/stdlib/crypt/number_to_bytes/">number_to_bytes</a></li><li><a href="/docs/stdlib/crypt/number_set/">number_set</a></li><li><a href="/docs/stdlib/crypt/number_copy/">number_copy</a></li><li><a href="/docs/stdlib/crypt/number_compare/">number_compare</a></li><li><a href="/docs/stdlib/crypt/number_subtract/">number_subtract</a></li><li><a href="/docs/stdlib/crypt/modular_add/">modular_add</a></li><li><a href="/docs/stdlib/crypt/modular_subtract/">modular_subtract</a></li><li><a href="/docs/stdlib/crypt/modular_multiply/">modular_multiply</a></li><li><a href="/docs/stdlib/crypt/modulus_prepare/">modulus_prepare</a></li><li><a href="/docs/stdlib/crypt/modular_enter/">modular_enter</a></li><li><a href="/docs/stdlib/crypt/modular_leave/">modular_leave</a></li><li><a href="/docs/stdlib/crypt/modular_power/">modular_power</a></li><li><a href="/docs/stdlib/crypt/modular_invert/">modular_invert</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/modular.rz#L47" target="_blank" rel="noopener">libraries/crypt/sign/modular.rz:47</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/Modulus/">Modulus</a></li><li><a href="/docs/stdlib/crypt/number_from_bytes/">number_from_bytes</a></li><li><a href="/docs/stdlib/crypt/number_to_bytes/">number_to_bytes</a></li><li><a href="/docs/stdlib/crypt/number_set/">number_set</a></li><li><a href="/docs/stdlib/crypt/number_copy/">number_copy</a></li><li><a href="/docs/stdlib/crypt/number_select/">number_select</a></li><li><a href="/docs/stdlib/crypt/number_is_zero_mask/">number_is_zero_mask</a></li><li><a href="/docs/stdlib/crypt/number_compare/">number_compare</a></li><li><a href="/docs/stdlib/crypt/number_subtract/">number_subtract</a></li><li><a href="/docs/stdlib/crypt/modular_add/">modular_add</a></li><li><a href="/docs/stdlib/crypt/modular_subtract/">modular_subtract</a></li><li><a href="/docs/stdlib/crypt/modular_multiply/">modular_multiply</a></li><li><a href="/docs/stdlib/crypt/modulus_prepare/">modulus_prepare</a></li><li><a href="/docs/stdlib/crypt/modular_enter/">modular_enter</a></li><li><a href="/docs/stdlib/crypt/modular_leave/">modular_leave</a></li><li><a href="/docs/stdlib/crypt/modular_power/">modular_power</a></li><li><a href="/docs/stdlib/crypt/modular_invert/">modular_invert</a></li></ul>
 
   </main>
 </div>

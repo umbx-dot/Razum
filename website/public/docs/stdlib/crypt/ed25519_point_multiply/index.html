@@ -105,14 +105,20 @@
     identity.y[0] = 1
     identity.z[0] = 1
     *result = identity
+    var sum Ed25519Point
     for bit := i32(255); bit &gt;= 0; bit-- {
         ed25519_point_add(result, result, result)
-        if (scalar[bit &gt;&gt; 3] &gt;&gt; (bit &amp; 7) &amp; 1) != 0 {
-            ed25519_point_add(result, result, point)
-        }
+        ed25519_point_add(&amp;sum, result, point)
+        var chosen int = int((scalar[bit &gt;&gt; 3] &gt;&gt; (bit &amp; 7)) &amp; byte(1))
+        var mask int = 0 - chosen
+        ed25519_limbs_select(result.x, sum.x, mask)
+        ed25519_limbs_select(result.y, sum.y, mask)
+        ed25519_limbs_select(result.z, sum.z, mask)
+        ed25519_limbs_select(result.t, sum.t, mask)
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/signature/ed25519_point_multiply.rz#L1" target="_blank" rel="noopener">libraries/crypt/signature/ed25519_point_multiply.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/signature/ed25519_point_multiply.rz#L7" target="_blank" rel="noopener">libraries/crypt/signature/ed25519_point_multiply.rz:7</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/ed25519_limbs_select/">ed25519_limbs_select</a></li></ul>
 
   </main>
 </div>

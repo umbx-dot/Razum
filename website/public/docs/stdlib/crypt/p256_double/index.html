@@ -101,9 +101,11 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>point</code></td><td><code>P256Point</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func p256_double(point P256Point) {
-    if number_is_zero(point.z) {
-        return
-    }
+    var z_zero int = number_is_zero_mask(point.z)
+    var saved P256Point
+    number_copy(saved.x, point.x)
+    number_copy(saved.y, point.y)
+    number_copy(saved.z, point.z)
     var field Modulus = p256.field
     var delta [16]int
     var gamma [16]int
@@ -140,9 +142,10 @@
     modular_add(gamma_squared, gamma_squared, gamma_squared, field)
     modular_add(gamma_squared, gamma_squared, gamma_squared, field)
     modular_subtract(point.y, work, gamma_squared, field)
+    p256_point_select(point, saved, z_zero)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L39" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:39</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_add/">p256_add</a></li><li><a href="/docs/stdlib/crypt/p256_multiply/">p256_multiply</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L45" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:45</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_point_select/">p256_point_select</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_add/">p256_add</a></li><li><a href="/docs/stdlib/crypt/p256_multiply/">p256_multiply</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
 
   </main>
 </div>

@@ -101,16 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>left</code></td><td><code>*byte</code></td></tr><tr><td><code>left_length</code></td><td><code>int</code></td></tr><tr><td><code>right</code></td><td><code>*byte</code></td></tr><tr><td><code>right_length</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func compare_digest(left *byte, left_length int, right *byte, right_length int) bool {
-    if left_length != right_length {
-        return false
-    }
-    var difference i32 = 0
-    for i := 0; i &lt; left_length; i++ {
-        difference |= left[i] ^ right[i]
-    }
-    return difference == 0
+    return compare_digest_mask(left, left_length, right, right_length) != byte(0)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/bytes/compare_digest.rz#L1" target="_blank" rel="noopener">libraries/crypt/bytes/compare_digest.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/bytes/compare_digest.rz#L12" target="_blank" rel="noopener">libraries/crypt/bytes/compare_digest.rz:12</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/compare_digest_mask/">compare_digest_mask</a></li></ul>
 
   </main>
 </div>

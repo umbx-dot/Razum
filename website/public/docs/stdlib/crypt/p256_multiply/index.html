@@ -105,18 +105,22 @@
     number_set(result.x, 0)
     number_set(result.y, 0)
     number_set(result.z, 0)
+    var sum P256Point
     for bit := i32(255); bit &gt;= 0; bit-- {
         p256_double(result)
-        if (scalar[bit / 16] &gt;&gt; bit % 16 &amp; 1) != 0 {
-            p256_add(result, point)
-        }
+        number_copy(sum.x, result.x)
+        number_copy(sum.y, result.y)
+        number_copy(sum.z, result.z)
+        p256_add(sum, point)
+        var chosen int = (scalar[bit &gt;&gt; 4] &gt;&gt; (bit &amp; 15)) &amp; 1
+        p256_point_select(result, sum, 0 - chosen)
     }
     number_copy(target.x, result.x)
     number_copy(target.y, result.y)
     number_copy(target.z, result.z)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L149" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:149</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_double/">p256_double</a></li><li><a href="/docs/stdlib/crypt/p256_add/">p256_add</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/sign/p256.rz#L160" target="_blank" rel="noopener">libraries/crypt/sign/p256.rz:160</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/crypt/P256Point/">P256Point</a></li><li><a href="/docs/stdlib/crypt/P256Curve/">P256Curve</a></li><li><a href="/docs/stdlib/crypt/p256_point_select/">p256_point_select</a></li><li><a href="/docs/stdlib/crypt/p256_prepare/">p256_prepare</a></li><li><a href="/docs/stdlib/crypt/p256_double/">p256_double</a></li><li><a href="/docs/stdlib/crypt/p256_add/">p256_add</a></li><li><a href="/docs/stdlib/crypt/p256_affine/">p256_affine</a></li></ul>
 
   </main>
 </div>

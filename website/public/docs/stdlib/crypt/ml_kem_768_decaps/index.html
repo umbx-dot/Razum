@@ -123,10 +123,7 @@
     shake256(&amp;k_bar[0], 32, &amp;j_in[0], 1120)
     var ct_prime [1088]byte
     mlkem_pke_encrypt(&amp;ct_prime[0], &amp;dk[1152], &amp;m_prime[0], &amp;g_out[32])
-    var pick_k byte = 0
-    if compare_digest(ct, 1088, &amp;ct_prime[0], 1088) {
-        pick_k = 1
-    }
+    var pick_k byte = compare_digest_mask(ct, 1088, &amp;ct_prime[0], 1088)
     mlkem_cselect(ss, &amp;g_out[0], &amp;k_bar[0], 32, pick_k)
     zero_bytes(&amp;m_prime[0], 32)
     zero_bytes(&amp;g_in[0], 64)

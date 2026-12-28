@@ -101,7 +101,7 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr><tr><td><code>buf</code></td><td><code>[]char</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_read_proc_text(path string, buf []char) int {
-    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int(path), O_RDONLY, 0)
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int(&amp;path[0]), O_RDONLY, 0)
     if fd &lt; 0 {
         return -1
     }

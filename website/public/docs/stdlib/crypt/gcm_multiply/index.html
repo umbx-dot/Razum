@@ -109,18 +109,23 @@
     var low u64 = 0
     var vector_high u64 = key[0]
     var vector_low u64 = key[1]
-    for bit := i32(0); bit &lt; 128; bit++ {
-        var word u64 = bit &lt; 64 ? value[0] : value[1]
-        if (word &gt;&gt; 63 - bit % 64 &amp; 1) != 0 {
-            high = high ^ vector_high
-            low = low ^ vector_low
-        }
-        var carry bool = (vector_low &amp; 1) != 0
-        vector_low = vector_low &gt;&gt; 1 | vector_high &lt;&lt; 63
-        vector_high = vector_high &gt;&gt; 1
-        if carry {
-            vector_high = vector_high ^ 16212958658533785600
-        }
+    var w0 u64 = value[0]
+    for bit := i32(0); bit &lt; 64; bit++ {
+        var bit_mask u64 = u64(0) - ((w0 &gt;&gt; (63 - bit)) &amp; u64(1))
+        high = high ^ (vector_high &amp; bit_mask)
+        low = low ^ (vector_low &amp; bit_mask)
+        var carry_mask u64 = u64(0) - (vector_low &amp; u64(1))
+        vector_low = (vector_low &gt;&gt; 1) | (vector_high &lt;&lt; 63)
+        vector_high = (vector_high &gt;&gt; 1) ^ (u64(16212958658533785600) &amp; carry_mask)
+    }
+    var w1 u64 = value[1]
+    for bit := i32(0); bit &lt; 64; bit++ {
+        var bit_mask u64 = u64(0) - ((w1 &gt;&gt; (63 - bit)) &amp; u64(1))
+        high = high ^ (vector_high &amp; bit_mask)
+        low = low ^ (vector_low &amp; bit_mask)
+        var carry_mask u64 = u64(0) - (vector_low &amp; u64(1))
+        vector_low = (vector_low &gt;&gt; 1) | (vector_high &lt;&lt; 63)
+        vector_high = (vector_high &gt;&gt; 1) ^ (u64(16212958658533785600) &amp; carry_mask)
     }
     value[0] = high
     value[1] = low
