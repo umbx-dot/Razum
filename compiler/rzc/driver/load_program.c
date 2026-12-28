@@ -399,6 +399,9 @@ static void init_embedded_ranges(void) {
 }
 
 static const char *canonical_embedded_relative(const char *relative) {
+    if (strcmp(relative, "fmt") == 0) {
+        return "stdio";
+    }
     static const char *const OS_SUBMODULES[] = {"linux", "windows", "winsock", "filesystem"};
     for (size_t i = 0; i < sizeof OS_SUBMODULES / sizeof OS_SUBMODULES[0]; i++) {
         size_t len = strlen(OS_SUBMODULES[i]);

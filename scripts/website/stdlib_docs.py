@@ -20,8 +20,10 @@ SYMBOL_DOCS = {
     "os.Exit": ("Terminate the program immediately with an exit status code.", 'os.Exit(1)'),
     "os.Args": ("Command-line arguments slice (os.Args[0] is the program path).", 'for i, arg := range os.Args { fmt.Println(i, arg) }'),
 
-    "fmt.Println": ("Print one or more values separated by spaces, followed by a newline.", 'fmt.Println("Result:", 42, "ok:", true)'),
-    "fmt.Print": ("Print one or more values without a trailing newline.", 'fmt.Print("Progress: ", 50, "%\\n")'),
+    "fmt.Println": ("Print one or more values separated by spaces, followed by a newline (requires import \"stdio\" or \"fmt\").", 'fmt.Println("Result:", 42, "ok:", true)'),
+    "fmt.Print": ("Print one or more values without a trailing newline (requires import \"stdio\" or \"fmt\").", 'fmt.Print("Progress: ", 50, "%\\n")'),
+    "stdio.Println": ("Print one or more values separated by spaces, followed by a newline (alias of fmt.Println).", 'stdio.Println("Result:", 42, "ok:", true)'),
+    "stdio.Print": ("Print one or more values without a trailing newline (alias of fmt.Print).", 'stdio.Print("Progress: ", 50, "%\\n")'),
 
     "text.Reverse": ("Return a new string with its characters reversed.", 'rev := text.Reverse("razum")'),
     "text.Bytes": ("Convert a string to a new []byte slice (same as []byte(s)).", 'b := text.Bytes("hello")'),
@@ -158,8 +160,8 @@ SYMBOL_DOCS = {
 }
 
 PRIMARY_SYMBOLS = {
+    "stdio": ["fmt.Println", "fmt.Print", "stdio.Println", "stdio.Print", "input", "print"],
     "os": ["os.ReadFile", "os.ReadBytes", "os.WriteFile", "os.WriteBytes", "os.AppendFile", "os.Exists", "os.IsFile", "os.IsDir", "os.FileSize", "os.Remove", "os.Rename", "os.Mkdir", "os.MkdirAll", "os.RemoveDir", "os.Getwd", "os.Chdir", "os.Getenv", "os.Getpid", "os.Exit", "os.Args"],
-    "fmt": ["fmt.Println", "fmt.Print"],
     "text": ["text.Bytes", "text.FromBytes", "text.Reverse", "text.ToUpper", "text.ToLower", "text.Trim", "text.Join", "text.Repeat", "text.Substr", "text.Replace", "text.Int", "text.ParseInt", "text.ParseFloat", "text.Len", "text.Contains", "text.StartsWith", "text.EndsWith", "text.Equals"],
     "threads": ["threads.NewChannel", "threads.NewStringChannel", "threads.Select2", "threads.Select3", "threads.Yield", "Channel.Send", "Channel.Receive", "Channel.SendString", "Channel.ReceiveString", "Channel.Close", "Channel.Free", "StringChannel.Send", "StringChannel.Receive", "StringChannel.Close", "StringChannel.Free"],
     "net": ["net.Listen", "net.Dial", "net.DialTimeout", "net.ListenPacket", "net.NewPoller", "net.ListenNonBlock", "net.ListenReusePort", "net.SplitHostPort", "NetListener.Accept", "NetListener.AcceptNonBlock", "NetListener.Port", "NetListener.Close", "NetConn.Read", "NetConn.Write", "NetConn.WriteString", "NetConn.SetTimeout", "NetConn.SetNoDelay", "NetConn.Close", "NetPacketConn.ReadFrom", "NetPacketConn.WriteTo", "NetPacketConn.ReadBatch", "NetPacketConn.WriteBatch", "NetPacketConn.Close", "NetPoller.Add", "NetPoller.Mod", "NetPoller.Del", "NetPoller.Wait", "NetPoller.Close", "net_send_batch", "net_receive_batch", "net_sendfile", "net_tcp_nodelay", "net_tcp_cork", "net_tcp_quickack", "net_tcp_keepalive_params"],
@@ -169,5 +171,4 @@ PRIMARY_SYMBOLS = {
     "json": ["json.Parse", "JsonDoc.GetString", "JsonDoc.GetInt", "JsonDoc.GetBool", "JsonDoc.GetFloat", "JsonDoc.Has", "JsonDoc.Close"],
     "math": ["sqrt", "gcd", "is_prime"],
     "array": ["array_sort_int", "array_sum_int"],
-    "stdio": ["input", "print"],
 }

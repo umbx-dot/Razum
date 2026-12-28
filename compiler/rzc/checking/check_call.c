@@ -225,6 +225,19 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
     return signature->result->kind;
 }
 
+static bool has_stdio_import(const Program *program) {
+    for (int i = 0; i < program->imports.count; i++) {
+        const Import *imp = LIST_AT(program->imports, Import, i);
+        if (imp->source_path != NULL && strncmp(imp->source_path, "<rzc>/", 6) == 0) {
+            continue;
+        }
+        if (strcmp(imp->name, "stdio") == 0 || strcmp(imp->name, "fmt") == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool rewrite_package_call(Checker *checker, Expression *call) {
     Expression *callee = call->call.callee;
     if (callee == NULL || callee->kind != EXPRESSION_FIELD ||
@@ -236,9 +249,11 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
     if (scopes_find(&checker->scopes, pkg) != NULL || find_enum(checker->program, pkg) != NULL) {
         return false;
     }
-    if (strcmp(pkg, "fmt") == 0 && (strcmp(member, "Println") == 0 || strcmp(member, "Print") == 0) &&
-        find_global(checker->program, "__fmt_loaded") != NULL) {
+    bool is_fmt_or_stdio = strcmp(pkg, "fmt") == 0 || strcmp(pkg, "stdio") == 0;
+    if (is_fmt_or_stdio && (strcmp(member, "Println") == 0 || strcmp(member, "Print") == 0) &&
+        has_stdio_import(checker->program)) {
         checker->program->uses_fmt = true;
+        checker->program->uses_stdio = true;
         call->call.callee = NULL;
         call->call.name = strcmp(member, "Println") == 0 ? "print" : "printf";
         return true;
@@ -247,16 +262,16 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
     char *mangled = arena_alloc(size);
     snprintf(mangled, size, "%s__%s", pkg, member);
     if (find_function(checker->program, mangled) == NULL) {
-        if (strcmp(pkg, "fmt") == 0 && find_global(checker->program, "__fmt_loaded") != NULL) {
+        if (is_fmt_or_stdio && has_stdio_import(checker->program)) {
             Suggestion suggest;
             suggest_init(&suggest, member);
             suggest_consider(&suggest, member, "Println");
             suggest_consider(&suggest, member, "Print");
             if (suggest.best != NULL) {
-                compile_error(call->line, call->column, "package 'fmt' has no function '%s'; did you mean 'fmt.%s'?",
-                              member, suggest.best);
+                compile_error(call->line, call->column, "package '%s' has no function '%s'; did you mean '%s.%s'?",
+                              pkg, member, pkg, suggest.best);
             }
-            compile_error(call->line, call->column, "package 'fmt' has no function '%s'", member);
+            compile_error(call->line, call->column, "package '%s' has no function '%s'", pkg, member);
         }
         size_t prefix_len = strlen(pkg) + 2;
         char *prefix = arena_alloc(prefix_len + 1);

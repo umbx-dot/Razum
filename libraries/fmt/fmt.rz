@@ -1,5 +1,0 @@
-import (
-    stdio
-)
-
-const __fmt_loaded int = 1

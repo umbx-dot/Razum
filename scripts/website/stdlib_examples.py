@@ -1,7 +1,7 @@
 STDLIB_EXAMPLES = {
     "os": '''import (
-    "fmt"
     "os"
+    "stdio"
 )
 
 func main() {
@@ -15,16 +15,6 @@ func main() {
     }
     fmt.Println("pid:", os.Getpid(), "text:", text)
     _ = os.Remove("note.txt")
-}''',
-    "fmt": '''import (
-    "fmt"
-)
-
-func main() {
-    name := "Razum"
-    n := 42
-    fmt.Println("name:", name, "n:", n)
-    fmt.Print(f"formatted: {name} ({n})\\n")
 }''',
     "net": '''import (
     "fmt"
@@ -174,17 +164,10 @@ export func Java_com_example_App_add(env *byte, cls *byte, a i32, b i32) i32 {
 )
 
 func main() {
-    print("Hello from stdio")
-    flush_output()
-}''',
-    "program": '''import (
-    "fmt"
-)
-
-func main() {
-    buf := new(int, 4)
-    buf[0] = 42
-    fmt.Println(buf[0])
-    free(buf)
+    name := "Razum"
+    n := 42
+    fmt.Println("name:", name, "n:", n)
+    stdio.Print(f"formatted: {name} ({n})\\n")
+    print("Direct print also works")
 }''',
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>fmt.Print (fmt) | Razum</title>
+  <title>fmt.Print (stdio) | Razum</title>
   <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
@@ -61,8 +61,8 @@
   <div class="sb-section">
     <p class="sb-heading">Standard Library</p>
     <ul class="sb-list">
-      <li><a href="/docs/stdlib/os/">os</a></li>
-<li><a href="/docs/stdlib/fmt/" class="active">fmt</a></li>
+      <li><a href="/docs/stdlib/stdio/" class="active">stdio</a></li>
+<li><a href="/docs/stdlib/os/">os</a></li>
 <li><a href="/docs/stdlib/net/">net</a></li>
 <li><a href="/docs/stdlib/http/">http</a></li>
 <li><a href="/docs/stdlib/threads/">threads</a></li>
@@ -76,26 +76,24 @@
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
 <li><a href="/docs/stdlib/android/">android</a></li>
-<li><a href="/docs/stdlib/stdio/">stdio</a></li>
-<li><a href="/docs/stdlib/program/">program</a></li>
     </ul>
   </div>
 </aside>
   <main class="wiki-main">
-    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/fmt/">fmt</a> / fmt.Print</div>
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/stdio/">stdio</a> / fmt.Print</div>
     
 <h1><code>fmt.Print</code></h1>
-<p class="lead">Package <a href="/docs/stdlib/fmt/"><code>fmt</code></a> | kind: <code>func</code></p>
-<p>Print one or more values without a trailing newline.</p><div class="sig-box"><pre><code class="lang-razum">func fmt.Print(args ...any)</code></pre></div><h2>Usage Example</h2>
+<p class="lead">Package <a href="/docs/stdlib/stdio/"><code>stdio</code></a> | kind: <code>func</code></p>
+<p>Print one or more values without a trailing newline (requires import &quot;stdio&quot; or &quot;fmt&quot;).</p><div class="sig-box"><pre><code class="lang-razum">func fmt.Print(args ...any)</code></pre></div><h2>Usage Example</h2>
 <pre><code class="lang-razum">fmt.Print(&quot;Progress: &quot;, 50, &quot;%\n&quot;)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
-    &quot;fmt&quot;
+    &quot;stdio&quot;
 )</code></pre><h2>Parameters</h2>
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>args</code></td><td><code>...any (string, int, float, bool, char)</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Details</h2>
-<p>Built-in variadic print without trailing newline. Lowered at compile time to direct typed writes.</p><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/fmt/fmt.rz#L1" target="_blank" rel="noopener">libraries/fmt/fmt.rz:1</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/fmt/fmt.Println/">fmt.Println</a></li></ul>
+<p>Built-in variadic print without trailing newline. Available via import &quot;stdio&quot; (or alias &quot;fmt&quot;).</p><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/output/print_chars.rz#L1" target="_blank" rel="noopener">libraries/stdio/output/print_chars.rz:1</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/stdio/stdio.Print/">stdio.Print</a></li><li><a href="/docs/stdlib/stdio/stdio.Println/">stdio.Println</a></li><li><a href="/docs/stdlib/stdio/fmt.Println/">fmt.Println</a></li><li><a href="/docs/stdlib/stdio/print_chars/">print_chars</a></li></ul>
 
   </main>
 </div>

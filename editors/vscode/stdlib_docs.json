@@ -1,5 +1,69 @@
 {
   "packages": {
+    "stdio": [
+      {
+        "name": "fmt.Print",
+        "pkg": "stdio",
+        "sig": "func fmt.Print(args ...any (string, int, float, bool, char))",
+        "params": [
+          "args ...any (string, int, float, bool, char)"
+        ],
+        "returns": [],
+        "desc": "Print one or more values without a trailing newline (requires import \"stdio\" or \"fmt\").",
+        "example": "fmt.Print(\"Progress: \", 50, \"%\\n\")",
+        "primary": true
+      },
+      {
+        "name": "fmt.Println",
+        "pkg": "stdio",
+        "sig": "func fmt.Println(args ...any (string, int, float, bool, char))",
+        "params": [
+          "args ...any (string, int, float, bool, char)"
+        ],
+        "returns": [],
+        "desc": "Print one or more values separated by spaces, followed by a newline (requires import \"stdio\" or \"fmt\").",
+        "example": "fmt.Println(\"Result:\", 42, \"ok:\", true)",
+        "primary": true
+      },
+      {
+        "name": "input",
+        "pkg": "stdio",
+        "sig": "func input(prompt string) string",
+        "params": [
+          "prompt string"
+        ],
+        "returns": [
+          "string"
+        ],
+        "desc": "Print a prompt and read a line of text from stdin.",
+        "example": "name := input(\"Your name: \")",
+        "primary": true
+      },
+      {
+        "name": "stdio.Print",
+        "pkg": "stdio",
+        "sig": "func stdio.Print(args ...any (string, int, float, bool, char))",
+        "params": [
+          "args ...any (string, int, float, bool, char)"
+        ],
+        "returns": [],
+        "desc": "Print one or more values without a trailing newline (alias of fmt.Print).",
+        "example": "stdio.Print(\"Progress: \", 50, \"%\\n\")",
+        "primary": true
+      },
+      {
+        "name": "stdio.Println",
+        "pkg": "stdio",
+        "sig": "func stdio.Println(args ...any (string, int, float, bool, char))",
+        "params": [
+          "args ...any (string, int, float, bool, char)"
+        ],
+        "returns": [],
+        "desc": "Print one or more values separated by spaces, followed by a newline (alias of fmt.Println).",
+        "example": "stdio.Println(\"Result:\", 42, \"ok:\", true)",
+        "primary": true
+      }
+    ],
     "os": [
       {
         "name": "os.AppendFile",
@@ -267,32 +331,6 @@
         ],
         "desc": "Create or overwrite a file with a string.",
         "example": "err := os.WriteFile(\"out.txt\", \"hello\\n\")",
-        "primary": true
-      }
-    ],
-    "fmt": [
-      {
-        "name": "fmt.Print",
-        "pkg": "fmt",
-        "sig": "func fmt.Print(args ...any (string, int, float, bool, char))",
-        "params": [
-          "args ...any (string, int, float, bool, char)"
-        ],
-        "returns": [],
-        "desc": "Print one or more values without a trailing newline.",
-        "example": "fmt.Print(\"Progress: \", 50, \"%\\n\")",
-        "primary": true
-      },
-      {
-        "name": "fmt.Println",
-        "pkg": "fmt",
-        "sig": "func fmt.Println(args ...any (string, int, float, bool, char))",
-        "params": [
-          "args ...any (string, int, float, bool, char)"
-        ],
-        "returns": [],
-        "desc": "Print one or more values separated by spaces, followed by a newline.",
-        "example": "fmt.Println(\"Result:\", 42, \"ok:\", true)",
         "primary": true
       }
     ],
@@ -1182,24 +1220,7 @@
         "example": "",
         "primary": false
       }
-    ],
-    "stdio": [
-      {
-        "name": "input",
-        "pkg": "stdio",
-        "sig": "func input(prompt string) string",
-        "params": [
-          "prompt string"
-        ],
-        "returns": [
-          "string"
-        ],
-        "desc": "Print a prompt and read a line of text from stdin.",
-        "example": "name := input(\"Your name: \")",
-        "primary": true
-      }
-    ],
-    "program": []
+    ]
   },
   "methods": {
     "FileBuffer": [
@@ -3572,6 +3593,535 @@
     ]
   },
   "symbols": {
+    "stdio.Print": {
+      "name": "stdio.Print",
+      "pkg": "stdio",
+      "sig": "func stdio.Print(args ...any (string, int, float, bool, char))",
+      "params": [
+        "args ...any (string, int, float, bool, char)"
+      ],
+      "returns": [],
+      "desc": "Print one or more values without a trailing newline (alias of fmt.Print).",
+      "example": "stdio.Print(\"Progress: \", 50, \"%\\n\")",
+      "primary": true
+    },
+    "stdio.Println": {
+      "name": "stdio.Println",
+      "pkg": "stdio",
+      "sig": "func stdio.Println(args ...any (string, int, float, bool, char))",
+      "params": [
+        "args ...any (string, int, float, bool, char)"
+      ],
+      "returns": [],
+      "desc": "Print one or more values separated by spaces, followed by a newline (alias of fmt.Println).",
+      "example": "stdio.Println(\"Result:\", 42, \"ok:\", true)",
+      "primary": true
+    },
+    "fmt.Print": {
+      "name": "fmt.Print",
+      "pkg": "stdio",
+      "sig": "func fmt.Print(args ...any (string, int, float, bool, char))",
+      "params": [
+        "args ...any (string, int, float, bool, char)"
+      ],
+      "returns": [],
+      "desc": "Print one or more values without a trailing newline (requires import \"stdio\" or \"fmt\").",
+      "example": "fmt.Print(\"Progress: \", 50, \"%\\n\")",
+      "primary": true
+    },
+    "fmt.Println": {
+      "name": "fmt.Println",
+      "pkg": "stdio",
+      "sig": "func fmt.Println(args ...any (string, int, float, bool, char))",
+      "params": [
+        "args ...any (string, int, float, bool, char)"
+      ],
+      "returns": [],
+      "desc": "Print one or more values separated by spaces, followed by a newline (requires import \"stdio\" or \"fmt\").",
+      "example": "fmt.Println(\"Result:\", 42, \"ok:\", true)",
+      "primary": true
+    },
+    "set_color": {
+      "name": "set_color",
+      "pkg": "stdio",
+      "sig": "func set_color(color i32)",
+      "params": [
+        "color i32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "reset_color": {
+      "name": "reset_color",
+      "pkg": "stdio",
+      "sig": "func reset_color()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_error": {
+      "name": "print_error",
+      "pkg": "stdio",
+      "sig": "func print_error(text string)",
+      "params": [
+        "text string"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_error": {
+      "name": "write_error",
+      "pkg": "stdio",
+      "sig": "func write_error(text string)",
+      "params": [
+        "text string"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "input": {
+      "name": "input",
+      "pkg": "stdio",
+      "sig": "func input(prompt string) string",
+      "params": [
+        "prompt string"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "Print a prompt and read a line of text from stdin.",
+      "example": "name := input(\"Your name: \")",
+      "primary": true
+    },
+    "read_input_byte": {
+      "name": "read_input_byte",
+      "pkg": "stdio",
+      "sig": "func read_input_byte(reader InputReader) i32",
+      "params": [
+        "reader InputReader"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "start_input_reader": {
+      "name": "start_input_reader",
+      "pkg": "stdio",
+      "sig": "func start_input_reader(reader InputReader)",
+      "params": [
+        "reader InputReader"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_double": {
+      "name": "read_double",
+      "pkg": "stdio",
+      "sig": "func read_double() float",
+      "params": [],
+      "returns": [
+        "float"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_double_prompt": {
+      "name": "read_double_prompt",
+      "pkg": "stdio",
+      "sig": "func read_double_prompt(prompt string) float",
+      "params": [
+        "prompt string"
+      ],
+      "returns": [
+        "float"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_float": {
+      "name": "read_float",
+      "pkg": "stdio",
+      "sig": "func read_float() float",
+      "params": [],
+      "returns": [
+        "float"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_input": {
+      "name": "read_input",
+      "pkg": "stdio",
+      "sig": "func read_input(line []char) bool",
+      "params": [
+        "line []char"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_int": {
+      "name": "read_int",
+      "pkg": "stdio",
+      "sig": "func read_int() i32",
+      "params": [],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_int_prompt": {
+      "name": "read_int_prompt",
+      "pkg": "stdio",
+      "sig": "func read_int_prompt(prompt string) i32",
+      "params": [
+        "prompt string"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_long": {
+      "name": "read_long",
+      "pkg": "stdio",
+      "sig": "func read_long() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_long_prompt": {
+      "name": "read_long_prompt",
+      "pkg": "stdio",
+      "sig": "func read_long_prompt(prompt string) int",
+      "params": [
+        "prompt string"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "try_input": {
+      "name": "try_input",
+      "pkg": "stdio",
+      "sig": "func try_input(prompt string, complete *bool) string",
+      "params": [
+        "prompt string",
+        "complete *bool"
+      ],
+      "returns": [
+        "string"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "flush_output": {
+      "name": "flush_output",
+      "pkg": "stdio",
+      "sig": "func flush_output()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_line": {
+      "name": "print_line",
+      "pkg": "stdio",
+      "sig": "func print_line()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_bool": {
+      "name": "print_bool",
+      "pkg": "stdio",
+      "sig": "func print_bool(value bool)",
+      "params": [
+        "value bool"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_char": {
+      "name": "print_char",
+      "pkg": "stdio",
+      "sig": "func print_char(value char)",
+      "params": [
+        "value char"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_chars": {
+      "name": "print_chars",
+      "pkg": "stdio",
+      "sig": "func print_chars(value []char)",
+      "params": [
+        "value []char"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_double": {
+      "name": "print_double",
+      "pkg": "stdio",
+      "sig": "func print_double(value float)",
+      "params": [
+        "value float"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_float": {
+      "name": "print_float",
+      "pkg": "stdio",
+      "sig": "func print_float(value f32)",
+      "params": [
+        "value f32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_hex": {
+      "name": "print_hex",
+      "pkg": "stdio",
+      "sig": "func print_hex(value u64)",
+      "params": [
+        "value u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_long": {
+      "name": "print_long",
+      "pkg": "stdio",
+      "sig": "func print_long(value int)",
+      "params": [
+        "value int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_string": {
+      "name": "print_string",
+      "pkg": "stdio",
+      "sig": "func print_string(text string)",
+      "params": [
+        "text string"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "print_ulong": {
+      "name": "print_ulong",
+      "pkg": "stdio",
+      "sig": "func print_ulong(value u64)",
+      "params": [
+        "value u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_bool": {
+      "name": "write_bool",
+      "pkg": "stdio",
+      "sig": "func write_bool(value bool)",
+      "params": [
+        "value bool"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_char": {
+      "name": "write_char",
+      "pkg": "stdio",
+      "sig": "func write_char(value char)",
+      "params": [
+        "value char"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_chars": {
+      "name": "write_chars",
+      "pkg": "stdio",
+      "sig": "func write_chars(value []char)",
+      "params": [
+        "value []char"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_double": {
+      "name": "write_double",
+      "pkg": "stdio",
+      "sig": "func write_double(value float)",
+      "params": [
+        "value float"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_float": {
+      "name": "write_float",
+      "pkg": "stdio",
+      "sig": "func write_float(value f32)",
+      "params": [
+        "value f32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_formatted_text": {
+      "name": "write_formatted_text",
+      "pkg": "stdio",
+      "sig": "func write_formatted_text(text string)",
+      "params": [
+        "text string"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_hex": {
+      "name": "write_hex",
+      "pkg": "stdio",
+      "sig": "func write_hex(value u64)",
+      "params": [
+        "value u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_long": {
+      "name": "write_long",
+      "pkg": "stdio",
+      "sig": "func write_long(value int)",
+      "params": [
+        "value int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_string": {
+      "name": "write_string",
+      "pkg": "stdio",
+      "sig": "func write_string(text string)",
+      "params": [
+        "text string"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "write_ulong": {
+      "name": "write_ulong",
+      "pkg": "stdio",
+      "sig": "func write_ulong(value u64)",
+      "params": [
+        "value u64"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_console_unit": {
+      "name": "read_console_unit",
+      "pkg": "stdio",
+      "sig": "func read_console_unit(handle int) i32",
+      "params": [
+        "handle int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "read_redirected_byte": {
+      "name": "read_redirected_byte",
+      "pkg": "stdio",
+      "sig": "func read_redirected_byte(handle int) i32",
+      "params": [
+        "handle int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
     "close_directory": {
       "name": "close_directory",
       "pkg": "os",
@@ -10006,30 +10556,6 @@
       "desc": "",
       "example": "",
       "primary": false
-    },
-    "fmt.Print": {
-      "name": "fmt.Print",
-      "pkg": "fmt",
-      "sig": "func fmt.Print(args ...any (string, int, float, bool, char))",
-      "params": [
-        "args ...any (string, int, float, bool, char)"
-      ],
-      "returns": [],
-      "desc": "Print one or more values without a trailing newline.",
-      "example": "fmt.Print(\"Progress: \", 50, \"%\\n\")",
-      "primary": true
-    },
-    "fmt.Println": {
-      "name": "fmt.Println",
-      "pkg": "fmt",
-      "sig": "func fmt.Println(args ...any (string, int, float, bool, char))",
-      "params": [
-        "args ...any (string, int, float, bool, char)"
-      ],
-      "returns": [],
-      "desc": "Print one or more values separated by spaces, followed by a newline.",
-      "example": "fmt.Println(\"Result:\", 42, \"ok:\", true)",
-      "primary": true
     },
     "net_native_family": {
       "name": "net_native_family",
@@ -26914,487 +27440,6 @@
         "message string"
       ],
       "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "set_color": {
-      "name": "set_color",
-      "pkg": "stdio",
-      "sig": "func set_color(color i32)",
-      "params": [
-        "color i32"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "reset_color": {
-      "name": "reset_color",
-      "pkg": "stdio",
-      "sig": "func reset_color()",
-      "params": [],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_error": {
-      "name": "print_error",
-      "pkg": "stdio",
-      "sig": "func print_error(text string)",
-      "params": [
-        "text string"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_error": {
-      "name": "write_error",
-      "pkg": "stdio",
-      "sig": "func write_error(text string)",
-      "params": [
-        "text string"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "input": {
-      "name": "input",
-      "pkg": "stdio",
-      "sig": "func input(prompt string) string",
-      "params": [
-        "prompt string"
-      ],
-      "returns": [
-        "string"
-      ],
-      "desc": "Print a prompt and read a line of text from stdin.",
-      "example": "name := input(\"Your name: \")",
-      "primary": true
-    },
-    "read_input_byte": {
-      "name": "read_input_byte",
-      "pkg": "stdio",
-      "sig": "func read_input_byte(reader InputReader) i32",
-      "params": [
-        "reader InputReader"
-      ],
-      "returns": [
-        "i32"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "start_input_reader": {
-      "name": "start_input_reader",
-      "pkg": "stdio",
-      "sig": "func start_input_reader(reader InputReader)",
-      "params": [
-        "reader InputReader"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_double": {
-      "name": "read_double",
-      "pkg": "stdio",
-      "sig": "func read_double() float",
-      "params": [],
-      "returns": [
-        "float"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_double_prompt": {
-      "name": "read_double_prompt",
-      "pkg": "stdio",
-      "sig": "func read_double_prompt(prompt string) float",
-      "params": [
-        "prompt string"
-      ],
-      "returns": [
-        "float"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_float": {
-      "name": "read_float",
-      "pkg": "stdio",
-      "sig": "func read_float() float",
-      "params": [],
-      "returns": [
-        "float"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_input": {
-      "name": "read_input",
-      "pkg": "stdio",
-      "sig": "func read_input(line []char) bool",
-      "params": [
-        "line []char"
-      ],
-      "returns": [
-        "bool"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_int": {
-      "name": "read_int",
-      "pkg": "stdio",
-      "sig": "func read_int() i32",
-      "params": [],
-      "returns": [
-        "i32"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_int_prompt": {
-      "name": "read_int_prompt",
-      "pkg": "stdio",
-      "sig": "func read_int_prompt(prompt string) i32",
-      "params": [
-        "prompt string"
-      ],
-      "returns": [
-        "i32"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_long": {
-      "name": "read_long",
-      "pkg": "stdio",
-      "sig": "func read_long() int",
-      "params": [],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_long_prompt": {
-      "name": "read_long_prompt",
-      "pkg": "stdio",
-      "sig": "func read_long_prompt(prompt string) int",
-      "params": [
-        "prompt string"
-      ],
-      "returns": [
-        "int"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "try_input": {
-      "name": "try_input",
-      "pkg": "stdio",
-      "sig": "func try_input(prompt string, complete *bool) string",
-      "params": [
-        "prompt string",
-        "complete *bool"
-      ],
-      "returns": [
-        "string"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "flush_output": {
-      "name": "flush_output",
-      "pkg": "stdio",
-      "sig": "func flush_output()",
-      "params": [],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_line": {
-      "name": "print_line",
-      "pkg": "stdio",
-      "sig": "func print_line()",
-      "params": [],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_bool": {
-      "name": "print_bool",
-      "pkg": "stdio",
-      "sig": "func print_bool(value bool)",
-      "params": [
-        "value bool"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_char": {
-      "name": "print_char",
-      "pkg": "stdio",
-      "sig": "func print_char(value char)",
-      "params": [
-        "value char"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_chars": {
-      "name": "print_chars",
-      "pkg": "stdio",
-      "sig": "func print_chars(value []char)",
-      "params": [
-        "value []char"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_double": {
-      "name": "print_double",
-      "pkg": "stdio",
-      "sig": "func print_double(value float)",
-      "params": [
-        "value float"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_float": {
-      "name": "print_float",
-      "pkg": "stdio",
-      "sig": "func print_float(value f32)",
-      "params": [
-        "value f32"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_hex": {
-      "name": "print_hex",
-      "pkg": "stdio",
-      "sig": "func print_hex(value u64)",
-      "params": [
-        "value u64"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_long": {
-      "name": "print_long",
-      "pkg": "stdio",
-      "sig": "func print_long(value int)",
-      "params": [
-        "value int"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_string": {
-      "name": "print_string",
-      "pkg": "stdio",
-      "sig": "func print_string(text string)",
-      "params": [
-        "text string"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "print_ulong": {
-      "name": "print_ulong",
-      "pkg": "stdio",
-      "sig": "func print_ulong(value u64)",
-      "params": [
-        "value u64"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_bool": {
-      "name": "write_bool",
-      "pkg": "stdio",
-      "sig": "func write_bool(value bool)",
-      "params": [
-        "value bool"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_char": {
-      "name": "write_char",
-      "pkg": "stdio",
-      "sig": "func write_char(value char)",
-      "params": [
-        "value char"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_chars": {
-      "name": "write_chars",
-      "pkg": "stdio",
-      "sig": "func write_chars(value []char)",
-      "params": [
-        "value []char"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_double": {
-      "name": "write_double",
-      "pkg": "stdio",
-      "sig": "func write_double(value float)",
-      "params": [
-        "value float"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_float": {
-      "name": "write_float",
-      "pkg": "stdio",
-      "sig": "func write_float(value f32)",
-      "params": [
-        "value f32"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_formatted_text": {
-      "name": "write_formatted_text",
-      "pkg": "stdio",
-      "sig": "func write_formatted_text(text string)",
-      "params": [
-        "text string"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_hex": {
-      "name": "write_hex",
-      "pkg": "stdio",
-      "sig": "func write_hex(value u64)",
-      "params": [
-        "value u64"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_long": {
-      "name": "write_long",
-      "pkg": "stdio",
-      "sig": "func write_long(value int)",
-      "params": [
-        "value int"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_string": {
-      "name": "write_string",
-      "pkg": "stdio",
-      "sig": "func write_string(text string)",
-      "params": [
-        "text string"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "write_ulong": {
-      "name": "write_ulong",
-      "pkg": "stdio",
-      "sig": "func write_ulong(value u64)",
-      "params": [
-        "value u64"
-      ],
-      "returns": [],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_console_unit": {
-      "name": "read_console_unit",
-      "pkg": "stdio",
-      "sig": "func read_console_unit(handle int) i32",
-      "params": [
-        "handle int"
-      ],
-      "returns": [
-        "i32"
-      ],
-      "desc": "",
-      "example": "",
-      "primary": false
-    },
-    "read_redirected_byte": {
-      "name": "read_redirected_byte",
-      "pkg": "stdio",
-      "sig": "func read_redirected_byte(handle int) i32",
-      "params": [
-        "handle int"
-      ],
-      "returns": [
-        "i32"
-      ],
       "desc": "",
       "example": "",
       "primary": false

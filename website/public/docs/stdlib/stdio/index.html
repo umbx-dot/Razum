@@ -61,8 +61,8 @@
   <div class="sb-section">
     <p class="sb-heading">Standard Library</p>
     <ul class="sb-list">
-      <li><a href="/docs/stdlib/os/">os</a></li>
-<li><a href="/docs/stdlib/fmt/">fmt</a></li>
+      <li><a href="/docs/stdlib/stdio/" class="active">stdio</a></li>
+<li><a href="/docs/stdlib/os/">os</a></li>
 <li><a href="/docs/stdlib/net/">net</a></li>
 <li><a href="/docs/stdlib/http/">http</a></li>
 <li><a href="/docs/stdlib/threads/">threads</a></li>
@@ -76,15 +76,13 @@
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
 <li><a href="/docs/stdlib/android/">android</a></li>
-<li><a href="/docs/stdlib/stdio/" class="active">stdio</a></li>
-<li><a href="/docs/stdlib/program/">program</a></li>
     </ul>
   </div>
 </aside>
   <main class="wiki-main">
     <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / stdio</div>
     <h1>Package <code>stdio</code></h1>
-<p class="lead">Buffered console stdout/stderr writers, stdin line and numeric readers, and terminal color control.</p>
+<p class="lead">Console I/O and formatted printing: fmt.Println / fmt.Print, stdio.Println / stdio.Print, print, buffered stdout/stderr writers, stdin readers, and terminal colors.</p>
 <p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/stdio" target="_blank" rel="noopener">libraries/stdio/</a> &middot; <a href="/docs/cookbook/">See Cookbook Recipes</a></p>
 <h2 id="import">Quick Example</h2>
 <pre><code class="lang-razum">import (
@@ -92,13 +90,16 @@
 )
 
 func main() {
-    print(&quot;Hello from stdio&quot;)
-    flush_output()
+    name := &quot;Razum&quot;
+    n := 42
+    fmt.Println(&quot;name:&quot;, name, &quot;n:&quot;, n)
+    stdio.Print(f&quot;formatted: {name} ({n})\n&quot;)
+    print(&quot;Direct print also works&quot;)
 }</code></pre>
-<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Quick Example</a></li><li><a href="#common">Common API (1)</a></li><li><a href="#types">Types (1)</a></li><li><a href="#lowlevel">All / Low-Level Functions (38)</a></li><li><a href="#constants">Constants (9)</a></li></ul></div>
+<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Quick Example</a></li><li><a href="#common">Common API (5)</a></li><li><a href="#types">Types (1)</a></li><li><a href="#lowlevel">All / Low-Level Functions (38)</a></li><li><a href="#constants">Constants (9)</a></li></ul></div>
 <h2 id="common">Common API</h2>
 <p>Start here for everyday code. Click any symbol to see its return values, usage example, and source.</p>
-<div class="table-wrap"><table><thead><tr><th>Function / Method</th><th>Inputs</th><th>Returns</th><th>What it does</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/input/"><code>input</code></a></td><td><code>(prompt string)</code></td><td><code>string</code></td><td>Print a prompt and read a line of text from stdin.</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Function / Method</th><th>Inputs</th><th>Returns</th><th>What it does</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/fmt.Println/"><code>fmt.Println</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values separated by spaces, followed by a newline (requires import &quot;stdio&quot; or &quot;fmt&quot;).</td></tr><tr><td><a href="/docs/stdlib/stdio/fmt.Print/"><code>fmt.Print</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values without a trailing newline (requires import &quot;stdio&quot; or &quot;fmt&quot;).</td></tr><tr><td><a href="/docs/stdlib/stdio/stdio.Println/"><code>stdio.Println</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values separated by spaces, followed by a newline (alias of fmt.Println).</td></tr><tr><td><a href="/docs/stdlib/stdio/stdio.Print/"><code>stdio.Print</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values without a trailing newline (alias of fmt.Print).</td></tr><tr><td><a href="/docs/stdlib/stdio/input/"><code>input</code></a></td><td><code>(prompt string)</code></td><td><code>string</code></td><td>Print a prompt and read a line of text from stdin.</td></tr></tbody></table></div>
 <h2 id="types">Types</h2>
 <div class="table-wrap"><table><thead><tr><th>Struct</th><th>Fields</th><th>Source</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/stdio/InputReader/"><code>InputReader</code></a></td><td>6 fields</td><td><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/input_reader.rz#L1" target="_blank" rel="noopener">input_reader.rz</a></td></tr></tbody></table></div>
 <h2 id="lowlevel">Low-Level &amp; Platform API</h2>

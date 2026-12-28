@@ -1,9 +1,9 @@
 STDLIB_META = [
+    ("stdio", "Console I/O and formatted printing: fmt.Println / fmt.Print, stdio.Println / stdio.Print, print, buffered stdout/stderr writers, stdin readers, and terminal colors."),
     ("os", "Operating system interface: process arguments, environment, exit, file and directory operations, and platform syscall bindings (os/linux, os/windows, os/winsock, os/filesystem)."),
-    ("fmt", "Formatted console printing (fmt.Println, fmt.Print) with format string interpolation."),
     ("net", "Networking: high-level net.Dial and net.Listen, typed TCP/UDP sockets, DNS resolution, multicast, vectored I/O, and raw packet construction."),
     ("http", "HTTP/1.1 and HTTPS client and concurrent HTTP server with route registration and header handling."),
-    ("threads", "OS threads, bounded lock-free channels, mutexes, waitgroups, futexes, and hardware atomic operations."),
+    ("threads", "OS threads, M:N coroutines, bounded lock-free channels, mutexes, waitgroups, futexes, and hardware atomic operations."),
     ("crypt", "Cryptographic primitives: SHA-256, HMAC, HKDF, AES-GCM, X25519, P-256, CRC32, Adler-32, and OS CSPRNG."),
     ("json", "JSON scanner, parser, object/array lookup, UTF-8 string decoder, and encoder."),
     ("math", "Integer math helpers, IEEE-754 floating-point math functions, and pseudo-random number generation."),
@@ -14,6 +14,4 @@ STDLIB_META = [
     ("process", "Child process spawning, working directory execution, stdout capture, streaming pipes, and CPU count."),
     ("gui", "Native 2D windowing, drawing primitives, text rendering, and input editing for Linux (Wayland/X11) and Windows (GDI/DWM)."),
     ("android", "Android JNI C-ABI definitions and direct /dev/socket/logdw Logcat logging."),
-    ("stdio", "Buffered console stdout/stderr writers, stdin line and numeric readers, and terminal color control."),
-    ("program", "Low-level process runtime hooks for heap allocation and startup arguments."),
 ]

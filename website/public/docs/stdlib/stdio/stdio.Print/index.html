@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>fmt package | Razum</title>
+  <title>stdio.Print (stdio) | Razum</title>
   <meta name="description" content="Razum: ultra-fast, zero-GC compiled programming language with Go-like syntax and 30 native targets.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script>(function(){try{var t=localStorage.getItem("razum-theme");if(!t)t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.setAttribute("data-theme",t);}catch(_){document.documentElement.setAttribute("data-theme","dark");}})();</script>
@@ -61,8 +61,8 @@
   <div class="sb-section">
     <p class="sb-heading">Standard Library</p>
     <ul class="sb-list">
-      <li><a href="/docs/stdlib/os/">os</a></li>
-<li><a href="/docs/stdlib/fmt/" class="active">fmt</a></li>
+      <li><a href="/docs/stdlib/stdio/" class="active">stdio</a></li>
+<li><a href="/docs/stdlib/os/">os</a></li>
 <li><a href="/docs/stdlib/net/">net</a></li>
 <li><a href="/docs/stdlib/http/">http</a></li>
 <li><a href="/docs/stdlib/threads/">threads</a></li>
@@ -76,31 +76,25 @@
 <li><a href="/docs/stdlib/process/">process</a></li>
 <li><a href="/docs/stdlib/gui/">gui</a></li>
 <li><a href="/docs/stdlib/android/">android</a></li>
-<li><a href="/docs/stdlib/stdio/">stdio</a></li>
-<li><a href="/docs/stdlib/program/">program</a></li>
     </ul>
   </div>
 </aside>
   <main class="wiki-main">
-    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / fmt</div>
-    <h1>Package <code>fmt</code></h1>
-<p class="lead">Formatted console printing (fmt.Println, fmt.Print) with format string interpolation.</p>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/libraries/fmt" target="_blank" rel="noopener">libraries/fmt/</a> &middot; <a href="/docs/cookbook/">See Cookbook Recipes</a></p>
-<h2 id="import">Quick Example</h2>
+    <div class="crumb"><a href="/docs/">Docs</a> / <a href="/docs/">stdlib</a> / <a href="/docs/stdlib/stdio/">stdio</a> / stdio.Print</div>
+    
+<h1><code>stdio.Print</code></h1>
+<p class="lead">Package <a href="/docs/stdlib/stdio/"><code>stdio</code></a> | kind: <code>func</code></p>
+<p>Print one or more values without a trailing newline (alias of fmt.Print).</p><div class="sig-box"><pre><code class="lang-razum">func stdio.Print(args ...any)</code></pre></div><h2>Usage Example</h2>
+<pre><code class="lang-razum">stdio.Print(&quot;Progress: &quot;, 50, &quot;%\n&quot;)</code></pre><h2>Import</h2>
 <pre><code class="lang-razum">import (
-    &quot;fmt&quot;
-)
+    &quot;stdio&quot;
+)</code></pre><h2>Parameters</h2>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>args</code></td><td><code>...any (string, int, float, bool, char)</code></td></tr></tbody></table></div><h2>Returns</h2>
+<p><code>void</code> (no return value).</p><h2>Details</h2>
+<p>Built-in variadic print without trailing newline. Alias of fmt.Print.</p><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/output/print_chars.rz#L1" target="_blank" rel="noopener">libraries/stdio/output/print_chars.rz:1</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/stdio/stdio.Println/">stdio.Println</a></li><li><a href="/docs/stdlib/stdio/fmt.Print/">fmt.Print</a></li><li><a href="/docs/stdlib/stdio/fmt.Println/">fmt.Println</a></li><li><a href="/docs/stdlib/stdio/print_chars/">print_chars</a></li></ul>
 
-func main() {
-    name := &quot;Razum&quot;
-    n := 42
-    fmt.Println(&quot;name:&quot;, name, &quot;n:&quot;, n)
-    fmt.Print(f&quot;formatted: {name} ({n})\n&quot;)
-}</code></pre>
-<div class="toc-box"><p class="toc-title">Contents</p><ul><li><a href="#import">Quick Example</a></li><li><a href="#common">Common API (2)</a></li></ul></div>
-<h2 id="common">Common API</h2>
-<p>Start here for everyday code. Click any symbol to see its return values, usage example, and source.</p>
-<div class="table-wrap"><table><thead><tr><th>Function / Method</th><th>Inputs</th><th>Returns</th><th>What it does</th></tr></thead><tbody><tr><td><a href="/docs/stdlib/fmt/fmt.Println/"><code>fmt.Println</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values separated by spaces, followed by a newline.</td></tr><tr><td><a href="/docs/stdlib/fmt/fmt.Print/"><code>fmt.Print</code></a></td><td><code>(args ...any (string, int, float, bool, char))</code></td><td><code>void</code></td><td>Print one or more values without a trailing newline.</td></tr></tbody></table></div>
   </main>
 </div>
 </div>

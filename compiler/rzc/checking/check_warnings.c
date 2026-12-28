@@ -146,10 +146,8 @@ void check_program_warnings(Program *program, bool requires_main) {
         if (!is_user_path(imp->source_path) || imp->resolved_prefix == NULL || imp->is_used) {
             continue;
         }
-        if (strcmp(imp->name, "fmt") == 0 && program->uses_fmt) {
-            continue;
-        }
-        if (strcmp(imp->name, "stdio") == 0 && (program->uses_stdio || program->native_stdio)) {
+        if ((strcmp(imp->name, "fmt") == 0 || strcmp(imp->name, "stdio") == 0) &&
+            (program->uses_fmt || program->uses_stdio || program->native_stdio)) {
             continue;
         }
         if (strcmp(imp->name, "os") == 0 && program->uses_os_args) {

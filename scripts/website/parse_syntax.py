@@ -80,14 +80,16 @@ def slugify(name: str) -> str:
 
 
 def inject_builtins(pkg: str, symbols: list):
-    if pkg == "fmt":
+    if pkg == "stdio":
         builtins = [
-            ("fmt.Println", "func fmt.Println(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print with trailing newline. Lowered at compile time to direct typed writes."),
-            ("fmt.Print", "func fmt.Print(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print without trailing newline. Lowered at compile time to direct typed writes."),
+            ("fmt.Println", "func fmt.Println(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print with trailing newline. Available via import \"stdio\" (or alias \"fmt\")."),
+            ("fmt.Print", "func fmt.Print(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print without trailing newline. Available via import \"stdio\" (or alias \"fmt\")."),
+            ("stdio.Println", "func stdio.Println(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print with trailing newline. Alias of fmt.Println."),
+            ("stdio.Print", "func stdio.Print(args ...any)", [("args", "...any (string, int, float, bool, char)")], "Built-in variadic print without trailing newline. Alias of fmt.Print."),
         ]
         for fn_name, sig, params, desc_src in builtins:
             symbols.insert(0, {
-                "pkg": "fmt",
+                "pkg": "stdio",
                 "kind": "func",
                 "name": fn_name,
                 "raw_name": fn_name,
@@ -97,8 +99,8 @@ def inject_builtins(pkg: str, symbols: list):
                 "signature": sig,
                 "source": desc_src,
                 "is_compiler_builtin": True,
-                "files": [("libraries/fmt/fmt.rz", 1)],
-                "subpkg": "fmt",
+                "files": [("libraries/stdio/output/print_chars.rz", 1)],
+                "subpkg": "stdio",
             })
     elif pkg == "os":
         symbols.insert(0, {
