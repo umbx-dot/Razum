@@ -1,0 +1,174 @@
+import (
+    linux
+    os
+    text
+)
+
+type ProcessIoVec struct {
+    base int
+    length int
+}
+
+func process_is_digits(s string) bool {
+    var n int = length(s)
+    if n <= 0 {
+        return false
+    }
+    for i := 0; i < n; i++ {
+        if s[i] < "0" || s[i] > "9" {
+            return false
+        }
+    }
+    return true
+}
+
+func process_parse_hex_prefix(s string) (int, bool) {
+    var n int = length(s)
+    var val u64 = 0
+    var count int = 0
+    for i := 0; i < n; i++ {
+        var c char = s[i]
+        var d u64 = 0
+        if c >= "0" && c <= "9" {
+            d = u64(byte(c) - 48)
+        } else if c >= "a" && c <= "f" {
+            d = u64(byte(c) - 87)
+        } else if c >= "A" && c <= "F" {
+            d = u64(byte(c) - 55)
+        } else {
+            break
+        }
+        val = (val << 4) | d
+        count += 1
+    }
+    return int(val), count > 0
+}
+
+func process_read_proc_text(path string, buf []char) int {
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int(&path[0]), O_RDONLY, 0)
+    if fd < 0 {
+        return -1
+    }
+    var got int = system_call(SYS_READ, fd, int(&buf[0]), buf.length - 1, 0)
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    if got < 0 {
+        return -1
+    }
+    buf[got] = "\0"
+    return got
+}
+
+func process_find_by_name(name string) (int, error) {
+    entries, err := os__ReadDir("/proc")
+    if err != nil {
+        return 0, "cannot read /proc"
+    }
+    defer entries.Close()
+    var comm_buf [256]char
+    for i := 0; i < entries.Len(); i++ {
+        var dname string = entries.Name(i)
+        if !entries.IsDir(i) || !process_is_digits(dname) {
+            continue
+        }
+        var comm_path string = f"/proc/{dname}/comm"
+        var n int = process_read_proc_text(comm_path, comm_buf)
+        if n <= 0 {
+            continue
+        }
+        for n > 0 && (comm_buf[n - 1] == "\n" || comm_buf[n - 1] == "\r") {
+            n -= 1
+            comm_buf[n] = "\0"
+        }
+        var comm string = string(&comm_buf[0])
+        if equals(comm, name) || contains(comm, name) {
+            pid, perr := text__ParseInt(dname)
+            if perr == nil && pid > 0 {
+                return pid, nil
+            }
+        }
+    }
+    return 0, "process not found"
+}
+
+func process_attach_pid(pid int) (int, error) {
+    if system_call(SYS_KILL, pid, 0, 0, 0) < 0 {
+        return 0, "cannot attach to process (not found or permission denied)"
+    }
+    return pid, nil
+}
+
+func process_detach_handle(handle int) {
+    _ = handle
+}
+
+func process_module_base(pid int, module_name string) (int, error) {
+    var path string = f"/proc/{pid}/maps"
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int(&path[0]), O_RDONLY, 0)
+    if fd < 0 {
+        return 0, "cannot open /proc/<pid>/maps"
+    }
+    var buf []char = make([]char, 262144)
+    var total int = 0
+    for total < buf.length - 1 {
+        var got int = system_call(SYS_READ, fd, int(&buf[total]), buf.length - 1 - total, 0)
+        if got <= 0 {
+            break
+        }
+        total += got
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    buf[total] = "\0"
+    var lines *TextList = text__Lines(string(&buf[0]))
+    defer lines.Close()
+    var want_any bool = length(module_name) == 0
+    for i := 0; i < lines.Len(); i++ {
+        var line string = lines.At(i)
+        if length(line) == 0 {
+            continue
+        }
+        if want_any {
+            if contains(line, "r-xp") || contains(line, "r--p") {
+                addr, ok := process_parse_hex_prefix(line)
+                if ok {
+                    return addr, nil
+                }
+            }
+        } else if contains(line, module_name) {
+            addr, ok := process_parse_hex_prefix(line)
+            if ok {
+                return addr, nil
+            }
+        }
+    }
+    return 0, "module not found in process maps"
+}
+
+func process_read_mem(pid int, handle int, addr int, dst *byte, size int) int {
+    _ = handle
+    var local_iov ProcessIoVec = {int(dst), size}
+    var remote_iov ProcessIoVec = {addr, size}
+    return system_call6(SYS_PROCESS_VM_READV, pid, int(&local_iov), 1, int(&remote_iov), 1, 0)
+}
+
+func process_write_mem(pid int, handle int, addr int, src *byte, size int) int {
+    _ = handle
+    var local_iov ProcessIoVec = {int(src), size}
+    var remote_iov ProcessIoVec = {addr, size}
+    return system_call6(SYS_PROCESS_VM_WRITEV, pid, int(&local_iov), 1, int(&remote_iov), 1, 0)
+}
+
+func process_suspend_pid(pid int, handle int) error {
+    _ = handle
+    if system_call(SYS_KILL, pid, 19, 0, 0) < 0 {
+        return "cannot suspend process"
+    }
+    return nil
+}
+
+func process_resume_pid(pid int, handle int) error {
+    _ = handle
+    if system_call(SYS_KILL, pid, 18, 0, 0) < 0 {
+        return "cannot resume process"
+    }
+    return nil
+}

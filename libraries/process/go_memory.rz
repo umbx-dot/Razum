@@ -1,0 +1,186 @@
+import (
+    text
+)
+
+type ProcessHandle struct {
+    pid int
+    handle int
+    open bool
+}
+
+func process__FindByName(name string) (int, error) {
+    if length(name) == 0 {
+        return 0, "empty process name"
+    }
+    pid, err := process_find_by_name(name)
+    return pid, err
+}
+
+func process__Attach(pid int) (*ProcessHandle, error) {
+    if pid <= 0 {
+        return nil, "invalid pid"
+    }
+    handle, err := process_attach_pid(pid)
+    if err != nil {
+        return nil, err
+    }
+    var p *ProcessHandle = new(ProcessHandle)
+    if p == nil {
+        process_detach_handle(handle)
+        return nil, "out of memory"
+    }
+    p.pid = pid
+    p.handle = handle
+    p.open = true
+    return p, nil
+}
+
+func process__AttachByName(name string) (*ProcessHandle, error) {
+    pid, err := process__FindByName(name)
+    if err != nil {
+        return nil, err
+    }
+    p, aerr := process__Attach(pid)
+    return p, aerr
+}
+
+func (p *ProcessHandle) Pid() int {
+    return p == nil ? 0 : p.pid
+}
+
+func (p *ProcessHandle) Close() {
+    if p == nil {
+        return
+    }
+    if p.open {
+        process_detach_handle(p.handle)
+        p.open = false
+        p.handle = 0
+    }
+    free(p)
+}
+
+func (p *ProcessHandle) ModuleBase(name string) (int, error) {
+    if p == nil || !p.open {
+        return 0, "process handle is closed"
+    }
+    base, err := process_module_base(p.pid, name)
+    return base, err
+}
+
+func (p *ProcessHandle) ReadMemory(addr int, size int) ([]byte, error) {
+    if p == nil || !p.open {
+        return make([]byte, 0), "process handle is closed"
+    }
+    if size <= 0 {
+        return make([]byte, 0), "invalid read size"
+    }
+    var buf []byte = make([]byte, size)
+    var got int = process_read_mem(p.pid, p.handle, addr, &buf[0], size)
+    if got < 0 {
+        return make([]byte, 0), "read process memory failed"
+    }
+    return buf, nil
+}
+
+func (p *ProcessHandle) WriteMemory(addr int, data []byte) (int, error) {
+    if p == nil || !p.open {
+        return 0, "process handle is closed"
+    }
+    if data.length <= 0 {
+        return 0, nil
+    }
+    var wrote int = process_write_mem(p.pid, p.handle, addr, &data[0], data.length)
+    if wrote < 0 {
+        return 0, "write process memory failed"
+    }
+    return wrote, nil
+}
+
+func (p *ProcessHandle) ReadU32(addr int) (u32, error) {
+    if p == nil || !p.open {
+        return 0, "process handle is closed"
+    }
+    var buf [4]byte
+    if process_read_mem(p.pid, p.handle, addr, &buf[0], 4) != 4 {
+        return 0, "read u32 failed"
+    }
+    return u32(buf[0]) | (u32(buf[1]) << 8) | (u32(buf[2]) << 16) | (u32(buf[3]) << 24), nil
+}
+
+func (p *ProcessHandle) ReadI32(addr int) (i32, error) {
+    v, err := p.ReadU32(addr)
+    return i32(v), err
+}
+
+func (p *ProcessHandle) ReadInt(addr int) (int, error) {
+    if p == nil || !p.open {
+        return 0, "process handle is closed"
+    }
+    var buf [8]byte
+    if process_read_mem(p.pid, p.handle, addr, &buf[0], 8) != 8 {
+        return 0, "read int failed"
+    }
+    var v u64 = 0
+    for i := i32(0); i < 8; i++ {
+        v = v | (u64(buf[i]) << (i * 8))
+    }
+    return int(v), nil
+}
+
+func (p *ProcessHandle) ReadString(addr int, max_len int) (string, error) {
+    if p == nil || !p.open {
+        return clone(""), "process handle is closed"
+    }
+    if max_len <= 0 {
+        return clone(""), "invalid max length"
+    }
+    var buf []char = make([]char, max_len + 1)
+    var got int = process_read_mem(p.pid, p.handle, addr, (*byte)(&buf[0]), max_len)
+    if got <= 0 {
+        return clone(""), "read string failed"
+    }
+    buf[got] = "\0"
+    return clone(string(&buf[0])), nil
+}
+
+func (p *ProcessHandle) WriteI32(addr int, val i32) error {
+    if p == nil || !p.open {
+        return "process handle is closed"
+    }
+    var u u32 = u32(val)
+    var buf [4]byte = {byte(u), byte(u >> 8), byte(u >> 16), byte(u >> 24)}
+    if process_write_mem(p.pid, p.handle, addr, &buf[0], 4) != 4 {
+        return "write i32 failed"
+    }
+    return nil
+}
+
+func (p *ProcessHandle) WriteInt(addr int, val int) error {
+    if p == nil || !p.open {
+        return "process handle is closed"
+    }
+    var u u64 = u64(val)
+    var buf [8]byte
+    for i := i32(0); i < 8; i++ {
+        buf[i] = byte(u >> (i * 8))
+    }
+    if process_write_mem(p.pid, p.handle, addr, &buf[0], 8) != 8 {
+        return "write int failed"
+    }
+    return nil
+}
+
+func (p *ProcessHandle) Suspend() error {
+    if p == nil || !p.open {
+        return "process handle is closed"
+    }
+    return process_suspend_pid(p.pid, p.handle)
+}
+
+func (p *ProcessHandle) Resume() error {
+    if p == nil || !p.open {
+        return "process handle is closed"
+    }
+    return process_resume_pid(p.pid, p.handle)
+}

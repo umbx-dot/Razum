@@ -1,0 +1,139 @@
+import (
+    windows
+    text
+)
+
+extern "kernel32" func ReadProcessMemory(handle int, base int, buf *byte, size int, read *int) i32
+extern "kernel32" func WriteProcessMemory(handle int, base int, buf *byte, size int, wrote *int) i32
+extern "kernel32" func CreateToolhelp32Snapshot(flags u32, pid u32) int
+extern "kernel32" func Process32First(snapshot int, entry *byte) i32
+extern "kernel32" func Process32Next(snapshot int, entry *byte) i32
+extern "kernel32" func Module32First(snapshot int, entry *byte) i32
+extern "kernel32" func Module32Next(snapshot int, entry *byte) i32
+extern "ntdll" func NtSuspendProcess(handle int) i32
+extern "ntdll" func NtResumeProcess(handle int) i32
+
+func win_put_u32(buf *byte, off int, val u32) {
+    buf[off] = byte(val)
+    buf[off + 1] = byte(val >> 8)
+    buf[off + 2] = byte(val >> 16)
+    buf[off + 3] = byte(val >> 24)
+}
+
+func win_get_u32(buf *byte, off int) u32 {
+    return u32(buf[off]) | (u32(buf[off + 1]) << 8) | (u32(buf[off + 2]) << 16) | (u32(buf[off + 3]) << 24)
+}
+
+func win_get_u64(buf *byte, off int) u64 {
+    var v u64 = 0
+    for i := i32(0); i < 8; i++ {
+        v = v | (u64(buf[off + i]) << (i * 8))
+    }
+    return v
+}
+
+func process_find_by_name(name string) (int, error) {
+    var snap int = CreateToolhelp32Snapshot(2, 0)
+    if snap == 0 || snap == -1 {
+        return 0, "cannot snapshot processes"
+    }
+    var entry [304]byte
+    for i := 0; i < 304; i++ {
+        entry[i] = 0
+    }
+    win_put_u32(&entry[0], 0, 304)
+    if Process32First(snap, &entry[0]) != 0 {
+        for {
+            var exe string = string((*char)(&entry[44]))
+            if equals_ignore_case(exe, name) || contains(exe, name) {
+                var pid int = int(win_get_u32(&entry[0], 8))
+                CloseHandle(snap)
+                return pid, nil
+            }
+            if Process32Next(snap, &entry[0]) == 0 {
+                break
+            }
+        }
+    }
+    CloseHandle(snap)
+    return 0, "process not found"
+}
+
+func process_attach_pid(pid int) (int, error) {
+    var handle int = OpenProcess(0x0438, 0, u32(pid))
+    if handle == 0 {
+        handle = OpenProcess(0x0410, 0, u32(pid))
+    }
+    if handle == 0 {
+        return 0, "cannot open process (access denied or invalid pid)"
+    }
+    return handle, nil
+}
+
+func process_detach_handle(handle int) {
+    if handle != 0 {
+        CloseHandle(handle)
+    }
+}
+
+func process_module_base(pid int, module_name string) (int, error) {
+    var snap int = CreateToolhelp32Snapshot(0x18, u32(pid))
+    if snap == 0 || snap == -1 {
+        return 0, "cannot snapshot process modules"
+    }
+    var entry [568]byte
+    for i := 0; i < 568; i++ {
+        entry[i] = 0
+    }
+    win_put_u32(&entry[0], 0, 568)
+    var want_any bool = length(module_name) == 0
+    if Module32First(snap, &entry[0]) != 0 {
+        for {
+            var mod_name string = string((*char)(&entry[48]))
+            if want_any || equals_ignore_case(mod_name, module_name) || contains(mod_name, module_name) {
+                var base int = int(win_get_u64(&entry[0], 24))
+                CloseHandle(snap)
+                return base, nil
+            }
+            if Module32Next(snap, &entry[0]) == 0 {
+                break
+            }
+        }
+    }
+    CloseHandle(snap)
+    return 0, "module not found"
+}
+
+func process_read_mem(pid int, handle int, addr int, dst *byte, size int) int {
+    _ = pid
+    var got int = 0
+    if ReadProcessMemory(handle, addr, dst, size, &got) == 0 {
+        return -1
+    }
+    return got
+}
+
+func process_write_mem(pid int, handle int, addr int, src *byte, size int) int {
+    _ = pid
+    var wrote int = 0
+    if WriteProcessMemory(handle, addr, src, size, &wrote) == 0 {
+        return -1
+    }
+    return wrote
+}
+
+func process_suspend_pid(pid int, handle int) error {
+    _ = pid
+    if NtSuspendProcess(handle) != 0 {
+        return "cannot suspend process"
+    }
+    return nil
+}
+
+func process_resume_pid(pid int, handle int) error {
+    _ = pid
+    if NtResumeProcess(handle) != 0 {
+        return "cannot resume process"
+    }
+    return nil
+}

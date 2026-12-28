@@ -196,7 +196,7 @@ PRIMARY_SYMBOLS = {
     "json": ["json.Parse", "json.Object", "json.Array", "JsonDoc.GetString", "JsonDoc.GetInt", "JsonDoc.GetBool", "JsonDoc.GetFloat", "JsonDoc.GetObject", "JsonDoc.GetArray", "JsonDoc.Has", "JsonDoc.Close", "JsonValue.At", "JsonValue.Len", "JsonBuilder.SetString", "JsonBuilder.SetInt", "JsonBuilder.String"],
     "math": ["sqrt", "gcd", "is_prime"],
     "array": ["array_sort_int", "array_sum_int"],
-    "process": ["process.Run", "process.RunInDir", "process.RunTimeout", "process.CpuCount", "process.Kill"],
+    "process": ["process.Run", "process.RunInDir", "process.RunTimeout", "process.CpuCount", "process.Kill", "process.FindByName", "process.Attach", "process.AttachByName", "ProcessHandle.ModuleBase", "ProcessHandle.ReadMemory", "ProcessHandle.WriteMemory", "ProcessHandle.ReadInt", "ProcessHandle.WriteInt", "ProcessHandle.ReadI32", "ProcessHandle.ReadU32", "ProcessHandle.ReadString", "ProcessHandle.Suspend", "ProcessHandle.Resume", "ProcessHandle.Close"],
     "flag": ["flag.String", "flag.Int", "flag.Bool", "flag.Parse", "flag.Args", "flag.NArg", "flag.Arg", "flag.Usage", "flag.Reset"],
     "log": ["log.Debug", "log.Info", "log.Warn", "log.Error", "log.InfoKV", "log.SetLevel", "log.SetJson", "log.SetColor", "log.SetTimestamps"],
     "url": ["url.Parse", "url.Encode", "url.Decode", "Url.Query", "Url.HasQuery", "Url.String", "Url.Close"],

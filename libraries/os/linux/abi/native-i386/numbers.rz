@@ -79,3 +79,5 @@ const SYS_FACCESSAT int = 307
 const SYS_RECVMMSG int = 337
 const SYS_SENDMMSG int = 345
 const SYS_SENDFILE int = 187
+const SYS_PROCESS_VM_READV int = 347
+const SYS_PROCESS_VM_WRITEV int = 348

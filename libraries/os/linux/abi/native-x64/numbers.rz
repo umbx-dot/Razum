@@ -82,3 +82,5 @@ const SYS_SENDMMSG int = 307
 const SYS_SENDFILE int = 40
 const SYS_EVENTFD2 int = 290
 const SYS_MADVISE int = 28
+const SYS_PROCESS_VM_READV int = 310
+const SYS_PROCESS_VM_WRITEV int = 311

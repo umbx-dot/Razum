@@ -3352,12 +3352,57 @@
     "archive": [],
     "process": [
       {
+        "name": "process.Attach",
+        "pkg": "process",
+        "sig": "func process.Attach(pid int) (*ProcessHandle, error)",
+        "params": [
+          "pid int"
+        ],
+        "returns": [
+          "*ProcessHandle",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "process.AttachByName",
+        "pkg": "process",
+        "sig": "func process.AttachByName(name string) (*ProcessHandle, error)",
+        "params": [
+          "name string"
+        ],
+        "returns": [
+          "*ProcessHandle",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
         "name": "process.CpuCount",
         "pkg": "process",
         "sig": "func process.CpuCount() int",
         "params": [],
         "returns": [
           "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "process.FindByName",
+        "pkg": "process",
+        "sig": "func process.FindByName(name string) (int, error)",
+        "params": [
+          "name string"
+        ],
+        "returns": [
+          "int",
+          "error"
         ],
         "desc": "",
         "example": "",
@@ -7730,6 +7775,192 @@
         "params": [],
         "returns": [
           "string"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      }
+    ],
+    "ProcessHandle": [
+      {
+        "name": "ProcessHandle.Close",
+        "pkg": "process",
+        "sig": "func ProcessHandle.Close()",
+        "params": [],
+        "returns": [],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ModuleBase",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ModuleBase(name string) (int, error)",
+        "params": [
+          "name string"
+        ],
+        "returns": [
+          "int",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ReadI32",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ReadI32(addr int) (i32, error)",
+        "params": [
+          "addr int"
+        ],
+        "returns": [
+          "i32",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ReadInt",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ReadInt(addr int) (int, error)",
+        "params": [
+          "addr int"
+        ],
+        "returns": [
+          "int",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ReadMemory",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ReadMemory(addr int, size int) ([]byte, error)",
+        "params": [
+          "addr int",
+          "size int"
+        ],
+        "returns": [
+          "[]byte",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ReadString",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ReadString(addr int, max_len int) (string, error)",
+        "params": [
+          "addr int",
+          "max_len int"
+        ],
+        "returns": [
+          "string",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.ReadU32",
+        "pkg": "process",
+        "sig": "func ProcessHandle.ReadU32(addr int) (u32, error)",
+        "params": [
+          "addr int"
+        ],
+        "returns": [
+          "u32",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.Resume",
+        "pkg": "process",
+        "sig": "func ProcessHandle.Resume() error",
+        "params": [],
+        "returns": [
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.Suspend",
+        "pkg": "process",
+        "sig": "func ProcessHandle.Suspend() error",
+        "params": [],
+        "returns": [
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.WriteInt",
+        "pkg": "process",
+        "sig": "func ProcessHandle.WriteInt(addr int, val int) error",
+        "params": [
+          "addr int",
+          "val int"
+        ],
+        "returns": [
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.WriteMemory",
+        "pkg": "process",
+        "sig": "func ProcessHandle.WriteMemory(addr int, data []byte) (int, error)",
+        "params": [
+          "addr int",
+          "data []byte"
+        ],
+        "returns": [
+          "int",
+          "error"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": true
+      },
+      {
+        "name": "ProcessHandle.Pid",
+        "pkg": "process",
+        "sig": "func ProcessHandle.Pid() int",
+        "params": [],
+        "returns": [
+          "int"
+        ],
+        "desc": "",
+        "example": "",
+        "primary": false
+      },
+      {
+        "name": "ProcessHandle.WriteI32",
+        "pkg": "process",
+        "sig": "func ProcessHandle.WriteI32(addr int, val i32) error",
+        "params": [
+          "addr int",
+          "val i32"
+        ],
+        "returns": [
+          "error"
         ],
         "desc": "",
         "example": "",
@@ -37050,6 +37281,235 @@
       "example": "",
       "primary": true
     },
+    "process.FindByName": {
+      "name": "process.FindByName",
+      "pkg": "process",
+      "sig": "func process.FindByName(name string) (int, error)",
+      "params": [
+        "name string"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "process.Attach": {
+      "name": "process.Attach",
+      "pkg": "process",
+      "sig": "func process.Attach(pid int) (*ProcessHandle, error)",
+      "params": [
+        "pid int"
+      ],
+      "returns": [
+        "*ProcessHandle",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "process.AttachByName": {
+      "name": "process.AttachByName",
+      "pkg": "process",
+      "sig": "func process.AttachByName(name string) (*ProcessHandle, error)",
+      "params": [
+        "name string"
+      ],
+      "returns": [
+        "*ProcessHandle",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.Pid": {
+      "name": "ProcessHandle.Pid",
+      "pkg": "process",
+      "sig": "func ProcessHandle.Pid() int",
+      "params": [],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ProcessHandle.Close": {
+      "name": "ProcessHandle.Close",
+      "pkg": "process",
+      "sig": "func ProcessHandle.Close()",
+      "params": [],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ModuleBase": {
+      "name": "ProcessHandle.ModuleBase",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ModuleBase(name string) (int, error)",
+      "params": [
+        "name string"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ReadMemory": {
+      "name": "ProcessHandle.ReadMemory",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ReadMemory(addr int, size int) ([]byte, error)",
+      "params": [
+        "addr int",
+        "size int"
+      ],
+      "returns": [
+        "[]byte",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.WriteMemory": {
+      "name": "ProcessHandle.WriteMemory",
+      "pkg": "process",
+      "sig": "func ProcessHandle.WriteMemory(addr int, data []byte) (int, error)",
+      "params": [
+        "addr int",
+        "data []byte"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ReadU32": {
+      "name": "ProcessHandle.ReadU32",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ReadU32(addr int) (u32, error)",
+      "params": [
+        "addr int"
+      ],
+      "returns": [
+        "u32",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ReadI32": {
+      "name": "ProcessHandle.ReadI32",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ReadI32(addr int) (i32, error)",
+      "params": [
+        "addr int"
+      ],
+      "returns": [
+        "i32",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ReadInt": {
+      "name": "ProcessHandle.ReadInt",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ReadInt(addr int) (int, error)",
+      "params": [
+        "addr int"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.ReadString": {
+      "name": "ProcessHandle.ReadString",
+      "pkg": "process",
+      "sig": "func ProcessHandle.ReadString(addr int, max_len int) (string, error)",
+      "params": [
+        "addr int",
+        "max_len int"
+      ],
+      "returns": [
+        "string",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.WriteI32": {
+      "name": "ProcessHandle.WriteI32",
+      "pkg": "process",
+      "sig": "func ProcessHandle.WriteI32(addr int, val i32) error",
+      "params": [
+        "addr int",
+        "val i32"
+      ],
+      "returns": [
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ProcessHandle.WriteInt": {
+      "name": "ProcessHandle.WriteInt",
+      "pkg": "process",
+      "sig": "func ProcessHandle.WriteInt(addr int, val int) error",
+      "params": [
+        "addr int",
+        "val int"
+      ],
+      "returns": [
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.Suspend": {
+      "name": "ProcessHandle.Suspend",
+      "pkg": "process",
+      "sig": "func ProcessHandle.Suspend() error",
+      "params": [],
+      "returns": [
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
+    "ProcessHandle.Resume": {
+      "name": "ProcessHandle.Resume",
+      "pkg": "process",
+      "sig": "func ProcessHandle.Resume() error",
+      "params": [],
+      "returns": [
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": true
+    },
     "process_arguments": {
       "name": "process_arguments",
       "pkg": "process",
@@ -37162,6 +37622,174 @@
       "params": [],
       "returns": [
         "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_is_digits": {
+      "name": "process_is_digits",
+      "pkg": "process",
+      "sig": "func process_is_digits(s string) bool",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_parse_hex_prefix": {
+      "name": "process_parse_hex_prefix",
+      "pkg": "process",
+      "sig": "func process_parse_hex_prefix(s string) (int, bool)",
+      "params": [
+        "s string"
+      ],
+      "returns": [
+        "int",
+        "bool"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_read_proc_text": {
+      "name": "process_read_proc_text",
+      "pkg": "process",
+      "sig": "func process_read_proc_text(path string, buf []char) int",
+      "params": [
+        "path string",
+        "buf []char"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_find_by_name": {
+      "name": "process_find_by_name",
+      "pkg": "process",
+      "sig": "func process_find_by_name(name string) (int, error)",
+      "params": [
+        "name string"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_attach_pid": {
+      "name": "process_attach_pid",
+      "pkg": "process",
+      "sig": "func process_attach_pid(pid int) (int, error)",
+      "params": [
+        "pid int"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_detach_handle": {
+      "name": "process_detach_handle",
+      "pkg": "process",
+      "sig": "func process_detach_handle(handle int)",
+      "params": [
+        "handle int"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_module_base": {
+      "name": "process_module_base",
+      "pkg": "process",
+      "sig": "func process_module_base(pid int, module_name string) (int, error)",
+      "params": [
+        "pid int",
+        "module_name string"
+      ],
+      "returns": [
+        "int",
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_read_mem": {
+      "name": "process_read_mem",
+      "pkg": "process",
+      "sig": "func process_read_mem(pid int, handle int, addr int, dst *byte, size int) int",
+      "params": [
+        "pid int",
+        "handle int",
+        "addr int",
+        "dst *byte",
+        "size int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_write_mem": {
+      "name": "process_write_mem",
+      "pkg": "process",
+      "sig": "func process_write_mem(pid int, handle int, addr int, src *byte, size int) int",
+      "params": [
+        "pid int",
+        "handle int",
+        "addr int",
+        "src *byte",
+        "size int"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_suspend_pid": {
+      "name": "process_suspend_pid",
+      "pkg": "process",
+      "sig": "func process_suspend_pid(pid int, handle int) error",
+      "params": [
+        "pid int",
+        "handle int"
+      ],
+      "returns": [
+        "error"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "process_resume_pid": {
+      "name": "process_resume_pid",
+      "pkg": "process",
+      "sig": "func process_resume_pid(pid int, handle int) error",
+      "params": [
+        "pid int",
+        "handle int"
+      ],
+      "returns": [
+        "error"
       ],
       "desc": "",
       "example": "",
@@ -37312,6 +37940,189 @@
       ],
       "returns": [
         "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "ReadProcessMemory": {
+      "name": "ReadProcessMemory",
+      "pkg": "process",
+      "sig": "func ReadProcessMemory(handle int, base int, buf *byte, size int, read *int) i32",
+      "params": [
+        "handle int",
+        "base int",
+        "buf *byte",
+        "size int",
+        "read *int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "WriteProcessMemory": {
+      "name": "WriteProcessMemory",
+      "pkg": "process",
+      "sig": "func WriteProcessMemory(handle int, base int, buf *byte, size int, wrote *int) i32",
+      "params": [
+        "handle int",
+        "base int",
+        "buf *byte",
+        "size int",
+        "wrote *int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "CreateToolhelp32Snapshot": {
+      "name": "CreateToolhelp32Snapshot",
+      "pkg": "process",
+      "sig": "func CreateToolhelp32Snapshot(flags u32, pid u32) int",
+      "params": [
+        "flags u32",
+        "pid u32"
+      ],
+      "returns": [
+        "int"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "Process32First": {
+      "name": "Process32First",
+      "pkg": "process",
+      "sig": "func Process32First(snapshot int, entry *byte) i32",
+      "params": [
+        "snapshot int",
+        "entry *byte"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "Process32Next": {
+      "name": "Process32Next",
+      "pkg": "process",
+      "sig": "func Process32Next(snapshot int, entry *byte) i32",
+      "params": [
+        "snapshot int",
+        "entry *byte"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "Module32First": {
+      "name": "Module32First",
+      "pkg": "process",
+      "sig": "func Module32First(snapshot int, entry *byte) i32",
+      "params": [
+        "snapshot int",
+        "entry *byte"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "Module32Next": {
+      "name": "Module32Next",
+      "pkg": "process",
+      "sig": "func Module32Next(snapshot int, entry *byte) i32",
+      "params": [
+        "snapshot int",
+        "entry *byte"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "NtSuspendProcess": {
+      "name": "NtSuspendProcess",
+      "pkg": "process",
+      "sig": "func NtSuspendProcess(handle int) i32",
+      "params": [
+        "handle int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "NtResumeProcess": {
+      "name": "NtResumeProcess",
+      "pkg": "process",
+      "sig": "func NtResumeProcess(handle int) i32",
+      "params": [
+        "handle int"
+      ],
+      "returns": [
+        "i32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "win_put_u32": {
+      "name": "win_put_u32",
+      "pkg": "process",
+      "sig": "func win_put_u32(buf *byte, off int, val u32)",
+      "params": [
+        "buf *byte",
+        "off int",
+        "val u32"
+      ],
+      "returns": [],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "win_get_u32": {
+      "name": "win_get_u32",
+      "pkg": "process",
+      "sig": "func win_get_u32(buf *byte, off int) u32",
+      "params": [
+        "buf *byte",
+        "off int"
+      ],
+      "returns": [
+        "u32"
+      ],
+      "desc": "",
+      "example": "",
+      "primary": false
+    },
+    "win_get_u64": {
+      "name": "win_get_u64",
+      "pkg": "process",
+      "sig": "func win_get_u64(buf *byte, off int) u64",
+      "params": [
+        "buf *byte",
+        "off int"
+      ],
+      "returns": [
+        "u64"
       ],
       "desc": "",
       "example": "",

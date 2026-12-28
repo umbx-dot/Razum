@@ -144,12 +144,24 @@ func main() {
     fmt.Println("status:", rc)
 }''',
     "process": '''import (
-    "fmt"
+    "os"
     "process"
+    "stdio"
 )
 
 func main() {
-    fmt.Println("cpu count:", process_task_count())
+    fmt.Println("cpu count:", process.CpuCount())
+
+    p, err := process.Attach(os.Getpid())
+    if err != nil {
+        panic(err)
+    }
+    defer p.Close()
+
+    secret := 1337
+    val, _ := p.ReadInt(int(&secret))
+    _ = p.WriteInt(int(&secret), 9001)
+    fmt.Println("read:", val, "after write:", secret)
 }''',
     "gui": '''import (
     "gui"

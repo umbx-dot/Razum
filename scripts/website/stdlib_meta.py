@@ -21,7 +21,7 @@ STDLIB_META = [
     ("image", "Pure-Razum 2D RGBA image manipulation (New, SetPixel, FillRect, Resize) with built-in PNG, BMP, and PPM codecs."),
     ("testing", "In-file unit testing assertions (Assert, EqualInt, EqualStr, EqualBool, EqualFloat, Fail, Log) integrated with rzc test, rz test, and razum.toml."),
     ("archive", "Tar and Gzip archive creation, inspection, extraction, and byte-slice compression."),
-    ("process", "Child process spawning (process.Run, RunInDir, RunTimeout, Kill), stdout capture, streaming pipes, and CPU count."),
+    ("process", "Child process spawning (Run, RunInDir, RunTimeout, Kill), CPU count, and cross-platform process memory inspection (FindByName, Attach, AttachByName, ModuleBase, ReadMemory, WriteMemory, ReadInt, WriteInt, ReadString)."),
     ("gui", "Native 2D windowing, drawing primitives, text rendering, and input editing for Linux (Wayland/X11) and Windows (GDI/DWM)."),
     ("android", "Android JNI C-ABI definitions and direct /dev/socket/logdw Logcat logging."),
 ]

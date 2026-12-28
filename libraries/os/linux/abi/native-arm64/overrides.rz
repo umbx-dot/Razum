@@ -1,3 +1,5 @@
 const SYS_RENAMEAT int = 38
 const O_DIRECTORY int = 16384
 const O_NOFOLLOW int = 32768
+const SYS_PROCESS_VM_READV int = 270
+const SYS_PROCESS_VM_WRITEV int = 271
