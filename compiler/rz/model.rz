@@ -78,6 +78,7 @@ type RzFlags struct {
     optimize i32
     assembly i32
     cpu i32
+    verify i32
 }
 
 type RzTarget struct {
@@ -134,6 +135,7 @@ type RzOptions struct {
     locked bool
     library bool
     dry_run bool
+    verify_mode i32
     migrate_path string
     jobs i32
 }

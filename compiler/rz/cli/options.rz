@@ -45,6 +45,7 @@ func rz_usage() {
     print("  --profile NAME             Build profile (dev, release, ...)")
     print("  --target NAME              Build only the named manifest target")
     print("  --jobs N                   Parallel worker count (1..1024, default: CPU cores)")
+    print("  --verify / --no-verify     Verify contracts & safety before building")
     print("  --manifest FILE            Path to razum.toml")
     print("  --offline / --locked       Disable network / require matching razum.lock")
     print("  -h, -help, --help          Show this help message")
@@ -136,6 +137,10 @@ func rz_options(args []string) *RzOptions {
         } else if equals(arg, "--manifest") && !init && !migrate && !fmt && !verify && i + 1 < args.length {
             i++
             result.manifest = args[i]
+        } else if build && equals(arg, "--verify") {
+            result.verify_mode = 1
+        } else if build && equals(arg, "--no-verify") {
+            result.verify_mode = -1
         } else if build && equals(arg, "--jobs") && i + 1 < args.length {
             i++
             result.jobs = rz_jobs(args[i])

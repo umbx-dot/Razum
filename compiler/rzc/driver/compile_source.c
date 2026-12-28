@@ -12,6 +12,7 @@
 #include "codegen/win32/win32.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
+#include "verify/verify.h"
 
 static bool has_export(const Program *program) {
     for (int index = 0; index < program->functions.count; index++) {
@@ -29,7 +30,7 @@ static bool has_export(const Program *program) {
 
 CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
-                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs) {
+                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs, bool verify_before_build) {
     CompiledProgram result = {0};
     LoadedProgram loaded = load_program(source_path, text, length, target, cpu, check_only || dll_name != NULL || object,
                                         trace_inputs ? &result.inputs : NULL);
@@ -52,6 +53,11 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     if (diagnostic_count > 0) {
         exit(1);
+    }
+    if (verify_before_build) {
+        if (verify_program(loaded.program, false) != 0) {
+            exit(1);
+        }
     }
     if (window_program != 0) {
         loaded.program->is_window_program = window_program > 0;

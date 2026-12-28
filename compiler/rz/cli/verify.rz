@@ -3,6 +3,7 @@ import (
     base.list_paths
     base.run_tools
     base.text
+    base.ui
     rz_system
 )
 
@@ -51,4 +52,48 @@ func rz_verify_project(options *RzOptions) i32 {
         free(paths.items)
     }
     return failed == 0 ? 0 : 1
+}
+
+func rz_verify_build_targets(project *RzProject, options *RzOptions, imports *RzList) {
+    if options.verify_mode < 0 {
+        return
+    }
+    var compiler string = rz_tool("rzc", "RZC")
+    var started float = rz_milliseconds()
+    var checked i32 = 0
+    for i := i32(0); i < project.targets.count; i++ {
+        var target *RzTarget = (*RzTarget)(project.targets.items[i])
+        if target.kind == RZ_CMAKE {
+            continue
+        }
+        if int(options.target) != 0 && !equals(target.name, options.target) {
+            continue
+        }
+        var enabled bool = options.verify_mode > 0 || (target.flags.verify >= 0 ? target.flags.verify != 0 : project.flags.verify != 0)
+        if !enabled {
+            continue
+        }
+        var src string = rz_join(project.root, target.source)
+        var command RzList
+        rz_push(&command, int(compiler))
+        rz_push(&command, int("verify"))
+        rz_push(&command, int(src))
+        for j := i32(0); j < target.imports.count; j++ {
+            rz_push(&command, int("-I"))
+            rz_push(&command, int(rz_join(project.root, string((*char)(target.imports.items[j])))))
+        }
+        for j := i32(0); j < imports.count; j++ {
+            rz_push(&command, int("-I"))
+            rz_push(&command, imports.items[j])
+        }
+        var status i32 = rz_process(&command, project.root, string((*char)(nil)))
+        free(command.items)
+        if status != 0 {
+            rz_fail(rz_three("verification failed for target '", target.name, "'; build aborted"))
+        }
+        checked += 1
+    }
+    if checked > 0 {
+        rz_ui_status("Verified", f"{checked} target(s) in {rz_duration(rz_milliseconds() - started)} ms", 0)
+    }
 }

@@ -138,6 +138,7 @@ func main(args []string) i32 {
         rz_ui_status("Fetching", f"dependencies in {rz_duration(rz_milliseconds() - started)} ms", 1)
     }
     if building {
+        rz_verify_build_targets(project, options, &imports)
         var multi bool = rz_single_target_index(build_mask) < 0
         var total_platforms i32 = 0
         for count_idx := i32(0); count_idx < RZ_TARGET_COUNT; count_idx++ {

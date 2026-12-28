@@ -25,6 +25,7 @@ typedef struct {
     bool format_only;
     bool format_write;
     bool verify_only;
+    bool verify_build;
     bool verify_json;
     bool help;
     const char *show_source;
@@ -71,7 +72,7 @@ LoadedProgram load_program(const char *main_path, const char *main_text, size_t 
 const Program *load_linux_runtime(const Program *program);
 CompiledProgram compile_source(const char *source_path, const char *text, size_t length, Target target, TargetCPU cpu, bool check_only,
                                const char *dll_name, const char *shared_name, int window_program, bool optimize,
-                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs);
+                               bool zen3, bool object, bool use_encoder, bool keep_assembly, bool trace_inputs, bool verify_before_build);
 void record_input(TextBuffer **inputs, char kind, const char *path, const char *text, size_t size);
 void record_input_list(TextBuffer **inputs, char kind, const char *path, PathKind status, const PointerList *paths, int first);
 void print_symbols(const Program *program);

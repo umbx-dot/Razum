@@ -16,6 +16,7 @@ static const char USAGE[] =
     "  -march=znver3        Optimize with Zen 3 AVX2/FMA/VAES/SHA-NI\n"
     "  --run                Build and run immediately (host target)\n"
     "  --check              Type-check only; emit no output\n"
+    "  --verify             Verify contracts, bounds & overflow before building\n"
     "  -I <dir>             Add module search directory\n"
     "\n"
     "Output modes:\n"
@@ -138,8 +139,10 @@ bool parse_options(int argc, char **argv, Options *options) {
             options->migrate_v4 = true;
         } else if (strcmp(argument, "--fmt") == 0 || (index == 1 && strcmp(argument, "fmt") == 0)) {
             options->format_only = true;
-        } else if (strcmp(argument, "--verify") == 0 || (index == 1 && strcmp(argument, "verify") == 0)) {
+        } else if (index == 1 && strcmp(argument, "verify") == 0) {
             options->verify_only = true;
+        } else if (strcmp(argument, "--verify") == 0) {
+            options->verify_build = true;
         } else if (strcmp(argument, "--json") == 0) {
             options->verify_json = true;
         } else if (strcmp(argument, "-w") == 0) {

@@ -155,7 +155,8 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     CompiledProgram compiled = compile_source(options.source_path, source, length, options.target, options.cpu, options.check_only,
                                               options.dll ? artifact_name : NULL, shared_elf ? artifact_name : NULL,
                                               options.window_program,
-                                              options.optimize, options.zen3, object_code, use_encoder, options.keep_asm, trace_inputs);
+                                              options.optimize, options.zen3, object_code, use_encoder, options.keep_asm, trace_inputs,
+                                              options.verify_build);
     if (options.check_only) {
         release_compiled_output(&compiled);
         return 0;
