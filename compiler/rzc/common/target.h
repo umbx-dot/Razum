@@ -1,12 +1,19 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 
 typedef enum {
     TARGET_WINDOWS,
     TARGET_LINUX,
     TARGET_DARWIN,
+    TARGET_IOS,
+    TARGET_IOS_SIM,
 } Target;
+
+static inline bool is_apple_target(Target target) {
+    return target == TARGET_DARWIN || target == TARGET_IOS || target == TARGET_IOS_SIM;
+}
 
 typedef enum {
     TARGET_CPU_X64,

@@ -74,9 +74,11 @@ static void pack_import_names(GeneratedAssembly *assembly) {
     }
 }
 
-TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, bool windows, bool darwin,
+TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, Target target,
                                       bool window_program, bool arguments, bool void_main, bool flush, bool environment,
                                       const LinkResult *link, const PointerList *inputs) {
+    bool windows = target == TARGET_WINDOWS;
+    bool darwin = is_apple_target(target);
     PointerList darwin_imports = {0};
     int darwin_exit_index = -1;
     if (darwin) {
@@ -145,7 +147,7 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
         assembly.program.separate_data = assembly.program.data.length != 0 || runtime_bss.length != 0 || (use_pe && assembly.program.readonly);
         image = internal_image(&assembly.program, NULL, 0);
         if (darwin && image.data != NULL) {
-            image = darwin_x64_convert_pe(&assembly, &image);
+            image = darwin_x64_convert_pe(&assembly, target, &image);
         }
     }
     free(runtime_code.data);

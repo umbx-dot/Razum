@@ -18,6 +18,12 @@ func rz_target_bit(platform i32, architecture i32) int {
     if platform == RZ_DARWIN {
         return architecture == RZ_X64 ? RZ_TARGET_DARWIN_X64 : RZ_TARGET_DARWIN_ARM64
     }
+    if platform == RZ_IOS {
+        return RZ_TARGET_IOS_ARM64
+    }
+    if platform == RZ_IOS_SIM {
+        return architecture == RZ_X64 ? RZ_TARGET_IOS_SIM_X64 : RZ_TARGET_IOS_SIM_ARM64
+    }
     if platform == RZ_ANDROID {
         if architecture == RZ_ARM64 {
             return int(1) << 20
@@ -54,6 +60,12 @@ func rz_target_index_platform(index i32) i32 {
     }
     if index == 30 || index == 31 {
         return RZ_DARWIN
+    }
+    if index == 32 {
+        return RZ_IOS
+    }
+    if index == 33 || index == 34 {
+        return RZ_IOS_SIM
     }
     return RZ_LINUX
 }
@@ -96,6 +108,12 @@ func rz_target_index_architecture(index i32) i32 {
         return RZ_ARM64
     }
     if index == 31 {
+        return RZ_X64
+    }
+    if index == 32 || index == 33 {
+        return RZ_ARM64
+    }
+    if index == 34 {
         return RZ_X64
     }
     return index - 1
@@ -201,6 +219,21 @@ func rz_parse_target_name(name string) int {
     if equals(name, "darwin-all") || equals(name, "macos-all") {
         return RZ_TARGETS_DARWIN
     }
+    if equals(name, "ios-arm64") || equals(name, "iphone") || equals(name, "ipad") || equals(name, "ipados") {
+        return RZ_TARGET_IOS_ARM64
+    }
+    if equals(name, "ios-sim-arm64") || equals(name, "ios-simulator-arm64") || equals(name, "ios-sim") {
+        return RZ_TARGET_IOS_SIM_ARM64
+    }
+    if equals(name, "ios-sim-x64") || equals(name, "ios-simulator-x64") || equals(name, "ios-sim-amd64") {
+        return RZ_TARGET_IOS_SIM_X64
+    }
+    if equals(name, "ios-all") {
+        return RZ_TARGETS_IOS
+    }
+    if equals(name, "apple-all") || equals(name, "apple") {
+        return RZ_TARGETS_APPLE
+    }
     if equals(name, "wasip1-wasm") || equals(name, "wasm") || equals(name, "wasm32") || equals(name, "wasi") {
         return RZ_TARGET_WASI_WASM
     }
@@ -241,6 +274,9 @@ func rz_parse_platform_spec(name string, explicit *bool) int {
     if equals(name, "macos") || equals(name, "darwin") {
         return RZ_TARGETS_DARWIN
     }
+    if equals(name, "ios") {
+        return RZ_TARGETS_IOS
+    }
     return 0
 }
 
@@ -257,6 +293,9 @@ func rz_parse_cli_platform_item(name string) int {
     }
     if equals(name, "macos") || equals(name, "darwin") {
         return RZ_TARGET_DARWIN_ARM64
+    }
+    if equals(name, "ios") {
+        return RZ_TARGET_IOS_ARM64
     }
     return 0
 }

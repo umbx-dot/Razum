@@ -141,8 +141,9 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
         }
     }
     bool windows = options.target == TARGET_WINDOWS;
+    bool apple = is_apple_target(options.target);
     if (options.dll && !windows) {
-        fatal_error("--dll makes a Windows DLL; use --shared for a Linux shared library");
+        fatal_error("--dll makes a Windows DLL; use --shared for a shared library (.so / .dylib)");
     }
     if (options.shared && windows) {
         options.dll = true;
@@ -151,7 +152,7 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     bool object_code = options.object || shared_elf;
     const char *extension = options.cpu == TARGET_CPU_WASM32 ? ".wasm"
                           : options.dll ? ".dll"
-                          : shared_elf ? ".so"
+                          : shared_elf ? (apple ? ".dylib" : ".so")
                           : options.object ? (windows ? ".obj" : ".o")
                           : (windows ? ".exe" : "");
     const char *output_path = options.output_path != NULL ? options.output_path

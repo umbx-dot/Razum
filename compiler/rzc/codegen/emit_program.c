@@ -57,14 +57,14 @@ char *emit_program(const Program *program, const PointerList *units, const char 
                    bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs) {
     bool is_dll = dll_name != NULL;
     bool is_linux = program->target == TARGET_LINUX;
-    bool is_darwin = program->target == TARGET_DARWIN;
+    bool is_darwin = is_apple_target(program->target);
     if (is_linux || is_darwin) {
         require_no_externs(program);
     }
     ProgramContext context = {0};
     context.optimize = program->optimize;
     context.zen3 = program->zen3;
-    context.elf_object = is_linux && object;
+    context.elf_object = (is_linux || is_darwin) && object;
     TextBuffer functions = {0};
     for (int index = 0; index < program->functions.count; index++) {
         Function *function = LIST_AT(program->functions, Function, index);
@@ -102,7 +102,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     }
     LinkResult link = link_units(scanned.data, &available, !is_linux && !is_darwin && !object, resolve_assembly_unit, &resolution);
     free(scanned.data);
-    if (object && link.imports.count > 0) {
+    if (object && !is_darwin && link.imports.count > 0) {
         fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
     }
     if (program->target != host_target() || host_cpu() != TARGET_CPU_X64) {
@@ -134,7 +134,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
         if (data.data == NULL && (context.strings.count != 0 || context.numbers.count != 0 || program->globals.count != 0)) {
             emit_data_section(&data, &context, program);
         }
-        *binary = encode_generated_functions(native_functions, &data, !is_linux && !is_darwin, is_darwin,
+        *binary = encode_generated_functions(native_functions, &data, program->target,
                                              program->is_window_program, takes_arguments, main_is_void(program),
                                              assembly_links(&link.units, "rz@flush"), keeps_environment, &link, assembly_inputs);
     }
@@ -158,13 +158,17 @@ char *emit_program(const Program *program, const PointerList *units, const char 
         if (binary != NULL && !keeps_environment && !context.requires_legacy_inline_assembly &&
             generated_runtime_supported(&link, is_linux, false)) {
             TextBuffer wrappers = {0};
-            if (is_linux) {
+            if (is_linux || is_darwin) {
                 emit_elf_object_wrappers(&wrappers, program, false);
             }
             if (data.data == NULL) {
                 emit_data_section(&data, &context, program);
             }
-            *binary = encode_generated_object(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
+            if (is_darwin && shared_name != NULL) {
+                *binary = encode_generated_dylib(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
+            } else {
+                *binary = encode_generated_object(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
+            }
             free(wrappers.data);
         }
     }

@@ -168,7 +168,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
         const Program *runtime = load_linux_runtime(loaded.program);
         const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
-        TextBuffer arm64 = target == TARGET_DARWIN ? emit_darwin_arm64_program(loaded.program, runtime, &loaded.units, listing) :
+        TextBuffer arm64 = is_apple_target(target) ? emit_darwin_arm64_program(loaded.program, shared_name, runtime, &loaded.units, listing) :
                            object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
                            emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
         if (arm64.data == NULL) {
@@ -218,7 +218,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
-    if (use_encoder && !object && dll_name == NULL && target != TARGET_DARWIN) {
+    if (use_encoder && !object && dll_name == NULL && !is_apple_target(target)) {
         binary = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
         if (binary.data != NULL && !keep_assembly) {
             result.binary = binary.data;

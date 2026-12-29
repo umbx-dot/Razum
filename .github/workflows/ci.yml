@@ -223,7 +223,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - name: Build rzc and cross-compile macOS ARM64 + x64 test binaries
+      - name: Build rzc and cross-compile macOS + iOS test binaries and dylibs
         run: |
           ./build.sh
           mkdir -p darwin-bins
@@ -231,10 +231,20 @@ jobs:
             ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_args_main.rz -o "darwin-bins/args_$arch"
             ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_parity.rz -o "darwin-bins/parity_$arch"
             ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_extras.rz -o "darwin-bins/extras_$arch"
-            python3 scripts/verify_macho.py "darwin-bins/args_$arch" "$arch"
-            python3 scripts/verify_macho.py "darwin-bins/parity_$arch" "$arch"
-            python3 scripts/verify_macho.py "darwin-bins/extras_$arch" "$arch"
+            ./build/rzc --target "darwin-$arch" --shared -O tests/darwin/ios_lib.rz -o "darwin-bins/librazum_mac_$arch.dylib"
+            ./build/rzc --target "ios-sim-$arch" -O tests/darwin/ios_sim_app.rz -o "darwin-bins/app_sim_$arch"
+            ./build/rzc --target "ios-sim-$arch" --shared -O tests/darwin/ios_lib.rz -o "darwin-bins/librazum_sim_$arch.dylib"
+            python3 scripts/verify_macho.py "darwin-bins/args_$arch" "$arch" macos exe
+            python3 scripts/verify_macho.py "darwin-bins/parity_$arch" "$arch" macos exe
+            python3 scripts/verify_macho.py "darwin-bins/extras_$arch" "$arch" macos exe
+            python3 scripts/verify_macho.py "darwin-bins/librazum_mac_$arch.dylib" "$arch" macos dylib
+            python3 scripts/verify_macho.py "darwin-bins/app_sim_$arch" "$arch" ios-sim exe
+            python3 scripts/verify_macho.py "darwin-bins/librazum_sim_$arch.dylib" "$arch" ios-sim dylib
           done
+          ./build/rzc --target ios-arm64 -O tests/darwin/ios_sim_app.rz -o darwin-bins/app_ios_arm64
+          ./build/rzc --target ios-arm64 --shared -O tests/darwin/ios_lib.rz -o darwin-bins/librazum_ios_arm64.dylib
+          python3 scripts/verify_macho.py darwin-bins/app_ios_arm64 arm64 ios exe
+          python3 scripts/verify_macho.py darwin-bins/librazum_ios_arm64.dylib arm64 ios dylib
       - uses: actions/upload-artifact@v7
         with:
           name: darwin-test-binaries
@@ -257,13 +267,13 @@ jobs:
         with:
           name: darwin-test-binaries
           path: darwin-bins
-      - name: Verify Mach-O signature, dynamic links, and execute full parity suite
+      - name: Verify Mach-O signature, dynamic links, and execute full macOS + dylib + iOS Xcode suite
         run: |
           set -euo pipefail
           uname -a
           ARCH="${{ matrix.arch }}"
-          chmod +x darwin-bins/*_"$ARCH"
-          for bin in "darwin-bins/args_$ARCH" "darwin-bins/parity_$ARCH" "darwin-bins/extras_$ARCH"; do
+          chmod +x darwin-bins/*_"$ARCH" darwin-bins/app_ios_arm64
+          for bin in "darwin-bins/args_$ARCH" "darwin-bins/parity_$ARCH" "darwin-bins/extras_$ARCH" "darwin-bins/librazum_mac_$ARCH.dylib"; do
             file "$bin"
             otool -L "$bin"
             codesign -vv "$bin"
@@ -282,3 +292,105 @@ jobs:
           OUT3=$("./darwin-bins/extras_$ARCH")
           echo "$OUT3"
           echo "$OUT3" | grep -q "EXTRAS_REBASE_OK"
+
+          cat > host_test.c << 'EOF'
+          #include <stdio.h>
+          #include "darwin-bins/librazum_mac_arm64.h"
+          int main(void) {
+              if (ios_add(19, 23) != 42) return 1;
+              if (ios_sha256_ok() != 1) return 2;
+              if (ios_mlkem_ok() != 1) return 3;
+              if (ios_magic != 2026) return 4;
+              printf("DYLIB_LINK_EXEC_OK magic=%lld\n", (long long)ios_magic);
+              return 0;
+          }
+          EOF
+          clang host_test.c "darwin-bins/librazum_mac_$ARCH.dylib" -Wl,-rpath,"$(pwd)/darwin-bins" -o host_test
+          ./host_test | grep -q "DYLIB_LINK_EXEC_OK"
+
+          if [ "$ARCH" = "arm64" ]; then
+            echo "=== Verify iOS Device + Simulator Mach-O platforms & Xcode re-signing ==="
+            vtool -show-build darwin-bins/app_ios_arm64 | grep -q "platform IOS$"
+            vtool -show-build darwin-bins/librazum_ios_arm64.dylib | grep -q "platform IOS$"
+            vtool -show-build darwin-bins/app_sim_arm64 | grep -q "platform IOSSIMULATOR$"
+            vtool -show-build darwin-bins/librazum_sim_arm64.dylib | grep -q "platform IOSSIMULATOR$"
+            codesign -vv darwin-bins/app_ios_arm64
+            codesign -vv darwin-bins/librazum_ios_arm64.dylib
+            codesign -vv darwin-bins/app_sim_arm64
+            codesign -vv darwin-bins/librazum_sim_arm64.dylib
+
+            cat > ios_entitlements.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>get-task-allow</key><true/>
+          </dict></plist>
+          EOF
+            mkdir -p RazumApp.app/Frameworks
+            cp darwin-bins/app_ios_arm64 RazumApp.app/RazumApp
+            cp darwin-bins/librazum_ios_arm64.dylib RazumApp.app/Frameworks/librazum_ios_arm64.dylib
+            cat > RazumApp.app/Info.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>RazumApp</string>
+            <key>CFBundleIdentifier</key><string>dev.razum.testapp</string>
+            <key>CFBundleName</key><string>RazumApp</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          </dict></plist>
+          EOF
+            codesign --force --sign - RazumApp.app/Frameworks/librazum_ios_arm64.dylib
+            codesign --force --sign - --entitlements ios_entitlements.plist RazumApp.app
+            codesign --verify --deep --strict --verbose=2 RazumApp.app
+
+            echo "=== Verify Xcode iPhoneOS SDK clang link against ios-arm64 dylib ==="
+            xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=15.0 host_test.c darwin-bins/librazum_ios_arm64.dylib -Wl,-rpath,@executable_path/Frameworks -o ios_device_linked
+            codesign --force --sign - --entitlements ios_entitlements.plist ios_device_linked
+            codesign --verify --verbose=2 ios_device_linked
+
+            echo "=== Verify universal simulator lipo + xcodebuild XCFramework ==="
+            lipo -create darwin-bins/librazum_sim_arm64.dylib darwin-bins/librazum_sim_x64.dylib -output librazum_sim_universal.dylib
+            lipo -info librazum_sim_universal.dylib
+            mkdir -p fw_ios/RazumCore.framework/Headers fw_sim/RazumCore.framework/Headers
+            cp darwin-bins/librazum_ios_arm64.dylib fw_ios/RazumCore.framework/RazumCore
+            cp darwin-bins/librazum_ios_arm64.h fw_ios/RazumCore.framework/Headers/RazumCore.h
+            install_name_tool -id @rpath/RazumCore.framework/RazumCore fw_ios/RazumCore.framework/RazumCore
+            codesign --force --sign - fw_ios/RazumCore.framework/RazumCore
+            cp librazum_sim_universal.dylib fw_sim/RazumCore.framework/RazumCore
+            cp darwin-bins/librazum_ios_arm64.h fw_sim/RazumCore.framework/Headers/RazumCore.h
+            install_name_tool -id @rpath/RazumCore.framework/RazumCore fw_sim/RazumCore.framework/RazumCore
+            codesign --force --sign - fw_sim/RazumCore.framework/RazumCore
+            for fw in fw_ios/RazumCore.framework fw_sim/RazumCore.framework; do
+              cat > "$fw/Info.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>RazumCore</string>
+            <key>CFBundleIdentifier</key><string>dev.razum.core</string>
+            <key>CFBundleName</key><string>RazumCore</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+          </dict></plist>
+          EOF
+            done
+            xcodebuild -create-xcframework -framework fw_ios/RazumCore.framework -framework fw_sim/RazumCore.framework -output RazumCore.xcframework
+            ls -la RazumCore.xcframework
+
+            echo "=== Execute ios-sim-arm64 app & linked dylib inside REAL booted iPhone Simulator ==="
+            SIM_UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,xs in d.items() if "iOS" in r for x in xs if "iPhone" in x["name"]))')
+            xcrun simctl boot "$SIM_UDID" || true
+            xcrun simctl bootstatus "$SIM_UDID" -b
+            SIM_OUT=$(SIMCTL_CHILD_RAZUM_IOS_CHECK=ios_pass xcrun simctl spawn "$SIM_UDID" "$(pwd)/darwin-bins/app_sim_arm64" iphone)
+            echo "$SIM_OUT"
+            echo "$SIM_OUT" | grep -q "ALL_IOS_PARITY_OK"
+            xcrun --sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=15.0 host_test.c darwin-bins/librazum_sim_arm64.dylib -Wl,-rpath,"$(pwd)/darwin-bins" -o sim_host_test
+            SIM_LIB_OUT=$(xcrun simctl spawn "$SIM_UDID" "$(pwd)/sim_host_test")
+            echo "$SIM_LIB_OUT"
+            echo "$SIM_LIB_OUT" | grep -q "DYLIB_LINK_EXEC_OK"
+          fi

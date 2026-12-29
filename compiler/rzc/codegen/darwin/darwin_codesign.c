@@ -23,7 +23,8 @@ size_t darwin_codesign_size(size_t code_limit, const char *ident) {
     return 20u + cd_len;
 }
 
-TextBuffer darwin_build_codesign(const uint8_t *image, size_t code_limit, uint64_t text_size, const char *ident) {
+TextBuffer darwin_build_codesign(const uint8_t *image, size_t code_limit, uint64_t text_size,
+                                 const char *ident, bool is_dylib) {
     size_t slots = (code_limit + 4095u) / 4096u;
     size_t ident_len = strlen(ident) + 1u;
     size_t cd_len = 88u + ident_len + slots * 32u;
@@ -56,7 +57,7 @@ TextBuffer darwin_build_codesign(const uint8_t *image, size_t code_limit, uint64
     put_be64(cd + 56, 0u);
     put_be64(cd + 64, 0u);
     put_be64(cd + 72, text_size);
-    put_be64(cd + 80, 1u);
+    put_be64(cd + 80, is_dylib ? 0u : 1u);
     memcpy(cd + 88u, ident, ident_len);
     uint8_t *hashes = cd + 88u + ident_len;
     for (size_t i = 0; i < slots; i++) {

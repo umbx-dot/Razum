@@ -31,7 +31,7 @@ void darwin_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flus
     internal_instruction(&assembly->program, ENCODER_CALL_IMPORT, exit_index, 0);
 }
 
-TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, const TextBuffer *pe) {
+TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe) {
     size_t count = (size_t)assembly->imports->count;
     const char **syms = arena_alloc((count > 0 ? count : 1u) * sizeof *syms);
     for (size_t i = 0; i < count; i++) {
@@ -52,7 +52,7 @@ TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, const TextBu
             rebases[r++] = insns[i].second;
         }
     }
-    return darwin_pe64_to_macho((const uint8_t *)pe->data, pe->length, syms, count, rebases, rcount);
+    return darwin_pe64_to_macho(target, NULL, (const uint8_t *)pe->data, pe->length, syms, count, rebases, rcount, NULL, 0);
 }
 #endif
 
@@ -72,8 +72,10 @@ static uint64_t align_up(uint64_t v, uint64_t a) {
     return (v + a - 1u) & ~(a - 1u);
 }
 
-TextBuffer darwin_pe64_to_macho(const uint8_t *pe, size_t pe_len, const char *const *imports, size_t import_count,
-                                const uint32_t *rebase_data_offsets, size_t rebase_count) {
+TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uint8_t *pe, size_t pe_len,
+                                const char *const *imports, size_t import_count,
+                                const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                const MachOExport *exports, size_t export_count) {
     if (pe == NULL || pe_len < 0x100u) {
         return (TextBuffer){0};
     }
@@ -90,7 +92,9 @@ TextBuffer darwin_pe64_to_macho(const uint8_t *pe, size_t pe_len, const char *co
     }
     uint32_t iat_rva = rd32(pe + opt_off + 208u);
     MachOInput in = {0};
+    in.target = target;
     in.arm64 = false;
+    in.dylib_name = dylib_name;
     in.entry_off = 0x1000u;
     uint64_t rw_start = 0;
     uint64_t rw_end = 0;
@@ -162,13 +166,27 @@ TextBuffer darwin_pe64_to_macho(const uint8_t *pe, size_t pe_len, const char *co
     for (size_t i = 0; i < rebase_count; i++) {
         uint64_t rva = in.data_sec_rva + rebase_data_offsets[i];
         uint64_t val = rd64(in.data_bytes + (rva - rw_start));
-        uint64_t target = val - UINT64_C(0x140000000);
-        fixups[f++] = (MachOFixup){.rva = rva, .value = target, .is_bind = false};
+        uint64_t target_rva = val - UINT64_C(0x140000000);
+        fixups[f++] = (MachOFixup){.rva = rva, .value = target_rva, .is_bind = false};
     }
     for (size_t i = 0; i < import_count; i++) {
         fixups[f++] = (MachOFixup){.rva = (uint64_t)iat_rva + i * 8u, .value = i, .is_bind = true};
     }
     in.fixups = fixups;
     in.fixup_count = f;
+    MachOExport *resolved = NULL;
+    if (export_count > 0) {
+        resolved = arena_alloc(export_count * sizeof *resolved);
+        uint8_t data_sect = in.rodata_size > 0 ? 3u : 2u;
+        for (size_t i = 0; i < export_count; i++) {
+            resolved[i] = exports[i];
+            if (resolved[i].sect == 2u) {
+                resolved[i].rva += in.data_sec_rva;
+                resolved[i].sect = data_sect;
+            }
+        }
+    }
+    in.exports = resolved;
+    in.export_count = export_count;
     return darwin_build_macho(&in);
 }

@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "common/target.h"
 #include "common/text_buffer.h"
 #include "syntax/syntax.h"
 
@@ -14,7 +15,15 @@ typedef struct {
 } MachOFixup;
 
 typedef struct {
+    const char *name;
+    uint64_t rva;
+    uint8_t sect;
+} MachOExport;
+
+typedef struct {
+    Target target;
     bool arm64;
+    const char *dylib_name;
     const uint8_t *text_bytes;
     size_t text_size;
     uint64_t text_rva;
@@ -34,14 +43,22 @@ typedef struct {
     size_t import_count;
     const MachOFixup *fixups;
     size_t fixup_count;
+    const MachOExport *exports;
+    size_t export_count;
 } MachOInput;
 
 void darwin_sha256(const uint8_t *data, size_t len, uint8_t out[32]);
 TextBuffer darwin_build_fixups(const MachOInput *in, uint8_t *data_buf);
+TextBuffer darwin_build_exports_trie(const MachOExport *exports, size_t count);
+void darwin_build_symtab(const MachOExport *exports, size_t count, uint64_t base,
+                         TextBuffer *syms, TextBuffer *strs);
 size_t darwin_codesign_size(size_t code_limit, const char *ident);
-TextBuffer darwin_build_codesign(const uint8_t *image, size_t code_limit, uint64_t text_size, const char *ident);
+TextBuffer darwin_build_codesign(const uint8_t *image, size_t code_limit, uint64_t text_size,
+                                 const char *ident, bool is_dylib);
 TextBuffer darwin_build_macho(const MachOInput *in);
-TextBuffer darwin_pe64_to_macho(const uint8_t *pe, size_t pe_len, const char *const *imports, size_t import_count,
-                                const uint32_t *rebase_data_offsets, size_t rebase_count);
-TextBuffer emit_darwin_arm64_program(const Program *program, const Program *runtime, const PointerList *units,
-                                     const char **listing);
+TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uint8_t *pe, size_t pe_len,
+                                const char *const *imports, size_t import_count,
+                                const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                const MachOExport *exports, size_t export_count);
+TextBuffer emit_darwin_arm64_program(const Program *program, const char *shared_name, const Program *runtime,
+                                     const PointerList *units, const char **listing);

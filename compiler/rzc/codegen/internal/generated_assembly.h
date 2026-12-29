@@ -78,12 +78,15 @@ enum {
 enum { GENERATED_REGISTER_CODE = 15, GENERATED_BYTE_HIGH = 16, GENERATED_BYTE_REX = 32 };
 enum { ENCODER_LEGACY_WORD_PREFIX = 4, ENCODER_SCALAR_ADDRESS32 = 8, ENCODER_SCALAR_REX_INDEX_BASE = 17 };
 
-TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, bool windows, bool darwin,
+TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, Target target,
                                       bool window_program, bool arguments, bool void_main, bool flush, bool environment,
                                       const LinkResult *link, const PointerList *inputs);
+TextBuffer encode_generated_dylib(const Program *program, const TextBuffer *wrappers, const TextBuffer *functions,
+                                  const TextBuffer *data, const LinkResult *link, const char *dylib_name,
+                                  const PointerList *inputs);
 void darwin_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flush_label, int exit_index,
                            bool arguments, bool void_main, bool environment);
-TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, const TextBuffer *pe);
+TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe);
 TextBuffer encode_generated_object(const Program *program, const TextBuffer *wrappers, const TextBuffer *functions,
                                    const TextBuffer *data, const LinkResult *link, const char *shared_name, const PointerList *inputs);
 TextBuffer encode_generated_dll(const Program *program, const TextBuffer *entry, const TextBuffer *functions,

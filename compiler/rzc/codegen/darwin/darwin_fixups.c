@@ -61,7 +61,8 @@ TextBuffer darwin_build_fixups(const MachOInput *in, uint8_t *data_buf) {
         put_le64(data_buf + rel, word);
     }
     uint32_t starts_img_off = 32u;
-    uint32_t seg_count = 4u;
+    uint32_t seg_count = in->dylib_name != NULL ? 3u : 4u;
+    uint32_t data_seg_idx = in->dylib_name != NULL ? 1u : 2u;
     uint32_t starts_img_size = (4u + 4u * seg_count + 7u) & ~7u;
     uint32_t seg_info_size = in->fixup_count > 0 ? (uint32_t)((22u + 2u * page_count + 3u) & ~3u) : 0u;
     uint32_t imports_off = (starts_img_off + starts_img_size + seg_info_size + 7u) & ~7u;
@@ -83,7 +84,7 @@ TextBuffer darwin_build_fixups(const MachOInput *in, uint8_t *data_buf) {
     uint8_t *si = buf + starts_img_off;
     put_le32(si + 0, seg_count);
     if (in->fixup_count > 0) {
-        put_le32(si + 4u + 2u * 4u, starts_img_size);
+        put_le32(si + 4u + data_seg_idx * 4u, starts_img_size);
         uint8_t *seg = si + starts_img_size;
         put_le32(seg + 0, seg_info_size);
         put_le16(seg + 4, (uint16_t)page_size);

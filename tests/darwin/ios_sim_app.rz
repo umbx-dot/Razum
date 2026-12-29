@@ -1,0 +1,104 @@
+import (
+    "stdio"
+    "os"
+    "time"
+    "text"
+    "json"
+    "crypt"
+    "threads"
+    "net"
+)
+
+var sim_tcp_ready int = 0
+
+func sim_echo_server(ln *NetListener) {
+    atomic_store(&sim_tcp_ready, 1)
+    conn, err := ln.Accept()
+    if err != nil {
+        return
+    }
+    defer conn.Close()
+    var buf [64]byte
+    n, rerr := conn.Read(buf)
+    if rerr == nil && n > 0 {
+        _, _ = conn.Write(buf[:n])
+    }
+}
+
+func sim_worker(ch *Channel, val int) {
+    ch.Send(val * 2)
+}
+
+func main() {
+    if len(os.Args) < 2 || !equals(os.Args[1], "iphone") {
+        panic("ios os.Args mismatch")
+    }
+    print("ios.1.args=ok")
+    var envv string = os.Getenv("RAZUM_IOS_CHECK")
+    if !equals(envv, "ios_pass") {
+        panic("ios getenv mismatch")
+    }
+    print("ios.2.env=ok")
+    var tmp string = os.TempDir()
+    var fpath string = os.PathJoin(tmp, "razum_ios_test.txt")
+    if os.WriteFile(fpath, "hello-iphone") != nil {
+        panic("ios writefile failed")
+    }
+    txt, rerr := os.ReadFile(fpath)
+    _ = os.Remove(fpath)
+    if rerr != nil || !equals(txt, "hello-iphone") {
+        panic("ios readfile mismatch")
+    }
+    print("ios.3.fs=ok")
+    doc, jerr := json.Parse("{\"device\":\"ipad\",\"ok\":1}")
+    if jerr != nil || doc == nil {
+        panic("ios json failed")
+    }
+    dev, dok := doc.GetString("device")
+    doc.Close()
+    if !dok || !equals(dev, "ipad") {
+        panic("ios json mismatch")
+    }
+    print("ios.4.json=ok")
+    var hbuf [65]char
+    _ = hash_text_hex(Hash.SHA256, hbuf, "abc")
+    if !equals(string(&hbuf[0]), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
+        panic("ios sha256 mismatch")
+    }
+    var rnd [16]byte
+    if !secure_bytes(&rnd[0], 16) {
+        panic("ios getentropy failed")
+    }
+    print("ios.5.crypt=ok")
+    var ch *Channel = channel_new(4)
+    defer channel_free(ch)
+    go sim_worker(ch, 21)
+    got, ok := ch.Receive()
+    if !ok || got != 42 {
+        panic("ios channel mismatch")
+    }
+    print("ios.6.threads=ok")
+    ln, lerr := net.Listen("tcp", "127.0.0.1:19877")
+    if lerr != nil {
+        panic(lerr)
+    }
+    defer ln.Close()
+    go sim_echo_server(ln)
+    for atomic_load(&sim_tcp_ready) == 0 {
+        thread_yield()
+    }
+    time.Sleep(10)
+    conn, cerr := net.Dial("tcp", "127.0.0.1:19877")
+    if cerr != nil {
+        panic(cerr)
+    }
+    defer conn.Close()
+    _, _ = conn.Write([]byte("ios-ping"))
+    var rep [32]byte
+    rn, nrerr := conn.Read(rep)
+    if nrerr != nil || rn != 8 || char(rep[0]) != "i" || char(rep[7]) != "g" {
+        panic("ios tcp echo mismatch")
+    }
+    print("ios.7.net=ok")
+    print("ALL_IOS_PARITY_OK")
+}
