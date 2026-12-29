@@ -186,6 +186,9 @@ func rz_parse_target_name(name string) int {
     if equals(name, "all") {
         return RZ_TARGETS_ALL
     }
+    if equals(name, "all-native") || equals(name, "native") {
+        return RZ_TARGETS_NATIVE
+    }
     if equals(name, "linux-all") {
         return RZ_TARGETS_LINUX
     }

@@ -152,6 +152,9 @@ func main(args []string) i32 {
             }
         }
         var built i32 = 0
+        var skipped i32 = 0
+        var done_platforms i32 = 0
+        var skipped_names string = ""
         var build_started float = rz_milliseconds()
         for index := i32(0); index < RZ_TARGET_COUNT; index++ {
             if (build_mask & (int(1) << index)) == 0 {
@@ -159,13 +162,20 @@ func main(args []string) i32 {
             }
             project.platform = rz_target_index_platform(index)
             project.architecture = rz_target_index_architecture(index)
+            var plat_label string = rz_platform(project.platform, project.architecture)
             if multi {
-                rz_ui_progress(built, total_platforms, rz_platform(project.platform, project.architecture))
+                rz_ui_progress(done_platforms, total_platforms, plat_label)
             }
             var order RzList
             if rz_build_order(project, options.target, &order, multi) {
-                rz_build(project, options, &imports, &order, multi)
-                built++
+                if rz_build(project, options, &imports, &order, multi) {
+                    built++
+                } else {
+                    skipped++
+                    skipped_names = length(skipped_names) == 0 ? plat_label : rz_three(skipped_names, ", ", plat_label)
+                    rz_ui_status("Skipped", f"{plat_label} (unsupported on this target or compile error)", 2)
+                }
+                done_platforms++
             }
             if order.items != nil {
                 free(order.items)
@@ -173,10 +183,14 @@ func main(args []string) i32 {
         }
         rz_ui_clear_progress()
         if built == 0 {
-            rz_fail("no build targets available for the selected platforms")
+            rz_fail("no build targets succeeded for the selected platforms")
         }
         if multi {
-            rz_ui_status("Finished", f"{options.profile} ({built} platforms) in {rz_duration(rz_milliseconds() - build_started)} ms", 0)
+            if skipped > 0 {
+                rz_ui_status("Finished", f"{options.profile} ({built} built, {skipped} skipped: {skipped_names}) in {rz_duration(rz_milliseconds() - build_started)} ms", 0)
+            } else {
+                rz_ui_status("Finished", f"{options.profile} ({built} platforms) in {rz_duration(rz_milliseconds() - build_started)} ms", 0)
+            }
         }
     }
     return 0

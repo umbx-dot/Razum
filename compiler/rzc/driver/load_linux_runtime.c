@@ -36,8 +36,11 @@ const Program *load_linux_runtime(const Program *program) {
     strcat(source, ")\n");
     size_t length = strlen(source);
     const char *previous = diagnostic_source_path;
+    bool prev_all = load_all_embedded;
+    load_all_embedded = true;
     LoadedProgram runtime = load_program("<rzc>/linux-runtime.rz", arena_copy_text(source, length), length,
                                          TARGET_LINUX, program->cpu, true, NULL);
+    load_all_embedded = prev_all;
     if (diagnostic_count == 0) {
         check_helper_program(runtime.program, "*");
     }

@@ -36,12 +36,9 @@ export func rzc_target_cpu_from_name(name *byte, length int, has_linux32 i32) i3
        cpu_eq(name, length, "386") || cpu_eq(name, length, "x86") {
         return 6
     }
-    if cpu_eq(name, length, "armv4l") || cpu_eq(name, length, "armv7") || cpu_eq(name, length, "arm") {
-        return 7
-    }
-    if length == 6 && name[0] == byte("a") && name[1] == byte("r") &&
-       name[2] == byte("m") && name[3] == byte("v") &&
-       name[4] >= byte("5") && name[4] <= byte("7") && name[5] == byte("l") {
+    if cpu_eq(name, length, "armv4l") || cpu_eq(name, length, "armv5l") ||
+       cpu_eq(name, length, "armv6l") || cpu_eq(name, length, "armv7l") ||
+       cpu_eq(name, length, "armv7") || cpu_eq(name, length, "arm") {
         return 7
     }
     if cpu_eq(name, length, "mips") {

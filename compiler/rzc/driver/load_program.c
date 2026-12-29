@@ -174,7 +174,8 @@ static void parse_source(Loader *loader, const char *path, const char *text, siz
     if (is_loaded(loader, path)) {
         return;
     }
-    if (!is_library || strncmp(path, "<rzc>/libraries/stdio/", 22) != 0) {
+    if (!is_library || strncmp(path, "<rzc>/libraries/stdio/", 22) != 0 ||
+        strncmp(path, "<rzc>/libraries/stdio/internal/", 31) == 0) {
         ident_set_scan(&loader->idents, text, length);
     }
     diagnostic_source_path = path;
@@ -369,10 +370,20 @@ static bool fits_target(const char *path, Target target, TargetCPU cpu) {
 }
 
 static const char *const WINDOWS_ONLY_LIBRARIES[] = {"windows", "winsock"};
+static const char *const WASM_UNSUPPORTED_LIBRARIES[] = {"net", "http", "threads", "process", "gui", "android", "archive"};
 
 static bool is_windows_only_library(const char *name, size_t length) {
     for (size_t index = 0; index < sizeof WINDOWS_ONLY_LIBRARIES / sizeof WINDOWS_ONLY_LIBRARIES[0]; index++) {
         if (strlen(WINDOWS_ONLY_LIBRARIES[index]) == length && strncmp(WINDOWS_ONLY_LIBRARIES[index], name, length) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool is_wasm_unsupported_library(const char *name, size_t length) {
+    for (size_t index = 0; index < sizeof WASM_UNSUPPORTED_LIBRARIES / sizeof WASM_UNSUPPORTED_LIBRARIES[0]; index++) {
+        if (strlen(WASM_UNSUPPORTED_LIBRARIES[index]) == length && strncmp(WASM_UNSUPPORTED_LIBRARIES[index], name, length) == 0) {
             return true;
         }
     }
@@ -655,6 +666,11 @@ static void load_import(Loader *loader, Import *import) {
     for (int index = 0; !found && !is_platform_library && index < loader->folders.count; index++) {
         const char *folder = LIST_AT(loader->folders, const char, index);
         found = strcmp(base, folder) != 0 && load_disk(loader, folder, relative);
+    }
+    if (!found && loader->program->cpu == TARGET_CPU_WASM32 && !is_library_file && is_wasm_unsupported_library(relative, strcspn(relative, "/"))) {
+        diagnostic_source_path = import->source_path;
+        compile_error(import->line, import->column, "the '%.*s' library requires native OS support and is not available on WebAssembly (wasip1-wasm)",
+                      (int)strcspn(relative, "/"), relative);
     }
     if (!found && loader->program->target == TARGET_LINUX && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
         diagnostic_source_path = import->source_path;

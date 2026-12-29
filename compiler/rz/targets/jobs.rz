@@ -62,9 +62,9 @@ func rz_prepare_worker(worker *RzWorker, jobs *RzList, stage string, first i32, 
     rz_add_arg(worker.command, worker.batch)
 }
 
-func rz_compile_wave(jobs *RzList, directory string, stage string, workers i32, batch bool, quiet bool) {
+func rz_compile_wave(jobs *RzList, directory string, stage string, workers i32, batch bool, quiet bool, allow_fail bool) bool {
     if jobs.count == 0 {
-        return
+        return true
     }
     for i := i32(0); batch && i < jobs.count; i++ {
         var job *RzCompileJob = (*RzCompileJob)(jobs.items[i])
@@ -133,6 +133,10 @@ func rz_compile_wave(jobs *RzList, directory string, stage string, workers i32, 
         }
     }
     if failed >= 0 {
+        if allow_fail {
+            jobs.count = 0
+            return false
+        }
         var job *RzCompileJob = (*RzCompileJob)(jobs.items[tasks[failed].first])
         var parts []string = {"compilation starting at target '", job.name, "' exited with status ", rz_decimal(status)}
         rz_fail(rz_concat(parts))
@@ -141,4 +145,5 @@ func rz_compile_wave(jobs *RzList, directory string, stage string, workers i32, 
         rz_ui_status("Compiled", f"{jobs.count} targets in {rz_duration(rz_milliseconds() - started)} ms", 0)
     }
     jobs.count = 0
+    return true
 }

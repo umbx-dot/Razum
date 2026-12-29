@@ -28,7 +28,7 @@ func rz_build_wave(project *RzProject, target *RzTarget) i32 {
     return wave
 }
 
-func rz_compile_targets(project *RzProject, options *RzOptions, stage string, compiler string, imports *RzList, targets *RzBuildTarget, count i32, quiet bool) {
+func rz_compile_targets(project *RzProject, options *RzOptions, stage string, compiler string, imports *RzList, targets *RzBuildTarget, count i32, quiet bool, allow_fail bool) bool {
     var waves *RzList = new(RzList, count)
     if waves == nil {
         rz_fail("out of memory")
@@ -76,7 +76,9 @@ func rz_compile_targets(project *RzProject, options *RzOptions, stage string, co
             batch = true
             probed = true
         }
-        rz_compile_wave(&jobs, project.root, stage, workers, batch, quiet)
+        if !rz_compile_wave(&jobs, project.root, stage, workers, batch, quiet, allow_fail) {
+            return false
+        }
         for i := i32(0); i < ready.count; i++ {
             var build *RzBuildTarget = (*RzBuildTarget)(ready.items[i])
             var target *RzTarget = build.target
@@ -88,4 +90,5 @@ func rz_compile_targets(project *RzProject, options *RzOptions, stage string, co
             }
         }
     }
+    return true
 }

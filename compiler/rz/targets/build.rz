@@ -88,7 +88,7 @@ func rz_publish_build_stamps(stage string, common string, wide string, targets *
     }
 }
 
-func rz_build(project *RzProject, options *RzOptions, imports *RzList, order *RzList, multi bool) {
+func rz_build(project *RzProject, options *RzOptions, imports *RzList, order *RzList, multi bool) bool {
     var started float = rz_milliseconds()
     var targets *RzBuildTarget = new(RzBuildTarget, order.count)
     if targets == nil {
@@ -112,7 +112,7 @@ func rz_build(project *RzProject, options *RzOptions, imports *RzList, order *Rz
             rz_ui_status("Fresh", f"{options.profile} [{plat_name}] in {rz_duration(rz_milliseconds() - started)} ms", 0)
         }
         rz_unlock_file(lock)
-        return
+        return true
     }
     if !has_cmake && !scanned {
         wide = rz_build_fingerprint(project, common, imports)
@@ -133,7 +133,12 @@ func rz_build(project *RzProject, options *RzOptions, imports *RzList, order *Rz
             build.receipt = rz_join(stage, rz_pair(".inputs-", target.name))
         }
     }
-    rz_compile_targets(project, options, stage, compiler, imports, targets, order.count, multi)
+    if !rz_compile_targets(project, options, stage, compiler, imports, targets, order.count, multi, multi) {
+        rz_remove_tree(stage)
+        rz_cleanup_path = string((*char)(nil))
+        rz_unlock_file(lock)
+        return false
+    }
     rz_publish_build_stamps(stage, common, wide, targets, order.count, &published)
     rz_publish_outputs(stage, output, &published)
     rz_remove_tree(stage)
@@ -142,4 +147,5 @@ func rz_build(project *RzProject, options *RzOptions, imports *RzList, order *Rz
         rz_ui_status("Finished", f"{options.profile} [{plat_name}] -> {output} in {rz_duration(rz_milliseconds() - started)} ms", 0)
     }
     rz_unlock_file(lock)
+    return true
 }
