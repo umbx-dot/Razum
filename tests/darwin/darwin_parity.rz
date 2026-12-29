@@ -154,15 +154,19 @@ func main() {
     }
     var reply [32]byte
     rn, nrerr := conn.Read(reply)
-    if nrerr != nil || rn != 8 || reply[0] != byte("p") || reply[7] != byte("c") {
+    if nrerr != nil || rn != 8 || char(reply[0]) != "p" || char(reply[7]) != "c" {
         panic("tcp echo mismatch")
     }
     print("8.net=ok")
 
-    var pres ProcessResult
-    var plim ProcessLimits
-    if !process_run(pres, "/bin/echo mac_subproc_ok", "", "", plim) || pres.exit_code != 0 {
-        panic("process_run failed")
+    pout, perr := process.Run("/bin/echo", "mac_subproc_ok")
+    if perr != nil || pout == nil || pout.exit_code != 0 {
+        panic("process.Run failed")
+    }
+    var ptext string = pout.Stdout()
+    pout.Close()
+    if !contains(ptext, "mac_subproc_ok") {
+        panic("process stdout mismatch")
     }
     print("9.process=ok")
     print("ALL_DARWIN_PARITY_OK")

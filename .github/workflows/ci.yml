@@ -247,7 +247,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-14
+          - runner: macos-15
             arch: arm64
           - runner: macos-15-intel
             arch: x64
@@ -260,6 +260,7 @@ jobs:
       - name: Verify Mach-O signature, dynamic links, and execute full parity suite
         run: |
           set -euo pipefail
+          uname -a
           ARCH="${{ matrix.arch }}"
           chmod +x darwin-bins/*_"$ARCH"
           for bin in "darwin-bins/args_$ARCH" "darwin-bins/parity_$ARCH" "darwin-bins/extras_$ARCH"; do
