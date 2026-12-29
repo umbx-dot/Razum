@@ -1,0 +1,67 @@
+import (
+    darwin
+    net.types
+)
+
+func net_sendfile(out_socket int, in_fd int, offset *int, count int) int {
+    if out_socket < 0 || in_fd < 0 || count < 0 {
+        return int(NET_INVALID)
+    }
+    if count == 0 {
+        return 0
+    }
+    var saved int = 0
+    var pos int = 0
+    if offset != nil {
+        pos = *offset
+        if pos < 0 {
+            return int(NET_INVALID)
+        }
+        saved = darwin_lseek(in_fd, 0, SEEK_CUR)
+        if saved < 0 {
+            return net_darwin_result_int(saved)
+        }
+        var seek_res int = darwin_lseek(in_fd, pos, SEEK_SET)
+        if seek_res < 0 {
+            return net_darwin_result_int(seek_res)
+        }
+    }
+    var buf [16384]byte
+    var total int = 0
+    var err int = 0
+    for total < count {
+        var want int = count - total
+        if want > buf.length {
+            want = buf.length
+        }
+        var got int = darwin_read(in_fd, int(&buf[0]), want)
+        if got < 0 {
+            err = net_darwin_result_int(got)
+            break
+        }
+        if got == 0 {
+            break
+        }
+        var at int = 0
+        for at < got {
+            var sent i32 = net_send(out_socket, &buf[at], i32(got - at))
+            if sent < 0 {
+                err = int(sent)
+                break
+            }
+            if sent == 0 {
+                break
+            }
+            at += int(sent)
+            total += int(sent)
+        }
+        if err < 0 || at < got {
+            break
+        }
+    }
+    if offset != nil {
+        darwin_lseek(in_fd, saved, SEEK_SET)
+        *offset = pos + total
+    }
+    return total > 0 ? total : err
+}

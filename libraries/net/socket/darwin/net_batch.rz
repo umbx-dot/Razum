@@ -1,0 +1,39 @@
+import (
+    net.types
+)
+
+func net_send_batch(socket int, packets []NetDatagram, count i32, flags i32) i32 {
+    if count < 0 || count > packets.length {
+        return NET_INVALID
+    }
+    var done i32 = 0
+    for done < count {
+        var r i32 = packets[done].has_address ?
+            net_send_to(socket, packets[done].data, packets[done].length, &packets[done].address) :
+            net_send(socket, packets[done].data, packets[done].length)
+        if r < 0 {
+            return done > 0 ? done : r
+        }
+        packets[done].length = r
+        done++
+    }
+    return done
+}
+
+func net_receive_batch(socket int, packets []NetDatagram, count i32, flags i32) i32 {
+    if count < 0 || count > packets.length {
+        return NET_INVALID
+    }
+    var done i32 = 0
+    for done < count {
+        var r i32 = packets[done].has_address ?
+            net_receive_from(socket, packets[done].data, packets[done].length, &packets[done].address) :
+            net_receive(socket, packets[done].data, packets[done].length)
+        if r < 0 {
+            return done > 0 ? done : r
+        }
+        packets[done].length = r
+        done++
+    }
+    return done
+}

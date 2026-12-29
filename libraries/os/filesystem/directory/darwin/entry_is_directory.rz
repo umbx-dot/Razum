@@ -1,0 +1,3 @@
+func entry_is_directory(directory Directory) bool {
+    return directory.entry_len > 0 && directory.entry_is_dir
+}

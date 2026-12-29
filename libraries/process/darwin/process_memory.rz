@@ -1,0 +1,62 @@
+import (
+    darwin.sys
+)
+
+const DARWIN_SIGSTOP int = 17
+const DARWIN_SIGCONT int = 19
+
+func process_find_by_name(name string) (int, error) {
+    _ = name
+    return 0, "process lookup by name is not supported on darwin"
+}
+
+func process_attach_pid(pid int) (int, error) {
+    if i32(darwin_kill(pid, 0)) < 0 {
+        return 0, "cannot attach to process (not found or permission denied)"
+    }
+    return pid, nil
+}
+
+func process_detach_handle(handle int) {
+    _ = handle
+}
+
+func process_module_base(pid int, module_name string) (int, error) {
+    _ = pid
+    _ = module_name
+    return 0, "module base lookup is not supported on darwin"
+}
+
+func process_read_mem(pid int, handle int, addr int, dst *byte, size int) int {
+    _ = pid
+    _ = handle
+    _ = addr
+    _ = dst
+    _ = size
+    return -1
+}
+
+func process_write_mem(pid int, handle int, addr int, src *byte, size int) int {
+    _ = pid
+    _ = handle
+    _ = addr
+    _ = src
+    _ = size
+    return -1
+}
+
+func process_suspend_pid(pid int, handle int) error {
+    _ = handle
+    if i32(darwin_kill(pid, DARWIN_SIGSTOP)) < 0 {
+        return "cannot suspend process"
+    }
+    return nil
+}
+
+func process_resume_pid(pid int, handle int) error {
+    _ = handle
+    if i32(darwin_kill(pid, DARWIN_SIGCONT)) < 0 {
+        return "cannot resume process"
+    }
+    return nil
+}

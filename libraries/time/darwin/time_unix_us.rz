@@ -1,0 +1,7 @@
+import (
+    time_darwin_ticks
+)
+
+func time_unix_us() int {
+    return time_darwin_ticks(CLOCK_REALTIME, false)
+}

@@ -1,0 +1,149 @@
+import (
+    http.state
+    http.memory
+    http.respond
+    http.tls
+    darwin
+    threads
+)
+
+func http_tls_append_plain(worker *HttpWorker, connection *HttpConnection, data *byte, length int) bool {
+    var needed int = connection.pending_used + length
+    var limit int = HTTP_MAX_HEADER + worker.server.max_body
+    if needed > limit {
+        return false
+    }
+    if needed > connection.pending_capacity {
+        var size int = connection.pending_capacity < 4096 ? 4096 : connection.pending_capacity * 2
+        for size < needed {
+            size *= 2
+        }
+        var bigger *char = new(char, size)
+        if connection.pending != nil {
+            http_copy(bigger, connection.pending, connection.pending_used)
+            free(connection.pending)
+        }
+        connection.pending = bigger
+        connection.pending_capacity = size
+    }
+    http_copy(&connection.pending[connection.pending_used], (*char)(data), length)
+    connection.pending_used = needed
+    return true
+}
+
+func http_serve_tls(worker *HttpWorker, connection *HttpConnection) {
+    var tls *HttpTls = connection.tls
+    worker.output_used = 0
+    worker.sealed_used = 0
+    for {
+        if tls.raw_used == tls.raw_capacity {
+            var size int = tls.raw_capacity * 2
+            var bigger *char = new(char, size)
+            http_copy(bigger, tls.raw, tls.raw_used)
+            free(tls.raw)
+            tls.raw = bigger
+            tls.raw_capacity = size
+        }
+        var got int = darwin_read(connection.socket, int(&tls.raw[tls.raw_used]), tls.raw_capacity - tls.raw_used)
+        if got < 0 {
+            var err int = darwin_errno()
+            if err == EINTR {
+                continue
+            }
+            if err == EAGAIN {
+                break
+            }
+            http_close(worker, connection)
+            return
+        }
+        if got == 0 {
+            connection.close_after_send = true
+            break
+        }
+        tls.raw_used += got
+    }
+    var raw *byte = (*byte)(tls.raw)
+    var at int = 0
+    var failed bool = false
+    for !failed && tls.raw_used - at >= 5 {
+        var length int = int(raw[at + 3]) << 8 | raw[at + 4]
+        if length > 16640 {
+            failed = true
+            break
+        }
+        if tls.raw_used - at < 5 + length {
+            break
+        }
+        var type i32 = raw[at]
+        var body *byte = &raw[at + 5]
+        if tls.state == 0 {
+            failed = type != 22 || !http_tls_hello(worker, connection, body, length)
+        } else if tls.state == 3 {
+            failed = type != 22 || !http_tls12_key_exchange(tls, body, length)
+        } else if tls.state == 4 {
+            failed = type != 20
+            tls.client_sequence = 0
+            tls.state = 5
+        } else if tls.state == 5 {
+            var message [16640]byte
+            var inner_type i32 = 0
+            var size int = type == 22 ? http_tls_open(tls, &raw[at], body, length, message, &inner_type) : -1
+            failed = size < 0 || !http_tls12_finished(worker, connection, &message[0], size)
+        } else if type == 23 {
+            var plain [16640]byte
+            var inner i32 = 0
+            var size int = http_tls_open(tls, &raw[at], body, length, plain, &inner)
+            if size < 0 {
+                failed = true
+            } else if tls.state == 1 {
+                var matches bool = inner == 22 && size == 36 && plain[0] == 20
+                for index := i32(0); matches && index < 32; index++ {
+                    matches = plain[4 + index] == tls.expected_finished[index]
+                }
+                if !matches {
+                    failed = true
+                } else {
+                    for index := i32(0); index < 16; index++ {
+                        tls.client_key[index] = tls.next_client_key[index]
+                    }
+                    for index := i32(0); index < 12; index++ {
+                        tls.client_iv[index] = tls.next_client_iv[index]
+                    }
+                    tls.client_sequence = 0
+                    tls.state = 2
+                }
+            } else if inner == 23 {
+                if !http_tls_append_plain(worker, connection, &plain[0], size) {
+                    http_error_response(worker, 413)
+                    connection.close_after_send = true
+                }
+            } else if inner == 21 {
+                connection.close_after_send = true
+            }
+        } else if type == 21 {
+            connection.close_after_send = true
+        } else if type != 20 && type != 22 {
+            failed = true
+        }
+        at += 5 + length
+    }
+    if failed {
+        worker.sealed_used = 0
+        worker.output_used = 0
+        http_close(worker, connection)
+        return
+    }
+    if at > 0 {
+        http_copy(tls.raw, &tls.raw[at], tls.raw_used - at)
+        tls.raw_used -= at
+    }
+    if tls.state == 2 && connection.pending_used > 0 && !connection.close_after_send {
+        var consumed int = http_handle(worker, connection, connection.pending, connection.pending_used)
+        if consumed > 0 {
+            http_copy(connection.pending, &connection.pending[consumed], connection.pending_used - consumed)
+            connection.pending_used -= consumed
+        }
+    }
+    connection.last_active = GetTickCount64()
+    http_flush(worker, connection)
+}

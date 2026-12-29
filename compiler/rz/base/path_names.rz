@@ -58,6 +58,9 @@ func rz_platform(platform i32, architecture i32) string {
     if platform == RZ_WASI {
         return "wasip1-wasm"
     }
+    if platform == RZ_DARWIN {
+        return architecture == RZ_X64 ? "darwin-x64" : "darwin-arm64"
+    }
     if platform == RZ_WINDOWS {
         if architecture == RZ_I686 {
             return "windows-386"
@@ -146,7 +149,7 @@ func rz_platform(platform i32, architecture i32) string {
 }
 
 func rz_platform_name(platform i32, architecture i32) string {
-    if platform == RZ_WASI || platform == RZ_ANDROID || architecture != RZ_X64 {
+    if platform == RZ_WASI || platform == RZ_ANDROID || platform == RZ_DARWIN || architecture != RZ_X64 {
         return rz_platform(platform, architecture)
     }
     return platform == RZ_WINDOWS ? "windows" : "linux"

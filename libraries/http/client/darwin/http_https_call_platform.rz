@@ -1,0 +1,5 @@
+func http_https_call_platform(response *HttpClientResponse, request *HttpClientCall) i32 {
+    _ = response
+    _ = request
+    return HTTP_CLIENT_UNSUPPORTED
+}

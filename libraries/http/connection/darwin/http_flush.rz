@@ -1,0 +1,60 @@
+import (
+    http.state
+    http.memory
+    http.tls
+    darwin
+)
+
+const HTTP_DARWIN_SHUT_WR int = 1
+
+func http_flush(worker *HttpWorker, connection *HttpConnection) {
+    var data *char = worker.output
+    var total int = worker.output_used
+    if connection.tls != nil {
+        if worker.output_used > 0 && (connection.tls.state != 2 || !http_tls_seal(worker, connection, 23, (*byte)(worker.output), worker.output_used)) {
+            worker.output_used = 0
+            worker.sealed_used = 0
+            http_close(worker, connection)
+            return
+        }
+        data = worker.sealed
+        total = worker.sealed_used
+    }
+    var sent int = 0
+    for sent < total {
+        var done int = darwin_write(connection.socket, int(&data[sent]), total - sent)
+        if done < 0 {
+            var err int = darwin_errno()
+            if err == EINTR {
+                continue
+            }
+            if err == EAGAIN {
+                break
+            }
+            worker.output_used = 0
+            worker.sealed_used = 0
+            http_close(worker, connection)
+            return
+        }
+        if done == 0 {
+            worker.output_used = 0
+            worker.sealed_used = 0
+            http_close(worker, connection)
+            return
+        }
+        sent += done
+    }
+    worker.output_used = 0
+    worker.sealed_used = 0
+    if sent < total {
+        connection.outgoing = new(char, total - sent)
+        http_copy(connection.outgoing, &data[sent], total - sent)
+        connection.outgoing_used = total - sent
+        connection.outgoing_sent = 0
+        return
+    }
+    if connection.close_after_send {
+        darwin_shutdown(connection.socket, HTTP_DARWIN_SHUT_WR)
+        http_close(worker, connection)
+    }
+}

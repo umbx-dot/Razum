@@ -1,0 +1,167 @@
+func darwin_getpid() int {
+    asm {
+        push rsi
+        push rdi
+        call rz@darwin_getpid
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_fork() int {
+    asm {
+        push rsi
+        push rdi
+        call rz@darwin_fork
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_execve(path int, argv int, envp int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        mov rsi, qword [rsp + 16 + .argv]
+        mov rdx, qword [rsp + 16 + .envp]
+        call rz@darwin_execve
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_waitpid(pid int, status int, options int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .pid]
+        mov rsi, qword [rsp + 16 + .status]
+        mov rdx, qword [rsp + 16 + .options]
+        call rz@darwin_waitpid
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_kill(pid int, sig int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .pid]
+        mov rsi, qword [rsp + 16 + .sig]
+        call rz@darwin_kill
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_pipe(fds int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fds]
+        call rz@darwin_pipe
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_dup2(oldfd int, newfd int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .oldfd]
+        mov rsi, qword [rsp + 16 + .newfd]
+        call rz@darwin_dup2
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_getenv(name int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .name]
+        call rz@darwin_getenv
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_setenv(name int, value int, overwrite int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .name]
+        mov rsi, qword [rsp + 16 + .value]
+        mov rdx, qword [rsp + 16 + .overwrite]
+        call rz@darwin_setenv
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_unsetenv(name int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .name]
+        call rz@darwin_unsetenv
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_sysconf(name int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .name]
+        call rz@darwin_sysconf
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_gethostname(buf int, size int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .buf]
+        mov rsi, qword [rsp + 16 + .size]
+        call rz@darwin_gethostname
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_signal(sig int, handler int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sig]
+        mov rsi, qword [rsp + 16 + .handler]
+        call rz@darwin_signal
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_exit(code int) {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .code]
+        call rz@darwin_exit
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_envp() int {
+    asm {
+        mov rax, qword [rel rz@environment]
+    }
+}

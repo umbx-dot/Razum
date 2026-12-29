@@ -1,0 +1,14 @@
+import (
+    darwin
+)
+
+func entry_size(directory Directory) int {
+    if directory.entry_len <= 0 {
+        return 0
+    }
+    var st DarwinStat
+    if darwin_stat(int(&directory.entry_path[0]), int(&st)) != 0 {
+        return 0
+    }
+    return (int(st.mode) & S_IFMT) == S_IFREG ? st.size : 0
+}

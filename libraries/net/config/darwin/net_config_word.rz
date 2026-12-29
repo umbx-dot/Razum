@@ -1,0 +1,17 @@
+func net_config_word(line []char, cursor *i32, word []char) bool {
+    var index i32 = *cursor
+    for line[index] == " " || line[index] == "\t" {
+        index++
+    }
+    var count i32 = 0
+    for line[index] != "\0" && line[index] != "#" && line[index] != " " && line[index] != "\t" && line[index] != "\r" {
+        if count < word.length - 1 {
+            word[count] = line[index]
+        }
+        count++
+        index++
+    }
+    *cursor = index
+    word[count < word.length ? count : 0] = "\0"
+    return count > 0
+}

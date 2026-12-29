@@ -1,0 +1,54 @@
+import (
+    darwin
+    net.types
+)
+
+func net_darwin_result(res int) i32 {
+    if res < 0 {
+        var err i32 = i32(darwin_errno())
+        return err > 0 ? -err : -1
+    }
+    return i32(res)
+}
+
+func net_darwin_result_int(res int) int {
+    if res < 0 {
+        var err int = darwin_errno()
+        return err > 0 ? -err : -1
+    }
+    return res
+}
+
+func net_darwin_to_bsd(src *NetAddress, dst *NetAddress) {
+    var n i32 = src.length
+    if n > i32(src.bytes.length) {
+        n = i32(src.bytes.length)
+    }
+    dst.length = n
+    for i := i32(0); i < n; i++ {
+        dst.bytes[i] = src.bytes[i]
+    }
+    if n >= 2 {
+        dst.bytes[0] = byte(n)
+        dst.bytes[1] = src.bytes[0]
+    }
+}
+
+func net_darwin_from_bsd(addr *NetAddress) {
+    if addr != nil && addr.length >= 2 {
+        addr.bytes[0] = addr.bytes[1]
+        addr.bytes[1] = 0
+    }
+}
+
+func net_darwin_setup_socket(fd int, nonblock bool) {
+    darwin_fcntl(fd, F_SETFD, FD_CLOEXEC)
+    var one i32 = 1
+    darwin_setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, int(&one), sizeof(i32))
+    if nonblock {
+        var flags int = darwin_fcntl(fd, F_GETFL, 0)
+        if flags >= 0 {
+            darwin_fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+        }
+    }
+}

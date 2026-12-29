@@ -31,7 +31,7 @@ bool internal_arm64_crypto_leaf(InternalProgram *program, const InternalFunction
     const char *path = function->source_path + sizeof CIPHER_ROOT - 1;
     EncoderOperation operation;
     if (strcmp(path, "aes_cpu_features.rz") == 0) {
-        operation = console ? ENCODER_ARM64_AES_CPU_FEATURES : ENCODER_ZERO_REG32;
+        operation = (console && !program->darwin) ? ENCODER_ARM64_AES_CPU_FEATURES : ENCODER_ZERO_REG32;
     } else if (strcmp(path, "aes_encrypt_hardware.rz") == 0) {
         operation = ENCODER_ARM64_AES_ENCRYPT_HARDWARE;
     } else if (strcmp(path, "gcm_multiply_hardware.rz") == 0) {

@@ -1,0 +1,13 @@
+import (
+    http.state
+    threads
+)
+
+func http_new() *HttpServer {
+    var server *HttpServer = new(HttpServer)
+    server.idle_timeout = 60000
+    server.request_timeout = 10000
+    server.max_body = 1048576
+    server.worker_count = cpu_count()
+    return server
+}

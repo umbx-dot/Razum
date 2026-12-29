@@ -1,0 +1,15 @@
+import (
+    darwin
+    net.types
+)
+
+func net_wait(socket int, events i32, timeout_ms i32) i32 {
+    if socket < 0 || events <= 0 || events > (NET_READ | NET_WRITE) || timeout_ms < -1 {
+        return NET_INVALID
+    }
+    var descriptor NetPollState
+    descriptor.socket = i32(socket)
+    descriptor.requested = i16(((events & NET_READ) != 0 ? 1 : 0) | ((events & NET_WRITE) != 0 ? 4 : 0))
+    descriptor.returned = 0
+    return net_darwin_result(darwin_poll(int(&descriptor), 1, timeout_ms))
+}

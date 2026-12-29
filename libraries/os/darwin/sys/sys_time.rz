@@ -1,0 +1,35 @@
+func darwin_clock_gettime(clock int, ts int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .clock]
+        mov rsi, qword [rsp + 16 + .ts]
+        call rz@darwin_clock_gettime
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_nanosleep(req int, rem int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .req]
+        mov rsi, qword [rsp + 16 + .rem]
+        call rz@darwin_nanosleep
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_getentropy(buf int, size int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .buf]
+        mov rsi, qword [rsp + 16 + .size]
+        call rz@darwin_getentropy
+        pop rdi
+        pop rsi
+    }
+}

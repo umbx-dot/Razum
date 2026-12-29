@@ -1,0 +1,21 @@
+import (
+    darwin
+)
+
+func secure_bytes(target *byte, length int) bool {
+    if length < 0 {
+        return false
+    }
+    var done int = 0
+    for done < length {
+        var chunk int = length - done
+        if chunk > 256 {
+            chunk = 256
+        }
+        if darwin_getentropy(int(&target[done]), chunk) != 0 {
+            return false
+        }
+        done += chunk
+    }
+    return true
+}

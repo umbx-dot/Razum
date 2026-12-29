@@ -1,0 +1,11 @@
+import (
+    darwin
+)
+
+func close_directory(directory Directory) {
+    if directory.handle != 0 {
+        darwin_closedir(directory.handle)
+    }
+    directory.handle = 0
+    directory.entry_len = 0
+}

@@ -15,6 +15,9 @@ func rz_target_bit(platform i32, architecture i32) int {
     if platform == RZ_WASI {
         return RZ_TARGET_WASI_WASM
     }
+    if platform == RZ_DARWIN {
+        return architecture == RZ_X64 ? RZ_TARGET_DARWIN_X64 : RZ_TARGET_DARWIN_ARM64
+    }
     if platform == RZ_ANDROID {
         if architecture == RZ_ARM64 {
             return int(1) << 20
@@ -48,6 +51,9 @@ func rz_target_index_platform(index i32) i32 {
     }
     if index == 24 {
         return RZ_WASI
+    }
+    if index == 30 || index == 31 {
+        return RZ_DARWIN
     }
     return RZ_LINUX
 }
@@ -85,6 +91,12 @@ func rz_target_index_architecture(index i32) i32 {
     }
     if index == 29 {
         return RZ_S390X
+    }
+    if index == 30 {
+        return RZ_ARM64
+    }
+    if index == 31 {
+        return RZ_X64
     }
     return index - 1
 }
@@ -180,6 +192,15 @@ func rz_parse_target_name(name string) int {
     if equals(name, "android-x86") || equals(name, "android-386") || equals(name, "android-i686") {
         return int(1) << 23
     }
+    if equals(name, "darwin-arm64") || equals(name, "macos-arm64") {
+        return RZ_TARGET_DARWIN_ARM64
+    }
+    if equals(name, "darwin-x64") || equals(name, "darwin-amd64") || equals(name, "macos-x64") || equals(name, "macos-amd64") {
+        return RZ_TARGET_DARWIN_X64
+    }
+    if equals(name, "darwin-all") || equals(name, "macos-all") {
+        return RZ_TARGETS_DARWIN
+    }
     if equals(name, "wasip1-wasm") || equals(name, "wasm") || equals(name, "wasm32") || equals(name, "wasi") {
         return RZ_TARGET_WASI_WASM
     }
@@ -217,6 +238,9 @@ func rz_parse_platform_spec(name string, explicit *bool) int {
     if equals(name, "linux") {
         return RZ_TARGETS_LINUX
     }
+    if equals(name, "macos") || equals(name, "darwin") {
+        return RZ_TARGETS_DARWIN
+    }
     return 0
 }
 
@@ -230,6 +254,9 @@ func rz_parse_cli_platform_item(name string) int {
     }
     if equals(name, "linux") {
         return RZ_TARGET_LINUX_X64
+    }
+    if equals(name, "macos") || equals(name, "darwin") {
+        return RZ_TARGET_DARWIN_ARM64
     }
     return 0
 }

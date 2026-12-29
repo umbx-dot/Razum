@@ -1,0 +1,13 @@
+import (
+    darwin
+)
+
+func file_read_buffer(file File, bytes *byte, capacity i32) i32 {
+    for {
+        var count int = darwin_read(file.handle, int(bytes), capacity)
+        if count < 0 && darwin_errno() == EINTR {
+            continue
+        }
+        return count < 0 ? -1 : i32(count)
+    }
+}

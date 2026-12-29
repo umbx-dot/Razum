@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func net_was_interrupted(result i32) bool {
+    return result == -i32(EINTR)
+}

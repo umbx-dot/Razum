@@ -1,0 +1,52 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func process_stream_open(stream ProcessStream, command string) bool {
+    if stream.child != 0 {
+        return false
+    }
+    var output [2]i32
+    var report [2]i32
+    var input i32 = i32(darwin_open(int((*char)("/dev/null")), O_RDONLY | O_CLOEXEC, 0))
+    if input < 0 {
+        return false
+    }
+    if !process_pipe_cloexec(output) {
+        darwin_close(int(input))
+        return false
+    }
+    if !process_pipe_cloexec(report) {
+        darwin_close(int(input))
+        darwin_close(int(output[0]))
+        darwin_close(int(output[1]))
+        return false
+    }
+    var child int = int(i32(darwin_fork()))
+    if child == 0 {
+        var limits ProcessLimits
+        process_child(command, "", limits, input, output[1], report[1], 0, -1)
+    }
+    darwin_close(int(input))
+    darwin_close(int(output[1]))
+    darwin_close(int(report[1]))
+    var failure i32 = 0
+    var status int = child > 0 ? darwin_read(int(report[0]), int(&failure), 4) : 1
+    for child > 0 && status < 0 && i32(darwin_errno()) == EINTR {
+        status = darwin_read(int(report[0]), int(&failure), 4)
+    }
+    darwin_close(int(report[0]))
+    if child > 0 {
+        stream.child = child
+        stream.output = int(output[0])
+        var flags i32 = i32(darwin_fcntl(int(output[0]), F_GETFL, 0))
+        if status == 0 && flags >= 0 && i32(darwin_fcntl(int(output[0]), F_SETFL, int(flags) | O_NONBLOCK)) >= 0 {
+            return true
+        }
+        process_stream_close(stream)
+    } else {
+        darwin_close(int(output[0]))
+    }
+    return false
+}

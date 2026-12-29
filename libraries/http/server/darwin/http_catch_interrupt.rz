@@ -1,0 +1,4 @@
+var http_interrupt_handler func(u32) i32 = http_console_stop
+
+func http_catch_interrupt() {
+}

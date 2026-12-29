@@ -1,0 +1,38 @@
+import (
+    http.state
+    darwin
+    threads
+)
+
+const HTTP_DARWIN_SIG_IGN int = 1
+
+func http_start(server *HttpServer) bool {
+    if server.running || server.listener_count == 0 {
+        return false
+    }
+    darwin_signal(SIGPIPE, HTTP_DARWIN_SIG_IGN)
+    server.running = true
+    http_update_date()
+    server.workers = new(HttpWorker, server.worker_count)
+    for index := i32(0); index < server.worker_count; index++ {
+        var worker *HttpWorker = &server.workers[index]
+        worker.server = server
+        worker.events = -1
+        worker.input_capacity = HTTP_INPUT_SIZE
+        worker.input = new(char, HTTP_INPUT_SIZE)
+        worker.head = new(char, HTTP_MAX_HEADER + 1)
+        worker.output_capacity = 65536
+        worker.output = new(char, worker.output_capacity)
+        worker.sealed_capacity = 65536
+        worker.sealed = new(char, worker.sealed_capacity)
+        worker.response.body_capacity = 16384
+        worker.response.body = new(char, worker.response.body_capacity)
+        worker.response.scratch = new(char, HTTP_SCRATCH_SIZE)
+    }
+    for index := i32(0); index < server.worker_count; index++ {
+        server.workers[index].thread = thread_start(http_worker_loop, int(&server.workers[index]))
+    }
+    http_current_server = server
+    http_catch_interrupt()
+    return true
+}

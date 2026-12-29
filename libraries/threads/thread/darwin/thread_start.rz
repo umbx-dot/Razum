@@ -1,0 +1,24 @@
+import (
+    darwin.sys
+)
+
+func thread_start(work func(int), argument int) int {
+    var control *ThreadControl = new(ThreadControl)
+    if control == nil {
+        return 0
+    }
+    control.work = darwin_thread_run
+    control.argument = int(control)
+    control.user_work = work
+    control.user_argument = argument
+    control.pthread = 0
+    control.state = 0
+    var tramp int = darwin_thread_trampoline_addr()
+    var entry func(int) int = darwin_thread_entry
+    var start_routine int = tramp != 0 ? tramp : int(entry)
+    if i32(darwin_pthread_create(int(&control.pthread), 0, start_routine, int(control))) != 0 {
+        free(control)
+        return 0
+    }
+    return int(control)
+}

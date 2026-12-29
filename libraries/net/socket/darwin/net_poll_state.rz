@@ -1,0 +1,5 @@
+type NetPollState struct {
+    socket i32
+    requested i16
+    returned i16
+}

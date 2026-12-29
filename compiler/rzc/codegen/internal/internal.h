@@ -118,11 +118,17 @@ typedef struct {
 } InternalString;
 
 typedef struct {
+    const char *symbol;
+    int label;
+} DarwinArm64Import;
+
+typedef struct {
     PointerList functions;
     PointerList globals;
     PointerList strings;
     PointerList arm64_asm_labels;
     PointerList arm64_asm_references;
+    PointerList darwin_imports;
     int label_count;
     const Function *function;
     int frame;
@@ -174,6 +180,7 @@ typedef struct {
     const Program *source_program;
     bool optimize;
     bool windows;
+    bool darwin;
     TargetCPU cpu;
     bool window_program;
     bool arguments;
@@ -398,6 +405,11 @@ bool internal_arm64_initialize(InternalProgram *program, const Shape *shape, int
 bool internal_arm64_assign(InternalProgram *program, const Expression *target, const Expression *value, Operator op, bool replaces);
 void internal_arm64_bounds(InternalProgram *program, int index, int limit, uint32_t condition);
 void internal_arm64_runtime(InternalProgram *program);
+int darwin_arm64_import_label(InternalProgram *program, const char *symbol);
+void darwin_arm64_emit_stubs(InternalProgram *program);
+void darwin_arm64_entry(InternalProgram *program, int main_label, bool void_main);
+void darwin_arm64_runtime(InternalProgram *program);
+bool darwin_arm64_leaf(InternalProgram *program, const InternalFunction *entry);
 bool internal_arm64_value(InternalProgram *program, const Expression *value, ValueType type);
 void internal_arm64_narrow(InternalProgram *program, ValueType type);
 bool internal_arm64_expression(InternalProgram *program, const Expression *value);

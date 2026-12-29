@@ -1,0 +1,46 @@
+import (
+    http.state
+    darwin
+)
+
+func http_open_listener(server *HttpServer, host string, port i32, tls bool) bool {
+    if server.listener_count == server.listeners.length || server.running || port < 0 || port > 65535 {
+        return false
+    }
+    var address [28]byte
+    var family i32 = http_address(host, port, address)
+    if family == 0 {
+        return false
+    }
+    var socket int = darwin_socket(family, SOCK_STREAM, 0)
+    if socket < 0 {
+        return false
+    }
+    var flags int = darwin_fcntl(socket, F_GETFL, 0)
+    if flags >= 0 {
+        darwin_fcntl(socket, F_SETFL, flags | O_NONBLOCK)
+    }
+    darwin_fcntl(socket, F_SETFD, FD_CLOEXEC)
+    var yes i32 = 1
+    var no i32 = 0
+    darwin_setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, int(&yes), 4)
+    darwin_setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, int(&yes), 4)
+    if family == AF_INET6 {
+        darwin_setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, int(&no), 4)
+    }
+    var size [1]i32
+    size[0] = family == AF_INET6 ? 28 : 16
+    var ready bool = darwin_bind(socket, int(&address[0]), int(size[0])) == 0 && darwin_listen(socket, 4096) == 0 && darwin_getsockname(socket, int(&address[0]), int(&size[0])) == 0
+    if !ready {
+        darwin_close(socket)
+        return false
+    }
+    var listener *HttpListener = &server.listeners[server.listener_count]
+    listener.socket = socket
+    listener.family = family
+    listener.port = i32(address[2]) << 8 | address[3]
+    listener.tls = tls
+    listener.certificate = nil
+    server.listener_count++
+    return true
+}

@@ -1,0 +1,14 @@
+import (
+    darwin
+    net.address
+    net.types
+)
+
+func net_send_to(socket int, data *byte, length i32, address *NetAddress) i32 {
+    if length < 0 || length > 0 && data == nil || !net_valid_address(address) {
+        return NET_INVALID
+    }
+    var bsd NetAddress
+    net_darwin_to_bsd(address, &bsd)
+    return net_darwin_result(darwin_sendto(socket, int(data), length, 0, int(&bsd.bytes[0]), bsd.length))
+}

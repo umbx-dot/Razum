@@ -1,0 +1,7 @@
+import (
+    threads.atomic
+)
+
+func ReleaseSRWLockExclusive(lock *int) {
+    atomic_store(lock, 0)
+}

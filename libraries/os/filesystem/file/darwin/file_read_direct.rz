@@ -1,0 +1,13 @@
+import (
+    darwin
+)
+
+func file_read_direct(file File, data *byte, count int) int {
+    for {
+        var got int = darwin_read(file.handle, int(data), count)
+        if got < 0 && darwin_errno() == EINTR {
+            continue
+        }
+        return got > 0 ? got : 0
+    }
+}

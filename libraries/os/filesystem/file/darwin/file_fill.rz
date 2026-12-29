@@ -1,0 +1,19 @@
+import (
+    darwin
+)
+
+func file_fill(file File) bool {
+    file.position = 0
+    file.used = 0
+    for {
+        var got int = darwin_read(file.handle, int(&file.buffer[0]), file.buffer.length)
+        if got < 0 && darwin_errno() == EINTR {
+            continue
+        }
+        if got <= 0 {
+            return false
+        }
+        file.used = got
+        return true
+    }
+}

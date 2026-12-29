@@ -1,0 +1,68 @@
+import (
+    text
+)
+
+func full_path(target []char, path string) int {
+    var joined [4096]char
+    var size int = length(path)
+    if size > 0 && path[0] == "/" {
+        if size >= joined.length {
+            target[0] = "\0"
+            return 0
+        }
+        copy(joined, path)
+    } else {
+        var base int = current_directory(joined)
+        if base == 0 || base + 1 + size >= joined.length {
+            target[0] = "\0"
+            return 0
+        }
+        concat(joined, "/")
+        concat(joined, path)
+    }
+    var used int = 0
+    var at int = 0
+    for joined[at] != "\0" {
+        for joined[at] == "/" {
+            at++
+        }
+        var start int = at
+        for joined[at] != "\0" && joined[at] != "/" {
+            at++
+        }
+        var part int = at - start
+        if part == 0 || part == 1 && joined[start] == "." {
+            continue
+        }
+        if part == 2 && joined[start] == "." && joined[start + 1] == "." {
+            for used > 0 && target[used - 1] != "/" {
+                used--
+            }
+            if used > 0 {
+                used--
+            }
+            continue
+        }
+        if used + 1 + part >= target.length {
+            target[0] = "\0"
+            return 0
+        }
+        target[used] = "/"
+        used++
+        for index := 0; index < part; index++ {
+            target[used + index] = joined[start + index]
+        }
+        used += part
+    }
+    if used == 0 {
+        target[0] = "/"
+        used = 1
+    }
+    var trailing bool = size > 0 && path[size - 1] == "/" && used > 1
+    if trailing && used + 1 < target.length {
+        target[used] = "/"
+        used++
+    }
+    target[used] = "\0"
+    return used
+}

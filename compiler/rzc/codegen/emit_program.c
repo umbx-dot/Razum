@@ -22,6 +22,16 @@ static void reserve_global_strings(ProgramContext *context, const Program *progr
     }
 }
 
+static bool main_is_void(const Program *program) {
+    for (int index = 0; index < program->functions.count; index++) {
+        const Function *function = LIST_AT(program->functions, Function, index);
+        if (!function->is_library && strcmp(function->name, "main") == 0) {
+            return function->return_type == TYPE_VOID;
+        }
+    }
+    return false;
+}
+
 static bool main_takes_arguments(const Program *program) {
     for (int index = 0; index < program->functions.count; index++) {
         const Function *function = LIST_AT(program->functions, Function, index);
@@ -47,7 +57,8 @@ char *emit_program(const Program *program, const PointerList *units, const char 
                    bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs) {
     bool is_dll = dll_name != NULL;
     bool is_linux = program->target == TARGET_LINUX;
-    if (is_linux) {
+    bool is_darwin = program->target == TARGET_DARWIN;
+    if (is_linux || is_darwin) {
         require_no_externs(program);
     }
     ProgramContext context = {0};
@@ -74,7 +85,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     reserve_global_strings(&context, program);
     bool takes_arguments = !is_dll && !object && main_takes_arguments(program);
     TextBuffer scanned = {0};
-    text_line(&scanned, takes_arguments ? "    call rz@arguments" : "");
+    text_line(&scanned, takes_arguments && !is_darwin ? "    call rz@arguments" : "");
     text_append_bytes(&scanned, native_functions->data, native_functions->length);
     PointerList available = {0};
     static const AsmUnit NO_LOCK = {
@@ -89,7 +100,7 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     for (int index = 0; index < units->count; index++) {
         arena_list_push(&available, units->items[index]);
     }
-    LinkResult link = link_units(scanned.data, &available, !is_linux && !object, resolve_assembly_unit, &resolution);
+    LinkResult link = link_units(scanned.data, &available, !is_linux && !is_darwin && !object, resolve_assembly_unit, &resolution);
     free(scanned.data);
     if (object && link.imports.count > 0) {
         fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
@@ -117,13 +128,14 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     free(resolution.aliases.items);
     free(resolution.contexts.items);
 #ifdef RAZUM_INTERNAL_ENCODER
-    bool keeps_environment = is_linux && assembly_links(&link.units, "rz@environment");
+    bool keeps_environment = (is_linux || is_darwin) && assembly_links(&link.units, "rz@environment");
     if (binary != NULL && !is_dll && !object && !context.requires_legacy_inline_assembly &&
         generated_runtime_supported(&link, is_linux, true)) {
         if (data.data == NULL && (context.strings.count != 0 || context.numbers.count != 0 || program->globals.count != 0)) {
             emit_data_section(&data, &context, program);
         }
-        *binary = encode_generated_functions(native_functions, &data, !is_linux, program->is_window_program, takes_arguments,
+        *binary = encode_generated_functions(native_functions, &data, !is_linux && !is_darwin, is_darwin,
+                                             program->is_window_program, takes_arguments, main_is_void(program),
                                              assembly_links(&link.units, "rz@flush"), keeps_environment, &link, assembly_inputs);
     }
     if (binary != NULL && is_dll && !context.requires_legacy_inline_assembly &&

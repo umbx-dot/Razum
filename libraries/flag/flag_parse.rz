@@ -84,9 +84,11 @@ func __flag_set_value(idx int, val string) error {
     return "unknown flag type"
 }
 
-func flag__Parse(args []string) error {
+func flag__ParseRaw(args *string, n int) error {
     __flag_clear_args()
-    var n int = args.length
+    if args == nil || n <= 0 {
+        return nil
+    }
     var i int = 0
     if n > 0 && length(args[0]) > 0 && args[0][0] != "-" {
         i = 1
@@ -153,4 +155,8 @@ func flag__Parse(args []string) error {
         i += 2
     }
     return nil
+}
+
+func flag__Parse(args []string) error {
+    return flag__ParseRaw(args.length > 0 ? &args[0] : nil, args.length)
 }

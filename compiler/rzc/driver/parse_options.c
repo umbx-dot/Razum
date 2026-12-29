@@ -11,7 +11,7 @@ static const char USAGE[] =
     "\n"
     "Common options:\n"
     "  -o <path>            Output file path\n"
-    "  --target <target>    Target platform (run 'rzc --targets' to list all 30)\n"
+    "  --target <target>    Target platform (run 'rzc --targets' to list all 32)\n"
     "  -O                   Optimize code and registers\n"
     "  -march=znver3        Optimize with Zen 3 AVX2/FMA/VAES/SHA-NI\n"
     "  --run                Build and run immediately (host target)\n"
@@ -39,13 +39,15 @@ static const char USAGE[] =
     "  -v, --version        Print compiler version\n";
 
 static const char TARGETS_LIST[] =
-    "Supported Razum 0.4 targets (30 total):\n"
+    "Supported Razum 0.4 targets (32 total):\n"
     "\n"
     "  Linux 64-bit:   linux-x64, linux-arm64, linux-riscv64, linux-loong64, linux-s390x\n"
     "  Linux 32-bit:   linux-i486, linux-i586, linux-i686, linux-armv4l, linux-armv5l,\n"
     "                  linux-armv6l, linux-armv7l, linux-mips, linux-mipsel, linux-powerpc,\n"
     "                  linux-powerpc-440fp, linux-m68k, linux-sh4, linux-sparc,\n"
     "                  linux-arc700, linux-riscv32, linux-loong32\n"
+    "  macOS:          darwin-arm64 (aliases: macos-arm64, macos, darwin),\n"
+    "                  darwin-x64 (aliases: darwin-amd64, macos-x64, macos-amd64)\n"
     "  Windows:        windows-x64, windows-386, windows-arm64\n"
     "  Android:        android-arm64, android-x64, android-armv7, android-x86\n"
     "  WebAssembly:    wasip1-wasm (aliases: wasm, wasm32, wasi)\n";
@@ -96,13 +98,21 @@ bool parse_options(int argc, char **argv, Options *options) {
 #endif
                        )) {
                 options->target = TARGET_LINUX;
+            } else if (strcmp(target, "darwin-arm64") == 0 || strcmp(target, "macos-arm64") == 0 ||
+                       strcmp(target, "macos") == 0 || strcmp(target, "darwin") == 0) {
+                options->target = TARGET_DARWIN;
+                options->cpu = TARGET_CPU_ARM64;
+            } else if (strcmp(target, "darwin-x64") == 0 || strcmp(target, "darwin-amd64") == 0 ||
+                       strcmp(target, "macos-x64") == 0 || strcmp(target, "macos-amd64") == 0) {
+                options->target = TARGET_DARWIN;
+                options->cpu = TARGET_CPU_X64;
             } else if (strcmp(target, "wasip1-wasm") == 0 || strcmp(target, "wasm") == 0 ||
                        strcmp(target, "wasm32") == 0 || strcmp(target, "wasi") == 0 ||
                        strcmp(target, "wasip1/wasm") == 0) {
                 options->target = TARGET_LINUX;
                 options->cpu = TARGET_CPU_WASM32;
             } else {
-                return usage_error("--target needs windows, linux, android, or wasip1-wasm, got ", target);
+                return usage_error("--target needs windows, linux, darwin, android, or wasip1-wasm, got ", target);
             }
             target_selected = true;
         } else if (strcmp(argument, "-I") == 0) {
@@ -159,9 +169,9 @@ bool parse_options(int argc, char **argv, Options *options) {
     if (options->run && (options->target != host_target() || options->cpu != host_cpu())) {
         return usage_error("--run requires the host target", "");
     }
-    if (options->cpu == TARGET_CPU_ARM64 && options->target == TARGET_LINUX) {
+    if (options->cpu == TARGET_CPU_ARM64 && (options->target == TARGET_LINUX || options->target == TARGET_DARWIN)) {
         if (options->dll || options->zen3 || options->window_program > 0) {
-            return usage_error("linux-arm64 requires native Linux output with default CPU tuning", "");
+            return usage_error("ARM64 native output requires default CPU tuning", "");
         }
     }
     if (options->cpu == TARGET_CPU_RISCV64) {

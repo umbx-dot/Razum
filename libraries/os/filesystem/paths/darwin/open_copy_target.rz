@@ -1,0 +1,34 @@
+import (
+    darwin
+    text
+)
+
+func open_copy_target(to string, temporary []char, mode int) int {
+    var prefix int = find_last_char(to, "/") + 1
+    if prefix + 33 > temporary.length {
+        return -1
+    }
+    for index := 0; index < prefix; index++ {
+        temporary[index] = to[index]
+    }
+    temporary[prefix] = "\0"
+    var stem int = concat(temporary, ".razum-copy-")
+    var digits [21]char
+    for attempt := 0; attempt < 64; attempt++ {
+        var nonce u64 = 0
+        if darwin_getentropy(int(&nonce), 8) != 0 {
+            return -1
+        }
+        ulong_to_text(digits, nonce)
+        temporary[stem] = "\0"
+        concat(temporary, digits)
+        var fd int = darwin_open(int(&temporary[0]), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+        if fd >= 0 {
+            return fd
+        }
+        if darwin_errno() != EEXIST {
+            return -1
+        }
+    }
+    return -1
+}

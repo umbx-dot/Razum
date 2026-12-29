@@ -1,0 +1,24 @@
+import (
+    darwin
+    net.types
+)
+
+func net_accept_nonblock(socket int, peer *NetAddress) int {
+    var bytes *byte = nil
+    var length *i32 = nil
+    if peer != nil {
+        peer.length = i32(peer.bytes.length)
+        bytes = &peer.bytes[0]
+        length = &peer.length
+    }
+    var accepted int = darwin_accept(socket, int(bytes), int(length))
+    if accepted < 0 {
+        if peer != nil {
+            peer.length = 0
+        }
+        return net_darwin_result_int(accepted)
+    }
+    net_darwin_setup_socket(accepted, true)
+    net_darwin_from_bsd(peer)
+    return accepted
+}

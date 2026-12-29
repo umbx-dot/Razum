@@ -1,0 +1,17 @@
+import (
+    darwin
+)
+
+func time_darwin_ticks(clock int, nanoseconds bool) int {
+    var ts [2]int
+    if darwin_clock_gettime(clock, int(&ts[0])) != 0 {
+        return -1
+    }
+    const maximum int = 9223372036854775807
+    var whole int = ts[0] * (nanoseconds ? 1000000000 : 1000000)
+    var fraction int = nanoseconds ? ts[1] : ts[1] / 1000
+    if whole > maximum - fraction {
+        return -1
+    }
+    return whole + fraction
+}

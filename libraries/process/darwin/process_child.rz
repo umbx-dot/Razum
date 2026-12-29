@@ -1,0 +1,82 @@
+import (
+    darwin
+    darwin.sys
+    text
+)
+
+func process_child(command string, directory string, limits ProcessLimits, input i32, output i32, report i32, tasks int, executable_fd int) {
+    _ = limits
+    _ = tasks
+    if input != 0 {
+        darwin_dup2(int(input), 0)
+    } else {
+        darwin_fcntl(0, F_SETFD, 0)
+    }
+    if output != 1 {
+        darwin_dup2(int(output), 1)
+    } else {
+        darwin_fcntl(1, F_SETFD, 0)
+    }
+    if output != 2 {
+        darwin_dup2(int(output), 2)
+    } else {
+        darwin_fcntl(2, F_SETFD, 0)
+    }
+    var error i32 = 0
+    if length(directory) > 0 {
+        if i32(darwin_chdir(int((*char)(directory)))) < 0 {
+            error = -i32(darwin_errno())
+        }
+    }
+    var storage [8192]char
+    var arguments [256]*char
+    if error == 0 && process_arguments(command, storage, arguments) == 0 {
+        error = -2
+    }
+    if error == 0 {
+        var program string = string(&storage[0])
+        if executable_fd >= 0 {
+            error = -78
+        } else if find_char(program, "/") >= 0 {
+            if i32(darwin_execve(int(arguments[0]), int(&arguments[0]), process_environment())) < 0 {
+                error = -i32(darwin_errno())
+            }
+        } else {
+            var search [4096]char
+            if environment_value("PATH", search) <= 0 {
+                copy(search, "/usr/local/bin:/usr/bin:/bin")
+            }
+            error = -2
+            var at int = 0
+            var candidate [4096]char
+            for search[at] != "\0" || at == 0 {
+                var used int = 0
+                for search[at] != "\0" && search[at] != ":" && used < 3000 {
+                    candidate[used] = search[at]
+                    used++
+                    at++
+                }
+                if used == 0 {
+                    candidate[0] = "."
+                    used = 1
+                }
+                candidate[used] = "/"
+                candidate[used + 1] = "\0"
+                concat(candidate, program)
+                if i32(darwin_execve(int(&candidate[0]), int(&arguments[0]), process_environment())) < 0 {
+                    var code i32 = i32(darwin_errno())
+                    if code != 2 || error == -2 {
+                        error = -code
+                    }
+                }
+                if search[at] == ":" {
+                    at++
+                } else {
+                    break
+                }
+            }
+        }
+    }
+    darwin_write(int(report), int(&error), 4)
+    darwin_exit(127)
+}

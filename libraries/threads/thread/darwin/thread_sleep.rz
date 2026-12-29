@@ -1,0 +1,16 @@
+import (
+    darwin
+    darwin.sys
+    threads.coro_hooks
+)
+
+func thread_sleep(milliseconds u32) {
+    if coro_sleep_ms(milliseconds) {
+        return
+    }
+    var time [2]int
+    time[0] = int(milliseconds / 1000)
+    time[1] = int(milliseconds % 1000) * 1000000
+    for i32(darwin_nanosleep(int(&time[0]), int(&time[0]))) < 0 && i32(darwin_errno()) == EINTR {
+    }
+}

@@ -1,0 +1,96 @@
+import (
+    darwin.sys
+    text
+)
+
+var __os_env_keys [128]*char
+var __os_env_vals [128]*char
+var __os_env_count int = 0
+
+func os_dup_cstr(s string) *char {
+    var n int = length(s)
+    var buf *char = new(char, n + 1)
+    if buf == nil {
+        return nil
+    }
+    for i := 0; i < n; i++ {
+        buf[i] = s[i]
+    }
+    buf[n] = "\0"
+    return buf
+}
+
+func os_env_lookup(key string) *char {
+    for i := 0; i < __os_env_count; i++ {
+        if __os_env_keys[i] != nil && equals(string(__os_env_keys[i]), key) {
+            return __os_env_vals[i]
+        }
+    }
+    return nil
+}
+
+func os_setenv(key string, value string) error {
+    darwin_setenv(int((*char)(key)), int((*char)(value)), 1)
+    for i := 0; i < __os_env_count; i++ {
+        if __os_env_keys[i] != nil && equals(string(__os_env_keys[i]), key) {
+            var nval *char = os_dup_cstr(value)
+            if nval == nil {
+                return "out of memory"
+            }
+            if __os_env_vals[i] != nil {
+                free(__os_env_vals[i])
+            }
+            __os_env_vals[i] = nval
+            return nil
+        }
+    }
+    if __os_env_count >= 128 {
+        return "environment override table full"
+    }
+    var nkey *char = os_dup_cstr(key)
+    var nval *char = os_dup_cstr(value)
+    if nkey == nil || nval == nil {
+        if nkey != nil {
+            free(nkey)
+        }
+        if nval != nil {
+            free(nval)
+        }
+        return "out of memory"
+    }
+    __os_env_keys[__os_env_count] = nkey
+    __os_env_vals[__os_env_count] = nval
+    __os_env_count++
+    return nil
+}
+
+func os_create_exclusive(path string) bool {
+    var fd int = darwin_open(int((*char)(path)), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384)
+    if fd < 0 {
+        return false
+    }
+    darwin_close(fd)
+    return true
+}
+
+func os_hostname(buf []char) int {
+    if buf.length <= 1 {
+        return 0
+    }
+    if darwin_gethostname(int(&buf[0]), buf.length - 1) == 0 {
+        buf[buf.length - 1] = "\0"
+        return length(string(&buf[0]))
+    }
+    return environment_value("HOSTNAME", buf)
+}
+
+func os_on_signal(sig int, handler func(int)) bool {
+    if sig <= 0 || sig >= 64 {
+        return false
+    }
+    if handler == nil {
+        darwin_signal(sig, 0)
+        return true
+    }
+    return false
+}

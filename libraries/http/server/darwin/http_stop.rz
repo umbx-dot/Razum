@@ -1,0 +1,10 @@
+import (
+    http.state
+)
+
+func http_stop(server *HttpServer) {
+    if server.stopping || !server.running {
+        return
+    }
+    server.stopping = true
+}

@@ -1,0 +1,16 @@
+import (
+    darwin
+)
+
+func rename(from string, to string) bool {
+    if darwin_rename(int((*char)(from)), int((*char)(to))) == 0 {
+        return true
+    }
+    if darwin_errno() == EXDEV {
+        if !copy_regular_file(from, to, true) {
+            return false
+        }
+        return delete_file(from)
+    }
+    return false
+}

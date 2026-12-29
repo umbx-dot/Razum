@@ -1,0 +1,12 @@
+import (
+    darwin
+)
+
+func net_set_blocking(socket int, blocking bool) i32 {
+    var flags int = darwin_fcntl(socket, F_GETFL, 0)
+    if flags < 0 {
+        return net_darwin_result(flags)
+    }
+    var next int = blocking ? ((flags & O_NONBLOCK) != 0 ? flags - O_NONBLOCK : flags) : (flags | O_NONBLOCK)
+    return net_darwin_result(darwin_fcntl(socket, F_SETFL, next))
+}

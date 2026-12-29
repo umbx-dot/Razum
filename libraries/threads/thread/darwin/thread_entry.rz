@@ -1,0 +1,4 @@
+func darwin_thread_entry(parameter int) int {
+    darwin_thread_run(parameter)
+    return 0
+}

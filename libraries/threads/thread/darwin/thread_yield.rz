@@ -1,0 +1,7 @@
+import (
+    darwin.sys
+)
+
+func thread_yield() {
+    darwin_sched_yield()
+}

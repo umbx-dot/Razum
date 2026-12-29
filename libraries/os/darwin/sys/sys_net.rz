@@ -1,0 +1,176 @@
+func darwin_socket(domain int, kind int, proto int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .domain]
+        mov rsi, qword [rsp + 16 + .kind]
+        mov rdx, qword [rsp + 16 + .proto]
+        call rz@darwin_socket
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_connect(sock int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .addr]
+        mov rdx, qword [rsp + 16 + .alen]
+        call rz@darwin_connect
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_bind(sock int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .addr]
+        mov rdx, qword [rsp + 16 + .alen]
+        call rz@darwin_bind
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_listen(sock int, backlog int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .backlog]
+        call rz@darwin_listen
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_accept(sock int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .addr]
+        mov rdx, qword [rsp + 16 + .alen]
+        call rz@darwin_accept
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_setsockopt(sock int, level int, opt int, val int, vlen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .level]
+        mov rdx, qword [rsp + 16 + .opt]
+        mov rcx, qword [rsp + 16 + .val]
+        mov r8, qword [rsp + 16 + .vlen]
+        call rz@darwin_setsockopt
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_getsockopt(sock int, level int, opt int, val int, vlen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .level]
+        mov rdx, qword [rsp + 16 + .opt]
+        mov rcx, qword [rsp + 16 + .val]
+        mov r8, qword [rsp + 16 + .vlen]
+        call rz@darwin_getsockopt
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_getsockname(sock int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .addr]
+        mov rdx, qword [rsp + 16 + .alen]
+        call rz@darwin_getsockname
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_sendto(sock int, buf int, count int, flags int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .buf]
+        mov rdx, qword [rsp + 16 + .count]
+        mov rcx, qword [rsp + 16 + .flags]
+        mov r8, qword [rsp + 16 + .addr]
+        mov r9, qword [rsp + 16 + .alen]
+        call rz@darwin_sendto
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_recvfrom(sock int, buf int, count int, flags int, addr int, alen int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .buf]
+        mov rdx, qword [rsp + 16 + .count]
+        mov rcx, qword [rsp + 16 + .flags]
+        mov r8, qword [rsp + 16 + .addr]
+        mov r9, qword [rsp + 16 + .alen]
+        call rz@darwin_recvfrom
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_shutdown(sock int, how int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .sock]
+        mov rsi, qword [rsp + 16 + .how]
+        call rz@darwin_shutdown
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_poll(fds int, nfds int, timeout int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fds]
+        mov rsi, qword [rsp + 16 + .nfds]
+        mov rdx, qword [rsp + 16 + .timeout]
+        call rz@darwin_poll
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_fcntl(fd int, cmd int, arg int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        mov rsi, qword [rsp + 16 + .cmd]
+        mov rdx, qword [rsp + 16 + .arg]
+        call rz@darwin_fcntl
+        pop rdi
+        pop rsi
+    }
+}

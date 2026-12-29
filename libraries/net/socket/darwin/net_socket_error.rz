@@ -1,0 +1,10 @@
+import (
+    darwin
+)
+
+func net_socket_error(socket int) i32 {
+    var error i32 = 0
+    var size i32 = sizeof(i32)
+    var result i32 = net_get_option(socket, i32(SOL_SOCKET), i32(SO_ERROR), (*byte)(&error), &size)
+    return result < 0 ? result : -error
+}

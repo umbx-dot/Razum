@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func create_directory(path string) bool {
+    return darwin_mkdir(int((*char)(path)), 511) == 0 || is_directory(path)
+}

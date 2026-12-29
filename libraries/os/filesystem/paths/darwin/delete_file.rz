@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func delete_file(path string) bool {
+    return darwin_unlink(int((*char)(path))) == 0
+}

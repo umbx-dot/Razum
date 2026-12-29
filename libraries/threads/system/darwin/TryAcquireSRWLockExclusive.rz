@@ -1,0 +1,7 @@
+import (
+    threads.atomic
+)
+
+func TryAcquireSRWLockExclusive(lock *int) byte {
+    return atomic_compare_exchange(lock, 0, 1) ? byte(1) : byte(0)
+}

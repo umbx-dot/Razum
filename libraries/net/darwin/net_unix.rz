@@ -1,0 +1,65 @@
+import (
+    darwin
+    text
+)
+
+func net_unix_open_listen(path string) (int, error) {
+    var size int = length(path)
+    if size <= 0 || size > 103 {
+        return -1, "invalid unix socket path"
+    }
+    var sock int = darwin_socket(AF_UNIX, SOCK_STREAM, 0)
+    if sock < 0 {
+        return -1, "cannot open unix socket"
+    }
+    darwin_fcntl(sock, F_SETFD, FD_CLOEXEC)
+    var one i32 = 1
+    darwin_setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, int(&one), sizeof(i32))
+    darwin_unlink(int((*char)(path)))
+    var addr [106]byte
+    for i := i32(0); i < 106; i++ {
+        addr[i] = 0
+    }
+    addr[0] = byte(size + 3)
+    addr[1] = byte(AF_UNIX)
+    for i := 0; i < size; i++ {
+        addr[i + 2] = byte(path[i])
+    }
+    if darwin_bind(sock, int(&addr[0]), size + 3) < 0 {
+        darwin_close(sock)
+        return -1, "unix bind failed"
+    }
+    if darwin_listen(sock, 128) < 0 {
+        darwin_close(sock)
+        return -1, "unix listen failed"
+    }
+    return sock, nil
+}
+
+func net_unix_open_dial(path string) (int, error) {
+    var size int = length(path)
+    if size <= 0 || size > 103 {
+        return -1, "invalid unix socket path"
+    }
+    var sock int = darwin_socket(AF_UNIX, SOCK_STREAM, 0)
+    if sock < 0 {
+        return -1, "cannot open unix socket"
+    }
+    darwin_fcntl(sock, F_SETFD, FD_CLOEXEC)
+    var one i32 = 1
+    darwin_setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, int(&one), sizeof(i32))
+    var addr [106]byte
+    for i := i32(0); i < 106; i++ {
+        addr[i] = 0
+    }
+    addr[0] = byte(size + 3)
+    addr[1] = byte(AF_UNIX)
+    for i := 0; i < size; i++ {
+        addr[i + 2] = byte(path[i])
+    }
+    if darwin_connect(sock, int(&addr[0]), size + 3) < 0 {
+        darwin_close(sock)
+        return -1, "unix connect failed"
+    }
+    return sock, nil
+}

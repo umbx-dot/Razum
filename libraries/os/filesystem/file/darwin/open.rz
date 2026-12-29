@@ -1,0 +1,27 @@
+import (
+    darwin
+)
+
+func open(file File, path string, mode string) bool {
+    var flags int = O_RDONLY | O_CLOEXEC
+    if mode[0] == "w" {
+        flags = O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC
+    } else if mode[0] == "a" {
+        flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC
+    }
+    file.handle = darwin_open(int((*char)(path)), flags, 420)
+    file.used = 0
+    file.position = 0
+    file.writing = mode[0] != "r"
+    file.failed = false
+    if file.handle < 0 {
+        file.handle = -1
+        return false
+    }
+    if mode[0] == "a" && darwin_lseek(file.handle, 0, SEEK_END) < 0 {
+        darwin_close(file.handle)
+        file.handle = -1
+        return false
+    }
+    return true
+}

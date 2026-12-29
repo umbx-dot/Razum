@@ -1,0 +1,16 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func process_kill_pid(pid int) error {
+    if i32(darwin_kill(pid, SIGKILL)) < 0 {
+        return "cannot kill process"
+    }
+    return nil
+}
+
+func process_cpu_count() int {
+    var count int = int(i32(darwin_sysconf(_SC_NPROCESSORS_ONLN)))
+    return count > 0 ? count : 1
+}

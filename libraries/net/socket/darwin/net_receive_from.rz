@@ -1,0 +1,18 @@
+import (
+    darwin
+    net.types
+)
+
+func net_receive_from(socket int, data *byte, capacity i32, source *NetAddress) i32 {
+    if capacity < 0 || capacity > 0 && data == nil || source == nil {
+        return NET_INVALID
+    }
+    source.length = i32(source.bytes.length)
+    var count int = darwin_recvfrom(socket, int(data), capacity, 0, int(&source.bytes[0]), int(&source.length))
+    if count < 0 {
+        source.length = 0
+        return net_darwin_result(count)
+    }
+    net_darwin_from_bsd(source)
+    return i32(count)
+}

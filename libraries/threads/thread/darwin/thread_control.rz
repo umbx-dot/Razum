@@ -1,0 +1,8 @@
+type ThreadControl struct {
+    work func(int)
+    argument int
+    user_work func(int)
+    user_argument int
+    pthread int
+    state int
+}

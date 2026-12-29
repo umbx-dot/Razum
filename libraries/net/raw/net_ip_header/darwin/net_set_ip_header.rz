@@ -1,0 +1,16 @@
+import (
+    darwin
+    net.socket
+    net.types
+)
+
+func net_set_ip_header(socket int, family i32) i32 {
+    var enabled i32 = 1
+    if family == NET_IPV4 {
+        return net_set_option(socket, i32(IPPROTO_IP), i32(IP_HDRINCL), (*byte)(&enabled), sizeof(i32))
+    }
+    if family == NET_IPV6 {
+        return NET_UNSUPPORTED
+    }
+    return NET_INVALID
+}

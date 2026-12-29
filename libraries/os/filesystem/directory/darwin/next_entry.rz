@@ -1,0 +1,42 @@
+import (
+    darwin
+)
+
+func next_entry(directory Directory, name []char) bool {
+    for directory.handle != 0 {
+        var ent int = darwin_readdir(directory.handle)
+        if ent == 0 {
+            break
+        }
+        var raw *byte = (*byte)(ent)
+        var kind int = int(raw[20])
+        var dname *char = (*char)(ent + 21)
+        var is_dot bool = dname[0] == "." && (dname[1] == "\0" || dname[1] == "." && dname[2] == "\0")
+        if !is_dot {
+            var count int = 0
+            for dname[count] != "\0" && count < name.length - 1 {
+                name[count] = dname[count]
+                count++
+            }
+            name[count] = "\0"
+            var plen int = directory.base_len
+            var j int = 0
+            for dname[j] != "\0" && plen + j < directory.entry_path.length - 1 {
+                directory.entry_path[plen + j] = dname[j]
+                j++
+            }
+            directory.entry_path[plen + j] = "\0"
+            directory.entry_len = plen + j
+            if kind != DT_UNKNOWN {
+                directory.entry_is_dir = kind == DT_DIR
+            } else {
+                var st DarwinStat
+                directory.entry_is_dir = darwin_stat(int(&directory.entry_path[0]), int(&st)) == 0 && (int(st.mode) & S_IFMT) == S_IFDIR
+            }
+            return true
+        }
+    }
+    directory.entry_len = 0
+    name[0] = "\0"
+    return false
+}

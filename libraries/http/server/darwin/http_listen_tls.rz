@@ -1,0 +1,43 @@
+import (
+    http.state
+    crypt.certificate
+    darwin
+)
+
+func http_listen_tls(server *HttpServer, host string, port i32, certificate_file string, password string) bool {
+    var file int = darwin_open(int(certificate_file), O_RDONLY | O_CLOEXEC, 0)
+    if file < 0 {
+        http_last_error = u32(darwin_errno())
+        return false
+    }
+    var data [65536]byte
+    var size int = 0
+    for size < data.length {
+        var got int = darwin_read(file, int(&data[size]), data.length - size)
+        if got < 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
+        }
+        if got == 0 {
+            break
+        }
+        size += got
+    }
+    darwin_close(file)
+    var certificate *Pfx = new(Pfx)
+    if size == data.length || !pfx_parse(certificate, &data[0], size, password) {
+        http_last_error = 1
+        free(certificate.certificates)
+        free(certificate)
+        return false
+    }
+    if !http_open_listener(server, host, port, true) {
+        free(certificate.certificates)
+        free(certificate)
+        return false
+    }
+    server.listeners[server.listener_count - 1].certificate = certificate
+    return true
+}

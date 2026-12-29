@@ -5,6 +5,7 @@
 typedef enum {
     TARGET_WINDOWS,
     TARGET_LINUX,
+    TARGET_DARWIN,
 } Target;
 
 typedef enum {

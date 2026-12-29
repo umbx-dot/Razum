@@ -1,0 +1,21 @@
+import (
+    http.state
+    http.memory
+)
+
+func http_sealed_append(worker *HttpWorker, data *byte, length int) {
+    var needed int = worker.sealed_used + length
+    if needed > worker.sealed_capacity {
+        var size int = worker.sealed_capacity * 2
+        for size < needed {
+            size *= 2
+        }
+        var bigger *char = new(char, size)
+        http_copy(bigger, worker.sealed, worker.sealed_used)
+        free(worker.sealed)
+        worker.sealed = bigger
+        worker.sealed_capacity = size
+    }
+    http_copy(&worker.sealed[worker.sealed_used], (*char)(data), length)
+    worker.sealed_used = needed
+}

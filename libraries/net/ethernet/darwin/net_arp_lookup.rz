@@ -1,0 +1,11 @@
+import (
+    net.address
+    net.types
+)
+
+func net_arp_lookup(target *NetAddress, mac []byte) i32 {
+    if mac.length < 6 || net_address_family(target) != NET_IPV4 {
+        return NET_INVALID
+    }
+    return NET_UNSUPPORTED
+}

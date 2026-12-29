@@ -1,0 +1,10 @@
+import (
+    net.types
+)
+
+func net_ethernet_address(address *NetAddress, interface_index i32, ethertype i32, mac *byte) bool {
+    if address != nil {
+        address.length = 0
+    }
+    return false
+}

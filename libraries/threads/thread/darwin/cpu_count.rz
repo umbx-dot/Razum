@@ -1,0 +1,9 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func cpu_count() i32 {
+    var count i32 = i32(darwin_sysconf(_SC_NPROCESSORS_ONLN))
+    return count > 0 ? count : i32(1)
+}

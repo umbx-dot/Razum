@@ -1,0 +1,11 @@
+import (
+    darwin
+    net.types
+)
+
+func net_wait_many(items []NetPollState, count i32, timeout_ms i32) i32 {
+    if count <= 0 || count > items.length || timeout_ms < -1 {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_poll(int(&items[0]), count, timeout_ms))
+}

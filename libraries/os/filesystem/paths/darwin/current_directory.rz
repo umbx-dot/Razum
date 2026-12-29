@@ -1,0 +1,12 @@
+import (
+    darwin
+    text
+)
+
+func current_directory(target []char) int {
+    if darwin_getcwd(int(&target[0]), target.length) == 0 {
+        target[0] = "\0"
+        return 0
+    }
+    return length(target)
+}

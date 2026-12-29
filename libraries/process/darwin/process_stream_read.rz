@@ -1,0 +1,18 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func process_stream_read(stream ProcessStream, bytes *byte, capacity i32) i32 {
+    if stream.child <= 0 || bytes == nil || capacity <= 0 {
+        return -1
+    }
+    var count int = darwin_read(stream.output, int(bytes), capacity)
+    for count < 0 && i32(darwin_errno()) == EINTR {
+        count = darwin_read(stream.output, int(bytes), capacity)
+    }
+    if count < 0 && i32(darwin_errno()) == EAGAIN {
+        return 0
+    }
+    return count > 0 ? i32(count) : i32(-1)
+}

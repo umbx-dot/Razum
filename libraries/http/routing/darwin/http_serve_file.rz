@@ -1,0 +1,63 @@
+import (
+    http.state
+    http.respond
+    darwin
+    text
+)
+
+func http_serve_file(route *HttpRoute, request *HttpRequest, response *HttpResponse) {
+    var rest string = request.rest
+    if contains(rest, "..") || find_char(rest, "\\") >= 0 || find_char(rest, ":") >= 0 {
+        http_status(response, 403)
+        http_text(response, "Forbidden")
+        return
+    }
+    var path [1024]char
+    copy(path, route.directory)
+    if !ends_with(path, "/") {
+        concat(path, "/")
+    }
+    var added int = concat(path, rest)
+    var size int = length(rest)
+    if size == 0 || rest[size - 1] == "/" {
+        added = concat(path, "index.html")
+    }
+    if added >= path.length - 1 {
+        http_status(response, 414)
+        http_text(response, "URI Too Long")
+        return
+    }
+    var file int = darwin_open(int(&path[0]), O_RDONLY | O_CLOEXEC, 0)
+    var status DarwinStat
+    if file < 0 || darwin_fstat(file, int(&status)) != 0 || (int(status.mode) & S_IFMT) != S_IFREG {
+        if file >= 0 {
+            darwin_close(file)
+        }
+        http_status(response, 404)
+        http_text(response, "Not Found")
+        return
+    }
+    var file_size int = status.size
+    response.content_type = http_mime_type(path)
+    if request.head {
+        response.body_length = file_size
+        darwin_close(file)
+        return
+    }
+    response.body_length = 0
+    var chunk [65536]char
+    for response.body_length < file_size {
+        var read int = darwin_read(file, int(&chunk[0]), chunk.length)
+        if read < 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
+        }
+        if read == 0 {
+            break
+        }
+        http_write_bytes(response, chunk, read)
+    }
+    darwin_close(file)
+}

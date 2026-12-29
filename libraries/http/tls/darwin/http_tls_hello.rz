@@ -1,0 +1,135 @@
+import (
+    http.state
+    crypt.hash
+    crypt.kdf
+    crypt.exchange
+    crypt.random
+)
+
+func http_tls_hello(worker *HttpWorker, connection *HttpConnection, body *byte, length int) bool {
+    var tls *HttpTls = connection.tls
+    if length < 4 || body[0] != 1 || http_tls_number(body, 1, 3) + 4 > length {
+        return false
+    }
+    var end int = 4 + http_tls_number(body, 1, 3)
+    var at int = 4 + 2 + 32
+    var session_length int = body[at]
+    var session int = at + 1
+    at = session + session_length
+    var suites int = http_tls_number(body, at, 2)
+    var has_suite bool = false
+    var has_suite12 bool = false
+    for index := 0; index < suites; index += 2 {
+        var suite int = http_tls_number(body, at + 2 + index, 2)
+        has_suite = has_suite || suite == 4865
+        has_suite12 = has_suite12 || suite == 49195
+    }
+    at += 2 + suites
+    at += 1 + body[at]
+    var extensions_end int = at + 2 + http_tls_number(body, at, 2)
+    at += 2
+    var tls13 bool = false
+    var has_scheme bool = false
+    var has_group bool = false
+    var share int = -1
+    for at + 4 <= extensions_end && extensions_end <= end {
+        var kind int = http_tls_number(body, at, 2)
+        var size int = http_tls_number(body, at + 2, 2)
+        var data int = at + 4
+        if kind == 43 {
+            for index := 1; index < 1 + body[data]; index += 2 {
+                tls13 = tls13 || http_tls_number(body, data + index, 2) == 772
+            }
+        } else if kind == 10 {
+            for index := 2; index < 2 + http_tls_number(body, data, 2); index += 2 {
+                has_group = has_group || http_tls_number(body, data + index, 2) == 29
+            }
+        } else if kind == 13 {
+            for index := 2; index < 2 + http_tls_number(body, data, 2); index += 2 {
+                has_scheme = has_scheme || http_tls_number(body, data + index, 2) == 1027
+            }
+        } else if kind == 51 {
+            var entry int = data + 2
+            for entry + 4 <= data + size {
+                var group int = http_tls_number(body, entry, 2)
+                var key_length int = http_tls_number(body, entry + 2, 2)
+                if group == 29 && key_length == 32 {
+                    share = entry + 4
+                }
+                entry += 4 + key_length
+            }
+        }
+        at = data + size
+    }
+    if !tls13 {
+        return has_suite12 && has_scheme && has_group && http_tls12_hello(worker, connection, body, end)
+    }
+    if !has_suite || !has_scheme || share < 0 || session_length > 32 {
+        return false
+    }
+    tls.version = 13
+    hash_start(tls.transcript, Hash.SHA256)
+    hash_update(tls.transcript, body, end)
+    var secret_key [32]byte
+    var public_key [32]byte
+    var shared [32]byte
+    if !secure_bytes(&secret_key[0], 32) {
+        return false
+    }
+    x25519_public(&public_key[0], &secret_key[0])
+    x25519(&shared[0], &secret_key[0], &body[share])
+    var message [256]byte
+    var random [32]byte
+    secure_bytes(&random[0], 32)
+    var position int = http_tls_put(message, 0, 2, 1)
+    var length_at int = position
+    position = http_tls_put(message, position, 0, 3)
+    position = http_tls_put(message, position, 771, 2)
+    position = http_tls_put_bytes(message, position, &random[0], 32)
+    position = http_tls_put(message, position, session_length, 1)
+    position = http_tls_put_bytes(message, position, &body[session], session_length)
+    position = http_tls_put(message, position, 4865, 2)
+    position = http_tls_put(message, position, 0, 1)
+    position = http_tls_put(message, position, 46, 2)
+    position = http_tls_put(message, position, 43, 2)
+    position = http_tls_put(message, position, 2, 2)
+    position = http_tls_put(message, position, 772, 2)
+    position = http_tls_put(message, position, 51, 2)
+    position = http_tls_put(message, position, 36, 2)
+    position = http_tls_put(message, position, 29, 2)
+    position = http_tls_put(message, position, 32, 2)
+    position = http_tls_put_bytes(message, position, &public_key[0], 32)
+    http_tls_put(message, length_at, position - 4, 3)
+    hash_update(tls.transcript, &message[0], position)
+    var header [5]byte
+    http_tls_put(header, 0, 22, 1)
+    http_tls_put(header, 1, 771, 2)
+    http_tls_put(header, 3, position, 2)
+    http_sealed_append(worker, &header[0], 5)
+    http_sealed_append(worker, &message[0], position)
+    var change [6]byte = {20, 3, 3, 0, 1, 1}
+    http_sealed_append(worker, &change[0], 6)
+    var zeros [32]byte
+    for index := i32(0); index < 32; index++ {
+        zeros[index] = 0
+    }
+    var empty_hash [32]byte
+    hash(Hash.SHA256, empty_hash, &zeros[0], 0)
+    var early [32]byte
+    hkdf_extract(Hash.SHA256, early, &zeros[0], 0, &zeros[0], 32)
+    var derived [32]byte
+    http_tls_label(&early[0], "derived", &empty_hash[0], 32, derived, 32)
+    var handshake [32]byte
+    hkdf_extract(Hash.SHA256, handshake, &derived[0], 32, &shared[0], 32)
+    var transcript [32]byte
+    http_tls_snapshot(tls, transcript)
+    var client_secret [32]byte
+    var server_secret [32]byte
+    http_tls_label(&handshake[0], "c hs traffic", &transcript[0], 32, client_secret, 32)
+    http_tls_label(&handshake[0], "s hs traffic", &transcript[0], 32, server_secret, 32)
+    http_tls_traffic(&client_secret[0], tls.client_key, tls.client_iv)
+    http_tls_traffic(&server_secret[0], tls.server_key, tls.server_iv)
+    tls.client_sequence = 0
+    tls.server_sequence = 0
+    return http_tls13_send_flight(worker, connection, handshake, client_secret, server_secret, empty_hash, zeros)
+}

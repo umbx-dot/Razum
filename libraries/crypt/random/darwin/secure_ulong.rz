@@ -1,0 +1,13 @@
+import (
+    stdio
+    darwin
+)
+
+func secure_ulong() u64 {
+    var value u64 = 0
+    if !secure_bytes((*byte)(&value), 8) {
+        print_error("crypt: the system random number generator failed")
+        darwin_exit(3)
+    }
+    return value
+}

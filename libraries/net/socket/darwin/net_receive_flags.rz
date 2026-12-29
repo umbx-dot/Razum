@@ -1,0 +1,66 @@
+import (
+    darwin
+    net.address
+    net.types
+)
+
+func net_darwin_msg_flags(flags i32) i32 {
+    var native i32 = 0
+    if (flags & NET_MSG_OOB) != 0 {
+        native |= 1
+    }
+    if (flags & NET_MSG_PEEK) != 0 {
+        native |= 2
+    }
+    if (flags & NET_MSG_DONTROUTE) != 0 {
+        native |= 4
+    }
+    if (flags & NET_MSG_WAITALL) != 0 {
+        native |= 64
+    }
+    if (flags & NET_MSG_DONTWAIT) != 0 {
+        native |= 128
+    }
+    return native
+}
+
+func net_receive_flags(socket int, data *byte, capacity i32, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_recvfrom(socket, int(data), capacity, net_darwin_msg_flags(flags), 0, 0))
+}
+
+func net_peek(socket int, data *byte, capacity i32) i32 {
+    return net_receive_flags(socket, data, capacity, NET_MSG_PEEK)
+}
+
+func net_receive_from_flags(socket int, data *byte, capacity i32, source *NetAddress, flags i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil || source == nil {
+        return NET_INVALID
+    }
+    source.length = i32(source.bytes.length)
+    var count int = darwin_recvfrom(socket, int(data), capacity, net_darwin_msg_flags(flags), int(&source.bytes[0]), int(&source.length))
+    if count < 0 {
+        source.length = 0
+        return net_darwin_result(count)
+    }
+    net_darwin_from_bsd(source)
+    return i32(count)
+}
+
+func net_send_flags(socket int, data *byte, length i32, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_sendto(socket, int(data), length, net_darwin_msg_flags(flags), 0, 0))
+}
+
+func net_send_to_flags(socket int, data *byte, length i32, address *NetAddress, flags i32) i32 {
+    if length < 0 || length > 0 && data == nil || !net_valid_address(address) {
+        return NET_INVALID
+    }
+    var bsd NetAddress
+    net_darwin_to_bsd(address, &bsd)
+    return net_darwin_result(darwin_sendto(socket, int(data), length, net_darwin_msg_flags(flags), int(&bsd.bytes[0]), bsd.length))
+}

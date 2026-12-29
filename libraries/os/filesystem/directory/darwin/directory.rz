@@ -1,0 +1,7 @@
+type Directory struct {
+    handle int
+    entry_is_dir bool
+    entry_len int
+    entry_path [2048]char
+    base_len int
+}

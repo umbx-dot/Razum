@@ -1,0 +1,11 @@
+import (
+    darwin
+    net.types
+)
+
+func net_get_option(socket int, level i32, option i32, data *byte, length *i32) i32 {
+    if length == nil || *length < 0 || *length > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_getsockopt(socket, level, option, int(data), int(length)))
+}

@@ -1,0 +1,18 @@
+import (
+    darwin
+    net.types
+)
+
+func net_local_address(socket int, address *NetAddress) i32 {
+    if address == nil {
+        return NET_INVALID
+    }
+    address.length = i32(address.bytes.length)
+    var result int = darwin_getsockname(socket, int(&address.bytes[0]), int(&address.length))
+    if result < 0 {
+        address.length = 0
+        return net_darwin_result(result)
+    }
+    net_darwin_from_bsd(address)
+    return 0
+}

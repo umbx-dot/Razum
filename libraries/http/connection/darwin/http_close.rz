@@ -1,0 +1,29 @@
+import (
+    http.state
+    darwin
+    threads
+)
+
+func http_close(worker *HttpWorker, connection *HttpConnection) {
+    if connection.previous != nil {
+        connection.previous.next = connection.next
+    } else {
+        worker.connections = connection.next
+    }
+    if connection.next != nil {
+        connection.next.previous = connection.previous
+    }
+    darwin_close(connection.socket)
+    if connection.pending != nil {
+        free(connection.pending)
+    }
+    if connection.outgoing != nil {
+        free(connection.outgoing)
+    }
+    if connection.tls != nil {
+        free(connection.tls.raw)
+        free(connection.tls)
+    }
+    atomic_add(&connection.server.connection_count, -1)
+    free(connection)
+}

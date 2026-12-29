@@ -28,6 +28,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
                           function->return_type == TYPE_VOID) &&
                          (function->parameters.count == 0 || program->arguments);
 #ifdef RAZUM_ARM64_ENCODER
+        if (arm64 && program->darwin && darwin_arm64_leaf(program, pending)) {
+            continue;
+        }
         if (arm64 && (internal_linux_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
                       internal_arm64_thread_primitive(program, pending) || internal_arm64_crypto_leaf(program, pending, console))) {
             continue;

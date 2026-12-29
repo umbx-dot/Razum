@@ -1,0 +1,3 @@
+func copy_file(from string, to string) bool {
+    return copy_regular_file(from, to, false)
+}

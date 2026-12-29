@@ -1,0 +1,23 @@
+import (
+    "stdio"
+    "os"
+    "text"
+    "flag"
+)
+
+func main(args []string) int {
+    mode := flag.String("mode", "default", "run mode")
+    num := flag.Int("num", 7, "test number")
+    ferr := flag.Parse(args)
+    if ferr != nil {
+        print("flag_err:", ferr)
+        return 41
+    }
+    var env string = os.Getenv("RAZUM_TEST_ENV")
+    print("argc=", args.length, " mode=", *mode, " num=", *num, " env=", env)
+    if equals(*mode, "full") && *num == 21 && equals(env, "mac_ok") {
+        print("ARGS_MAIN_OK")
+        return 0
+    }
+    return 42
+}

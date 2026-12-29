@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func net_listen(socket int, backlog i32) i32 {
+    return net_darwin_result(darwin_listen(socket, backlog))
+}

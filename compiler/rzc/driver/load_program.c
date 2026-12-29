@@ -340,8 +340,15 @@ static bool path_has_segment(const char *path, const char *name) {
     return false;
 }
 
+static bool is_darwin_shared_crypto(const char *path) {
+    return strncmp(path, "crypt/cipher/linux/", 19) == 0 ||
+           strncmp(path, "crypt/hash/linux/", 17) == 0 ||
+           strncmp(path, "crypt/hmac/linux/", 17) == 0 ||
+           strncmp(path, "crypt/kdf/linux/", 16) == 0;
+}
+
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
-    bool has_native_coro = cpu == TARGET_CPU_X64 ||
+    bool has_native_coro = (target != TARGET_DARWIN && cpu == TARGET_CPU_X64) ||
                            (target == TARGET_LINUX && (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64));
     if (path_has_segment(path, "native-coro") && !has_native_coro) {
         return false;
@@ -354,13 +361,25 @@ static bool fits_target(const char *path, Target target, TargetCPU cpu) {
     }
     if (cpu == TARGET_CPU_WASM32) {
         if (path_has_segment(path, "linux") || path_has_segment(path, "windows") ||
-            path_has_segment(path, "winsock") || path_has_segment(path, "filesystem") ||
-            path_has_segment(path, "os_fs")) {
+            path_has_segment(path, "winsock") || path_has_segment(path, "darwin") ||
+            path_has_segment(path, "filesystem") || path_has_segment(path, "os_fs")) {
             return false;
         }
         return true;
     }
     if (path_has_segment(path, "wasm")) {
+        return false;
+    }
+    if (target == TARGET_DARWIN) {
+        if (path_has_segment(path, "windows") || path_has_segment(path, "winsock")) {
+            return false;
+        }
+        if (path_has_segment(path, "linux") && !is_darwin_shared_crypto(path)) {
+            return false;
+        }
+        return true;
+    }
+    if (path_has_segment(path, "darwin")) {
         return false;
     }
     if (target == TARGET_WINDOWS) {
@@ -422,7 +441,7 @@ static const char *canonical_embedded_relative(const char *relative) {
     if (strcmp(relative, "fmt") == 0) {
         return "stdio";
     }
-    static const char *const OS_SUBMODULES[] = {"linux", "windows", "winsock", "filesystem"};
+    static const char *const OS_SUBMODULES[] = {"linux", "windows", "winsock", "darwin", "filesystem"};
     for (size_t i = 0; i < sizeof OS_SUBMODULES / sizeof OS_SUBMODULES[0]; i++) {
         size_t len = strlen(OS_SUBMODULES[i]);
         if (strncmp(relative, OS_SUBMODULES[i], len) == 0 &&
@@ -637,7 +656,7 @@ static const char *library_names(Target target, TargetCPU cpu) {
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const char *path = EMBEDDED_FILES[index].path;
         size_t length = strcspn(path, "/.");
-        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || (target == TARGET_LINUX && is_windows_only_library(path, length))) {
+        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || ((target == TARGET_LINUX || target == TARGET_DARWIN) && is_windows_only_library(path, length))) {
             continue;
         }
         char *name = arena_copy_text(path, length);
@@ -659,7 +678,7 @@ static void load_import(Loader *loader, Import *import) {
     const char *base = directory_of(import->source_path);
     size_t prefix_length = strlen(EMBEDDED_PREFIX);
     bool is_library_file = strncmp(base, EMBEDDED_PREFIX, prefix_length) == 0;
-    bool is_platform_library = strcmp(relative, "windows") == 0 || strcmp(relative, "linux") == 0;
+    bool is_platform_library = strcmp(relative, "windows") == 0 || strcmp(relative, "linux") == 0 || strcmp(relative, "darwin") == 0;
     bool found = is_platform_library ? false
                : is_library_file     ? load_embedded(loader, joined(base + prefix_length, relative, ""))
                                      : load_disk(loader, base, relative);
@@ -672,9 +691,9 @@ static void load_import(Loader *loader, Import *import) {
         compile_error(import->line, import->column, "the '%.*s' library requires native OS support and is not available on WebAssembly (wasip1-wasm)",
                       (int)strcspn(relative, "/"), relative);
     }
-    if (!found && loader->program->target == TARGET_LINUX && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
+    if (!found && (loader->program->target == TARGET_LINUX || loader->program->target == TARGET_DARWIN) && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
         diagnostic_source_path = import->source_path;
-        compile_error(import->line, import->column, "the %.*s library uses Windows and is not available in Linux programs yet (see docs/platforms.md)",
+        compile_error(import->line, import->column, "the %.*s library uses Windows and is not available on this target",
                       (int)strcspn(relative, "/"), relative);
     }
     if (!found && load_embedded(loader, relative)) {
@@ -689,7 +708,7 @@ static void load_import(Loader *loader, Import *import) {
             const char *path = EMBEDDED_FILES[index].path;
             size_t len = strcspn(path, "/.");
             if (has_suffix(path, ".rz") && fits_target(path, loader->program->target, loader->program->cpu) &&
-                !(loader->program->target == TARGET_LINUX && is_windows_only_library(path, len))) {
+                !((loader->program->target == TARGET_LINUX || loader->program->target == TARGET_DARWIN) && is_windows_only_library(path, len))) {
                 suggest_consider(&suggest, import->name, arena_copy_text(path, len));
             }
         }
@@ -740,7 +759,8 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
     size_t length = strlen(base);
     const char *folder = length == 0 ? "." : arena_copy_text(base, length - 1);
     PointerList paths = {0};
-    const char *platform = loader->program->target == TARGET_WINDOWS ? "windows" : "linux";
+    const char *platform = loader->program->target == TARGET_WINDOWS ? "windows" :
+                           loader->program->target == TARGET_DARWIN ? "darwin" : "linux";
     list_input_files(loader, folder, INPUT_MODULE_FOLDER, &paths);
     list_input_files(loader, joined(folder, "/", platform), INPUT_MODULE_FOLDER, &paths);
     const char *name = folder;

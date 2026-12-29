@@ -1,0 +1,28 @@
+import (
+    darwin
+    text
+)
+
+func open_directory(directory Directory, path string) bool {
+    directory.handle = darwin_opendir(int((*char)(path)))
+    directory.entry_is_dir = false
+    directory.entry_len = 0
+    directory.base_len = 0
+    if directory.handle == 0 {
+        return false
+    }
+    var n int = length(path)
+    if n >= 1024 {
+        n = 1023
+    }
+    for i := 0; i < n; i++ {
+        directory.entry_path[i] = path[i]
+    }
+    if n > 0 && directory.entry_path[n - 1] != "/" {
+        directory.entry_path[n] = "/"
+        n++
+    }
+    directory.entry_path[n] = "\0"
+    directory.base_len = n
+    return true
+}

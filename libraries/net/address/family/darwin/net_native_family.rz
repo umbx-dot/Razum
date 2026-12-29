@@ -1,0 +1,14 @@
+import (
+    net.types
+    darwin
+)
+
+func net_native_family(family i32) i32 {
+    if family == NET_IPV4 {
+        return i32(AF_INET)
+    }
+    if family == NET_IPV6 {
+        return i32(AF_INET6)
+    }
+    return NET_UNSUPPORTED
+}

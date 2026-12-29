@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func delete_directory(path string) bool {
+    return darwin_rmdir(int((*char)(path))) == 0
+}

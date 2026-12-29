@@ -1,0 +1,17 @@
+import (
+    darwin.sys
+    threads.atomic
+)
+
+func AcquireSRWLockExclusive(lock *int) {
+    var spins int = 0
+    for !atomic_compare_exchange(lock, 0, 1) {
+        if spins < 64 {
+            atomic_pause()
+            spins++
+        } else {
+            darwin_sched_yield()
+            spins = 0
+        }
+    }
+}

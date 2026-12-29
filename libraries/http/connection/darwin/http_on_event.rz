@@ -1,0 +1,35 @@
+import (
+    http.state
+    darwin
+    threads
+)
+
+const HTTP_DARWIN_POLLERR u32 = 8
+const HTTP_DARWIN_POLLHUP u32 = 16
+const HTTP_DARWIN_POLLNVAL u32 = 32
+
+func http_on_event(worker *HttpWorker, connection *HttpConnection, flags u32) {
+    if (flags & (HTTP_DARWIN_POLLERR | HTTP_DARWIN_POLLNVAL)) != 0 {
+        http_close(worker, connection)
+        return
+    }
+    if connection.outgoing != nil {
+        var state i32 = http_send_pending(connection)
+        if state == 1 {
+            return
+        }
+        if state == 2 {
+            http_close(worker, connection)
+            return
+        }
+        connection.last_active = GetTickCount64()
+        if connection.close_after_send {
+            darwin_shutdown(connection.socket, HTTP_DARWIN_SHUT_WR)
+            http_close(worker, connection)
+            return
+        }
+    }
+    if (flags & (u32(POLLIN) | HTTP_DARWIN_POLLHUP)) != 0 {
+        http_serve(worker, connection)
+    }
+}

@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func process_environment() int {
+    return int(environment_entries())
+}

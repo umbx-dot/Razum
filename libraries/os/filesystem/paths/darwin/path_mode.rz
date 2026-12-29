@@ -1,0 +1,11 @@
+import (
+    darwin
+)
+
+func path_mode(path string) int {
+    var st DarwinStat
+    if darwin_stat(int((*char)(path)), int(&st)) < 0 {
+        return -1
+    }
+    return int(st.mode) & S_IFMT
+}

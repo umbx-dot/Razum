@@ -1,0 +1,3 @@
+func http_wss_close_platform(socket *HttpWebSocket) {
+    _ = socket
+}

@@ -1,0 +1,30 @@
+import (
+    crypt.bytes
+    crypt.hash
+    crypt.hmac
+)
+
+func http_tls12_prf(secret *byte, secret_length int, label string, seed *byte, seed_length int, output []byte, length int) {
+    var label_seed [160]byte
+    var label_length int = 0
+    for label[label_length] != "\0" {
+        label_length++
+    }
+    var total int = http_tls_put_bytes(label_seed, 0, as_bytes(label), label_length)
+    total = http_tls_put_bytes(label_seed, total, seed, seed_length)
+    var chain [32]byte
+    hmac(Hash.SHA256, chain, secret, secret_length, &label_seed[0], total)
+    var joined [192]byte
+    var block [32]byte
+    var done int = 0
+    for done < length {
+        var at int = http_tls_put_bytes(joined, 0, &chain[0], 32)
+        at = http_tls_put_bytes(joined, at, &label_seed[0], total)
+        hmac(Hash.SHA256, block, secret, secret_length, &joined[0], at)
+        for index := i32(0); index < 32 && done < length; index++ {
+            output[done] = block[index]
+            done++
+        }
+        hmac(Hash.SHA256, chain, secret, secret_length, &chain[0], 32)
+    }
+}

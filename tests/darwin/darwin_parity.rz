@@ -1,0 +1,169 @@
+import (
+    "stdio"
+    "os"
+    "time"
+    "text"
+    "json"
+    "crypt"
+    "threads"
+    "net"
+    "process"
+)
+
+var tcp_ready int = 0
+
+func tcp_echo_server(ln *NetListener) {
+    atomic_store(&tcp_ready, 1)
+    conn, err := ln.Accept()
+    if err != nil {
+        return
+    }
+    defer conn.Close()
+    var buf [64]byte
+    n, rerr := conn.Read(buf)
+    if rerr == nil && n > 0 {
+        _, _ = conn.Write(buf[:n])
+    }
+}
+
+func chan_worker(ch *Channel, val int) {
+    ch.Send(val * 3)
+}
+
+func main() {
+    if len(os.Args) < 3 || !equals(os.Args[1], "darwin") || !equals(os.Args[2], "2026") {
+        panic("os.Args mismatch")
+    }
+    print("1.os_args=ok:", len(os.Args), ":", os.Args[1], ":", os.Args[2])
+
+    var env_val string = os.Getenv("RAZUM_MAC_CHECK")
+    if !equals(env_val, "darwin_pass") {
+        panic("getenv mismatch")
+    }
+    serr := os.Setenv("RAZUM_SET_KEY", "set_ok")
+    if serr != nil || !equals(os.Getenv("RAZUM_SET_KEY"), "set_ok") {
+        panic("setenv mismatch")
+    }
+    var pid int = os.Getpid()
+    if pid <= 0 {
+        panic("bad pid")
+    }
+    print("2.env_pid=ok:", pid)
+
+    var tmp string = os.TempDir()
+    var dir string = os.PathJoin(tmp, "razum_mac_test_dir")
+    _ = os.RemoveAll(dir)
+    if os.Mkdir(dir) != nil {
+        panic("mkdir failed")
+    }
+    var fpath string = os.PathJoin(dir, "hello.txt")
+    if os.WriteFile(fpath, "hello macos ") != nil {
+        panic("writefile failed")
+    }
+    if os.AppendFile(fpath, "world!") != nil {
+        panic("appendfile failed")
+    }
+    content, rerr := os.ReadFile(fpath)
+    if rerr != nil || !equals(content, "hello macos world!") {
+        panic("readfile mismatch")
+    }
+    entries, derr := os.ReadDir(dir)
+    if derr != nil || entries.Len() != 1 {
+        panic("readdir count mismatch")
+    }
+    var ename string = entries.Name(0)
+    if !equals(ename, "hello.txt") {
+        panic("readdir name mismatch")
+    }
+    entries.Close()
+    if os.RemoveAll(dir) != nil {
+        panic("removeall failed")
+    }
+    print("3.fs=ok")
+
+    var t0 int = time_monotonic_ns()
+    time.Sleep(15)
+    var t1 int = time_monotonic_ns()
+    if t1 <= t0 {
+        panic("monotonic clock failed")
+    }
+    print("4.time=ok")
+
+    doc, jerr := json.Parse("{\"lang\":\"razum\",\"ver\":4}")
+    if jerr != nil || doc == nil {
+        panic("json parse failed")
+    }
+    lang, lok := doc.GetString("lang")
+    ver, vok := doc.GetInt("ver")
+    doc.Close()
+    if !lok || !vok || !equals(lang, "razum") || ver != 4 {
+        panic("json fields mismatch")
+    }
+    print("5.json=ok")
+
+    var hbuf [65]char
+    _ = hash_text_hex(Hash.SHA256, hbuf, "abc")
+    if !equals(string(&hbuf[0]), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
+        panic("sha256 mismatch")
+    }
+    var rnd [32]byte
+    if !secure_bytes(&rnd[0], 32) {
+        panic("getentropy failed")
+    }
+    var nonzero int = 0
+    for i := 0; i < 32; i++ {
+        if rnd[i] != 0 {
+            nonzero++
+        }
+    }
+    if nonzero == 0 {
+        panic("all zero entropy")
+    }
+    print("6.crypt=ok")
+
+    var ch *Channel = channel_new(4)
+    defer channel_free(ch)
+    go chan_worker(ch, 14)
+    got, ok := ch.Receive()
+    if !ok || got != 42 {
+        panic("channel mismatch")
+    }
+    if cpu_count() < 1 {
+        panic("cpu_count failed")
+    }
+    print("7.threads=ok:", got, ":", cpu_count())
+
+    ln, lerr := net.Listen("tcp", "127.0.0.1:19876")
+    if lerr != nil {
+        panic(lerr)
+    }
+    defer ln.Close()
+    go tcp_echo_server(ln)
+    for atomic_load(&tcp_ready) == 0 {
+        thread_yield()
+    }
+    time.Sleep(10)
+    conn, cerr := net.Dial("tcp", "127.0.0.1:19876")
+    if cerr != nil {
+        panic(cerr)
+    }
+    defer conn.Close()
+    _, werr := conn.Write([]byte("ping-mac"))
+    if werr != nil {
+        panic(werr)
+    }
+    var reply [32]byte
+    rn, nrerr := conn.Read(reply)
+    if nrerr != nil || rn != 8 || reply[0] != byte("p") || reply[7] != byte("c") {
+        panic("tcp echo mismatch")
+    }
+    print("8.net=ok")
+
+    var pres ProcessResult
+    var plim ProcessLimits
+    if !process_run(pres, "/bin/echo mac_subproc_ok", "", "", plim) || pres.exit_code != 0 {
+        panic("process_run failed")
+    }
+    print("9.process=ok")
+    print("ALL_DARWIN_PARITY_OK")
+}

@@ -1,0 +1,27 @@
+import (
+    http.state
+    darwin
+)
+
+func http_send_pending(connection *HttpConnection) i32 {
+    for connection.outgoing_sent < connection.outgoing_used {
+        var done int = darwin_write(connection.socket, int(&connection.outgoing[connection.outgoing_sent]), connection.outgoing_used - connection.outgoing_sent)
+        if done < 0 {
+            var err int = darwin_errno()
+            if err == EAGAIN {
+                return 1
+            }
+            if err == EINTR {
+                continue
+            }
+            return 2
+        }
+        if done == 0 {
+            return 2
+        }
+        connection.outgoing_sent += done
+    }
+    free(connection.outgoing)
+    connection.outgoing = nil
+    return 0
+}

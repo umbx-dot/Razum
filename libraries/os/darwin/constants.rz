@@ -1,0 +1,102 @@
+const O_RDONLY int = 0
+const O_WRONLY int = 1
+const O_RDWR int = 2
+const O_NONBLOCK int = 4
+const O_APPEND int = 8
+const O_CREAT int = 512
+const O_TRUNC int = 1024
+const O_EXCL int = 2048
+const O_DIRECTORY int = 1048576
+const O_CLOEXEC int = 16777216
+const SEEK_SET int = 0
+const SEEK_CUR int = 1
+const SEEK_END int = 2
+const S_IFMT int = 61440
+const S_IFDIR int = 16384
+const S_IFREG int = 32768
+const DT_UNKNOWN int = 0
+const DT_DIR int = 4
+const DT_REG int = 8
+const EINTR int = 4
+const EEXIST int = 17
+const EXDEV int = 18
+const EAGAIN int = 35
+const EINPROGRESS int = 36
+const ETIMEDOUT int = 60
+const CLOCK_REALTIME int = 0
+const CLOCK_MONOTONIC int = 6
+const AF_UNIX int = 1
+const AF_INET int = 2
+const AF_INET6 int = 30
+const SOCK_STREAM int = 1
+const SOCK_DGRAM int = 2
+const SOCK_RAW int = 3
+const SOL_SOCKET int = 65535
+const SO_REUSEADDR int = 4
+const SO_KEEPALIVE int = 8
+const SO_BROADCAST int = 32
+const SO_REUSEPORT int = 512
+const SO_SNDBUF int = 4097
+const SO_RCVBUF int = 4098
+const SO_SNDTIMEO int = 4101
+const SO_RCVTIMEO int = 4102
+const SO_ERROR int = 4103
+const SO_NOSIGPIPE int = 4130
+const IPPROTO_IP int = 0
+const IPPROTO_ICMP int = 1
+const IPPROTO_TCP int = 6
+const IPPROTO_UDP int = 17
+const IPPROTO_IPV6 int = 41
+const IPPROTO_ICMPV6 int = 58
+const IP_TTL int = 4
+const IP_HDRINCL int = 2
+const IPV6_UNICAST_HOPS int = 4
+const IPV6_V6ONLY int = 27
+const TCP_NODELAY int = 1
+const TCP_KEEPALIVE int = 16
+const TCP_KEEPINTVL int = 257
+const TCP_KEEPCNT int = 258
+const F_SETFD int = 2
+const F_GETFL int = 3
+const F_SETFL int = 4
+const FD_CLOEXEC int = 1
+const POLLIN int = 1
+const POLLOUT int = 4
+const WNOHANG int = 1
+const SIGKILL int = 9
+const SIGTERM int = 15
+const SIGPIPE int = 13
+const _SC_NPROCESSORS_ONLN int = 58
+
+type DarwinStat struct {
+    dev i32
+    mode u16
+    nlink u16
+    ino u64
+    uid u32
+    gid u32
+    rdev i32
+    pad0 i32
+    atime_sec int
+    atime_nsec int
+    mtime_sec int
+    mtime_nsec int
+    ctime_sec int
+    ctime_nsec int
+    btime_sec int
+    btime_nsec int
+    size int
+    blocks int
+    blksize i32
+    flags u32
+    gen u32
+    lspare i32
+    qspare0 int
+    qspare1 int
+}
+
+type DarwinPollFd struct {
+    fd i32
+    events i16
+    revents i16
+}

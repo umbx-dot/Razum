@@ -1,0 +1,27 @@
+import (
+    darwin
+)
+
+func copy_file_contents(source int, target int) bool {
+    var buffer [65536]char
+    for {
+        var got int = darwin_read(source, int(&buffer[0]), buffer.length)
+        if got < 0 && darwin_errno() == EINTR {
+            continue
+        }
+        if got <= 0 {
+            return got == 0
+        }
+        var done int = 0
+        for done < got {
+            var wrote int = darwin_write(target, int(&buffer[done]), got - done)
+            if wrote < 0 && darwin_errno() == EINTR {
+                continue
+            }
+            if wrote <= 0 {
+                return false
+            }
+            done += wrote
+        }
+    }
+}

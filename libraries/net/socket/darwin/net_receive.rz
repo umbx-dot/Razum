@@ -1,0 +1,11 @@
+import (
+    darwin
+    net.types
+)
+
+func net_receive(socket int, data *byte, capacity i32) i32 {
+    if capacity < 0 || capacity > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_recvfrom(socket, int(data), capacity, 0, 0, 0))
+}

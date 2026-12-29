@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func change_directory(path string) bool {
+    return darwin_chdir(int((*char)(path))) == 0
+}

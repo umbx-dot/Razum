@@ -1,0 +1,8 @@
+import (
+    darwin
+    net.types
+)
+
+func net_would_block(result i32) bool {
+    return result == -i32(EAGAIN) || result == NET_WOULD_BLOCK
+}

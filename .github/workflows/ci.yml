@@ -216,3 +216,68 @@ jobs:
             build/installer/razum-setup.exe
             build/*.vsix
           if-no-files-found: error
+
+  macos-cross:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Build rzc and cross-compile macOS ARM64 + x64 test binaries
+        run: |
+          ./build.sh
+          mkdir -p darwin-bins
+          for arch in arm64 x64; do
+            ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_args_main.rz -o "darwin-bins/args_$arch"
+            ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_parity.rz -o "darwin-bins/parity_$arch"
+            ./build/rzc --target "darwin-$arch" -O tests/darwin/darwin_extras.rz -o "darwin-bins/extras_$arch"
+            python3 scripts/verify_macho.py "darwin-bins/args_$arch" "$arch"
+            python3 scripts/verify_macho.py "darwin-bins/parity_$arch" "$arch"
+            python3 scripts/verify_macho.py "darwin-bins/extras_$arch" "$arch"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: darwin-test-binaries
+          path: darwin-bins
+          if-no-files-found: error
+
+  macos-verify:
+    needs: macos-cross
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: darwin-test-binaries
+          path: darwin-bins
+      - name: Verify Mach-O signature, dynamic links, and execute full parity suite
+        run: |
+          set -euo pipefail
+          ARCH="${{ matrix.arch }}"
+          chmod +x darwin-bins/*_"$ARCH"
+          for bin in "darwin-bins/args_$ARCH" "darwin-bins/parity_$ARCH" "darwin-bins/extras_$ARCH"; do
+            file "$bin"
+            otool -L "$bin"
+            codesign -vv "$bin"
+          done
+          OUT=$(RAZUM_TEST_ENV=mac_ok "./darwin-bins/args_$ARCH" --mode full --num 21)
+          echo "$OUT"
+          echo "$OUT" | grep -q "ARGS_MAIN_OK"
+          set +e
+          "./darwin-bins/args_$ARCH"
+          RC=$?
+          set -e
+          test "$RC" -eq 42
+          OUT2=$(RAZUM_MAC_CHECK=darwin_pass "./darwin-bins/parity_$ARCH" darwin 2026)
+          echo "$OUT2"
+          echo "$OUT2" | grep -q "ALL_DARWIN_PARITY_OK"
+          OUT3=$("./darwin-bins/extras_$ARCH")
+          echo "$OUT3"
+          echo "$OUT3" | grep -q "EXTRAS_REBASE_OK"

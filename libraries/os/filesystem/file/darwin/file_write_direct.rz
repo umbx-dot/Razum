@@ -1,0 +1,19 @@
+import (
+    darwin
+)
+
+func file_write_direct(file File, data *byte, count int) bool {
+    var done int = 0
+    for done < count {
+        var wrote int = darwin_write(file.handle, int(&data[done]), count - done)
+        if wrote < 0 && darwin_errno() == EINTR {
+            continue
+        }
+        if wrote <= 0 {
+            file.failed = true
+            return false
+        }
+        done += wrote
+    }
+    return true
+}

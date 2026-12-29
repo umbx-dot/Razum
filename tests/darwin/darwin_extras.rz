@@ -1,0 +1,41 @@
+import (
+    "stdio"
+    "http"
+    "regex"
+    "url"
+    "crypt"
+    "text"
+)
+
+var global_greeting string = "hello-global-rebase"
+var global_fn func(int) int = add_one
+
+func add_one(x int) int {
+    return x + 1
+}
+
+func main() {
+    if !equals(global_greeting, "hello-global-rebase") || global_fn(41) != 42 {
+        panic("global rebase failed")
+    }
+    m, merr := regex.Match("^[a-z]+-[0-9]+$", "macos-15")
+    if merr != nil || !m {
+        panic("regex failed")
+    }
+    u, uerr := url.Parse("https://razum.dev:8443/docs?arch=arm64")
+    if uerr != nil || u == nil {
+        panic("url failed")
+    }
+    u.Close()
+    kp, kerr := crypt.MlKem768Keygen()
+    if kerr != nil || kp == nil {
+        panic("mlkem keygen failed")
+    }
+    kp.Close()
+    var srv *HttpServer = http_new()
+    if srv == nil {
+        panic("http_new failed")
+    }
+    free(srv)
+    print("EXTRAS_REBASE_OK")
+}

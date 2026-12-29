@@ -1,0 +1,15 @@
+import (
+    darwin.sys
+    threads.atomic
+)
+
+func thread_detach(thread int) {
+    var control *ThreadControl = (*ThreadControl)(thread)
+    var handle int = control.pthread
+    if handle != 0 {
+        darwin_pthread_detach(handle)
+    }
+    if !atomic_compare_exchange(&control.state, 0, 1) {
+        free(control)
+    }
+}

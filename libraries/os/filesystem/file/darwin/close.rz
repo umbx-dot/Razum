@@ -1,0 +1,13 @@
+import (
+    darwin
+)
+
+func close(file File) {
+    if file.writing {
+        flush(file)
+    }
+    if file.handle >= 0 {
+        darwin_close(file.handle)
+    }
+    file.handle = -1
+}

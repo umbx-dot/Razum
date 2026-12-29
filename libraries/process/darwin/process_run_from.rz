@@ -1,0 +1,116 @@
+import (
+    darwin
+    darwin.sys
+    text
+)
+
+func process_run_from(result ProcessResult, command string, input string, directory string, limits ProcessLimits, executable_fd int) bool {
+    result.output = new(char, limits.max_output + 1)
+    result.output_length = 0
+    result.exit_code = -1
+    result.started = false
+    result.timed_out = false
+    result.truncated = false
+    if result.output == nil {
+        return false
+    }
+    const DARWIN_SIG_IGN int = 1
+    darwin_signal(SIGPIPE, DARWIN_SIG_IGN)
+    var output_pipe [2]i32
+    var input_pipe [2]i32
+    var report_pipe [2]i32
+    if !process_pipe_cloexec(output_pipe) {
+        return false
+    }
+    if !process_pipe_cloexec(input_pipe) {
+        darwin_close(int(output_pipe[0]))
+        darwin_close(int(output_pipe[1]))
+        return false
+    }
+    if !process_pipe_cloexec(report_pipe) {
+        darwin_close(int(output_pipe[0]))
+        darwin_close(int(output_pipe[1]))
+        darwin_close(int(input_pipe[0]))
+        darwin_close(int(input_pipe[1]))
+        return false
+    }
+    var tasks int = limits.max_processes > 0 ? process_task_count() : 0
+    var started_at int = process_clock()
+    var child int = int(i32(darwin_fork()))
+    if child == 0 {
+        process_child(command, directory, limits, input_pipe[0], output_pipe[1], report_pipe[1], tasks, executable_fd)
+    }
+    darwin_close(int(input_pipe[0]))
+    darwin_close(int(output_pipe[1]))
+    darwin_close(int(report_pipe[1]))
+    var failure i32 = 0
+    var reported int = child < 0 ? 0 : darwin_read(int(report_pipe[0]), int(&failure), 4)
+    for child > 0 && reported < 0 && i32(darwin_errno()) == EINTR {
+        reported = darwin_read(int(report_pipe[0]), int(&failure), 4)
+    }
+    darwin_close(int(report_pipe[0]))
+    if child < 0 || reported > 0 {
+        darwin_close(int(input_pipe[1]))
+        darwin_close(int(output_pipe[0]))
+        if child > 0 {
+            var ended [1]i32
+            for i32(darwin_waitpid(child, int(&ended[0]), 0)) < 0 && i32(darwin_errno()) == EINTR {
+            }
+        }
+        return false
+    }
+    result.started = true
+    var remaining int = length(input) < 65536 ? length(input) : 65536
+    var sent int = 0
+    for sent < remaining {
+        var wrote int = darwin_write(int(input_pipe[1]), int((*char)(input)) + sent, remaining - sent)
+        if wrote < 0 && i32(darwin_errno()) == EINTR {
+            continue
+        }
+        if wrote <= 0 {
+            break
+        }
+        sent += wrote
+    }
+    darwin_close(int(input_pipe[1]))
+    var status [1]i32
+    status[0] = 0
+    var reading bool = true
+    var reaped bool = false
+    for !reaped {
+        if reading {
+            var state i32 = process_collect(result, output_pipe[0], limits.max_output, 5)
+            if state == 1 {
+                break
+            }
+            reading = state != 2
+        }
+        if i32(darwin_waitpid(child, int(&status[0]), WNOHANG)) == i32(child) {
+            reaped = true
+        } else if process_clock() - started_at > int(limits.timeout_milliseconds) {
+            result.timed_out = true
+            break
+        } else if !reading {
+            var pause [2]int
+            pause[0] = 0
+            pause[1] = 5000000
+            darwin_nanosleep(int(&pause[0]), 0)
+        }
+    }
+    if !reaped {
+        darwin_kill(child, SIGKILL)
+        for i32(darwin_waitpid(child, int(&status[0]), 0)) < 0 && i32(darwin_errno()) == EINTR {
+        }
+    }
+    if reading {
+        process_collect(result, output_pipe[0], limits.max_output, 0)
+    }
+    darwin_close(int(output_pipe[0]))
+    var code int = int(status[0]) & 65535
+    result.exit_code = (code & 127) == 0 ? i32(code >> 8 & 255) : 128 + i32(code & 127)
+    if !reaped {
+        result.exit_code = 1
+    }
+    result.milliseconds = process_clock() - started_at
+    return true
+}

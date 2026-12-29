@@ -1,0 +1,88 @@
+import (
+    http.state
+    http.connection
+    darwin
+    threads
+)
+
+func http_worker_loop(argument int) {
+    var worker *HttpWorker = (*HttpWorker)(argument)
+    var server *HttpServer = worker.server
+    var capacity int = 256
+    var pfds *DarwinPollFd = new(DarwinPollFd, capacity)
+    var conns *int = new(int, capacity)
+    for !server.stopping {
+        var lcount int = int(server.listener_count)
+        for lcount > capacity {
+            var grown int = capacity * 2
+            var next_pfds *DarwinPollFd = new(DarwinPollFd, grown)
+            var next_conns *int = new(int, grown)
+            free(pfds)
+            free(conns)
+            pfds = next_pfds
+            conns = next_conns
+            capacity = grown
+        }
+        var nfds int = 0
+        for l := 0; l < lcount; l++ {
+            pfds[nfds].fd = i32(server.listeners[l].socket)
+            pfds[nfds].events = i16(POLLIN)
+            pfds[nfds].revents = 0
+            nfds++
+        }
+        var conn_count int = 0
+        var connection *HttpConnection = worker.connections
+        for connection != nil {
+            if nfds == capacity {
+                var grown int = capacity * 2
+                var next_pfds *DarwinPollFd = new(DarwinPollFd, grown)
+                var next_conns *int = new(int, grown)
+                for i := 0; i < nfds; i++ {
+                    next_pfds[i] = pfds[i]
+                }
+                for i := 0; i < conn_count; i++ {
+                    next_conns[i] = conns[i]
+                }
+                free(pfds)
+                free(conns)
+                pfds = next_pfds
+                conns = next_conns
+                capacity = grown
+            }
+            pfds[nfds].fd = i32(connection.socket)
+            pfds[nfds].events = connection.outgoing != nil ? i16(POLLOUT) : i16(POLLIN)
+            pfds[nfds].revents = 0
+            conns[conn_count] = int(connection)
+            nfds++
+            conn_count++
+            connection = connection.next
+        }
+        var ready int = darwin_poll(int(pfds), nfds, 250)
+        if ready > 0 {
+            for l := 0; l < lcount; l++ {
+                if (pfds[l].revents & i16(POLLIN)) != 0 {
+                    http_accept_all(worker, i32(l))
+                }
+            }
+            for i := 0; i < conn_count; i++ {
+                var revents i16 = pfds[lcount + i].revents
+                if revents != 0 {
+                    http_on_event(worker, (*HttpConnection)(conns[i]), u32(revents))
+                }
+            }
+        }
+        var now u64 = GetTickCount64()
+        if now - worker.last_sweep >= 250 {
+            worker.last_sweep = now
+            if worker == &server.workers[0] {
+                http_update_date()
+            }
+            http_sweep_worker(worker, now)
+        }
+    }
+    free(pfds)
+    free(conns)
+    for worker.connections != nil {
+        http_close(worker, worker.connections)
+    }
+}

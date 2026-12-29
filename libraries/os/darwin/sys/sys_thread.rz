@@ -1,0 +1,52 @@
+func darwin_pthread_create(thread int, attr int, start int, arg int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .thread]
+        mov rsi, qword [rsp + 16 + .attr]
+        mov rdx, qword [rsp + 16 + .start]
+        mov rcx, qword [rsp + 16 + .arg]
+        call rz@darwin_pthread_create
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_pthread_join(thread int, retval int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .thread]
+        mov rsi, qword [rsp + 16 + .retval]
+        call rz@darwin_pthread_join
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_pthread_detach(thread int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .thread]
+        call rz@darwin_pthread_detach
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_sched_yield() int {
+    asm {
+        push rsi
+        push rdi
+        call rz@darwin_sched_yield
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_thread_trampoline_addr() int {
+    asm {
+        call rz@darwin_thread_trampoline_addr
+    }
+}

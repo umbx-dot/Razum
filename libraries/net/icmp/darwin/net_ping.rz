@@ -1,0 +1,42 @@
+import (
+    net.address
+    net.socket
+    net.types
+    time
+)
+
+func net_ping(target *NetAddress, timeout_ms i32) i32 {
+    var family i32 = net_address_family(target)
+    if family != NET_IPV4 && family != NET_IPV6 || timeout_ms <= 0 {
+        return NET_INVALID
+    }
+    var socket int = net_open(family, NET_DATAGRAM, family == NET_IPV4 ? NET_ICMP : NET_ICMPV6)
+    if socket < 0 {
+        return i32(socket)
+    }
+    var result i32 = net_connect(socket, target)
+    if result == 0 {
+        result = net_set_timeout(socket, NET_READ, timeout_ms)
+    }
+    if result == 0 {
+        var packet [12]byte = {0, 0, 0, 0, 0, 0, 0, 1, 82, 90, 0, 1}
+        packet[0] = byte(family == NET_IPV4 ? 8 : 128)
+        var start int = time_monotonic_ns()
+        result = net_send(socket, packet, 12)
+        if result == 12 {
+            var reply [64]byte
+            result = net_receive(socket, reply, 64)
+            if result >= 0 {
+                var offset i32 = family == NET_IPV4 && result >= 20 ? i32(reply[0] & 15) * 4 : 0
+                var reply_type i32 = family == NET_IPV4 ? 0 : 129
+                var matches bool = result - offset == 12 && reply[offset] == reply_type && reply[offset + 1] == 0 && reply[offset + 7] == 1 && reply[offset + 8] == 82 && reply[offset + 9] == 90 && reply[offset + 10] == 0 && reply[offset + 11] == 1
+                var end int = time_monotonic_ns()
+                result = !matches || start < 0 || end < start ? NET_INVALID : i32((end - start) / 1000000)
+            }
+        } else if result >= 0 {
+            result = NET_INVALID
+        }
+    }
+    net_close(socket)
+    return result
+}

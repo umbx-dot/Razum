@@ -1,0 +1,6 @@
+func http_wss_receive_platform(socket *HttpWebSocket, data *byte, timeout_ms i32) i32 {
+    _ = socket
+    _ = data
+    _ = timeout_ms
+    return HTTP_CLIENT_UNSUPPORTED
+}

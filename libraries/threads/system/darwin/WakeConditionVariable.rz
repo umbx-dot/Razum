@@ -1,0 +1,7 @@
+import (
+    threads.atomic
+)
+
+func WakeConditionVariable(condition *int) {
+    atomic_add(condition, 1)
+}

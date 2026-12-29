@@ -74,13 +74,31 @@ static void pack_import_names(GeneratedAssembly *assembly) {
     }
 }
 
-TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, bool windows, bool window_program, bool arguments,
-                                      bool flush, bool environment, const LinkResult *link, const PointerList *inputs) {
+TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuffer *data, bool windows, bool darwin,
+                                      bool window_program, bool arguments, bool void_main, bool flush, bool environment,
+                                      const LinkResult *link, const PointerList *inputs) {
+    PointerList darwin_imports = {0};
+    int darwin_exit_index = -1;
+    if (darwin) {
+        for (int i = 0; i < link->imports.count; i++) {
+            const char *name = LIST_AT(link->imports, const char, i);
+            if (strcmp(name, "libSystem@_exit") == 0) {
+                darwin_exit_index = i;
+            }
+            arena_list_push(&darwin_imports, (void *)name);
+        }
+        if (darwin_exit_index < 0) {
+            darwin_exit_index = darwin_imports.count;
+            arena_list_push(&darwin_imports, (void *)"libSystem@_exit");
+        }
+    }
+    bool use_pe = windows || darwin;
     GeneratedAssembly assembly = {
-        .program = {.windows = windows, .window_program = window_program, .arguments = arguments && windows, .label_count = ENCODER_FUNCTION_LABEL},
-        .imports = &link->imports, .inputs = inputs
+        .program = {.windows = use_pe, .darwin = darwin, .window_program = window_program,
+                    .arguments = arguments && windows, .label_count = ENCODER_FUNCTION_LABEL},
+        .imports = darwin ? &darwin_imports : &link->imports, .inputs = inputs
     };
-    if (!windows) {
+    if (!use_pe) {
         GeneratedOperand stack = {.kind = GENERATED_MEMORY, .reg = ENCODER_RSP, .width = 8};
         if (environment) {
             generated_modrm(&assembly.program, 0x8b, ENCODER_RAX, stack, 0, 0);
@@ -103,11 +121,15 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
     int main_label = generated_label(&assembly, "$main")->value;
     int argument_label = assembly.program.arguments ? generated_label(&assembly, "rz@arguments")->value : -1;
     int flush_label = flush ? generated_label(&assembly, "rz@flush")->value : -1;
-    bool imports_ready = !windows || generated_foreign_imports(&assembly);
-    if (windows && assembly.program.import_symbols.length == 0 && link->units.count > (arguments ? 1 : 0)) {
+    bool imports_ready = !use_pe || generated_foreign_imports(&assembly);
+    if (use_pe && assembly.program.import_symbols.length == 0 && link->units.count > (arguments ? 1 : 0)) {
         pack_import_names(&assembly);
     }
-    internal_console_entry(&assembly.program, main_label, argument_label, flush_label);
+    if (darwin) {
+        darwin_x64_emit_entry(&assembly, main_label, flush_label, darwin_exit_index, arguments, void_main, environment);
+    } else {
+        internal_console_entry(&assembly.program, main_label, argument_label, flush_label);
+    }
     TextBuffer runtime_code = {0};
     TextBuffer runtime_data = {0};
     TextBuffer runtime_bss = {0};
@@ -120,8 +142,11 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
         generated_data(&assembly, data->data, data->length) &&
         generated_bss(&assembly, &runtime_bss) && generated_readonly(&assembly, &runtime_readonly) &&
         all_labels_defined(&assembly)) {
-        assembly.program.separate_data = assembly.program.data.length != 0 || runtime_bss.length != 0 || (windows && assembly.program.readonly);
+        assembly.program.separate_data = assembly.program.data.length != 0 || runtime_bss.length != 0 || (use_pe && assembly.program.readonly);
         image = internal_image(&assembly.program, NULL, 0);
+        if (darwin && image.data != NULL) {
+            image = darwin_x64_convert_pe(&assembly, &image);
+        }
     }
     free(runtime_code.data);
     free(runtime_data.data);

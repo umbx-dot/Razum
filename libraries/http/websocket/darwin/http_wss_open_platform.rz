@@ -1,0 +1,7 @@
+func http_wss_open_platform(socket *HttpWebSocket, url string, timeout_ms i32, ca_file string) i32 {
+    _ = socket
+    _ = url
+    _ = timeout_ms
+    _ = ca_file
+    return HTTP_CLIENT_UNSUPPORTED
+}

@@ -1,0 +1,11 @@
+import (
+    net.types
+)
+
+func net_peer_address(socket int, address *NetAddress) i32 {
+    if address == nil {
+        return NET_INVALID
+    }
+    address.length = 0
+    return NET_UNSUPPORTED
+}

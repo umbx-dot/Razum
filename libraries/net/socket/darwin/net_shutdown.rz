@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func net_shutdown(socket int, how i32) i32 {
+    return net_darwin_result(darwin_shutdown(socket, how))
+}

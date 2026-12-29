@@ -1,0 +1,11 @@
+import (
+    darwin
+    net.types
+)
+
+func net_send(socket int, data *byte, length i32) i32 {
+    if length < 0 || length > 0 && data == nil {
+        return NET_INVALID
+    }
+    return net_darwin_result(darwin_sendto(socket, int(data), length, 0, 0, 0))
+}

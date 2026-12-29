@@ -1,0 +1,8 @@
+func http_https_request(response *HttpClientResponse, url string, timeout_ms i32, max_body i32, ca_file string) i32 {
+    _ = response
+    _ = url
+    _ = timeout_ms
+    _ = max_body
+    _ = ca_file
+    return HTTP_CLIENT_UNSUPPORTED
+}

@@ -1,0 +1,16 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func process_pipe_cloexec(fds []i32) bool {
+    if i32(darwin_pipe(int(&fds[0]))) != 0 {
+        return false
+    }
+    if i32(darwin_fcntl(int(fds[0]), F_SETFD, FD_CLOEXEC)) < 0 || i32(darwin_fcntl(int(fds[1]), F_SETFD, FD_CLOEXEC)) < 0 {
+        darwin_close(int(fds[0]))
+        darwin_close(int(fds[1]))
+        return false
+    }
+    return true
+}

@@ -1,0 +1,14 @@
+import (
+    darwin
+)
+
+func time__Sleep(milliseconds int) {
+    if milliseconds <= 0 {
+        return
+    }
+    var ts [2]int
+    ts[0] = milliseconds / 1000
+    ts[1] = (milliseconds % 1000) * 1000000
+    for darwin_nanosleep(int(&ts[0]), int(&ts[0])) != 0 && darwin_errno() == EINTR {
+    }
+}

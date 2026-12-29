@@ -1,0 +1,3 @@
+func process_task_count() int {
+    return -1
+}

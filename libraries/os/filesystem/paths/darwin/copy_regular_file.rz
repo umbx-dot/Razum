@@ -1,0 +1,33 @@
+import (
+    darwin
+)
+
+func copy_regular_file(from string, to string, moving bool) bool {
+    var source int = darwin_open(int((*char)(from)), O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0)
+    if source < 0 {
+        return false
+    }
+    var original DarwinStat
+    var existing DarwinStat
+    var valid bool = darwin_fstat(source, int(&original)) == 0 && (int(original.mode) & S_IFMT) == S_IFREG
+    var target_exists bool = darwin_stat(int((*char)(to)), int(&existing)) == 0
+    if target_exists {
+        valid = valid && (int(existing.mode) & S_IFMT) == S_IFREG &&
+                (original.dev != existing.dev || original.ino != existing.ino)
+    }
+    var mode int = moving ? int(original.mode) & 511 : 420
+    var temporary [4096]char
+    var target int = valid ? open_copy_target(to, temporary, mode) : -1
+    if target < 0 {
+        darwin_close(source)
+        return false
+    }
+    var complete bool = copy_file_contents(source, target)
+    darwin_close(source)
+    complete = darwin_close(target) == 0 && complete
+    if complete && darwin_rename(int(&temporary[0]), int((*char)(to))) == 0 {
+        return true
+    }
+    darwin_unlink(int(&temporary[0]))
+    return false
+}

@@ -1,0 +1,115 @@
+import (
+    net.address
+    net.types
+)
+
+func net_msg_total(buffers *NetIoVec, count i32) i32 {
+    var total i32 = 0
+    for i := i32(0); i < count; i++ {
+        if buffers[i].length < 0 {
+            return -1
+        }
+        total += i32(buffers[i].length)
+    }
+    return total
+}
+
+func net_send_msg(socket int, message *NetMessage, flags i32) i32 {
+    if message == nil || message.buffer_count < 0 || message.buffer_count > 64 || message.buffer_count > 0 && message.buffers == nil {
+        return NET_INVALID
+    }
+    if message.control != nil && message.control_length > 0 {
+        return NET_UNSUPPORTED
+    }
+    if message.address != nil && !net_valid_address(message.address) {
+        return NET_INVALID
+    }
+    if message.buffer_count == 0 {
+        return message.address != nil ?
+            net_send_to_flags(socket, nil, 0, message.address, flags) :
+            net_send_flags(socket, nil, 0, flags)
+    }
+    if message.buffer_count == 1 {
+        if message.buffers[0].length < 0 {
+            return NET_INVALID
+        }
+        return message.address != nil ?
+            net_send_to_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), message.address, flags) :
+            net_send_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), flags)
+    }
+    var total i32 = net_msg_total(message.buffers, message.buffer_count)
+    if total < 0 {
+        return NET_INVALID
+    }
+    var merged []byte = make([]byte, total > 0 ? total : 1)
+    var at i32 = 0
+    for i := i32(0); i < message.buffer_count; i++ {
+        for j := i32(0); j < i32(message.buffers[i].length); j++ {
+            merged[at] = message.buffers[i].data[j]
+            at++
+        }
+    }
+    return message.address != nil ?
+        net_send_to_flags(socket, &merged[0], total, message.address, flags) :
+        net_send_flags(socket, &merged[0], total, flags)
+}
+
+func net_receive_msg(socket int, message *NetMessage, flags i32) i32 {
+    if message == nil || message.buffer_count < 0 || message.buffer_count > 64 || message.buffer_count > 0 && message.buffers == nil {
+        return NET_INVALID
+    }
+    if message.control != nil && message.control_length > 0 {
+        return NET_UNSUPPORTED
+    }
+    if message.buffer_count == 0 {
+        return message.address != nil ?
+            net_receive_from_flags(socket, nil, 0, message.address, flags) :
+            net_receive_flags(socket, nil, 0, flags)
+    }
+    if message.buffer_count == 1 {
+        if message.buffers[0].length < 0 {
+            return NET_INVALID
+        }
+        return message.address != nil ?
+            net_receive_from_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), message.address, flags) :
+            net_receive_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), flags)
+    }
+    var total i32 = net_msg_total(message.buffers, message.buffer_count)
+    if total < 0 {
+        return NET_INVALID
+    }
+    var merged []byte = make([]byte, total > 0 ? total : 1)
+    var got i32 = message.address != nil ?
+        net_receive_from_flags(socket, &merged[0], total, message.address, flags) :
+        net_receive_flags(socket, &merged[0], total, flags)
+    if got > 0 {
+        var at i32 = 0
+        for i := i32(0); i < message.buffer_count && at < got; i++ {
+            for j := i32(0); j < i32(message.buffers[i].length) && at < got; j++ {
+                message.buffers[i].data[j] = merged[at]
+                at++
+            }
+        }
+    }
+    return got
+}
+
+func net_send_vectored(socket int, buffers []NetIoVec) i32 {
+    if buffers.length == 0 {
+        return 0
+    }
+    var message NetMessage
+    message.buffers = &buffers[0]
+    message.buffer_count = i32(buffers.length)
+    return net_send_msg(socket, &message, 0)
+}
+
+func net_receive_vectored(socket int, buffers []NetIoVec) i32 {
+    if buffers.length == 0 {
+        return 0
+    }
+    var message NetMessage
+    message.buffers = &buffers[0]
+    message.buffer_count = i32(buffers.length)
+    return net_receive_msg(socket, &message, 0)
+}

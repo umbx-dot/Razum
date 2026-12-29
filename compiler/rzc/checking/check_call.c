@@ -307,6 +307,32 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
         }
         return false;
     }
+    if (strcmp(pkg, "flag") == 0 && strcmp(member, "Parse") == 0 &&
+        find_function(checker->program, "flag__ParseRaw") != NULL &&
+        find_global(checker->program, "__os_args_data") != NULL) {
+        bool zero_args = call->call.arguments.count == 0;
+        bool os_args = false;
+        if (call->call.arguments.count == 1) {
+            Expression *a0 = LIST_AT(call->call.arguments, Expression, 0);
+            os_args = a0->kind == EXPRESSION_FIELD && a0->field.base != NULL &&
+                      a0->field.base->kind == EXPRESSION_NAME &&
+                      strcmp(a0->field.base->name.name, "os") == 0 &&
+                      strcmp(a0->field.name, "Args") == 0;
+        }
+        if (zero_args || os_args) {
+            checker->program->uses_os_args = true;
+            call->call.callee = NULL;
+            call->call.name = "flag__ParseRaw";
+            call->call.arguments = (PointerList){0};
+            Expression *data_arg = new_expression(EXPRESSION_NAME, call->line, call->column);
+            data_arg->name.name = "__os_args_data";
+            Expression *len_arg = new_expression(EXPRESSION_NAME, call->line, call->column);
+            len_arg->name.name = "__os_args_len";
+            arena_list_push(&call->call.arguments, data_arg);
+            arena_list_push(&call->call.arguments, len_arg);
+            return true;
+        }
+    }
     call->call.callee = NULL;
     call->call.name = mangled;
     return true;

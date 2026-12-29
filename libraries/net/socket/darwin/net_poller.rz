@@ -1,0 +1,27 @@
+import (
+    net.types
+)
+
+func net_poller_open() int {
+    return int(NET_UNSUPPORTED)
+}
+
+func net_poller_add(poller int, socket int, events i32, tag u64) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_poller_mod(poller int, socket int, events i32, tag u64) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_poller_del(poller int, socket int) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_poller_wait(poller int, out []NetPollEvent, timeout_ms i32) i32 {
+    return NET_UNSUPPORTED
+}
+
+func net_poller_close(poller int) i32 {
+    return 0
+}

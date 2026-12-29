@@ -23,7 +23,7 @@ func rz_target_filename(target *RzTarget, platform i32) string {
     }
     var suffix string = rz_exe_suffix(platform)
     if target.kind == RZ_DLL || target.kind == RZ_SHARED {
-        suffix = platform == RZ_WINDOWS ? ".dll" : ".so"
+        suffix = platform == RZ_WINDOWS ? ".dll" : platform == RZ_DARWIN ? ".dylib" : ".so"
     }
     if target.kind == RZ_OBJECT {
         suffix = platform == RZ_WINDOWS ? ".obj" : ".o"

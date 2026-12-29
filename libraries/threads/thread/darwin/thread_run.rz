@@ -1,0 +1,13 @@
+import (
+    threads.atomic
+)
+
+func darwin_thread_run(parameter int) {
+    var control *ThreadControl = (*ThreadControl)(parameter)
+    var work func(int) = control.user_work
+    var argument int = control.user_argument
+    work(argument)
+    if !atomic_compare_exchange(&control.state, 0, 2) {
+        free(control)
+    }
+}

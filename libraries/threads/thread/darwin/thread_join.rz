@@ -1,0 +1,9 @@
+import (
+    darwin.sys
+)
+
+func thread_join(thread int) {
+    var control *ThreadControl = (*ThreadControl)(thread)
+    darwin_pthread_join(control.pthread, 0)
+    free(control)
+}

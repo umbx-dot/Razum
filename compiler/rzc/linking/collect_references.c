@@ -6,7 +6,7 @@
 
 static bool is_label_character(char character) {
     return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-           (character >= '0' && character <= '9') || character == '_' || character == '@';
+           (character >= '0' && character <= '9') || character == '_' || character == '@' || character == '$';
 }
 
 static bool contains(const PointerList *names, const char *name, size_t length) {

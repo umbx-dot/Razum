@@ -1,0 +1,8 @@
+func http_wss_send_platform(socket *HttpWebSocket, data *byte, length i32, binary bool, timeout_ms i32) i32 {
+    _ = socket
+    _ = data
+    _ = length
+    _ = binary
+    _ = timeout_ms
+    return HTTP_CLIENT_UNSUPPORTED
+}

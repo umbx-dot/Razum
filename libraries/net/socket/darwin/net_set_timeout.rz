@@ -1,0 +1,22 @@
+import (
+    darwin
+    net.types
+)
+
+type DarwinTimeVal struct {
+    sec int
+    usec i32
+    pad i32
+}
+
+func net_set_timeout(socket int, events i32, timeout_ms i32) i32 {
+    if events != NET_READ && events != NET_WRITE || timeout_ms < 0 {
+        return NET_INVALID
+    }
+    var timeout DarwinTimeVal
+    timeout.sec = timeout_ms / 1000
+    timeout.usec = (timeout_ms % 1000) * 1000
+    timeout.pad = 0
+    var option int = events == NET_READ ? SO_RCVTIMEO : SO_SNDTIMEO
+    return net_darwin_result(darwin_setsockopt(socket, SOL_SOCKET, option, int(&timeout), sizeof(DarwinTimeVal)))
+}

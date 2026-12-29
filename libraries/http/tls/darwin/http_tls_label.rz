@@ -1,0 +1,31 @@
+import (
+    crypt.bytes
+    crypt.hash
+    crypt.kdf
+)
+
+func http_tls_label(secret *byte, label string, context *byte, context_length int, output []byte, length int) {
+    var info [128]byte
+    var label_length int = 0
+    for label[label_length] != "\0" {
+        label_length++
+    }
+    var at int = http_tls_put(info, 0, length, 2)
+    at = http_tls_put(info, at, 6 + label_length, 1)
+    at = http_tls_put_bytes(info, at, as_bytes("tls13 "), 6)
+    at = http_tls_put_bytes(info, at, as_bytes(label), label_length)
+    at = http_tls_put(info, at, context_length, 1)
+    at = http_tls_put_bytes(info, at, context, context_length)
+    hkdf_expand(Hash.SHA256, output, length, secret, 32, &info[0], at)
+}
+
+func http_tls_snapshot(tls *HttpTls, digest []byte) {
+    var copy Hasher
+    copy = tls.transcript
+    hash_finish(copy, digest)
+}
+
+func http_tls_traffic(secret *byte, key []byte, iv []byte) {
+    http_tls_label(secret, "key", nil, 0, key, 16)
+    http_tls_label(secret, "iv", nil, 0, iv, 12)
+}

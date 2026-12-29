@@ -1,0 +1,3 @@
+func process_run(result ProcessResult, command string, input string, directory string, limits ProcessLimits) bool {
+    return process_run_from(result, command, input, directory, limits, -1)
+}

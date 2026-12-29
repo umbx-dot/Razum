@@ -1,0 +1,11 @@
+import (
+    darwin
+)
+
+func file_size(path string) int {
+    var st DarwinStat
+    if darwin_stat(int((*char)(path)), int(&st)) < 0 || (int(st.mode) & S_IFMT) != S_IFREG {
+        return -1
+    }
+    return st.size
+}

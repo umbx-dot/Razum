@@ -1,0 +1,39 @@
+import (
+    darwin
+    net.address.parse
+    text
+)
+
+func http_address(host string, port i32, address []byte) i32 {
+    for index := i32(0); index < address.length; index++ {
+        address[index] = 0
+    }
+    var text [64]char
+    if length(host) >= text.length {
+        return 0
+    }
+    copy(text, host)
+    if equals(host, "localhost") {
+        copy(text, "127.0.0.1")
+    } else if equals(host, "") || equals(host, "*") {
+        copy(text, "0.0.0.0")
+    } else if starts_with(host, "[") && ends_with(host, "]") {
+        substring(text, host, 1, length(host) - 2)
+    }
+    address[2] = byte(port >> 8)
+    address[3] = byte(port)
+    if net_parse_ipv4(text, 0, address, 4) {
+        address[0] = 16
+        address[1] = byte(AF_INET)
+        return i32(AF_INET)
+    }
+    for index := i32(4); index < 8; index++ {
+        address[index] = 0
+    }
+    if address.length >= 28 && net_parse_ipv6(text, address, 8) {
+        address[0] = 28
+        address[1] = byte(AF_INET6)
+        return i32(AF_INET6)
+    }
+    return 0
+}

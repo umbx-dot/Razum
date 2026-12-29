@@ -1,0 +1,4 @@
+func print_error(text string) {
+    write_error(text)
+    write_error("\n")
+}

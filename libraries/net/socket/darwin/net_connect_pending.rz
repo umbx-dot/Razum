@@ -1,0 +1,7 @@
+import (
+    darwin
+)
+
+func net_connect_pending(result i32) bool {
+    return result == -i32(EINPROGRESS) || result == -37
+}

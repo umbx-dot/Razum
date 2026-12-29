@@ -1,0 +1,33 @@
+import (
+    http.state
+    darwin
+    threads
+)
+
+func http_wait(server *HttpServer) {
+    if !server.running {
+        return
+    }
+    for index := i32(0); index < server.worker_count; index++ {
+        thread_join(server.workers[index].thread)
+    }
+    for index := i32(0); index < server.listener_count; index++ {
+        darwin_close(server.listeners[index].socket)
+    }
+    for index := i32(0); index < server.worker_count; index++ {
+        var worker *HttpWorker = &server.workers[index]
+        if worker.events >= 0 {
+            darwin_close(worker.events)
+        }
+        free(worker.input)
+        free(worker.head)
+        free(worker.output)
+        free(worker.sealed)
+        free(worker.response.body)
+        free(worker.response.scratch)
+    }
+    if http_current_server == server {
+        http_current_server = nil
+    }
+    server.running = false
+}

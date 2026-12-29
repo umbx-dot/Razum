@@ -1,0 +1,198 @@
+func darwin_write(fd int, buf int, count int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        mov rsi, qword [rsp + 16 + .buf]
+        mov rdx, qword [rsp + 16 + .count]
+        call rz@darwin_write
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_read(fd int, buf int, count int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        mov rsi, qword [rsp + 16 + .buf]
+        mov rdx, qword [rsp + 16 + .count]
+        call rz@darwin_read
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_open(path int, flags int, mode int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        mov rsi, qword [rsp + 16 + .flags]
+        mov rdx, qword [rsp + 16 + .mode]
+        call rz@darwin_open
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_close(fd int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        call rz@darwin_close
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_lseek(fd int, offset int, whence int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        mov rsi, qword [rsp + 16 + .offset]
+        mov rdx, qword [rsp + 16 + .whence]
+        call rz@darwin_lseek
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_stat(path int, buf int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        mov rsi, qword [rsp + 16 + .buf]
+        call rz@darwin_stat
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_fstat(fd int, buf int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .fd]
+        mov rsi, qword [rsp + 16 + .buf]
+        call rz@darwin_fstat
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_unlink(path int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        call rz@darwin_unlink
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_mkdir(path int, mode int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        mov rsi, qword [rsp + 16 + .mode]
+        call rz@darwin_mkdir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_rmdir(path int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        call rz@darwin_rmdir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_rename(oldp int, newp int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .oldp]
+        mov rsi, qword [rsp + 16 + .newp]
+        call rz@darwin_rename
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_getcwd(buf int, size int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .buf]
+        mov rsi, qword [rsp + 16 + .size]
+        call rz@darwin_getcwd
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_chdir(path int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        call rz@darwin_chdir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_opendir(path int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        call rz@darwin_opendir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_readdir(dir int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .dir]
+        call rz@darwin_readdir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_closedir(dir int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .dir]
+        call rz@darwin_closedir
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_errno() int {
+    asm {
+        push rsi
+        push rdi
+        call rz@darwin_errno
+        pop rdi
+        pop rsi
+    }
+}

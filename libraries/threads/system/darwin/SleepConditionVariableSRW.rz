@@ -1,0 +1,36 @@
+import (
+    darwin.sys
+    threads.atomic
+)
+
+func SleepConditionVariableSRW(condition *int, lock *int, milliseconds u32, flags u32) i32 {
+    _ = flags
+    var gen int = atomic_load(condition)
+    var deadline u64 = milliseconds == INFINITE ? u64(0) : GetTickCount64() + u64(milliseconds)
+    ReleaseSRWLockExclusive(lock)
+    var spins int = 0
+    var pause [2]int
+    var timed_out bool = false
+    for atomic_load(condition) == gen {
+        if milliseconds != INFINITE && GetTickCount64() >= deadline {
+            timed_out = true
+            break
+        }
+        if spins < 32 {
+            atomic_pause()
+            spins++
+        } else if spins < 64 {
+            darwin_sched_yield()
+            spins++
+        } else {
+            pause[0] = 0
+            pause[1] = spins < 128 ? 100000 : 1000000
+            darwin_nanosleep(int(&pause[0]), 0)
+            if spins < 128 {
+                spins++
+            }
+        }
+    }
+    AcquireSRWLockExclusive(lock)
+    return timed_out ? i32(0) : i32(1)
+}

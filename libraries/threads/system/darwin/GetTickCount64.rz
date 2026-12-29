@@ -1,0 +1,10 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func GetTickCount64() u64 {
+    var time [2]int
+    darwin_clock_gettime(CLOCK_MONOTONIC, int(&time[0]))
+    return u64(time[0] * 1000 + time[1] / 1000000)
+}
