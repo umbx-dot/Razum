@@ -42,21 +42,18 @@ export func rzc_regalloc_bank(req *NativeRegallocRequest) i32 {
     if req == nil || req.count <= 0 || req.reg_count <= 0 || req.out_slot == nil {
         return 0
     }
-    var count i32 = req.count
+    var count i32 = req.count > 256 ? 256 : req.count
     var reg_count i32 = req.reg_count > 16 ? 16 : req.reg_count
     var starts *i32 = req.starts
     var ends *i32 = req.ends
     var weights *i32 = req.weights
     var pinned *i32 = req.pinned
     var out_slot *i32 = req.out_slot
-    for i := i32(0); i < count; i++ {
+    for i := i32(0); i < req.count; i++ {
         out_slot[i] = -1
     }
     var order_buf [256]i32
-    var order *i32 = count <= 256 ? &order_buf[0] : new(i32, int(count))
-    if order == nil {
-        return 0
-    }
+    var order *i32 = &order_buf[0]
     var active_count i32 = 0
     for i := i32(0); i < count; i++ {
         if starts[i] >= 0 {
@@ -129,9 +126,6 @@ export func rzc_regalloc_bank(req *NativeRegallocRequest) i32 {
                 out_slot[idx] = victim
             }
         }
-    }
-    if order != &order_buf[0] {
-        free(order)
     }
     return max_used
 }
