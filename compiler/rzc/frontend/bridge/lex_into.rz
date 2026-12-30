@@ -19,8 +19,11 @@ import (
     format.fmt_lines
     migrate.v4_file
     optimizer.const_divide
+    optimizer.ipa_summary
+    optimizer.opt_fold
     optimizer.peephole_x64
     optimizer.peephole_run
+    optimizer.regalloc
 )
 
 type LexReport struct {

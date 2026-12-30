@@ -1,0 +1,45 @@
+func gui_avf_bgra_to_argb(dst *u32, src *byte, w i32, h i32, stride i32) {
+    for y := i32(0); y < h; y++ {
+        var srow int = int(y) * int(stride)
+        var drow int = int(y) * int(w)
+        for x := i32(0); x < w; x++ {
+            var off int = srow + int(x) * 4
+            var b u32 = u32(src[off])
+            var g u32 = u32(src[off + 1])
+            var r u32 = u32(src[off + 2])
+            dst[drow + int(x)] = u32(4278190080) | (r << 16) | (g << 8) | b
+        }
+    }
+}
+
+func gui_avf_clamp_byte(v i32) byte {
+    if v < 0 {
+        return 0
+    }
+    if v > 255 {
+        return 255
+    }
+    return byte(v)
+}
+
+func gui_avf_bgra_to_yuv420(dst *byte, src *byte, w i32, h i32, stride i32) {
+    var uv_w i32 = (w + 1) / 2
+    var y_size int = int(w) * int(h)
+    var uv_size int = int(uv_w) * int((h + 1) / 2)
+    for y := i32(0); y < h; y++ {
+        var srow int = int(y) * int(stride)
+        var yrow int = int(y) * int(w)
+        for x := i32(0); x < w; x++ {
+            var off int = srow + int(x) * 4
+            var b i32 = i32(src[off])
+            var g i32 = i32(src[off + 1])
+            var r i32 = i32(src[off + 2])
+            dst[yrow + int(x)] = gui_avf_clamp_byte(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16)
+            if (x & 1) == 0 && (y & 1) == 0 {
+                var uvi int = int(y / 2) * int(uv_w) + int(x / 2)
+                dst[y_size + uvi] = gui_avf_clamp_byte(((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128)
+                dst[y_size + uv_size + uvi] = gui_avf_clamp_byte(((112 * r - 94 * g - 18 * b + 128) >> 8) + 128)
+            }
+        }
+    }
+}

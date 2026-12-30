@@ -1,6 +1,9 @@
 #include "analysis/inline_internal.h"
 
 #include "checking/checking.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static OptBinding *find_binding(OptEnv *env, const Symbol *sym) {
     for (int i = 0; i < env->count; i++) {
@@ -19,6 +22,14 @@ void opt_env_kill(OptEnv *env, const Symbol *sym) {
         }
     }
     env->count = out;
+    int cout = 0;
+    for (int i = 0; i < env->cse_count; i++) {
+        const OptCseEntry *c = &env->cse[i];
+        if (c->target != sym && c->left != sym && c->right != sym) {
+            env->cse[cout++] = env->cse[i];
+        }
+    }
+    env->cse_count = cout;
 }
 
 void opt_env_kill_written(OptEnv *env, const Statement *stmt) {
@@ -31,6 +42,15 @@ void opt_env_kill_written(OptEnv *env, const Statement *stmt) {
         }
     }
     env->count = out;
+    int cout = 0;
+    for (int i = 0; i < env->cse_count; i++) {
+        const OptCseEntry *e = &env->cse[i];
+        if (!statement_writes_symbol(stmt, e->target) && !statement_writes_symbol(stmt, e->left) &&
+            (e->right == NULL || !statement_writes_symbol(stmt, e->right))) {
+            env->cse[cout++] = env->cse[i];
+        }
+    }
+    env->cse_count = cout;
 }
 
 void opt_env_set_const(OptEnv *env, const Symbol *sym, int64_t val) {
@@ -128,6 +148,37 @@ Expression *opt_simplify_expr(OptEnv *env, Expression *expr) {
             }
             Operator op = expr->binary.operator;
             if (is_integer(expr->type)) {
+                const Symbol *cse_sym = opt_env_find_cse(env, expr);
+                if (cse_sym != NULL) {
+                    Expression *ref = new_expression(EXPRESSION_NAME, expr->line, expr->column);
+                    ref->name.name = cse_sym->name;
+                    ref->name.symbol = (Symbol *)cse_sym;
+                    ref->type = expr->type;
+                    ref->shape = expr->shape;
+                    return ref;
+                }
+#ifdef RAZUM_NATIVE_FRONTEND
+                int32_t op_code = op == OP_ADD ? 1 : op == OP_SUBTRACT ? 2 : op == OP_MULTIPLY ? 3 :
+                                  op == OP_DIVIDE ? 4 : op == OP_REMAINDER ? 5 : op == OP_BIT_AND ? 6 :
+                                  op == OP_BIT_OR ? 7 : op == OP_BIT_XOR ? 8 : op == OP_SHIFT_LEFT ? 9 :
+                                  op == OP_SHIFT_RIGHT ? 10 : 0;
+                if (op_code != 0 && (lc || rc)) {
+                    NativeFoldRequest req = {
+                        .op = op_code, .lhs_const = lc ? 1 : 0, .rhs_const = rc ? 1 : 0,
+                        .is_signed = type_info(expr->type)->is_signed ? 1 : 0,
+                        .lhs_val = lv, .rhs_val = rv, .out_op = 0, .out_val = 0,
+                    };
+                    int32_t act = rzc_opt_strength_reduce(&req);
+                    if (act == 1) { return expr->binary.left; }
+                    if (act == 2) { return expr->binary.right; }
+                    if (act == 3) { return make_int_like(expr, req.out_val); }
+                    if (act == 4) {
+                        expr->binary.operator = req.out_op == 9 ? OP_SHIFT_LEFT : req.out_op == 10 ? OP_SHIFT_RIGHT : OP_BIT_AND;
+                        expr->binary.right = make_int_like(expr->binary.right, req.out_val);
+                        return expr;
+                    }
+                }
+#endif
                 if (rc && rv == 0 && (op == OP_ADD || op == OP_SUBTRACT || op == OP_BIT_OR || op == OP_BIT_XOR || op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT)) {
                     return expr->binary.left;
                 }

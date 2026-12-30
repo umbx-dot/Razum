@@ -1,0 +1,63 @@
+import (
+    linux
+)
+
+type GuiLinuxGpuState struct {
+    probed bool
+    has_node bool
+    has_vulkan bool
+    has_egl bool
+}
+
+var gui_linux_gpu GuiLinuxGpuState
+
+func gui_linux_probe_file(path string) bool {
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)(path)), O_RDONLY | O_CLOEXEC, 0)
+    if fd < 0 {
+        return false
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    return true
+}
+
+func gui_gpu_platform_init(w i32, h i32) bool {
+    var has_node bool = gui_linux_probe_file("/dev/dri/renderD128") || gui_linux_probe_file("/dev/kgsl-3d0")
+    var has_vk bool = gui_linux_probe_file("/usr/lib/libvulkan.so.1") || gui_linux_probe_file("/usr/lib/x86_64-linux-gnu/libvulkan.so.1") || gui_linux_probe_file("/system/lib64/libvulkan.so") || gui_linux_probe_file("/system/lib/libvulkan.so")
+    var has_egl bool = gui_linux_probe_file("/usr/lib/libEGL.so.1") || gui_linux_probe_file("/usr/lib/x86_64-linux-gnu/libEGL.so.1") || gui_linux_probe_file("/system/lib64/libEGL.so") || gui_linux_probe_file("/system/lib/libEGL.so")
+    gui_linux_gpu.probed = true
+    gui_linux_gpu.has_node = has_node
+    gui_linux_gpu.has_vulkan = has_vk
+    gui_linux_gpu.has_egl = has_egl
+    gui_gpu_glsl_kawase_source()
+    if has_node && has_vk {
+        gui_gpu.backend = GUI_GPU_VULKAN
+        gui_gpu.refresh_hz = 60
+        return true
+    }
+    if has_node && has_egl {
+        gui_gpu.backend = GUI_GPU_GLES
+        gui_gpu.refresh_hz = 60
+        return true
+    }
+    gui_gpu.backend = GUI_GPU_NONE
+    return false
+}
+
+func gui_gpu_platform_kawase(pixels *u32, w i32, h i32, rx i32, ry i32, rw i32, rh i32, radius i32, passes i32) bool {
+    return false
+}
+
+func gui_gpu_platform_present(pixels *u32, w i32, h i32) bool {
+    return false
+}
+
+func gui_gpu_platform_close() {
+    gui_linux_gpu.probed = false
+    gui_linux_gpu.has_node = false
+    gui_linux_gpu.has_vulkan = false
+    gui_linux_gpu.has_egl = false
+    gui_gpu.device = 0
+    gui_gpu.queue = 0
+    gui_gpu.pipeline = 0
+    gui_gpu.surface = 0
+}

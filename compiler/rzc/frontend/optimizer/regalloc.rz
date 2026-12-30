@@ -1,0 +1,137 @@
+type NativeRegallocRequest struct {
+    count i32
+    reg_count i32
+    starts *i32
+    ends *i32
+    weights *i32
+    pinned *i32
+    out_slot *i32
+}
+
+func regalloc_density(start i32, end i32, weight i32, pinned i32) int {
+    if pinned != 0 {
+        return 1000000000
+    }
+    var span i32 = end - start + 1
+    if span < 1 {
+        span = 1
+    }
+    var w int = int(weight)
+    if w < 1 {
+        w = 1
+    }
+    return (w * 64) / int(span) + w * 4
+}
+
+func regalloc_before(a i32, b i32, starts *i32, ends *i32, weights *i32, pinned *i32) bool {
+    if starts[a] != starts[b] {
+        return starts[a] < starts[b]
+    }
+    if pinned[a] != pinned[b] {
+        return pinned[a] != 0
+    }
+    var da int = regalloc_density(starts[a], ends[a], weights[a], pinned[a])
+    var db int = regalloc_density(starts[b], ends[b], weights[b], pinned[b])
+    if da != db {
+        return da > db
+    }
+    return ends[a] < ends[b]
+}
+
+export func rzc_regalloc_bank(req *NativeRegallocRequest) i32 {
+    if req == nil || req.count <= 0 || req.reg_count <= 0 || req.out_slot == nil {
+        return 0
+    }
+    var count i32 = req.count
+    var reg_count i32 = req.reg_count > 16 ? 16 : req.reg_count
+    var starts *i32 = req.starts
+    var ends *i32 = req.ends
+    var weights *i32 = req.weights
+    var pinned *i32 = req.pinned
+    var out_slot *i32 = req.out_slot
+    for i := i32(0); i < count; i++ {
+        out_slot[i] = -1
+    }
+    var order_buf [256]i32
+    var order *i32 = count <= 256 ? &order_buf[0] : new(i32, int(count))
+    if order == nil {
+        return 0
+    }
+    var active_count i32 = 0
+    for i := i32(0); i < count; i++ {
+        if starts[i] >= 0 {
+            order[active_count] = i
+            active_count++
+        }
+    }
+    var gap i32 = active_count / 2
+    for gap > 0 {
+        for i := i32(gap); i < active_count; i++ {
+            var tmp i32 = order[i]
+            var j i32 = i
+            for j >= gap && regalloc_before(tmp, order[j - gap], starts, ends, weights, pinned) {
+                order[j] = order[j - gap]
+                j -= gap
+            }
+            order[j] = tmp
+        }
+        gap = gap / 2
+    }
+    var slot_owner [16]i32
+    for r := i32(0); r < 16; r++ {
+        slot_owner[r] = -1
+    }
+    var max_used i32 = 0
+    for k := i32(0); k < active_count; k++ {
+        var idx i32 = order[k]
+        var cur_start i32 = starts[idx]
+        var free_slot i32 = -1
+        for r := i32(0); r < reg_count; r++ {
+            var own i32 = slot_owner[r]
+            if own >= 0 && ends[own] < cur_start {
+                slot_owner[r] = -1
+                own = -1
+            }
+            if own < 0 && free_slot < 0 {
+                free_slot = r
+            }
+        }
+        if free_slot >= 0 {
+            slot_owner[free_slot] = idx
+            out_slot[idx] = free_slot
+            if free_slot + 1 > max_used {
+                max_used = free_slot + 1
+            }
+            continue
+        }
+        if weights[idx] <= 0 && pinned[idx] == 0 {
+            continue
+        }
+        var cur_d int = regalloc_density(starts[idx], ends[idx], weights[idx], pinned[idx])
+        var victim i32 = -1
+        var victim_d int = 0
+        for r := i32(0); r < reg_count; r++ {
+            var own i32 = slot_owner[r]
+            if own < 0 || pinned[own] != 0 {
+                continue
+            }
+            var d int = regalloc_density(starts[own], ends[own], weights[own], 0)
+            if victim < 0 || d < victim_d || (d == victim_d && ends[own] > ends[slot_owner[victim]]) {
+                victim = r
+                victim_d = d
+            }
+        }
+        if victim >= 0 {
+            var own i32 = slot_owner[victim]
+            if pinned[idx] != 0 || cur_d * 2 > victim_d * 3 || weights[idx] > weights[own] * 2 {
+                out_slot[own] = -1
+                slot_owner[victim] = idx
+                out_slot[idx] = victim
+            }
+        }
+    }
+    if order != &order_buf[0] {
+        free(order)
+    }
+    return max_used
+}

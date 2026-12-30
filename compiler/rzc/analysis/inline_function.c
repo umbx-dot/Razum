@@ -11,32 +11,32 @@ typedef struct {
     bool unsafe_ctrl;
 } CalleeMetrics;
 
-static void measure_stmt(const Statement *stmt, CalleeMetrics *m, int loop_depth) {
-    if (stmt == NULL || m->unsafe_ctrl || m->stmts > 24) {
+static void measure_stmt(const Statement *stmt, CalleeMetrics *m, int loop_depth, int max_stmts) {
+    if (stmt == NULL || m->unsafe_ctrl || m->stmts > max_stmts) {
         return;
     }
     m->stmts++;
     switch (stmt->kind) {
         case STATEMENT_BLOCK:
-            for (int i = 0; i < stmt->block.count; i++) { measure_stmt(LIST_AT(stmt->block, Statement, i), m, loop_depth); }
+            for (int i = 0; i < stmt->block.count; i++) { measure_stmt(LIST_AT(stmt->block, Statement, i), m, loop_depth, max_stmts); }
             return;
         case STATEMENT_RETURN:
             m->returns++;
             if (loop_depth > 0) { m->unsafe_ctrl = true; }
             return;
         case STATEMENT_IF:
-            measure_stmt(stmt->if_statement.then_branch, m, loop_depth);
-            measure_stmt(stmt->if_statement.else_branch, m, loop_depth);
+            measure_stmt(stmt->if_statement.then_branch, m, loop_depth, max_stmts);
+            measure_stmt(stmt->if_statement.else_branch, m, loop_depth, max_stmts);
             return;
         case STATEMENT_WHILE:
         case STATEMENT_DO:
-            measure_stmt(stmt->while_statement.body, m, loop_depth + 1);
+            measure_stmt(stmt->while_statement.body, m, loop_depth + 1, max_stmts);
             return;
         case STATEMENT_FOR:
-            measure_stmt(stmt->for_statement.body, m, loop_depth + 1);
+            measure_stmt(stmt->for_statement.body, m, loop_depth + 1, max_stmts);
             return;
         case STATEMENT_SWITCH:
-            for (int i = 0; i < stmt->switch_statement.cases.count; i++) { measure_stmt(LIST_AT(stmt->switch_statement.cases, SwitchCase, i)->body, m, loop_depth + 1); }
+            for (int i = 0; i < stmt->switch_statement.cases.count; i++) { measure_stmt(LIST_AT(stmt->switch_statement.cases, SwitchCase, i)->body, m, loop_depth + 1, max_stmts); }
             return;
         case STATEMENT_ASM:
         case STATEMENT_DEFER:
@@ -46,11 +46,12 @@ static void measure_stmt(const Statement *stmt, CalleeMetrics *m, int loop_depth
     }
 }
 
-static bool can_inline_callee(const Function *caller, const Function *callee, bool *needs_break) {
+static bool can_inline_callee(const Function *caller, const Function *callee, const IpaTable *ipa, bool *needs_break) {
     if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
         callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
         callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape) ||
-        caller->locals.count + callee->locals.count + callee->parameters.count + 2 > 112) {
+        ipa_is_recursive(ipa, callee) ||
+        caller->locals.count + callee->locals.count + callee->parameters.count + 2 > 192) {
         return false;
     }
     for (int i = 0; i < callee->parameters.count; i++) {
@@ -61,9 +62,11 @@ static bool can_inline_callee(const Function *caller, const Function *callee, bo
         const Symbol *l = LIST_AT(callee->locals, Symbol, i);
         if (l->length_label != NULL || owns_storage(l->shape)) { return false; }
     }
+    int prio = ipa_inline_priority(ipa, callee);
+    int max_stmts = prio >= 350 ? 48 : prio >= 200 ? 32 : 24;
     CalleeMetrics m = {0};
-    measure_stmt(callee->body, &m, 0);
-    if (m.unsafe_ctrl || m.stmts > 24 || callee->body->kind != STATEMENT_BLOCK) { return false; }
+    measure_stmt(callee->body, &m, 0, max_stmts);
+    if (m.unsafe_ctrl || m.stmts > max_stmts || callee->body->kind != STATEMENT_BLOCK) { return false; }
     bool tail_only = m.returns == 0 || (m.returns == 1 && callee->body->block.count > 0 &&
                      LIST_AT(callee->body->block, Statement, callee->body->block.count - 1)->kind == STATEMENT_RETURN);
     *needs_break = !tail_only;
@@ -135,7 +138,7 @@ static Statement *build_inlined_block(Function *caller, const Function *callee, 
 }
 
 static bool try_inline_call_stmt(Function *caller, Statement *stmt, const Expression *call,
-                                 Symbol *ret_sym, int *id_counter, int *budget) {
+                                 Symbol *ret_sym, const IpaTable *ipa, int *id_counter, int *budget) {
     bool needs_break = false;
     if (stmt->owner_drops != NULL || call == NULL || call->kind != EXPRESSION_CALL ||
         call->call.callee != NULL || call->call.target == NULL ||
@@ -146,7 +149,7 @@ static bool try_inline_call_stmt(Function *caller, Statement *stmt, const Expres
                             call->call.target->return_type != ret_sym->type)) {
         return false;
     }
-    if (!can_inline_callee(caller, call->call.target, &needs_break)) {
+    if (!can_inline_callee(caller, call->call.target, ipa, &needs_break)) {
         return false;
     }
     int line = stmt->line > 0 ? stmt->line : caller->line;
@@ -156,34 +159,39 @@ static bool try_inline_call_stmt(Function *caller, Statement *stmt, const Expres
     return true;
 }
 
-static void inline_in_stmt(Function *caller, Statement *stmt, int *id_counter, int *budget) {
+static void inline_in_stmt(Function *caller, Statement *stmt, const IpaTable *ipa, int *id_counter, int *budget) {
     if (stmt == NULL || *budget <= 0) { return; }
     switch (stmt->kind) {
         case STATEMENT_BLOCK:
-            for (int i = 0; i < stmt->block.count; i++) { inline_in_stmt(caller, LIST_AT(stmt->block, Statement, i), id_counter, budget); }
+            for (int i = 0; i < stmt->block.count; i++) { inline_in_stmt(caller, LIST_AT(stmt->block, Statement, i), ipa, id_counter, budget); }
             return;
         case STATEMENT_IF:
-            inline_in_stmt(caller, stmt->if_statement.then_branch, id_counter, budget);
-            inline_in_stmt(caller, stmt->if_statement.else_branch, id_counter, budget);
+            inline_in_stmt(caller, stmt->if_statement.then_branch, ipa, id_counter, budget);
+            inline_in_stmt(caller, stmt->if_statement.else_branch, ipa, id_counter, budget);
             return;
         case STATEMENT_WHILE:
         case STATEMENT_DO:
-            inline_in_stmt(caller, stmt->while_statement.body, id_counter, budget);
+            inline_in_stmt(caller, stmt->while_statement.body, ipa, id_counter, budget);
             return;
         case STATEMENT_FOR:
-            inline_in_stmt(caller, stmt->for_statement.body, id_counter, budget);
+            inline_in_stmt(caller, stmt->for_statement.body, ipa, id_counter, budget);
+            return;
+        case STATEMENT_SWITCH:
+            for (int i = 0; i < stmt->switch_statement.cases.count; i++) {
+                inline_in_stmt(caller, LIST_AT(stmt->switch_statement.cases, SwitchCase, i)->body, ipa, id_counter, budget);
+            }
             return;
         case STATEMENT_CALL:
-            try_inline_call_stmt(caller, stmt, stmt->call, NULL, id_counter, budget);
+            try_inline_call_stmt(caller, stmt, stmt->call, NULL, ipa, id_counter, budget);
             return;
         case STATEMENT_DECLARATION:
-            try_inline_call_stmt(caller, stmt, stmt->declaration.initial, stmt->declaration.symbol, id_counter, budget);
+            try_inline_call_stmt(caller, stmt, stmt->declaration.initial, stmt->declaration.symbol, ipa, id_counter, budget);
             return;
         case STATEMENT_ASSIGNMENT:
             if (stmt->assignment.operator == OP_ASSIGN && stmt->assignment.target != NULL &&
                 stmt->assignment.target->kind == EXPRESSION_NAME && stmt->assignment.target->name.symbol != NULL &&
                 stmt->assignment.target->name.symbol->kind != SYMBOL_GLOBAL) {
-                try_inline_call_stmt(caller, stmt, stmt->assignment.value, stmt->assignment.target->name.symbol, id_counter, budget);
+                try_inline_call_stmt(caller, stmt, stmt->assignment.value, stmt->assignment.target->name.symbol, ipa, id_counter, budget);
             }
             return;
         default:
@@ -191,10 +199,10 @@ static void inline_in_stmt(Function *caller, Statement *stmt, int *id_counter, i
     }
 }
 
-void inline_function_calls(Function *caller, int *id_counter) {
+void inline_function_calls(Function *caller, const IpaTable *ipa, int *id_counter) {
     if (caller == NULL || caller->body == NULL || caller->extern_dll != NULL || contains_asm(caller->body)) {
         return;
     }
-    int budget = 96;
-    inline_in_stmt(caller, caller->body, id_counter, &budget);
+    int budget = 192;
+    inline_in_stmt(caller, caller->body, ipa, id_counter, &budget);
 }

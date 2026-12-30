@@ -1,0 +1,161 @@
+import (
+    linux
+    os
+    process
+    text
+)
+
+var gui_hw_tmp_seq i32 = 0
+
+func gui_hw_platform_caps(out *GuiHwCaps) {
+    if out == nil {
+        return
+    }
+    if gui_hw_is_android() {
+        out.backend = GUI_CODEC_ANDROID_MEDIACODEC
+        out.hw_h264 = true
+        out.hw_hevc = true
+        out.hw_vp9 = true
+        out.hw_av1 = false
+        out.hw_aac = true
+        out.hw_mp3 = true
+        out.hw_flac = true
+        return
+    }
+    var has_ff bool = gui_hw_has_ffmpeg()
+    var has_dri bool = gui_hw_file_probe("/dev/dri/renderD128")
+    out.backend = GUI_CODEC_VAAPI_FFMPEG
+    out.hw_h264 = has_ff
+    out.hw_hevc = has_ff
+    out.hw_vp9 = has_ff
+    out.hw_av1 = has_ff && has_dri
+    out.hw_aac = has_ff
+    out.hw_mp3 = has_ff
+    out.hw_flac = has_ff
+}
+
+func android_hw_codec_push_video(v *GuiVideo, y *byte, u *byte, v_plane *byte, y_stride i32, uv_stride i32) {
+    gui_video_push_yuv420(v, y, u, v_plane, y_stride, uv_stride)
+}
+
+func android_hw_codec_push_audio(samples *i16, frames i32, sample_rate i32) *GuiSound {
+    if samples == nil || frames <= 0 {
+        return nil
+    }
+    var count int = int(frames) * 2
+    var buf *i16 = new(i16, count)
+    var out *GuiSound = new(GuiSound)
+    if buf == nil || out == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for i := 0; i < count; i++ {
+        buf[i] = samples[i]
+    }
+    out.sample_rate = sample_rate > 0 ? sample_rate : 44100
+    out.channels = 2
+    out.frame_count = frames
+    out.samples = buf
+    return out
+}
+
+func gui_hw_platform_open_video(path string) *GuiVideo {
+    if gui_hw_is_android() || !os__Exists(path) || !gui_hw_has_ffmpeg() {
+        return nil
+    }
+    gui_hw_tmp_seq++
+    var pid_txt [32]char
+    var seq_txt [32]char
+    int_to_text(pid_txt, os__Getpid())
+    int_to_text(seq_txt, int(gui_hw_tmp_seq))
+    var tmp [256]char
+    copy(tmp, "/tmp/rz_hw_vid_")
+    concat(tmp, string(&pid_txt[0]))
+    concat(tmp, "_")
+    concat(tmp, string(&seq_txt[0]))
+    concat(tmp, ".y4m")
+    var tmp_str string = string(&tmp[0])
+    var cmd [2048]char
+    var limits ProcessLimits = {60000, 65536, 0, 0}
+    var res ProcessResult
+    copy(cmd, "ffmpeg -nostdin -y -v quiet -hwaccel auto -i \"")
+    gui_hw_escape_quoted(cmd, path)
+    concat(cmd, "\" -pix_fmt yuv420p -f yuv4mpegpipe \"")
+    concat(cmd, tmp_str)
+    concat(cmd, "\"")
+    process_run(res, string(&cmd[0]), "", "", limits)
+    process_free(res)
+    if !os__Exists(tmp_str) {
+        copy(cmd, "ffmpeg -nostdin -y -v quiet -i \"")
+        gui_hw_escape_quoted(cmd, path)
+        concat(cmd, "\" -pix_fmt yuv420p -f yuv4mpegpipe \"")
+        concat(cmd, tmp_str)
+        concat(cmd, "\"")
+        process_run(res, string(&cmd[0]), "", "", limits)
+        process_free(res)
+    }
+    var video *GuiVideo = gui_video_open(tmp_str)
+    os__Remove(tmp_str)
+    return video
+}
+
+func gui_hw_platform_open_audio(path string) *GuiSound {
+    if gui_hw_is_android() || !os__Exists(path) || !gui_hw_has_ffmpeg() {
+        return nil
+    }
+    var cmd [2048]char
+    copy(cmd, "ffmpeg -nostdin -v quiet -i \"")
+    gui_hw_escape_quoted(cmd, path)
+    concat(cmd, "\" -f wav -ac 2 -ar 44100 pipe:1")
+    var stream ProcessStream
+    if !process_stream_open(stream, string(&cmd[0])) {
+        return nil
+    }
+    var cap int = 4194304
+    var buf []byte = make([]byte, cap)
+    var used int = 0
+    var idle int = 0
+    for used < 33554432 {
+        var avail int = cap - used
+        if avail < 65536 {
+            var ncap int = cap * 2
+            if ncap > 33554432 {
+                ncap = 33554432
+            }
+            if ncap <= cap {
+                break
+            }
+            var nbuf []byte = make([]byte, ncap)
+            for i := 0; i < used; i++ {
+                nbuf[i] = buf[i]
+            }
+            buf = nbuf
+            cap = ncap
+            avail = cap - used
+        }
+        var chunk i32 = avail > 65536 ? 65536 : i32(avail)
+        var got i32 = process_stream_read(stream, &buf[used], chunk)
+        if got > 0 {
+            used += int(got)
+            idle = 0
+        } else if got == 0 {
+            idle++
+            if idle > 5000 {
+                break
+            }
+            gui_hw_sleep_ms(1)
+        } else {
+            break
+        }
+    }
+    process_stream_close(stream)
+    if used < 44 {
+        return nil
+    }
+    var exact []byte = make([]byte, used)
+    for i := 0; i < used; i++ {
+        exact[i] = buf[i]
+    }
+    return gui_sound_decode_wav(exact)
+}

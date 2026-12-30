@@ -24,6 +24,7 @@ static void opt_stmt(OptEnv *env, Statement *stmt) {
                     opt_env_set_copy(env, sym, v->name.symbol);
                 } else {
                     opt_env_kill(env, sym);
+                    opt_env_record_cse(env, sym, v);
                 }
             }
             return;
@@ -45,6 +46,9 @@ static void opt_stmt(OptEnv *env, Statement *stmt) {
                     }
                 }
                 opt_env_kill(env, sym);
+                if (stmt->assignment.operator == OP_ASSIGN) {
+                    opt_env_record_cse(env, sym, stmt->assignment.value);
+                }
             } else {
                 opt_simplify_expr(env, stmt->assignment.target);
             }
@@ -119,11 +123,11 @@ static void opt_stmt(OptEnv *env, Statement *stmt) {
     }
 }
 
-void opt_function_body(Function *function, TargetCPU cpu) {
+void opt_function_body(Function *function, const IpaTable *ipa, TargetCPU cpu) {
     if (function == NULL || function->body == NULL || function->extern_dll != NULL || contains_asm(function->body)) {
         return;
     }
-    OptEnv env = {.cpu = cpu};
+    OptEnv env = {.ipa = ipa, .cpu = cpu};
     opt_stmt(&env, function->body);
 }
 
@@ -132,15 +136,20 @@ void optimize_program(Program *program) {
         return;
     }
     pack_internal_structs(program);
+    IpaTable *ipa = ipa_build(program);
     int id_counter = 0;
     for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < program->functions.count; i++) {
             Function *fn = LIST_AT(program->functions, Function, i);
             if (fn->body_checked && fn->body != NULL && fn->extern_dll == NULL) {
-                inline_function_calls(fn, &id_counter);
-                opt_function_body(fn, program->cpu);
+                inline_function_calls(fn, ipa, &id_counter);
+                opt_function_body(fn, ipa, program->cpu);
+                opt_dse_and_licm(fn, ipa);
             }
         }
+        if (pass == 0) {
+            ipa = ipa_build(program);
+        }
     }
-    escape_alloc_program(program);
+    escape_alloc_program(program, ipa);
 }

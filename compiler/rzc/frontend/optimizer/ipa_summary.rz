@@ -1,0 +1,143 @@
+const IPA_IMPURE u32 = 1
+const IPA_WRITES_GLOBAL u32 = 2
+const IPA_READS_GLOBAL u32 = 4
+const IPA_ALLOCATES u32 = 8
+const IPA_HAS_ASM u32 = 16
+const IPA_HAS_INDIRECT u32 = 32
+const IPA_RECURSIVE u32 = 64
+
+type NativeIpaRequest struct {
+    fn_count i32
+    edge_count i32
+    flags *u32
+    param_esc *u32
+    stmts *i32
+    call_counts *i32
+    loop_calls *i32
+    edge_from *i32
+    edge_to *i32
+    edge_param_map *u64
+    out_priority *i32
+}
+
+export func rzc_ipa_solve(req *NativeIpaRequest) i32 {
+    if req == nil || req.fn_count <= 0 || req.flags == nil || req.param_esc == nil || req.out_priority == nil {
+        return 0
+    }
+    var fn_count i32 = req.fn_count
+    var edge_count i32 = req.edge_count
+    var flags *u32 = req.flags
+    var param_esc *u32 = req.param_esc
+    var stmts *i32 = req.stmts
+    var call_counts *i32 = req.call_counts
+    var loop_calls *i32 = req.loop_calls
+    var edge_from *i32 = req.edge_from
+    var edge_to *i32 = req.edge_to
+    var edge_param_map *u64 = req.edge_param_map
+    var out_priority *i32 = req.out_priority
+    var propagate_mask u32 = IPA_IMPURE | IPA_WRITES_GLOBAL | IPA_READS_GLOBAL | IPA_ALLOCATES | IPA_HAS_ASM
+    for e := i32(0); e < edge_count; e++ {
+        var u i32 = edge_from[e]
+        var v i32 = edge_to[e]
+        if u >= 0 && u < fn_count && u == v {
+            flags[u] = flags[u] | IPA_RECURSIVE
+        }
+    }
+    var sweeps i32 = 0
+    var converged bool = false
+    for sweep := i32(0); sweep < 32; sweep++ {
+        sweeps = sweep + 1
+        var changed bool = false
+        for e := i32(0); e < edge_count; e++ {
+            var u i32 = edge_from[e]
+            var v i32 = edge_to[e]
+            if u < 0 || u >= fn_count || v < 0 || v >= fn_count {
+                continue
+            }
+            var vf u32 = flags[v] & propagate_mask
+            var uf u32 = flags[u]
+            if (uf | vf) != uf {
+                flags[u] = uf | vf
+                changed = true
+            }
+            if edge_param_map != nil {
+                var pmap u64 = edge_param_map[e]
+                if pmap != 0 {
+                    var vesc u32 = param_esc[v]
+                    var uesc u32 = param_esc[u]
+                    var added u32 = 0
+                    for p := i32(0); p < 8; p++ {
+                        var nib u32 = u32((pmap >> (p * 4)) & 15)
+                        if nib != 0 {
+                            var callee_idx i32 = i32(nib - 1)
+                            if callee_idx >= 0 && callee_idx < 8 && (vesc & (u32(1) << callee_idx)) != 0 {
+                                added = added | (u32(1) << p)
+                            }
+                        }
+                    }
+                    if (uesc | added) != uesc {
+                        param_esc[u] = uesc | added
+                        changed = true
+                    }
+                }
+            }
+        }
+        if !changed {
+            converged = true
+            break
+        }
+    }
+    if !converged {
+        for i := i32(0); i < fn_count; i++ {
+            flags[i] = flags[i] | IPA_IMPURE | IPA_WRITES_GLOBAL
+            param_esc[i] = 255
+        }
+    }
+    if edge_count <= 2048 {
+        for e := i32(0); e < edge_count; e++ {
+            var u i32 = edge_from[e]
+            var v i32 = edge_to[e]
+            if u < 0 || u >= fn_count || v < 0 || v >= fn_count || u == v {
+                continue
+            }
+            for e2 := i32(0); e2 < edge_count; e2++ {
+                if edge_from[e2] == v && edge_to[e2] == u {
+                    flags[u] = flags[u] | IPA_RECURSIVE
+                    flags[v] = flags[v] | IPA_RECURSIVE
+                    break
+                }
+            }
+        }
+    }
+    for i := i32(0); i < fn_count; i++ {
+        var f u32 = flags[i]
+        var sz i32 = stmts != nil ? stmts[i] : 0
+        if (f & (IPA_HAS_ASM | IPA_RECURSIVE)) != 0 || sz <= 0 || sz > 56 {
+            out_priority[i] = 0
+            continue
+        }
+        var score i32 = 120 - sz * 2
+        if score < 10 {
+            score = 10
+        }
+        var cc i32 = call_counts != nil ? call_counts[i] : 0
+        var lc i32 = loop_calls != nil ? loop_calls[i] : 0
+        if cc == 1 && sz <= 48 {
+            score += 400
+        }
+        if lc > 0 && sz <= 36 {
+            score += 300
+        }
+        if sz <= 8 {
+            score += 250
+        }
+        if (f & (IPA_IMPURE | IPA_WRITES_GLOBAL)) == 0 {
+            score += 100
+        }
+        if score > 1000 {
+            score = 1000
+        }
+        out_priority[i] = score
+    }
+    return sweeps
+}

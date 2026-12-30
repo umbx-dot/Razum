@@ -1,0 +1,193 @@
+func gui_gpu_ensure_pyramid(needed i32) bool {
+    if needed <= 0 {
+        return false
+    }
+    if gui_gpu.pyramid_a != nil && gui_gpu.pyramid_b != nil && gui_gpu.pyramid_cap >= needed {
+        return true
+    }
+    var next_cap i32 = gui_gpu.pyramid_cap > 0 ? gui_gpu.pyramid_cap : 65536
+    for next_cap < needed {
+        if next_cap >= 1073741824 {
+            next_cap = needed
+            break
+        }
+        next_cap = next_cap * 2
+    }
+    var a *u32 = new(u32, int(next_cap))
+    var b *u32 = new(u32, int(next_cap))
+    if a == nil || b == nil {
+        if a != nil {
+            free(a)
+        }
+        if b != nil {
+            free(b)
+        }
+        return false
+    }
+    if gui_gpu.pyramid_a != nil {
+        free(gui_gpu.pyramid_a)
+    }
+    if gui_gpu.pyramid_b != nil {
+        free(gui_gpu.pyramid_b)
+    }
+    gui_gpu.pyramid_a = a
+    gui_gpu.pyramid_b = b
+    gui_gpu.pyramid_cap = next_cap
+    return true
+}
+
+func gui_kawase_clamp(v i32, hi i32) i32 {
+    if v < 0 {
+        return 0
+    }
+    if v > hi {
+        return hi
+    }
+    return v
+}
+
+func gui_kawase_downsample(src *u32, sw i32, sh i32, dst *u32, dw i32, dh i32, offset i32) {
+    var max_x i32 = sw - 1
+    var max_y i32 = sh - 1
+    var o i32 = offset > 0 ? offset : 1
+    for y := i32(0); y < dh; y++ {
+        var sy i32 = (y * sh) / dh
+        var yt i32 = gui_kawase_clamp(sy - o, max_y) * sw
+        var ym i32 = gui_kawase_clamp(sy, max_y) * sw
+        var yb i32 = gui_kawase_clamp(sy + o, max_y) * sw
+        var dst_row i32 = y * dw
+        for x := i32(0); x < dw; x++ {
+            var sx i32 = (x * sw) / dw
+            var xl i32 = gui_kawase_clamp(sx - o, max_x)
+            var xm i32 = gui_kawase_clamp(sx, max_x)
+            var xr i32 = gui_kawase_clamp(sx + o, max_x)
+            var c u32 = src[ym + xm]
+            var tl u32 = src[yt + xl]
+            var tr u32 = src[yt + xr]
+            var bl u32 = src[yb + xl]
+            var br u32 = src[yb + xr]
+            var a u32 = ((c >> 24 & 255) * 4 + (tl >> 24 & 255) + (tr >> 24 & 255) + (bl >> 24 & 255) + (br >> 24 & 255) + 4) >> 3
+            var r u32 = ((c >> 16 & 255) * 4 + (tl >> 16 & 255) + (tr >> 16 & 255) + (bl >> 16 & 255) + (br >> 16 & 255) + 4) >> 3
+            var g u32 = ((c >> 8 & 255) * 4 + (tl >> 8 & 255) + (tr >> 8 & 255) + (bl >> 8 & 255) + (br >> 8 & 255) + 4) >> 3
+            var b u32 = ((c & 255) * 4 + (tl & 255) + (tr & 255) + (bl & 255) + (br & 255) + 4) >> 3
+            dst[dst_row + x] = a << 24 | r << 16 | g << 8 | b
+        }
+    }
+}
+
+func gui_kawase_upsample(src *u32, sw i32, sh i32, dst *u32, dw i32, dh i32, offset i32) {
+    var max_x i32 = sw - 1
+    var max_y i32 = sh - 1
+    var o i32 = offset > 0 ? offset : 1
+    var o2 i32 = o * 2
+    for y := i32(0); y < dh; y++ {
+        var sy i32 = (y * sh) / dh
+        var yt2 i32 = gui_kawase_clamp(sy - o2, max_y) * sw
+        var yt1 i32 = gui_kawase_clamp(sy - o, max_y) * sw
+        var ym i32 = gui_kawase_clamp(sy, max_y) * sw
+        var yb1 i32 = gui_kawase_clamp(sy + o, max_y) * sw
+        var yb2 i32 = gui_kawase_clamp(sy + o2, max_y) * sw
+        var dst_row i32 = y * dw
+        for x := i32(0); x < dw; x++ {
+            var sx i32 = (x * sw) / dw
+            var xl2 i32 = gui_kawase_clamp(sx - o2, max_x)
+            var xl1 i32 = gui_kawase_clamp(sx - o, max_x)
+            var xm i32 = gui_kawase_clamp(sx, max_x)
+            var xr1 i32 = gui_kawase_clamp(sx + o, max_x)
+            var xr2 i32 = gui_kawase_clamp(sx + o2, max_x)
+            var p0 u32 = src[ym + xl2]
+            var p1 u32 = src[ym + xr2]
+            var p2 u32 = src[yt2 + xm]
+            var p3 u32 = src[yb2 + xm]
+            var p4 u32 = src[yt1 + xl1]
+            var p5 u32 = src[yt1 + xr1]
+            var p6 u32 = src[yb1 + xl1]
+            var p7 u32 = src[yb1 + xr1]
+            var a u32 = (((p0 >> 24 & 255) + (p1 >> 24 & 255) + (p2 >> 24 & 255) + (p3 >> 24 & 255)) * 2 + (p4 >> 24 & 255) + (p5 >> 24 & 255) + (p6 >> 24 & 255) + (p7 >> 24 & 255) + 6) / 12
+            var r u32 = (((p0 >> 16 & 255) + (p1 >> 16 & 255) + (p2 >> 16 & 255) + (p3 >> 16 & 255)) * 2 + (p4 >> 16 & 255) + (p5 >> 16 & 255) + (p6 >> 16 & 255) + (p7 >> 16 & 255) + 6) / 12
+            var g u32 = (((p0 >> 8 & 255) + (p1 >> 8 & 255) + (p2 >> 8 & 255) + (p3 >> 8 & 255)) * 2 + (p4 >> 8 & 255) + (p5 >> 8 & 255) + (p6 >> 8 & 255) + (p7 >> 8 & 255) + 6) / 12
+            var b u32 = (((p0 & 255) + (p1 & 255) + (p2 & 255) + (p3 & 255)) * 2 + (p4 & 255) + (p5 & 255) + (p6 & 255) + (p7 & 255) + 6) / 12
+            dst[dst_row + x] = a << 24 | r << 16 | g << 8 | b
+        }
+    }
+}
+
+func gui_kawase_blur_region(pixels *u32, w i32, h i32, rx i32, ry i32, rw i32, rh i32, radius i32, passes i32) bool {
+    if pixels == nil || w <= 0 || h <= 0 || rw <= 0 || rh <= 0 {
+        return false
+    }
+    var x0 i32 = rx < 0 ? 0 : rx
+    var y0 i32 = ry < 0 ? 0 : ry
+    var x1 i32 = rx + rw
+    var y1 i32 = ry + rh
+    if x1 > w {
+        x1 = w
+    }
+    if y1 > h {
+        y1 = h
+    }
+    var cw i32 = x1 - x0
+    var ch i32 = y1 - y0
+    if cw <= 0 || ch <= 0 {
+        return false
+    }
+    var levels i32 = passes
+    if levels < 1 {
+        levels = 1
+    }
+    if levels > 5 {
+        levels = 5
+    }
+    var lvl_off [6]i32
+    var lvl_w [6]i32
+    var lvl_h [6]i32
+    lvl_off[0] = 0
+    lvl_w[0] = cw
+    lvl_h[0] = ch
+    var total i32 = cw * ch
+    var actual i32 = 0
+    for i := i32(0); i < levels; i++ {
+        var nw i32 = (lvl_w[i] + 1) / 2
+        var nh i32 = (lvl_h[i] + 1) / 2
+        if nw < 1 {
+            nw = 1
+        }
+        if nh < 1 {
+            nh = 1
+        }
+        lvl_off[i + 1] = total
+        lvl_w[i + 1] = nw
+        lvl_h[i + 1] = nh
+        total += nw * nh
+        actual++
+        if nw == 1 && nh == 1 {
+            break
+        }
+    }
+    if !gui_gpu_ensure_pyramid(total) {
+        return false
+    }
+    var buf *u32 = gui_gpu.pyramid_a
+    for y := i32(0); y < ch; y++ {
+        var srow i32 = (y0 + y) * w + x0
+        var drow i32 = y * cw
+        for x := i32(0); x < cw; x++ {
+            buf[drow + x] = pixels[srow + x]
+        }
+    }
+    var off i32 = 1
+    for i := i32(0); i < actual; i++ {
+        gui_kawase_downsample(&buf[lvl_off[i]], lvl_w[i], lvl_h[i], &buf[lvl_off[i + 1]], lvl_w[i + 1], lvl_h[i + 1], off)
+    }
+    for i := actual - 1; i >= 0; i-- {
+        gui_kawase_upsample(&buf[lvl_off[i + 1]], lvl_w[i + 1], lvl_h[i + 1], &buf[lvl_off[i]], lvl_w[i], lvl_h[i], off)
+    }
+    for y := i32(0); y < ch; y++ {
+        var srow i32 = y * cw
+        var drow i32 = (y0 + y) * w + x0
+        for x := i32(0); x < cw; x++ {
+            pixels[drow + x] = buf[srow + x]
+        }
+    }
+    return true
+}

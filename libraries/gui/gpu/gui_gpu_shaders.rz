@@ -1,0 +1,66 @@
+var gui_kawase_msl_buf [2048]char
+var gui_kawase_glsl_buf [1536]char
+var gui_kawase_shaders_ready bool
+
+func gui_kawase_append(dst *char, pos i32, cap i32, src string) i32 {
+    var i i32 = 0
+    for src[i] != 0 && pos < cap {
+        dst[pos] = src[i]
+        pos++
+        i++
+    }
+    dst[pos] = char(0)
+    return pos
+}
+
+func gui_kawase_append_ch(dst *char, pos i32, cap i32, code i32) i32 {
+    if pos < cap {
+        dst[pos] = char(code)
+        pos++
+        dst[pos] = char(0)
+    }
+    return pos
+}
+
+func gui_kawase_init_shaders() {
+    if gui_kawase_shaders_ready {
+        return
+    }
+    gui_kawase_shaders_ready = true
+    var p i32 = 0
+    var mc i32 = 2040
+    p = gui_kawase_append_ch(&gui_kawase_msl_buf[0], p, mc, 35)
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "include <metal_stdlib>")
+    p = gui_kawase_append_ch(&gui_kawase_msl_buf[0], p, mc, 10)
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "using namespace metal; struct KP { float2 inv; float offset; }; ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "kernel void kawase_down(texture2d<float,access::sample> src [[texture(0)]], texture2d<float,access::write> dst [[texture(1)]], constant KP& p [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) { ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "constexpr sampler s(filter::linear, address::clamp_to_edge); float2 uv = (float2(gid) + 0.5) * p.inv; float2 hp = p.inv * 0.5 * p.offset; ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "float4 c = src.sample(s, uv) * 4.0 + src.sample(s, uv - hp) + src.sample(s, uv + hp) + src.sample(s, uv + float2(hp.x, -hp.y)) + src.sample(s, uv - float2(hp.x, -hp.y)); dst.write(c * 0.125, gid); } ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "kernel void kawase_up(texture2d<float,access::sample> src [[texture(0)]], texture2d<float,access::write> dst [[texture(1)]], constant KP& p [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) { ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "constexpr sampler s(filter::linear, address::clamp_to_edge); float2 uv = (float2(gid) + 0.5) * p.inv; float2 hp = p.inv * 0.5 * p.offset; ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "float4 c = (src.sample(s, uv + float2(-hp.x*2.0, 0.0)) + src.sample(s, uv + float2(hp.x*2.0, 0.0)) + src.sample(s, uv + float2(0.0, hp.y*2.0)) + src.sample(s, uv + float2(0.0, -hp.y*2.0))) * 2.0; ")
+    p = gui_kawase_append(&gui_kawase_msl_buf[0], p, mc, "c += src.sample(s, uv + float2(-hp.x, hp.y)) + src.sample(s, uv + float2(hp.x, hp.y)) + src.sample(s, uv + float2(-hp.x, -hp.y)) + src.sample(s, uv + float2(hp.x, -hp.y)); dst.write(c / 12.0, gid); }")
+    var g i32 = 0
+    var gc i32 = 1528
+    g = gui_kawase_append_ch(&gui_kawase_glsl_buf[0], g, gc, 35)
+    g = gui_kawase_append(&gui_kawase_glsl_buf[0], g, gc, "version 300 es")
+    g = gui_kawase_append_ch(&gui_kawase_glsl_buf[0], g, gc, 10)
+    g = gui_kawase_append(&gui_kawase_glsl_buf[0], g, gc, "precision mediump float; in vec2 v_uv; out vec4 fragColor; uniform sampler2D u_tex; uniform vec2 u_half; uniform int u_mode; ")
+    g = gui_kawase_append(&gui_kawase_glsl_buf[0], g, gc, "void main() { if (u_mode == 0) { vec4 s = texture(u_tex, v_uv) * 4.0 + texture(u_tex, v_uv - u_half) + texture(u_tex, v_uv + u_half) + texture(u_tex, v_uv + vec2(u_half.x, -u_half.y)) + texture(u_tex, v_uv - vec2(u_half.x, -u_half.y)); fragColor = s * 0.125; } ")
+    g = gui_kawase_append(&gui_kawase_glsl_buf[0], g, gc, "else { vec4 s = (texture(u_tex, v_uv + vec2(-u_half.x * 2.0, 0.0)) + texture(u_tex, v_uv + vec2(u_half.x * 2.0, 0.0)) + texture(u_tex, v_uv + vec2(0.0, u_half.y * 2.0)) + texture(u_tex, v_uv + vec2(0.0, -u_half.y * 2.0))) * 2.0; ")
+    g = gui_kawase_append(&gui_kawase_glsl_buf[0], g, gc, "s += texture(u_tex, v_uv + vec2(-u_half.x, u_half.y)) + texture(u_tex, v_uv + vec2(u_half.x, u_half.y)) + texture(u_tex, v_uv + vec2(-u_half.x, -u_half.y)) + texture(u_tex, v_uv + vec2(u_half.x, -u_half.y)); fragColor = s / 12.0; } }")
+}
+
+func gui_gpu_msl_kawase_source() string {
+    gui_kawase_init_shaders()
+    return string(&gui_kawase_msl_buf[0])
+}
+
+func gui_gpu_glsl_kawase_source() string {
+    gui_kawase_init_shaders()
+    return string(&gui_kawase_glsl_buf[0])
+}
+
+func gui_gpu_hlsl_kawase_source() string {
+    return "Texture2D<float4> SrcTex : register(t0); RWTexture2D<float4> DstTex : register(u0); SamplerState LinearClamp : register(s0); cbuffer KP : register(b0) { float2 InvSize; float Offset; uint Mode; }; [numthreads(8,8,1)] void CSMain(uint3 id : SV_DispatchThreadID) { float2 uv = (float2(id.xy) + 0.5) * InvSize; float2 hp = InvSize * 0.5 * Offset; float4 c; if (Mode == 0) { c = (SrcTex.SampleLevel(LinearClamp, uv, 0) * 4.0 + SrcTex.SampleLevel(LinearClamp, uv - hp, 0) + SrcTex.SampleLevel(LinearClamp, uv + hp, 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(hp.x, -hp.y), 0) + SrcTex.SampleLevel(LinearClamp, uv - float2(hp.x, -hp.y), 0)) * 0.125; } else { c = (SrcTex.SampleLevel(LinearClamp, uv + float2(-hp.x*2, 0), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(hp.x*2, 0), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(0, hp.y*2), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(0, -hp.y*2), 0)) * 2.0 + SrcTex.SampleLevel(LinearClamp, uv + float2(-hp.x, hp.y), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(hp.x, hp.y), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(-hp.x, -hp.y), 0) + SrcTex.SampleLevel(LinearClamp, uv + float2(hp.x, -hp.y), 0); c /= 12.0; } DstTex[id.xy] = c; }"
+}

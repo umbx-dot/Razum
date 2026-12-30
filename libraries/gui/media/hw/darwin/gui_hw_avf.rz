@@ -1,0 +1,154 @@
+import (
+    darwin.sys
+)
+
+func gui_avf_pool_push() int {
+    if gui_avf.cls_pool == 0 || gui_avf.sel_alloc == 0 || gui_avf.sel_init == 0 {
+        return 0
+    }
+    var raw int = darwin_ccall2(gui_avf.msg_send, gui_avf.cls_pool, gui_avf.sel_alloc)
+    if raw == 0 {
+        return 0
+    }
+    return darwin_ccall2(gui_avf.msg_send, raw, gui_avf.sel_init)
+}
+
+func gui_avf_pool_pop(pool int) {
+    if pool != 0 && gui_avf.sel_drain != 0 {
+        darwin_ccall2(gui_avf.msg_send, pool, gui_avf.sel_drain)
+    }
+}
+
+func gui_avf_open_reader(path string, media_type string, settings int, out_reader *int, out_output *int) bool {
+    var ns_path int = gui_avf_nsstr(path)
+    if ns_path == 0 {
+        return false
+    }
+    var url int = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_url, gui_avf.sel_url_path, ns_path)
+    if url == 0 {
+        return false
+    }
+    var asset int = darwin_ccall4(gui_avf.msg_send, gui_avf.cls_asset, gui_avf.sel_asset_url, url, 0)
+    if asset == 0 {
+        return false
+    }
+    var mt int = gui_avf_nsstr(media_type)
+    var tracks int = darwin_ccall3(gui_avf.msg_send, asset, gui_avf.sel_tracks_type, mt)
+    if tracks == 0 || darwin_ccall2(gui_avf.msg_send, tracks, gui_avf.sel_count) <= 0 {
+        return false
+    }
+    var track int = darwin_ccall3(gui_avf.msg_send, tracks, gui_avf.sel_obj_at, 0)
+    if track == 0 {
+        return false
+    }
+    var err_obj int = 0
+    var reader int = darwin_ccall4(gui_avf.msg_send, gui_avf.cls_reader, gui_avf.sel_reader_asset, asset, int(&err_obj))
+    if reader == 0 {
+        return false
+    }
+    var output int = darwin_ccall4(gui_avf.msg_send, gui_avf.cls_output, gui_avf.sel_track_output, track, settings)
+    if output == 0 {
+        return false
+    }
+    if darwin_ccall3(gui_avf.msg_send, reader, gui_avf.sel_can_add, output) == 0 {
+        return false
+    }
+    darwin_ccall3(gui_avf.msg_send, reader, gui_avf.sel_add_output, output)
+    if darwin_ccall2(gui_avf.msg_send, reader, gui_avf.sel_start) == 0 {
+        return false
+    }
+    *out_reader = reader
+    *out_output = output
+    return true
+}
+
+func gui_hw_platform_caps(out *GuiHwCaps) {
+    if out == nil {
+        return
+    }
+    var ok bool = gui_avf_load()
+    out.backend = GUI_CODEC_AVFOUNDATION
+    out.hw_h264 = ok
+    out.hw_hevc = ok
+    out.hw_vp9 = ok
+    out.hw_av1 = false
+    out.hw_aac = ok
+    out.hw_mp3 = ok
+    out.hw_flac = ok
+}
+
+func gui_hw_platform_open_video(path string) *GuiVideo {
+    if !gui_avf_load() || gui_avf.key_pixel_fmt == 0 {
+        return nil
+    }
+    var pool int = gui_avf_pool_push()
+    var fmt_num int = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_u32, 1111970369)
+    var settings int = darwin_ccall4(gui_avf.msg_send, gui_avf.cls_dict, gui_avf.sel_dict_obj_key, fmt_num, gui_avf.key_pixel_fmt)
+    var reader int = 0
+    var output int = 0
+    if settings == 0 || !gui_avf_open_reader(path, "vide", settings, &reader, &output) {
+        gui_avf_pool_pop(pool)
+        return nil
+    }
+    var video *GuiVideo = nil
+    var max_frames i32 = 120
+    var stride_bytes int = 0
+    var cap_frames i32 = 0
+    var frames_buf *byte = nil
+    var decoded i32 = 0
+    for decoded < max_frames {
+        var sbuf int = darwin_ccall2(gui_avf.msg_send, output, gui_avf.sel_next_sample)
+        if sbuf == 0 {
+            break
+        }
+        var pbuf int = darwin_ccall1(gui_avf.cm_get_image_buf, sbuf)
+        if pbuf != 0 && darwin_ccall2(gui_avf.cv_lock, pbuf, 1) == 0 {
+            var w i32 = i32(darwin_ccall1(gui_avf.cv_width, pbuf))
+            var h i32 = i32(darwin_ccall1(gui_avf.cv_height, pbuf))
+            var bpr i32 = i32(darwin_ccall1(gui_avf.cv_bpr, pbuf))
+            var base int = darwin_ccall1(gui_avf.cv_base, pbuf)
+            if base != 0 && w > 0 && h > 0 && w <= 4096 && h <= 4096 {
+                if video == nil {
+                    video = gui_video_create(w, h, 30.0)
+                    if video != nil {
+                        gui_avf_bgra_to_argb(video.pixels, (*byte)(base), w, h, bpr)
+                        var uvw i32 = (w + 1) / 2
+                        var uvh i32 = (h + 1) / 2
+                        stride_bytes = int(w) * int(h) + 2 * int(uvw) * int(uvh)
+                        if stride_bytes > 0 && stride_bytes <= 16777216 {
+                            cap_frames = 67108864 / i32(stride_bytes)
+                            if cap_frames > max_frames {
+                                cap_frames = max_frames
+                            }
+                            if cap_frames < 1 {
+                                cap_frames = 1
+                            }
+                            frames_buf = new(byte, int(cap_frames) * stride_bytes)
+                        }
+                    }
+                }
+                if video != nil && frames_buf != nil && decoded < cap_frames && w == video.width && h == video.height {
+                    gui_avf_bgra_to_yuv420(&frames_buf[int(decoded) * stride_bytes], (*byte)(base), w, h, bpr)
+                    decoded++
+                }
+            }
+            darwin_ccall2(gui_avf.cv_unlock, pbuf, 1)
+        }
+        darwin_ccall1(gui_avf.cf_release, sbuf)
+        if video == nil || frames_buf == nil || decoded >= cap_frames {
+            break
+        }
+    }
+    darwin_ccall2(gui_avf.msg_send, reader, gui_avf.sel_cancel)
+    gui_avf_pool_pop(pool)
+    if video != nil && frames_buf != nil && decoded > 0 {
+        video.frames = frames_buf
+        video.frame_stride = i32(stride_bytes)
+        video.frame_count = decoded
+        video.duration = float(decoded) / video.fps
+        video.format = GUI_VIDEO_YUV420
+    } else if frames_buf != nil {
+        free(frames_buf)
+    }
+    return video
+}

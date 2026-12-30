@@ -1,0 +1,129 @@
+const OPT_SR_NONE i32 = 0
+const OPT_SR_KEEP_LEFT i32 = 1
+const OPT_SR_KEEP_RIGHT i32 = 2
+const OPT_SR_CONST i32 = 3
+const OPT_SR_REWRITE_RHS i32 = 4
+
+const OPT_OP_ADD i32 = 1
+const OPT_OP_SUB i32 = 2
+const OPT_OP_MUL i32 = 3
+const OPT_OP_DIV i32 = 4
+const OPT_OP_MOD i32 = 5
+const OPT_OP_AND i32 = 6
+const OPT_OP_OR i32 = 7
+const OPT_OP_XOR i32 = 8
+const OPT_OP_SHL i32 = 9
+const OPT_OP_SHR i32 = 10
+
+type NativeFoldRequest struct {
+    op i32
+    lhs_const i32
+    rhs_const i32
+    is_signed i32
+    lhs_val int
+    rhs_val int
+    out_op i32
+    out_val int
+}
+
+func opt_log2_pow2(val int) i32 {
+    if val <= 1 {
+        return -1
+    }
+    var u u64 = u64(val)
+    if (u & (u - u64(1))) != 0 {
+        return -1
+    }
+    var shift i32 = 0
+    for u > 1 {
+        u = u >> 1
+        shift++
+    }
+    return shift
+}
+
+export func rzc_opt_strength_reduce(req *NativeFoldRequest) i32 {
+    if req == nil {
+        return OPT_SR_NONE
+    }
+    var op i32 = req.op
+    if req.rhs_const != 0 {
+        var rv int = req.rhs_val
+        if rv == 0 {
+            if op == OPT_OP_ADD || op == OPT_OP_SUB || op == OPT_OP_OR || op == OPT_OP_XOR || op == OPT_OP_SHL || op == OPT_OP_SHR {
+                return OPT_SR_KEEP_LEFT
+            }
+            if op == OPT_OP_MUL || op == OPT_OP_AND {
+                req.out_val = 0
+                return OPT_SR_CONST
+            }
+        }
+        if rv == 1 {
+            if op == OPT_OP_MUL || op == OPT_OP_DIV {
+                return OPT_SR_KEEP_LEFT
+            }
+            if op == OPT_OP_MOD {
+                req.out_val = 0
+                return OPT_SR_CONST
+            }
+        }
+        if rv == -1 {
+            if op == OPT_OP_AND {
+                return OPT_SR_KEEP_LEFT
+            }
+            if op == OPT_OP_OR {
+                req.out_val = -1
+                return OPT_SR_CONST
+            }
+        }
+        if op == OPT_OP_MUL {
+            var sh i32 = opt_log2_pow2(rv)
+            if sh >= 1 && sh <= 62 {
+                req.out_op = OPT_OP_SHL
+                req.out_val = int(sh)
+                return OPT_SR_REWRITE_RHS
+            }
+        }
+        if req.is_signed == 0 && op == OPT_OP_DIV {
+            var sh i32 = opt_log2_pow2(rv)
+            if sh >= 1 && sh <= 62 {
+                req.out_op = OPT_OP_SHR
+                req.out_val = int(sh)
+                return OPT_SR_REWRITE_RHS
+            }
+        }
+        if req.is_signed == 0 && op == OPT_OP_MOD {
+            var sh i32 = opt_log2_pow2(rv)
+            if sh >= 1 && sh <= 62 {
+                req.out_op = OPT_OP_AND
+                req.out_val = rv - 1
+                return OPT_SR_REWRITE_RHS
+            }
+        }
+    }
+    if req.lhs_const != 0 {
+        var lv int = req.lhs_val
+        if lv == 0 {
+            if op == OPT_OP_ADD || op == OPT_OP_OR || op == OPT_OP_XOR {
+                return OPT_SR_KEEP_RIGHT
+            }
+            if op == OPT_OP_MUL || op == OPT_OP_AND {
+                req.out_val = 0
+                return OPT_SR_CONST
+            }
+        }
+        if lv == 1 && op == OPT_OP_MUL {
+            return OPT_SR_KEEP_RIGHT
+        }
+        if lv == -1 {
+            if op == OPT_OP_AND {
+                return OPT_SR_KEEP_RIGHT
+            }
+            if op == OPT_OP_OR {
+                req.out_val = -1
+                return OPT_SR_CONST
+            }
+        }
+    }
+    return OPT_SR_NONE
+}

@@ -1,0 +1,166 @@
+import (
+    darwin.sys
+)
+
+type GuiAvfState struct {
+    loaded bool
+    ready bool
+    libobjc int
+    foundation int
+    cf int
+    avf int
+    cm int
+    cv int
+    objc_get_class int
+    sel_register int
+    msg_send int
+    cf_release int
+    cm_get_image_buf int
+    cm_get_data_buf int
+    cm_block_len int
+    cm_block_copy int
+    cv_lock int
+    cv_unlock int
+    cv_base int
+    cv_bpr int
+    cv_width int
+    cv_height int
+    key_pixel_fmt int
+    key_format_id int
+    key_sample_rate int
+    key_channels int
+    key_bit_depth int
+    key_is_float int
+    key_non_interleaved int
+    key_big_endian int
+    cls_pool int
+    cls_str int
+    cls_url int
+    cls_asset int
+    cls_reader int
+    cls_output int
+    cls_dict int
+    cls_num int
+    sel_alloc int
+    sel_init int
+    sel_drain int
+    sel_str_utf8 int
+    sel_url_path int
+    sel_asset_url int
+    sel_tracks_type int
+    sel_count int
+    sel_obj_at int
+    sel_reader_asset int
+    sel_track_output int
+    sel_can_add int
+    sel_add_output int
+    sel_start int
+    sel_cancel int
+    sel_next_sample int
+    sel_dict_obj_key int
+    sel_dict_objs_keys int
+    sel_num_u32 int
+    sel_num_i32 int
+}
+
+var gui_avf GuiAvfState
+
+func gui_avf_deref_sym(lib int, name string) int {
+    var addr int = darwin_dlsym(lib, int((*char)(name)))
+    if addr == 0 {
+        return 0
+    }
+    var ptr *int = (*int)(addr)
+    return ptr[0]
+}
+
+func gui_avf_cls(name string) int {
+    if gui_avf.objc_get_class == 0 {
+        return 0
+    }
+    return darwin_ccall1(gui_avf.objc_get_class, int((*char)(name)))
+}
+
+func gui_avf_sel(name string) int {
+    if gui_avf.sel_register == 0 {
+        return 0
+    }
+    return darwin_ccall1(gui_avf.sel_register, int((*char)(name)))
+}
+
+func gui_avf_nsstr(text string) int {
+    if gui_avf.cls_str == 0 || gui_avf.sel_str_utf8 == 0 {
+        return 0
+    }
+    return darwin_ccall3(gui_avf.msg_send, gui_avf.cls_str, gui_avf.sel_str_utf8, int((*char)(text)))
+}
+
+func gui_avf_load() bool {
+    if gui_avf.loaded {
+        return gui_avf.ready
+    }
+    gui_avf.loaded = true
+    gui_avf.libobjc = darwin_dlopen(int((*char)("/usr/lib/libobjc.A.dylib")), 2)
+    gui_avf.foundation = darwin_dlopen(int((*char)("/System/Library/Frameworks/Foundation.framework/Foundation")), 2)
+    gui_avf.cf = darwin_dlopen(int((*char)("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")), 2)
+    gui_avf.avf = darwin_dlopen(int((*char)("/System/Library/Frameworks/AVFoundation.framework/AVFoundation")), 2)
+    gui_avf.cm = darwin_dlopen(int((*char)("/System/Library/Frameworks/CoreMedia.framework/CoreMedia")), 2)
+    gui_avf.cv = darwin_dlopen(int((*char)("/System/Library/Frameworks/CoreVideo.framework/CoreVideo")), 2)
+    if gui_avf.libobjc == 0 || gui_avf.avf == 0 || gui_avf.cm == 0 || gui_avf.cv == 0 {
+        return false
+    }
+    gui_avf.objc_get_class = darwin_dlsym(gui_avf.libobjc, int((*char)("objc_getClass")))
+    gui_avf.sel_register = darwin_dlsym(gui_avf.libobjc, int((*char)("sel_registerName")))
+    gui_avf.msg_send = darwin_dlsym(gui_avf.libobjc, int((*char)("objc_msgSend")))
+    if gui_avf.cf != 0 {
+        gui_avf.cf_release = darwin_dlsym(gui_avf.cf, int((*char)("CFRelease")))
+    }
+    gui_avf.cm_get_image_buf = darwin_dlsym(gui_avf.cm, int((*char)("CMSampleBufferGetImageBuffer")))
+    gui_avf.cm_get_data_buf = darwin_dlsym(gui_avf.cm, int((*char)("CMSampleBufferGetDataBuffer")))
+    gui_avf.cm_block_len = darwin_dlsym(gui_avf.cm, int((*char)("CMBlockBufferGetDataLength")))
+    gui_avf.cm_block_copy = darwin_dlsym(gui_avf.cm, int((*char)("CMBlockBufferCopyDataBytes")))
+    gui_avf.cv_lock = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferLockBaseAddress")))
+    gui_avf.cv_unlock = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferUnlockBaseAddress")))
+    gui_avf.cv_base = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferGetBaseAddress")))
+    gui_avf.cv_bpr = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferGetBytesPerRow")))
+    gui_avf.cv_width = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferGetWidth")))
+    gui_avf.cv_height = darwin_dlsym(gui_avf.cv, int((*char)("CVPixelBufferGetHeight")))
+    gui_avf.key_pixel_fmt = gui_avf_deref_sym(gui_avf.cv, "kCVPixelBufferPixelFormatTypeKey")
+    gui_avf.key_format_id = gui_avf_deref_sym(gui_avf.avf, "AVFormatIDKey")
+    gui_avf.key_sample_rate = gui_avf_deref_sym(gui_avf.avf, "AVSampleRateKey")
+    gui_avf.key_channels = gui_avf_deref_sym(gui_avf.avf, "AVNumberOfChannelsKey")
+    gui_avf.key_bit_depth = gui_avf_deref_sym(gui_avf.avf, "AVLinearPCMBitDepthKey")
+    gui_avf.key_is_float = gui_avf_deref_sym(gui_avf.avf, "AVLinearPCMIsFloatKey")
+    gui_avf.key_non_interleaved = gui_avf_deref_sym(gui_avf.avf, "AVLinearPCMIsNonInterleaved")
+    gui_avf.key_big_endian = gui_avf_deref_sym(gui_avf.avf, "AVLinearPCMIsBigEndianKey")
+    gui_avf.cls_pool = gui_avf_cls("NSAutoreleasePool")
+    gui_avf.cls_str = gui_avf_cls("NSString")
+    gui_avf.cls_url = gui_avf_cls("NSURL")
+    gui_avf.cls_asset = gui_avf_cls("AVURLAsset")
+    gui_avf.cls_reader = gui_avf_cls("AVAssetReader")
+    gui_avf.cls_output = gui_avf_cls("AVAssetReaderTrackOutput")
+    gui_avf.cls_dict = gui_avf_cls("NSDictionary")
+    gui_avf.cls_num = gui_avf_cls("NSNumber")
+    gui_avf.sel_alloc = gui_avf_sel("alloc")
+    gui_avf.sel_init = gui_avf_sel("init")
+    gui_avf.sel_drain = gui_avf_sel("drain")
+    gui_avf.sel_str_utf8 = gui_avf_sel("stringWithUTF8String:")
+    gui_avf.sel_url_path = gui_avf_sel("fileURLWithPath:")
+    gui_avf.sel_asset_url = gui_avf_sel("URLAssetWithURL:options:")
+    gui_avf.sel_tracks_type = gui_avf_sel("tracksWithMediaType:")
+    gui_avf.sel_count = gui_avf_sel("count")
+    gui_avf.sel_obj_at = gui_avf_sel("objectAtIndex:")
+    gui_avf.sel_reader_asset = gui_avf_sel("assetReaderWithAsset:error:")
+    gui_avf.sel_track_output = gui_avf_sel("assetReaderTrackOutputWithTrack:outputSettings:")
+    gui_avf.sel_can_add = gui_avf_sel("canAddOutput:")
+    gui_avf.sel_add_output = gui_avf_sel("addOutput:")
+    gui_avf.sel_start = gui_avf_sel("startReading")
+    gui_avf.sel_cancel = gui_avf_sel("cancelReading")
+    gui_avf.sel_next_sample = gui_avf_sel("copyNextSampleBuffer")
+    gui_avf.sel_dict_obj_key = gui_avf_sel("dictionaryWithObject:forKey:")
+    gui_avf.sel_dict_objs_keys = gui_avf_sel("dictionaryWithObjects:forKeys:count:")
+    gui_avf.sel_num_u32 = gui_avf_sel("numberWithUnsignedInt:")
+    gui_avf.sel_num_i32 = gui_avf_sel("numberWithInt:")
+    gui_avf.ready = gui_avf.msg_send != 0 && gui_avf.cls_asset != 0 && gui_avf.cls_reader != 0 && gui_avf.cls_output != 0 && gui_avf.cm_get_image_buf != 0 && gui_avf.cv_lock != 0 && gui_avf.cf_release != 0
+    return gui_avf.ready
+}

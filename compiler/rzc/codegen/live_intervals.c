@@ -4,6 +4,7 @@ typedef struct {
     LiveInterval *items;
     int count;
     int pos;
+    int loop_weight;
 } IntervalScan;
 
 static bool fits_register(const Symbol *symbol) {
@@ -30,6 +31,9 @@ static void touch_symbol(IntervalScan *scan, const Symbol *sym) {
             }
             if (scan->pos > scan->items[i].end) {
                 scan->items[i].end = scan->pos;
+            }
+            if (scan->items[i].weight < 100000000) {
+                scan->items[i].weight += scan->loop_weight;
             }
             return;
         }
@@ -126,19 +130,25 @@ static void scan_stmt(IntervalScan *scan, const Statement *stmt) {
         case STATEMENT_WHILE:
         case STATEMENT_DO: {
             int lstart = scan->pos;
+            int prev_w = scan->loop_weight;
+            scan->loop_weight = prev_w < 1000 ? prev_w * 10 : prev_w;
             scan_expr(scan, stmt->while_statement.condition);
             scan_stmt(scan, stmt->while_statement.body);
             scan_expr(scan, stmt->while_statement.condition);
+            scan->loop_weight = prev_w;
             extend_loop_intervals(scan, lstart, scan->pos);
             break;
         }
         case STATEMENT_FOR: {
             scan_stmt(scan, stmt->for_statement.initial);
             int lstart = scan->pos;
+            int prev_w = scan->loop_weight;
+            scan->loop_weight = prev_w < 1000 ? prev_w * 10 : prev_w;
             scan_expr(scan, stmt->for_statement.condition);
             scan_stmt(scan, stmt->for_statement.body);
             scan_stmt(scan, stmt->for_statement.step);
             scan_expr(scan, stmt->for_statement.condition);
+            scan->loop_weight = prev_w;
             extend_loop_intervals(scan, lstart, scan->pos);
             break;
         }
@@ -153,6 +163,12 @@ static void scan_stmt(IntervalScan *scan, const Statement *stmt) {
             break;
         case STATEMENT_CALL:
             scan_expr(scan, stmt->call);
+            break;
+        case STATEMENT_MULTI_BIND:
+            scan_expr(scan, stmt->multi_bind.call);
+            break;
+        case STATEMENT_DEFER:
+            scan_stmt(scan, stmt->defer_body);
             break;
         default:
             break;
@@ -182,7 +198,7 @@ int compute_live_intervals(const Function *function, LiveInterval *out, int cap)
             };
         }
     }
-    IntervalScan scan = {.items = out, .count = count, .pos = 1};
+    IntervalScan scan = {.items = out, .count = count, .pos = 1, .loop_weight = 1};
     scan_stmt(&scan, function->body);
     int end_all = scan.pos + 1;
     for (int i = 0; i < count; i++) {

@@ -1,0 +1,72 @@
+import (
+    gui
+    os
+    text
+)
+
+func draw_hw_caps_badges(caps *GuiHwCaps) {
+    gui_begin_row()
+    gui_badge(caps.hw_h264 ? "H.264 HW" : "H.264 SW", u32(caps.hw_h264 ? 4280650113 : 4286611584))
+    gui_badge(caps.hw_hevc ? "HEVC HW" : "HEVC SW", u32(caps.hw_hevc ? 4280650113 : 4286611584))
+    gui_badge(caps.hw_vp9 ? "VP9 HW" : "VP9 SW", u32(caps.hw_vp9 ? 4284704497 : 4286611584))
+    gui_badge(caps.hw_av1 ? "AV1 HW" : "AV1 SW", u32(caps.hw_av1 ? 4284704497 : 4286611584))
+    gui_end()
+    gui_begin_row()
+    gui_badge(caps.hw_aac ? "AAC" : "NO AAC", u32(caps.hw_aac ? 4284704497 : 4286611584))
+    gui_badge(caps.hw_mp3 ? "MP3" : "NO MP3", u32(caps.hw_mp3 ? 4284704497 : 4286611584))
+    gui_badge(caps.hw_flac ? "FLAC" : "NO FLAC", u32(caps.hw_flac ? 4284704497 : 4286611584))
+    gui_end()
+}
+
+func draw_hw_media_ui(caps *GuiHwCaps, backend_name string) {
+    gui_heading("Razum Native Hardware Codecs")
+    gui_muted(backend_name)
+    gui_begin_panel(0)
+    gui_strong("Codec Capabilities")
+    draw_hw_caps_badges(caps)
+    gui_space(8)
+    gui_muted("Containers: MP4, M4V, MOV, MKV, WebM, AVI, Y4M, MP3, AAC, M4A, FLAC, OGG, WAV")
+    gui_end()
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var caps GuiHwCaps
+    gui_hw_query_caps(&caps)
+    var backend_name string = gui_hw_codec_name()
+    var checks_ok bool = length(backend_name) > 0
+    checks_ok = checks_ok && gui_hw_supports_video("movie.mp4")
+    checks_ok = checks_ok && gui_hw_supports_video("MOVIE.MOV")
+    checks_ok = checks_ok && gui_hw_supports_video("clip.y4m")
+    checks_ok = checks_ok && !gui_hw_supports_video("photo.png")
+    checks_ok = checks_ok && gui_hw_supports_audio("song.aac")
+    checks_ok = checks_ok && gui_hw_supports_audio("track.flac")
+    checks_ok = checks_ok && gui_hw_supports_audio("sound.wav")
+    checks_ok = checks_ok && !gui_hw_supports_audio("notes.txt")
+    var missing_vid *GuiVideo = gui_video_open_hw("/nonexistent_razum_media.mp4")
+    var missing_aud *GuiSound = gui_sound_open_hw("/nonexistent_razum_media.mp3")
+    checks_ok = checks_ok && missing_vid == nil && missing_aud == nil
+    if headless {
+        if !gui_open_offscreen(640, 360) {
+            return 1
+        }
+        gui_begin_frame()
+        draw_hw_media_ui(&caps, backend_name)
+        gui_finish_frame()
+        gui_close()
+        return checks_ok ? 0 : 2
+    }
+    if !gui_open("Razum Native Hardware Codecs", 640, 360) {
+        return 1
+    }
+    for gui_frame() {
+        draw_hw_media_ui(&caps, backend_name)
+    }
+    gui_close()
+    return checks_ok ? 0 : 2
+}

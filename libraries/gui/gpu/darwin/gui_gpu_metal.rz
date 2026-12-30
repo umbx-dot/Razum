@@ -1,0 +1,152 @@
+import (
+    darwin.sys
+    gui.state
+    gui.window
+)
+
+type GuiMetalState struct {
+    lib int
+    fn_create_device int
+    library int
+    kernel_down int
+    sel_release int
+    sel_responds int
+    layer_configured bool
+}
+
+var gui_metal GuiMetalState
+
+func gui_metal_configure_layer() {
+    if gui_darwin.layer == 0 || gui_darwin.objc_msg_send == 0 || gui_gpu.device == 0 {
+        return
+    }
+    var msg int = gui_darwin.objc_msg_send
+    var sel_set_device int = darwin_objc_sel("setDevice:")
+    var sel_set_fmt int = darwin_objc_sel("setPixelFormat:")
+    var sel_set_fb_only int = darwin_objc_sel("setFramebufferOnly:")
+    if sel_set_device == 0 || sel_set_fmt == 0 || sel_set_fb_only == 0 {
+        return
+    }
+    if gui_metal.sel_responds != 0 {
+        var ok_dev int = darwin_ccall3(msg, gui_darwin.layer, gui_metal.sel_responds, sel_set_device)
+        var ok_fmt int = darwin_ccall3(msg, gui_darwin.layer, gui_metal.sel_responds, sel_set_fmt)
+        var ok_fb int = darwin_ccall3(msg, gui_darwin.layer, gui_metal.sel_responds, sel_set_fb_only)
+        if (ok_dev & 255) == 0 || (ok_fmt & 255) == 0 || (ok_fb & 255) == 0 {
+            return
+        }
+    } else {
+        return
+    }
+    darwin_ccall3(msg, gui_darwin.layer, sel_set_device, gui_gpu.device)
+    darwin_ccall3(msg, gui_darwin.layer, sel_set_fmt, 80)
+    darwin_ccall3(msg, gui_darwin.layer, sel_set_fb_only, 0)
+    gui_gpu.surface = gui_darwin.layer
+    gui_metal.layer_configured = true
+}
+
+func gui_gpu_platform_init(w i32, h i32) bool {
+    if gui_darwin.objc_msg_send == 0 {
+        darwin_objc_init()
+    }
+    if gui_darwin.objc_msg_send == 0 {
+        return false
+    }
+    var lib int = darwin_dlopen(int((*char)("/System/Library/Frameworks/Metal.framework/Metal")), 2)
+    if lib == 0 {
+        return false
+    }
+    gui_metal.lib = lib
+    gui_metal.fn_create_device = darwin_dlsym(lib, int((*char)("MTLCreateSystemDefaultDevice")))
+    if gui_metal.fn_create_device == 0 {
+        darwin_dlclose(lib)
+        gui_metal.lib = 0
+        return false
+    }
+    var device int = darwin_ccall0(gui_metal.fn_create_device)
+    if device == 0 {
+        darwin_dlclose(lib)
+        gui_metal.lib = 0
+        return false
+    }
+    var msg int = gui_darwin.objc_msg_send
+    gui_metal.sel_release = darwin_objc_sel("release")
+    gui_metal.sel_responds = darwin_objc_sel("respondsToSelector:")
+    var sel_queue int = darwin_objc_sel("newCommandQueue")
+    var queue int = sel_queue != 0 ? darwin_ccall2(msg, device, sel_queue) : 0
+    if queue == 0 {
+        if gui_metal.sel_release != 0 {
+            darwin_ccall2(msg, device, gui_metal.sel_release)
+        }
+        darwin_dlclose(lib)
+        gui_metal.lib = 0
+        return false
+    }
+    gui_gpu.device = device
+    gui_gpu.queue = queue
+    gui_gpu.backend = GUI_GPU_METAL
+    gui_gpu.refresh_hz = 120
+    var sel_new_lib int = darwin_objc_sel("newLibraryWithSource:options:error:")
+    var sel_new_fn int = darwin_objc_sel("newFunctionWithName:")
+    var sel_new_pso int = darwin_objc_sel("newComputePipelineStateWithFunction:error:")
+    if sel_new_lib != 0 && sel_new_fn != 0 && sel_new_pso != 0 {
+        var src_ns int = darwin_nsstring(gui_gpu_msl_kawase_source())
+        if src_ns != 0 {
+            var mlib int = darwin_ccall5(msg, device, sel_new_lib, src_ns, 0, 0)
+            if mlib != 0 {
+                gui_metal.library = mlib
+                var fn_name int = darwin_nsstring("kawase_down")
+                if fn_name != 0 {
+                    var fn_obj int = darwin_ccall3(msg, mlib, sel_new_fn, fn_name)
+                    if fn_obj != 0 {
+                        gui_metal.kernel_down = fn_obj
+                        gui_gpu.pipeline = darwin_ccall4(msg, device, sel_new_pso, fn_obj, 0)
+                    }
+                }
+            }
+        }
+    }
+    gui_metal_configure_layer()
+    return true
+}
+
+func gui_gpu_platform_kawase(pixels *u32, w i32, h i32, rx i32, ry i32, rw i32, rh i32, radius i32, passes i32) bool {
+    return false
+}
+
+func gui_gpu_platform_present(pixels *u32, w i32, h i32) bool {
+    return false
+}
+
+func gui_gpu_platform_close() {
+    var msg int = gui_darwin.objc_msg_send
+    var rel int = gui_metal.sel_release
+    if msg != 0 && rel != 0 {
+        if gui_gpu.pipeline != 0 {
+            darwin_ccall2(msg, gui_gpu.pipeline, rel)
+        }
+        if gui_metal.kernel_down != 0 {
+            darwin_ccall2(msg, gui_metal.kernel_down, rel)
+        }
+        if gui_metal.library != 0 {
+            darwin_ccall2(msg, gui_metal.library, rel)
+        }
+        if gui_gpu.queue != 0 {
+            darwin_ccall2(msg, gui_gpu.queue, rel)
+        }
+        if gui_gpu.device != 0 {
+            darwin_ccall2(msg, gui_gpu.device, rel)
+        }
+    }
+    gui_gpu.pipeline = 0
+    gui_metal.kernel_down = 0
+    gui_metal.library = 0
+    gui_gpu.queue = 0
+    gui_gpu.device = 0
+    gui_gpu.surface = 0
+    gui_metal.layer_configured = false
+    if gui_metal.lib != 0 {
+        darwin_dlclose(gui_metal.lib)
+        gui_metal.lib = 0
+    }
+    gui_metal.fn_create_device = 0
+}

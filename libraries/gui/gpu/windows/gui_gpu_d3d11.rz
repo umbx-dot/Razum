@@ -1,0 +1,59 @@
+import (
+    windows
+)
+
+type GuiWinD3dState struct {
+    d3d11_lib int
+    dxgi_lib int
+    fn_create_device int
+    fn_create_swap int
+}
+
+var gui_win_d3d GuiWinD3dState
+
+func gui_gpu_platform_init(w i32, h i32) bool {
+    var d3d int = LoadLibraryA("d3d11.dll")
+    if d3d == 0 {
+        return false
+    }
+    var fn_dev int = GetProcAddress(d3d, "D3D11CreateDevice")
+    var fn_swap int = GetProcAddress(d3d, "D3D11CreateDeviceAndSwapChain")
+    if fn_dev == 0 {
+        FreeLibrary(d3d)
+        return false
+    }
+    var dxgi int = LoadLibraryA("dxgi.dll")
+    gui_win_d3d.d3d11_lib = d3d
+    gui_win_d3d.dxgi_lib = dxgi
+    gui_win_d3d.fn_create_device = fn_dev
+    gui_win_d3d.fn_create_swap = fn_swap
+    gui_gpu.backend = GUI_GPU_D3D11
+    gui_gpu.refresh_hz = 60
+    gui_gpu_hlsl_kawase_source()
+    return true
+}
+
+func gui_gpu_platform_kawase(pixels *u32, w i32, h i32, rx i32, ry i32, rw i32, rh i32, radius i32, passes i32) bool {
+    return false
+}
+
+func gui_gpu_platform_present(pixels *u32, w i32, h i32) bool {
+    return false
+}
+
+func gui_gpu_platform_close() {
+    if gui_win_d3d.dxgi_lib != 0 {
+        FreeLibrary(gui_win_d3d.dxgi_lib)
+        gui_win_d3d.dxgi_lib = 0
+    }
+    if gui_win_d3d.d3d11_lib != 0 {
+        FreeLibrary(gui_win_d3d.d3d11_lib)
+        gui_win_d3d.d3d11_lib = 0
+    }
+    gui_win_d3d.fn_create_device = 0
+    gui_win_d3d.fn_create_swap = 0
+    gui_gpu.device = 0
+    gui_gpu.queue = 0
+    gui_gpu.pipeline = 0
+    gui_gpu.surface = 0
+}

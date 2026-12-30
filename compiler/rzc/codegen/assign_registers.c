@@ -3,6 +3,9 @@
 #include <stdlib.h>
 
 #include "analysis/analysis.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static const char *const SAVED_REGISTERS[] = {"rbx", "rsi", "rdi", "r12", "r13", "r14", "r15"};
 enum { SAVED_REGISTER_COUNT = sizeof SAVED_REGISTERS / sizeof SAVED_REGISTERS[0] };
@@ -50,6 +53,42 @@ static void record_saved_reg(FunctionContext *context, bool is_float, int slot, 
 
 static void linear_scan_bank(FunctionContext *context, LiveInterval *intervals, int count,
                              bool is_float, const char *const *regs, int reg_count) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    int bank_idx[128];
+    int32_t starts[128];
+    int32_t ends[128];
+    int32_t weights[128];
+    int32_t pinned[128];
+    int32_t slots_out[128];
+    int n = 0;
+    for (int i = 0; i < count && n < 128; i++) {
+        if (intervals[i].is_float == is_float && intervals[i].start >= 0) {
+            bank_idx[n] = i;
+            starts[n] = intervals[i].start;
+            ends[n] = intervals[i].end;
+            weights[n] = intervals[i].weight;
+            pinned[n] = intervals[i].pinned ? 1 : 0;
+            n++;
+        }
+    }
+    if (n > 0) {
+        NativeRegallocRequest req = {
+            .count = n, .reg_count = reg_count, .starts = starts, .ends = ends,
+            .weights = weights, .pinned = pinned, .out_slot = slots_out,
+        };
+        int used = rzc_regalloc_bank(&req);
+        for (int i = 0; i < n; i++) {
+            int s = slots_out[i];
+            if (s >= 0 && s < reg_count) {
+                intervals[bank_idx[i]].symbol->register_name = regs[s];
+            }
+        }
+        if (used > 0) {
+            record_saved_reg(context, is_float, used - 1, regs[used - 1]);
+        }
+        return;
+    }
+#endif
     RegSlot slots[16] = {0};
     for (int i = 0; i < count; i++) {
         LiveInterval *cur = &intervals[i];

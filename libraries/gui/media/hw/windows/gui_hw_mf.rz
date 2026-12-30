@@ -1,0 +1,137 @@
+import (
+    windows
+)
+
+func gui_mf_open_reader(path string, stream u32, major *u32, sub *u32) int {
+    var wide [1024]u16
+    if !gui_mf_to_wide(path, &wide[0], 1024) {
+        return 0
+    }
+    var reader int = 0
+    if gui_mf.fn_create_reader(&wide[0], 0, &reader) != 0 || reader == 0 {
+        return 0
+    }
+    gui_mf_reader_select(reader, MF_STREAM_ALL, 0)
+    if gui_mf_reader_select(reader, stream, 1) != 0 {
+        gui_mf_release(reader)
+        return 0
+    }
+    var mt int = 0
+    if gui_mf.fn_create_type(&mt) != 0 || mt == 0 {
+        gui_mf_release(reader)
+        return 0
+    }
+    var k_major [4]u32
+    var k_sub [4]u32
+    gui_mf_guid_fill(&k_major[0], 1223401870, 1183316169, 1946816959, 2406152649)
+    gui_mf_guid_fill(&k_sub[0], 4158868634, 1192510184, 701189047, 3845467351)
+    gui_mf_set_guid(mt, &k_major[0], major)
+    gui_mf_set_guid(mt, &k_sub[0], sub)
+    if stream == MF_STREAM_AUDIO {
+        var k_ch [4]u32
+        var k_sr [4]u32
+        var k_bps [4]u32
+        gui_mf_guid_fill(&k_ch[0], 937724917, 1281057886, 2846744201, 1785306082)
+        gui_mf_guid_fill(&k_sr[0], 1605298919, 1278280336, 885361310, 3130887670)
+        gui_mf_guid_fill(&k_bps[0], 4074681727, 1197752570, 1340945322, 1777737517)
+        gui_mf_set_u32(mt, &k_ch[0], 2)
+        gui_mf_set_u32(mt, &k_sr[0], 44100)
+        gui_mf_set_u32(mt, &k_bps[0], 16)
+    }
+    var hr i32 = gui_mf_reader_set_type(reader, stream, nil, mt)
+    gui_mf_release(mt)
+    if hr != 0 {
+        gui_mf_release(reader)
+        return 0
+    }
+    return reader
+}
+
+func gui_hw_platform_caps(out *GuiHwCaps) {
+    if out == nil {
+        return
+    }
+    var ok bool = gui_mf_load()
+    out.backend = GUI_CODEC_MEDIA_FOUNDATION
+    out.hw_h264 = ok
+    out.hw_hevc = ok
+    out.hw_vp9 = ok
+    out.hw_av1 = false
+    out.hw_aac = ok
+    out.hw_mp3 = ok
+    out.hw_flac = ok
+}
+
+func gui_hw_platform_open_video(path string) *GuiVideo {
+    if !gui_mf_load() {
+        return nil
+    }
+    var m_vid [4]u32
+    var m_rgb [4]u32
+    gui_mf_guid_fill(&m_vid[0], 1935960438, 1048576, 2852126848, 1905997824)
+    gui_mf_guid_fill(&m_rgb[0], 22, 1048576, 2852126848, 1905997824)
+    var reader int = gui_mf_open_reader(path, MF_STREAM_VIDEO, &m_vid[0], &m_rgb[0])
+    if reader == 0 {
+        return nil
+    }
+    var w i32 = 0
+    var h i32 = 0
+    var cur int = 0
+    if gui_mf_reader_get_type(reader, MF_STREAM_VIDEO, &cur) == 0 && cur != 0 {
+        var k_size [4]u32
+        gui_mf_guid_fill(&k_size[0], 374522685, 1074976434, 57816248, 2107853064)
+        var packed u64 = 0
+        if gui_mf_get_u64(cur, &k_size[0], &packed) == 0 {
+            w = i32((packed >> 32) & 4294967295)
+            h = i32(packed & 4294967295)
+        }
+        gui_mf_release(cur)
+    }
+    if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+        gui_mf_release(reader)
+        return nil
+    }
+    var video *GuiVideo = gui_video_create(w, h, 30.0)
+    if video == nil {
+        gui_mf_release(reader)
+        return nil
+    }
+    var idx u32 = 0
+    var flags u32 = 0
+    var ts i64 = 0
+    var sample int = 0
+    var hr i32 = gui_mf_reader_read(reader, MF_STREAM_VIDEO, 0, &idx, &flags, &ts, &sample)
+    if hr == 0 && (flags & MF_FLAG_EOS) == 0 && sample != 0 {
+        var buf int = 0
+        if gui_mf_sample_buffer(sample, &buf) == 0 && buf != 0 {
+            var ptr int = 0
+            var max_len u32 = 0
+            var cur_len u32 = 0
+            if gui_mf_buffer_lock(buf, &ptr, &max_len, &cur_len) == 0 && ptr != 0 {
+                var need int = int(w) * int(h) * 4
+                if int(cur_len) >= need {
+                    var src *byte = (*byte)(ptr)
+                    var count int = int(w) * int(h)
+                    for i := 0; i < count; i++ {
+                        var off int = i * 4
+                        var b u32 = u32(src[off])
+                        var g u32 = u32(src[off + 1])
+                        var r u32 = u32(src[off + 2])
+                        video.pixels[i] = u32(4278190080) | (r << 16) | (g << 8) | b
+                    }
+                    video.frame_count = 1
+                    video.duration = 1.0 / video.fps
+                }
+                gui_mf_buffer_unlock(buf)
+            }
+            gui_mf_release(buf)
+        }
+        gui_mf_release(sample)
+    }
+    gui_mf_release(reader)
+    if video.frame_count == 0 {
+        gui_video_close(video)
+        return nil
+    }
+    return video
+}

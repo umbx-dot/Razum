@@ -1,0 +1,88 @@
+import (
+    darwin.sys
+)
+
+func gui_hw_platform_open_audio(path string) *GuiSound {
+    if !gui_avf_load() || gui_avf.cm_get_data_buf == 0 || gui_avf.cm_block_len == 0 || gui_avf.cm_block_copy == 0 {
+        return nil
+    }
+    if gui_avf.key_format_id == 0 || gui_avf.key_sample_rate == 0 || gui_avf.key_channels == 0 || gui_avf.key_bit_depth == 0 {
+        return nil
+    }
+    var pool int = gui_avf_pool_push()
+    var keys [7]int
+    var vals [7]int
+    keys[0] = gui_avf.key_format_id
+    keys[1] = gui_avf.key_sample_rate
+    keys[2] = gui_avf.key_channels
+    keys[3] = gui_avf.key_bit_depth
+    keys[4] = gui_avf.key_is_float
+    keys[5] = gui_avf.key_non_interleaved
+    keys[6] = gui_avf.key_big_endian
+    vals[0] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_u32, 1819304813)
+    vals[1] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 44100)
+    vals[2] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 2)
+    vals[3] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 16)
+    vals[4] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 0)
+    vals[5] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 0)
+    vals[6] = darwin_ccall3(gui_avf.msg_send, gui_avf.cls_num, gui_avf.sel_num_i32, 0)
+    var settings int = darwin_ccall5(gui_avf.msg_send, gui_avf.cls_dict, gui_avf.sel_dict_objs_keys, int(&vals[0]), int(&keys[0]), 7)
+    var reader int = 0
+    var output int = 0
+    if settings == 0 || !gui_avf_open_reader(path, "soun", settings, &reader, &output) {
+        gui_avf_pool_pop(pool)
+        return nil
+    }
+    var cap int = 4194304
+    var pcm *byte = new(byte, cap)
+    var used int = 0
+    for pcm != nil && used < 33554432 {
+        var sbuf int = darwin_ccall2(gui_avf.msg_send, output, gui_avf.sel_next_sample)
+        if sbuf == 0 {
+            break
+        }
+        var bbuf int = darwin_ccall1(gui_avf.cm_get_data_buf, sbuf)
+        var n int = bbuf != 0 ? darwin_ccall1(gui_avf.cm_block_len, bbuf) : 0
+        if n > 0 && used + n <= 33554432 {
+            if used + n > cap {
+                var ncap int = cap * 2
+                for ncap < used + n {
+                    ncap *= 2
+                }
+                if ncap > 33554432 {
+                    ncap = 33554432
+                }
+                var nb *byte = new(byte, ncap)
+                if nb == nil {
+                    darwin_ccall1(gui_avf.cf_release, sbuf)
+                    break
+                }
+                for i := 0; i < used; i++ {
+                    nb[i] = pcm[i]
+                }
+                free(pcm)
+                pcm = nb
+                cap = ncap
+            }
+            darwin_ccall4(gui_avf.cm_block_copy, bbuf, 0, n, int(&pcm[used]))
+            used += n
+        }
+        darwin_ccall1(gui_avf.cf_release, sbuf)
+    }
+    darwin_ccall2(gui_avf.msg_send, reader, gui_avf.sel_cancel)
+    gui_avf_pool_pop(pool)
+    if pcm == nil || used < 4 {
+        free(pcm)
+        return nil
+    }
+    var out *GuiSound = new(GuiSound)
+    if out == nil {
+        free(pcm)
+        return nil
+    }
+    out.sample_rate = 44100
+    out.channels = 2
+    out.frame_count = i32(used / 4)
+    out.samples = (*i16)(pcm)
+    return out
+}

@@ -1,0 +1,101 @@
+import (
+    gui
+    os
+    text
+)
+
+func draw_gpu_glass_demo(blur *float, passes *i32, use_gpu *bool) {
+    gui_glass_gradient_bg(gui_glass_argb(255, 22, 34, 78), gui_glass_argb(255, 132, 46, 138))
+    gui_begin_row()
+    gui_glass_pill(gui_gpu_backend_name(), gui_glass_argb(255, 86, 232, 164))
+    if *use_gpu && gui_gpu_enabled() {
+        gui_glass_pill("GPU Ready", gui_glass_argb(255, 106, 178, 255))
+    } else {
+        gui_glass_pill("Dual-Kawase CPU", gui_glass_argb(255, 255, 172, 92))
+    }
+    gui_end()
+    gui_space(8)
+    gui_begin_glass_panel(20, *blur)
+    gui_begin_column(460)
+    gui_heading("GPU Floating Glass & Kawase")
+    gui_muted("Metal, Vulkan, OpenGL ES 3.0, Direct3D 11, and Software Dual-Kawase")
+    gui_begin_row()
+    if gui_glass_button("Toggle GPU") {
+        *use_gpu = !*use_gpu
+        gui_gpu_set_enabled(*use_gpu)
+    }
+    if gui_glass_button("Cycle Passes") {
+        *passes = *passes >= 5 ? 1 : *passes + 1
+    }
+    gui_end()
+    gui_space(4)
+    gui_muted("Blur Radius")
+    gui_slider(blur, 2.0, 28.0)
+    gui_end()
+    gui_end()
+    gui_begin_floating_glass(float(gui.width) - 240.0, 96.0, 212.0, 140.0, 22.0, *blur)
+    gui_strong("Kawase Pyramid")
+    gui_muted("O(N/4) halo-free glass bokeh")
+    gui_end()
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(640, 400) : gui_open("Razum GPU Glass Demo", 640, 400)
+    if !opened {
+        return 1
+    }
+    gui_gpu_init(640, 400)
+    gui_set_dark(true)
+    var blur float = 16.0
+    var passes i32 = 3
+    var use_gpu bool = gui_gpu_available()
+    if headless {
+        gui_begin_frame()
+        draw_gpu_glass_demo(&blur, &passes, &use_gpu)
+        gui_finish_frame()
+        var px *u32 = (*u32)(gui.pixels)
+        if px == nil {
+            gui_gpu_close()
+            gui_close()
+            return 2
+        }
+        var ok bool = gui_gpu_blur_kawase(px, gui.buffer_width, gui.buffer_height, 32, 32, 240, 160, 14, passes)
+        if !ok {
+            gui_gpu_close()
+            gui_close()
+            return 3
+        }
+        var nonzero i32 = 0
+        var total i32 = 240 * 160
+        for y := i32(32); y < 192; y++ {
+            var row i32 = y * gui.buffer_width
+            for x := i32(32); x < 272; x++ {
+                if (px[row + x] & 16777215) != 0 {
+                    nonzero++
+                }
+            }
+        }
+        gui_gpu_close()
+        gui_close()
+        if nonzero < total / 2 {
+            return 4
+        }
+        return 0
+    }
+    for gui_frame() {
+        draw_gpu_glass_demo(&blur, &passes, &use_gpu)
+        var px *u32 = (*u32)(gui.pixels)
+        if px != nil {
+            gui_gpu_present(px, gui.buffer_width, gui.buffer_height)
+        }
+    }
+    gui_gpu_close()
+    gui_close()
+    return 0
+}

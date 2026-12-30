@@ -1,0 +1,87 @@
+func gui_hw_platform_open_audio(path string) *GuiSound {
+    if !gui_mf_load() {
+        return nil
+    }
+    var m_aud [4]u32
+    var m_pcm [4]u32
+    gui_mf_guid_fill(&m_aud[0], 1935963489, 1048576, 2852126848, 1905997824)
+    gui_mf_guid_fill(&m_pcm[0], 1, 1048576, 2852126848, 1905997824)
+    var reader int = gui_mf_open_reader(path, MF_STREAM_AUDIO, &m_aud[0], &m_pcm[0])
+    if reader == 0 {
+        return nil
+    }
+    var cap int = 4194304
+    var pcm *byte = new(byte, cap)
+    var used int = 0
+    for pcm != nil && used < 33554432 {
+        var idx u32 = 0
+        var flags u32 = 0
+        var ts i64 = 0
+        var sample int = 0
+        if gui_mf_reader_read(reader, MF_STREAM_AUDIO, 0, &idx, &flags, &ts, &sample) != 0 {
+            break
+        }
+        if (flags & MF_FLAG_EOS) != 0 {
+            if sample != 0 {
+                gui_mf_release(sample)
+            }
+            break
+        }
+        if sample != 0 {
+            var buf int = 0
+            if gui_mf_sample_buffer(sample, &buf) == 0 && buf != 0 {
+                var ptr int = 0
+                var max_len u32 = 0
+                var cur_len u32 = 0
+                if gui_mf_buffer_lock(buf, &ptr, &max_len, &cur_len) == 0 && ptr != 0 && cur_len > 0 {
+                    var n int = int(cur_len)
+                    if used + n <= 33554432 {
+                        if used + n > cap {
+                            var ncap int = cap * 2
+                            for ncap < used + n {
+                                ncap *= 2
+                            }
+                            if ncap > 33554432 {
+                                ncap = 33554432
+                            }
+                            var nb *byte = new(byte, ncap)
+                            if nb != nil {
+                                for i := 0; i < used; i++ {
+                                    nb[i] = pcm[i]
+                                }
+                                free(pcm)
+                                pcm = nb
+                                cap = ncap
+                            }
+                        }
+                        if used + n <= cap {
+                            var src *byte = (*byte)(ptr)
+                            for i := 0; i < n; i++ {
+                                pcm[used + i] = src[i]
+                            }
+                            used += n
+                        }
+                    }
+                    gui_mf_buffer_unlock(buf)
+                }
+                gui_mf_release(buf)
+            }
+            gui_mf_release(sample)
+        }
+    }
+    gui_mf_release(reader)
+    if pcm == nil || used < 4 {
+        free(pcm)
+        return nil
+    }
+    var out *GuiSound = new(GuiSound)
+    if out == nil {
+        free(pcm)
+        return nil
+    }
+    out.sample_rate = 44100
+    out.channels = 2
+    out.frame_count = i32(used / 4)
+    out.samples = (*i16)(pcm)
+    return out
+}

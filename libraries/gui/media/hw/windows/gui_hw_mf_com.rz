@@ -1,0 +1,149 @@
+import (
+    windows
+)
+
+const MF_STREAM_VIDEO u32 = 4294967292
+const MF_STREAM_AUDIO u32 = 4294967293
+const MF_STREAM_ALL u32 = 4294967294
+const MF_FLAG_EOS u32 = 2
+
+type GuiMfState struct {
+    loaded bool
+    ready bool
+    mf_started bool
+    ole32 int
+    mfplat int
+    mfreadwrite int
+    fn_co_init func(int, u32) i32
+    fn_startup func(u32, u32) i32
+    fn_shutdown func() i32
+    fn_create_reader func(*u16, int, *int) i32
+    fn_create_type func(*int) i32
+}
+
+var gui_mf GuiMfState
+
+func gui_mf_vtable_fn(obj int, slot int) int {
+    if obj == 0 {
+        return 0
+    }
+    var vt_ptr *int = (*int)(obj)
+    var vt int = vt_ptr[0]
+    if vt == 0 {
+        return 0
+    }
+    var entries *int = (*int)(vt)
+    return entries[slot]
+}
+
+func gui_mf_release(obj int) {
+    if obj == 0 {
+        return
+    }
+    var fn func(int) u32 = (func(int) u32)(gui_mf_vtable_fn(obj, 2))
+    fn(obj)
+}
+
+func gui_mf_set_guid(obj int, key *u32, val *u32) i32 {
+    var fn func(int, *u32, *u32) i32 = (func(int, *u32, *u32) i32)(gui_mf_vtable_fn(obj, 24))
+    return fn(obj, key, val)
+}
+
+func gui_mf_set_u32(obj int, key *u32, val u32) i32 {
+    var fn func(int, *u32, u32) i32 = (func(int, *u32, u32) i32)(gui_mf_vtable_fn(obj, 21))
+    return fn(obj, key, val)
+}
+
+func gui_mf_get_u64(obj int, key *u32, out *u64) i32 {
+    var fn func(int, *u32, *u64) i32 = (func(int, *u32, *u64) i32)(gui_mf_vtable_fn(obj, 8))
+    return fn(obj, key, out)
+}
+
+func gui_mf_reader_select(reader int, stream u32, selected i32) i32 {
+    var fn func(int, u32, i32) i32 = (func(int, u32, i32) i32)(gui_mf_vtable_fn(reader, 4))
+    return fn(reader, stream, selected)
+}
+
+func gui_mf_reader_get_type(reader int, stream u32, out *int) i32 {
+    var fn func(int, u32, *int) i32 = (func(int, u32, *int) i32)(gui_mf_vtable_fn(reader, 6))
+    return fn(reader, stream, out)
+}
+
+func gui_mf_reader_set_type(reader int, stream u32, reserved *u32, mt int) i32 {
+    var fn func(int, u32, *u32, int) i32 = (func(int, u32, *u32, int) i32)(gui_mf_vtable_fn(reader, 7))
+    return fn(reader, stream, reserved, mt)
+}
+
+func gui_mf_reader_read(reader int, stream u32, flags u32, out_idx *u32, out_flags *u32, out_ts *i64, out_sample *int) i32 {
+    var fn func(int, u32, u32, *u32, *u32, *i64, *int) i32 = (func(int, u32, u32, *u32, *u32, *i64, *int) i32)(gui_mf_vtable_fn(reader, 9))
+    return fn(reader, stream, flags, out_idx, out_flags, out_ts, out_sample)
+}
+
+func gui_mf_sample_buffer(sample int, out_buf *int) i32 {
+    var fn func(int, *int) i32 = (func(int, *int) i32)(gui_mf_vtable_fn(sample, 41))
+    return fn(sample, out_buf)
+}
+
+func gui_mf_buffer_lock(buf int, out_ptr *int, out_max *u32, out_len *u32) i32 {
+    var fn func(int, *int, *u32, *u32) i32 = (func(int, *int, *u32, *u32) i32)(gui_mf_vtable_fn(buf, 3))
+    return fn(buf, out_ptr, out_max, out_len)
+}
+
+func gui_mf_buffer_unlock(buf int) i32 {
+    var fn func(int) i32 = (func(int) i32)(gui_mf_vtable_fn(buf, 4))
+    return fn(buf)
+}
+
+func gui_mf_guid_fill(g *u32, a u32, b u32, c u32, d u32) {
+    g[0] = a
+    g[1] = b
+    g[2] = c
+    g[3] = d
+}
+
+func gui_mf_load() bool {
+    if gui_mf.loaded {
+        return gui_mf.ready
+    }
+    gui_mf.loaded = true
+    gui_mf.ole32 = LoadLibraryA("ole32.dll")
+    gui_mf.mfplat = LoadLibraryA("mfplat.dll")
+    gui_mf.mfreadwrite = LoadLibraryA("mfreadwrite.dll")
+    if gui_mf.mfplat == 0 || gui_mf.mfreadwrite == 0 {
+        return false
+    }
+    if gui_mf.ole32 != 0 {
+        var p_co int = GetProcAddress(gui_mf.ole32, "CoInitializeEx")
+        if p_co != 0 {
+            gui_mf.fn_co_init = (func(int, u32) i32)(p_co)
+            gui_mf.fn_co_init(0, 0)
+        }
+    }
+    var p_start int = GetProcAddress(gui_mf.mfplat, "MFStartup")
+    var p_stop int = GetProcAddress(gui_mf.mfplat, "MFShutdown")
+    var p_type int = GetProcAddress(gui_mf.mfplat, "MFCreateMediaType")
+    var p_reader int = GetProcAddress(gui_mf.mfreadwrite, "MFCreateSourceReaderFromURL")
+    if p_start == 0 || p_type == 0 || p_reader == 0 {
+        return false
+    }
+    gui_mf.fn_startup = (func(u32, u32) i32)(p_start)
+    if p_stop != 0 {
+        gui_mf.fn_shutdown = (func() i32)(p_stop)
+    }
+    gui_mf.fn_create_type = (func(*int) i32)(p_type)
+    gui_mf.fn_create_reader = (func(*u16, int, *int) i32)(p_reader)
+    if gui_mf.fn_startup(131184, 1) != 0 && gui_mf.fn_startup(65648, 1) != 0 {
+        return false
+    }
+    gui_mf.mf_started = true
+    gui_mf.ready = true
+    return true
+}
+
+func gui_mf_to_wide(path string, out *u16, cap i32) bool {
+    if out == nil || cap <= 1 {
+        return false
+    }
+    var n i32 = MultiByteToWideChar(CP_UTF8, 0, path, -1, out, cap)
+    return n > 0
+}

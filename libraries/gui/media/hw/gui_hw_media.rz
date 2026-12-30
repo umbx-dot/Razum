@@ -1,0 +1,127 @@
+import (
+    text
+)
+
+const GUI_CODEC_PURE_RAZUM i32 = 0
+const GUI_CODEC_AVFOUNDATION i32 = 1
+const GUI_CODEC_MEDIA_FOUNDATION i32 = 2
+const GUI_CODEC_VAAPI_FFMPEG i32 = 3
+const GUI_CODEC_ANDROID_MEDIACODEC i32 = 4
+
+type GuiHwCaps struct {
+    backend i32
+    hw_h264 bool
+    hw_hevc bool
+    hw_vp9 bool
+    hw_av1 bool
+    hw_aac bool
+    hw_mp3 bool
+    hw_flac bool
+}
+
+func gui_hw_ascii_lower(c char) i32 {
+    var v i32 = i32(c)
+    if v >= 65 && v <= 90 {
+        return v + 32
+    }
+    return v
+}
+
+func gui_hw_has_ext_ci(path string, ext string) bool {
+    var plen int = length(path)
+    var elen int = length(ext)
+    if elen <= 0 || plen < elen {
+        return false
+    }
+    var off int = plen - elen
+    for i := 0; i < elen; i++ {
+        if gui_hw_ascii_lower(path[off + i]) != gui_hw_ascii_lower(ext[i]) {
+            return false
+        }
+    }
+    return true
+}
+
+func gui_hw_query_caps(out *GuiHwCaps) {
+    if out == nil {
+        return
+    }
+    out.backend = GUI_CODEC_PURE_RAZUM
+    out.hw_h264 = false
+    out.hw_hevc = false
+    out.hw_vp9 = false
+    out.hw_av1 = false
+    out.hw_aac = false
+    out.hw_mp3 = false
+    out.hw_flac = false
+    gui_hw_platform_caps(out)
+}
+
+func gui_hw_codec_backend() i32 {
+    var caps GuiHwCaps
+    gui_hw_query_caps(&caps)
+    return caps.backend
+}
+
+func gui_hw_codec_name() string {
+    var backend i32 = gui_hw_codec_backend()
+    if backend == GUI_CODEC_AVFOUNDATION {
+        return "AVFoundation (VideoToolbox)"
+    }
+    if backend == GUI_CODEC_MEDIA_FOUNDATION {
+        return "Media Foundation (DXVA)"
+    }
+    if backend == GUI_CODEC_VAAPI_FFMPEG {
+        return "Linux VA-API / FFmpeg"
+    }
+    if backend == GUI_CODEC_ANDROID_MEDIACODEC {
+        return "Android AMediaCodec"
+    }
+    return "Pure Razum"
+}
+
+func gui_hw_supports_video(path string) bool {
+    if gui_hw_has_ext_ci(path, ".mp4") || gui_hw_has_ext_ci(path, ".m4v") || gui_hw_has_ext_ci(path, ".mov") {
+        return true
+    }
+    if gui_hw_has_ext_ci(path, ".mkv") || gui_hw_has_ext_ci(path, ".webm") || gui_hw_has_ext_ci(path, ".avi") {
+        return true
+    }
+    if gui_hw_has_ext_ci(path, ".y4m") || gui_hw_has_ext_ci(path, ".h264") || gui_hw_has_ext_ci(path, ".hevc") {
+        return true
+    }
+    return false
+}
+
+func gui_hw_supports_audio(path string) bool {
+    if gui_hw_has_ext_ci(path, ".mp3") || gui_hw_has_ext_ci(path, ".aac") || gui_hw_has_ext_ci(path, ".m4a") {
+        return true
+    }
+    if gui_hw_has_ext_ci(path, ".flac") || gui_hw_has_ext_ci(path, ".ogg") || gui_hw_has_ext_ci(path, ".opus") {
+        return true
+    }
+    if gui_hw_has_ext_ci(path, ".wav") {
+        return true
+    }
+    return false
+}
+
+func gui_video_open_hw(path string) *GuiVideo {
+    if length(path) == 0 {
+        return nil
+    }
+    if gui_hw_has_ext_ci(path, ".y4m") {
+        return gui_video_open(path)
+    }
+    return gui_hw_platform_open_video(path)
+}
+
+func gui_sound_open_hw(path string) *GuiSound {
+    if length(path) == 0 {
+        return nil
+    }
+    if gui_hw_has_ext_ci(path, ".wav") {
+        return gui_sound_load(path)
+    }
+    return gui_hw_platform_open_audio(path)
+}

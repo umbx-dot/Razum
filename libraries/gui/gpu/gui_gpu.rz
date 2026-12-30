@@ -1,0 +1,154 @@
+const GUI_GPU_NONE i32 = 0
+const GUI_GPU_METAL i32 = 1
+const GUI_GPU_GLES i32 = 2
+const GUI_GPU_VULKAN i32 = 3
+const GUI_GPU_D3D11 i32 = 4
+
+type GuiGpuState struct {
+    initialized bool
+    enabled bool
+    available bool
+    backend i32
+    device int
+    queue int
+    pipeline int
+    surface int
+    width i32
+    height i32
+    vsync bool
+    refresh_hz i32
+    pyramid_a *u32
+    pyramid_b *u32
+    pyramid_cap i32
+}
+
+var gui_gpu GuiGpuState
+
+func gui_gpu_init(width i32, height i32) bool {
+    if gui_gpu.initialized {
+        gui_gpu_close()
+    }
+    var w i32 = width > 0 ? width : 0
+    var h i32 = height > 0 ? height : 0
+    gui_gpu.initialized = true
+    gui_gpu.enabled = false
+    gui_gpu.available = false
+    gui_gpu.backend = GUI_GPU_NONE
+    gui_gpu.device = 0
+    gui_gpu.queue = 0
+    gui_gpu.pipeline = 0
+    gui_gpu.surface = 0
+    gui_gpu.width = w
+    gui_gpu.height = h
+    gui_gpu.vsync = true
+    gui_gpu.refresh_hz = 60
+    if w > 0 && h > 0 {
+        var area int = int(w) * int(h)
+        if area > 0 && area <= 67108864 {
+            gui_gpu_ensure_pyramid(i32(area))
+        }
+    }
+    var ok bool = gui_gpu_platform_init(w, h)
+    if ok && gui_gpu.backend != GUI_GPU_NONE {
+        gui_gpu.available = true
+        gui_gpu.enabled = true
+        if gui_gpu.backend == GUI_GPU_METAL {
+            gui_gpu.refresh_hz = 120
+        }
+    } else {
+        gui_gpu.available = false
+        gui_gpu.enabled = false
+        gui_gpu.backend = GUI_GPU_NONE
+    }
+    return true
+}
+
+func gui_gpu_close() {
+    if gui_gpu.initialized {
+        gui_gpu_platform_close()
+    }
+    if gui_gpu.pyramid_a != nil {
+        free(gui_gpu.pyramid_a)
+        gui_gpu.pyramid_a = nil
+    }
+    if gui_gpu.pyramid_b != nil {
+        free(gui_gpu.pyramid_b)
+        gui_gpu.pyramid_b = nil
+    }
+    gui_gpu.pyramid_cap = 0
+    gui_gpu.initialized = false
+    gui_gpu.enabled = false
+    gui_gpu.available = false
+    gui_gpu.backend = GUI_GPU_NONE
+    gui_gpu.device = 0
+    gui_gpu.queue = 0
+    gui_gpu.pipeline = 0
+    gui_gpu.surface = 0
+    gui_gpu.width = 0
+    gui_gpu.height = 0
+}
+
+func gui_gpu_available() bool {
+    return gui_gpu.available
+}
+
+func gui_gpu_enabled() bool {
+    return gui_gpu.available && gui_gpu.enabled
+}
+
+func gui_gpu_set_enabled(enabled bool) {
+    if !gui_gpu.available {
+        gui_gpu.enabled = false
+        return
+    }
+    gui_gpu.enabled = enabled
+}
+
+func gui_gpu_backend() i32 {
+    return gui_gpu.backend
+}
+
+func gui_gpu_backend_name() string {
+    if gui_gpu.backend == GUI_GPU_METAL {
+        return "Metal"
+    }
+    if gui_gpu.backend == GUI_GPU_GLES {
+        return "OpenGL ES 3.0"
+    }
+    if gui_gpu.backend == GUI_GPU_VULKAN {
+        return "Vulkan"
+    }
+    if gui_gpu.backend == GUI_GPU_D3D11 {
+        return "Direct3D 11"
+    }
+    return "Software Kawase"
+}
+
+func gui_gpu_set_vsync(vsync bool) {
+    gui_gpu.vsync = vsync
+}
+
+func gui_gpu_blur_kawase(pixels *u32, w i32, h i32, rx i32, ry i32, rw i32, rh i32, radius i32, passes i32) bool {
+    if pixels == nil || w <= 0 || h <= 0 || rw <= 0 || rh <= 0 {
+        return false
+    }
+    if radius <= 0 {
+        return true
+    }
+    if gui_gpu.available && gui_gpu.enabled && gui_gpu.pipeline != 0 {
+        if gui_gpu_platform_kawase(pixels, w, h, rx, ry, rw, rh, radius, passes) {
+            return true
+        }
+    }
+    return gui_kawase_blur_region(pixels, w, h, rx, ry, rw, rh, radius, passes)
+}
+
+func gui_gpu_present(pixels *u32, w i32, h i32) bool {
+    if pixels == nil || w <= 0 || h <= 0 {
+        return false
+    }
+    if !gui_gpu.available || !gui_gpu.enabled {
+        return false
+    }
+    return gui_gpu_platform_present(pixels, w, h)
+}
