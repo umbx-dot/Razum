@@ -101,27 +101,11 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>reader</code></td><td><code>InputReader</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func read_input_byte(reader InputReader) i32 {
-    var result int = 0
     var value byte = 0
-    asm {
-        push rsi
-        push rdi
-    .read:
-        mov rdi, qword [rsp + 16 + .reader]
-        mov rdi, qword [rdi]
-        lea rsi, [rsp + 16 + .value]
-        mov edx, 1
-        xor eax, eax
-        syscall
-        cmp rax, -4
-        je .read
-        mov qword [rsp + 16 + .result], rax
-        pop rdi
-        pop rsi
-    }
+    var result int = darwin_read(reader.handle, int(&amp;value), 1)
     return result == 1 ? i32(value) : result == 0 ? -1 : -2
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/linux/read_input_byte.rz#L1" target="_blank" rel="noopener">libraries/stdio/input/linux/read_input_byte.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/windows/read_input_byte.rz#L1" target="_blank" rel="noopener">libraries/stdio/input/windows/read_input_byte.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/darwin/read_input_byte.rz#L5" target="_blank" rel="noopener">libraries/stdio/input/darwin/read_input_byte.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/linux/read_input_byte.rz#L1" target="_blank" rel="noopener">libraries/stdio/input/linux/read_input_byte.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/stdio/input/windows/read_input_byte.rz#L1" target="_blank" rel="noopener">libraries/stdio/input/windows/read_input_byte.rz:1</a></p>
 
   </main>
 </div>

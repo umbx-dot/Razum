@@ -48,9 +48,16 @@ void s390_emit_addr(S390Ctx *ctx, const Expression *expr) {
         s390_push_r2(c);
         s390_emit_expr(ctx, expr->index.index);
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
-        if (esize != 1) {
-            s390_li64(c, 4, (uint64_t)esize);
-            s390_rre(c, 0xB90Cu, 2, 4);
+        if (esize > 1) {
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                int sh = 0;
+                uint32_t t = (uint32_t)esize;
+                while (t > 1u) { t >>= 1; sh++; }
+                s390_rsy(c, 0xEB, 0x0D, 2, 2, 0, sh);
+            } else {
+                s390_li64(c, 4, (uint64_t)esize);
+                s390_rre(c, 0xB90Cu, 2, 4);
+            }
         }
         s390_pop_r3(c);
         s390_rre(c, 0xB908u, 2, 3);

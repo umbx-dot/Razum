@@ -101,32 +101,14 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>response</code></td><td><code>*HttpClientResponse</code></td></tr><tr><td><code>url</code></td><td><code>string</code></td></tr><tr><td><code>timeout_ms</code></td><td><code>i32</code></td></tr><tr><td><code>max_body</code></td><td><code>i32</code></td></tr><tr><td><code>ca_file</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func http_https_request(response *HttpClientResponse, url string, timeout_ms i32, max_body i32, ca_file string) i32 {
-    var fd int = http_backend_file()
-    if fd &lt; 0 {
-        return i32(fd)
-    }
-    var number [32]char
-    var input [8250]char
-    int_to_text(input, timeout_ms)
-    concat(input, &quot;\n&quot;)
-    int_to_text(number, max_body)
-    concat(input, number)
-    concat(input, &quot;\n&quot;)
-    concat(input, url)
-    concat(input, &quot;\n&quot;)
-    concat(input, ca_file)
-    concat(input, &quot;\n&quot;)
-    var limits ProcessLimits
-    limits.timeout_milliseconds = u32(timeout_ms)
-    limits.max_output = max_body &lt; 1020 ? 1024 : int(max_body) + 4
-    var result ProcessResult
-    var started bool = process_run_from(result, &quot;razum-https&quot;, input, &quot;&quot;, limits, fd)
-    system_call(SYS_CLOSE, fd, 0, 0, 0)
-    var status i32 = http_client_result(response, &amp;result, started, max_body)
-    process_free(result)
-    return status
+    _ = response
+    _ = url
+    _ = timeout_ms
+    _ = max_body
+    _ = ca_file
+    return HTTP_CLIENT_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/linux/http_https_request.rz#L7" target="_blank" rel="noopener">libraries/http/client/linux/http_https_request.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/windows/http_https_request.rz#L5" target="_blank" rel="noopener">libraries/http/client/windows/http_https_request.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/darwin/http_https_request.rz#L1" target="_blank" rel="noopener">libraries/http/client/darwin/http_https_request.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/linux/http_https_request.rz#L7" target="_blank" rel="noopener">libraries/http/client/linux/http_https_request.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/windows/http_https_request.rz#L5" target="_blank" rel="noopener">libraries/http/client/windows/http_https_request.rz:5</a></p>
 
   </main>
 </div>

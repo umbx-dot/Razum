@@ -105,11 +105,11 @@
         flush(file)
     }
     if file.handle &gt;= 0 {
-        system_call(SYS_CLOSE, file.handle, 0, 0, 0)
+        darwin_close(file.handle)
     }
     file.handle = -1
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/close.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/close.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/close.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/close.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/close.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/close.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/close.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/close.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/close.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/close.rz:5</a></p>
 
   </main>
 </div>

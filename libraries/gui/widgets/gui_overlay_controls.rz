@@ -1,0 +1,197 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+const GUI_BIND_HOLD i32 = 0
+const GUI_BIND_TOGGLE i32 = 1
+const GUI_BIND_ALWAYS i32 = 2
+
+var gui_open_multi_id i32 = 0
+var gui_key_char_buf [4]char
+
+func gui_key_name(key i32) string {
+    if key == 0 {
+        return "..."
+    }
+    if (key >= 65 && key <= 90) || (key >= 48 && key <= 57) {
+        gui_key_char_buf[0] = char(key)
+        gui_key_char_buf[1] = char(0)
+        return string(&gui_key_char_buf[0])
+    }
+    if key == GUI_KEY_ESCAPE { return "ESC" }
+    if key == GUI_KEY_ENTER { return "ENTER" }
+    if key == GUI_KEY_TAB { return "TAB" }
+    if key == GUI_KEY_BACKSPACE { return "BKSP" }
+    if key == GUI_KEY_DELETE { return "DEL" }
+    if key == GUI_KEY_INSERT { return "INS" }
+    if key == GUI_KEY_HOME { return "HOME" }
+    if key == GUI_KEY_END { return "END" }
+    if key == GUI_KEY_PAGE_UP { return "PGUP" }
+    if key == GUI_KEY_PAGE_DOWN { return "PGDN" }
+    if key == GUI_KEY_LEFT { return "LEFT" }
+    if key == GUI_KEY_RIGHT { return "RIGHT" }
+    if key == GUI_KEY_UP { return "UP" }
+    if key == GUI_KEY_DOWN { return "DOWN" }
+    if key == GUI_KEY_SPACE { return "SPACE" }
+    if key >= GUI_KEY_F1 && key <= GUI_KEY_F12 {
+        return gui_format_i32(key - GUI_KEY_F1 + 1)
+    }
+    return gui_format_i32(key)
+}
+
+func gui_keybind(label string, key *i32, mode *i32, capturing *bool) bool {
+    if key == nil || capturing == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 30.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var changed bool = false
+    if *capturing {
+        if gui_key_pressed(GUI_KEY_ESCAPE) {
+            *key = 0
+            *capturing = false
+            changed = true
+        } else {
+            for k := i32(8); k < 256; k++ {
+                if k != GUI_KEY_ESCAPE && gui_key_pressed(k) {
+                    *key = k
+                    *capturing = false
+                    changed = true
+                    break
+                }
+            }
+        }
+    }
+    var kname string = *capturing ? "..." : gui_key_name(*key)
+    var mtag string = ""
+    if mode != nil {
+        mtag = *mode == GUI_BIND_TOGGLE ? " [T]" : (*mode == GUI_BIND_ALWAYS ? " [A]" : " [H]")
+    }
+    var badge_w float = gui_measure_text(GUI_SMALL, kname) + (mtag.length > 0 ? gui_measure_text(GUI_SMALL, mtag) : 0.0) + 22.0
+    if badge_w < 54 {
+        badge_w = 54
+    }
+    var bx float = x + w - badge_w
+    var hovered bool = gui_hovered(id, bx, y + 2, badge_w, h - 4)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if gui_clicked(id, hovered) {
+        *capturing = !*capturing
+    }
+    if hovered && mode != nil && gui_mouse_button_clicked(1) {
+        *mode = (*mode + 1) % 3
+        changed = true
+    }
+    if label.length > 0 {
+        gui_draw_text(x, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, gui.theme.text)
+    }
+    gui_fill(bx, y + 2, badge_w, h - 4, 4, *capturing ? gui_fade(gui.theme.accent, 0.25) : gui.theme.surface)
+    gui_stroke(bx, y + 2, badge_w, h - 4, 4, 1, *capturing ? gui.theme.accent : gui.theme.border)
+    var kw float = gui_measure_text(GUI_SMALL, kname)
+    gui_draw_text(bx + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, kname, *capturing ? gui.theme.accent : gui.theme.text)
+    if mtag.length > 0 {
+        gui_draw_text(bx + 10 + kw, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, mtag, gui.theme.muted)
+    }
+    return changed
+}
+
+func gui_multi_combo(label string, mask *u32, items []string) bool {
+    if mask == nil || items.length <= 0 {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 34.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if gui_clicked(id, hovered) {
+        gui_open_multi_id = gui_open_multi_id == id ? 0 : id
+    }
+    var open bool = gui_open_multi_id == id
+    var sel_count i32 = 0
+    var first_sel i32 = -1
+    var limit i32 = i32(items.length) > 32 ? 32 : i32(items.length)
+    for i := i32(0); i < limit; i++ {
+        if (*mask & (u32(1) << i)) != 0 {
+            if first_sel < 0 {
+                first_sel = i
+            }
+            sel_count++
+        }
+    }
+    var preview string = sel_count == 0 ? "None" : (sel_count == 1 ? items[first_sel] : gui_format_i32(sel_count))
+    gui_fill(x, y, w, h, 6, gui.theme.surface)
+    gui_stroke(x, y, w, h, 6, 1, open ? gui.theme.accent : gui.theme.border)
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, label, gui.theme.muted)
+    }
+    var pw float = gui_measure_text(GUI_BODY, preview)
+    gui_draw_text(x + w - pw - 24, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, preview, sel_count > 0 ? gui.theme.accent : gui.theme.text)
+    var changed bool = false
+    if open {
+        for i := i32(0); i < limit; i++ {
+            var bit u32 = u32(1) << i
+            var on bool = (*mask & bit) != 0
+            if gui_selectable(items[i], on) {
+                *mask = on ? (*mask & ~bit) : (*mask | bit)
+                changed = true
+            }
+        }
+    }
+    return changed
+}
+
+func gui_sidebar_nav(selected *i32, labels []string, width float) bool {
+    if selected == nil || labels.length <= 0 {
+        return false
+    }
+    var w float = width > 80 ? width : 148.0
+    var changed bool = false
+    gui_begin_box(false, w, 8, 4)
+    var bg i32 = gui_shadow(0, 0, 0, 0, 10, 12, gui_fade(gui.theme.shadow, 0.5))
+    gui_fill(0, 0, 0, 0, 10, gui.theme.surface)
+    gui_stroke(0, 0, 0, 0, 10, 1, gui.theme.border)
+    gui.boxes[gui.depth].background = bg
+    for i := i32(0); i < i32(labels.length); i++ {
+        if gui_selectable(labels[i], *selected == i) {
+            if *selected != i {
+                *selected = i
+                changed = true
+            }
+        }
+    }
+    gui_end()
+    return changed
+}
+
+func gui_groupbox_begin(title string, width float) {
+    gui_begin_box(false, width, 12, 8)
+    var bg i32 = gui_shadow(0, 0, 0, 0, 8, 10, gui_fade(gui.theme.shadow, 0.45))
+    gui_fill(0, 0, 0, 0, 8, gui.theme.raised)
+    gui_stroke(0, 0, 0, 0, 8, 1, gui.theme.border)
+    gui.boxes[gui.depth].background = bg
+    if title.length > 0 {
+        gui_strong(title)
+        gui_separator()
+    }
+}
+
+func gui_groupbox_end() {
+    gui_end()
+}

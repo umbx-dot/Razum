@@ -101,9 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>*HttpWebSocket</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func http_wss_close_platform(socket *HttpWebSocket) {
-    http_backend_stop(socket.socket, socket.native_one)
+    _ = socket
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/linux/http_wss_close_platform.rz#L1" target="_blank" rel="noopener">libraries/http/websocket/linux/http_wss_close_platform.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/windows/http_wss_close_platform.rz#L5" target="_blank" rel="noopener">libraries/http/websocket/windows/http_wss_close_platform.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/darwin/http_wss_close_platform.rz#L1" target="_blank" rel="noopener">libraries/http/websocket/darwin/http_wss_close_platform.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/linux/http_wss_close_platform.rz#L1" target="_blank" rel="noopener">libraries/http/websocket/linux/http_wss_close_platform.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/windows/http_wss_close_platform.rz#L5" target="_blank" rel="noopener">libraries/http/websocket/windows/http_wss_close_platform.rz:5</a></p>
 
   </main>
 </div>

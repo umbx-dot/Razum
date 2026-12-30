@@ -1,4 +1,7 @@
 #include "verify/verify_internal.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static Operator negate_cmp(Operator op) {
     switch (op) {
@@ -62,8 +65,22 @@ void vstate_assume_cond(VState *s, const Expression *expr, bool truth) {
             else if (op == OP_NOT_EQUAL && s->diff[lv][rv] <= d && s->diff[rv][lv] <= nd) { s->unsat = true; }
         }
     } else if (llin && ri && rlo == rhi) {
-        int64_t c = 0, cm1 = 0, cp1 = 0;
+        int64_t c = 0;
         if (v_sub_ok(rlo, loff, &c)) {
+#ifdef RAZUM_NATIVE_FRONTEND
+            NativeVerifyRefineRequest rreq = {
+                .op = (int32_t)op, .truth = 1,
+                .lhs_lo = s->vars[lv].lo, .lhs_hi = s->vars[lv].hi,
+                .rhs_lo = c, .rhs_hi = c,
+            };
+            int32_t status = rzc_verify_refine_cmp(&rreq);
+            if (status == 1 || rreq.unsat != 0) {
+                s->unsat = true;
+            } else if (status == 0) {
+                vstate_set_bounds(s, lv, rreq.out_lhs_lo, rreq.out_lhs_hi);
+            }
+#else
+            int64_t cm1 = 0, cp1 = 0;
             if (op == OP_LESS) {
                 if (v_sub_ok(c, 1, &cm1)) { vstate_set_bounds(s, lv, s->vars[lv].lo, cm1); }
                 else { s->unsat = true; }
@@ -81,15 +98,31 @@ void vstate_assume_cond(VState *s, const Expression *expr, bool truth) {
                 else if (s->vars[lv].lo == c && v_add_ok(c, 1, &cp1)) { vstate_set_bounds(s, lv, cp1, s->vars[lv].hi); }
                 else if (s->vars[lv].hi == c && v_sub_ok(c, 1, &cm1)) { vstate_set_bounds(s, lv, s->vars[lv].lo, cm1); }
             }
+#endif
         }
     } else if (rlin && li && llo == lhi) {
-        int64_t c = 0, cm1 = 0, cp1 = 0;
+        int64_t c = 0;
         if (v_sub_ok(llo, roff, &c)) {
+#ifdef RAZUM_NATIVE_FRONTEND
+            NativeVerifyRefineRequest rreq = {
+                .op = (int32_t)op, .truth = 1,
+                .lhs_lo = c, .lhs_hi = c,
+                .rhs_lo = s->vars[rv].lo, .rhs_hi = s->vars[rv].hi,
+            };
+            int32_t status = rzc_verify_refine_cmp(&rreq);
+            if (status == 1 || rreq.unsat != 0) {
+                s->unsat = true;
+            } else if (status == 0) {
+                vstate_set_bounds(s, rv, rreq.out_rhs_lo, rreq.out_rhs_hi);
+            }
+#else
+            int64_t cm1 = 0, cp1 = 0;
             if (op == OP_LESS && v_add_ok(c, 1, &cp1)) { vstate_set_bounds(s, rv, cp1, s->vars[rv].hi); }
             else if (op == OP_LESS_EQUAL) { vstate_set_bounds(s, rv, c, s->vars[rv].hi); }
             else if (op == OP_GREATER && v_sub_ok(c, 1, &cm1)) { vstate_set_bounds(s, rv, s->vars[rv].lo, cm1); }
             else if (op == OP_GREATER_EQUAL) { vstate_set_bounds(s, rv, s->vars[rv].lo, c); }
             else if (op == OP_EQUAL) { vstate_set_bounds(s, rv, c, c); }
+#endif
         }
     }
     vstate_close(s);

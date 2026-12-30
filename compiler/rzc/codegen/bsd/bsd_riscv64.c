@@ -6,6 +6,7 @@
 
 #include "checking/checking.h"
 #include "codegen/internal/internal.h"
+#include "codegen/internal/internal_peephole.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
@@ -162,6 +163,7 @@ TextBuffer emit_bsd_riscv64_program(const Program *program, const char *shared_n
     bsd_riscv64_runtime(&lowered);
     internal_riscv64_link_asm(&lowered, units, NULL, NULL);
     bsd_riscv64_emit_stubs(&lowered);
+    internal_peephole_optimize(&lowered);
     size_t count = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t wide_literals = 0, thread_primitives = 0;
     const EncoderInstruction *insns = (const EncoderInstruction *)lowered.instructions.data;

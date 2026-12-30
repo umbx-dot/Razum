@@ -103,14 +103,14 @@
 <pre><code class="lang-razum">func net_set_ip_header(socket int, family i32) i32 {
     var enabled i32 = 1
     if family == NET_IPV4 {
-        return net_set_option(socket, 0, 3, (*byte)(&amp;enabled), sizeof(i32))
+        return net_set_option(socket, i32(IPPROTO_IP), i32(IP_HDRINCL), (*byte)(&amp;enabled), sizeof(i32))
     }
     if family == NET_IPV6 {
-        return net_set_option(socket, 41, 36, (*byte)(&amp;enabled), sizeof(i32))
+        return NET_UNSUPPORTED
     }
     return NET_INVALID
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/raw/net_ip_header/linux/net_set_ip_header.rz#L6" target="_blank" rel="noopener">libraries/net/raw/net_ip_header/linux/net_set_ip_header.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/raw/net_ip_header/windows/net_set_ip_header.rz#L6" target="_blank" rel="noopener">libraries/net/raw/net_ip_header/windows/net_set_ip_header.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/raw/net_ip_header/darwin/net_set_ip_header.rz#L7" target="_blank" rel="noopener">libraries/net/raw/net_ip_header/darwin/net_set_ip_header.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/raw/net_ip_header/linux/net_set_ip_header.rz#L6" target="_blank" rel="noopener">libraries/net/raw/net_ip_header/linux/net_set_ip_header.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/raw/net_ip_header/windows/net_set_ip_header.rz#L6" target="_blank" rel="noopener">libraries/net/raw/net_ip_header/windows/net_set_ip_header.rz:6</a></p>
 
   </main>
 </div>

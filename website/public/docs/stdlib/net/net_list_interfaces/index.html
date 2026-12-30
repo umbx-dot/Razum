@@ -101,63 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>interfaces</code></td><td><code>[]NetInterface</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_list_interfaces(interfaces []NetInterface) i32 {
-    if interfaces.length &lt;= 0 {
-        return 0
-    }
-    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
-    if socket &lt; 0 {
-        return i32(socket)
-    }
-    var entry_size i32 = LINUX_32BIT ? 32 : 40
-    var buffer [8192]byte
-    var returned_len i32 = 0
-    var status i32 = 0
-    if LINUX_32BIT {
-        var conf32 LinuxIfConf32
-        conf32.length = i32(buffer.length)
-        conf32.buffer = u32(int(&amp;buffer[0]))
-        status = net_ioctl(socket, SIOCGIFCONF, (*byte)(&amp;conf32))
-        returned_len = conf32.length
-    } else {
-        var conf64 LinuxIfConf64
-        conf64.length = i32(buffer.length)
-        conf64.buffer = &amp;buffer[0]
-        status = net_ioctl(socket, SIOCGIFCONF, (*byte)(&amp;conf64))
-        returned_len = conf64.length
-    }
-    if status &lt; 0 {
-        net_close(socket)
-        return status
-    }
-    var count i32 = 0
-    for offset := i32(0); offset + entry_size &lt;= returned_len &amp;&amp; count &lt; i32(interfaces.length); offset += entry_size {
-        var name [16]char
-        for i := i32(0); i &lt; 15; i++ {
-            name[i] = char(buffer[offset + i])
-            if name[i] == &quot;\0&quot; {
-                break
-            }
-        }
-        name[15] = &quot;\0&quot;
-        var duplicate bool = false
-        for prev := i32(0); prev &lt; count; prev++ {
-            if equals(string(&amp;interfaces[prev].name[0]), string(&amp;name[0])) {
-                duplicate = true
-                break
-            }
-        }
-        if duplicate {
-            continue
-        }
-        if net_fill_interface_from_socket(socket, string(&amp;name[0]), &amp;interfaces[count]) == 0 {
-            count++
-        }
-    }
-    net_close(socket)
-    return count
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L111" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:111</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L13" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:13</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/LinuxIfConf64/">LinuxIfConf64</a></li><li><a href="/docs/stdlib/net/LinuxIfConf32/">LinuxIfConf32</a></li><li><a href="/docs/stdlib/net/net_ioctl/">net_ioctl</a></li><li><a href="/docs/stdlib/net/net_fill_interface_from_socket/">net_fill_interface_from_socket</a></li><li><a href="/docs/stdlib/net/net_interface_info/">net_interface_info</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_interfaces.rz#L13" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_interfaces.rz:13</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L111" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:111</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L13" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:13</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_ioctl/">net_ioctl</a></li><li><a href="/docs/stdlib/net/net_interface_info/">net_interface_info</a></li></ul>
 
   </main>
 </div>

@@ -35,9 +35,16 @@ void m64_emit_addr(M64Ctx *ctx, const Expression *expr) {
         m64_emit_expr(ctx, expr->index.index);
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
         if (esize > 1) {
-            m64_li64(ctx, M_T0, (uint64_t)esize);
-            m64_r(ctx, M_V0, M_T0, 0, 0, 0x1Cu);
-            m64_r(ctx, 0, 0, M_V0, 0, 0x12u);
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                uint8_t sh = 0;
+                uint32_t t = (uint32_t)esize;
+                while (t > 1u) { t >>= 1; sh++; }
+                m64_r(ctx, 0, M_V0, M_V0, sh, 0x38u);
+            } else {
+                m64_li64(ctx, M_T0, (uint64_t)esize);
+                m64_r(ctx, M_V0, M_T0, 0, 0, 0x1Cu);
+                m64_r(ctx, 0, 0, M_V0, 0, 0x12u);
+            }
         }
         m64_pop(ctx, M_T1);
         m64_daddu(ctx, M_V0, M_T1, M_V0);

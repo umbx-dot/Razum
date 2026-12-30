@@ -57,8 +57,19 @@ bool can_store_shape(const Shape *target, const Expression *value) {
 }
 
 bool can_store(ValueType target, const Expression *value) {
-    CheckStoreValue operands = store_value(value);
-    return rzc_store_value(CHECK_SCALAR_TYPES, target, &operands);
+    NativeCanStoreScalarRequest req = {
+        .target_type = (int32_t)target,
+        .value_type = (int32_t)value->type,
+        .literal_type = value->kind == EXPRESSION_INT ? (int32_t)value->int_literal.literal_type : TYPE_UNKNOWN,
+        .is_int_lit = value->kind == EXPRESSION_INT ? 1 : 0,
+        .is_double_lit = value->kind == EXPRESSION_DOUBLE ? 1 : 0,
+        .from_constant = (value->kind == EXPRESSION_INT && value->int_literal.from_constant) ? 1 : 0,
+        .too_large = (value->kind == EXPRESSION_INT && value->int_literal.too_large) ? 1 : 0,
+        .value_is_char_array = (value->type == TYPE_ARRAY && value->shape != NULL &&
+                                value->shape->element != NULL && value->shape->element->kind == TYPE_CHAR) ? 1 : 0,
+        .value_int = value->kind == EXPRESSION_INT ? value->int_literal.value : 0,
+    };
+    return rzc_check_can_store_scalar(&req) != 0;
 }
 #else
 static bool is_char_array(const Expression *value) {

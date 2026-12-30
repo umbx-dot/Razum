@@ -102,66 +102,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>args</code></td><td><code>[]string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>error</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func flag__Parse(args []string) error {
-    __flag_clear_args()
-    var n int = args.length
-    var i int = 0
-    if n &gt; 0 &amp;&amp; length(args[0]) &gt; 0 &amp;&amp; args[0][0] != &quot;-&quot; {
-        i = 1
-    }
-    for i &lt; n {
-        var arg string = args[i]
-        var alen int = length(arg)
-        if alen == 0 || arg[0] != &quot;-&quot; || alen == 1 {
-            for i &lt; n {
-                __flag_add_arg(args[i])
-                i++
-            }
-            return nil
-        }
-        var dashes int = 1
-        if alen &gt;= 2 &amp;&amp; arg[1] == &quot;-&quot; {
-            dashes = 2
-            if alen == 2 {
-                i++
-                for i &lt; n {
-                    __flag_add_arg(args[i])
-                    i++
-                }
-                return nil
-            }
-        }
-        var eq int = -1
-        for k := dashes; k &lt; alen; k++ {
-            if arg[k] == &quot;=&quot; {
-                eq = k
-                break
-            }
-        }
-        var name string = eq &gt;= 0 ? __flag_substr(arg, dashes, eq) : __flag_substr(arg, dashes, alen)
-        if equals(name, &quot;h&quot;) || equals(name, &quot;help&quot;) {
-            flag__Usage()
-            return nil
-        }
-        var idx int = __flag_find(name)
-        if idx &lt; 0 {
-            return &quot;unknown flag&quot;
-        }
-        if eq &gt;= 0 {
-            var val string = __flag_substr(arg, eq + 1, alen)
-            var err error = __flag_set_value(idx, val)
-            if err != nil {
-                return err
-            }
-            i++
-            continue
-        }
-        if __flag_defs[idx].kind == FLAG_BOOL {
-            *__flag_defs[idx].bool_ptr = true
-            i++
-            continue
-        }
-        if i + 1 &gt;= n {</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/flag/flag_parse.rz#L87" target="_blank" rel="noopener">libraries/flag/flag_parse.rz:87</a></p>
+    return flag__ParseRaw(args.length &gt; 0 ? &amp;args[0] : nil, args.length)
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/flag/flag_parse.rz#L160" target="_blank" rel="noopener">libraries/flag/flag_parse.rz:160</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/flag/flag.ParseRaw/">flag.ParseRaw</a></li></ul>
 
   </main>
 </div>

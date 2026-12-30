@@ -1,0 +1,169 @@
+import (
+    base.list_push
+    bindgen.lex
+    bindgen.types
+)
+
+type BgConst struct {
+    name string
+    ctype string
+    value string
+}
+
+type BgField struct {
+    name string
+    ftype string
+}
+
+type BgStruct struct {
+    name string
+    fields RzList
+    opaque bool
+}
+
+type BgAlias struct {
+    name string
+    target string
+}
+
+type BgParam struct {
+    name string
+    ptype string
+}
+
+type BgFunc struct {
+    name string
+    razum_name string
+    params RzList
+    ret string
+}
+
+type BgModule struct {
+    consts RzList
+    aliases RzList
+    structs RzList
+    funcs RzList
+}
+
+type BgParser struct {
+    tokens *BgTokens
+    pos i32
+    prefix string
+    mod *BgModule
+}
+
+func bg_find_alias(mod *BgModule, name string) string {
+    for i := i32(0); i < mod.aliases.count; i++ {
+        var a *BgAlias = (*BgAlias)(mod.aliases.items[i])
+        if equals(a.name, name) {
+            return a.target
+        }
+    }
+    return ""
+}
+
+func bg_add_alias(mod *BgModule, name string, target string) {
+    if length(name) == 0 || length(target) == 0 || equals(name, target) {
+        return
+    }
+    for i := i32(0); i < mod.aliases.count; i++ {
+        var a *BgAlias = (*BgAlias)(mod.aliases.items[i])
+        if equals(a.name, name) {
+            a.target = target
+            return
+        }
+    }
+    var item *BgAlias = new(BgAlias)
+    item.name = name
+    item.target = target
+    rz_push(&mod.aliases, int(item))
+}
+
+func bg_resolve_type(mod *BgModule, t string) string {
+    var ptrs i32 = 0
+    for ptrs < i32(length(t)) && t[ptrs] == "*" {
+        ptrs++
+    }
+    var core string = ptrs > 0 ? string(&t[ptrs]) : t
+    for depth := i32(0); depth < 8; depth++ {
+        var mapped string = bg_find_alias(mod, core)
+        if length(mapped) == 0 || equals(mapped, core) {
+            break
+        }
+        var extra i32 = 0
+        for extra < i32(length(mapped)) && mapped[extra] == "*" {
+            extra++
+        }
+        if extra > 0 {
+            ptrs += extra
+            core = string(&mapped[extra])
+        } else {
+            core = mapped
+        }
+    }
+    if ptrs > 0 && length(core) == 0 {
+        core = "u8"
+    }
+    var out string = core
+    for i := i32(0); i < ptrs; i++ {
+        out = rz_pair("*", out)
+    }
+    return out
+}
+
+func bg_find_struct(mod *BgModule, name string) *BgStruct {
+    for i := i32(0); i < mod.structs.count; i++ {
+        var s *BgStruct = (*BgStruct)(mod.structs.items[i])
+        if equals(s.name, name) {
+            return s
+        }
+    }
+    return nil
+}
+
+func bg_upsert_struct(mod *BgModule, name string, opaque bool) *BgStruct {
+    var existing *BgStruct = bg_find_struct(mod, name)
+    if existing != nil {
+        if !opaque && existing.opaque {
+            existing.opaque = false
+            existing.fields.count = 0
+        }
+        return existing
+    }
+    var s *BgStruct = new(BgStruct)
+    s.name = name
+    s.opaque = opaque
+    rz_push(&mod.structs, int(s))
+    return s
+}
+
+func bg_has_const(mod *BgModule, name string) bool {
+    for i := i32(0); i < mod.consts.count; i++ {
+        var c *BgConst = (*BgConst)(mod.consts.items[i])
+        if equals(c.name, name) {
+            return true
+        }
+    }
+    return false
+}
+
+func bg_add_const(mod *BgModule, name string, ctype string, value string) {
+    if length(name) == 0 || bg_has_const(mod, name) {
+        return
+    }
+    var c *BgConst = new(BgConst)
+    c.name = name
+    c.ctype = ctype
+    c.value = value
+    rz_push(&mod.consts, int(c))
+}
+
+func bg_has_func(mod *BgModule, name string) bool {
+    for i := i32(0); i < mod.funcs.count; i++ {
+        var f *BgFunc = (*BgFunc)(mod.funcs.items[i])
+        if equals(f.name, name) {
+            return true
+        }
+    }
+    return false
+}

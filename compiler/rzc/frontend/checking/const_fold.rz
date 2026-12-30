@@ -1,0 +1,177 @@
+type NativeConstFoldRequest struct {
+    op i32
+    value_type i32
+    is_unary i32
+    lhs int
+    rhs int
+    size i32
+    is_signed i32
+    is_bool i32
+    out_value int
+    out_is_bool i32
+    out_overflow i32
+    out_div_zero i32
+}
+
+func cf_min64() int {
+    return -9223372036854775807 - 1
+}
+
+func cf_max64() int {
+    return 9223372036854775807
+}
+
+func cf_wrap(value int, size i32, is_signed i32, is_bool i32) int {
+    if is_bool != 0 {
+        return value != 0 ? 1 : 0
+    }
+    if size >= 8 || size <= 0 {
+        return value
+    }
+    var bits u64 = u64(size * 8)
+    var mask u64 = (u64(1) << bits) - u64(1)
+    var low u64 = u64(value) & mask
+    if is_signed != 0 && (low >> (bits - u64(1))) != u64(0) {
+        return int(low | ~mask)
+    }
+    return int(low)
+}
+
+func cf_add_overflows(a int, b int, is_signed i32) bool {
+    if is_signed != 0 {
+        return (b > 0 && a > cf_max64() - b) || (b < 0 && a < cf_min64() - b)
+    }
+    return u64(a) + u64(b) < u64(a)
+}
+
+func cf_sub_overflows(a int, b int, is_signed i32) bool {
+    if is_signed != 0 {
+        return (b < 0 && a > cf_max64() + b) || (b > 0 && a < cf_min64() + b)
+    }
+    return u64(a) < u64(b)
+}
+
+func cf_mul_overflows(a int, b int, is_signed i32) bool {
+    if a == 0 || b == 0 {
+        return false
+    }
+    if is_signed == 0 {
+        return u64(a) > (u64(0) - u64(1)) / u64(b)
+    }
+    var mx int = cf_max64()
+    var mn int = cf_min64()
+    if a > 0 {
+        return b > 0 ? a > mx / b : b < mn / a
+    }
+    return b > 0 ? a < mn / b : b < mx / a
+}
+
+export func rzc_check_fold_int(req *NativeConstFoldRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    req.out_value = 0
+    req.out_is_bool = 0
+    req.out_overflow = 0
+    req.out_div_zero = 0
+    var op i32 = req.op
+    var sz i32 = req.size
+    var sgn i32 = req.is_signed
+    var isb i32 = req.is_bool
+    if req.is_unary != 0 {
+        var v int = cf_wrap(req.lhs, sz, sgn, isb)
+        if op == 15 {
+            req.out_value = v == 0 ? 1 : 0
+            req.out_is_bool = 1
+            return 1
+        }
+        if op == 21 {
+            req.out_value = cf_wrap(~v, sz, sgn, isb)
+            return 1
+        }
+        if op == 14 {
+            if sgn != 0 && v == cf_min64() {
+                req.out_overflow = 1
+            }
+            req.out_value = cf_wrap(int(u64(0) - u64(v)), sz, sgn, isb)
+            return 1
+        }
+        return 0
+    }
+    var a int = cf_wrap(req.lhs, sz, sgn, isb)
+    var b int = cf_wrap(req.rhs, sz, sgn, isb)
+    var ua u64 = u64(a)
+    var ub u64 = u64(b)
+    var eff_sgn bool = isb != 0 || sgn != 0
+    if (op == 4 || op == 5) && b == 0 {
+        req.out_div_zero = 1
+        return -1
+    }
+    var shift_mask u64 = isb == 0 && sz == 8 ? u64(63) : u64(31)
+    var shift u64 = ub & shift_mask
+    var res int = 0
+    var is_bool_res bool = false
+    if op == 1 {
+        if cf_add_overflows(a, b, sgn) { req.out_overflow = 1 }
+        res = int(ua + ub)
+    } else if op == 2 {
+        if cf_sub_overflows(a, b, sgn) { req.out_overflow = 1 }
+        res = int(ua - ub)
+    } else if op == 3 {
+        if cf_mul_overflows(a, b, sgn) { req.out_overflow = 1 }
+        res = int(ua * ub)
+    } else if op == 4 {
+        if eff_sgn && a == cf_min64() && b == -1 { req.out_overflow = 1 }
+        res = eff_sgn ? (b == -1 ? int(u64(0) - ua) : a / b) : int(ua / ub)
+    } else if op == 5 {
+        res = eff_sgn ? (b == -1 ? 0 : a % b) : int(ua % ub)
+    } else if op == 16 {
+        res = a & b
+    } else if op == 17 {
+        res = a | b
+    } else if op == 18 {
+        res = a ^ b
+    } else if op == 19 {
+        res = int(ua << shift)
+    } else if op == 20 {
+        res = eff_sgn ? (a >> int(shift)) : int(ua >> shift)
+    } else if op == 6 {
+        res = a == b ? 1 : 0
+        is_bool_res = true
+    } else if op == 7 {
+        res = a != b ? 1 : 0
+        is_bool_res = true
+    } else if op == 8 {
+        res = (eff_sgn ? a < b : ua < ub) ? 1 : 0
+        is_bool_res = true
+    } else if op == 9 {
+        res = (eff_sgn ? a <= b : ua <= ub) ? 1 : 0
+        is_bool_res = true
+    } else if op == 10 {
+        res = (eff_sgn ? a > b : ua > ub) ? 1 : 0
+        is_bool_res = true
+    } else if op == 11 {
+        res = (eff_sgn ? a >= b : ua >= ub) ? 1 : 0
+        is_bool_res = true
+    } else if op == 12 {
+        res = (a != 0 && b != 0) ? 1 : 0
+        is_bool_res = true
+    } else if op == 13 {
+        res = (a != 0 || b != 0) ? 1 : 0
+        is_bool_res = true
+    } else {
+        return 0
+    }
+    if is_bool_res {
+        req.out_value = res
+        req.out_is_bool = 1
+    } else {
+        var wrapped int = cf_wrap(res, sz, sgn, isb)
+        if wrapped != res {
+            req.out_overflow = 1
+        }
+        req.out_value = wrapped
+        req.out_is_bool = 0
+    }
+    return 1
+}

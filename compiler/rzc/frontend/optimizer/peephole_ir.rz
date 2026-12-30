@@ -1,0 +1,179 @@
+type NativeIrInstruction struct {
+    operation i32
+    first i32
+    second u32
+    fixup i32
+    extra u32
+    symbol i32
+}
+
+type NativeIrPeepholeRequest struct {
+    instructions *NativeIrInstruction
+    count i32
+    is_64bit i32
+    arch i32
+}
+
+const IR_LABEL i32 = 0
+const IR_MOV_REG32 i32 = 2
+const IR_ZERO_REG32 i32 = 3
+const IR_JUMP i32 = 5
+const IR_RET i32 = 6
+const IR_MOV_REG64 i32 = 17
+const IR_PUSH i32 = 18
+const IR_POP i32 = 19
+const IR_STORE_STACK64 i32 = 20
+const IR_LOAD_STACK32 i32 = 21
+const IR_STORE_STACK32 i32 = 28
+const IR_DATA_LABEL i32 = 38
+const IR_DATA_POINTER i32 = 39
+const IR_CODE_LITERAL i32 = 48
+const IR_CODE_ALIGN i32 = 49
+const IR_BSS_SIZE i32 = 59
+const IR_BSS_LABEL i32 = 60
+const IR_READONLY_START i32 = 61
+const IR_READONLY_LABEL i32 = 62
+const IR_DATA_ALIGNMENT i32 = 63
+const IR_READONLY_ALIGN i32 = 64
+const IR_OBJECT_SECTION_START i32 = 67
+const IR_OBJECT_SECTION_BRANCH i32 = 68
+const IR_ARM64_LOAD_STACK i32 = 72
+const IR_ARM64_STORE_STACK i32 = 73
+const IR_ARM64_ASM_WORD i32 = 107
+const IR_ARM64_EXTERNAL_BRANCH i32 = 109
+const IR_RISCV64_LOAD_STACK64 i32 = 112
+const IR_RISCV64_ASM_WORD i32 = 123
+const IR_RISCV64_EXTERNAL_BRANCH i32 = 124
+const IR_LINUX32_THUNK i32 = 132
+
+func ir_is_boundary(op i32) bool {
+    if op == IR_LABEL || op == IR_DATA_LABEL || op == IR_DATA_POINTER {
+        return true
+    }
+    if op == IR_CODE_LITERAL || op == IR_CODE_ALIGN {
+        return true
+    }
+    if op == IR_BSS_SIZE || op == IR_BSS_LABEL || op == IR_READONLY_START || op == IR_READONLY_LABEL {
+        return true
+    }
+    if op == IR_DATA_ALIGNMENT || op == IR_READONLY_ALIGN || op == IR_OBJECT_SECTION_START || op == IR_OBJECT_SECTION_BRANCH {
+        return true
+    }
+    if op == IR_ARM64_ASM_WORD || op == IR_RISCV64_ASM_WORD || op == IR_ARM64_EXTERNAL_BRANCH || op == IR_RISCV64_EXTERNAL_BRANCH {
+        return true
+    }
+    return op == IR_LINUX32_THUNK
+}
+
+func ir_is_same_stack_store(prev NativeIrInstruction, cur NativeIrInstruction) bool {
+    if prev.second != cur.second {
+        return false
+    }
+    if prev.operation == IR_ARM64_STORE_STACK && cur.operation == IR_ARM64_STORE_STACK {
+        return prev.extra == cur.extra
+    }
+    if prev.operation == IR_STORE_STACK64 && cur.operation == IR_STORE_STACK64 {
+        return true
+    }
+    return prev.operation == IR_STORE_STACK32 && cur.operation == IR_STORE_STACK32
+}
+
+func ir_set_mov(dst *NativeIrInstruction, op i32, target i32, source i32) {
+    dst.operation = op
+    dst.first = target
+    dst.second = u32(source)
+    dst.fixup = 0
+    dst.extra = 0
+    dst.symbol = 0
+}
+
+func ir_peephole_pass(ins *NativeIrInstruction, count i32, is_64bit i32) i32 {
+    var w i32 = 0
+    var dead bool = false
+    for r := i32(0); r < count; r++ {
+        var cur NativeIrInstruction = ins[r]
+        var op i32 = cur.operation
+        if dead {
+            if !ir_is_boundary(op) {
+                continue
+            }
+            dead = false
+        }
+        if op == IR_JUMP && r + 1 < count && ins[r + 1].operation == IR_LABEL && cur.first == ins[r + 1].first {
+            continue
+        }
+        if op == IR_MOV_REG64 && cur.first == i32(cur.second) {
+            continue
+        }
+        if is_64bit == 0 && op == IR_MOV_REG32 && cur.first == i32(cur.second) {
+            continue
+        }
+        if w > 0 {
+            var prev NativeIrInstruction = ins[w - 1]
+            var pop i32 = prev.operation
+            if pop == IR_ZERO_REG32 && op == IR_ZERO_REG32 && prev.first == cur.first && prev.second == 0 && cur.second == 0 {
+                continue
+            }
+            if pop == op && (op == IR_MOV_REG64 || op == IR_MOV_REG32) {
+                if cur.first == prev.first && cur.second == prev.second {
+                    continue
+                }
+            }
+            if pop == op && (op == IR_MOV_REG64 || (is_64bit == 0 && op == IR_MOV_REG32)) {
+                if cur.first == i32(prev.second) && i32(cur.second) == prev.first {
+                    continue
+                }
+            }
+            if pop == IR_ARM64_STORE_STACK && op == IR_ARM64_LOAD_STACK && prev.second == cur.second && prev.extra == cur.extra && (prev.extra & 15) == 8 && (prev.extra & 16) == 0 {
+                if prev.first == cur.first {
+                    continue
+                }
+                if prev.first >= 0 && prev.first < 48 && cur.first >= 0 && cur.first < 48 {
+                    ir_set_mov(&cur, IR_MOV_REG64, cur.first, prev.first)
+                }
+            } else if pop == IR_STORE_STACK64 && op == IR_RISCV64_LOAD_STACK64 && prev.second == cur.second {
+                if prev.first == cur.first {
+                    continue
+                }
+                if prev.first >= 0 && prev.first < 48 && cur.first >= 0 && cur.first < 48 {
+                    ir_set_mov(&cur, IR_MOV_REG64, cur.first, prev.first)
+                }
+            } else if pop == IR_STORE_STACK32 && op == IR_LOAD_STACK32 && prev.second == cur.second {
+                if is_64bit == 0 && prev.first == cur.first {
+                    continue
+                }
+                if prev.first != cur.first && prev.first >= 0 && prev.first < 48 && cur.first >= 0 && cur.first < 48 {
+                    ir_set_mov(&cur, IR_MOV_REG32, cur.first, prev.first)
+                }
+            } else if ir_is_same_stack_store(prev, cur) {
+                ins[w - 1] = cur
+                continue
+            } else if pop == IR_PUSH && op == IR_POP && prev.first != 4 && cur.first != 4 {
+                if prev.first == cur.first {
+                    w--
+                    continue
+                }
+                if prev.first >= 0 && prev.first < 48 && cur.first >= 0 && cur.first < 48 {
+                    var mov_op i32 = is_64bit != 0 ? IR_MOV_REG64 : IR_MOV_REG32
+                    ir_set_mov(&ins[w - 1], mov_op, cur.first, prev.first)
+                    continue
+                }
+            }
+        }
+        ins[w] = cur
+        w++
+        if op == IR_RET || op == IR_JUMP {
+            dead = true
+        }
+    }
+    return w
+}
+
+export func rzc_peephole_ir(req *NativeIrPeepholeRequest) i32 {
+    if req == nil || req.instructions == nil || req.count <= 0 {
+        return 0
+    }
+    var n i32 = ir_peephole_pass(req.instructions, req.count, req.is_64bit)
+    n = ir_peephole_pass(req.instructions, n, req.is_64bit)
+    return n
+}

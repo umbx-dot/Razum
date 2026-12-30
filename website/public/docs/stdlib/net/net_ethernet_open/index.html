@@ -101,23 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>interface_index</code></td><td><code>i32</code></td></tr><tr><td><code>ethertype</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_ethernet_open(interface_index i32, ethertype i32) int {
-    var address NetAddress
-    if !net_ethernet_address(&amp;address, interface_index, ethertype, nil) {
-        return NET_INVALID
-    }
-    var protocol i32 = (ethertype &amp; 255) &lt;&lt; 8 | ethertype &gt;&gt; 8
-    var socket int = net_open(NET_ETHERNET, NET_RAW, protocol)
-    if socket &lt; 0 {
-        return socket
-    }
-    var result i32 = net_bind(socket, &amp;address)
-    if result &lt; 0 {
-        net_close(socket)
-        return result
-    }
-    return socket
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_ethernet_open.rz#L6" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_ethernet_open.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_ethernet_open.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_ethernet_open.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_ethernet_open.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_ethernet_open.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_ethernet_open.rz#L6" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_ethernet_open.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_ethernet_open.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_ethernet_open.rz:5</a></p>
 
   </main>
 </div>

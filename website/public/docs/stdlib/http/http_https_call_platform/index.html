@@ -101,25 +101,11 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>response</code></td><td><code>*HttpClientResponse</code></td></tr><tr><td><code>request</code></td><td><code>*HttpClientCall</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func http_https_call_platform(response *HttpClientResponse, request *HttpClientCall) i32 {
-    var child int = 0
-    var socket int = http_backend_start(&quot;--call&quot;, &amp;child)
-    if socket &lt; 0 {
-        return i32(socket)
-    }
-    var sizes [7]i32 = {i32(length(request.url)), i32(length(request.method)), i32(length(request.headers)), request.body_length, i32(length(request.ca_file)), request.timeout_ms, request.max_body}
-    var payloads [5]int = {int(request.url), int(request.method), int(request.headers), int(request.body), int(request.ca_file)}
-    var deadline int = process_clock() + int(request.timeout_ms) + 100
-    var result i32 = http_backend_transfer(socket, int(&amp;sizes[0]), 28, true, deadline)
-    for index := i32(0); result == 0 &amp;&amp; index &lt; payloads.length; index++ {
-        result = http_backend_transfer(socket, payloads[index], sizes[index], true, deadline)
-    }
-    if result == 0 {
-        result = http_backend_read_reply(socket, response, deadline, request.max_body)
-    }
-    http_backend_stop(socket, child)
-    return result
+    _ = response
+    _ = request
+    return HTTP_CLIENT_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/linux/http_https_call_platform.rz#L6" target="_blank" rel="noopener">libraries/http/client/linux/http_https_call_platform.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/windows/http_https_call_platform.rz#L1" target="_blank" rel="noopener">libraries/http/client/windows/http_https_call_platform.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/darwin/http_https_call_platform.rz#L1" target="_blank" rel="noopener">libraries/http/client/darwin/http_https_call_platform.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/linux/http_https_call_platform.rz#L6" target="_blank" rel="noopener">libraries/http/client/linux/http_https_call_platform.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/client/windows/http_https_call_platform.rz#L1" target="_blank" rel="noopener">libraries/http/client/windows/http_https_call_platform.rz:1</a></p>
 
   </main>
 </div>

@@ -104,22 +104,21 @@
     if stream.child &lt;= 0 {
         return
     }
-    system_call(SYS_CLOSE, stream.output, 0, 0, 0)
+    darwin_close(stream.output)
     var status i32 = 0
-    var ready int = EINTR
-    for ready == EINTR {
-        ready = system_call(SYS_WAIT4, stream.child, int(&amp;status), WNOHANG, 0)
+    var ready i32 = i32(darwin_waitpid(stream.child, int(&amp;status), WNOHANG))
+    for ready &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
+        ready = i32(darwin_waitpid(stream.child, int(&amp;status), WNOHANG))
     }
     if ready == 0 {
-        system_call(SYS_KILL, -stream.child, SIGKILL, 0, 0)
-        system_call(SYS_KILL, stream.child, SIGKILL, 0, 0)
-        for system_call(SYS_WAIT4, stream.child, int(&amp;status), 0, 0) == EINTR {
+        darwin_kill(stream.child, SIGKILL)
+        for i32(darwin_waitpid(stream.child, int(&amp;status), 0)) &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
         }
     }
     stream.child = 0
     stream.output = 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_close.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_close.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_close.rz#L5" target="_blank" rel="noopener">libraries/process/windows/process_stream_close.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_stream_close.rz#L6" target="_blank" rel="noopener">libraries/process/darwin/process_stream_close.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_close.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_close.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_close.rz#L5" target="_blank" rel="noopener">libraries/process/windows/process_stream_close.rz:5</a></p>
 
   </main>
 </div>

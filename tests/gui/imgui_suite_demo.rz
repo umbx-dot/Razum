@@ -1,0 +1,186 @@
+import (
+    stdio
+    os
+    gui
+)
+
+func draw_imgui_suite(menu_active *i32, seg *i32, radio *i32, combo_idx *i32, list_idx *i32,
+                      hdr_open *bool, tree_root *bool, tree_child *bool, pill_on *bool,
+                      modal_open *bool, float_open *bool, float_x *float, float_y *float,
+                      scroll_y *float, slider_i *i32, slider_f *float, drag_f *float,
+                      drag_i *i32, vx *float, vy *float, vz *float, color *u32, selected_row *i32) {
+    var menus [3]string = {"File", "View", "Themes"}
+    var segs [3]string = {"Inspector", "Plots", "Table"}
+    var backends [4]string = {"Metal", "Vulkan", "Direct3D 11", "Software Kawase"}
+    var cols [3]string = {"Target", "Format", "Status"}
+    var widths [3]float = {180.0, 140.0, 120.0}
+    var row0 [3]string = {"macos-arm64", "Mach-O", "Parity"}
+    var row1 [3]string = {"windows-arm64", "PE32+", "Parity"}
+    var row2 [3]string = {"linux-riscv64", "ELF64", "Parity"}
+    var samples [12]float = {12.0, 18.0, 15.0, 29.0, 34.0, 26.0, 41.0, 48.0, 44.0, 56.0, 62.0, 58.0}
+    gui_menu_bar(menus, menu_active)
+    if *menu_active == 2 {
+        gui_begin_panel(220)
+        if gui_menu_item("Tokyo Night", "Ctrl+1") {
+            gui_apply_theme_preset(GUI_THEME_TOKYO_NIGHT)
+            *menu_active = -1
+        }
+        if gui_menu_item("Nord", "Ctrl+2") {
+            gui_apply_theme_preset(GUI_THEME_NORD)
+            *menu_active = -1
+        }
+        if gui_menu_item("Dracula", "Ctrl+3") {
+            gui_apply_theme_preset(GUI_THEME_DRACULA)
+            *menu_active = -1
+        }
+        gui_end()
+    }
+    gui_segmented_control(seg, segs)
+    gui_begin_row()
+    gui_begin_column(gui_column_width(2))
+    if gui_collapsing_header("Controls & Sliders", hdr_open) {
+        gui_slider_int("Quality", slider_i, 0, 100)
+        gui_tooltip("Drag horizontally to adjust quality")
+        gui_slider_float("Blur Radius", slider_f, 0.0, 1.0)
+        gui_drag_float("Exposure", drag_f, 0.1, -100.0, 100.0)
+        gui_drag_int("Sample Count", drag_i, 1.0, 1, 1024)
+        gui_slider_vec2("Offset", vx, vy, 0.0, 1.0)
+        gui_slider_vec3("Tint RGB", vx, vy, vz, 0.0, 1.0)
+        gui_combo("GPU Backend", combo_idx, backends)
+        gui_begin_row()
+        gui_radio_button("Fast", radio, 0)
+        gui_radio_button("Balanced", radio, 1)
+        gui_radio_button("Ultra", radio, 2)
+        gui_pill_toggle("VSync", pill_on)
+        gui_end()
+    }
+    gui_color_edit("Accent Color", color, true)
+    if gui_button("Open Modal") {
+        *modal_open = true
+    }
+    gui_end()
+    gui_begin_column(gui_column_width(2))
+    gui_plot_lines("Frame Time (ms)", samples, 0.0, 0.0, 96.0)
+    gui_plot_histogram("Throughput", samples, 0.0, 70.0, 88.0)
+    gui_table_header(cols, widths)
+    if gui_table_row(row0, widths, false, *selected_row == 0) {
+        *selected_row = 0
+    }
+    if gui_table_row(row1, widths, true, *selected_row == 1) {
+        *selected_row = 1
+    }
+    if gui_table_row(row2, widths, false, *selected_row == 2) {
+        *selected_row = 2
+    }
+    gui_scroll_area_begin(110.0, scroll_y, 240.0)
+    if gui_tree_node("Scene Graph", tree_root, 0) {
+        if gui_tree_node("Camera Rig", tree_child, 1) {
+            gui_tree_node("MainLens", nil, 2)
+            gui_tree_node("PostFX", nil, 2)
+        }
+        gui_listbox("Render Targets", list_idx, backends, 4)
+    }
+    gui_scroll_area_end()
+    gui_spinner(14.0)
+    gui_end()
+    gui_end()
+    if gui_floating_window_begin("Floating Inspector", float_x, float_y, 280, 170, float_open) {
+        gui_overlay_add_region(*float_x, *float_y, 280, 170)
+        gui_draw_grid(*float_x + 14, *float_y + 44, 240, 80, 20, gui_fade(gui.theme.border, 0.4))
+        gui_draw_corner_box(*float_x + 26, *float_y + 52, 90, 60, 12, 1.8, gui.theme.accent)
+        gui_draw_outlined_text(*float_x + 34, *float_y + 72, GUI_SMALL, "HUD OK", gui.theme.text, 0)
+        gui_draw_triangle(*float_x + 140, *float_y + 100, *float_x + 180, *float_y + 52, *float_x + 220, *float_y + 100, 2.0, gui.theme.accent)
+        gui_floating_window_end()
+    }
+    var kb_key i32 = GUI_KEY_INSERT
+    var kb_mode i32 = GUI_BIND_TOGGLE
+    var kb_cap bool = false
+    var multi_mask u32 = 5
+    var nav_idx i32 = 0
+    var nav_items [3]string = {"General", "Overlay", "Theme"}
+    gui_overlay_begin_regions()
+    gui_watermark("RAZUM UI", "60 Targets | 120Hz", 16, 12)
+    gui_begin_row()
+    gui_sidebar_nav(&nav_idx, nav_items, 130)
+    gui_groupbox_begin("Overlay Controls", 260)
+    gui_keybind("Toggle Menu", &kb_key, &kb_mode, &kb_cap)
+    gui_multi_combo("Layers", &multi_mask, backends)
+    gui_groupbox_end()
+    gui_end()
+    gui_hud_list_begin("Active Modules", 780, 12, 220)
+    gui_hud_list_item("Kawase Blur", "ON", true)
+    gui_hud_list_item("Click-Through", "AUTO", false)
+    gui_hud_list_end()
+    gui_overlay_sync_regions()
+    if gui_modal_begin("Export Settings", modal_open, 380, 200) {
+        gui_text("Ready to export 60 cross-platform targets.")
+        if gui_button("Confirm") {
+            *modal_open = false
+        }
+        gui_modal_end()
+    }
+    gui_toast("60 targets verified", GUI_TOAST_SUCCESS, 0.85)
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(1040, 720) : gui_open("Razum ImGui-Grade Suite", 1040, 720)
+    if !opened {
+        return 1
+    }
+    gui_apply_theme_preset(GUI_THEME_TOKYO_NIGHT)
+    var color u32 = gui_hsv_to_argb(210.0, 0.75, 0.92, 1.0)
+    var h float = 0.0
+    var s float = 0.0
+    var v float = 0.0
+    var a float = 0.0
+    gui_argb_to_hsv(color, &h, &s, &v, &a)
+    if h < 200.0 || h > 220.0 {
+        print("IMGUI_HSV_FAIL")
+        return 1
+    }
+    var menu_active i32 = -1
+    var seg i32 = 0
+    var radio i32 = 0
+    var combo_idx i32 = 0
+    var list_idx i32 = 0
+    var hdr_open bool = true
+    var tree_root bool = true
+    var tree_child bool = true
+    var pill_on bool = true
+    var modal_open bool = false
+    var float_open bool = true
+    var float_x float = 680.0
+    var float_y float = 96.0
+    var scroll_y float = 0.0
+    var slider_i i32 = 64
+    var slider_f float = 0.42
+    var drag_f float = 12.5
+    var drag_i i32 = 100
+    var vx float = 0.25
+    var vy float = 0.75
+    var vz float = 0.50
+    var selected_row i32 = 0
+    if headless {
+        gui_begin_frame()
+        draw_imgui_suite(&menu_active, &seg, &radio, &combo_idx, &list_idx, &hdr_open, &tree_root, &tree_child,
+                         &pill_on, &modal_open, &float_open, &float_x, &float_y, &scroll_y, &slider_i, &slider_f,
+                         &drag_f, &drag_i, &vx, &vy, &vz, &color, &selected_row)
+        gui_finish_frame()
+        gui_close()
+        print("IMGUI_SUITE_OK", gui_format_i32(-42), gui_format_f2(3.14), gui.command_count)
+        return 0
+    }
+    for gui_frame() {
+        draw_imgui_suite(&menu_active, &seg, &radio, &combo_idx, &list_idx, &hdr_open, &tree_root, &tree_child,
+                         &pill_on, &modal_open, &float_open, &float_x, &float_y, &scroll_y, &slider_i, &slider_f,
+                         &drag_f, &drag_i, &vx, &vy, &vz, &color, &selected_row)
+    }
+    gui_close()
+    return 0
+}

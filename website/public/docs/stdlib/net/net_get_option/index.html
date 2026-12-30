@@ -104,9 +104,9 @@
     if length == nil || *length &lt; 0 || *length &gt; 0 &amp;&amp; data == nil {
         return NET_INVALID
     }
-    return i32(system_call6(SYS_GETSOCKOPT, socket, level, option, int(data), int(length), 0))
+    return net_darwin_result(darwin_getsockopt(socket, level, option, int(data), int(length)))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_get_option.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_get_option.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_get_option.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_get_option.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_get_option.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_get_option.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_get_option.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_get_option.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_get_option.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_get_option.rz:6</a></p>
 
   </main>
 </div>

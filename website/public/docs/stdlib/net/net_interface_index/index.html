@@ -101,21 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_interface_index(name string) i32 {
-    var query NetInterfaceQuery
-    if length(name) == 0 || length(name) &gt;= query.name.length {
-        return NET_INVALID
-    }
-    copy(query.name, name)
-    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
-    if socket &lt; 0 {
-        return i32(socket)
-    }
-    var result int = system_call(SYS_IOCTL, socket, 35123, int(&amp;query), 0)
-    net_close(socket)
-    return result &lt; 0 ? i32(result) : query.index
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interface_index.rz#L14" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interface_index.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interface_index.rz#L7" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interface_index.rz:7</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/NetInterfaceQuery/">NetInterfaceQuery</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_interface_index.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_interface_index.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interface_index.rz#L14" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interface_index.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interface_index.rz#L7" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interface_index.rz:7</a></p>
 
   </main>
 </div>

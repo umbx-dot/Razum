@@ -101,13 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>target</code></td><td><code>[]char</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func current_directory(target []char) int {
-    if system_call(SYS_GETCWD, int(&amp;target[0]), target.length, 0, 0) &lt; 0 {
+    if darwin_getcwd(int(&amp;target[0]), target.length) == 0 {
         target[0] = &quot;\0&quot;
         return 0
     }
     return length(target)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/current_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/current_directory.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/current_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/current_directory.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/current_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/current_directory.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/current_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/current_directory.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/current_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/current_directory.rz:6</a></p>
 
   </main>
 </div>

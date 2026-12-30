@@ -104,16 +104,14 @@
     if server.running || server.listener_count == 0 {
         return false
     }
-    var ignore [4]int
-    ignore[0] = SIG_IGN
-    system_call(SYS_RT_SIGACTION, SIGPIPE, int(&amp;ignore[0]), 0, 8)
+    darwin_signal(SIGPIPE, HTTP_DARWIN_SIG_IGN)
     server.running = true
     http_update_date()
     server.workers = new(HttpWorker, server.worker_count)
     for index := i32(0); index &lt; server.worker_count; index++ {
         var worker *HttpWorker = &amp;server.workers[index]
         worker.server = server
-        worker.events = system_call(SYS_EPOLL_CREATE1, O_CLOEXEC, 0, 0, 0)
+        worker.events = -1
         worker.input_capacity = HTTP_INPUT_SIZE
         worker.input = new(char, HTTP_INPUT_SIZE)
         worker.head = new(char, HTTP_MAX_HEADER + 1)
@@ -124,9 +122,6 @@
         worker.response.body_capacity = 16384
         worker.response.body = new(char, worker.response.body_capacity)
         worker.response.scratch = new(char, HTTP_SCRATCH_SIZE)
-        for listener := i32(0); listener &lt; server.listener_count; listener++ {
-            http_epoll_set(worker.events, EPOLL_CTL_ADD, server.listeners[listener].socket, EPOLLIN | EPOLLEXCLUSIVE, listener)
-        }
     }
     for index := i32(0); index &lt; server.worker_count; index++ {
         server.workers[index].thread = thread_start(http_worker_loop, int(&amp;server.workers[index]))
@@ -135,7 +130,8 @@
     http_catch_interrupt()
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_start.rz#L8" target="_blank" rel="noopener">libraries/http/server/linux/http_start.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_start.rz#L9" target="_blank" rel="noopener">libraries/http/server/windows/http_start.rz:9</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_start.rz#L9" target="_blank" rel="noopener">libraries/http/server/darwin/http_start.rz:9</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_start.rz#L8" target="_blank" rel="noopener">libraries/http/server/linux/http_start.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_start.rz#L9" target="_blank" rel="noopener">libraries/http/server/windows/http_start.rz:9</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/http/HTTP_DARWIN_SIG_IGN/">HTTP_DARWIN_SIG_IGN</a></li></ul>
 
   </main>
 </div>

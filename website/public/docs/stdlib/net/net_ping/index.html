@@ -119,11 +119,12 @@
         var start int = time_monotonic_ns()
         result = net_send(socket, packet, 12)
         if result == 12 {
-            var reply [13]byte
-            result = net_receive(socket, reply, 13)
+            var reply [64]byte
+            result = net_receive(socket, reply, 64)
             if result &gt;= 0 {
+                var offset i32 = family == NET_IPV4 &amp;&amp; result &gt;= 20 ? i32(reply[0] &amp; 15) * 4 : 0
                 var reply_type i32 = family == NET_IPV4 ? 0 : 129
-                var matches bool = result == 12 &amp;&amp; reply[0] == reply_type &amp;&amp; reply[1] == 0 &amp;&amp; reply[7] == 1 &amp;&amp; reply[8] == 82 &amp;&amp; reply[9] == 90 &amp;&amp; reply[10] == 0 &amp;&amp; reply[11] == 1
+                var matches bool = result - offset == 12 &amp;&amp; reply[offset] == reply_type &amp;&amp; reply[offset + 1] == 0 &amp;&amp; reply[offset + 7] == 1 &amp;&amp; reply[offset + 8] == 82 &amp;&amp; reply[offset + 9] == 90 &amp;&amp; reply[offset + 10] == 0 &amp;&amp; reply[offset + 11] == 1
                 var end int = time_monotonic_ns()
                 result = !matches || start &lt; 0 || end &lt; start ? NET_INVALID : i32((end - start) / 1000000)
             }
@@ -134,7 +135,7 @@
     net_close(socket)
     return result
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/icmp/linux/net_ping.rz#L8" target="_blank" rel="noopener">libraries/net/icmp/linux/net_ping.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/icmp/windows/net_ping.rz#L17" target="_blank" rel="noopener">libraries/net/icmp/windows/net_ping.rz:17</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/icmp/darwin/net_ping.rz#L8" target="_blank" rel="noopener">libraries/net/icmp/darwin/net_ping.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/icmp/linux/net_ping.rz#L8" target="_blank" rel="noopener">libraries/net/icmp/linux/net_ping.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/icmp/windows/net_ping.rz#L17" target="_blank" rel="noopener">libraries/net/icmp/windows/net_ping.rz:17</a></p>
 
   </main>
 </div>

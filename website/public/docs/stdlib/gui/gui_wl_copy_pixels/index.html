@@ -101,18 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>target</code></td><td><code>int</code></td></tr><tr><td><code>source</code></td><td><code>int</code></td></tr><tr><td><code>count</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_wl_copy_pixels(target int, source int, count i32) {
-    asm {
-        push rsi
-        push rdi
-        mov rdi, [rsp + 16 + .target]
-        mov rsi, [rsp + 16 + .source]
-        mov ecx, dword [rsp + 16 + .count]
-        rep movsd
-        pop rdi
-        pop rsi
+    var dst *u32 = (*u32)(target)
+    var src *u32 = (*u32)(source)
+    for i := i32(0); i &lt; count; i++ {
+        dst[i] = src[i]
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/wayland/linux/gui_wl_copy_pixels.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/wayland/linux/native-non-x64/gui_wl_copy_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/wayland/linux/native-non-x64/gui_wl_copy_pixels.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/wayland/linux/native-x64/gui_wl_copy_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/wayland/linux/native-x64/gui_wl_copy_pixels.rz:1</a></p>
 
   </main>
 </div>

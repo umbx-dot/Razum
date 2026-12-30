@@ -31,22 +31,62 @@ func rz_revision(revision string) bool {
     return true
 }
 
-func rz_parse_package(name string, table *RzTomlNode, locked bool) *RzPackage {
-    var requested []string = {"git", "tag"}
-    var pinned []string = {"git", "tag", "commit"}
-    if !rz_name(name) || table == nil || table.kind != TOML_TABLE || find_char(name, "-") >= 0 || !(name[0] >= "a" && name[0] <= "z" || name[0] == "_") {
-        rz_fail(rz_three("package '", name, "': expected a module alias and a table"))
+func rz_valid_checksum(value string) bool {
+    var size i32 = i32(length(value))
+    if size != 64 {
+        return false
     }
-    if locked {
-        rz_keys(table, pinned)
-    } else {
-        rz_keys(table, requested)
+    for i := i32(0); i < size; i++ {
+        if find_char("0123456789abcdef", value[i]) < 0 {
+            return false
+        }
+    }
+    return true
+}
+
+func rz_valid_alias(name string) bool {
+    return rz_name(name) && find_char(name, "-") < 0 && (name[0] >= "a" && name[0] <= "z" || name[0] == "_")
+}
+
+func rz_parse_package(name string, table *RzTomlNode, locked bool) *RzPackage {
+    if !rz_valid_alias(name) || table == nil || table.kind != TOML_TABLE {
+        rz_fail(rz_three("package '", name, "': expected a module alias and a table"))
     }
     var package *RzPackage = new(RzPackage)
     if package == nil {
         rz_fail("out of memory")
     }
     package.alias = rz_range(name, 0, i32(length(name)))
+    var path_node *RzTomlNode = rz_lookup(table, "path")
+    if path_node != nil {
+        var req_path []string = {"path"}
+        var pin_path []string = {"path", "checksum"}
+        if locked {
+            rz_keys(table, pin_path)
+        } else {
+            rz_keys(table, req_path)
+        }
+        package.local_path = rz_read_string_field(table, "path", true)
+        for i := i32(0); package.local_path[i] != 0; i++ {
+            if find_char("\r\n\t\"\\", package.local_path[i]) >= 0 {
+                rz_fail(rz_three("package '", name, "': invalid local path"))
+            }
+        }
+        if locked && rz_lookup(table, "checksum") != nil {
+            package.checksum = rz_read_string_field(table, "checksum", true)
+            if !rz_valid_checksum(package.checksum) {
+                rz_fail(rz_three("package '", name, "': invalid locked checksum"))
+            }
+        }
+        return package
+    }
+    var requested []string = {"git", "tag"}
+    var pinned []string = {"git", "tag", "commit", "checksum"}
+    if locked {
+        rz_keys(table, pinned)
+    } else {
+        rz_keys(table, requested)
+    }
     package.url = rz_read_string_field(table, "git", true)
     package.tag = rz_read_string_field(table, "tag", true)
     var url string = package.url
@@ -62,6 +102,12 @@ func rz_parse_package(name string, table *RzTomlNode, locked bool) *RzPackage {
         package.revision = rz_read_string_field(table, "commit", true)
         if !rz_revision(package.revision) {
             rz_fail(rz_three("package '", name, "': invalid locked commit"))
+        }
+        if rz_lookup(table, "checksum") != nil {
+            package.checksum = rz_read_string_field(table, "checksum", true)
+            if !rz_valid_checksum(package.checksum) {
+                rz_fail(rz_three("package '", name, "': invalid locked checksum"))
+            }
         }
     }
     return package

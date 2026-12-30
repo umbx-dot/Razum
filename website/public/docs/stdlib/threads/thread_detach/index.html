@@ -102,12 +102,15 @@
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func thread_detach(thread int) {
     var control *ThreadControl = (*ThreadControl)(thread)
-    AcquireSRWLockExclusive(&amp;thread_detached_lock)
-    control.next = thread_detached
-    thread_detached = control
-    ReleaseSRWLockExclusive(&amp;thread_detached_lock)
+    var handle int = control.pthread
+    if handle != 0 {
+        darwin_pthread_detach(handle)
+    }
+    if !atomic_compare_exchange(&amp;control.state, 0, 1) {
+        free(control)
+    }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_detach.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_detach.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_detach.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_detach.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/darwin/thread_detach.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/darwin/thread_detach.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_detach.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_detach.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_detach.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_detach.rz:5</a></p>
 
   </main>
 </div>

@@ -1,0 +1,118 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.editing
+)
+
+var gui_fmt_i_buf [32]char
+var gui_fmt_f_buf [32]char
+
+func gui_format_i32(v i32) string {
+    var neg bool = v < 0
+    var n i64 = neg ? -i64(v) : i64(v)
+    var pos i32 = 31
+    gui_fmt_i_buf[pos] = char(0)
+    if n == 0 {
+        pos--
+        gui_fmt_i_buf[pos] = char(48)
+    } else {
+        for n > 0 && pos > 1 {
+            pos--
+            gui_fmt_i_buf[pos] = char(48 + i32(n % 10))
+            n = n / 10
+        }
+    }
+    if neg && pos > 0 {
+        pos--
+        gui_fmt_i_buf[pos] = char(45)
+    }
+    return string(&gui_fmt_i_buf[pos])
+}
+
+func gui_format_f2(v float) string {
+    var scaled i32 = i32(v >= 0 ? v * 100.0 + 0.5 : v * 100.0 - 0.5)
+    var neg bool = scaled < 0
+    var mag i32 = neg ? -scaled : scaled
+    var whole i32 = mag / 100
+    var frac i32 = mag % 100
+    var pos i32 = 31
+    gui_fmt_f_buf[pos] = char(0)
+    pos--
+    gui_fmt_f_buf[pos] = char(48 + (frac % 10))
+    pos--
+    gui_fmt_f_buf[pos] = char(48 + (frac / 10))
+    pos--
+    gui_fmt_f_buf[pos] = char(46)
+    if whole == 0 {
+        pos--
+        gui_fmt_f_buf[pos] = char(48)
+    } else {
+        for whole > 0 && pos > 1 {
+            pos--
+            gui_fmt_f_buf[pos] = char(48 + (whole % 10))
+            whole = whole / 10
+        }
+    }
+    if neg && pos > 0 {
+        pos--
+        gui_fmt_f_buf[pos] = char(45)
+    }
+    return string(&gui_fmt_f_buf[pos])
+}
+
+func gui_draw_text(x float, y float, font i32, text string, color u32) {
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    if length > 0 {
+        gui_text_at(x, y, font, start, length, color)
+    }
+}
+
+func gui_measure_text(font i32, text string) float {
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    if length <= 0 {
+        return 0.0
+    }
+    return gui_measure(font, start, length, 0)
+}
+
+func gui_push_clip(x float, y float, width float, height float) {
+    gui_push(GUI_CLIP, x, y, width, height, 0)
+}
+
+func gui_pop_clip() {
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+}
+
+func gui_draw_rect_filled(x float, y float, width float, height float, radius float, color u32) {
+    gui_fill(x, y, width, height, radius, color)
+}
+
+func gui_draw_rect_outline(x float, y float, width float, height float, radius float, thickness float, color u32) {
+    gui_stroke(x, y, width, height, radius, thickness, color)
+}
+
+func gui_draw_triangle(x1 float, y1 float, x2 float, y2 float, x3 float, y3 float, thickness float, color u32) {
+    gui_line(x1, y1, x2, y2, thickness, color)
+    gui_line(x2, y2, x3, y3, thickness, color)
+    gui_line(x3, y3, x1, y1, thickness, color)
+}
+
+func gui_draw_grid(x float, y float, width float, height float, step float, color u32) {
+    if step < 4.0 || width <= 0 || height <= 0 {
+        return
+    }
+    var gx float = x + step
+    for gx < x + width {
+        gui_line(gx, y, gx, y + height, 1, color)
+        gx += step
+    }
+    var gy float = y + step
+    for gy < y + height {
+        gui_line(x, gy, x + width, gy, 1, color)
+        gy += step
+    }
+}

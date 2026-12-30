@@ -1,0 +1,173 @@
+import (
+    base.text
+    text.starts_with
+    text.ends_with
+    text.equals
+)
+
+func bg_is_qualifier(word string) bool {
+    return equals(word, "const") || equals(word, "volatile") || equals(word, "restrict") ||
+           equals(word, "register") || equals(word, "_Atomic") || equals(word, "__restrict") ||
+           equals(word, "__restrict__") || equals(word, "__const")
+}
+
+func bg_is_storage_skip(word string) bool {
+    return equals(word, "inline") || equals(word, "__inline") || equals(word, "__inline__") ||
+           equals(word, "__forceinline") || equals(word, "extern") || equals(word, "__extension__") ||
+           equals(word, "WINAPI") || equals(word, "APIENTRY") || equals(word, "CDECL")
+}
+
+func bg_strip_prefix(name string, prefix string) string {
+    if int(prefix) == 0 || length(prefix) == 0 {
+        return name
+    }
+    if starts_with(name, prefix) && length(name) > length(prefix) {
+        return string(&name[length(prefix)])
+    }
+    return name
+}
+
+func bg_sanitize_lib(raw string) string {
+    if int(raw) == 0 || length(raw) == 0 {
+        return "c"
+    }
+    var n i32 = i32(length(raw))
+    var end i32 = n
+    if ends_with(raw, ".dll") && end > 4 {
+        end -= 4
+    } else if ends_with(raw, ".dylib") && end > 6 {
+        end -= 6
+    } else {
+        var idx i32 = end - 1
+        for idx >= 0 && ((raw[idx] >= "0" && raw[idx] <= "9") || raw[idx] == ".") {
+            idx--
+        }
+        if idx >= 2 && raw[idx - 2] == "." && raw[idx - 1] == "s" && raw[idx] == "o" {
+            end = idx - 2
+        }
+    }
+    if end <= 0 {
+        return "c"
+    }
+    var out *char = new(char, end + 1)
+    if out == nil {
+        rz_fail("out of memory")
+    }
+    for i := i32(0); i < end; i++ {
+        var ch char = raw[i]
+        var ok bool = (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9") || ch == "_"
+        out[i] = ok ? ch : "_"
+    }
+    out[end] = "\0"
+    return string(out)
+}
+
+func bg_safe_ident(name string) string {
+    if length(name) == 0 {
+        return "arg"
+    }
+    var kws []string = {
+        "type", "func", "var", "const", "return", "if", "else", "for", "switch", "case",
+        "default", "break", "continue", "import", "package", "struct", "enum", "interface",
+        "map", "chan", "go", "defer", "select", "range", "string", "byte", "bool", "nil",
+        "true", "false", "extern", "export", "in", "as", "new", "free", "len", "cap", "make",
+        "delete", "append", "copy", "close", "int", "float", "char"
+    }
+    for i := i32(0); i < kws.length; i++ {
+        if equals(name, kws[i]) {
+            return rz_pair(name, "_")
+        }
+    }
+    return name
+}
+
+func bg_map_base_type(spec string) string {
+    if equals(spec, "void") {
+        return ""
+    }
+    if equals(spec, "char") || equals(spec, "signed char") || equals(spec, "int8_t") {
+        return "i8"
+    }
+    if equals(spec, "unsigned char") || equals(spec, "uint8_t") {
+        return "u8"
+    }
+    if equals(spec, "short") || equals(spec, "short int") || equals(spec, "signed short") ||
+       equals(spec, "signed short int") || equals(spec, "int16_t") {
+        return "i16"
+    }
+    if equals(spec, "unsigned short") || equals(spec, "unsigned short int") || equals(spec, "uint16_t") {
+        return "u16"
+    }
+    if equals(spec, "int") || equals(spec, "signed") || equals(spec, "signed int") ||
+       equals(spec, "int32_t") || equals(spec, "wchar_t") {
+        return "i32"
+    }
+    if equals(spec, "unsigned") || equals(spec, "unsigned int") || equals(spec, "uint32_t") {
+        return "u32"
+    }
+    if equals(spec, "long") || equals(spec, "long int") || equals(spec, "signed long") ||
+       equals(spec, "signed long int") || equals(spec, "long long") || equals(spec, "long long int") ||
+       equals(spec, "signed long long") || equals(spec, "signed long long int") ||
+       equals(spec, "int64_t") || equals(spec, "intptr_t") || equals(spec, "ssize_t") ||
+       equals(spec, "ptrdiff_t") || equals(spec, "off_t") || equals(spec, "time_t") {
+        return "i64"
+    }
+    if equals(spec, "unsigned long") || equals(spec, "unsigned long int") ||
+       equals(spec, "unsigned long long") || equals(spec, "unsigned long long int") ||
+       equals(spec, "uint64_t") || equals(spec, "uintptr_t") || equals(spec, "size_t") {
+        return "u64"
+    }
+    if equals(spec, "bool") || equals(spec, "_Bool") {
+        return "bool"
+    }
+    if equals(spec, "float") {
+        return "f32"
+    }
+    if equals(spec, "double") || equals(spec, "long double") {
+        return "f64"
+    }
+    if starts_with(spec, "struct ") {
+        return string(&spec[7])
+    }
+    if starts_with(spec, "union ") {
+        return string(&spec[6])
+    }
+    if starts_with(spec, "enum ") {
+        return "i32"
+    }
+    return spec
+}
+
+func bg_apply_ptrs(base string, ptr_depth i32, raw_char bool) string {
+    if ptr_depth <= 0 {
+        return base
+    }
+    var target string = base
+    if length(target) == 0 || (raw_char && equals(target, "i8")) {
+        target = "u8"
+    }
+    var out string = target
+    for i := i32(0); i < ptr_depth; i++ {
+        out = rz_pair("*", out)
+    }
+    return out
+}
+
+func bg_wrap_array(ftype string, size_text string) string {
+    if length(size_text) == 0 {
+        return rz_pair("*", ftype)
+    }
+    var parts []string = {"[", size_text, "]", ftype}
+    return rz_concat(parts)
+}
+
+func bg_strip_num_suffix(raw string) string {
+    var end i32 = i32(length(raw))
+    for end > 0 && (raw[end - 1] == "u" || raw[end - 1] == "U" || raw[end - 1] == "l" || raw[end - 1] == "L") {
+        end--
+    }
+    if end == 0 {
+        return "0"
+    }
+    return rz_range(raw, 0, end)
+}

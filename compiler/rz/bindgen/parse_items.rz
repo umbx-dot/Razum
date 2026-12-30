@@ -1,0 +1,151 @@
+import (
+    bindgen.parse
+)
+
+func bg_parse_enum(p *BgParser, is_typedef bool) {
+    p.pos++
+    var tag string = ""
+    if bg_peek(p, 0).kind == BG_IDENT {
+        tag = bg_peek(p, 0).text
+        p.pos++
+    }
+    if bg_is_punct(bg_peek(p, 0), "{") {
+        p.pos++
+        var next_val i64 = 0
+        for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), "}") {
+            if bg_peek(p, 0).kind != BG_IDENT {
+                p.pos++
+                continue
+            }
+            var ename string = bg_peek(p, 0).text
+            p.pos++
+            var val_text string = rz_decimal(int(next_val))
+            if bg_is_punct(bg_peek(p, 0), "=") {
+                p.pos++
+                var neg bool = false
+                if bg_is_punct(bg_peek(p, 0), "-") {
+                    neg = true
+                    p.pos++
+                }
+                if bg_peek(p, 0).kind == BG_NUMBER {
+                    var ok bool = false
+                    var lit i64 = bg_parse_int_literal(bg_peek(p, 0).text, &ok)
+                    if ok {
+                        next_val = neg ? -lit : lit
+                        val_text = rz_decimal(int(next_val))
+                    } else {
+                        val_text = bg_strip_num_suffix(bg_peek(p, 0).text)
+                        if neg {
+                            val_text = rz_pair("-", val_text)
+                        }
+                    }
+                    p.pos++
+                }
+                for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ",") && !bg_is_punct(bg_peek(p, 0), "}") {
+                    p.pos++
+                }
+            }
+            bg_add_const(p.mod, bg_strip_prefix(ename, p.prefix), "i32", val_text)
+            next_val++
+            if bg_is_punct(bg_peek(p, 0), ",") {
+                p.pos++
+            }
+        }
+        if bg_is_punct(bg_peek(p, 0), "}") {
+            p.pos++
+        }
+    }
+    if length(tag) > 0 {
+        bg_add_alias(p.mod, tag, "i32")
+    }
+    if is_typedef {
+        for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+            if bg_peek(p, 0).kind == BG_IDENT {
+                bg_add_alias(p.mod, bg_peek(p, 0).text, "i32")
+            }
+            p.pos++
+        }
+    }
+    if bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+}
+
+func bg_parse_func(p *BgParser, ret_type string, name string, skip bool) {
+    p.pos++
+    var fn *BgFunc = new(BgFunc)
+    fn.name = name
+    fn.razum_name = bg_strip_prefix(name, p.prefix)
+    fn.ret = bg_resolve_type(p.mod, ret_type)
+    var variadic bool = false
+    var pindex i32 = 0
+    for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ")") {
+        if bg_is_punct(bg_peek(p, 0), "...") {
+            variadic = true
+            p.pos++
+            break
+        }
+        var raw_char bool = false
+        var base string = bg_read_type_spec(p, &raw_char)
+        var ptrs i32 = bg_read_ptrs(p)
+        if equals(base, "") && ptrs == 0 && bg_is_punct(bg_peek(p, 0), ")") {
+            break
+        }
+        var is_fn_ptr bool = false
+        var pname string = ""
+        if bg_is_punct(bg_peek(p, 0), "(") && bg_is_punct(bg_peek(p, 1), "*") {
+            is_fn_ptr = true
+            p.pos += 2
+            if bg_peek(p, 0).kind == BG_IDENT {
+                pname = bg_peek(p, 0).text
+                p.pos++
+            }
+            for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ")") {
+                p.pos++
+            }
+            if bg_is_punct(bg_peek(p, 0), ")") {
+                p.pos++
+            }
+            if bg_is_punct(bg_peek(p, 0), "(") {
+                bg_skip_balanced(p, "(", ")")
+            }
+        } else if bg_peek(p, 0).kind == BG_IDENT {
+            pname = bg_peek(p, 0).text
+            p.pos++
+        }
+        var ptype string = is_fn_ptr ? "*u8" : bg_apply_ptrs(bg_resolve_type(p.mod, base), ptrs, raw_char)
+        if bg_is_punct(bg_peek(p, 0), "[") {
+            bg_skip_balanced(p, "[", "]")
+            ptype = rz_pair("*", ptype)
+        }
+        for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ",") && !bg_is_punct(bg_peek(p, 0), ")") {
+            p.pos++
+        }
+        if length(ptype) > 0 {
+            if length(pname) == 0 {
+                pname = rz_pair("p", rz_decimal(int(pindex)))
+            }
+            var param *BgParam = new(BgParam)
+            param.name = bg_safe_ident(pname)
+            param.ptype = ptype
+            rz_push(&fn.params, int(param))
+            pindex++
+        }
+        if bg_is_punct(bg_peek(p, 0), ",") {
+            p.pos++
+        }
+    }
+    if bg_is_punct(bg_peek(p, 0), ")") {
+        p.pos++
+    }
+    bg_skip_attrs(p)
+    var has_body bool = bg_is_punct(bg_peek(p, 0), "{")
+    if has_body {
+        bg_skip_balanced(p, "{", "}")
+    } else if bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+    if !skip && !has_body && !variadic && !bg_has_func(p.mod, fn.name) {
+        rz_push(&p.mod.funcs, int(fn))
+    }
+}

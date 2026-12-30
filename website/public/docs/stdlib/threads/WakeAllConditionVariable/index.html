@@ -101,12 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>condition</code></td><td><code>*int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func WakeAllConditionVariable(condition *int) {
-    if futex_advance_if_waiting(condition) {
-        var wait_word *int = LINUX_BIG_ENDIAN ? (*int)(int(condition) + 4) : condition
-        futex(wait_word, FUTEX_WAKE_PRIVATE, 2147483647, 0)
-    }
+    atomic_add(condition, 1)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/WakeAllConditionVariable.rz#L5" target="_blank" rel="noopener">libraries/threads/system/linux/WakeAllConditionVariable.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/darwin/WakeAllConditionVariable.rz#L5" target="_blank" rel="noopener">libraries/threads/system/darwin/WakeAllConditionVariable.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/WakeAllConditionVariable.rz#L5" target="_blank" rel="noopener">libraries/threads/system/linux/WakeAllConditionVariable.rz:5</a></p>
 
   </main>
 </div>

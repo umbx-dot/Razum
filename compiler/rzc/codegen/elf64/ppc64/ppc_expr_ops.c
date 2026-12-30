@@ -47,8 +47,18 @@ void ppc_emit_addr(PPCCtx *ctx, const Expression *expr) {
         ppc_emit_expr(ctx, expr->index.index);
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
         if (esize > 1) {
-            ppc_li64(ctx, PPC_T1, (uint64_t)esize);
-            ppc_mulld(ctx, PPC_A0, PPC_A0, PPC_T1);
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                uint32_t sh = 0, t = (uint32_t)esize;
+                while (t > 1u) { t >>= 1; sh++; }
+                uint32_t mb = 63u - sh;
+                uint32_t w = (30u << 26) | ((uint32_t)PPC_A0 << 21) | ((uint32_t)PPC_A0 << 16) |
+                             ((sh & 31u) << 11) | ((mb & 31u) << 6) | ((mb >> 5) << 5) |
+                             (1u << 2) | ((sh >> 5) << 1);
+                ppc_b4(&ctx->code, ctx->little_endian, w);
+            } else {
+                ppc_li64(ctx, PPC_T1, (uint64_t)esize);
+                ppc_mulld(ctx, PPC_A0, PPC_A0, PPC_T1);
+            }
         }
         ppc_pop_a1(ctx);
         ppc_add(ctx, PPC_A0, PPC_A1, PPC_A0);

@@ -101,9 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func change_directory(path string) bool {
-    return system_call(SYS_CHDIR, int(path), 0, 0, 0) == 0
+    return darwin_chdir(int((*char)(path))) == 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/change_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/change_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/change_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/change_directory.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/change_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/change_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/change_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/change_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/change_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/change_directory.rz:6</a></p>
 
   </main>
 </div>

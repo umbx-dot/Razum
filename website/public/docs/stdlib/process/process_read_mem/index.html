@@ -101,13 +101,15 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code>int</code></td></tr><tr><td><code>handle</code></td><td><code>int</code></td></tr><tr><td><code>addr</code></td><td><code>int</code></td></tr><tr><td><code>dst</code></td><td><code>*byte</code></td></tr><tr><td><code>size</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_read_mem(pid int, handle int, addr int, dst *byte, size int) int {
+    _ = pid
     _ = handle
-    var local_iov ProcessIoVec = {int(dst), size}
-    var remote_iov ProcessIoVec = {addr, size}
-    return system_call6(SYS_PROCESS_VM_READV, pid, int(&amp;local_iov), 1, int(&amp;remote_iov), 1, 0)
+    _ = addr
+    _ = dst
+    _ = size
+    return -1
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_memory.rz#L146" target="_blank" rel="noopener">libraries/process/linux/process_memory.rz:146</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_memory.rz#L107" target="_blank" rel="noopener">libraries/process/windows/process_memory.rz:107</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/process/ProcessIoVec/">ProcessIoVec</a></li><li><a href="/docs/stdlib/process/process_is_digits/">process_is_digits</a></li><li><a href="/docs/stdlib/process/process_parse_hex_prefix/">process_parse_hex_prefix</a></li><li><a href="/docs/stdlib/process/process_read_proc_text/">process_read_proc_text</a></li><li><a href="/docs/stdlib/process/process_find_by_name/">process_find_by_name</a></li><li><a href="/docs/stdlib/process/process_attach_pid/">process_attach_pid</a></li><li><a href="/docs/stdlib/process/process_detach_handle/">process_detach_handle</a></li><li><a href="/docs/stdlib/process/process_module_base/">process_module_base</a></li><li><a href="/docs/stdlib/process/process_write_mem/">process_write_mem</a></li><li><a href="/docs/stdlib/process/process_suspend_pid/">process_suspend_pid</a></li><li><a href="/docs/stdlib/process/process_resume_pid/">process_resume_pid</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_memory.rz#L30" target="_blank" rel="noopener">libraries/process/darwin/process_memory.rz:30</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_memory.rz#L146" target="_blank" rel="noopener">libraries/process/linux/process_memory.rz:146</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_memory.rz#L107" target="_blank" rel="noopener">libraries/process/windows/process_memory.rz:107</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/process/DARWIN_SIGSTOP/">DARWIN_SIGSTOP</a></li><li><a href="/docs/stdlib/process/DARWIN_SIGCONT/">DARWIN_SIGCONT</a></li><li><a href="/docs/stdlib/process/process_find_by_name/">process_find_by_name</a></li><li><a href="/docs/stdlib/process/process_attach_pid/">process_attach_pid</a></li><li><a href="/docs/stdlib/process/process_detach_handle/">process_detach_handle</a></li><li><a href="/docs/stdlib/process/process_module_base/">process_module_base</a></li><li><a href="/docs/stdlib/process/process_write_mem/">process_write_mem</a></li><li><a href="/docs/stdlib/process/process_suspend_pid/">process_suspend_pid</a></li><li><a href="/docs/stdlib/process/process_resume_pid/">process_resume_pid</a></li></ul>
 
   </main>
 </div>

@@ -124,6 +124,17 @@
             }
             continue
         }
+        if event == -GUI_EDIT_CUT {
+            if right &gt; left {
+                gui_clipboard_copy(&amp;text[left], right - left)
+                gui_remove(text, left, right)
+                gui.caret = left
+                gui.selection_anchor = left
+                size -= right - left
+                changed = true
+            }
+            continue
+        }
         if event == -GUI_EDIT_PASTE {
             gui.paste_focus = gui.focus
             gui_clipboard_paste()
@@ -148,18 +159,7 @@
             }
         }
         if event &gt;= 0 {
-            if size + 1 &lt; text.length {
-                for j := i32(size); j &gt; gui.caret; j-- {
-                    text[j] = text[j - 1]
-                }
-                text[gui.caret] = char(event)
-                size++
-                text[size] = &quot;\0&quot;
-                gui.caret++
-                changed = true
-            }
-        } else if event == -GUI_KEY_BACKSPACE &amp;&amp; gui.caret &gt; 0 {
-            var from i32 = gui_step(text, gui.caret, -1)</code></pre><h2>Source Location</h2>
+            if size + 1 &lt; text.length {</code></pre><h2>Source Location</h2>
 <p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/gui_edit.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/gui_edit.rz:7</a></p>
 
   </main>

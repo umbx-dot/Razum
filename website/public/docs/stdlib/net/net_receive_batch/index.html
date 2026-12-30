@@ -105,41 +105,8 @@
     if count &lt; 0 || count &gt; packets.length {
         return NET_INVALID
     }
-    if count == 0 {
-        return 0
-    }
-    var n i32 = count &gt; 64 ? 64 : count
-    if !LINUX_32BIT &amp;&amp; !LINUX_BIG_ENDIAN &amp;&amp; SYS_RECVMMSG &gt;= 0 {
-        var iovs [64]NetIoVec
-        var hdrs [64]LinuxMMsgHdr64
-        for i := i32(0); i &lt; n; i++ {
-            if packets[i].length &lt; 0 || packets[i].length &gt; 0 &amp;&amp; packets[i].data == nil {
-                return NET_INVALID
-            }
-            iovs[i].data = packets[i].data
-            iovs[i].length = int(packets[i].length)
-            if packets[i].has_address {
-                packets[i].address.length = i32(packets[i].address.bytes.length)
-                hdrs[i].name = &amp;packets[i].address.bytes[0]
-                hdrs[i].name_length = u32(packets[i].address.length)
-            }
-            hdrs[i].iov = &amp;iovs[i]
-            hdrs[i].iov_count = 1
-        }
-        var got int = system_call6(SYS_RECVMMSG, socket, int(&amp;hdrs[0]), int(n), int(flags), 0, 0)
-        if got &gt; 0 {
-            for i := i32(0); i &lt; i32(got); i++ {
-                packets[i].length = i32(hdrs[i].msg_len)
-                packets[i].flags = hdrs[i].flags
-                if packets[i].has_address {
-                    packets[i].address.length = i32(hdrs[i].name_length)
-                }
-            }
-        }
-        return i32(got)
-    }
     var done i32 = 0
-    for done &lt; n {
+    for done &lt; count {
         var r i32 = packets[done].has_address ?
             net_receive_from(socket, packets[done].data, packets[done].length, &amp;packets[done].address) :
             net_receive(socket, packets[done].data, packets[done].length)
@@ -151,8 +118,8 @@
     }
     return done
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_batch.rz#L70" target="_blank" rel="noopener">libraries/net/socket/linux/net_batch.rz:70</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_batch.rz#L23" target="_blank" rel="noopener">libraries/net/socket/windows/net_batch.rz:23</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/LinuxMMsgHdr64/">LinuxMMsgHdr64</a></li><li><a href="/docs/stdlib/net/net_send_batch/">net_send_batch</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_batch.rz#L23" target="_blank" rel="noopener">libraries/net/socket/darwin/net_batch.rz:23</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_batch.rz#L70" target="_blank" rel="noopener">libraries/net/socket/linux/net_batch.rz:70</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_batch.rz#L23" target="_blank" rel="noopener">libraries/net/socket/windows/net_batch.rz:23</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_send_batch/">net_send_batch</a></li></ul>
 
   </main>
 </div>

@@ -104,14 +104,14 @@
     if !flush(file) {
         return false
     }
-    if offset &lt; 0 || system_call(SYS_LSEEK, file.handle, offset, SEEK_SET, 0) &lt; 0 {
+    if offset &lt; 0 || darwin_lseek(file.handle, offset, SEEK_SET) &lt; 0 {
         return false
     }
     file.used = 0
     file.position = 0
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/seek.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/seek.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/seek.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/seek.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/seek.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/seek.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/seek.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/seek.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/seek.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/seek.rz:5</a></p>
 
   </main>
 </div>

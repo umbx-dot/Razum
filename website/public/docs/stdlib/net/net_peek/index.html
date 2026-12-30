@@ -101,10 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>data</code></td><td><code>*byte</code></td></tr><tr><td><code>capacity</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_peek(socket int, data *byte, capacity i32) i32 {
-    return net_receive_flags(socket, data, capacity, i32(MSG_PEEK))
+    return net_receive_flags(socket, data, capacity, NET_MSG_PEEK)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L14" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L31" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:31</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_flags/">net_send_flags</a></li><li><a href="/docs/stdlib/net/net_send_to_flags/">net_send_to_flags</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_receive_flags.rz#L34" target="_blank" rel="noopener">libraries/net/socket/darwin/net_receive_flags.rz:34</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L14" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L31" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:31</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_darwin_msg_flags/">net_darwin_msg_flags</a></li><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_flags/">net_send_flags</a></li><li><a href="/docs/stdlib/net/net_send_to_flags/">net_send_to_flags</a></li></ul>
 
   </main>
 </div>

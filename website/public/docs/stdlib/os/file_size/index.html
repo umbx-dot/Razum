@@ -101,13 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func file_size(path string) int {
-    var status LinuxFileStatus
-    if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(path), int(&amp;status), 0) &lt; 0 || (status.mode &amp; S_IFMT) != S_IFREG {
+    var st DarwinStat
+    if darwin_stat(int((*char)(path)), int(&amp;st)) &lt; 0 || (int(st.mode) &amp; S_IFMT) != S_IFREG {
         return -1
     }
-    return status.size
+    return st.size
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/file_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/file_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/file_size.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/file_size.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/file_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/file_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/file_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/file_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/file_size.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/file_size.rz:6</a></p>
 
   </main>
 </div>

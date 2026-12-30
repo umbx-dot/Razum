@@ -106,18 +106,18 @@
     }
     var done int = 0
     for done &lt; length {
-        var got int = system_call(SYS_GETRANDOM, int(&amp;target[done]), length - done, 0, 0)
-        if got == EINTR {
-            continue
+        var chunk int = length - done
+        if chunk &gt; 256 {
+            chunk = 256
         }
-        if got &lt;= 0 {
+        if darwin_getentropy(int(&amp;target[done]), chunk) != 0 {
             return false
         }
-        done += got
+        done += chunk
     }
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/linux/secure_bytes.rz#L5" target="_blank" rel="noopener">libraries/crypt/random/linux/secure_bytes.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/windows/secure_bytes.rz#L5" target="_blank" rel="noopener">libraries/crypt/random/windows/secure_bytes.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/darwin/secure_bytes.rz#L5" target="_blank" rel="noopener">libraries/crypt/random/darwin/secure_bytes.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/linux/secure_bytes.rz#L5" target="_blank" rel="noopener">libraries/crypt/random/linux/secure_bytes.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/windows/secure_bytes.rz#L5" target="_blank" rel="noopener">libraries/crypt/random/windows/secure_bytes.rz:5</a></p>
 
   </main>
 </div>

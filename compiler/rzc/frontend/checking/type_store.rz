@@ -1,0 +1,74 @@
+import (
+    checking.type_rules
+)
+
+type NativeTypeInfoRequest struct {
+    value_type i32
+    out_size i32
+    out_align i32
+    out_kind i32
+    out_is_signed i32
+}
+
+type NativeCanStoreScalarRequest struct {
+    target_type i32
+    value_type i32
+    literal_type i32
+    is_int_lit i32
+    is_double_lit i32
+    from_constant i32
+    too_large i32
+    value_is_char_array i32
+    value_int int
+    out_ok i32
+}
+
+func ts_kind(t i32) i32 {
+    if t == TR_TYPE_BOOL { return 1 }
+    if tr_is_integer(t) { return 2 }
+    if tr_is_floating(t) { return 3 }
+    if t == TR_TYPE_STRING { return 4 }
+    if t == 15 || t == 16 { return 5 }
+    if t == 17 || t == 18 { return 6 }
+    return 0
+}
+
+export func rzc_check_type_info(req *NativeTypeInfoRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var t i32 = req.value_type
+    var sz i32 = tr_size(t)
+    req.out_size = sz
+    req.out_align = sz > 0 ? sz : 1
+    req.out_kind = ts_kind(t)
+    req.out_is_signed = tr_is_signed(t) ? 1 : 0
+    return sz
+}
+
+export func rzc_check_can_store_scalar(req *NativeCanStoreScalarRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var target i32 = req.target_type
+    var vt i32 = req.value_type
+    if vt == 17 || vt == 18 {
+        var ok_str bool = target == TR_TYPE_STRING && req.value_is_char_array != 0
+        req.out_ok = ok_str ? 1 : 0
+        return req.out_ok
+    }
+    if tr_widens(vt, target) {
+        req.out_ok = 1
+        return 1
+    }
+    if req.is_double_lit != 0 {
+        req.out_ok = target == TR_TYPE_FLOAT ? 1 : 0
+        return req.out_ok
+    }
+    if tr_lit_fits(req.is_int_lit, req.literal_type, req.value_int, req.from_constant, req.too_large, target) {
+        req.out_ok = 1
+        return 1
+    }
+    req.out_ok = 0
+    return 0
+}

@@ -106,17 +106,11 @@
     if width &lt;= 0 || width &gt; GUI_MAX_EDGE || height &lt;= 0 || height &gt; GUI_MAX_EDGE {
         return false
     }
-    if (gui.window_flags &amp; GUI_WINDOW_SCREEN_CANVAS) != 0 &amp;&amp; gui_desktop.backend == GUI_WAYLAND {
-        gui.pixels = 0
-        gui.buffer_width = width
-        gui.buffer_height = height
-        return true
-    }
     var pixels *u32 = new(u32, int(width) * height)
     if pixels == nil {
         return false
     }
-    if gui_desktop.backend == GUI_X11 &amp;&amp; !gui.transparent {
+    if !gui.transparent {
         gui_fill_pixels(pixels, width * height, gui.theme.background)
     }
     free((*u32)(gui.pixels))
@@ -125,7 +119,7 @@
     gui.buffer_height = height
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_resize_buffer.rz#L6" target="_blank" rel="noopener">libraries/gui/window/linux/gui_resize_buffer.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_resize_buffer.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_resize_buffer.rz:10</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_resize_buffer.rz#L6" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_resize_buffer.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_resize_buffer.rz#L6" target="_blank" rel="noopener">libraries/gui/window/linux/gui_resize_buffer.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_resize_buffer.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_resize_buffer.rz:10</a></p>
 
   </main>
 </div>

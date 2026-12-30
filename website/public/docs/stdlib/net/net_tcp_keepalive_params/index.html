@@ -108,7 +108,7 @@
     if net_set_keepalive(socket, true) &lt; 0 {
         return NET_INVALID
     }
-    if net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPIDLE, idle_sec) &lt; 0 {
+    if net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPALIVE, idle_sec) &lt; 0 {
         return NET_INVALID
     }
     if net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPINTVL, interval_sec) &lt; 0 {
@@ -116,7 +116,7 @@
     }
     return net_set_int_option(socket, IPPROTO_TCP, TCP_KEEPCNT, count)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_tcp_tuning.rz#L14" target="_blank" rel="noopener">libraries/net/socket/linux/net_tcp_tuning.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_tcp_tuning.rz#L13" target="_blank" rel="noopener">libraries/net/socket/windows/net_tcp_tuning.rz:13</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_tcp_tuning.rz#L14" target="_blank" rel="noopener">libraries/net/socket/darwin/net_tcp_tuning.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_tcp_tuning.rz#L14" target="_blank" rel="noopener">libraries/net/socket/linux/net_tcp_tuning.rz:14</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_tcp_tuning.rz#L13" target="_blank" rel="noopener">libraries/net/socket/windows/net_tcp_tuning.rz:13</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/net_tcp_cork/">net_tcp_cork</a></li><li><a href="/docs/stdlib/net/net_tcp_quickack/">net_tcp_quickack</a></li></ul>
 
   </main>

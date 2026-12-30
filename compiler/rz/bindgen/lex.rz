@@ -1,0 +1,161 @@
+import (
+    base.text
+)
+
+const BG_EOF i32 = 0
+const BG_IDENT i32 = 1
+const BG_NUMBER i32 = 2
+const BG_STRING i32 = 3
+const BG_CHAR i32 = 4
+const BG_PUNCT i32 = 5
+const BG_DEFINE i32 = 6
+
+type BgToken struct {
+    kind i32
+    text string
+    line i32
+}
+
+type BgTokens struct {
+    items *BgToken
+    count i32
+    capacity i32
+}
+
+func bg_push_tok(tokens *BgTokens, kind i32, text string, line i32) {
+    if tokens.count >= tokens.capacity {
+        var next i32 = tokens.capacity == 0 ? 128 : tokens.capacity * 2
+        var buf *BgToken = new(BgToken, next)
+        if buf == nil {
+            rz_fail("out of memory")
+        }
+        for i := i32(0); i < tokens.count; i++ {
+            buf[i] = tokens.items[i]
+        }
+        if tokens.items != nil {
+            free(tokens.items)
+        }
+        tokens.items = buf
+        tokens.capacity = next
+    }
+    var t *BgToken = &tokens.items[tokens.count]
+    t.kind = kind
+    t.text = text
+    t.line = line
+    tokens.count++
+}
+
+func bg_is_alpha(ch char) bool {
+    return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch == "_"
+}
+
+func bg_is_digit(ch char) bool {
+    return ch >= "0" && ch <= "9"
+}
+
+func bg_is_alnum(ch char) bool {
+    return bg_is_alpha(ch) || bg_is_digit(ch)
+}
+
+func bg_is_hex(ch char) bool {
+    return bg_is_digit(ch) || (ch >= "a" && ch <= "f") || (ch >= "A" && ch <= "F")
+}
+
+func bg_skip_pp_rest(src string, size i32, pos *i32, line *i32) {
+    var i i32 = *pos
+    for i < size {
+        if src[i] == "\\" && i + 1 < size && (src[i + 1] == "\n" || src[i + 1] == "\r") {
+            i++
+            if src[i] == "\r" && i + 1 < size && src[i + 1] == "\n" {
+                i++
+            }
+            i++
+            *line = *line + 1
+            continue
+        }
+        if src[i] == "\n" {
+            break
+        }
+        i++
+    }
+    *pos = i
+}
+
+func bg_lex_define(src string, size i32, pos *i32, line *i32, tokens *BgTokens) {
+    var i i32 = *pos + 1
+    for i < size && (src[i] == " " || src[i] == "\t") {
+        i++
+    }
+    var kstart i32 = i
+    for i < size && bg_is_alnum(src[i]) {
+        i++
+    }
+    var kw string = rz_range(src, kstart, i - kstart)
+    if equals(kw, "define") {
+        for i < size && (src[i] == " " || src[i] == "\t") {
+            i++
+        }
+        var dstart i32 = i
+        var start_line i32 = *line
+        bg_skip_pp_rest(src, size, &i, line)
+        bg_push_tok(tokens, BG_DEFINE, rz_range(src, dstart, i - dstart), start_line)
+    } else {
+        bg_skip_pp_rest(src, size, &i, line)
+    }
+    *pos = i
+}
+
+func bg_lex_quoted(src string, size i32, pos *i32, line *i32, quote char, kind i32, tokens *BgTokens) {
+    var i i32 = *pos
+    var start i32 = i
+    i++
+    for i < size && src[i] != quote {
+        if src[i] == "\\" && i + 1 < size {
+            i += 2
+            continue
+        }
+        if src[i] == "\n" {
+            *line = *line + 1
+        }
+        i++
+    }
+    if i < size {
+        i++
+    }
+    bg_push_tok(tokens, kind, rz_range(src, start, i - start), *line)
+    *pos = i
+}
+
+func bg_lex_number(src string, size i32, pos *i32, line i32, tokens *BgTokens) {
+    var i i32 = *pos
+    var start i32 = i
+    if src[i] == "0" && i + 1 < size && (src[i + 1] == "x" || src[i + 1] == "X") {
+        i += 2
+        for i < size && bg_is_hex(src[i]) {
+            i++
+        }
+    } else if src[i] == "0" && i + 1 < size && (src[i + 1] == "b" || src[i + 1] == "B") {
+        i += 2
+        for i < size && (src[i] == "0" || src[i] == "1") {
+            i++
+        }
+    } else {
+        for i < size && (bg_is_digit(src[i]) || src[i] == ".") {
+            i++
+        }
+        if i < size && (src[i] == "e" || src[i] == "E") {
+            i++
+            if i < size && (src[i] == "+" || src[i] == "-") {
+                i++
+            }
+            for i < size && bg_is_digit(src[i]) {
+                i++
+            }
+        }
+    }
+    for i < size && (src[i] == "u" || src[i] == "U" || src[i] == "l" || src[i] == "L" || src[i] == "f" || src[i] == "F") {
+        i++
+    }
+    bg_push_tok(tokens, BG_NUMBER, rz_range(src, start, i - start), line)
+    *pos = i
+}

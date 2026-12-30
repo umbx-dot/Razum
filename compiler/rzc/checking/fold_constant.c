@@ -128,21 +128,27 @@ static Expression *fold_integer(const Expression *expression, const Expression *
     ValueType operation = expression->binary.operation;
 #ifdef RAZUM_NATIVE_FRONTEND
     const TypeInfo *info = type_info(operation);
-    int64_t folded = 0;
-    int32_t kind = rzc_fold_int_binary((int32_t)expression->binary.operator, left->int_literal.value,
-                                       right->int_literal.value, (int32_t)info->size,
-                                       (operation == TYPE_BOOL || info->is_signed) ? 1 : 0,
-                                       operation == TYPE_BOOL ? 1 : 0, &folded);
-    if (kind < 0) {
+    NativeConstFoldRequest req = {
+        .op = (int32_t)expression->binary.operator,
+        .value_type = (int32_t)operation,
+        .is_unary = 0,
+        .lhs = left->int_literal.value,
+        .rhs = right->int_literal.value,
+        .size = (int32_t)info->size,
+        .is_signed = (operation == TYPE_BOOL || info->is_signed) ? 1 : 0,
+        .is_bool = operation == TYPE_BOOL ? 1 : 0,
+    };
+    int32_t status = rzc_check_fold_int(&req);
+    if (status < 0 || req.out_div_zero != 0) {
         if (required) {
             compile_error(right->line, right->column, "a constant divides by zero");
         }
         return NULL;
     }
-    if (kind == 0) {
+    if (status == 0) {
         return NULL;
     }
-    return make_int(expression, folded, kind == 2 ? TYPE_BOOL : operation);
+    return make_int(expression, req.out_value, req.out_is_bool != 0 ? TYPE_BOOL : operation);
 #else
     bool is_signed = operation == TYPE_BOOL || type_info(operation)->is_signed;
     int64_t a = wrap(left->int_literal.value, operation);

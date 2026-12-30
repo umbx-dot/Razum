@@ -102,10 +102,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>code</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func os__Exit(code int) {
-    system_call(SYS_EXIT_GROUP, code, 0, 0, 0)
+    darwin_exit(code)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L6" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L7" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:7</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.Getenv/">os.Getenv</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li><li><a href="/docs/stdlib/os/os.Mkdir/">os.Mkdir</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/darwin/os_darwin.rz#L27" target="_blank" rel="noopener">libraries/os/darwin/os_darwin.rz:27</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L6" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L7" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:7</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/environment_entries/">environment_entries</a></li><li><a href="/docs/stdlib/os/environment_value/">environment_value</a></li><li><a href="/docs/stdlib/os/os.Getenv/">os.Getenv</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li><li><a href="/docs/stdlib/os/os.Mkdir/">os.Mkdir</a></li></ul>
 
   </main>
 </div>

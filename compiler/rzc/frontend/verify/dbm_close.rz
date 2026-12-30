@@ -1,0 +1,75 @@
+import (
+    verify.interval_ops
+)
+
+type NativeVerifyDbmRequest struct {
+    count i32
+    stride i32
+    inf int
+    diff *int
+    lo *int
+    hi *int
+    unsat i32
+}
+
+export func rzc_verify_dbm_close(req *NativeVerifyDbmRequest) i32 {
+    if req == nil || req.unsat != 0 || req.count <= 0 || req.diff == nil || req.lo == nil || req.hi == nil {
+        return req != nil && req.unsat != 0 ? 1 : 0
+    }
+    var n int = int(req.count)
+    var stride int = int(req.stride)
+    var inf int = req.inf
+    var neg_inf int = -inf
+    var diff *int = req.diff
+    var lo *int = req.lo
+    var hi *int = req.hi
+    for k := int(0); k < n; k++ {
+        var k_row int = k * stride
+        for i := int(0); i < n; i++ {
+            var i_row int = i * stride
+            var dik int = diff[i_row + k]
+            if dik >= inf {
+                continue
+            }
+            for j := int(0); j < n; j++ {
+                var dkj int = diff[k_row + j]
+                if dkj >= inf {
+                    continue
+                }
+                var sum int = 0
+                if vi_add_ok(dik, dkj, &sum) && sum < diff[i_row + j] {
+                    diff[i_row + j] = sum < neg_inf ? neg_inf : sum
+                }
+            }
+            if diff[i_row + i] < 0 {
+                req.unsat = 1
+                return 1
+            }
+        }
+    }
+    for i := int(0); i < n; i++ {
+        var i_row int = i * stride
+        for j := int(0); j < n; j++ {
+            if i == j {
+                continue
+            }
+            var dij int = diff[i_row + j]
+            if dij >= inf {
+                continue
+            }
+            var bound int = 0
+            if vi_add_ok(hi[j], dij, &bound) && bound < hi[i] {
+                hi[i] = bound
+            }
+            if vi_sub_ok(lo[i], dij, &bound) && bound > lo[j] {
+                lo[j] = bound
+            }
+        }
+        if lo[i] > hi[i] {
+            req.unsat = 1
+            return 1
+        }
+    }
+    req.unsat = 0
+    return 0
+}

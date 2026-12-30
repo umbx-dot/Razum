@@ -108,11 +108,13 @@
         thread_join(server.workers[index].thread)
     }
     for index := i32(0); index &lt; server.listener_count; index++ {
-        system_call(SYS_CLOSE, server.listeners[index].socket, 0, 0, 0)
+        darwin_close(server.listeners[index].socket)
     }
     for index := i32(0); index &lt; server.worker_count; index++ {
         var worker *HttpWorker = &amp;server.workers[index]
-        system_call(SYS_CLOSE, worker.events, 0, 0, 0)
+        if worker.events &gt;= 0 {
+            darwin_close(worker.events)
+        }
         free(worker.input)
         free(worker.head)
         free(worker.output)
@@ -125,7 +127,7 @@
     }
     server.running = false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_wait.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_wait.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_wait.rz#L9" target="_blank" rel="noopener">libraries/http/server/windows/http_wait.rz:9</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_wait.rz#L7" target="_blank" rel="noopener">libraries/http/server/darwin/http_wait.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_wait.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_wait.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_wait.rz#L9" target="_blank" rel="noopener">libraries/http/server/windows/http_wait.rz:9</a></p>
 
   </main>
 </div>

@@ -1,0 +1,152 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+func gui_collapsing_header(label string, open *bool) bool {
+    if open == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 34.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if gui_clicked(id, hovered) {
+        *open = !*open
+    }
+    var hv float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    var bg u32 = gui_mix(gui.theme.raised, gui_mix(gui.theme.raised, gui.theme.accent, 0.14), hv)
+    gui_fill(x, y, w, h, 7, bg)
+    gui_stroke(x, y, w, h, 7, 1, *open ? gui_fade(gui.theme.accent, 0.65) : gui.theme.border)
+    var cx float = x + 15.0
+    var cy float = y + h * 0.5
+    var arrow u32 = *open ? gui.theme.accent : gui.theme.muted
+    if *open {
+        gui_line(cx - 4, cy - 2, cx, cy + 3, 1.8, arrow)
+        gui_line(cx, cy + 3, cx + 4, cy - 2, 1.8, arrow)
+    } else {
+        gui_line(cx - 2, cy - 4, cx + 3, cy, 1.8, arrow)
+        gui_line(cx + 3, cy, cx - 2, cy + 4, 1.8, arrow)
+    }
+    gui_draw_text(x + 28, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, label, gui.theme.text)
+    return *open
+}
+
+func gui_tree_node(label string, open *bool, depth i32) bool {
+    var id i32 = gui_next_id()
+    var h float = 26.0
+    gui_allocate(0, h)
+    var indent float = float(depth > 0 ? depth : 0) * 18.0
+    var x float = gui.slot_x + indent
+    var y float = gui.slot_y
+    var w float = gui.slot_width - indent
+    if w < 24 {
+        w = 24
+    }
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var clicked bool = gui_clicked(id, hovered)
+    if clicked && open != nil {
+        *open = !*open
+    }
+    var hv float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    if hv > 0.01 {
+        gui_fill(x, y, w, h, 5, gui_fade(gui.theme.raised, hv))
+    }
+    if open != nil {
+        var cx float = x + 10.0
+        var cy float = y + h * 0.5
+        if *open {
+            gui_line(cx - 3.5, cy - 1.5, cx, cy + 2.5, 1.6, gui.theme.accent)
+            gui_line(cx, cy + 2.5, cx + 3.5, cy - 1.5, 1.6, gui.theme.accent)
+        } else {
+            gui_line(cx - 1.5, cy - 3.5, cx + 2.5, cy, 1.6, gui.theme.muted)
+            gui_line(cx + 2.5, cy, cx - 1.5, cy + 3.5, 1.6, gui.theme.muted)
+        }
+        gui_draw_text(x + 22, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, gui.theme.text)
+        return *open
+    }
+    gui_circle(x + 8, y + h * 0.5 - 2.5, 5, gui.theme.muted)
+    gui_draw_text(x + 20, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, gui.theme.text)
+    return clicked
+}
+
+func gui_pill_toggle(label string, active *bool) bool {
+    if active == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var tw float = gui_measure_text(GUI_SMALL, label)
+    var w float = tw + 24.0
+    var h float = 26.0
+    gui_allocate(w, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var changed bool = gui_clicked(id, hovered)
+    if changed {
+        *active = !*active
+    }
+    var on float = gui_animate(gui.motion, id, *active ? 1.0 : 0.0)
+    var bg u32 = gui_mix(gui.theme.surface, gui.theme.accent, on)
+    var border u32 = gui_mix(gui.theme.border, gui.theme.accent, on)
+    var tc u32 = *active ? gui.theme.accent_text : gui.theme.text
+    gui_fill(x, y, w, h, h * 0.5, bg)
+    gui_stroke(x, y, w, h, h * 0.5, 1, border)
+    gui_draw_text(x + 12, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, label, tc)
+    return changed
+}
+
+func gui_segmented_control(selected *i32, labels []string) bool {
+    if selected == nil || labels.length <= 0 {
+        return false
+    }
+    var h float = 34.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var count i32 = i32(labels.length)
+    var seg_w float = w / float(count)
+    var changed bool = false
+    gui_fill(x, y, w, h, 8, gui.theme.surface)
+    gui_stroke(x, y, w, h, 8, 1, gui.theme.border)
+    for i := i32(0); i < count; i++ {
+        var id i32 = gui_next_id()
+        var sx float = x + float(i) * seg_w
+        var hovered bool = gui_hovered(id, sx, y, seg_w, h)
+        if hovered {
+            gui.cursor = GUI_CURSOR_HAND
+        }
+        if gui_clicked(id, hovered) && *selected != i {
+            *selected = i
+            changed = true
+        }
+        var active bool = *selected == i
+        if active {
+            gui_fill(sx + 2, y + 2, seg_w - 4, h - 4, 6, gui.theme.accent)
+        } else if hovered {
+            gui_fill(sx + 2, y + 2, seg_w - 4, h - 4, 6, gui.theme.raised)
+        }
+        var tw float = gui_measure_text(GUI_STRONG, labels[i])
+        var tc u32 = active ? gui.theme.accent_text : gui.theme.text
+        gui_draw_text(sx + (seg_w - tw) * 0.5, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, labels[i], tc)
+    }
+    return changed
+}

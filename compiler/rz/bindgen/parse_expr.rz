@@ -1,0 +1,194 @@
+import (
+    bindgen.model
+    bindgen.lex_scan
+)
+
+func bg_peek(p *BgParser, off i32) *BgToken {
+    var idx i32 = p.pos + off
+    if idx < 0 || idx >= p.tokens.count {
+        return &p.tokens.items[p.tokens.count - 1]
+    }
+    return &p.tokens.items[idx]
+}
+
+func bg_is_punct(tok *BgToken, text string) bool {
+    return tok.kind == BG_PUNCT && equals(tok.text, text)
+}
+
+func bg_is_ident(tok *BgToken, text string) bool {
+    return tok.kind == BG_IDENT && equals(tok.text, text)
+}
+
+func bg_skip_balanced(p *BgParser, open string, close string) {
+    if !bg_is_punct(bg_peek(p, 0), open) {
+        return
+    }
+    var depth i32 = 0
+    for bg_peek(p, 0).kind != BG_EOF {
+        var tok *BgToken = bg_peek(p, 0)
+        p.pos++
+        if bg_is_punct(tok, open) {
+            depth++
+        } else if bg_is_punct(tok, close) {
+            depth--
+            if depth == 0 {
+                return
+            }
+        }
+    }
+}
+
+func bg_skip_attrs(p *BgParser) {
+    for bg_peek(p, 0).kind == BG_IDENT {
+        var w string = bg_peek(p, 0).text
+        if equals(w, "__attribute__") || equals(w, "__attribute") || equals(w, "__declspec") ||
+           equals(w, "__asm") || equals(w, "__asm__") || equals(w, "_Alignas") {
+            p.pos++
+            if bg_is_punct(bg_peek(p, 0), "(") {
+                bg_skip_balanced(p, "(", ")")
+            }
+            continue
+        }
+        break
+    }
+}
+
+func bg_parse_int_literal(text string, ok *bool) i64 {
+    var s string = bg_strip_num_suffix(text)
+    var n i32 = i32(length(s))
+    if n == 0 {
+        *ok = false
+        return 0
+    }
+    var i i32 = 0
+    var neg bool = false
+    if s[0] == "-" {
+        neg = true
+        i = 1
+    } else if s[0] == "+" {
+        i = 1
+    }
+    var val i64 = 0
+    if i + 2 <= n && s[i] == "0" && (s[i + 1] == "x" || s[i + 1] == "X") {
+        i += 2
+        if i >= n {
+            *ok = false
+            return 0
+        }
+        for i < n {
+            var ch char = s[i]
+            var d i64 = 0
+            if ch >= "0" && ch <= "9" {
+                d = i64(ch - "0")
+            } else if ch >= "a" && ch <= "f" {
+                d = i64(ch - "a") + 10
+            } else if ch >= "A" && ch <= "F" {
+                d = i64(ch - "A") + 10
+            } else {
+                *ok = false
+                return 0
+            }
+            val = val * 16 + d
+            i++
+        }
+    } else if i + 2 <= n && s[i] == "0" && (s[i + 1] == "b" || s[i + 1] == "B") {
+        i += 2
+        for i < n {
+            if s[i] != "0" && s[i] != "1" {
+                *ok = false
+                return 0
+            }
+            val = val * 2 + i64(s[i] - "0")
+            i++
+        }
+    } else {
+        for i < n {
+            if s[i] < "0" || s[i] > "9" {
+                *ok = false
+                return 0
+            }
+            val = val * 10 + i64(s[i] - "0")
+            i++
+        }
+    }
+    *ok = true
+    return neg ? -val : val
+}
+
+func bg_parse_define(p *BgParser, text string) {
+    var n i32 = i32(length(text))
+    var i i32 = 0
+    for i < n && bg_is_alnum(text[i]) {
+        i++
+    }
+    if i == 0 || (i < n && text[i] == "(") {
+        return
+    }
+    var name string = rz_range(text, 0, i)
+    for i < n && (text[i] == " " || text[i] == "\t") {
+        i++
+    }
+    if i >= n {
+        return
+    }
+    var val_end i32 = n
+    for val_end > i && (text[val_end - 1] == " " || text[val_end - 1] == "\t" || text[val_end - 1] == "\r") {
+        val_end--
+    }
+    var raw string = rz_range(text, i, val_end - i)
+    var rname string = bg_strip_prefix(name, p.prefix)
+    if raw[0] == "\"" && raw[length(raw) - 1] == "\"" && length(raw) >= 2 {
+        bg_add_const(p.mod, rname, "string", raw)
+        return
+    }
+    var sub BgTokens
+    bg_lex(raw, i32(length(raw)), &sub)
+    if sub.count == 2 && sub.items[0].kind == BG_NUMBER {
+        var clean string = bg_strip_num_suffix(sub.items[0].text)
+        if find_char(clean, ".") >= 0 {
+            var fend i32 = i32(length(clean))
+            if clean[fend - 1] == "f" || clean[fend - 1] == "F" {
+                bg_add_const(p.mod, rname, "f32", rz_range(clean, 0, fend - 1))
+            } else {
+                bg_add_const(p.mod, rname, "f64", clean)
+            }
+        } else {
+            var ok bool = false
+            var v i64 = bg_parse_int_literal(clean, &ok)
+            if ok {
+                bg_add_const(p.mod, rname, (v >= -2147483648 && v <= 2147483647) ? "i32" : "i64", clean)
+            }
+        }
+    } else if sub.count == 3 && bg_is_punct(&sub.items[0], "-") && sub.items[1].kind == BG_NUMBER {
+        var clean string = rz_pair("-", bg_strip_num_suffix(sub.items[1].text))
+        bg_add_const(p.mod, rname, find_char(clean, ".") >= 0 ? "f64" : "i32", clean)
+    } else if sub.count >= 4 && bg_is_punct(&sub.items[0], "(") && bg_is_punct(&sub.items[sub.count - 2], ")") {
+        var expr string = ""
+        var ok_expr bool = true
+        for k := i32(0); k < sub.count - 1; k++ {
+            var tk *BgToken = &sub.items[k]
+            var part string = ""
+            if tk.kind == BG_NUMBER {
+                part = bg_strip_num_suffix(tk.text)
+            } else if tk.kind == BG_PUNCT && (equals(tk.text, "(") || equals(tk.text, ")") || equals(tk.text, "<<") ||
+                      equals(tk.text, ">>") || equals(tk.text, "|") || equals(tk.text, "&") || equals(tk.text, "+") ||
+                      equals(tk.text, "-") || equals(tk.text, "*")) {
+                part = tk.text
+            } else {
+                ok_expr = false
+                break
+            }
+            if k == 0 || equals(part, ")") || equals(sub.items[k - 1].text, "(") {
+                expr = rz_pair(expr, part)
+            } else {
+                expr = rz_three(expr, " ", part)
+            }
+        }
+        if ok_expr {
+            bg_add_const(p.mod, rname, "i32", expr)
+        }
+    }
+    if sub.items != nil {
+        free(sub.items)
+    }
+}

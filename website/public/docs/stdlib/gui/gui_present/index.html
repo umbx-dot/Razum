@@ -104,13 +104,11 @@
     if gui.offscreen || gui.quit {
         return
     }
-    if gui_desktop.backend == GUI_WAYLAND {
-        gui_wl_present()
-    } else {
-        gui_x11_present()
+    if gui_darwin.layer != 0 {
+        darwin_cg_present_layer(gui_darwin.layer)
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_present.rz#L7" target="_blank" rel="noopener">libraries/gui/window/linux/gui_present.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_present.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_present.rz:10</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_present.rz#L5" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_present.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_present.rz#L7" target="_blank" rel="noopener">libraries/gui/window/linux/gui_present.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_present.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_present.rz:10</a></p>
 
   </main>
 </div>

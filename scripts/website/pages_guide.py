@@ -36,7 +36,7 @@ rz build
 
 <h2 id="program">3. Example program</h2>
 {code_block('''import (
-    "fmt"
+    "stdio"
     "os"
 )
 
@@ -45,7 +45,7 @@ func main() {
     if len(os.Args) > 1 {
         name = os.Args[1]
     }
-    fmt.Println(f"Hello, {name}!")
+    print(f"Hello, {name}!")
 
     err := os.WriteFile("greeting.txt", f"Hi {name}\\n")
     if err != nil {
@@ -55,24 +55,32 @@ func main() {
     if rerr != nil {
         panic(rerr)
     }
-    fmt.Print("Read back: ", text)
+    print("Read back: ", text)
     _ = os.Remove("greeting.txt")
 }''', "razum")}
 <p>Compile and run a single file directly:</p>
 {code_block('''rzc src/main.rz --run -O''', "bash")}
 
 <h2 id="cross">4. Cross-compiling</h2>
-<p>All 30 targets are built into <code>rzc</code> with no external cross-compiler or linker needed:</p>
+<p>All 60 targets are built into <code>rzc</code> with no external cross-compiler or linker needed:</p>
 {code_block('''rz build --platform windows-x64
-rz build --platform linux-arm64
-rz build --platform wasip1-wasm
+rz build --platform darwin-arm64
+rz build --platform ios-arm64
+rz build --platform freebsd-arm64
+rz build --platform uefi-x64
+rz build --platform wasip2-wasm
 rz build --platform android-arm64
 rz build --platform all''', "bash")}
 
-<h2 id="tools">5. Formatting and migration</h2>
-{code_block('''rz fmt                  # format all .rz files in place
-rz fmt --check          # exit non-zero if formatting differs
-rz --convert-tov4 .     # convert Razum 0.3 source files to 0.4''', "bash")}
+<h2 id="tools">5. Packages, C FFI Bindgen, Testing &amp; Verification</h2>
+{code_block('''rz add ./local_lib                  # add local path dependency
+rz add github.com/user/pkg@v1.0.0   # add git dependency with SHA-256 lock
+rz deps                             # list resolved dependencies &amp; checksums
+rz remove pkg                       # remove dependency cleanly
+rz bindgen sqlite3.h --lib sqlite3 -o sqlite3.rz
+rz test                             # run inline test_* suites
+rz verify                           # run formal contract &amp; bounds prover
+rz fmt                              # format all .rz files in place''', "bash")}
 
 <div class="note-box">
   Want to test code without installing? Use <a href="/try/">Try Razum</a> to compile and run Razum locally in your browser via WebAssembly.
@@ -85,10 +93,10 @@ def build_download():
     platforms = table_html(
         ["Host Platform", "Binaries", "Cross-Compile Support", "Source"],
         [
-            ["Linux x86-64", "<code>rzc</code>, <code>rz</code>", "All 30 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
-            ["Linux ARM64", "<code>rzc</code>, <code>rz</code>", "All 30 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
-            ["Linux RISC-V 64", "<code>rzc</code>, <code>rz</code>", "All 30 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
-            ["Windows x64", "<code>rzc.exe</code>, <code>rz.exe</code>", "All 30 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
+            ["Linux x86-64", "<code>rzc</code>, <code>rz</code>", "All 60 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
+            ["Linux ARM64", "<code>rzc</code>, <code>rz</code>", "All 60 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
+            ["Linux RISC-V 64", "<code>rzc</code>, <code>rz</code>", "All 60 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
+            ["Windows x64", "<code>rzc.exe</code>, <code>rz.exe</code>", "All 60 targets", '<a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a>'],
         ],
     )
     content = f"""
@@ -113,7 +121,7 @@ cmake --install build --prefix "$env:LOCALAPPDATA\\Razum"''', "powershell")}
 
 <h2>VS Code / Antigravity Extension</h2>
 <p>Provides Razum 0.4 syntax highlighting, debounced diagnostics, symbol navigation (<code>rzc --symbols</code>), and document formatting (<code>rzc --fmt --stdin</code>).</p>
-{code_block('''code --install-extension editors/vscode/razum-0.4.0.vsix''', "bash")}
+{code_block('''code --install-extension build/razum-0.4.4.vsix''', "bash")}
 <p>{gh_link("editors/vscode", "editors/vscode/", tree=True)}</p>
 
 <h2>WebAssembly Compiler Build (<code>rzc.wasm</code>)</h2>

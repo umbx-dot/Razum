@@ -104,47 +104,9 @@
     if mac.length &lt; 6 || net_address_family(target) != NET_IPV4 {
         return NET_INVALID
     }
-    var file File
-    if !open(file, &quot;/proc/net/arp&quot;, &quot;r&quot;) {
-        return NET_NOT_FOUND
-    }
-    var line [256]char
-    var token [48]char
-    var result i32 = NET_NOT_FOUND
-    for read_line(file, line) {
-        var cursor i32 = 0
-        var address [4]byte
-        if !net_config_word(line, &amp;cursor, token) || !net_parse_ipv4(token, 0, address, 0) || address[0] != target.bytes[4] || address[1] != target.bytes[5] || address[2] != target.bytes[6] || address[3] != target.bytes[7] || !net_config_word(line, &amp;cursor, token) || !net_config_word(line, &amp;cursor, token) {
-            continue
-        }
-        var digits int = length(token)
-        var flags int = digits &gt;= 3 ? net_hex_digit(token[digits - 1]) : -1
-        if flags &lt; 0 || (flags &amp; 2) == 0 || !net_config_word(line, &amp;cursor, token) || length(token) != 17 {
-            continue
-        }
-        var decoded [6]byte
-        var valid bool = true
-        for index := i32(0); index &lt; 6; index++ {
-            var high int = net_hex_digit(token[index * 3])
-            var low int = net_hex_digit(token[index * 3 + 1])
-            if high &lt; 0 || low &lt; 0 || index &lt; 5 &amp;&amp; token[index * 3 + 2] != &quot;:&quot; {
-                valid = false
-                break
-            }
-            decoded[index] = byte(high &lt;&lt; 4 | low)
-        }
-        if valid {
-            for index := i32(0); index &lt; 6; index++ {
-                mac[index] = decoded[index]
-            }
-            result = 6
-            break
-        }
-    }
-    close(file)
-    return result
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_arp_lookup.rz#L10" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_arp_lookup.rz:10</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_arp_lookup.rz#L8" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_arp_lookup.rz:8</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_arp_lookup.rz#L6" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_arp_lookup.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_arp_lookup.rz#L10" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_arp_lookup.rz:10</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_arp_lookup.rz#L8" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_arp_lookup.rz:8</a></p>
 
   </main>
 </div>

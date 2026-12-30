@@ -111,24 +111,25 @@
     temporary[prefix] = &quot;\0&quot;
     var stem int = concat(temporary, &quot;.razum-copy-&quot;)
     var digits [21]char
-    var target int = EEXIST
-    for target == EEXIST {
+    for attempt := 0; attempt &lt; 64; attempt++ {
         var nonce u64 = 0
-        var bytes int = system_call(SYS_GETRANDOM, int(&amp;nonce), 8, 0, 0)
-        if bytes == EINTR {
-            continue
-        }
-        if bytes != 8 {
+        if darwin_getentropy(int(&amp;nonce), 8) != 0 {
             return -1
         }
         ulong_to_text(digits, nonce)
         temporary[stem] = &quot;\0&quot;
         concat(temporary, digits)
-        target = system_call(SYS_OPENAT, AT_FDCWD, int(&amp;temporary[0]), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+        var fd int = darwin_open(int(&amp;temporary[0]), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode)
+        if fd &gt;= 0 {
+            return fd
+        }
+        if darwin_errno() != EEXIST {
+            return -1
+        }
     }
-    return target
+    return -1
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/open_copy_target.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/open_copy_target.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/open_copy_target.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/open_copy_target.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/open_copy_target.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/open_copy_target.rz:6</a></p>
 
   </main>
 </div>

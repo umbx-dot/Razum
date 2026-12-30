@@ -1,0 +1,56 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+func gui_slider_vec2(label string, x *float, y *float, min_v float, max_v float) bool {
+    if label.length > 0 {
+        gui_muted(label)
+    }
+    var changed bool = false
+    gui_begin_row()
+    var cw float = gui_column_width(2)
+    gui_begin_column(cw)
+    if gui_slider_float("X", x, min_v, max_v) {
+        changed = true
+    }
+    gui_end()
+    gui_begin_column(cw)
+    if gui_slider_float("Y", y, min_v, max_v) {
+        changed = true
+    }
+    gui_end()
+    gui_end()
+    return changed
+}
+
+func gui_slider_vec3(label string, x *float, y *float, z *float, min_v float, max_v float) bool {
+    if label.length > 0 {
+        gui_muted(label)
+    }
+    var changed bool = false
+    gui_begin_row()
+    var cw float = gui_column_width(3)
+    gui_begin_column(cw)
+    if gui_slider_float("X", x, min_v, max_v) {
+        changed = true
+    }
+    gui_end()
+    gui_begin_column(cw)
+    if gui_slider_float("Y", y, min_v, max_v) {
+        changed = true
+    }
+    gui_end()
+    gui_begin_column(cw)
+    if gui_slider_float("Z", z, min_v, max_v) {
+        changed = true
+    }
+    gui_end()
+    gui_end()
+    return changed
+}

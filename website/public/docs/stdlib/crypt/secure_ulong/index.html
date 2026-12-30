@@ -104,11 +104,11 @@
     var value u64 = 0
     if !secure_bytes((*byte)(&amp;value), 8) {
         print_error(&quot;crypt: the system random number generator failed&quot;)
-        system_call(SYS_EXIT_GROUP, 3, 0, 0, 0)
+        darwin_exit(3)
     }
     return value
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/linux/secure_ulong.rz#L6" target="_blank" rel="noopener">libraries/crypt/random/linux/secure_ulong.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/windows/secure_ulong.rz#L6" target="_blank" rel="noopener">libraries/crypt/random/windows/secure_ulong.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/darwin/secure_ulong.rz#L6" target="_blank" rel="noopener">libraries/crypt/random/darwin/secure_ulong.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/linux/secure_ulong.rz#L6" target="_blank" rel="noopener">libraries/crypt/random/linux/secure_ulong.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/crypt/random/windows/secure_ulong.rz#L6" target="_blank" rel="noopener">libraries/crypt/random/windows/secure_ulong.rz:6</a></p>
 
   </main>
 </div>

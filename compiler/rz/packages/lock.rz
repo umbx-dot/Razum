@@ -27,13 +27,24 @@ func rz_lock_contents(packages *RzList, text *RzBytes) {
         var item *RzPackage = (*RzPackage)(packages.items[i])
         rz_append(text, "\n[package.")
         rz_append(text, item.alias)
-        rz_append(text, "]\ngit = \"")
-        rz_append(text, item.url)
-        rz_append(text, "\"\ntag = \"")
-        rz_append(text, item.tag)
-        rz_append(text, "\"\ncommit = \"")
-        rz_append(text, item.revision)
-        rz_append(text, "\"\n")
+        if int(item.local_path) != 0 {
+            rz_append(text, "]\npath = \"")
+            rz_append(text, item.local_path)
+            rz_append(text, "\"\n")
+        } else {
+            rz_append(text, "]\ngit = \"")
+            rz_append(text, item.url)
+            rz_append(text, "\"\ntag = \"")
+            rz_append(text, item.tag)
+            rz_append(text, "\"\ncommit = \"")
+            rz_append(text, item.revision)
+            rz_append(text, "\"\n")
+        }
+        if int(item.checksum) != 0 {
+            rz_append(text, "checksum = \"")
+            rz_append(text, item.checksum)
+            rz_append(text, "\"\n")
+        }
     }
 }
 

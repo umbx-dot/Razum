@@ -108,13 +108,18 @@
         bytes = &amp;peer.bytes[0]
         length = &amp;peer.length
     }
-    var accepted int = system_call(SYS_ACCEPT4, socket, int(bytes), int(length), SOCK_CLOEXEC | SOCK_NONBLOCK)
-    if accepted &lt; 0 &amp;&amp; peer != nil {
-        peer.length = 0
+    var accepted int = darwin_accept(socket, int(bytes), int(length))
+    if accepted &lt; 0 {
+        if peer != nil {
+            peer.length = 0
+        }
+        return net_darwin_result_int(accepted)
     }
+    net_darwin_setup_socket(accepted, true)
+    net_darwin_from_bsd(peer)
     return accepted
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_accept_nonblock.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_accept_nonblock.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_accept_nonblock.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_accept_nonblock.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_accept_nonblock.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_accept_nonblock.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_accept_nonblock.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_accept_nonblock.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_accept_nonblock.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_accept_nonblock.rz:5</a></p>
 
   </main>
 </div>

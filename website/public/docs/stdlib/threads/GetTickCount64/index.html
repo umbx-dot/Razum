@@ -102,10 +102,10 @@
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>u64</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func GetTickCount64() u64 {
     var time [2]int
-    system_call(SYS_CLOCK_GETTIME, CLOCK_MONOTONIC, int(&amp;time[0]), 0, 0)
+    darwin_clock_gettime(CLOCK_MONOTONIC, int(&amp;time[0]))
     return u64(time[0] * 1000 + time[1] / 1000000)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/GetTickCount64.rz#L5" target="_blank" rel="noopener">libraries/threads/system/linux/GetTickCount64.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/darwin/GetTickCount64.rz#L6" target="_blank" rel="noopener">libraries/threads/system/darwin/GetTickCount64.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/GetTickCount64.rz#L5" target="_blank" rel="noopener">libraries/threads/system/linux/GetTickCount64.rz:5</a></p>
 
   </main>
 </div>

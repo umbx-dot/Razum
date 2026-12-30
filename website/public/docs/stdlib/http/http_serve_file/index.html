@@ -122,11 +122,11 @@
         http_text(response, &quot;URI Too Long&quot;)
         return
     }
-    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(&amp;path[0]), O_RDONLY | O_CLOEXEC, 0)
-    var status LinuxFileStatus
-    if file &lt; 0 || system_call(SYS_FSTAT, file, int(&amp;status), 0, 0) != 0 || (status.mode &amp; S_IFMT) != S_IFREG {
+    var file int = darwin_open(int(&amp;path[0]), O_RDONLY | O_CLOEXEC, 0)
+    var status DarwinStat
+    if file &lt; 0 || darwin_fstat(file, int(&amp;status)) != 0 || (int(status.mode) &amp; S_IFMT) != S_IFREG {
         if file &gt;= 0 {
-            system_call(SYS_CLOSE, file, 0, 0, 0)
+            darwin_close(file)
         }
         http_status(response, 404)
         http_text(response, &quot;Not Found&quot;)
@@ -136,24 +136,27 @@
     response.content_type = http_mime_type(path)
     if request.head {
         response.body_length = file_size
-        system_call(SYS_CLOSE, file, 0, 0, 0)
+        darwin_close(file)
         return
     }
     response.body_length = 0
     var chunk [65536]char
     for response.body_length &lt; file_size {
-        var read int = system_call(SYS_READ, file, int(&amp;chunk[0]), chunk.length, 0)
-        if read == EINTR {
-            continue
+        var read int = darwin_read(file, int(&amp;chunk[0]), chunk.length)
+        if read &lt; 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
         }
-        if read &lt;= 0 {
+        if read == 0 {
             break
         }
         http_write_bytes(response, chunk, read)
     }
-    system_call(SYS_CLOSE, file, 0, 0, 0)
+    darwin_close(file)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/routing/linux/http_serve_file.rz#L8" target="_blank" rel="noopener">libraries/http/routing/linux/http_serve_file.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/routing/windows/http_serve_file.rz#L9" target="_blank" rel="noopener">libraries/http/routing/windows/http_serve_file.rz:9</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/routing/darwin/http_serve_file.rz#L8" target="_blank" rel="noopener">libraries/http/routing/darwin/http_serve_file.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/routing/linux/http_serve_file.rz#L8" target="_blank" rel="noopener">libraries/http/routing/linux/http_serve_file.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/routing/windows/http_serve_file.rz#L9" target="_blank" rel="noopener">libraries/http/routing/windows/http_serve_file.rz:9</a></p>
 
   </main>
 </div>

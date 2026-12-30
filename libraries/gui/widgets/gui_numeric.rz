@@ -1,0 +1,185 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+var gui_drag_start_x float = 0.0
+var gui_drag_start_val float = 0.0
+var gui_drag_active_id i32 = 0
+
+func gui_slider_int(label string, value *i32, min_v i32, max_v i32) bool {
+    if value == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 34.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    gui_clicked(id, hovered)
+    var changed bool = false
+    var span i32 = max_v - min_v
+    if gui.active == id && span > 0 && w > 8 {
+        var t float = (gui.mouse_x - x) / w
+        if t < 0 {
+            t = 0
+        } else if t > 1 {
+            t = 1
+        }
+        var next i32 = min_v + i32(t * float(span) + 0.5)
+        if next != *value {
+            *value = next
+            changed = true
+        }
+    }
+    var frac float = span > 0 ? float(*value - min_v) / float(span) : 0.0
+    if frac < 0 {
+        frac = 0
+    } else if frac > 1 {
+        frac = 1
+    }
+    gui_fill(x, y, w, h, 7, gui.theme.surface)
+    if frac * w >= 2 {
+        gui_fill(x, y, frac * w, h, 7, gui_fade(gui.theme.accent, 0.32))
+    }
+    gui_stroke(x, y, w, h, 7, 1, gui.active == id ? gui.theme.accent : gui.theme.border)
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, gui.theme.text)
+    }
+    var num string = gui_format_i32(*value)
+    var nw float = gui_measure_text(GUI_STRONG, num)
+    gui_draw_text(x + w - nw - 10, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, num, gui.theme.accent)
+    return changed
+}
+
+func gui_slider_float(label string, value *float, min_v float, max_v float) bool {
+    if value == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 34.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    gui_clicked(id, hovered)
+    var changed bool = false
+    var span float = max_v - min_v
+    if gui.active == id && span > 0 && w > 8 {
+        var t float = (gui.mouse_x - x) / w
+        if t < 0 {
+            t = 0
+        } else if t > 1 {
+            t = 1
+        }
+        var next float = min_v + t * span
+        if next != *value {
+            *value = next
+            changed = true
+        }
+    }
+    var frac float = span > 0 ? (*value - min_v) / span : 0.0
+    if frac < 0 {
+        frac = 0
+    } else if frac > 1 {
+        frac = 1
+    }
+    gui_fill(x, y, w, h, 7, gui.theme.surface)
+    if frac * w >= 2 {
+        gui_fill(x, y, frac * w, h, 7, gui_fade(gui.theme.accent, 0.32))
+    }
+    gui_stroke(x, y, w, h, 7, 1, gui.active == id ? gui.theme.accent : gui.theme.border)
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, gui.theme.text)
+    }
+    var num string = gui_format_f2(*value)
+    var nw float = gui_measure_text(GUI_STRONG, num)
+    gui_draw_text(x + w - nw - 10, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, num, gui.theme.accent)
+    return changed
+}
+
+func gui_drag_float(label string, value *float, speed float, min_v float, max_v float) bool {
+    if value == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 32.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if hovered && gui.pressed {
+        gui_drag_active_id = id
+        gui_drag_start_x = gui.mouse_x
+        gui_drag_start_val = *value
+    }
+    gui_clicked(id, hovered)
+    var changed bool = false
+    if gui.active == id && gui_drag_active_id == id {
+        var spd float = speed > 0 ? speed : 0.05
+        if gui.shift_key {
+            spd = spd * 0.1
+        }
+        var next float = gui_drag_start_val + (gui.mouse_x - gui_drag_start_x) * spd
+        if min_v < max_v {
+            if next < min_v {
+                next = min_v
+            } else if next > max_v {
+                next = max_v
+            }
+        }
+        if next != *value {
+            *value = next
+            changed = true
+        }
+    }
+    var hv float = gui_animate(gui.hover, id, hovered || gui.active == id ? 1.0 : 0.0)
+    gui_fill(x, y, w, h, 6, gui_mix(gui.theme.surface, gui.theme.raised, hv))
+    gui_stroke(x, y, w, h, 6, 1, gui.active == id ? gui.theme.accent : gui.theme.border)
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, label, gui.theme.muted)
+    }
+    var num string = gui_format_f2(*value)
+    var nw float = gui_measure_text(GUI_STRONG, num)
+    gui_draw_text(x + w - nw - 10, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, num, gui.theme.text)
+    return changed
+}
+
+func gui_drag_int(label string, value *i32, speed float, min_v i32, max_v i32) bool {
+    if value == nil {
+        return false
+    }
+    var fv float = float(*value)
+    var ch bool = gui_drag_float(label, &fv, speed > 0 ? speed : 0.25, float(min_v), float(max_v))
+    var nv i32 = i32(fv >= 0 ? fv + 0.5 : fv - 0.5)
+    if min_v < max_v {
+        if nv < min_v {
+            nv = min_v
+        } else if nv > max_v {
+            nv = max_v
+        }
+    }
+    if nv != *value {
+        *value = nv
+        return true
+    }
+    return ch
+}

@@ -110,45 +110,48 @@
     if result.output == nil {
         return false
     }
-    var ignore [4]*char
-    ignore[0] = (*char)(SIG_IGN)
-    system_call(SYS_RT_SIGACTION, SIGPIPE, int(&amp;ignore[0]), 0, LINUX_SIGSET_SIZE)
+    const DARWIN_SIG_IGN int = 1
+    darwin_signal(SIGPIPE, DARWIN_SIG_IGN)
     var output_pipe [2]i32
     var input_pipe [2]i32
-    if system_call(SYS_PIPE2, int(&amp;output_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
-        return false
-    }
-    if system_call(SYS_PIPE2, int(&amp;input_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
-        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
-        system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
-        return false
-    }
     var report_pipe [2]i32
-    if system_call(SYS_PIPE2, int(&amp;report_pipe[0]), O_CLOEXEC, 0, 0) != 0 {
-        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
-        system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
-        system_call(SYS_CLOSE, int(input_pipe[0]), 0, 0, 0)
-        system_call(SYS_CLOSE, int(input_pipe[1]), 0, 0, 0)
+    if !process_pipe_cloexec(output_pipe) {
+        return false
+    }
+    if !process_pipe_cloexec(input_pipe) {
+        darwin_close(int(output_pipe[0]))
+        darwin_close(int(output_pipe[1]))
+        return false
+    }
+    if !process_pipe_cloexec(report_pipe) {
+        darwin_close(int(output_pipe[0]))
+        darwin_close(int(output_pipe[1]))
+        darwin_close(int(input_pipe[0]))
+        darwin_close(int(input_pipe[1]))
         return false
     }
     var tasks int = limits.max_processes &gt; 0 ? process_task_count() : 0
     var started_at int = process_clock()
-    var child int = linux_fork()
+    var child int = int(i32(darwin_fork()))
     if child == 0 {
         process_child(command, directory, limits, input_pipe[0], output_pipe[1], report_pipe[1], tasks, executable_fd)
     }
-    system_call(SYS_CLOSE, int(input_pipe[0]), 0, 0, 0)
-    system_call(SYS_CLOSE, int(output_pipe[1]), 0, 0, 0)
-    system_call(SYS_CLOSE, int(report_pipe[1]), 0, 0, 0)
+    darwin_close(int(input_pipe[0]))
+    darwin_close(int(output_pipe[1]))
+    darwin_close(int(report_pipe[1]))
     var failure i32 = 0
-    var reported int = child &lt; 0 ? 0 : system_call(SYS_READ, int(report_pipe[0]), int(&amp;failure), 4, 0)
-    system_call(SYS_CLOSE, int(report_pipe[0]), 0, 0, 0)
+    var reported int = child &lt; 0 ? 0 : darwin_read(int(report_pipe[0]), int(&amp;failure), 4)
+    for child &gt; 0 &amp;&amp; reported &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
+        reported = darwin_read(int(report_pipe[0]), int(&amp;failure), 4)
+    }
+    darwin_close(int(report_pipe[0]))
     if child &lt; 0 || reported &gt; 0 {
-        system_call(SYS_CLOSE, int(input_pipe[1]), 0, 0, 0)
-        system_call(SYS_CLOSE, int(output_pipe[0]), 0, 0, 0)
+        darwin_close(int(input_pipe[1]))
+        darwin_close(int(output_pipe[0]))
         if child &gt; 0 {
             var ended [1]i32
-            system_call(SYS_WAIT4, child, int(&amp;ended[0]), 0, 0)
+            for i32(darwin_waitpid(child, int(&amp;ended[0]), 0)) &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
+            }
         }
         return false
     }
@@ -156,11 +159,8 @@
     var remaining int = length(input) &lt; 65536 ? length(input) : 65536
     var sent int = 0
     for sent &lt; remaining {
-        var wrote int = system_call(SYS_WRITE, int(input_pipe[1]), int(input) + sent, remaining - sent, 0)
-        if wrote == EINTR {
-            continue
-        }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_run_from.rz#L6" target="_blank" rel="noopener">libraries/process/linux/process_run_from.rz:6</a></p>
+        var wrote int = darwin_write(int(input_pipe[1]), int((*char)(input)) + sent, remaining - sent)</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_run_from.rz#L7" target="_blank" rel="noopener">libraries/process/darwin/process_run_from.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_run_from.rz#L6" target="_blank" rel="noopener">libraries/process/linux/process_run_from.rz:6</a></p>
 
   </main>
 </div>

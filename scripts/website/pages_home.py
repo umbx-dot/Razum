@@ -4,7 +4,7 @@ from .stdlib_meta import STDLIB_META
 
 def build_home(packages):
     hero_src = """import (
-    "fmt"
+    "stdio"
 )
 
 func clamp(x int, lo int, hi int) int
@@ -23,8 +23,8 @@ func clamp(x int, lo int, hi int) int
 func main() {
     var table [6]int = {4, 8, 15, 16, 23, 42}
     idx := clamp(99, 0, 5)
-    fmt.Println("Razum on WebAssembly")
-    fmt.Println("verified lookup:", table[idx])
+    print("Razum 0.4.4 on WebAssembly")
+    print("verified lookup:", table[idx])
 }"""
 
     total_syms = sum(len(v) for v in packages.values())
@@ -51,7 +51,7 @@ func main() {
     <div>
       <h1 class="hero-title">Ultra-fast systems code.<br><span class="hero-accent">Go simplicity, zero GC.</span></h1>
       <p class="lead">
-        Razum compiles in under 10 ms to tiny standalone native binaries that rival or beat C, Rust, and Go. Write clean Go-like code with automatic RAII ownership, M:N coroutines, compile-time <code>go scope</code> data-race safety, and a built-in formal verifier, targeting 30 architectures with zero external linkers.
+        Razum compiles in under 10 ms to tiny standalone native binaries that rival or beat C, Rust, and Go. Write clean Go-like code with automatic RAII ownership, M:N coroutines, compile-time <code>go scope</code> data-race safety, a self-hosted formal verifier, GPU floating-glass &amp; ImGui-grade native GUI, and <code>rz bindgen</code> C FFI, targeting 60 architectures with zero external linkers.
       </p>
       <div class="action-links">
         <a class="btn btn-accent" href="/get-started/">Get Started</a>
@@ -84,7 +84,7 @@ func main() {
       <div class="stat-lbl">Static native binaries</div>
     </div>
     <div class="stat-cell">
-      <div class="stat-val">30 targets</div>
+      <div class="stat-val">60 targets</div>
       <div class="stat-lbl">Built-in assembler &amp; linker</div>
     </div>
     <div class="stat-cell">

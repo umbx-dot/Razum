@@ -111,7 +111,7 @@
             mreq[i] = group.bytes[4 + i]
             mreq[4 + i] = iface != nil &amp;&amp; net_address_family(iface) == NET_IPV4 ? iface.bytes[4 + i] : byte(0)
         }
-        return net_set_option(socket, i32(IPPROTO_IP), i32(join ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP), &amp;mreq[0], 8)
+        return net_set_option(socket, i32(IPPROTO_IP), join ? 12 : 13, &amp;mreq[0], 8)
     }
     if family == NET_IPV6 {
         var mreq6 [20]byte
@@ -120,11 +120,11 @@
         }
         var idx *i32 = (*i32)(&amp;mreq6[16])
         *idx = interface_index &gt; 0 ? interface_index : 0
-        return net_set_option(socket, i32(IPPROTO_IPV6), i32(join ? IPV6_ADD_MEMBERSHIP : IPV6_DROP_MEMBERSHIP), &amp;mreq6[0], 20)
+        return net_set_option(socket, i32(IPPROTO_IPV6), join ? 12 : 13, &amp;mreq6[0], 20)
     }
     return NET_INVALID
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_options.rz#L92" target="_blank" rel="noopener">libraries/net/socket/linux/net_options.rz:92</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_options.rz#L92" target="_blank" rel="noopener">libraries/net/socket/windows/net_options.rz:92</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_options.rz#L94" target="_blank" rel="noopener">libraries/net/socket/darwin/net_options.rz:94</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_options.rz#L92" target="_blank" rel="noopener">libraries/net/socket/linux/net_options.rz:92</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_options.rz#L92" target="_blank" rel="noopener">libraries/net/socket/windows/net_options.rz:92</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/net_set_bool_option/">net_set_bool_option</a></li><li><a href="/docs/stdlib/net/net_set_int_option/">net_set_int_option</a></li><li><a href="/docs/stdlib/net/net_set_broadcast/">net_set_broadcast</a></li><li><a href="/docs/stdlib/net/net_set_reuse_address/">net_set_reuse_address</a></li><li><a href="/docs/stdlib/net/net_set_reuse_port/">net_set_reuse_port</a></li><li><a href="/docs/stdlib/net/net_set_keepalive/">net_set_keepalive</a></li><li><a href="/docs/stdlib/net/net_set_send_buffer/">net_set_send_buffer</a></li><li><a href="/docs/stdlib/net/net_set_receive_buffer/">net_set_receive_buffer</a></li><li><a href="/docs/stdlib/net/net_set_ttl/">net_set_ttl</a></li><li><a href="/docs/stdlib/net/net_multicast_ttl/">net_multicast_ttl</a></li><li><a href="/docs/stdlib/net/net_multicast_loop/">net_multicast_loop</a></li><li><a href="/docs/stdlib/net/net_multicast_interface/">net_multicast_interface</a></li><li><a href="/docs/stdlib/net/net_multicast_join/">net_multicast_join</a></li><li><a href="/docs/stdlib/net/net_multicast_leave/">net_multicast_leave</a></li><li><a href="/docs/stdlib/net/net_multicast_join_index/">net_multicast_join_index</a></li><li><a href="/docs/stdlib/net/net_multicast_leave_index/">net_multicast_leave_index</a></li></ul>
 
   </main>

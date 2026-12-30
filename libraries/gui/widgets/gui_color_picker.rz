@@ -1,0 +1,135 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+var gui_open_color_id i32 = 0
+
+func gui_color_button(color u32, size float) bool {
+    var id i32 = gui_next_id()
+    var sz float = size > 0 ? size : 26.0
+    gui_allocate(sz, sz)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var hovered bool = gui_hovered(id, x, y, sz, sz)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var half float = sz * 0.5
+    gui_fill(x, y, sz, sz, 5, 4286611584)
+    gui_fill(x, y, half, half, 0, 4291611852)
+    gui_fill(x + half, y + half, half, half, 0, 4291611852)
+    gui_fill(x, y, sz, sz, 5, color)
+    gui_stroke(x, y, sz, sz, 5, hovered ? 2.0 : 1.0, hovered ? gui.theme.accent : gui.theme.border)
+    return gui_clicked(id, hovered)
+}
+
+func gui_color_picker(color *u32, with_alpha bool) bool {
+    if color == nil {
+        return false
+    }
+    var h float = 0.0
+    var s float = 0.0
+    var v float = 0.0
+    var a float = 1.0
+    gui_argb_to_hsv(*color, &h, &s, &v, &a)
+    var changed bool = false
+    var pad_id i32 = gui_next_id()
+    var pad_h float = 112.0
+    gui_allocate(0, pad_h)
+    var px float = gui.slot_x
+    var py float = gui.slot_y
+    var pw float = gui.slot_width
+    var cols i32 = 16
+    var rows i32 = 8
+    var cw float = pw / float(cols)
+    var ch float = pad_h / float(rows)
+    for r := i32(0); r < rows; r++ {
+        var vf float = 1.0 - float(r) / float(rows - 1)
+        for c := i32(0); c < cols; c++ {
+            var sf float = float(c) / float(cols - 1)
+            gui_fill(px + float(c) * cw, py + float(r) * ch, cw + 1, ch + 1, 0, gui_hsv_to_argb(h, sf, vf, 1.0))
+        }
+    }
+    gui_stroke(px, py, pw, pad_h, 6, 1, gui.theme.border)
+    var pad_hov bool = gui_hovered(pad_id, px, py, pw, pad_h)
+    if pad_hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    gui_clicked(pad_id, pad_hov)
+    if gui.active == pad_id && pw > 4 {
+        s = (gui.mouse_x - px) / pw
+        v = 1.0 - (gui.mouse_y - py) / pad_h
+        s = s < 0 ? 0.0 : (s > 1 ? 1.0 : s)
+        v = v < 0 ? 0.0 : (v > 1 ? 1.0 : v)
+        changed = true
+    }
+    gui_circle(px + s * pw - 6, py + (1.0 - v) * pad_h - 6, 12, 4294967295)
+    gui_circle(px + s * pw - 4, py + (1.0 - v) * pad_h - 4, 8, gui_hsv_to_argb(h, s, v, 1.0))
+    var hue_id i32 = gui_next_id()
+    gui_allocate(0, 18)
+    var hx float = gui.slot_x
+    var hy float = gui.slot_y
+    var hw float = gui.slot_width
+    var hsteps i32 = 24
+    var sw float = hw / float(hsteps)
+    for i := i32(0); i < hsteps; i++ {
+        gui_fill(hx + float(i) * sw, hy, sw + 1, 18, 0, gui_hsv_to_argb(float(i) * 360.0 / float(hsteps), 1.0, 1.0, 1.0))
+    }
+    gui_stroke(hx, hy, hw, 18, 4, 1, gui.theme.border)
+    var hue_hov bool = gui_hovered(hue_id, hx, hy, hw, 18)
+    if hue_hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    gui_clicked(hue_id, hue_hov)
+    if gui.active == hue_id && hw > 4 {
+        var t float = (gui.mouse_x - hx) / hw
+        t = t < 0 ? 0.0 : (t > 1 ? 1.0 : t)
+        h = t * 359.0
+        changed = true
+    }
+    gui_fill(hx + (h / 360.0) * hw - 2, hy - 2, 4, 22, 2, 4294967295)
+    if with_alpha {
+        if gui_slider_float("Alpha", &a, 0.0, 1.0) {
+            changed = true
+        }
+    }
+    if changed {
+        *color = gui_hsv_to_argb(h, s, v, with_alpha ? a : 1.0)
+    }
+    return changed
+}
+
+func gui_color_edit(label string, color *u32, with_alpha bool) bool {
+    if color == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var changed bool = false
+    gui_begin_row()
+    if gui_color_button(*color, 28) {
+        gui_open_color_id = gui_open_color_id == id ? 0 : id
+    }
+    var r i32 = i32((*color >> 16) & 255)
+    var g i32 = i32((*color >> 8) & 255)
+    var b i32 = i32(*color & 255)
+    var a i32 = i32((*color >> 24) & 255)
+    var ctxt string = label.length > 0 ? label : "Color"
+    gui_text(ctxt)
+    gui_end()
+    if gui_open_color_id == id {
+        if gui_color_picker(color, with_alpha) {
+            changed = true
+        }
+        if gui_slider_int("R", &r, 0, 255) || gui_slider_int("G", &g, 0, 255) || gui_slider_int("B", &b, 0, 255) {
+            *color = (u32(a) << 24) | (u32(r) << 16) | (u32(g) << 8) | u32(b)
+            changed = true
+        }
+    }
+    return changed
+}

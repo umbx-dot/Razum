@@ -96,16 +96,17 @@ func arm64_encode_instruction(image []byte, at i32, instruction EncoderInstructi
         return true
     }
     if op == EncoderOperation.ARM64_CLEAR_BLOCKS {
-        encoder_write_le(image, at, 2827058207, 4)
-        encoder_write_le(image, at + 4, 4043310146, 4)
-        encoder_write_le(image, at + 8, 1426063297, 4)
+        var clear_words []u32 = {1325458432, 4043311199, 1409286307, 2894135296, 3506440258, 4043311199, 1426063266, 3019898946, 1015088128}
+        for index := i32(0); index < clear_words.length; index++ {
+            encoder_write_le(image, at + index * 4, clear_words[index], 4)
+        }
         return true
     }
     if op == EncoderOperation.ARM64_COPY_BLOCKS {
-        encoder_write_le(image, at, 2831231081, 4)
-        encoder_write_le(image, at + 4, 2827036681, 4)
-        encoder_write_le(image, at + 8, 4043310146, 4)
-        encoder_write_le(image, at + 12, 1426063265, 4)
+        var copy_words []u32 = {4043311199, 1409286339, 2898330720, 2894136320, 3506440258, 4043311199, 1426063234, 3019898978, 1019282528, 1015088128}
+        for index := i32(0); index < copy_words.length; index++ {
+            encoder_write_le(image, at + index * 4, copy_words[index], 4)
+        }
         return true
     }
     if op == EncoderOperation.ARM64_COPY_BYTES || op == EncoderOperation.ARM64_COPY_PIXELS {

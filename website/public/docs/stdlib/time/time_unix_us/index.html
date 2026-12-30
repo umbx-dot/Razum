@@ -101,9 +101,9 @@
 <p>None.</p><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func time_unix_us() int {
-    return time_linux_ticks(0, false)
+    return time_darwin_ticks(CLOCK_REALTIME, false)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/linux/time_unix_us.rz#L5" target="_blank" rel="noopener">libraries/time/linux/time_unix_us.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/windows/time_unix_us.rz#L1" target="_blank" rel="noopener">libraries/time/windows/time_unix_us.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/darwin/time_unix_us.rz#L5" target="_blank" rel="noopener">libraries/time/darwin/time_unix_us.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/linux/time_unix_us.rz#L5" target="_blank" rel="noopener">libraries/time/linux/time_unix_us.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/time/windows/time_unix_us.rz#L1" target="_blank" rel="noopener">libraries/time/windows/time_unix_us.rz:1</a></p>
 
   </main>
 </div>

@@ -101,16 +101,15 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func os_create_exclusive(path string) bool {
-    var flags int = O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC
-    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)(path)), flags, 384)
+    var fd int = darwin_open(int((*char)(path)), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 384)
     if fd &lt; 0 {
         return false
     }
-    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    darwin_close(fd)
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_env_extra.rz#L68" target="_blank" rel="noopener">libraries/os/linux/os_env_extra.rz:68</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_env_extra.rz#L16" target="_blank" rel="noopener">libraries/os/windows/os_env_extra.rz:16</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os_dup_cstr/">os_dup_cstr</a></li><li><a href="/docs/stdlib/os/os_env_lookup/">os_env_lookup</a></li><li><a href="/docs/stdlib/os/os_setenv/">os_setenv</a></li><li><a href="/docs/stdlib/os/os_hostname/">os_hostname</a></li><li><a href="/docs/stdlib/os/os_ensure_sig_page/">os_ensure_sig_page</a></li><li><a href="/docs/stdlib/os/os_on_signal/">os_on_signal</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/darwin/os_env_extra.rz#L67" target="_blank" rel="noopener">libraries/os/darwin/os_env_extra.rz:67</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_env_extra.rz#L68" target="_blank" rel="noopener">libraries/os/linux/os_env_extra.rz:68</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_env_extra.rz#L16" target="_blank" rel="noopener">libraries/os/windows/os_env_extra.rz:16</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/os_dup_cstr/">os_dup_cstr</a></li><li><a href="/docs/stdlib/os/os_env_lookup/">os_env_lookup</a></li><li><a href="/docs/stdlib/os/os_setenv/">os_setenv</a></li><li><a href="/docs/stdlib/os/os_hostname/">os_hostname</a></li><li><a href="/docs/stdlib/os/os_on_signal/">os_on_signal</a></li></ul>
 
   </main>
 </div>

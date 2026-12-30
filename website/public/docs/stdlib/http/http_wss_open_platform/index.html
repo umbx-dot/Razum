@@ -101,36 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>*HttpWebSocket</code></td></tr><tr><td><code>url</code></td><td><code>string</code></td></tr><tr><td><code>timeout_ms</code></td><td><code>i32</code></td></tr><tr><td><code>ca_file</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func http_wss_open_platform(socket *HttpWebSocket, url string, timeout_ms i32, ca_file string) i32 {
-    var child int = 0
-    var channel int = http_backend_start(&quot;--websocket&quot;, &amp;child)
-    if channel &lt; 0 {
-        return i32(channel)
-    }
-    var sizes [4]i32 = {i32(length(url)), i32(length(ca_file)), timeout_ms, socket.max_message}
-    var deadline int = process_clock() + int(timeout_ms) + 100
-    var result i32 = http_backend_transfer(channel, int(&amp;sizes[0]), 16, true, deadline)
-    if result == 0 {
-        result = http_backend_transfer(channel, int(url), sizes[0], true, deadline)
-    }
-    if result == 0 {
-        result = http_backend_transfer(channel, int(ca_file), sizes[1], true, deadline)
-    }
-    var status i32 = HTTP_CLIENT_PROTOCOL
-    if result == 0 {
-        result = http_backend_transfer(channel, int(&amp;status), 4, false, deadline)
-    }
-    if result == 0 {
-        result = status
-    }
-    if result != 0 {
-        http_backend_stop(channel, child)
-    } else {
-        socket.socket = channel
-        socket.native_one = child
-    }
-    return result
+    _ = socket
+    _ = url
+    _ = timeout_ms
+    _ = ca_file
+    return HTTP_CLIENT_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/linux/http_wss_open_platform.rz#L6" target="_blank" rel="noopener">libraries/http/websocket/linux/http_wss_open_platform.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/windows/http_wss_open_platform.rz#L5" target="_blank" rel="noopener">libraries/http/websocket/windows/http_wss_open_platform.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/darwin/http_wss_open_platform.rz#L1" target="_blank" rel="noopener">libraries/http/websocket/darwin/http_wss_open_platform.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/linux/http_wss_open_platform.rz#L6" target="_blank" rel="noopener">libraries/http/websocket/linux/http_wss_open_platform.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/websocket/windows/http_wss_open_platform.rz#L5" target="_blank" rel="noopener">libraries/http/websocket/windows/http_wss_open_platform.rz:5</a></p>
 
   </main>
 </div>

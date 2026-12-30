@@ -2,6 +2,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static void append_str(char *out, size_t cap, size_t *pos, const char *s) {
     while (*s != '\0' && *pos + 1 < cap) { out[(*pos)++] = *s++; }
@@ -106,6 +109,37 @@ static void check_overflow_expr(VContext *ctx, const VState *s, const Expression
     int64_t lo = 0, hi = 0, tmin = 0, tmax = 0;
     bool ov = false;
     vtype_bounds(expr->type, &tmin, &tmax);
+#ifdef RAZUM_NATIVE_FRONTEND
+    vexpr_text(expr, desc, sizeof desc);
+    if (expr->kind == EXPRESSION_BINARY) {
+        int64_t llo = 0, lhi = 0, rlo = 0, rhi = 0;
+        bool lov = false, rov = false;
+        if (veval_interval(s, expr->binary.left, &llo, &lhi, &lov) &&
+            veval_interval(s, expr->binary.right, &rlo, &rhi, &rov) && !lov && !rov) {
+            NativeVerifySafetyRequest sreq = {
+                .kind = 2, .op = (int32_t)expr->binary.operator, .value_type = (int32_t)expr->type,
+                .lhs_lo = llo, .lhs_hi = lhi, .rhs_lo = rlo, .rhs_hi = rhi,
+            };
+            if (rzc_verify_safety_op(&sreq) == 0) {
+                vrecord(ctx, "no-overflow", desc, expr->line, V_PROVED, "");
+                return;
+            }
+        }
+    } else if (expr->kind == EXPRESSION_UNARY && expr->unary.operator == OP_NEGATE) {
+        int64_t alo = 0, ahi = 0;
+        bool aov = false;
+        if (veval_interval(s, expr->unary.operand, &alo, &ahi, &aov) && !aov) {
+            NativeVerifySafetyRequest sreq = {
+                .kind = 2, .op = OP_NEGATE, .value_type = (int32_t)expr->type,
+                .lhs_lo = alo, .lhs_hi = ahi,
+            };
+            if (rzc_verify_safety_op(&sreq) == 0) {
+                vrecord(ctx, "no-overflow", desc, expr->line, V_PROVED, "");
+                return;
+            }
+        }
+    }
+#endif
     if (!veval_interval(s, expr, &lo, &hi, &ov)) { return; }
     vexpr_text(expr, desc, sizeof desc);
     if (!ov && lo >= tmin && hi <= tmax) {
@@ -153,6 +187,20 @@ void vcheck_expr_safety(VContext *ctx, const VState *s, const Expression *expr) 
             Expression nz = {.kind = EXPRESSION_BINARY, .type = TYPE_BOOL,
                              .binary = {.operator = OP_NOT_EQUAL, .left = expr->binary.right, .right = &zero}};
             vexpr_text(&nz, desc, sizeof desc);
+#ifdef RAZUM_NATIVE_FRONTEND
+            int64_t rlo = 0, rhi = 0;
+            bool rov = false;
+            if (veval_interval(s, expr->binary.right, &rlo, &rhi, &rov) && !rov) {
+                NativeVerifySafetyRequest sreq = {
+                    .kind = 1, .op = (int32_t)op, .value_type = (int32_t)expr->type,
+                    .lhs_lo = 1, .lhs_hi = 1, .rhs_lo = rlo, .rhs_hi = rhi,
+                };
+                if (rzc_verify_safety_op(&sreq) == 0) {
+                    vrecord(ctx, "div-by-zero", desc, expr->line, V_PROVED, "");
+                    return;
+                }
+            }
+#endif
             vrecord(ctx, "div-by-zero", desc, expr->line, vprove_cond(s, &nz, ce, sizeof ce), ce);
         } else if ((op == OP_ADD || op == OP_SUBTRACT || op == OP_MULTIPLY) && is_integer(expr->type)) {
             check_overflow_expr(ctx, s, expr);
@@ -172,6 +220,21 @@ void vcheck_expr_safety(VContext *ctx, const VState *s, const Expression *expr) 
                                .binary = {.operator = OP_AND, .left = &ge0, .right = &ltn}};
             if (ctx->elide_mode) {
                 if (expr->index.needs_bounds_check) {
+#ifdef RAZUM_NATIVE_FRONTEND
+                    int64_t ilo = 0, ihi = 0, nlo = 0, nhi = 0;
+                    bool iov = false, nov = false;
+                    if (veval_interval(s, expr->index.index, &ilo, &ihi, &iov) && !iov &&
+                        veval_interval(s, &len_e, &nlo, &nhi, &nov) && !nov) {
+                        NativeVerifySafetyRequest breq = {
+                            .kind = 3, .value_type = TYPE_LONG,
+                            .lhs_lo = ilo, .lhs_hi = ihi, .rhs_lo = nlo, .rhs_hi = nhi,
+                        };
+                        if (rzc_verify_safety_op(&breq) == 0) {
+                            velide_record(ctx, (Expression *)expr, true);
+                            return;
+                        }
+                    }
+#endif
                     velide_record(ctx, (Expression *)expr, vprove_fast(s, &both));
                 }
             } else {

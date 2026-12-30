@@ -101,21 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>source</code></td><td><code>int</code></td></tr><tr><td><code>target</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func copy_file_contents(source int, target int) bool {
-    var kernel_copy bool = false
-    for {
-        var copied int = system_call6(SYS_COPY_FILE_RANGE, source, 0, target, 0, 1048576, 0)
-        if copied &gt; 0 {
-            kernel_copy = true
-        } else if copied == 0 &amp;&amp; kernel_copy {
-            return true
-        } else if copied != EINTR {
-            break
-        }
-    }
     var buffer [65536]char
     for {
-        var got int = system_call(SYS_READ, source, int(&amp;buffer[0]), buffer.length, 0)
-        if got == EINTR {
+        var got int = darwin_read(source, int(&amp;buffer[0]), buffer.length)
+        if got &lt; 0 &amp;&amp; darwin_errno() == EINTR {
             continue
         }
         if got &lt;= 0 {
@@ -123,8 +112,8 @@
         }
         var done int = 0
         for done &lt; got {
-            var wrote int = system_call(SYS_WRITE, target, int(&amp;buffer[done]), got - done, 0)
-            if wrote == EINTR {
+            var wrote int = darwin_write(target, int(&amp;buffer[done]), got - done)
+            if wrote &lt; 0 &amp;&amp; darwin_errno() == EINTR {
                 continue
             }
             if wrote &lt;= 0 {
@@ -134,7 +123,7 @@
         }
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/copy_file_contents.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/copy_file_contents.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/copy_file_contents.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/copy_file_contents.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/copy_file_contents.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/copy_file_contents.rz:5</a></p>
 
   </main>
 </div>

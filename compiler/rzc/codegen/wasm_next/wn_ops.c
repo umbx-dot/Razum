@@ -100,9 +100,17 @@ void wn_emit_addr(WnCtx *ctx, TextBuffer *c, const Expression *expr) {
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
         wn_emit_expr(ctx, c, expr->index.index);
         wn_to_ptr(ctx, c, expr->index.index->type);
-        if (esize != 1) {
-            wn_ptr_const(ctx, c, esize);
-            wn_ptr_op(ctx, c, 0x6C, 0x7E);
+        if (esize > 1) {
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                int shift = 0;
+                uint32_t tmp = (uint32_t)esize;
+                while (tmp > 1u) { tmp >>= 1; shift++; }
+                wn_ptr_const(ctx, c, shift);
+                wn_ptr_op(ctx, c, 0x74, 0x86);
+            } else {
+                wn_ptr_const(ctx, c, esize);
+                wn_ptr_op(ctx, c, 0x6C, 0x7E);
+            }
         }
         wn_ptr_op(ctx, c, 0x6A, 0x7C);
         return;
@@ -131,6 +139,38 @@ void wn_emit_binary(WnCtx *ctx, TextBuffer *c, const Expression *expr) {
     ValueType ot = expr->binary.operation;
     uint8_t wt = wn_val_t(ctx, ot);
     bool uns = wn_is_unsigned(ot);
+    if (ctx->program->optimize && (wt == WN_I32 || wt == WN_I64) &&
+        expr->binary.right->kind == EXPRESSION_INT) {
+        int64_t rval = expr->binary.right->int_literal.value;
+        int max_shift = wt == WN_I64 ? 63 : 31;
+        bool is_id = ((op == OP_ADD || op == OP_SUBTRACT || op == OP_BIT_OR || op == OP_BIT_XOR ||
+                       op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT) && rval == 0) ||
+                     ((op == OP_MULTIPLY || op == OP_DIVIDE) && rval == 1);
+        if (is_id) {
+            wn_emit_expr(ctx, c, expr->binary.left);
+            wn_emit_cast(ctx, c, expr->binary.left->type, ot);
+            return;
+        }
+        if (rval > 1 && ((uint64_t)rval & ((uint64_t)rval - 1u)) == 0u) {
+            int shift = 0;
+            uint64_t tmp = (uint64_t)rval;
+            while (tmp > 1u) { tmp >>= 1; shift++; }
+            if (shift >= 1 && shift <= max_shift &&
+                (op == OP_MULTIPLY || (uns && (op == OP_DIVIDE || op == OP_REMAINDER)))) {
+                wn_emit_expr(ctx, c, expr->binary.left);
+                wn_emit_cast(ctx, c, expr->binary.left->type, ot);
+                int64_t imm = op == OP_REMAINDER ? (rval - 1) : (int64_t)shift;
+                if (wt == WN_I32) {
+                    wn_i32_const(c, (int32_t)imm);
+                    wn_byte(c, op == OP_MULTIPLY ? 0x74 : op == OP_DIVIDE ? 0x76 : 0x71);
+                } else {
+                    wn_i64_const(c, imm);
+                    wn_byte(c, op == OP_MULTIPLY ? 0x86 : op == OP_DIVIDE ? 0x88 : 0x83);
+                }
+                return;
+            }
+        }
+    }
     wn_emit_expr(ctx, c, expr->binary.left); wn_emit_cast(ctx, c, expr->binary.left->type, ot);
     wn_emit_expr(ctx, c, expr->binary.right); wn_emit_cast(ctx, c, expr->binary.right->type, ot);
     if (wt == WN_I32 || wt == WN_I64) {

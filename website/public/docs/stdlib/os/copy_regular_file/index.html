@@ -101,51 +101,35 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>from</code></td><td><code>string</code></td></tr><tr><td><code>to</code></td><td><code>string</code></td></tr><tr><td><code>moving</code></td><td><code>bool</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func copy_regular_file(from string, to string, moving bool) bool {
-    var flags int = O_RDONLY | O_NONBLOCK | O_CLOEXEC
-    if moving {
-        flags |= O_NOFOLLOW
-    }
-    var source int = system_call(SYS_OPENAT, AT_FDCWD, int(from), flags, 0)
+    var source int = darwin_open(int((*char)(from)), O_RDONLY | O_NONBLOCK | O_CLOEXEC, 0)
     if source &lt; 0 {
         return false
     }
-    var original LinuxFileStatus
-    var existing LinuxFileStatus
-    var valid bool = system_call(SYS_FSTAT, source, int(&amp;original), 0, 0) == 0 &amp;&amp; (original.mode &amp; S_IFMT) == S_IFREG
-    var exists bool = system_call(SYS_NEWFSTATAT, AT_FDCWD, int(to), int(&amp;existing), AT_SYMLINK_NOFOLLOW) == 0
-    var mode int = moving ? original.mode &amp; 511 : -1
-    if exists {
-        var kind int = existing.mode &amp; S_IFMT
-        valid = valid &amp;&amp; (kind == S_IFREG || kind == S_IFLNK) &amp;&amp; (original.device != existing.device || original.inode != existing.inode)
-        if kind == S_IFLNK &amp;&amp; !moving {
-            var linked LinuxFileStatus
-            if system_call(SYS_NEWFSTATAT, AT_FDCWD, int(to), int(&amp;linked), 0) == 0 &amp;&amp; original.device == linked.device &amp;&amp; original.inode == linked.inode {
-                valid = false
-            }
-        }
-        if kind == S_IFREG &amp;&amp; !moving {
-            mode = existing.mode &amp; 511
-        }
+    var original DarwinStat
+    var existing DarwinStat
+    var valid bool = darwin_fstat(source, int(&amp;original)) == 0 &amp;&amp; (int(original.mode) &amp; S_IFMT) == S_IFREG
+    var target_exists bool = darwin_stat(int((*char)(to)), int(&amp;existing)) == 0
+    if target_exists {
+        valid = valid &amp;&amp; (int(existing.mode) &amp; S_IFMT) == S_IFREG &amp;&amp;
+                (original.dev != existing.dev || original.ino != existing.ino)
     }
+    var mode int = moving ? int(original.mode) &amp; 511 : 420
     var temporary [4096]char
-    var target int = valid ? open_copy_target(to, temporary, mode &lt; 0 ? 420 : 384) : -1
+    var target int = valid ? open_copy_target(to, temporary, mode) : -1
     if target &lt; 0 {
-        system_call(SYS_CLOSE, source, 0, 0, 0)
+        darwin_close(source)
         return false
     }
     var complete bool = copy_file_contents(source, target)
-    if complete &amp;&amp; mode &gt;= 0 {
-        complete = system_call(SYS_FCHMOD, target, mode, 0, 0) == 0
-    }
-    system_call(SYS_CLOSE, source, 0, 0, 0)
-    complete = system_call(SYS_CLOSE, target, 0, 0, 0) == 0 &amp;&amp; complete
-    if complete &amp;&amp; system_call(SYS_RENAMEAT, AT_FDCWD, int(&amp;temporary[0]), AT_FDCWD, int(to)) == 0 {
+    darwin_close(source)
+    complete = darwin_close(target) == 0 &amp;&amp; complete
+    if complete &amp;&amp; darwin_rename(int(&amp;temporary[0]), int((*char)(to))) == 0 {
         return true
     }
-    system_call(SYS_UNLINKAT, AT_FDCWD, int(&amp;temporary[0]), 0, 0)
+    darwin_unlink(int(&amp;temporary[0]))
     return false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/copy_regular_file.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/copy_regular_file.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/copy_regular_file.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/copy_regular_file.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/copy_regular_file.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/copy_regular_file.rz:5</a></p>
 
   </main>
 </div>

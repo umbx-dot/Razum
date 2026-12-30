@@ -101,10 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>poller</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_poller_close(poller int) i32 {
-    return i32(system_call(SYS_CLOSE, poller, 0, 0, 0))
+    return 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_poller.rz#L72" target="_blank" rel="noopener">libraries/net/socket/linux/net_poller.rz:72</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_poller.rz#L25" target="_blank" rel="noopener">libraries/net/socket/windows/net_poller.rz:25</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_poller_flags/">net_poller_flags</a></li><li><a href="/docs/stdlib/net/net_poller_from_epoll/">net_poller_from_epoll</a></li><li><a href="/docs/stdlib/net/net_poller_open/">net_poller_open</a></li><li><a href="/docs/stdlib/net/net_poller_add/">net_poller_add</a></li><li><a href="/docs/stdlib/net/net_poller_mod/">net_poller_mod</a></li><li><a href="/docs/stdlib/net/net_poller_del/">net_poller_del</a></li><li><a href="/docs/stdlib/net/net_poller_wait/">net_poller_wait</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_poller.rz#L25" target="_blank" rel="noopener">libraries/net/socket/darwin/net_poller.rz:25</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_poller.rz#L72" target="_blank" rel="noopener">libraries/net/socket/linux/net_poller.rz:72</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_poller.rz#L25" target="_blank" rel="noopener">libraries/net/socket/windows/net_poller.rz:25</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_poller_open/">net_poller_open</a></li><li><a href="/docs/stdlib/net/net_poller_add/">net_poller_add</a></li><li><a href="/docs/stdlib/net/net_poller_mod/">net_poller_mod</a></li><li><a href="/docs/stdlib/net/net_poller_del/">net_poller_del</a></li><li><a href="/docs/stdlib/net/net_poller_wait/">net_poller_wait</a></li></ul>
 
   </main>
 </div>

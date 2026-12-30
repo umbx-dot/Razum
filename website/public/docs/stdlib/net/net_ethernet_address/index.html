@@ -101,32 +101,12 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>address</code></td><td><code>*NetAddress</code></td></tr><tr><td><code>interface_index</code></td><td><code>i32</code></td></tr><tr><td><code>ethertype</code></td><td><code>i32</code></td></tr><tr><td><code>mac</code></td><td><code>*byte</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_ethernet_address(address *NetAddress, interface_index i32, ethertype i32, mac *byte) bool {
-    if address == nil {
-        return false
+    if address != nil {
+        address.length = 0
     }
-    address.length = 0
-    if interface_index &lt;= 0 || ethertype &lt; 0 || ethertype &gt; 65535 {
-        return false
-    }
-    for index := i32(0); index &lt; 20; index++ {
-        address.bytes[index] = 0
-    }
-    var family_field *u16 = (*u16)(&amp;address.bytes[0])
-    *family_field = u16(net_native_family(NET_ETHERNET))
-    address.bytes[2] = byte(ethertype &gt;&gt; 8)
-    address.bytes[3] = byte(ethertype)
-    var index_field *i32 = (*i32)(&amp;address.bytes[4])
-    *index_field = interface_index
-    if mac != nil {
-        address.bytes[11] = 6
-        for index := i32(0); index &lt; 6; index++ {
-            address.bytes[12 + index] = mac[index]
-        }
-    }
-    address.length = 20
-    return true
+    return false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_ethernet_address.rz#L6" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_ethernet_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_ethernet_address.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_ethernet_address.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_ethernet_address.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_ethernet_address.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_ethernet_address.rz#L6" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_ethernet_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_ethernet_address.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_ethernet_address.rz:5</a></p>
 
   </main>
 </div>

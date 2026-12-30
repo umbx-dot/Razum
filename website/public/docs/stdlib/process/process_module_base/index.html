@@ -101,48 +101,12 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code>int</code></td></tr><tr><td><code>module_name</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr><tr><td>2</td><td><code>error</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_module_base(pid int, module_name string) (int, error) {
-    var path string = f&quot;/proc/{pid}/maps&quot;
-    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int(&amp;path[0]), O_RDONLY, 0)
-    if fd &lt; 0 {
-        return 0, &quot;cannot open /proc/&lt;pid&gt;/maps&quot;
-    }
-    var buf []char = make([]char, 262144)
-    var total int = 0
-    for total &lt; buf.length - 1 {
-        var got int = system_call(SYS_READ, fd, int(&amp;buf[total]), buf.length - 1 - total, 0)
-        if got &lt;= 0 {
-            break
-        }
-        total += got
-    }
-    system_call(SYS_CLOSE, fd, 0, 0, 0)
-    buf[total] = &quot;\0&quot;
-    var lines *TextList = text__Lines(string(&amp;buf[0]))
-    defer lines.Close()
-    var want_any bool = length(module_name) == 0
-    for i := 0; i &lt; lines.Len(); i++ {
-        var line string = lines.At(i)
-        if length(line) == 0 {
-            continue
-        }
-        if want_any {
-            if contains(line, &quot;r-xp&quot;) || contains(line, &quot;r--p&quot;) {
-                addr, ok := process_parse_hex_prefix(line)
-                if ok {
-                    return addr, nil
-                }
-            }
-        } else if contains(line, module_name) {
-            addr, ok := process_parse_hex_prefix(line)
-            if ok {
-                return addr, nil
-            }
-        }
-    }
-    return 0, &quot;module not found in process maps&quot;
+    _ = pid
+    _ = module_name
+    return 0, &quot;module base lookup is not supported on darwin&quot;
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_memory.rz#L104" target="_blank" rel="noopener">libraries/process/linux/process_memory.rz:104</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_memory.rz#L79" target="_blank" rel="noopener">libraries/process/windows/process_memory.rz:79</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/process/ProcessIoVec/">ProcessIoVec</a></li><li><a href="/docs/stdlib/process/process_is_digits/">process_is_digits</a></li><li><a href="/docs/stdlib/process/process_parse_hex_prefix/">process_parse_hex_prefix</a></li><li><a href="/docs/stdlib/process/process_read_proc_text/">process_read_proc_text</a></li><li><a href="/docs/stdlib/process/process_find_by_name/">process_find_by_name</a></li><li><a href="/docs/stdlib/process/process_attach_pid/">process_attach_pid</a></li><li><a href="/docs/stdlib/process/process_detach_handle/">process_detach_handle</a></li><li><a href="/docs/stdlib/process/process_read_mem/">process_read_mem</a></li><li><a href="/docs/stdlib/process/process_write_mem/">process_write_mem</a></li><li><a href="/docs/stdlib/process/process_suspend_pid/">process_suspend_pid</a></li><li><a href="/docs/stdlib/process/process_resume_pid/">process_resume_pid</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_memory.rz#L24" target="_blank" rel="noopener">libraries/process/darwin/process_memory.rz:24</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_memory.rz#L104" target="_blank" rel="noopener">libraries/process/linux/process_memory.rz:104</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_memory.rz#L79" target="_blank" rel="noopener">libraries/process/windows/process_memory.rz:79</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/process/DARWIN_SIGSTOP/">DARWIN_SIGSTOP</a></li><li><a href="/docs/stdlib/process/DARWIN_SIGCONT/">DARWIN_SIGCONT</a></li><li><a href="/docs/stdlib/process/process_find_by_name/">process_find_by_name</a></li><li><a href="/docs/stdlib/process/process_attach_pid/">process_attach_pid</a></li><li><a href="/docs/stdlib/process/process_detach_handle/">process_detach_handle</a></li><li><a href="/docs/stdlib/process/process_read_mem/">process_read_mem</a></li><li><a href="/docs/stdlib/process/process_write_mem/">process_write_mem</a></li><li><a href="/docs/stdlib/process/process_suspend_pid/">process_suspend_pid</a></li><li><a href="/docs/stdlib/process/process_resume_pid/">process_resume_pid</a></li></ul>
 
   </main>
 </div>

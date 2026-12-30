@@ -1,7 +1,29 @@
 import (
     packages.cache
     packages.lock
+    packages.checksum
 )
+
+func rz_is_absolute_path(path string) bool {
+    if length(path) == 0 {
+        return false
+    }
+    if path[0] == "/" || path[0] == "\\" {
+        return true
+    }
+    if length(path) >= 3 && path[1] == ":" && (path[2] == "/" || path[2] == "\\") {
+        return true
+    }
+    return false
+}
+
+func rz_resolve_local_dir(base string, rel string) string {
+    var candidate string = rz_is_absolute_path(rel) ? rel : rz_join(base, rel)
+    if rz_path_kind(candidate, true) != PATH_DIRECTORY {
+        rz_fail(rz_three("local dependency directory does not exist: ", candidate, ""))
+    }
+    return rz_absolute(candidate)
+}
 
 func rz_find_package(packages *RzList, name string) *RzPackage {
     for i := i32(0); i < packages.count; i++ {
@@ -14,7 +36,25 @@ func rz_find_package(packages *RzList, name string) *RzPackage {
 }
 
 func rz_same_package(first *RzPackage, second *RzPackage) bool {
+    if int(first.local_path) != 0 || int(second.local_path) != 0 {
+        return equals(first.local_path, second.local_path)
+    }
     return equals(first.url, second.url) && equals(first.tag, second.tag)
+}
+
+func rz_collect_table_deps(project *RzProject, table *RzTomlNode, base_dir string) {
+    for var node *RzTomlNode = rz_first(table); node != nil; node = node.next {
+        var item *RzPackage = rz_parse_package(string(node.key), node, false)
+        if int(item.local_path) != 0 && !rz_is_absolute_path(item.local_path) {
+            item.local_path = rz_resolve_local_dir(base_dir, item.local_path)
+        }
+        var already *RzPackage = rz_find_package(&project.packages, item.alias)
+        if already == nil {
+            rz_push(&project.packages, int(item))
+        } else if !rz_same_package(already, item) {
+            rz_fail(rz_three("conflicting versions or sources for package '", item.alias, "'"))
+        }
+    }
 }
 
 func rz_package_dependencies(project *RzProject, checkout string) {
@@ -27,16 +67,8 @@ func rz_package_dependencies(project *RzProject, checkout string) {
     if version.number != 1 {
         rz_fail(rz_pair(file, ": unsupported package manifest_version"))
     }
-    var dependencies *RzTomlNode = rz_field(parsed.root, "dependencies", TOML_TABLE, false)
-    for var node *RzTomlNode = rz_first(dependencies); node != nil; node = node.next {
-        var item *RzPackage = rz_parse_package(string(node.key), node, false)
-        var already *RzPackage = rz_find_package(&project.packages, item.alias)
-        if already == nil {
-            rz_push(&project.packages, int(item))
-        } else if !rz_same_package(already, item) {
-            rz_fail(rz_three("conflicting versions or sources for package '", item.alias, "'"))
-        }
-    }
+    rz_collect_table_deps(project, rz_field(parsed.root, "dependencies", TOML_TABLE, false), checkout)
+    rz_collect_table_deps(project, rz_field(parsed.root, "packages", TOML_TABLE, false), checkout)
     rz_free_document(parsed)
 }
 
@@ -55,7 +87,17 @@ func rz_packages(project *RzProject, options *RzOptions, paths *RzList) {
         } else if options.locked {
             rz_fail(rz_three("package '", package.alias, "' has no matching pin in razum.lock; run rz fetch"))
         }
-        var checkout string = rz_cached_package(package, options.offline)
+        var checkout string
+        if int(package.local_path) != 0 {
+            checkout = rz_resolve_local_dir(project.root, package.local_path)
+        } else {
+            checkout = rz_cached_package(package, options.offline)
+        }
+        var digest string = rz_package_checksum(checkout)
+        if options.locked && pin != nil && int(pin.checksum) != 0 && !equals(pin.checksum, digest) {
+            rz_fail(rz_three("package '", package.alias, "': checksum mismatch against razum.lock"))
+        }
+        package.checksum = digest
         if rz_path_kind(rz_join(checkout, package.alias), true) != PATH_DIRECTORY && rz_path_kind(rz_join(checkout, rz_pair(package.alias, ".rz")), true) != PATH_FILE {
             var parts []string = {"package '", package.alias, "' must provide ", package.alias, ".rz or a ", package.alias, "/ directory at its root"}
             rz_fail(rz_concat(parts))
@@ -66,7 +108,7 @@ func rz_packages(project *RzProject, options *RzOptions, paths *RzList) {
     if options.locked && pins.count != project.packages.count {
         rz_fail("razum.lock has unused entries; run rz fetch")
     }
-    if !options.locked && !equals(options.command, "add") && !equals(options.command, "update") && (project.packages.count != 0 || pins.count != 0) {
+    if !options.locked && !equals(options.command, "add") && !equals(options.command, "update") && !equals(options.command, "remove") && (project.packages.count != 0 || pins.count != 0) {
         rz_save_lock(lockfile, &project.packages)
     }
 }

@@ -38,7 +38,9 @@ func rz_usage() {
     print("  verify [PATH] [--json]     Formally verify contracts, bounds & overflow")
     print("  migrate [PATH] [--dry-run] Convert Razum 0.3 projects to 0.4 (--convert-tov4)")
     print("  targets                    List all 60 target architectures & platform groups")
-    print("  fetch / add / update       Manage project dependencies")
+    print("  fetch / add / remove       Manage project dependencies")
+    print("  update / deps / list       Update or inspect project dependencies")
+    print("  bindgen <hdr.h> [OPTIONS]  Generate Razum C FFI bindings from a C header")
     print("  compiler-args [OPTIONS]    Print resolved rzc flags for a target")
     print("")
     rz_usage_heading("Options:")
@@ -117,7 +119,9 @@ func rz_options(args []string) *RzOptions {
     result.command = args[1]
     var platform_selected bool = false
     var add bool = equals(result.command, "add")
-    var edit bool = add || equals(result.command, "update")
+    var remove bool = equals(result.command, "remove")
+    var list_deps bool = equals(result.command, "deps") || equals(result.command, "list")
+    var edit bool = add || equals(result.command, "update") || remove
     var init bool = equals(result.command, "init")
     var migrate bool = equals(result.command, "migrate") || equals(result.command, "convert-v4") ||
                        equals(result.command, "--convert-tov4") || equals(result.command, "--migrate-v4")
@@ -126,7 +130,7 @@ func rz_options(args []string) *RzOptions {
     var test_cmd bool = equals(result.command, "test")
     var build bool = equals(result.command, "build")
     var flags bool = equals(result.command, "compiler-args")
-    if !edit && !init && !migrate && !fmt && !verify && !test_cmd && !build && !flags && !equals(result.command, "fetch") {
+    if !edit && !list_deps && !init && !migrate && !fmt && !verify && !test_cmd && !build && !flags && !equals(result.command, "fetch") {
         rz_fail(rz_three("unknown command '", result.command, "'; run rz --help"))
     }
     for i := i32(2); i < args.length; i++ {
@@ -191,7 +195,7 @@ func rz_options(args []string) *RzOptions {
         rz_fail("invalid profile or target name")
     }
     if edit && int(result.package_name) == 0 {
-        rz_fail(add ? "specify OWNER/REPO[@TAG]" : "specify ALIAS[@TAG]")
+        rz_fail(add ? "specify OWNER/REPO[@TAG], URL[@TAG], or ./path" : remove ? "specify PACKAGE_ALIAS" : "specify ALIAS[@TAG]")
     }
     return result
 }

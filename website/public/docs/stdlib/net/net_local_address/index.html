@@ -105,13 +105,15 @@
         return NET_INVALID
     }
     address.length = i32(address.bytes.length)
-    var result int = system_call(SYS_GETSOCKNAME, socket, int(&amp;address.bytes[0]), int(&amp;address.length), 0)
+    var result int = darwin_getsockname(socket, int(&amp;address.bytes[0]), int(&amp;address.length))
     if result &lt; 0 {
         address.length = 0
+        return net_darwin_result(result)
     }
-    return i32(result)
+    net_darwin_from_bsd(address)
+    return 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_local_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_local_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_local_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_local_address.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_local_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_local_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_local_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_local_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_local_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_local_address.rz:6</a></p>
 
   </main>
 </div>

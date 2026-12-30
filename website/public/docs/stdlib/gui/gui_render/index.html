@@ -113,6 +113,8 @@
             var radius float = cmd.kind == GUI_CIRCLE ? cmd.width / 2 : cmd.radius
             var stroke float = cmd.kind == GUI_STROKE ? cmd.stroke : 0
             gui_shape(cmd.x, cmd.y, cmd.width, cmd.height, radius, stroke, cmd.color)
+        } else if cmd.kind == GUI_GLASS {
+            gui_draw_glass_surface((*u32)(gui.pixels), gui.buffer_width, gui.buffer_height, gui_clip.left, gui_clip.top, gui_clip.right, gui_clip.bottom, cmd, gui.dark, gui.transparent)
         } else if cmd.kind == GUI_SHADOW {
             for layer := i32(1); layer &lt;= 6; layer++ {
                 var spread float = cmd.stroke * layer / 6
@@ -138,7 +140,7 @@
         }
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/linux/gui_render.rz#L6" target="_blank" rel="noopener">libraries/gui/render/linux/gui_render.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/windows/gui_render.rz#L7" target="_blank" rel="noopener">libraries/gui/render/windows/gui_render.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/linux/gui_render.rz#L7" target="_blank" rel="noopener">libraries/gui/render/linux/gui_render.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/windows/gui_render.rz#L8" target="_blank" rel="noopener">libraries/gui/render/windows/gui_render.rz:8</a></p>
 
   </main>
 </div>

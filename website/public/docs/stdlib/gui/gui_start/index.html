@@ -101,7 +101,6 @@
 <p>None.</p><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_start() bool {
-    gui_desktop.socket = -1
     gui.commands = new(GuiCommand, 8195)
     gui.text = new(u16, 65536)
     gui.hover = new(float, 1024)
@@ -119,7 +118,7 @@
     gui_set_dark(false)
     return gui.commands != nil &amp;&amp; gui.text != nil &amp;&amp; gui.hover != nil &amp;&amp; gui.motion != nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_start.rz#L7" target="_blank" rel="noopener">libraries/gui/window/linux/gui_start.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_start.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_start.rz:10</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_start.rz#L7" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_start.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_start.rz#L7" target="_blank" rel="noopener">libraries/gui/window/linux/gui_start.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_start.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_start.rz:10</a></p>
 
   </main>
 </div>

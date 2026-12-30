@@ -1,0 +1,190 @@
+import (
+    bindgen.parse_items
+)
+
+func bg_parse_struct_decl(p *BgParser, is_typedef bool) {
+    p.pos++
+    var tag string = ""
+    if bg_peek(p, 0).kind == BG_IDENT {
+        tag = bg_peek(p, 0).text
+        p.pos++
+    }
+    var has_body bool = bg_is_punct(bg_peek(p, 0), "{")
+    var tmp BgStruct
+    if has_body {
+        bg_parse_struct_body(p, &tmp)
+    }
+    var alias string = ""
+    if is_typedef {
+        if bg_is_punct(bg_peek(p, 0), "*") {
+            var ptrs i32 = bg_read_ptrs(p)
+            if bg_peek(p, 0).kind == BG_IDENT {
+                alias = bg_peek(p, 0).text
+                p.pos++
+                var target string = length(tag) > 0 ? bg_strip_prefix(tag, p.prefix) : "u8"
+                bg_add_alias(p.mod, alias, bg_apply_ptrs(target, ptrs, false))
+            }
+            for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+                p.pos++
+            }
+            if bg_is_punct(bg_peek(p, 0), ";") {
+                p.pos++
+            }
+            return
+        }
+        if bg_peek(p, 0).kind == BG_IDENT {
+            alias = bg_peek(p, 0).text
+            p.pos++
+        }
+    }
+    for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+    if bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+    var raw_name string = length(alias) > 0 ? alias : tag
+    if length(raw_name) == 0 {
+        return
+    }
+    var name string = bg_strip_prefix(raw_name, p.prefix)
+    var s *BgStruct = bg_upsert_struct(p.mod, name, !has_body)
+    if has_body {
+        s.opaque = false
+        s.fields = tmp.fields
+    }
+    if length(tag) > 0 && length(alias) > 0 {
+        bg_add_alias(p.mod, tag, name)
+        bg_add_alias(p.mod, alias, name)
+    } else if length(alias) > 0 && !equals(alias, name) {
+        bg_add_alias(p.mod, alias, name)
+    } else if length(tag) > 0 && !equals(tag, name) {
+        bg_add_alias(p.mod, tag, name)
+    }
+}
+
+func bg_parse_typedef(p *BgParser) {
+    p.pos++
+    bg_skip_attrs(p)
+    if bg_is_ident(bg_peek(p, 0), "enum") {
+        bg_parse_enum(p, true)
+        return
+    }
+    if bg_is_ident(bg_peek(p, 0), "struct") || bg_is_ident(bg_peek(p, 0), "union") {
+        bg_parse_struct_decl(p, true)
+        return
+    }
+    var raw_char bool = false
+    var base string = bg_read_type_spec(p, &raw_char)
+    var ptrs i32 = bg_read_ptrs(p)
+    if bg_is_punct(bg_peek(p, 0), "(") && bg_is_punct(bg_peek(p, 1), "*") {
+        p.pos += 2
+        if bg_peek(p, 0).kind == BG_IDENT {
+            bg_add_alias(p.mod, bg_peek(p, 0).text, "*u8")
+        }
+        for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+            p.pos++
+        }
+        if bg_is_punct(bg_peek(p, 0), ";") {
+            p.pos++
+        }
+        return
+    }
+    if bg_peek(p, 0).kind == BG_IDENT {
+        var alias string = bg_peek(p, 0).text
+        p.pos++
+        var target string = bg_apply_ptrs(bg_resolve_type(p.mod, base), ptrs, raw_char)
+        if bg_is_punct(bg_peek(p, 0), "[") {
+            target = rz_pair("*", target)
+        }
+        bg_add_alias(p.mod, alias, target)
+    }
+    for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+    if bg_is_punct(bg_peek(p, 0), ";") {
+        p.pos++
+    }
+}
+
+func bg_parse_header(tokens *BgTokens, prefix string, mod *BgModule) {
+    var p BgParser
+    p.tokens = tokens
+    p.pos = 0
+    p.prefix = prefix
+    p.mod = mod
+    for bg_peek(&p, 0).kind != BG_EOF {
+        var tok *BgToken = bg_peek(&p, 0)
+        if tok.kind == BG_DEFINE {
+            p.pos++
+            bg_parse_define(&p, tok.text)
+            continue
+        }
+        if bg_is_ident(tok, "typedef") {
+            bg_parse_typedef(&p)
+            continue
+        }
+        if bg_is_ident(tok, "enum") {
+            bg_parse_enum(&p, false)
+            continue
+        }
+        if bg_is_ident(tok, "struct") || bg_is_ident(tok, "union") {
+            if bg_is_punct(bg_peek(&p, 1), "{") || bg_is_punct(bg_peek(&p, 2), "{") ||
+               bg_is_punct(bg_peek(&p, 2), ";") {
+                bg_parse_struct_decl(&p, false)
+                continue
+            }
+        }
+        if bg_is_ident(tok, "extern") && bg_peek(&p, 1).kind == BG_STRING {
+            p.pos += 2
+            if bg_is_punct(bg_peek(&p, 0), "{") {
+                p.pos++
+            }
+            continue
+        }
+        if bg_is_punct(tok, "}") || bg_is_punct(tok, ";") {
+            p.pos++
+            continue
+        }
+        var skip bool = false
+        for bg_peek(&p, 0).kind == BG_IDENT {
+            var w string = bg_peek(&p, 0).text
+            if equals(w, "static") || equals(w, "inline") || equals(w, "__inline") || equals(w, "__inline__") || equals(w, "__forceinline") {
+                skip = true
+                p.pos++
+                continue
+            }
+            if bg_is_storage_skip(w) {
+                p.pos++
+                continue
+            }
+            break
+        }
+        var raw_char bool = false
+        var keep_void bool = false
+        var base string = bg_read_type_spec_raw(&p, &raw_char, &keep_void)
+        if !keep_void && length(base) == 0 && !bg_is_punct(bg_peek(&p, 0), "*") {
+            p.pos++
+            continue
+        }
+        var ptrs i32 = bg_read_ptrs(&p)
+        bg_skip_attrs(&p)
+        if bg_peek(&p, 0).kind == BG_IDENT && bg_is_punct(bg_peek(&p, 1), "(") {
+            var name string = bg_peek(&p, 0).text
+            p.pos++
+            var ret string = bg_apply_ptrs(base, ptrs, raw_char)
+            bg_parse_func(&p, ret, name, skip)
+            continue
+        }
+        for bg_peek(&p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(&p, 0), ";") {
+            if bg_is_punct(bg_peek(&p, 0), "{") {
+                bg_skip_balanced(&p, "{", "}")
+                break
+            }
+            p.pos++
+        }
+        if bg_is_punct(bg_peek(&p, 0), ";") {
+            p.pos++
+        }
+    }
+}

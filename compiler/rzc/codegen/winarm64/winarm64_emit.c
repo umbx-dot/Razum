@@ -1,4 +1,5 @@
 #include "codegen/winarm64/winarm64_full.h"
+#include "codegen/internal/internal_peephole.h"
 
 #ifdef RAZUM_ARM64_ENCODER
 #include <stdlib.h>
@@ -169,6 +170,7 @@ TextBuffer emit_winarm64_full_program(const Program *program, const char *dll_na
     winarm64_runtime(&lowered);
     internal_arm64_link_asm(&lowered, units, NULL, NULL);
     winarm64_emit_stubs(&lowered);
+    internal_peephole_optimize(&lowered);
     size_t count = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t cap = 4096u + count * 16u + lowered.data.length + lowered.writable.length + 1024u;
     uint8_t *elf = arena_alloc(cap);

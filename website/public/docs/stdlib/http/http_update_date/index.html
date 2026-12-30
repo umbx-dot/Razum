@@ -104,7 +104,7 @@
     var days [7]string = {&quot;Sun&quot;, &quot;Mon&quot;, &quot;Tue&quot;, &quot;Wed&quot;, &quot;Thu&quot;, &quot;Fri&quot;, &quot;Sat&quot;}
     var months [12]string = {&quot;Jan&quot;, &quot;Feb&quot;, &quot;Mar&quot;, &quot;Apr&quot;, &quot;May&quot;, &quot;Jun&quot;, &quot;Jul&quot;, &quot;Aug&quot;, &quot;Sep&quot;, &quot;Oct&quot;, &quot;Nov&quot;, &quot;Dec&quot;}
     var time [2]int
-    system_call(SYS_CLOCK_GETTIME, CLOCK_REALTIME, int(&amp;time[0]), 0, 0)
+    darwin_clock_gettime(CLOCK_REALTIME, int(&amp;time[0]))
     var seconds int = time[0]
     var day_number int = seconds / 86400
     var second_of_day int = seconds % 86400
@@ -147,7 +147,7 @@
     http_dates[next] = text
     atomic_store(&amp;http_date_index, next)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_update_date.rz#L12" target="_blank" rel="noopener">libraries/http/server/linux/http_update_date.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_update_date.rz#L13" target="_blank" rel="noopener">libraries/http/server/windows/http_update_date.rz:13</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_update_date.rz#L12" target="_blank" rel="noopener">libraries/http/server/darwin/http_update_date.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_update_date.rz#L12" target="_blank" rel="noopener">libraries/http/server/linux/http_update_date.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_update_date.rz#L13" target="_blank" rel="noopener">libraries/http/server/windows/http_update_date.rz:13</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/http/http_put_two/">http_put_two</a></li></ul>
 
   </main>

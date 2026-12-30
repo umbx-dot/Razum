@@ -1,0 +1,150 @@
+import (
+    packages.edit
+)
+
+func rz_line_is_dep_header(line string, section string, alias string) bool {
+    var trimmed string = line
+    for trimmed[0] == " " || trimmed[0] == "\t" {
+        trimmed = string(&trimmed[1])
+    }
+    if trimmed[0] != "[" {
+        return false
+    }
+    var parts []string = {"[", section, ".", alias, "]"}
+    var expected string = rz_concat(parts)
+    if !starts_with(trimmed, expected) {
+        return false
+    }
+    var rest string = string(&trimmed[length(expected)])
+    for rest[0] == " " || rest[0] == "\t" || rest[0] == "\r" {
+        rest = string(&rest[1])
+    }
+    return rest[0] == 0 || rest[0] == "#"
+}
+
+func rz_line_is_section(line string) bool {
+    var trimmed string = line
+    for trimmed[0] == " " || trimmed[0] == "\t" {
+        trimmed = string(&trimmed[1])
+    }
+    return trimmed[0] == "["
+}
+
+func rz_strip_dep_section(source string, section string, alias string, found *bool) string {
+    var out RzBytes
+    var total i32 = i32(length(source))
+    var pos i32 = 0
+    var skipping bool = false
+    var removed bool = false
+    for pos < total {
+        var line_end i32 = pos
+        for line_end < total && source[line_end] != "\n" {
+            line_end++
+        }
+        var next_pos i32 = line_end < total ? line_end + 1 : line_end
+        var line string = rz_range(source, pos, line_end - pos)
+        if skipping {
+            if rz_line_is_section(line) {
+                skipping = false
+            } else {
+                pos = next_pos
+                continue
+            }
+        }
+        if rz_line_is_dep_header(line, section, alias) {
+            skipping = true
+            removed = true
+            for out.size > 0 && out.data[out.size - 1] == "\n" && out.size >= 2 && out.data[out.size - 2] == "\n" {
+                out.size--
+                out.data[out.size] = 0
+            }
+            pos = next_pos
+            continue
+        }
+        rz_append_bytes(&out, (*byte)(&source[pos]), next_pos - pos)
+        pos = next_pos
+    }
+    if !removed {
+        if out.data != nil {
+            free(out.data)
+        }
+        *found = false
+        return source
+    }
+    var result string = rz_range(string(out.data), 0, out.size)
+    free(out.data)
+    *found = true
+    return result
+}
+
+func rz_remove_package_text(source string, alias string, file string) string {
+    var found bool = false
+    var updated string = rz_strip_dep_section(source, "dependencies", alias, &found)
+    if !found {
+        updated = rz_strip_dep_section(source, "packages", alias, &found)
+    }
+    if !found {
+        var parsed *RzDocument = rz_parse(source, i32(length(source)), file)
+        var sections []string = {"dependencies", "packages"}
+        for s := i32(0); s < sections.length && !found; s++ {
+            var tbl *RzTomlNode = rz_lookup(parsed.root, sections[s])
+            if tbl != nil && tbl.form == TOML_INLINE {
+                var entry *RzTomlNode = rz_lookup(tbl, alias)
+                if entry != nil {
+                    var start i32 = entry.start
+                    for start > tbl.start + 1 && source[start - 1] != "," && source[start - 1] != "{" {
+                        start--
+                    }
+                    var end i32 = entry.end
+                    if end < i32(length(source)) && source[end] == "," {
+                        end++
+                    } else if start > tbl.start + 1 && source[start - 1] == "," {
+                        start--
+                    }
+                    updated = rz_pair(rz_range(source, 0, start), string(&source[end]))
+                    found = true
+                }
+            }
+        }
+        rz_free_document(parsed)
+    }
+    if !found {
+        rz_fail(rz_three("cannot remove '", alias, "' from razum.toml automatically"))
+    }
+    var check *RzDocument = rz_parse(updated, i32(length(updated)), "cannot update manifest after remove")
+    rz_free_document(check)
+    return updated
+}
+
+func rz_remove_package(project *RzProject, options *RzOptions) {
+    var alias string = options.package_name
+    var idx i32 = -1
+    for i := i32(0); i < project.packages.count; i++ {
+        var pkg *RzPackage = (*RzPackage)(project.packages.items[i])
+        if equals(pkg.alias, alias) {
+            idx = i
+            break
+        }
+    }
+    if idx < 0 {
+        rz_fail(rz_three("package '", alias, "' is not in razum.toml"))
+    }
+    var updated string = rz_remove_package_text(project.manifest_text, alias, project.file)
+    for i := idx; i + 1 < project.packages.count; i++ {
+        project.packages.items[i] = project.packages.items[i + 1]
+    }
+    project.packages.count--
+    var lockfile string = rz_join(project.root, "razum.lock")
+    var pins RzList
+    rz_load_lock(lockfile, &pins)
+    for i := i32(0); i < project.packages.count; i++ {
+        var pkg *RzPackage = (*RzPackage)(project.packages.items[i])
+        var pin *RzPackage = rz_find_package(&pins, pkg.alias)
+        if pin != nil && rz_same_package(pin, pkg) {
+            pkg.revision = pin.revision
+            pkg.checksum = pin.checksum
+        }
+    }
+    rz_save_package_edit(project, updated)
+    print(f"Removed {alias}")
+}

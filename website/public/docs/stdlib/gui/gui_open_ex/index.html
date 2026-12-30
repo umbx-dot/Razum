@@ -105,20 +105,12 @@
     if !gui_window_options_valid(options) || (options.flags &amp; ~supported) != 0 || width &lt;= 0 || height &lt;= 0 || width &gt; GUI_MAX_EDGE || height &gt; GUI_MAX_EDGE {
         return false
     }
-    var overlay bool = (options.flags &amp; GUI_WINDOW_TOPMOST) != 0
-    if overlay &amp;&amp; options.titlebar != GUI_TITLEBAR_NONE {
-        return false
-    }
-    var advanced bool = (options.flags &amp; (GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH | GUI_WINDOW_NO_ACTIVATE)) != 0
-    if advanced &amp;&amp; !overlay {
-        return false
-    }
     gui.width = width
     gui.height = height
     gui.window_flags = options.flags
     gui.titlebar = options.titlebar
     gui.window_background = options.background
-    gui.bar_height = 0
+    gui.bar_height = options.titlebar == GUI_TITLEBAR_CLIENT ? GUI_TITLE_HEIGHT : 0
     gui.hidden = false
     gui.transparent = (options.flags &amp; GUI_WINDOW_TRANSPARENT) != 0
     gui.click_through = (options.flags &amp; GUI_WINDOW_CLICK_THROUGH) != 0
@@ -126,41 +118,26 @@
         gui_close()
         return false
     }
-    copy(gui_desktop.title, title)
-    if overlay {
-        gui_desktop.backend = GUI_WAYLAND
-        if gui_wl_layer_open(title) {
+    copy(gui_darwin.title, title)
+    if !gui_macos_open(title) {
+        if gui_darwin.is_ios {
+            gui.offscreen = true
             if !gui_resize_buffer() {
                 gui_close()
                 return false
             }
             return true
         }
-        gui_disconnect()
-        gui.quit = false
-        gui.width = width
-        gui.height = height
-        gui.bar_height = 0
-        gui_desktop.backend = GUI_X11
-        copy(gui_desktop.title, title)
-        if !gui_x11_open(title) {
-            gui_close()
-            return false
-        }
-        if !gui_resize_buffer() {
-            gui_close()
-            return false
-        }
-        return true
+        gui_close()
+        return false
     }
-    gui.bar_height = options.titlebar == GUI_TITLEBAR_NONE ? 0 : GUI_TITLE_HEIGHT
-    gui_desktop.backend = GUI_WAYLAND
-    if !gui_wl_open(gui_desktop.title) {
-        gui_disconnect()
-        gui.quit = false
-        gui.width = width
-        gui.height = height</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_open_ex.rz#L8" target="_blank" rel="noopener">libraries/gui/window/linux/gui_open_ex.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_open_ex.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_open_ex.rz:10</a></p>
+    if !gui_resize_buffer() {
+        gui_close()
+        return false
+    }
+    return true
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_open_ex.rz#L6" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_open_ex.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_open_ex.rz#L8" target="_blank" rel="noopener">libraries/gui/window/linux/gui_open_ex.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_open_ex.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_open_ex.rz:10</a></p>
 
   </main>
 </div>

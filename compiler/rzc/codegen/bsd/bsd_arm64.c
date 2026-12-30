@@ -6,6 +6,7 @@
 
 #include "checking/checking.h"
 #include "codegen/internal/internal.h"
+#include "codegen/internal/internal_peephole.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
@@ -157,6 +158,7 @@ TextBuffer emit_bsd_arm64_program(const Program *program, const char *shared_nam
     bsd_arm64_runtime(&lowered);
     internal_arm64_link_asm(&lowered, units, NULL, NULL);
     bsd_arm64_emit_stubs(&lowered);
+    internal_peephole_optimize(&lowered);
     size_t count = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t cap = 4096u + count * 16u + lowered.data.length + lowered.writable.length + 1024u;
     uint8_t *elf = arena_alloc(cap);

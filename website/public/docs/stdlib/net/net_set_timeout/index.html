@@ -104,13 +104,15 @@
     if events != NET_READ &amp;&amp; events != NET_WRITE || timeout_ms &lt; 0 {
         return NET_INVALID
     }
-    var timeout [2]int
-    timeout[0] = timeout_ms / 1000
-    timeout[1] = timeout_ms % 1000 * 1000
+    var timeout DarwinTimeVal
+    timeout.sec = timeout_ms / 1000
+    timeout.usec = (timeout_ms % 1000) * 1000
+    timeout.pad = 0
     var option int = events == NET_READ ? SO_RCVTIMEO : SO_SNDTIMEO
-    return i32(system_call6(SYS_SETSOCKOPT, socket, SOL_SOCKET, option, int(&amp;timeout[0]), sizeof(int) * 2, 0))
+    return net_darwin_result(darwin_setsockopt(socket, SOL_SOCKET, option, int(&amp;timeout), sizeof(DarwinTimeVal)))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_set_timeout.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_set_timeout.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_set_timeout.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_set_timeout.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_set_timeout.rz#L12" target="_blank" rel="noopener">libraries/net/socket/darwin/net_set_timeout.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_set_timeout.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_set_timeout.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_set_timeout.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_set_timeout.rz:6</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/DarwinTimeVal/">DarwinTimeVal</a></li></ul>
 
   </main>
 </div>

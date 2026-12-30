@@ -138,6 +138,78 @@ bool internal_riscv64_expression(InternalProgram *program, const Expression *val
             if ((op == OP_EQUAL || op == OP_NOT_EQUAL) && value->binary.left->type == TYPE_BOOL && value->binary.right->type == TYPE_BOOL) {
                 type = TYPE_BOOL;
             }
+            const Expression *right = value->binary.right;
+            if (program->optimize && right->kind == EXPRESSION_INT && internal_condition(op) < 0) {
+                int64_t rval = right->int_literal.value;
+                bool wide = internal_riscv64_wide(type);
+                bool uns = is_integer(type) && !type_info(type)->is_signed;
+                int max_shift = wide ? 63 : 31;
+                bool is_identity = ((op == OP_ADD || op == OP_SUBTRACT || op == OP_BIT_OR || op == OP_BIT_XOR ||
+                                     op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT) && rval == 0) ||
+                                   ((op == OP_MULTIPLY || op == OP_DIVIDE) && rval == 1);
+                if (is_identity) {
+                    if (!internal_riscv64_value(program, value->binary.left, type)) {
+                        return false;
+                    }
+                    if (is_integer(value->type) && type_info(value->type)->size < 4) {
+                        internal_riscv64_narrow(program, value->type);
+                    }
+                    return true;
+                }
+                if (wide && op == OP_ADD && rval >= -2048 && rval <= 2047) {
+                    if (!internal_riscv64_value(program, value->binary.left, type)) {
+                        return false;
+                    }
+                    internal_instruction(program, ENCODER_RISCV64_ADD_IMM, ENCODER_RAX, (uint32_t)(int32_t)rval);
+                    return true;
+                }
+                if (wide && op == OP_SUBTRACT && rval >= -2047 && rval <= 2048) {
+                    if (!internal_riscv64_value(program, value->binary.left, type)) {
+                        return false;
+                    }
+                    internal_instruction(program, ENCODER_RISCV64_ADD_IMM, ENCODER_RAX, (uint32_t)(int32_t)(-rval));
+                    return true;
+                }
+                if (rval > 1 && ((uint64_t)rval & ((uint64_t)rval - 1u)) == 0u) {
+                    int shift = 0;
+                    uint64_t tmp = (uint64_t)rval;
+                    while (tmp > 1u) {
+                        tmp >>= 1;
+                        shift++;
+                    }
+                    if (shift >= 1 && shift <= max_shift) {
+                        Operator alt = op;
+                        uint64_t imm = (uint64_t)shift;
+                        if (op == OP_MULTIPLY) {
+                            alt = OP_SHIFT_LEFT;
+                        } else if (op == OP_DIVIDE && uns) {
+                            alt = OP_SHIFT_RIGHT;
+                        } else if (op == OP_REMAINDER && uns) {
+                            alt = OP_BIT_AND;
+                            imm = (uint64_t)rval - 1u;
+                        }
+                        if (alt != op) {
+                            if (!internal_riscv64_value(program, value->binary.left, type)) {
+                                return false;
+                            }
+                            internal_instruction(program, ENCODER_MOV_REG64, ENCODER_RCX, ENCODER_RAX);
+                            if (imm > 0x7fffffffu) {
+                                internal_instruction_extra(program, ENCODER_MOV_LITERAL, ENCODER_RAX,
+                                                           (uint32_t)imm, (uint32_t)(imm >> 32));
+                            } else {
+                                internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, (uint32_t)imm);
+                            }
+                            if (!internal_arithmetic(program, alt, type)) {
+                                return false;
+                            }
+                            if (is_integer(value->type) && type_info(value->type)->size < 4) {
+                                internal_riscv64_narrow(program, value->type);
+                            }
+                            return true;
+                        }
+                    }
+                }
+            }
             if (!internal_pair(program, value->binary.left, value->binary.right, type) || !internal_arithmetic(program, op, type)) {
                 return false;
             }

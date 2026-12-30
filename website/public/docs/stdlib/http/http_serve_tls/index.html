@@ -113,20 +113,21 @@
             tls.raw = bigger
             tls.raw_capacity = size
         }
-        var got int = system_call(SYS_READ, connection.socket, int(&amp;tls.raw[tls.raw_used]), tls.raw_capacity - tls.raw_used, 0)
-        if got == EINTR {
-            continue
-        }
-        if got == EAGAIN {
-            break
+        var got int = darwin_read(connection.socket, int(&amp;tls.raw[tls.raw_used]), tls.raw_capacity - tls.raw_used)
+        if got &lt; 0 {
+            var err int = darwin_errno()
+            if err == EINTR {
+                continue
+            }
+            if err == EAGAIN {
+                break
+            }
+            http_close(worker, connection)
+            return
         }
         if got == 0 {
             connection.close_after_send = true
             break
-        }
-        if got &lt; 0 {
-            http_close(worker, connection)
-            return
         }
         tls.raw_used += got
     }
@@ -158,9 +159,8 @@
             var size int = type == 22 ? http_tls_open(tls, &amp;raw[at], body, length, message, &amp;inner_type) : -1
             failed = size &lt; 0 || !http_tls12_finished(worker, connection, &amp;message[0], size)
         } else if type == 23 {
-            var plain [16640]byte
-            var inner i32 = 0</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_serve_tls.rz#L34" target="_blank" rel="noopener">libraries/http/connection/linux/http_serve_tls.rz:34</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_serve_tls.rz#L10" target="_blank" rel="noopener">libraries/http/connection/windows/http_serve_tls.rz:10</a></p><h2>Defined in the Same File</h2>
+            var plain [16640]byte</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/darwin/http_serve_tls.rz#L34" target="_blank" rel="noopener">libraries/http/connection/darwin/http_serve_tls.rz:34</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_serve_tls.rz#L34" target="_blank" rel="noopener">libraries/http/connection/linux/http_serve_tls.rz:34</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_serve_tls.rz#L10" target="_blank" rel="noopener">libraries/http/connection/windows/http_serve_tls.rz:10</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/http/http_tls_append_plain/">http_tls_append_plain</a></li></ul>
 
   </main>

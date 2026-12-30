@@ -16,7 +16,8 @@ bool is_numeric(ValueType type) {
 
 bool widens(ValueType source, ValueType target) {
 #ifdef RAZUM_NATIVE_FRONTEND
-    return rzc_scalar_widens(CHECK_SCALAR_TYPES, source, target);
+    NativeTypePairRequest req = {.from_type = (int32_t)source, .to_type = (int32_t)target};
+    return rzc_check_widens(&req) != 0;
 #else
     if (source == target) {
         return true;

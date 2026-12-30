@@ -3,7 +3,8 @@ file(GLOB FRONTEND_MODULES CONFIGURE_DEPENDS "${FRONTEND_SOURCE}/lexing/*.rz"
      "${FRONTEND_SOURCE}/parsing/*.rz" "${FRONTEND_SOURCE}/checking/*.rz"
      "${FRONTEND_SOURCE}/common/*.rz" "${FRONTEND_SOURCE}/doc/*.rz"
      "${FRONTEND_SOURCE}/format/*.rz" "${FRONTEND_SOURCE}/migrate/*.rz"
-     "${FRONTEND_SOURCE}/optimizer/*.rz" "${FRONTEND_SOURCE}/bridge/*.rz")
+     "${FRONTEND_SOURCE}/optimizer/*.rz" "${FRONTEND_SOURCE}/verify/*.rz"
+     "${FRONTEND_SOURCE}/bridge/*.rz")
 set(FRONTEND_OBJECT "${PROJECT_BINARY_DIR}/native_frontend.${ENCODER_EXTENSION}")
 set(FRONTEND_HEADER "${PROJECT_BINARY_DIR}/native_frontend.h")
 add_custom_command(

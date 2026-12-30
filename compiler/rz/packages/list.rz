@@ -1,0 +1,40 @@
+import (
+    stdio
+    packages.resolve
+)
+
+func rz_list_packages(project *RzProject) {
+    if project.packages.count == 0 {
+        print("No dependencies.")
+        return
+    }
+    var lockfile string = rz_join(project.root, "razum.lock")
+    var pins RzList
+    rz_load_lock(lockfile, &pins)
+    var cache_root string = rz_cache_root()
+    for i := i32(0); i < project.packages.count; i++ {
+        var pkg *RzPackage = (*RzPackage)(project.packages.items[i])
+        var pin *RzPackage = rz_find_package(&pins, pkg.alias)
+        var sha string = "unlocked"
+        if pin != nil && rz_same_package(pin, pkg) && int(pin.checksum) != 0 {
+            sha = rz_short_hex(pin.checksum)
+        }
+        if int(pkg.local_path) != 0 {
+            var resolved string = rz_is_absolute_path(pkg.local_path) ? pkg.local_path : rz_join(project.root, pkg.local_path)
+            if rz_path_kind(resolved, true) == PATH_DIRECTORY {
+                resolved = rz_absolute(resolved)
+            }
+            print(f"{pkg.alias}  path={pkg.local_path}  dir={resolved}  sha256={sha}")
+        } else {
+            var rev string = "unlocked"
+            var dir string = "not-fetched"
+            if pin != nil && rz_same_package(pin, pkg) && int(pin.revision) != 0 {
+                rev = rz_short_hex(pin.revision)
+                if int(cache_root) != 0 {
+                    dir = rz_join(cache_root, pin.revision)
+                }
+            }
+            print(f"{pkg.alias}  git={pkg.url}  tag={pkg.tag}  rev={rev}  dir={dir}  sha256={sha}")
+        }
+    }
+}

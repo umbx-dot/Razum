@@ -102,29 +102,32 @@
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr><tr><td>2</td><td><code>error</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_unix_open_dial(path string) (int, error) {
     var size int = length(path)
-    if size &lt;= 0 || size &gt; 107 {
+    if size &lt;= 0 || size &gt; 103 {
         return -1, &quot;invalid unix socket path&quot;
     }
-    var sock int = system_call(SYS_SOCKET, AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, 0)
+    var sock int = darwin_socket(AF_UNIX, SOCK_STREAM, 0)
     if sock &lt; 0 {
         return -1, &quot;cannot open unix socket&quot;
     }
-    var addr [110]byte
-    for i := i32(0); i &lt; 110; i++ {
+    darwin_fcntl(sock, F_SETFD, FD_CLOEXEC)
+    var one i32 = 1
+    darwin_setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, int(&amp;one), sizeof(i32))
+    var addr [106]byte
+    for i := i32(0); i &lt; 106; i++ {
         addr[i] = 0
     }
-    addr[0] = byte(AF_UNIX)
-    addr[1] = 0
+    addr[0] = byte(size + 3)
+    addr[1] = byte(AF_UNIX)
     for i := 0; i &lt; size; i++ {
         addr[i + 2] = byte(path[i])
     }
-    if system_call(SYS_CONNECT, sock, int(&amp;addr[0]), size + 3, 0) &lt; 0 {
-        system_call(SYS_CLOSE, sock, 0, 0, 0)
+    if darwin_connect(sock, int(&amp;addr[0]), size + 3) &lt; 0 {
+        darwin_close(sock)
         return -1, &quot;unix connect failed&quot;
     }
     return sock, nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/linux/net_unix.rz#L36" target="_blank" rel="noopener">libraries/net/linux/net_unix.rz:36</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/windows/net_unix.rz#L5" target="_blank" rel="noopener">libraries/net/windows/net_unix.rz:5</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/darwin/net_unix.rz#L39" target="_blank" rel="noopener">libraries/net/darwin/net_unix.rz:39</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/linux/net_unix.rz#L36" target="_blank" rel="noopener">libraries/net/linux/net_unix.rz:36</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/windows/net_unix.rz#L5" target="_blank" rel="noopener">libraries/net/windows/net_unix.rz:5</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/net/net_unix_open_listen/">net_unix_open_listen</a></li></ul>
 
   </main>

@@ -102,10 +102,16 @@
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_edit_command(key i32, control bool, shift bool) bool {
     if control {
-        if key == GUI_KEY_A || key == GUI_KEY_C {
-            gui_push_event(key == GUI_KEY_A ? -GUI_EDIT_SELECT_ALL : -GUI_EDIT_COPY)
+        if key == GUI_KEY_A {
+            gui_push_event(-GUI_EDIT_SELECT_ALL)
+        } else if key == GUI_KEY_C {
+            gui_push_event(-GUI_EDIT_COPY)
         } else if key == GUI_KEY_V {
             gui_push_event(-GUI_EDIT_PASTE)
+        } else if key == GUI_KEY_X {
+            gui_push_event(-GUI_EDIT_CUT)
+        } else if key == GUI_KEY_Z {
+            gui_push_event(shift ? -GUI_EDIT_REDO : -GUI_EDIT_UNDO)
         }
         return true
     }

@@ -106,8 +106,8 @@
     }
     var done int = 0
     for done &lt; file.used {
-        var wrote int = system_call(SYS_WRITE, file.handle, int(&amp;file.buffer[done]), file.used - done, 0)
-        if wrote == EINTR {
+        var wrote int = darwin_write(file.handle, int(&amp;file.buffer[done]), file.used - done)
+        if wrote &lt; 0 &amp;&amp; darwin_errno() == EINTR {
             continue
         }
         if wrote &lt;= 0 {
@@ -119,7 +119,7 @@
     file.used = 0
     return !file.failed
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/flush.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/flush.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/flush.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/flush.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/flush.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/flush.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/flush.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/flush.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/flush.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/flush.rz:5</a></p>
 
   </main>
 </div>

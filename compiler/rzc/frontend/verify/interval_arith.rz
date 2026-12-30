@@ -1,0 +1,161 @@
+import (
+    verify.interval_ops
+)
+
+type NativeVerifyBinopRequest struct {
+    op i32
+    value_type i32
+    lhs_lo int
+    lhs_hi int
+    rhs_lo int
+    rhs_hi int
+    out_lo int
+    out_hi int
+    overflow i32
+}
+
+type NativeVerifyUnaryRequest struct {
+    op i32
+    value_type i32
+    operand_lo int
+    operand_hi int
+    out_lo int
+    out_hi int
+    overflow i32
+}
+
+export func rzc_verify_interval_unary(req *NativeVerifyUnaryRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var alo int = req.operand_lo
+    var ahi int = req.operand_hi
+    req.overflow = 0
+    if req.op == VI_OP_NEG {
+        if alo == vi_min64() {
+            req.overflow = 1
+            req.out_lo = vi_min64()
+            req.out_hi = vi_max64()
+            return 1
+        }
+        req.out_lo = -ahi
+        req.out_hi = -alo
+        return 1
+    }
+    if req.op == VI_OP_NOT {
+        req.out_lo = ahi == 0 ? 1 : 0
+        req.out_hi = (alo <= 0 && ahi >= 0) ? 1 : 0
+        return 1
+    }
+    if req.op == VI_OP_BNOT {
+        req.out_lo = ~ahi
+        req.out_hi = ~alo
+        return 1
+    }
+    return 0
+}
+
+export func rzc_verify_interval_binop(req *NativeVerifyBinopRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var op i32 = req.op
+    var vt i32 = req.value_type
+    var llo int = req.lhs_lo
+    var lhi int = req.lhs_hi
+    var rlo int = req.rhs_lo
+    var rhi int = req.rhs_hi
+    var mn int = vi_min64()
+    var mx int = vi_max64()
+    var tmin int = mn
+    var tmax int = mx
+    if vt > 0 {
+        vi_type_bounds(vt, &tmin, &tmax)
+    }
+    req.overflow = 0
+    var olo int = 0
+    var ohi int = 0
+    if op == VI_OP_ADD {
+        if !vi_add_ok(llo, rlo, &olo) || !vi_add_ok(lhi, rhi, &ohi) {
+            req.overflow = 1
+            req.out_lo = mn
+            req.out_hi = mx
+            return 1
+        }
+    } else if op == VI_OP_SUB {
+        if !vi_sub_ok(llo, rhi, &olo) || !vi_sub_ok(lhi, rlo, &ohi) {
+            req.overflow = 1
+            req.out_lo = mn
+            req.out_hi = mx
+            return 1
+        }
+    } else if op == VI_OP_MUL {
+        var p0 int = 0
+        var p1 int = 0
+        var p2 int = 0
+        var p3 int = 0
+        if !vi_mul_ok(llo, rlo, &p0) || !vi_mul_ok(llo, rhi, &p1) || !vi_mul_ok(lhi, rlo, &p2) || !vi_mul_ok(lhi, rhi, &p3) {
+            req.overflow = 1
+            req.out_lo = mn
+            req.out_hi = mx
+            return 1
+        }
+        olo = vi_min4(p0, p1, p2, p3)
+        ohi = vi_max4(p0, p1, p2, p3)
+    } else if op == VI_OP_DIV {
+        if rlo <= 0 && rhi >= 0 { return 0 }
+        if llo == mn && rlo <= -1 && rhi >= -1 { req.overflow = 1; return 0 }
+        olo = vi_min4(llo / rlo, llo / rhi, lhi / rlo, lhi / rhi)
+        ohi = vi_max4(llo / rlo, llo / rhi, lhi / rlo, lhi / rhi)
+    } else if op == VI_OP_REM {
+        if rlo <= 0 && rhi >= 0 { return 0 }
+        var mag int = rhi >= 0 ? rhi : (rlo == mn ? mx : -rlo)
+        if llo >= 0 && lhi < mag {
+            olo = llo
+            ohi = lhi
+        } else {
+            olo = llo < 0 ? -(mag - 1) : 0
+            ohi = lhi > 0 ? (mag - 1) : 0
+        }
+    } else if op == VI_OP_BAND || op == VI_OP_BOR || op == VI_OP_BXOR {
+        if !vi_eval_bitwise(op, llo, lhi, rlo, rhi, &olo, &ohi) { return 0 }
+    } else if op == VI_OP_SHL {
+        if rlo < 0 || rhi >= 63 { req.overflow = 1; return 0 }
+        if llo == lhi && rlo == rhi {
+            olo = int(u64(llo) << u64(rlo))
+            ohi = olo
+        } else if llo >= 0 && lhi <= (mx >> rhi) {
+            olo = llo << rlo
+            ohi = lhi << rhi
+        } else {
+            req.overflow = 1; req.out_lo = mn; req.out_hi = mx; return 1
+        }
+    } else if op == VI_OP_SHR {
+        if rlo < 0 || rhi >= 64 { return 0 }
+        if vi_is_unsigned(vt) && llo >= 0 {
+            olo = int(u64(llo) >> u64(rhi))
+            ohi = int(u64(lhi) >> u64(rlo))
+        } else {
+            olo = vi_min4(llo >> rlo, llo >> rhi, lhi >> rlo, lhi >> rhi)
+            ohi = vi_max4(llo >> rlo, llo >> rhi, lhi >> rlo, lhi >> rhi)
+        }
+    } else if op == VI_OP_JOIN {
+        olo = llo < rlo ? llo : rlo
+        ohi = lhi > rhi ? lhi : rhi
+    } else if op == VI_OP_MEET {
+        olo = llo > rlo ? llo : rlo
+        ohi = lhi < rhi ? lhi : rhi
+        if olo > ohi { return 0 }
+    } else if op == VI_OP_WIDEN {
+        olo = rlo < llo ? tmin : llo
+        ohi = rhi > lhi ? tmax : lhi
+    } else {
+        return 0
+    }
+    if vt > 0 && op != VI_OP_JOIN && op != VI_OP_MEET && op != VI_OP_WIDEN && (olo < tmin || ohi > tmax) {
+        req.overflow = 1
+    }
+    req.out_lo = olo
+    req.out_hi = ohi
+    return 1
+}

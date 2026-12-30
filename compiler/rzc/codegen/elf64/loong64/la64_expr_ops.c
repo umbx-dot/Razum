@@ -49,8 +49,14 @@ void la64_emit_addr(LA64Ctx *ctx, const Expression *expr) {
         la64_emit_expr(ctx, expr->index.index);
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
         if (esize > 1) {
-            la64_li64(c, 12, (uint64_t)esize);
-            la64_b4(c, 0x001DB084u);
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                uint32_t sh = 0, t = (uint32_t)esize;
+                while (t > 1u) { t >>= 1; sh++; }
+                la64_b4(c, 0x00410000u | (sh << 10) | (4u << 5) | 4u);
+            } else {
+                la64_li64(c, 12, (uint64_t)esize);
+                la64_b4(c, 0x001DB084u);
+            }
         }
         la64_pop_a1(c);
         la64_b4(c, 0x00109484u);

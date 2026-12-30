@@ -48,6 +48,23 @@ func rz_insert_package(project *RzProject, alias string, url string, tag string)
     return updated
 }
 
+func rz_insert_path_package(project *RzProject, alias string, path string) string {
+    var source string = project.manifest_text
+    var parsed *RzDocument = rz_parse(source, i32(length(source)), project.file)
+    var dependencies *RzTomlNode = rz_lookup(parsed.root, "dependencies")
+    var updated string
+    if dependencies != nil && dependencies.form == TOML_INLINE {
+        var start i32 = dependencies.start + 1
+        var parts []string = {rz_range(source, 0, start), " ", alias, " = { path = \"", path, "\" }", dependencies.size > 0 ? "," : "", " ", string(&source[start])}
+        updated = rz_concat(parts)
+    } else {
+        var parts []string = {source, "\n[dependencies.", alias, "]\npath = \"", path, "\"\n"}
+        updated = rz_concat(parts)
+    }
+    rz_free_document(parsed)
+    return updated
+}
+
 func rz_replace_tag(project *RzProject, alias string, tag string) string {
     var source string = project.manifest_text
     var parsed *RzDocument = rz_parse(source, i32(length(source)), project.file)

@@ -101,17 +101,29 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>directory</code></td><td><code>Directory</code></td></tr><tr><td><code>path</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func open_directory(directory Directory, path string) bool {
-    directory.handle = system_call(SYS_OPENAT, AT_FDCWD, int(path), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0)
-    directory.used = 0
-    directory.position = 0
-    directory.entry = -1
-    if directory.handle &lt; 0 {
-        directory.handle = -1
+    directory.handle = darwin_opendir(int((*char)(path)))
+    directory.entry_is_dir = false
+    directory.entry_len = 0
+    directory.base_len = 0
+    if directory.handle == 0 {
         return false
     }
+    var n int = length(path)
+    if n &gt;= 1024 {
+        n = 1023
+    }
+    for i := 0; i &lt; n; i++ {
+        directory.entry_path[i] = path[i]
+    }
+    if n &gt; 0 &amp;&amp; directory.entry_path[n - 1] != &quot;/&quot; {
+        directory.entry_path[n] = &quot;/&quot;
+        n++
+    }
+    directory.entry_path[n] = &quot;\0&quot;
+    directory.base_len = n
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/open_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/open_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/open_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/open_directory.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/darwin/open_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/directory/darwin/open_directory.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/open_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/open_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/open_directory.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/open_directory.rz:6</a></p>
 
   </main>
 </div>

@@ -101,7 +101,7 @@
 <p>None.</p><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_wait() {
-    if gui.offscreen || gui.quit {
+    if gui.offscreen || gui.quit || gui_darwin.is_ios {
         return
     }
     var delay i32 = -1
@@ -114,17 +114,9 @@
     if !gui.hidden &amp;&amp; gui.wake_delay &gt; 0 &amp;&amp; (delay &lt; 0 || gui.wake_delay &lt; delay) {
         delay = gui.wake_delay
     }
-    if gui_desktop.backend == GUI_WAYLAND {
-        gui_wl_wait(delay)
-        return
-    }
-    var ready i32 = gui_poll_event(delay)
-    for events := i32(0); events &lt; 128 &amp;&amp; ready &gt; 0 &amp;&amp; !gui.quit; events++ {
-        gui_x11_event()
-        ready = gui.quit ? 0 : gui_poll_event(0)
-    }
+    gui_macos_poll(delay)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_wait.rz#L8" target="_blank" rel="noopener">libraries/gui/window/linux/gui_wait.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_wait.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_wait.rz:10</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_wait.rz#L5" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_wait.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_wait.rz#L8" target="_blank" rel="noopener">libraries/gui/window/linux/gui_wait.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_wait.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_wait.rz:10</a></p>
 
   </main>
 </div>

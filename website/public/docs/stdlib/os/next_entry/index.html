@@ -101,36 +101,44 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>directory</code></td><td><code>Directory</code></td></tr><tr><td><code>name</code></td><td><code>[]char</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func next_entry(directory Directory, name []char) bool {
-    for directory.handle &gt;= 0 {
-        if directory.position &gt;= directory.used {
-            var got int = system_call(SYS_GETDENTS64, directory.handle, int(&amp;directory.buffer[0]), directory.buffer.length, 0)
-            if got &lt;= 0 {
-                break
-            }
-            directory.used = got
-            directory.position = 0
+    for directory.handle != 0 {
+        var ent int = darwin_readdir(directory.handle)
+        if ent == 0 {
+            break
         }
-        var at int = directory.position
-        var size int = LINUX_BIG_ENDIAN ? int(directory.buffer[at + 16]) &lt;&lt; 8 | int(directory.buffer[at + 17]) : int(directory.buffer[at + 16]) | int(directory.buffer[at + 17]) &lt;&lt; 8
-        directory.entry = at
-        directory.position = at + size
-        var start int = at + 19
-        var is_dot bool = directory.buffer[start] == &quot;.&quot; &amp;&amp; (directory.buffer[start + 1] == &quot;\0&quot; || directory.buffer[start + 1] == &quot;.&quot; &amp;&amp; directory.buffer[start + 2] == &quot;\0&quot;)
+        var raw *byte = (*byte)(ent)
+        var kind int = int(raw[20])
+        var dname *char = (*char)(ent + 21)
+        var is_dot bool = dname[0] == &quot;.&quot; &amp;&amp; (dname[1] == &quot;\0&quot; || dname[1] == &quot;.&quot; &amp;&amp; dname[2] == &quot;\0&quot;)
         if !is_dot {
             var count int = 0
-            for directory.buffer[start + count] != &quot;\0&quot; &amp;&amp; count &lt; name.length - 1 {
-                name[count] = directory.buffer[start + count]
+            for dname[count] != &quot;\0&quot; &amp;&amp; count &lt; name.length - 1 {
+                name[count] = dname[count]
                 count++
             }
             name[count] = &quot;\0&quot;
+            var plen int = directory.base_len
+            var j int = 0
+            for dname[j] != &quot;\0&quot; &amp;&amp; plen + j &lt; directory.entry_path.length - 1 {
+                directory.entry_path[plen + j] = dname[j]
+                j++
+            }
+            directory.entry_path[plen + j] = &quot;\0&quot;
+            directory.entry_len = plen + j
+            if kind != DT_UNKNOWN {
+                directory.entry_is_dir = kind == DT_DIR
+            } else {
+                var st DarwinStat
+                directory.entry_is_dir = darwin_stat(int(&amp;directory.entry_path[0]), int(&amp;st)) == 0 &amp;&amp; (int(st.mode) &amp; S_IFMT) == S_IFDIR
+            }
             return true
         }
     }
-    directory.entry = -1
+    directory.entry_len = 0
     name[0] = &quot;\0&quot;
     return false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/next_entry.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/next_entry.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/next_entry.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/next_entry.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/darwin/next_entry.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/darwin/next_entry.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/next_entry.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/next_entry.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/next_entry.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/next_entry.rz:6</a></p>
 
   </main>
 </div>

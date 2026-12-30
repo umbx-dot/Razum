@@ -1,0 +1,82 @@
+import (
+    crypt
+    base.list_paths
+    base.file_bytes
+    base.text
+)
+
+func rz_bytes_hex(data *byte, count i32) string {
+    var digits string = "0123456789abcdef"
+    var out *char = new(char, count * 2 + 1)
+    if out == nil {
+        rz_fail("out of memory")
+    }
+    for i := i32(0); i < count; i++ {
+        var b i32 = i32(data[i])
+        out[i * 2] = digits[(b >> 4) & 15]
+        out[i * 2 + 1] = digits[b & 15]
+    }
+    out[count * 2] = "\0"
+    return string(out)
+}
+
+func rz_relative_entry(root string, full string) string {
+    var root_len i32 = i32(length(root))
+    var full_len i32 = i32(length(full))
+    if full_len > root_len && starts_with(full, root) {
+        var offset i32 = root_len
+        if full[offset] == "/" || full[offset] == "\\" {
+            offset++
+        }
+        return rz_range(full, offset, full_len - offset)
+    }
+    return full
+}
+
+func rz_checksum_append_file(payload *RzBytes, root string, full string) {
+    var data RzBytes
+    if !rz_read_file(full, &data) {
+        return
+    }
+    var rel string = rz_relative_entry(root, full)
+    rz_append(payload, rel)
+    var zero byte = 0
+    rz_append_bytes(payload, &zero, 1)
+    rz_append(payload, rz_decimal(int(data.size)))
+    rz_append_bytes(payload, &zero, 1)
+    rz_append_bytes(payload, data.data, data.size)
+    rz_append_bytes(payload, &zero, 1)
+    free(data.data)
+}
+
+func rz_package_checksum(root string) string {
+    var payload RzBytes
+    var manifest string = rz_join(root, "razum.toml")
+    if rz_path_kind(manifest, true) == PATH_FILE {
+        rz_checksum_append_file(&payload, root, manifest)
+    }
+    var paths RzList
+    if rz_list_paths(root, string((*char)(nil)), string((*char)(nil)), true, true, &paths) {
+        for i := i32(0); i < paths.count; i++ {
+            rz_checksum_append_file(&payload, root, string((*char)(paths.items[i])))
+        }
+    }
+    if paths.items != nil {
+        free(paths.items)
+    }
+    var digest [32]byte
+    var ptr *byte = payload.size > 0 ? payload.data : (*byte)("")
+    _ = sha256(digest, ptr, int(payload.size))
+    if payload.data != nil {
+        free(payload.data)
+    }
+    return rz_bytes_hex(&digest[0], 32)
+}
+
+func rz_short_hex(value string) string {
+    var n i32 = i32(length(value))
+    if n == 0 {
+        return "none"
+    }
+    return n > 12 ? rz_range(value, 0, 12) : value
+}

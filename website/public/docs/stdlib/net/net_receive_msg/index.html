@@ -104,64 +104,43 @@
     if message == nil || message.buffer_count &lt; 0 || message.buffer_count &gt; 64 || message.buffer_count &gt; 0 &amp;&amp; message.buffers == nil {
         return NET_INVALID
     }
-    if LINUX_32BIT {
-        var iov [64]LinuxIoVec32
-        for i := i32(0); i &lt; message.buffer_count; i++ {
-            if message.buffers[i].length &lt; 0 {
-                return NET_INVALID
+    if message.control != nil &amp;&amp; message.control_length &gt; 0 {
+        return NET_UNSUPPORTED
+    }
+    if message.buffer_count == 0 {
+        return message.address != nil ?
+            net_receive_from_flags(socket, nil, 0, message.address, flags) :
+            net_receive_flags(socket, nil, 0, flags)
+    }
+    if message.buffer_count == 1 {
+        if message.buffers[0].length &lt; 0 {
+            return NET_INVALID
+        }
+        return message.address != nil ?
+            net_receive_from_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), message.address, flags) :
+            net_receive_flags(socket, message.buffers[0].data, i32(message.buffers[0].length), flags)
+    }
+    var total i32 = net_msg_total(message.buffers, message.buffer_count)
+    if total &lt; 0 {
+        return NET_INVALID
+    }
+    var merged []byte = make([]byte, total &gt; 0 ? total : 1)
+    var got i32 = message.address != nil ?
+        net_receive_from_flags(socket, &amp;merged[0], total, message.address, flags) :
+        net_receive_flags(socket, &amp;merged[0], total, flags)
+    if got &gt; 0 {
+        var at i32 = 0
+        for i := i32(0); i &lt; message.buffer_count &amp;&amp; at &lt; got; i++ {
+            for j := i32(0); j &lt; i32(message.buffers[i].length) &amp;&amp; at &lt; got; j++ {
+                message.buffers[i].data[j] = merged[at]
+                at++
             }
-            iov[i].data = u32(int(message.buffers[i].data))
-            iov[i].length = u32(message.buffers[i].length)
         }
-        var hdr LinuxMsgHdr32
-        if message.address != nil {
-            message.address.length = i32(message.address.bytes.length)
-            hdr.name = u32(int(&amp;message.address.bytes[0]))
-            hdr.name_length = u32(message.address.length)
-        }
-        if message.buffer_count &gt; 0 {
-            hdr.iov = u32(int(&amp;iov[0]))
-            hdr.iov_count = u32(message.buffer_count)
-        }
-        if message.control != nil &amp;&amp; message.control_length &gt; 0 {
-            hdr.control = u32(int(message.control))
-            hdr.control_length = u32(message.control_length)
-        }
-        var got int = system_call(SYS_RECVMSG, socket, int(&amp;hdr), int(flags), 0)
-        message.flags = hdr.flags
-        if got &gt;= 0 {
-            if message.address != nil {
-                message.address.length = i32(hdr.name_length)
-            }
-            message.control_length = i32(hdr.control_length)
-        } else if message.address != nil {
-            message.address.length = 0
-        }
-        return i32(got)
     }
-    var hdr64 LinuxMsgHdr64
-    if message.address != nil {
-        message.address.length = i32(message.address.bytes.length)
-        hdr64.name = &amp;message.address.bytes[0]
-        hdr64.name_length = u32(message.address.length)
-    }
-    hdr64.iov = message.buffers
-    hdr64.iov_count = u64(message.buffer_count)
-    hdr64.control = message.control
-    hdr64.control_length = u64(message.control_length &gt; 0 ? message.control_length : 0)
-    var got64 int = system_call(SYS_RECVMSG, socket, int(&amp;hdr64), int(flags), 0)
-    message.flags = hdr64.flags
-    if got64 &gt;= 0 {
-        if message.address != nil {
-            message.address.length = i32(hdr64.name_length)
-        }
-        message.control_length = i32(hdr64.control_length)
-    } else if message.address != nil {
-        message.address.length = 0
-    }
-    return i32(got64)</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_msg.rz#L78" target="_blank" rel="noopener">libraries/net/socket/linux/net_msg.rz:78</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_msg.rz#L86" target="_blank" rel="noopener">libraries/net/socket/windows/net_msg.rz:86</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/LinuxIoVec32/">LinuxIoVec32</a></li><li><a href="/docs/stdlib/net/LinuxMsgHdr64/">LinuxMsgHdr64</a></li><li><a href="/docs/stdlib/net/LinuxMsgHdr32/">LinuxMsgHdr32</a></li><li><a href="/docs/stdlib/net/net_send_msg/">net_send_msg</a></li><li><a href="/docs/stdlib/net/net_send_vectored/">net_send_vectored</a></li><li><a href="/docs/stdlib/net/net_receive_vectored/">net_receive_vectored</a></li></ul>
+    return got
+}</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_msg.rz#L57" target="_blank" rel="noopener">libraries/net/socket/darwin/net_msg.rz:57</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_msg.rz#L78" target="_blank" rel="noopener">libraries/net/socket/linux/net_msg.rz:78</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_msg.rz#L86" target="_blank" rel="noopener">libraries/net/socket/windows/net_msg.rz:86</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_msg_total/">net_msg_total</a></li><li><a href="/docs/stdlib/net/net_send_msg/">net_send_msg</a></li><li><a href="/docs/stdlib/net/net_send_vectored/">net_send_vectored</a></li><li><a href="/docs/stdlib/net/net_receive_vectored/">net_receive_vectored</a></li></ul>
 
   </main>
 </div>

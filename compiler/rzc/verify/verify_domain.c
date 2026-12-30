@@ -2,24 +2,59 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 bool v_add_ok(int64_t a, int64_t b, int64_t *out) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    NativeVerifyBinopRequest req = {
+        .op = OP_ADD, .value_type = TYPE_LONG, .lhs_lo = a, .lhs_hi = a, .rhs_lo = b, .rhs_hi = b,
+    };
+    if (rzc_verify_interval_binop(&req) == 0 || req.overflow != 0) {
+        return false;
+    }
+    *out = req.out_lo;
+    return true;
+#else
     if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) {
         return false;
     }
     *out = (int64_t)((uint64_t)a + (uint64_t)b);
     return true;
+#endif
 }
 
 bool v_sub_ok(int64_t a, int64_t b, int64_t *out) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    NativeVerifyBinopRequest req = {
+        .op = OP_SUBTRACT, .value_type = TYPE_LONG, .lhs_lo = a, .lhs_hi = a, .rhs_lo = b, .rhs_hi = b,
+    };
+    if (rzc_verify_interval_binop(&req) == 0 || req.overflow != 0) {
+        return false;
+    }
+    *out = req.out_lo;
+    return true;
+#else
     if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) {
         return false;
     }
     *out = (int64_t)((uint64_t)a - (uint64_t)b);
     return true;
+#endif
 }
 
 bool v_mul_ok(int64_t a, int64_t b, int64_t *out) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    NativeVerifyBinopRequest req = {
+        .op = OP_MULTIPLY, .value_type = TYPE_LONG, .lhs_lo = a, .lhs_hi = a, .rhs_lo = b, .rhs_hi = b,
+    };
+    if (rzc_verify_interval_binop(&req) == 0 || req.overflow != 0) {
+        return false;
+    }
+    *out = req.out_lo;
+    return true;
+#else
     if (a == 0 || b == 0) {
         *out = 0;
         return true;
@@ -33,6 +68,7 @@ bool v_mul_ok(int64_t a, int64_t b, int64_t *out) {
     }
     *out = (int64_t)((uint64_t)a * (uint64_t)b);
     return true;
+#endif
 }
 
 void vtype_bounds(ValueType type, int64_t *lo, int64_t *hi) {
@@ -122,6 +158,28 @@ void vstate_kill_var(VState *s, int idx) {
 
 void vstate_close(VState *s) {
     if (s->unsat) { return; }
+#ifdef RAZUM_NATIVE_FRONTEND
+    int n = s->count;
+    if (n <= 0) { return; }
+    int64_t lo[V_MAX_VARS];
+    int64_t hi[V_MAX_VARS];
+    for (int i = 0; i < n; i++) {
+        lo[i] = s->vars[i].lo;
+        hi[i] = s->vars[i].hi;
+    }
+    NativeVerifyDbmRequest req = {
+        .count = n, .stride = V_MAX_VARS, .inf = V_INF,
+        .diff = &s->diff[0][0], .lo = lo, .hi = hi, .unsat = 0,
+    };
+    if (rzc_verify_dbm_close(&req) != 0 || req.unsat != 0) {
+        s->unsat = true;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        s->vars[i].lo = lo[i];
+        s->vars[i].hi = hi[i];
+    }
+#else
     int n = s->count;
     for (int k = 0; k < n; k++) {
         for (int i = 0; i < n; i++) {
@@ -151,6 +209,7 @@ void vstate_close(VState *s) {
         }
         if (s->vars[i].lo > s->vars[i].hi) { s->unsat = true; return; }
     }
+#endif
 }
 
 void vstate_join(VState *dst, const VState *a, const VState *b) {
@@ -161,6 +220,26 @@ void vstate_join(VState *dst, const VState *a, const VState *b) {
     if (b->count < n) { n = b->count; }
     dst->count = n;
     dst->unsat = false;
+#ifdef RAZUM_NATIVE_FRONTEND
+    if (n <= 0) { return; }
+    int64_t alo[V_MAX_VARS], ahi[V_MAX_VARS], blo[V_MAX_VARS], bhi[V_MAX_VARS];
+    int64_t dlo[V_MAX_VARS], dhi[V_MAX_VARS];
+    for (int i = 0; i < n; i++) {
+        alo[i] = a->vars[i].lo; ahi[i] = a->vars[i].hi;
+        blo[i] = b->vars[i].lo; bhi[i] = b->vars[i].hi;
+    }
+    NativeVerifyDbmJoinRequest req = {
+        .count = n, .stride = V_MAX_VARS, .a_unsat = 0, .b_unsat = 0,
+        .a_diff = (int64_t *)&a->diff[0][0], .b_diff = (int64_t *)&b->diff[0][0],
+        .dst_diff = &dst->diff[0][0],
+        .a_lo = alo, .a_hi = ahi, .b_lo = blo, .b_hi = bhi, .dst_lo = dlo, .dst_hi = dhi,
+    };
+    rzc_verify_dbm_join(&req);
+    for (int i = 0; i < n; i++) {
+        dst->vars[i].lo = dlo[i];
+        dst->vars[i].hi = dhi[i];
+    }
+#else
     for (int i = 0; i < n; i++) {
         dst->vars[i].lo = a->vars[i].lo < b->vars[i].lo ? a->vars[i].lo : b->vars[i].lo;
         dst->vars[i].hi = a->vars[i].hi > b->vars[i].hi ? a->vars[i].hi : b->vars[i].hi;
@@ -168,10 +247,26 @@ void vstate_join(VState *dst, const VState *a, const VState *b) {
             dst->diff[i][j] = a->diff[i][j] > b->diff[i][j] ? a->diff[i][j] : b->diff[i][j];
         }
     }
+#endif
 }
 
 bool vstate_solve_model(const VState *s, int64_t *vals) {
     VState work = *s;
+#ifdef RAZUM_NATIVE_FRONTEND
+    if (work.unsat) { return false; }
+    int n = work.count;
+    if (n <= 0) { return true; }
+    int64_t lo[V_MAX_VARS], hi[V_MAX_VARS];
+    for (int i = 0; i < n; i++) {
+        lo[i] = work.vars[i].lo;
+        hi[i] = work.vars[i].hi;
+    }
+    NativeVerifyDbmSolveRequest req = {
+        .count = n, .stride = V_MAX_VARS, .inf = V_INF,
+        .diff = &work.diff[0][0], .lo = lo, .hi = hi, .out_vals = vals, .unsat = 0,
+    };
+    return rzc_verify_dbm_solve(&req) != 0;
+#else
     vstate_close(&work);
     if (work.unsat) { return false; }
     for (int i = 0; i < work.count; i++) {
@@ -184,6 +279,7 @@ bool vstate_solve_model(const VState *s, int64_t *vals) {
         if (work.unsat) { return false; }
     }
     return true;
+#endif
 }
 
 void vformat_model(const VState *s, const int64_t *vals, char *out, size_t cap) {

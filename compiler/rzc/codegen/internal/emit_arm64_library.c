@@ -1,4 +1,5 @@
 #include "codegen/internal/internal.h"
+#include "codegen/internal/internal_peephole.h"
 
 #ifdef RAZUM_ARM64_ENCODER
 #include <limits.h>
@@ -60,6 +61,7 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
         last_label = internal_label(&lowered);
         internal_instruction(&lowered, ENCODER_LABEL, last_label, 0);
     }
+    internal_peephole_optimize(&lowered);
     size_t instructions = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t exports = symbols.length / sizeof(EncoderObjectSymbol);
     size_t soname = shared_name == NULL ? 0 : strlen(shared_name) + 1;

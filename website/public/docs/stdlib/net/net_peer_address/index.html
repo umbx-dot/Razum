@@ -104,14 +104,10 @@
     if address == nil {
         return NET_INVALID
     }
-    address.length = i32(address.bytes.length)
-    var result int = system_call(SYS_GETPEERNAME, socket, int(&amp;address.bytes[0]), int(&amp;address.length), 0)
-    if result &lt; 0 {
-        address.length = 0
-    }
-    return i32(result)
+    address.length = 0
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_peer_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_peer_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_peer_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_peer_address.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_peer_address.rz#L5" target="_blank" rel="noopener">libraries/net/socket/darwin/net_peer_address.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_peer_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_peer_address.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_peer_address.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_peer_address.rz:6</a></p>
 
   </main>
 </div>

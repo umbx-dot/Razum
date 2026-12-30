@@ -101,12 +101,12 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>pid</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>error</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_kill_pid(pid int) error {
-    if system_call(SYS_KILL, pid, SIGKILL, 0, 0) &lt; 0 {
+    if i32(darwin_kill(pid, SIGKILL)) &lt; 0 {
         return &quot;cannot kill process&quot;
     }
     return nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_kill.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_kill.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_kill.rz#L7" target="_blank" rel="noopener">libraries/process/windows/process_kill.rz:7</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_kill.rz#L6" target="_blank" rel="noopener">libraries/process/darwin/process_kill.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_kill.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_kill.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_kill.rz#L7" target="_blank" rel="noopener">libraries/process/windows/process_kill.rz:7</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/process/process_cpu_count/">process_cpu_count</a></li></ul>
 
   </main>

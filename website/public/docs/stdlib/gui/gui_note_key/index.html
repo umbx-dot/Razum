@@ -101,10 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_note_key(key i32) {
-    if key &lt; 0 || key &gt;= 128 {
+    if key &lt; 0 || key &gt;= 256 {
         return
     }
-    gui.key_bits[key / 32] = gui.key_bits[key / 32] | u32(1) &lt;&lt; key % 32
+    if key &lt; 128 {
+        gui.key_bits[key / 32] = gui.key_bits[key / 32] | (u32(1) &lt;&lt; (key % 32))
+    }
+    gui_note_key_down(key)
 }</code></pre><h2>Source Location</h2>
 <p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/input/gui_note_key.rz#L5" target="_blank" rel="noopener">libraries/gui/input/gui_note_key.rz:5</a></p>
 

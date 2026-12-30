@@ -1,0 +1,178 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+    gui.glass
+    gui.window
+)
+
+var gui_ov_rects [16]GuiInputRect
+var gui_ov_region_count i32 = 0
+
+func gui_overlay_begin_regions() {
+    gui_ov_region_count = 0
+}
+
+func gui_overlay_add_region(x float, y float, w float, h float) {
+    if gui_ov_region_count >= 16 || w <= 0 || h <= 0 {
+        return
+    }
+    var rx i32 = i32(x)
+    var ry i32 = i32(y)
+    var rw i32 = i32(w)
+    var rh i32 = i32(h)
+    if rx < 0 {
+        rw += rx
+        rx = 0
+    }
+    if ry < 0 {
+        rh += ry
+        ry = 0
+    }
+    if gui.width > 0 && rx + rw > gui.width {
+        rw = gui.width - rx
+    }
+    if gui.height > 0 && ry + rh > gui.height {
+        rh = gui.height - ry
+    }
+    if rw <= 0 || rh <= 0 {
+        return
+    }
+    var idx i32 = gui_ov_region_count
+    gui_ov_rects[idx].x = rx
+    gui_ov_rects[idx].y = ry
+    gui_ov_rects[idx].width = rw
+    gui_ov_rects[idx].height = rh
+    gui_ov_region_count++
+}
+
+func gui_overlay_point_in_region(px float, py float) bool {
+    var ix i32 = i32(px)
+    var iy i32 = i32(py)
+    for i := i32(0); i < gui_ov_region_count; i++ {
+        var r *GuiInputRect = &gui_ov_rects[i]
+        if ix >= r.x && ix <= r.x + r.width && iy >= r.y && iy <= r.y + r.height {
+            return true
+        }
+    }
+    return false
+}
+
+func gui_overlay_sync_regions() bool {
+    return gui_set_overlay_input_regions(gui_ov_rects, gui_ov_region_count)
+}
+
+func gui_draw_outlined_text(x float, y float, font i32, text string, color u32, outline u32) {
+    if text.length <= 0 {
+        return
+    }
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    if length <= 0 {
+        return
+    }
+    var oc u32 = outline != 0 ? outline : u32(4278190080)
+    gui_text_at(x - 1, y, font, start, length, oc)
+    gui_text_at(x + 1, y, font, start, length, oc)
+    gui_text_at(x, y - 1, font, start, length, oc)
+    gui_text_at(x, y + 1, font, start, length, oc)
+    gui_text_at(x, y, font, start, length, color)
+}
+
+func gui_draw_pixel_box(x float, y float, w float, h float, fill u32, border u32) {
+    gui_fill(x, y, w, h, 0, u32(4278190080))
+    if w > 2 && h > 2 {
+        gui_fill(x + 1, y + 1, w - 2, h - 2, 0, border)
+    }
+    if w > 4 && h > 4 {
+        gui_fill(x + 2, y + 2, w - 4, h - 4, 0, fill)
+    }
+}
+
+func gui_draw_corner_box(x float, y float, w float, h float, corner_len float, thickness float, color u32) {
+    var cl float = corner_len > 2 ? corner_len : 10.0
+    if cl > w * 0.45 {
+        cl = w * 0.45
+    }
+    if cl > h * 0.45 {
+        cl = h * 0.45
+    }
+    var t float = thickness > 0.5 ? thickness : 1.5
+    gui_line(x, y, x + cl, y, t, color)
+    gui_line(x, y, x, y + cl, t, color)
+    gui_line(x + w - cl, y, x + w, y, t, color)
+    gui_line(x + w, y, x + w, y + cl, t, color)
+    gui_line(x, y + h, x + cl, y + h, t, color)
+    gui_line(x, y + h - cl, x, y + h, t, color)
+    gui_line(x + w - cl, y + h, x + w, y + h, t, color)
+    gui_line(x + w, y + h - cl, x + w, y + h, t, color)
+}
+
+func gui_watermark(title string, subtitle string, x float, y float) {
+    var tw float = gui_measure_text(GUI_STRONG, title)
+    var sw float = subtitle.length > 0 ? gui_measure_text(GUI_SMALL, subtitle) + 18.0 : 0.0
+    var w float = tw + sw + 28.0
+    var h float = 30.0
+    gui_shadow(x, y + 2, w, h, 6, 12, gui_fade(gui.theme.shadow, 0.7))
+    gui_glass_rect(x, y, w, h, 6, 10, gui_fade(gui.theme.surface, 0.88))
+    gui_fill(x + 1, y, w - 2, 2, 1, gui.theme.accent)
+    gui_stroke(x, y, w, h, 6, 1, gui.theme.border)
+    gui_draw_text(x + 12, y + (h - gui.line_heights[GUI_STRONG]) * 0.5 + 1, GUI_STRONG, title, gui.theme.text)
+    if subtitle.length > 0 {
+        gui_line(x + tw + 20, y + 7, x + tw + 20, y + h - 7, 1, gui.theme.border)
+        gui_draw_text(x + tw + 28, y + (h - gui.line_heights[GUI_SMALL]) * 0.5 + 1, GUI_SMALL, subtitle, gui.theme.muted)
+    }
+    gui_overlay_add_region(x, y, w, h)
+}
+
+func gui_hud_list_begin(title string, x float, y float, width float) {
+    var w float = width > 120 ? width : 210.0
+    var hdr_h float = 26.0
+    gui_fill(x, y, w, hdr_h, 5, gui_fade(gui.theme.raised, 0.92))
+    gui_fill(x + 1, y, w - 2, 2, 1, gui.theme.accent)
+    gui_stroke(x, y, w, hdr_h, 5, 1, gui.theme.border)
+    gui_draw_text(x + 10, y + (hdr_h - gui.line_heights[GUI_SMALL]) * 0.5 + 1, GUI_SMALL, title, gui.theme.text)
+    if gui.depth < gui.boxes.length - 1 {
+        gui.depth++
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    box.row = false
+    box.x = x
+    box.y = y + hdr_h + 2
+    box.outer_width = w
+    box.width = w
+    box.cursor = 0
+    box.extent = 0
+    box.gap = 2
+    box.padding = 0
+    box.background = -1
+    box.count = 0
+    gui_overlay_add_region(x, y, w, hdr_h)
+}
+
+func gui_hud_list_item(name string, state string, accent bool) {
+    var h float = 24.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 3, gui_fade(gui.theme.surface, 0.88))
+    if accent {
+        gui_fill(x, y + 3, 2, h - 6, 1, gui.theme.accent)
+    }
+    gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, name, gui.theme.text)
+    if state.length > 0 {
+        var sw float = gui_measure_text(GUI_SMALL, state)
+        gui_draw_text(x + w - sw - 8, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, state, accent ? gui.theme.accent : gui.theme.muted)
+    }
+}
+
+func gui_hud_list_end() {
+    if gui.depth > 0 {
+        gui.depth--
+    }
+}

@@ -104,10 +104,10 @@
     if length &lt; 0 || length &gt; 0 &amp;&amp; data == nil {
         return NET_INVALID
     }
-    return i32(system_call6(SYS_SENDTO, socket, int(data), length, flags | i32(MSG_NOSIGNAL), 0, 0))
+    return net_darwin_result(darwin_sendto(socket, int(data), length, net_darwin_msg_flags(flags), 0, 0))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L30" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:30</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L47" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:47</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_peek/">net_peek</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_to_flags/">net_send_to_flags</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_receive_flags.rz#L52" target="_blank" rel="noopener">libraries/net/socket/darwin/net_receive_flags.rz:52</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L30" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:30</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L47" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:47</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_darwin_msg_flags/">net_darwin_msg_flags</a></li><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_peek/">net_peek</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_to_flags/">net_send_to_flags</a></li></ul>
 
   </main>
 </div>

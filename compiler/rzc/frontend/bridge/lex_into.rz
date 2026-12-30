@@ -14,6 +14,10 @@ import (
     checking.fold_int
     checking.narrow_range
     checking.type_name_lookup
+    checking.struct_pack
+    checking.type_rules
+    checking.type_store
+    checking.const_fold
     common.target_cpu
     doc.doc_run
     format.fmt_lines
@@ -21,9 +25,17 @@ import (
     optimizer.const_divide
     optimizer.ipa_summary
     optimizer.opt_fold
+    optimizer.peephole_ir
     optimizer.peephole_x64
     optimizer.peephole_run
     optimizer.regalloc
+    verify.interval_ops
+    verify.interval_arith
+    verify.interval_refine
+    verify.safety_check
+    verify.dbm_close
+    verify.dbm_model
+    verify.interval_eval
 )
 
 type LexReport struct {

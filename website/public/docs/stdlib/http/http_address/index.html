@@ -118,21 +118,22 @@
     }
     address[2] = byte(port &gt;&gt; 8)
     address[3] = byte(port)
-    var family *u16 = (*u16)(&amp;address[0])
     if net_parse_ipv4(text, 0, address, 4) {
-        *family = u16(AF_INET)
+        address[0] = 16
+        address[1] = byte(AF_INET)
         return i32(AF_INET)
     }
     for index := i32(4); index &lt; 8; index++ {
         address[index] = 0
     }
     if address.length &gt;= 28 &amp;&amp; net_parse_ipv6(text, address, 8) {
-        *family = u16(AF_INET6)
+        address[0] = 28
+        address[1] = byte(AF_INET6)
         return i32(AF_INET6)
     }
     return 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_address.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_address.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_address.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_address.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_address.rz#L7" target="_blank" rel="noopener">libraries/http/server/darwin/http_address.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_address.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_address.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_address.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_address.rz:7</a></p>
 
   </main>
 </div>

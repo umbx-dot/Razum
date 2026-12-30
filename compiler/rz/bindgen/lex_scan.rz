@@ -1,0 +1,84 @@
+import (
+    bindgen.lex
+)
+
+func bg_lex(src string, size i32, tokens *BgTokens) {
+    var i i32 = 0
+    var line i32 = 1
+    var at_bol bool = true
+    for i < size {
+        var ch char = src[i]
+        if ch == "\n" {
+            line++
+            i++
+            at_bol = true
+            continue
+        }
+        if ch == " " || ch == "\t" || ch == "\r" || ch == char(12) {
+            i++
+            continue
+        }
+        if ch == "/" && i + 1 < size && src[i + 1] == "/" {
+            i += 2
+            for i < size && src[i] != "\n" {
+                i++
+            }
+            continue
+        }
+        if ch == "/" && i + 1 < size && src[i + 1] == "*" {
+            i += 2
+            for i + 1 < size && !(src[i] == "*" && src[i + 1] == "/") {
+                if src[i] == "\n" {
+                    line++
+                }
+                i++
+            }
+            i = i + 1 < size ? i + 2 : size
+            continue
+        }
+        if at_bol && ch == "#" {
+            bg_lex_define(src, size, &i, &line, tokens)
+            at_bol = false
+            continue
+        }
+        at_bol = false
+        if ch == "\"" {
+            bg_lex_quoted(src, size, &i, &line, "\"", BG_STRING, tokens)
+            continue
+        }
+        if ch == char(39) {
+            bg_lex_quoted(src, size, &i, &line, char(39), BG_CHAR, tokens)
+            continue
+        }
+        if bg_is_alpha(ch) {
+            var start i32 = i
+            for i < size && bg_is_alnum(src[i]) {
+                i++
+            }
+            bg_push_tok(tokens, BG_IDENT, rz_range(src, start, i - start), line)
+            continue
+        }
+        if bg_is_digit(ch) {
+            bg_lex_number(src, size, &i, line, tokens)
+            continue
+        }
+        if ch == "." && i + 2 < size && src[i + 1] == "." && src[i + 2] == "." {
+            bg_push_tok(tokens, BG_PUNCT, "...", line)
+            i += 3
+            continue
+        }
+        if i + 1 < size {
+            var nx char = src[i + 1]
+            if (ch == "<" && nx == "<") || (ch == ">" && nx == ">") || (ch == "<" && nx == "=") || (ch == ">" && nx == "=") ||
+               (ch == "=" && nx == "=") || (ch == "!" && nx == "=") || (ch == "&" && nx == "&") || (ch == "|" && nx == "|") ||
+               (ch == "-" && nx == ">") {
+                bg_push_tok(tokens, BG_PUNCT, rz_range(src, i, 2), line)
+                i += 2
+                continue
+            }
+        }
+        bg_push_tok(tokens, BG_PUNCT, rz_range(src, i, 1), line)
+        i++
+    }
+    bg_push_tok(tokens, BG_EOF, "", line)
+}

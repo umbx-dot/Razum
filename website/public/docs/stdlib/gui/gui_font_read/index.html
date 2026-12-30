@@ -101,27 +101,30 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr><tr><td><code>result</code></td><td><code>**byte</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_font_read(path string, result **byte) i32 {
-    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(path), O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0)
+    var file int = darwin_open(int((*char)(path)), O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0)
     if file &lt; 0 {
         return 0
     }
-    var size int = system_call(SYS_LSEEK, file, 0, SEEK_END, 0)
+    var size int = darwin_lseek(file, 0, SEEK_END)
     var bytes *byte = nil
-    if size &gt;= 12 &amp;&amp; size &lt;= 16777216 &amp;&amp; system_call(SYS_LSEEK, file, 0, SEEK_SET, 0) == 0 {
+    if size &gt;= 12 &amp;&amp; size &lt;= 16777216 &amp;&amp; darwin_lseek(file, 0, SEEK_SET) == 0 {
         bytes = new(byte, size)
     }
     var used int = 0
     for bytes != nil &amp;&amp; used &lt; size {
-        var count int = system_call(SYS_READ, file, int(&amp;bytes[used]), size - used, 0)
-        if count == EINTR {
-            continue
+        var count int = darwin_read(file, int(&amp;bytes[used]), size - used)
+        if count &lt; 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
         }
-        if count &lt;= 0 {
+        if count == 0 {
             break
         }
         used += count
     }
-    system_call(SYS_CLOSE, file, 0, 0, 0)
+    darwin_close(file)
     if bytes == nil || used != size {
         free(bytes)
         return 0
@@ -129,7 +132,7 @@
     *result = bytes
     return i32(size)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/font/linux/gui_font_read.rz#L5" target="_blank" rel="noopener">libraries/gui/font/linux/gui_font_read.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/font/darwin/gui_font_read.rz#L6" target="_blank" rel="noopener">libraries/gui/font/darwin/gui_font_read.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/font/linux/gui_font_read.rz#L5" target="_blank" rel="noopener">libraries/gui/font/linux/gui_font_read.rz:5</a></p>
 
   </main>
 </div>

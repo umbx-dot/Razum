@@ -1,0 +1,116 @@
+import (
+    verify.interval_ops
+)
+
+type NativeVerifyConcreteRequest struct {
+    op i32
+    is_unary i32
+    lhs int
+    rhs int
+    out_val int
+    overflow i32
+}
+
+export func rzc_verify_concrete_op(req *NativeVerifyConcreteRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var op i32 = req.op
+    var a int = req.lhs
+    var b int = req.rhs
+    req.out_val = 0
+    req.overflow = 0
+    if req.is_unary != 0 {
+        if op == VI_OP_NEG {
+            if a == vi_min64() {
+                req.overflow = 1
+                return 1
+            }
+            req.out_val = -a
+            return 1
+        }
+        if op == VI_OP_NOT {
+            req.out_val = a == 0 ? 1 : 0
+            return 1
+        }
+        if op == VI_OP_BNOT {
+            req.out_val = ~a
+            return 1
+        }
+        return 0
+    }
+    var out int = 0
+    if op == VI_OP_ADD {
+        if !vi_add_ok(a, b, &out) {
+            req.overflow = 1
+            return 1
+        }
+        req.out_val = out
+        return 1
+    }
+    if op == VI_OP_SUB {
+        if !vi_sub_ok(a, b, &out) {
+            req.overflow = 1
+            return 1
+        }
+        req.out_val = out
+        return 1
+    }
+    if op == VI_OP_MUL {
+        if !vi_mul_ok(a, b, &out) {
+            req.overflow = 1
+            return 1
+        }
+        req.out_val = out
+        return 1
+    }
+    if op == VI_OP_DIV {
+        if b == 0 || (a == vi_min64() && b == -1) {
+            req.overflow = 1
+            return 0
+        }
+        req.out_val = a / b
+        return 1
+    }
+    if op == VI_OP_REM {
+        if b == 0 || (a == vi_min64() && b == -1) {
+            req.overflow = 1
+            return 0
+        }
+        req.out_val = a % b
+        return 1
+    }
+    if op == 6 {
+        req.out_val = a == b ? 1 : 0
+        return 1
+    }
+    if op == 7 {
+        req.out_val = a != b ? 1 : 0
+        return 1
+    }
+    if op == 8 {
+        req.out_val = a < b ? 1 : 0
+        return 1
+    }
+    if op == 9 {
+        req.out_val = a <= b ? 1 : 0
+        return 1
+    }
+    if op == 10 {
+        req.out_val = a > b ? 1 : 0
+        return 1
+    }
+    if op == 11 {
+        req.out_val = a >= b ? 1 : 0
+        return 1
+    }
+    if op == 12 {
+        req.out_val = (a != 0 && b != 0) ? 1 : 0
+        return 1
+    }
+    if op == 13 {
+        req.out_val = (a != 0 || b != 0) ? 1 : 0
+        return 1
+    }
+    return 0
+}

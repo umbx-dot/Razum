@@ -7,10 +7,13 @@ import (
     cli.test
     cli.verify
     cli.migrate
+    cli.bindgen
     base.manifest_path
     targets.compiler_args
     packages.add
     packages.update
+    packages.remove
+    packages.list
     targets.build
     rz_build_version
 )
@@ -27,6 +30,9 @@ func main(args []string) i32 {
     }
     if equals(command, "doc") || equals(command, "--doc") {
         return rz_doc_command(args)
+    }
+    if equals(command, "bindgen") {
+        return rz_bindgen_command(args)
     }
     if equals(command, "targets") || equals(command, "show-targets") || equals(command, "list-targets") ||
        equals(command, "--targets") || equals(command, "--show-targets") {
@@ -65,8 +71,14 @@ func main(args []string) i32 {
     var project *RzProject = rz_load_project(manifest, options.profile, options.profile_set, options.platform, options.architecture)
     var add bool = equals(command, "add")
     var update bool = equals(command, "update")
+    var remove bool = equals(command, "remove")
+    var list_deps bool = equals(command, "deps") || equals(command, "list")
+    if list_deps {
+        rz_list_packages(project)
+        return 0
+    }
     var lock int = 0
-    if add || update || project.packages.count > 0 || rz_path_kind(rz_join(project.root, "razum.lock"), true) != PATH_MISSING {
+    if add || update || remove || project.packages.count > 0 || rz_path_kind(rz_join(project.root, "razum.lock"), true) != PATH_MISSING {
         var state string = rz_join(project.root, "build")
         rz_make_directories(state)
         lock = rz_lock_file(rz_join(state, ".package-lock"))
@@ -76,11 +88,13 @@ func main(args []string) i32 {
         project = rz_load_project(manifest, options.profile, options.profile_set, options.platform, options.architecture)
     }
     options.profile = project.profile
-    if add || update {
+    if add || update || remove {
         if add {
             rz_add_package(project, options)
-        } else {
+        } else if update {
             rz_update_package(project, options)
+        } else {
+            rz_remove_package(project, options)
         }
         rz_unlock_file(lock)
         return 0

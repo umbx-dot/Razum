@@ -102,14 +102,18 @@
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func http_send_pending(connection *HttpConnection) i32 {
     for connection.outgoing_sent &lt; connection.outgoing_used {
-        var done int = system_call(SYS_WRITE, connection.socket, int(&amp;connection.outgoing[connection.outgoing_sent]), connection.outgoing_used - connection.outgoing_sent, 0)
-        if done == EAGAIN {
-            return 1
+        var done int = darwin_write(connection.socket, int(&amp;connection.outgoing[connection.outgoing_sent]), connection.outgoing_used - connection.outgoing_sent)
+        if done &lt; 0 {
+            var err int = darwin_errno()
+            if err == EAGAIN {
+                return 1
+            }
+            if err == EINTR {
+                continue
+            }
+            return 2
         }
-        if done == EINTR {
-            continue
-        }
-        if done &lt;= 0 {
+        if done == 0 {
             return 2
         }
         connection.outgoing_sent += done
@@ -118,7 +122,7 @@
     connection.outgoing = nil
     return 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_send_pending.rz#L6" target="_blank" rel="noopener">libraries/http/connection/linux/http_send_pending.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/darwin/http_send_pending.rz#L6" target="_blank" rel="noopener">libraries/http/connection/darwin/http_send_pending.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_send_pending.rz#L6" target="_blank" rel="noopener">libraries/http/connection/linux/http_send_pending.rz:6</a></p>
 
   </main>
 </div>

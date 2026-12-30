@@ -103,32 +103,64 @@
 <pre><code class="lang-razum">func http_worker_loop(argument int) {
     var worker *HttpWorker = (*HttpWorker)(argument)
     var server *HttpServer = worker.server
-    var events [128]LinuxEpollEvent
+    var capacity int = 256
+    var pfds *DarwinPollFd = new(DarwinPollFd, capacity)
+    var conns *int = new(int, capacity)
     for !server.stopping {
-        var count int = linux_epoll_wait(worker.events, events, 250)
-        for index := 0; index &lt; count; index++ {
-            var flags u32 = events[index].flags
-            var data int = int(u64(events[index].data_high) &lt;&lt; 32 | u64(events[index].data_low))
-            if data &lt; server.listeners.length {
-                http_accept_all(worker, i32(data))
-            } else {
-                http_on_event(worker, (*HttpConnection)(data), flags)
-            }
+        var lcount int = int(server.listener_count)
+        for lcount &gt; capacity {
+            var grown int = capacity * 2
+            var next_pfds *DarwinPollFd = new(DarwinPollFd, grown)
+            var next_conns *int = new(int, grown)
+            free(pfds)
+            free(conns)
+            pfds = next_pfds
+            conns = next_conns
+            capacity = grown
         }
-        var now u64 = GetTickCount64()
-        if now - worker.last_sweep &gt;= 250 {
-            worker.last_sweep = now
-            if worker == &amp;server.workers[0] {
-                http_update_date()
-            }
-            http_sweep_worker(worker, now)
+        var nfds int = 0
+        for l := 0; l &lt; lcount; l++ {
+            pfds[nfds].fd = i32(server.listeners[l].socket)
+            pfds[nfds].events = i16(POLLIN)
+            pfds[nfds].revents = 0
+            nfds++
         }
-    }
-    for worker.connections != nil {
-        http_close(worker, worker.connections)
-    }
-}</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_worker_loop.rz#L8" target="_blank" rel="noopener">libraries/http/server/linux/http_worker_loop.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_worker_loop.rz#L8" target="_blank" rel="noopener">libraries/http/server/windows/http_worker_loop.rz:8</a></p>
+        var conn_count int = 0
+        var connection *HttpConnection = worker.connections
+        for connection != nil {
+            if nfds == capacity {
+                var grown int = capacity * 2
+                var next_pfds *DarwinPollFd = new(DarwinPollFd, grown)
+                var next_conns *int = new(int, grown)
+                for i := 0; i &lt; nfds; i++ {
+                    next_pfds[i] = pfds[i]
+                }
+                for i := 0; i &lt; conn_count; i++ {
+                    next_conns[i] = conns[i]
+                }
+                free(pfds)
+                free(conns)
+                pfds = next_pfds
+                conns = next_conns
+                capacity = grown
+            }
+            pfds[nfds].fd = i32(connection.socket)
+            pfds[nfds].events = connection.outgoing != nil ? i16(POLLOUT) : i16(POLLIN)
+            pfds[nfds].revents = 0
+            conns[conn_count] = int(connection)
+            nfds++
+            conn_count++
+            connection = connection.next
+        }
+        var ready int = darwin_poll(int(pfds), nfds, 250)
+        if ready &gt; 0 {
+            for l := 0; l &lt; lcount; l++ {
+                if (pfds[l].revents &amp; i16(POLLIN)) != 0 {
+                    http_accept_all(worker, i32(l))
+                }
+            }
+            for i := 0; i &lt; conn_count; i++ {</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_worker_loop.rz#L8" target="_blank" rel="noopener">libraries/http/server/darwin/http_worker_loop.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_worker_loop.rz#L8" target="_blank" rel="noopener">libraries/http/server/linux/http_worker_loop.rz:8</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_worker_loop.rz#L8" target="_blank" rel="noopener">libraries/http/server/windows/http_worker_loop.rz:8</a></p>
 
   </main>
 </div>

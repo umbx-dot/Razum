@@ -101,17 +101,10 @@
 <p>None.</p><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_cpu_count() int {
-    var mask [128]byte
-    var size int = system_call(SYS_SCHED_GETAFFINITY, 0, mask.length, int(&amp;mask[0]), 0)
-    var count int = 0
-    for index := 0; index &lt; size; index++ {
-        for bit := i32(0); bit &lt; 8; bit++ {
-            count += int(mask[index] &gt;&gt; bit &amp; 1)
-        }
-    }
+    var count int = int(i32(darwin_sysconf(_SC_NPROCESSORS_ONLN)))
     return count &gt; 0 ? count : 1
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_kill.rz#L12" target="_blank" rel="noopener">libraries/process/linux/process_kill.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_kill.rz#L20" target="_blank" rel="noopener">libraries/process/windows/process_kill.rz:20</a></p><h2>Defined in the Same File</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_kill.rz#L13" target="_blank" rel="noopener">libraries/process/darwin/process_kill.rz:13</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_kill.rz#L12" target="_blank" rel="noopener">libraries/process/linux/process_kill.rz:12</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_kill.rz#L20" target="_blank" rel="noopener">libraries/process/windows/process_kill.rz:20</a></p><h2>Defined in the Same File</h2>
 <ul class="sym-grid"><li><a href="/docs/stdlib/process/process_kill_pid/">process_kill_pid</a></li></ul>
 
   </main>

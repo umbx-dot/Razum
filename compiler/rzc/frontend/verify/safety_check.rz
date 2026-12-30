@@ -1,0 +1,199 @@
+import (
+    verify.interval_ops
+    verify.interval_arith
+)
+
+const VS_PROVED i32 = 0
+const VS_DISPROVED i32 = 1
+const VS_UNKNOWN i32 = 2
+
+const VS_KIND_DIV i32 = 1
+const VS_KIND_OVERFLOW i32 = 2
+const VS_KIND_BOUNDS i32 = 3
+const VS_KIND_SHIFT i32 = 4
+
+type NativeVerifySafetyRequest struct {
+    kind i32
+    op i32
+    value_type i32
+    lhs_lo int
+    lhs_hi int
+    rhs_lo int
+    rhs_hi int
+    out_ce_lhs int
+    out_ce_rhs int
+}
+
+func vs_pick(lo int, hi int) int {
+    if lo <= 0 && 0 <= hi { return 0 }
+    if lo <= 1 && 1 <= hi { return 1 }
+    if lo <= -1 && -1 <= hi { return -1 }
+    return lo
+}
+
+func vs_pair_overflows(op i32, vt i32, a int, b int, tmin int, tmax int) bool {
+    var out int = 0
+    if op == VI_OP_ADD {
+        if !vi_add_ok(a, b, &out) { return true }
+        return out < tmin || out > tmax
+    }
+    if op == VI_OP_SUB {
+        if !vi_sub_ok(a, b, &out) { return true }
+        return out < tmin || out > tmax
+    }
+    if op == VI_OP_MUL {
+        if !vi_mul_ok(a, b, &out) { return true }
+        return out < tmin || out > tmax
+    }
+    if op == VI_OP_DIV {
+        if b == 0 { return true }
+        if !vi_is_unsigned(vt) && a == tmin && b == -1 { return true }
+        return false
+    }
+    return false
+}
+
+func vs_check_div(req *NativeVerifySafetyRequest, tmin int) i32 {
+    if req.rhs_lo <= 0 && req.rhs_hi >= 0 {
+        req.out_ce_lhs = vs_pick(req.lhs_lo, req.lhs_hi)
+        req.out_ce_rhs = 0
+        return VS_DISPROVED
+    }
+    if !vi_is_unsigned(req.value_type) && req.lhs_lo <= tmin && req.rhs_lo <= -1 && req.rhs_hi >= -1 {
+        req.out_ce_lhs = tmin
+        req.out_ce_rhs = -1
+        return VS_DISPROVED
+    }
+    return VS_PROVED
+}
+
+func vs_check_overflow(req *NativeVerifySafetyRequest, tmin int, tmax int) i32 {
+    var op i32 = req.op
+    var vt i32 = req.value_type
+    if op == VI_OP_NEG {
+        if vi_is_unsigned(vt) {
+            if req.lhs_lo == 0 && req.lhs_hi == 0 {
+                return VS_PROVED
+            }
+            req.out_ce_lhs = req.lhs_hi
+            req.out_ce_rhs = 0
+            return VS_DISPROVED
+        }
+        if req.lhs_lo <= tmin {
+            req.out_ce_lhs = tmin
+            req.out_ce_rhs = 0
+            return VS_DISPROVED
+        }
+        if req.lhs_lo > tmin && req.lhs_hi <= tmax {
+            var neg_lo int = -req.lhs_hi
+            var neg_hi int = -req.lhs_lo
+            if neg_lo >= tmin && neg_hi <= tmax {
+                return VS_PROVED
+            }
+        }
+        return VS_UNKNOWN
+    }
+    if op == VI_OP_DIV {
+        return vs_check_div(req, tmin)
+    }
+    var breq NativeVerifyBinopRequest
+    breq.op = op
+    breq.value_type = vt
+    breq.lhs_lo = req.lhs_lo
+    breq.lhs_hi = req.lhs_hi
+    breq.rhs_lo = req.rhs_lo
+    breq.rhs_hi = req.rhs_hi
+    var ok i32 = rzc_verify_interval_binop(&breq)
+    if ok != 0 && breq.overflow == 0 && breq.out_lo >= tmin && breq.out_hi <= tmax {
+        return VS_PROVED
+    }
+    var al int = req.lhs_lo
+    var ah int = req.lhs_hi
+    var bl int = req.rhs_lo
+    var bh int = req.rhs_hi
+    if vs_pair_overflows(op, vt, al, bl, tmin, tmax) {
+        req.out_ce_lhs = al
+        req.out_ce_rhs = bl
+        return VS_DISPROVED
+    }
+    if vs_pair_overflows(op, vt, al, bh, tmin, tmax) {
+        req.out_ce_lhs = al
+        req.out_ce_rhs = bh
+        return VS_DISPROVED
+    }
+    if vs_pair_overflows(op, vt, ah, bl, tmin, tmax) {
+        req.out_ce_lhs = ah
+        req.out_ce_rhs = bl
+        return VS_DISPROVED
+    }
+    if vs_pair_overflows(op, vt, ah, bh, tmin, tmax) {
+        req.out_ce_lhs = ah
+        req.out_ce_rhs = bh
+        return VS_DISPROVED
+    }
+    return VS_UNKNOWN
+}
+
+func vs_check_bounds(req *NativeVerifySafetyRequest) i32 {
+    if req.rhs_hi <= 0 {
+        req.out_ce_lhs = vs_pick(req.lhs_lo, req.lhs_hi)
+        req.out_ce_rhs = req.rhs_hi
+        return VS_DISPROVED
+    }
+    if req.lhs_lo >= 0 && req.lhs_hi < req.rhs_lo {
+        return VS_PROVED
+    }
+    if req.lhs_lo < 0 {
+        req.out_ce_lhs = req.lhs_lo
+        req.out_ce_rhs = vs_pick(req.rhs_lo, req.rhs_hi)
+        return VS_DISPROVED
+    }
+    if req.lhs_hi >= req.rhs_lo {
+        req.out_ce_lhs = req.lhs_hi
+        req.out_ce_rhs = req.rhs_lo
+        return VS_DISPROVED
+    }
+    return VS_UNKNOWN
+}
+
+func vs_check_shift(req *NativeVerifySafetyRequest) i32 {
+    var width int = int(vi_bit_width(req.value_type))
+    if req.rhs_lo >= 0 && req.rhs_hi < width {
+        return VS_PROVED
+    }
+    if req.rhs_lo < 0 {
+        req.out_ce_lhs = vs_pick(req.lhs_lo, req.lhs_hi)
+        req.out_ce_rhs = req.rhs_lo
+        return VS_DISPROVED
+    }
+    if req.rhs_hi >= width {
+        req.out_ce_lhs = vs_pick(req.lhs_lo, req.lhs_hi)
+        req.out_ce_rhs = req.rhs_hi
+        return VS_DISPROVED
+    }
+    return VS_UNKNOWN
+}
+
+export func rzc_verify_safety_op(req *NativeVerifySafetyRequest) i32 {
+    if req == nil {
+        return VS_UNKNOWN
+    }
+    req.out_ce_lhs = 0
+    req.out_ce_rhs = 0
+    var tmin int = vi_min64()
+    var tmax int = vi_max64()
+    vi_type_bounds(req.value_type, &tmin, &tmax)
+    if req.kind == VS_KIND_DIV {
+        return vs_check_div(req, tmin)
+    }
+    if req.kind == VS_KIND_OVERFLOW {
+        return vs_check_overflow(req, tmin, tmax)
+    }
+    if req.kind == VS_KIND_BOUNDS {
+        return vs_check_bounds(req)
+    }
+    if req.kind == VS_KIND_SHIFT {
+        return vs_check_shift(req)
+    }
+    return VS_UNKNOWN
+}

@@ -101,48 +101,9 @@
 <p>None.</p><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_task_count() int {
-    var proc int = system_call(SYS_OPENAT, AT_FDCWD, int(&quot;/proc&quot;), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0)
-    if proc &lt; 0 {
-        return -1
-    }
-    var user int = system_call(SYS_GETUID, 0, 0, 0, 0)
-    var tasks int = 0
-    var buffer [8192]char
-    var status LinuxFileStatus
-    var task_path [64]char
-    for {
-        var got int = system_call(SYS_GETDENTS64, proc, int(&amp;buffer[0]), buffer.length, 0)
-        if got &lt;= 0 {
-            break
-        }
-        var at int = 0
-        for at &lt; got {
-            var size int = LINUX_BIG_ENDIAN ? int(buffer[at + 16]) &lt;&lt; 8 | int(buffer[at + 17]) : int(buffer[at + 16]) | int(buffer[at + 17]) &lt;&lt; 8
-            var name int = at + 19
-            var numeric bool = buffer[name] &gt;= &quot;0&quot; &amp;&amp; buffer[name] &lt;= &quot;9&quot;
-            if numeric &amp;&amp; system_call(SYS_NEWFSTATAT, proc, int(&amp;buffer[name]), int(&amp;status), 0) == 0 &amp;&amp; int(status.user) == user {
-                var length int = 0
-                for buffer[name + length] != &quot;\0&quot; &amp;&amp; length &lt; 50 {
-                    task_path[length] = buffer[name + length]
-                    length++
-                }
-                task_path[length] = &quot;/&quot;
-                task_path[length + 1] = &quot;t&quot;
-                task_path[length + 2] = &quot;a&quot;
-                task_path[length + 3] = &quot;s&quot;
-                task_path[length + 4] = &quot;k&quot;
-                task_path[length + 5] = &quot;\0&quot;
-                if system_call(SYS_NEWFSTATAT, proc, int(&amp;task_path[0]), int(&amp;status), 0) == 0 {
-                    tasks += int(status.links) - 2
-                }
-            }
-            at += size
-        }
-    }
-    system_call(SYS_CLOSE, proc, 0, 0, 0)
-    return tasks
+    return -1
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_task_count.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_task_count.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_task_count.rz#L1" target="_blank" rel="noopener">libraries/process/darwin/process_task_count.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_task_count.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_task_count.rz:5</a></p>
 
   </main>
 </div>

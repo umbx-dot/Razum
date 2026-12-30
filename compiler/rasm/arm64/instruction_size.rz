@@ -45,9 +45,9 @@ func arm64_instruction_size(instruction EncoderInstruction) i32 {
     case EncoderOperation.ARM64_RELEASE_ARRAY:
         return ARM64_RELEASE_ARRAY_SIZE
     case EncoderOperation.ARM64_CLEAR_BLOCKS:
-        return 12
+        return 36
     case EncoderOperation.ARM64_COPY_BLOCKS:
-        return 16
+        return 40
     case EncoderOperation.ARM64_COPY_BYTES:
         return ARM64_COPY_BYTES_SIZE
     case EncoderOperation.ARM64_COPY_PIXELS:

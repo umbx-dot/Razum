@@ -101,34 +101,23 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td></tr><tr><td><code>target</code></td><td><code>[]char</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func environment_value(name string, target []char) int {
-    if target.length &lt;= 0 {
-        return -1
+    if target.length == 0 {
+        return 0
     }
-    var entries *int = environment_entries()
-    var size int = length(name)
     target[0] = &quot;\0&quot;
-    if entries == nil {
-        return -1
+    var val string = os__Getenv(name)
+    var size int = length(val)
+    if size &lt;= 0 || size &gt;= target.length {
+        return 0
     }
-    for index := 0; entries[index] != 0; index++ {
-        var entry *char = (*char)(entries[index])
-        var same bool = true
-        for at := 0; at &lt; size &amp;&amp; same; at++ {
-            same = entry[at] == name[at]
-        }
-        if same &amp;&amp; entry[size] == &quot;=&quot; {
-            var count int = 0
-            for entry[size + 1 + count] != &quot;\0&quot; &amp;&amp; count &lt; target.length - 1 {
-                target[count] = entry[size + 1 + count]
-                count++
-            }
-            target[count] = &quot;\0&quot;
-            return count
-        }
+    for i := 0; i &lt; size; i++ {
+        target[i] = val[i]
     }
-    return -1
+    target[size] = &quot;\0&quot;
+    return size
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/environment_value.rz#L5" target="_blank" rel="noopener">libraries/os/linux/environment_value.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/darwin/os_darwin.rz#L10" target="_blank" rel="noopener">libraries/os/darwin/os_darwin.rz:10</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/environment_value.rz#L5" target="_blank" rel="noopener">libraries/os/linux/environment_value.rz:5</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/environment_entries/">environment_entries</a></li><li><a href="/docs/stdlib/os/os.Exit/">os.Exit</a></li><li><a href="/docs/stdlib/os/os.Getenv/">os.Getenv</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li><li><a href="/docs/stdlib/os/os.Mkdir/">os.Mkdir</a></li></ul>
 
   </main>
 </div>

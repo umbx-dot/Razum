@@ -35,8 +35,14 @@ void s64_emit_addr(S64Ctx *ctx, const Expression *expr) {
         s64_emit_expr(ctx, expr->index.index);
         int esize = expr->shape != NULL ? shape_size(expr->shape) : type_info(expr->type)->size;
         if (esize > 1) {
-            s64_li64(ctx, S_G2, (uint64_t)esize);
-            s64_alu_r(ctx, 0x09u, S_O0, S_O0, S_G2);
+            if (ctx->program->optimize && ((uint32_t)esize & ((uint32_t)esize - 1u)) == 0u) {
+                uint32_t sh = 0, t = (uint32_t)esize;
+                while (t > 1u) { t >>= 1; sh++; }
+                s64_alu_i(ctx, 0x25u, S_O0, S_O0, (int16_t)(0x1000u | sh));
+            } else {
+                s64_li64(ctx, S_G2, (uint64_t)esize);
+                s64_alu_r(ctx, 0x09u, S_O0, S_O0, S_G2);
+            }
         }
         s64_pop(ctx, S_G3);
         s64_alu_r(ctx, 0x00u, S_O0, S_G3, S_O0);

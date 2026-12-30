@@ -1,0 +1,76 @@
+func gui_hsv_to_argb(h float, s float, v float, a float) u32 {
+    var hh float = h
+    for hh < 0 {
+        hh += 360.0
+    }
+    for hh >= 360.0 {
+        hh -= 360.0
+    }
+    var c float = v * s
+    var sector float = hh / 60.0
+    var rem float = sector - float(i32(sector / 2.0) * 2)
+    var x float = c * (1.0 - (rem - 1.0 >= 0 ? rem - 1.0 : 1.0 - rem))
+    var m float = v - c
+    var rf float = 0.0
+    var gf float = 0.0
+    var bf float = 0.0
+    if sector < 1.0 {
+        rf = c
+        gf = x
+    } else if sector < 2.0 {
+        rf = x
+        gf = c
+    } else if sector < 3.0 {
+        gf = c
+        bf = x
+    } else if sector < 4.0 {
+        gf = x
+        bf = c
+    } else if sector < 5.0 {
+        rf = x
+        bf = c
+    } else {
+        rf = c
+        bf = x
+    }
+    var ai u32 = u32((a < 0 ? 0.0 : (a > 1 ? 1.0 : a)) * 255.0 + 0.5)
+    var ri u32 = u32((rf + m) * 255.0 + 0.5)
+    var gi u32 = u32((gf + m) * 255.0 + 0.5)
+    var bi u32 = u32((bf + m) * 255.0 + 0.5)
+    return (ai << 24) | (ri << 16) | (gi << 8) | bi
+}
+
+func gui_argb_to_hsv(color u32, h *float, s *float, v *float, a *float) {
+    var rf float = float((color >> 16) & 255) / 255.0
+    var gf float = float((color >> 8) & 255) / 255.0
+    var bf float = float(color & 255) / 255.0
+    var af float = float((color >> 24) & 255) / 255.0
+    var mx float = rf > gf ? (rf > bf ? rf : bf) : (gf > bf ? gf : bf)
+    var mn float = rf < gf ? (rf < bf ? rf : bf) : (gf < bf ? gf : bf)
+    var d float = mx - mn
+    var hh float = 0.0
+    if d > 0.0001 {
+        if mx == rf {
+            hh = 60.0 * ((gf - bf) / d)
+            if hh < 0 {
+                hh += 360.0
+            }
+        } else if mx == gf {
+            hh = 60.0 * ((bf - rf) / d + 2.0)
+        } else {
+            hh = 60.0 * ((rf - gf) / d + 4.0)
+        }
+    }
+    if h != nil {
+        *h = hh
+    }
+    if s != nil {
+        *s = mx > 0.0001 ? d / mx : 0.0
+    }
+    if v != nil {
+        *v = mx
+    }
+    if a != nil {
+        *a = af
+    }
+}

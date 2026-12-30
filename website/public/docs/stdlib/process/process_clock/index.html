@@ -102,10 +102,10 @@
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func process_clock() int {
     var time [2]int
-    system_call(SYS_CLOCK_GETTIME, CLOCK_MONOTONIC, int(&amp;time[0]), 0, 0)
+    darwin_clock_gettime(CLOCK_MONOTONIC, int(&amp;time[0]))
     return time[0] * 1000 + time[1] / 1000000
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_clock.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_clock.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_clock.rz#L6" target="_blank" rel="noopener">libraries/process/darwin/process_clock.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_clock.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_clock.rz:5</a></p>
 
   </main>
 </div>

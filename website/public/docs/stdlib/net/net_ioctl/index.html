@@ -101,10 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>request</code></td><td><code>int</code></td></tr><tr><td><code>argument</code></td><td><code>*byte</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_ioctl(socket int, request int, argument *byte) i32 {
-    return i32(system_call(SYS_IOCTL, socket, request, int(argument), 0))
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L19" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:19</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:5</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/LinuxIfConf64/">LinuxIfConf64</a></li><li><a href="/docs/stdlib/net/LinuxIfConf32/">LinuxIfConf32</a></li><li><a href="/docs/stdlib/net/net_fill_interface_from_socket/">net_fill_interface_from_socket</a></li><li><a href="/docs/stdlib/net/net_interface_info/">net_interface_info</a></li><li><a href="/docs/stdlib/net/net_list_interfaces/">net_list_interfaces</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_interfaces.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_interfaces.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L19" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:19</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L5" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:5</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_interface_info/">net_interface_info</a></li><li><a href="/docs/stdlib/net/net_list_interfaces/">net_list_interfaces</a></li></ul>
 
   </main>
 </div>

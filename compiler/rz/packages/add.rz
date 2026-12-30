@@ -2,28 +2,106 @@ import (
     packages.edit
 )
 
+func rz_alias_from_name(raw string) string {
+    var size i32 = i32(length(raw))
+    var end i32 = size
+    for end > 0 && (raw[end - 1] == "/" || raw[end - 1] == "\\") {
+        end--
+    }
+    var start i32 = end
+    for start > 0 && raw[start - 1] != "/" && raw[start - 1] != "\\" {
+        start--
+    }
+    var base string = rz_range(raw, start, end - start)
+    if ends_with(base, ".git") && length(base) > 4 {
+        base = rz_range(base, 0, i32(length(base)) - 4)
+    }
+    if starts_with(base, "razum-") && length(base) > 6 {
+        base = string(&base[6])
+    }
+    var blen i32 = i32(length(base))
+    var out *char = new(char, blen + 1)
+    if out == nil {
+        rz_fail("out of memory")
+    }
+    for i := i32(0); i < blen; i++ {
+        var ch char = base[i]
+        out[i] = ch == "-" ? "_" : ch
+    }
+    out[blen] = "\0"
+    return string(out)
+}
+
+func rz_is_local_spec(spec string) bool {
+    if starts_with(spec, "./") || starts_with(spec, "../") || starts_with(spec, "/") || starts_with(spec, ".\\") || starts_with(spec, "..\\") {
+        return true
+    }
+    if starts_with(spec, "https://") || starts_with(spec, "file:///") || starts_with(spec, "github.com/") {
+        return false
+    }
+    if length(spec) >= 3 && spec[1] == ":" && (spec[2] == "/" || spec[2] == "\\") {
+        return true
+    }
+    return rz_path_kind(spec, true) == PATH_DIRECTORY
+}
+
+func rz_add_local(project *RzProject, options *RzOptions, raw_path string) {
+    var resolved string = rz_resolve_local_dir(project.root, raw_path)
+    var alias string = rz_alias_from_name(resolved)
+    if !rz_valid_alias(alias) {
+        rz_fail(rz_three("directory '", raw_path, "' does not yield a valid module alias; declare an alias in razum.toml"))
+    }
+    if rz_find_package(&project.packages, alias) != nil {
+        var parts []string = {"package '", alias, "' already exists in razum.toml; use rz remove ", alias}
+        rz_fail(rz_concat(parts))
+    }
+    var updated string = rz_insert_path_package(project, alias, raw_path)
+    var parsed *RzDocument = rz_parse(updated, i32(length(updated)), "cannot append package to manifest")
+    var deps *RzTomlNode = rz_lookup(parsed.root, "dependencies")
+    var package *RzPackage = rz_parse_package(alias, rz_lookup(deps, alias), false)
+    rz_free_document(parsed)
+    rz_push(&project.packages, int(package))
+    var paths RzList
+    rz_packages(project, options, &paths)
+    rz_save_package_edit(project, updated)
+    print(f"Added {package.alias} from {package.local_path} (sha256:{rz_short_hex(package.checksum)})")
+}
+
 func rz_add_package(project *RzProject, options *RzOptions) {
     var name string = options.package_name
-    var slash i32 = i32(find_char(name, "/"))
+    if rz_is_local_spec(name) {
+        rz_add_local(project, options, name)
+        return
+    }
     var at i32 = i32(find_char(name, "@"))
     var end i32 = at < 0 ? i32(length(name)) : at
-    if slash < 1 || slash + 1 >= end {
-        rz_fail("specify OWNER/REPO[@TAG]")
+    var base string = rz_range(name, 0, end)
+    var url string = ""
+    var alias string = ""
+    if starts_with(base, "https://") || starts_with(base, "file:///") {
+        url = base
+        alias = rz_alias_from_name(base)
+    } else {
+        var spec string = starts_with(base, "github.com/") ? string(&base[11]) : base
+        var slash i32 = i32(find_char(spec, "/"))
+        if slash < 1 || slash + 1 >= i32(length(spec)) {
+            rz_fail("specify OWNER/REPO[@TAG], github.com/OWNER/REPO[@TAG], URL[@TAG], or ./path")
+        }
+        var owner string = rz_range(spec, 0, slash)
+        var repo string = rz_range(spec, slash + 1, i32(length(spec)) - slash - 1)
+        if !rz_name(owner) || !rz_name(repo) {
+            rz_fail("invalid GitHub owner or repository name")
+        }
+        url = rz_pair("https://github.com/", rz_join(owner, repo))
+        alias = rz_alias_from_name(repo)
     }
-    var owner string = rz_range(name, 0, slash)
-    var repo string = rz_range(name, slash + 1, end - slash - 1)
-    if !rz_name(owner) || !rz_name(repo) {
-        rz_fail("invalid GitHub owner or repository name")
-    }
-    var alias string = starts_with(repo, "razum-") ? string(&repo[6]) : repo
-    if !rz_name(alias) || find_char(alias, "-") >= 0 || !(alias[0] >= "a" && alias[0] <= "z" || alias[0] == "_") {
-        rz_fail(rz_three("repository '", repo, "' does not yield a valid module alias; declare an alias in razum.toml"))
+    if !rz_valid_alias(alias) {
+        rz_fail(rz_three("source '", base, "' does not yield a valid module alias; declare an alias in razum.toml"))
     }
     if rz_find_package(&project.packages, alias) != nil {
         var parts []string = {"package '", alias, "' already exists in razum.toml; use rz update ", alias}
         rz_fail(rz_concat(parts))
     }
-    var url string = rz_pair("https://github.com/", rz_join(owner, repo))
     var tag string = at < 0 ? rz_latest_tag(project, url, string((*char)(nil))) : string(&name[at + 1])
     if !rz_tag_name(tag) {
         rz_fail("invalid exact package tag")
@@ -36,5 +114,5 @@ func rz_add_package(project *RzProject, options *RzOptions) {
     var paths RzList
     rz_packages(project, options, &paths)
     rz_save_package_edit(project, updated)
-    print(f"Added {package.alias}@{package.tag} at {package.revision}")
+    print(f"Added {package.alias}@{package.tag} at {package.revision} (sha256:{rz_short_hex(package.checksum)})")
 }

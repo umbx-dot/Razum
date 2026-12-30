@@ -101,8 +101,15 @@
 <p>None.</p><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_close() {
-    if gui_desktop.backend != 0 {
-        gui_disconnect()
+    if gui_darwin.window != 0 &amp;&amp; gui_darwin.objc_msg_send != 0 &amp;&amp; gui_darwin.sel_close != 0 {
+        darwin_ccall2(gui_darwin.objc_msg_send, gui_darwin.window, gui_darwin.sel_close)
+    }
+    gui_darwin.window = 0
+    gui_darwin.view = 0
+    gui_darwin.layer = 0
+    if gui_darwin.cg_colorspace != 0 &amp;&amp; gui_darwin.cg_colorspace_release != 0 {
+        darwin_ccall1(gui_darwin.cg_colorspace_release, gui_darwin.cg_colorspace)
+        gui_darwin.cg_colorspace = 0
     }
     gui_release_font()
     gui.bar_height = 0
@@ -115,7 +122,7 @@
     var empty GuiState
     gui = empty
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_close.rz#L6" target="_blank" rel="noopener">libraries/gui/window/linux/gui_close.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_close.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_close.rz:10</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/darwin/gui_close.rz#L7" target="_blank" rel="noopener">libraries/gui/window/darwin/gui_close.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/linux/gui_close.rz#L6" target="_blank" rel="noopener">libraries/gui/window/linux/gui_close.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/window/windows/gui_close.rz#L10" target="_blank" rel="noopener">libraries/gui/window/windows/gui_close.rz:10</a></p>
 
   </main>
 </div>

@@ -101,9 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>lock</code></td><td><code>*int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>byte</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func TryAcquireSRWLockExclusive(lock *int) byte {
-    return futex_compare_exchange(lock, 0, 1) == 0 ? byte(1) : byte(0)
+    return atomic_compare_exchange(lock, 0, 1) ? byte(1) : byte(0)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/TryAcquireSRWLockExclusive.rz#L1" target="_blank" rel="noopener">libraries/threads/system/linux/TryAcquireSRWLockExclusive.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/darwin/TryAcquireSRWLockExclusive.rz#L5" target="_blank" rel="noopener">libraries/threads/system/darwin/TryAcquireSRWLockExclusive.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/system/linux/TryAcquireSRWLockExclusive.rz#L1" target="_blank" rel="noopener">libraries/threads/system/linux/TryAcquireSRWLockExclusive.rz:1</a></p>
 
   </main>
 </div>

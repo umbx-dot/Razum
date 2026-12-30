@@ -15,7 +15,22 @@ ValueType operation_type(const Expression *left, const Expression *right, int li
 #ifdef RAZUM_NATIVE_FRONTEND
     CheckScalarOperand lhs = scalar_operand(left);
     CheckScalarOperand rhs = scalar_operand(right);
-    int resolved = rzc_scalar_arithmetic(CHECK_SCALAR_TYPES, &lhs, &rhs);
+    NativeBinaryTypeRequest req = {
+        .op = 0,
+        .left_type = lhs.type,
+        .right_type = rhs.type,
+        .left_literal_type = lhs.literal_type,
+        .right_literal_type = rhs.literal_type,
+        .left_val = lhs.integer,
+        .right_val = rhs.integer,
+        .left_is_int = lhs.is_integer ? 1 : 0,
+        .right_is_int = rhs.is_integer ? 1 : 0,
+        .left_from_const = lhs.from_constant ? 1 : 0,
+        .right_from_const = rhs.from_constant ? 1 : 0,
+        .left_too_large = lhs.too_large ? 1 : 0,
+        .right_too_large = rhs.too_large ? 1 : 0,
+    };
+    int resolved = rzc_check_binary_type(&req);
     if (resolved >= 0) {
         return (ValueType)resolved;
     }

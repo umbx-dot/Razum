@@ -101,16 +101,18 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>from</code></td><td><code>string</code></td></tr><tr><td><code>to</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func rename(from string, to string) bool {
-    var result int = system_call(SYS_RENAMEAT, AT_FDCWD, int(from), AT_FDCWD, int(to))
-    if result == EXDEV {
+    if darwin_rename(int((*char)(from)), int((*char)(to))) == 0 {
+        return true
+    }
+    if darwin_errno() == EXDEV {
         if !copy_regular_file(from, to, true) {
             return false
         }
         return delete_file(from)
     }
-    return result == 0
+    return false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/rename.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/rename.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/rename.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/rename.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/darwin/rename.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/darwin/rename.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/linux/rename.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/paths/linux/rename.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/paths/windows/rename.rz#L6" target="_blank" rel="noopener">libraries/os/filesystem/paths/windows/rename.rz:6</a></p>
 
   </main>
 </div>

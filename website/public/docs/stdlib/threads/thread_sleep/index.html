@@ -104,21 +104,13 @@
     if coro_sleep_ms(milliseconds) {
         return
     }
-    if LINUX_32BIT {
-        var time32 [2]i32
-        time32[0] = i32(milliseconds / 1000)
-        time32[1] = i32(milliseconds % 1000) * 1000000
-        for system_call(SYS_NANOSLEEP, int(&amp;time32[0]), int(&amp;time32[0]), 0, 0) == EINTR {
-        }
-        return
-    }
     var time [2]int
     time[0] = int(milliseconds / 1000)
     time[1] = int(milliseconds % 1000) * 1000000
-    for system_call(SYS_NANOSLEEP, int(&amp;time[0]), int(&amp;time[0]), 0, 0) == EINTR {
+    for i32(darwin_nanosleep(int(&amp;time[0]), int(&amp;time[0]))) &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_sleep.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_sleep.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_sleep.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_sleep.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/darwin/thread_sleep.rz#L7" target="_blank" rel="noopener">libraries/threads/thread/darwin/thread_sleep.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_sleep.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_sleep.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_sleep.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_sleep.rz:6</a></p>
 
   </main>
 </div>

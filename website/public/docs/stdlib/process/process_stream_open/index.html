@@ -106,49 +106,48 @@
     }
     var output [2]i32
     var report [2]i32
-    var input int = system_call(SYS_OPENAT, AT_FDCWD, int(&quot;/dev/null&quot;), O_RDONLY | O_CLOEXEC, 0)
+    var input i32 = i32(darwin_open(int((*char)(&quot;/dev/null&quot;)), O_RDONLY | O_CLOEXEC, 0))
     if input &lt; 0 {
         return false
     }
-    if system_call(SYS_PIPE2, int(&amp;output[0]), O_CLOEXEC, 0, 0) != 0 {
-        system_call(SYS_CLOSE, input, 0, 0, 0)
+    if !process_pipe_cloexec(output) {
+        darwin_close(int(input))
         return false
     }
-    if system_call(SYS_PIPE2, int(&amp;report[0]), O_CLOEXEC, 0, 0) != 0 {
-        system_call(SYS_CLOSE, input, 0, 0, 0)
-        system_call(SYS_CLOSE, output[0], 0, 0, 0)
-        system_call(SYS_CLOSE, output[1], 0, 0, 0)
+    if !process_pipe_cloexec(report) {
+        darwin_close(int(input))
+        darwin_close(int(output[0]))
+        darwin_close(int(output[1]))
         return false
     }
-    var child int = linux_fork()
+    var child int = int(i32(darwin_fork()))
     if child == 0 {
         var limits ProcessLimits
-        process_child(command, &quot;&quot;, limits, i32(input), output[1], report[1], 0, -1)
+        process_child(command, &quot;&quot;, limits, input, output[1], report[1], 0, -1)
     }
-    system_call(SYS_CLOSE, input, 0, 0, 0)
-    system_call(SYS_CLOSE, output[1], 0, 0, 0)
-    system_call(SYS_CLOSE, report[1], 0, 0, 0)
+    darwin_close(int(input))
+    darwin_close(int(output[1]))
+    darwin_close(int(report[1]))
     var failure i32 = 0
-    var status int = EINTR
-    for status == EINTR {
-        status = child &gt; 0 ? system_call(SYS_READ, report[0], int(&amp;failure), 4, 0) : 1
+    var status int = child &gt; 0 ? darwin_read(int(report[0]), int(&amp;failure), 4) : 1
+    for child &gt; 0 &amp;&amp; status &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
+        status = darwin_read(int(report[0]), int(&amp;failure), 4)
     }
-    system_call(SYS_CLOSE, report[0], 0, 0, 0)
+    darwin_close(int(report[0]))
     if child &gt; 0 {
         stream.child = child
-        stream.output = output[0]
-        if status == 0 &amp;&amp; system_call(SYS_FCNTL, output[0], 4, O_NONBLOCK, 0) &gt;= 0 {
-            const SET_PIPE_SIZE int = 1031
-            system_call(SYS_FCNTL, output[0], SET_PIPE_SIZE, 262144, 0)
+        stream.output = int(output[0])
+        var flags i32 = i32(darwin_fcntl(int(output[0]), F_GETFL, 0))
+        if status == 0 &amp;&amp; flags &gt;= 0 &amp;&amp; i32(darwin_fcntl(int(output[0]), F_SETFL, int(flags) | O_NONBLOCK)) &gt;= 0 {
             return true
         }
         process_stream_close(stream)
     } else {
-        system_call(SYS_CLOSE, output[0], 0, 0, 0)
+        darwin_close(int(output[0]))
     }
     return false
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_open.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_open.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_open.rz#L6" target="_blank" rel="noopener">libraries/process/windows/process_stream_open.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_stream_open.rz#L6" target="_blank" rel="noopener">libraries/process/darwin/process_stream_open.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_open.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_open.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_open.rz#L6" target="_blank" rel="noopener">libraries/process/windows/process_stream_open.rz:6</a></p>
 
   </main>
 </div>

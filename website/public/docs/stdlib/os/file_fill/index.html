@@ -103,17 +103,19 @@
 <pre><code class="lang-razum">func file_fill(file File) bool {
     file.position = 0
     file.used = 0
-    var got int = EINTR
-    for got == EINTR {
-        got = system_call(SYS_READ, file.handle, int(&amp;file.buffer[0]), file.buffer.length, 0)
+    for {
+        var got int = darwin_read(file.handle, int(&amp;file.buffer[0]), file.buffer.length)
+        if got &lt; 0 &amp;&amp; darwin_errno() == EINTR {
+            continue
+        }
+        if got &lt;= 0 {
+            return false
+        }
+        file.used = got
+        return true
     }
-    if got &lt;= 0 {
-        return false
-    }
-    file.used = got
-    return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_fill.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_fill.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_fill.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_fill.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/file_fill.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/file_fill.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_fill.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_fill.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_fill.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_fill.rz:5</a></p>
 
   </main>
 </div>

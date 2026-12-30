@@ -1,0 +1,155 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+    gui.glass
+)
+
+const GUI_TOAST_INFO i32 = 0
+const GUI_TOAST_SUCCESS i32 = 1
+const GUI_TOAST_WARNING i32 = 2
+const GUI_TOAST_ERROR i32 = 3
+
+func gui_tooltip(text string) {
+    if text.length <= 0 || !gui.mouse_inside {
+        return
+    }
+    var inside bool = gui.mouse_x >= gui.slot_x && gui.mouse_x <= gui.slot_x + gui.slot_width &&
+                      gui.mouse_y >= gui.slot_y && gui.mouse_y <= gui.slot_y + gui.slot_height
+    if !inside {
+        return
+    }
+    var tw float = gui_measure_text(GUI_SMALL, text)
+    var w float = tw + 20.0
+    var h float = gui.line_heights[GUI_SMALL] + 12.0
+    var tx float = gui.mouse_x + 14.0
+    var ty float = gui.mouse_y + 18.0
+    if tx + w > float(gui.width) - 8 {
+        tx = float(gui.width) - w - 8
+    }
+    if ty + h > float(gui.height) - 8 {
+        ty = gui.mouse_y - h - 10
+    }
+    gui_shadow(tx, ty + 2, w, h, 7, 14, gui_fade(gui.theme.shadow, 0.75))
+    gui_fill(tx, ty, w, h, 7, gui.theme.raised)
+    gui_stroke(tx, ty, w, h, 7, 1, gui.theme.border)
+    gui_draw_text(tx + 10, ty + 6, GUI_SMALL, text, gui.theme.text)
+}
+
+func gui_menu_bar(items []string, active_menu *i32) bool {
+    if active_menu == nil || items.length <= 0 {
+        return false
+    }
+    var h float = 32.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 6, gui.theme.raised)
+    gui_stroke(x, y, w, h, 6, 1, gui.theme.border)
+    var cx float = x + 6.0
+    var changed bool = false
+    for i := i32(0); i < i32(items.length); i++ {
+        var id i32 = gui_next_id()
+        var tw float = gui_measure_text(GUI_SMALL, items[i]) + 20.0
+        var hovered bool = gui_hovered(id, cx, y + 3, tw, h - 6)
+        if hovered {
+            gui.cursor = GUI_CURSOR_HAND
+        }
+        var open bool = *active_menu == i
+        if gui_clicked(id, hovered) {
+            *active_menu = open ? -1 : i
+            changed = true
+        }
+        if open || hovered {
+            gui_fill(cx, y + 3, tw, h - 6, 5, open ? gui_fade(gui.theme.accent, 0.24) : gui.theme.surface)
+        }
+        gui_draw_text(cx + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, items[i], open ? gui.theme.accent : gui.theme.text)
+        cx += tw + 4.0
+    }
+    return changed
+}
+
+func gui_menu_item(label string, shortcut string) bool {
+    var id i32 = gui_next_id()
+    var h float = 28.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+        gui_fill(x, y, w, h, 5, gui_fade(gui.theme.accent, 0.22))
+    }
+    gui_draw_text(x + 12, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, label, hovered ? gui.theme.accent : gui.theme.text)
+    if shortcut.length > 0 {
+        var sw float = gui_measure_text(GUI_SMALL, shortcut)
+        gui_draw_text(x + w - sw - 12, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, shortcut, gui.theme.muted)
+    }
+    return gui_clicked(id, hovered)
+}
+
+func gui_modal_begin(title string, open *bool, width float, height float) bool {
+    if open == nil || !*open {
+        return false
+    }
+    if gui_key_pressed(GUI_KEY_ESCAPE) {
+        *open = false
+        return false
+    }
+    var mw float = width > 180 ? width : 380.0
+    var mh float = height > 120 ? height : 220.0
+    var x float = (float(gui.width) - mw) * 0.5
+    var y float = (float(gui.height) - mh) * 0.5
+    gui_fill(0, 0, float(gui.width), float(gui.height), 0, gui_glass_argb(128, 8, 10, 18))
+    gui_begin_floating_glass(x, y, mw, mh, 16, 16)
+    gui_begin_row()
+    gui_strong(title)
+    if gui_button_quiet("Close") {
+        *open = false
+    }
+    gui_end()
+    gui_separator()
+    return true
+}
+
+func gui_modal_end() {
+    if gui.depth > 0 {
+        gui.depth--
+    }
+}
+
+func gui_toast(message string, kind i32, progress float) {
+    if message.length <= 0 {
+        return
+    }
+    var accent u32 = gui.theme.accent
+    if kind == GUI_TOAST_SUCCESS {
+        accent = u32(4281585537)
+    } else if kind == GUI_TOAST_WARNING {
+        accent = u32(4294286859)
+    } else if kind == GUI_TOAST_ERROR {
+        accent = u32(4293870660)
+    }
+    var tw float = gui_measure_text(GUI_BODY, message)
+    var w float = tw + 44.0
+    if w < 200 {
+        w = 200
+    }
+    var h float = 42.0
+    var x float = float(gui.width) - w - 20.0
+    var y float = float(gui.height) - h - 20.0
+    gui_shadow(x, y + 3, w, h, 10, 18, gui_fade(gui.theme.shadow, 0.7))
+    gui_glass_rect(x, y, w, h, 10, 12, gui_glass_default_tint())
+    gui_stroke(x, y, w, h, 10, 1, gui_fade(accent, 0.75))
+    gui_circle(x + 14, y + (h - 10) * 0.5, 10, accent)
+    gui_draw_text(x + 32, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, message, gui.theme.text)
+    if progress > 0 && progress <= 1.0 {
+        gui_fill(x + 6, y + h - 3, (w - 12) * progress, 3, 2, accent)
+    }
+}

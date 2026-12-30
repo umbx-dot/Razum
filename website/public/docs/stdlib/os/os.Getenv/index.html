@@ -107,24 +107,27 @@
         return string(overridden)
     }
     var entries *int = environment_entries()
-    if entries == nil {
-        return &quot;&quot;
+    if entries != nil {
+        var size int = length(name)
+        for index := 0; entries[index] != 0; index++ {
+            var entry *char = (*char)(entries[index])
+            var same bool = true
+            for at := 0; at &lt; size &amp;&amp; same; at++ {
+                same = entry[at] == name[at]
+            }
+            if same &amp;&amp; entry[size] == &quot;=&quot; {
+                return string(&amp;entry[size + 1])
+            }
+        }
     }
-    var size int = length(name)
-    for index := 0; entries[index] != 0; index++ {
-        var entry *char = (*char)(entries[index])
-        var same bool = true
-        for at := 0; at &lt; size &amp;&amp; same; at++ {
-            same = entry[at] == name[at]
-        }
-        if same &amp;&amp; entry[size] == &quot;=&quot; {
-            return string(&amp;entry[size + 1])
-        }
+    var found int = darwin_getenv(int((*char)(name)))
+    if found != 0 {
+        return string((*char)(found))
     }
     return &quot;&quot;
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L10" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:10</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L11" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:11</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.Exit/">os.Exit</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li><li><a href="/docs/stdlib/os/os.Mkdir/">os.Mkdir</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/darwin/os_darwin.rz#L31" target="_blank" rel="noopener">libraries/os/darwin/os_darwin.rz:31</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L10" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:10</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L11" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:11</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/environment_entries/">environment_entries</a></li><li><a href="/docs/stdlib/os/environment_value/">environment_value</a></li><li><a href="/docs/stdlib/os/os.Exit/">os.Exit</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li><li><a href="/docs/stdlib/os/os.Mkdir/">os.Mkdir</a></li></ul>
 
   </main>
 </div>

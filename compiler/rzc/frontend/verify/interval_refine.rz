@@ -1,0 +1,146 @@
+const VR_OP_EQ i32 = 6
+const VR_OP_NE i32 = 7
+const VR_OP_LT i32 = 8
+const VR_OP_LE i32 = 9
+const VR_OP_GT i32 = 10
+const VR_OP_GE i32 = 11
+
+type NativeVerifyRefineRequest struct {
+    op i32
+    truth i32
+    lhs_lo int
+    lhs_hi int
+    rhs_lo int
+    rhs_hi int
+    out_lhs_lo int
+    out_lhs_hi int
+    out_rhs_lo int
+    out_rhs_hi int
+    unsat i32
+}
+
+func vr_min64() int {
+    return -9223372036854775807 - 1
+}
+
+func vr_max64() int {
+    return 9223372036854775807
+}
+
+func vr_add_ok(a int, b int, out *int) bool {
+    var mx int = vr_max64()
+    var mn int = vr_min64()
+    if (b > 0 && a > mx - b) || (b < 0 && a < mn - b) {
+        return false
+    }
+    *out = int(u64(a) + u64(b))
+    return true
+}
+
+func vr_sub_ok(a int, b int, out *int) bool {
+    var mx int = vr_max64()
+    var mn int = vr_min64()
+    if (b < 0 && a > mx + b) || (b > 0 && a < mn + b) {
+        return false
+    }
+    *out = int(u64(a) - u64(b))
+    return true
+}
+
+func vr_negate_op(op i32) i32 {
+    if op == VR_OP_EQ { return VR_OP_NE }
+    if op == VR_OP_NE { return VR_OP_EQ }
+    if op == VR_OP_LT { return VR_OP_GE }
+    if op == VR_OP_LE { return VR_OP_GT }
+    if op == VR_OP_GT { return VR_OP_LE }
+    if op == VR_OP_GE { return VR_OP_LT }
+    return op
+}
+
+export func rzc_verify_refine_cmp(req *NativeVerifyRefineRequest) i32 {
+    if req == nil {
+        return -1
+    }
+    var op i32 = req.op
+    if op < VR_OP_EQ || op > VR_OP_GE {
+        return -1
+    }
+    if req.truth == 0 {
+        op = vr_negate_op(op)
+    }
+    var llo int = req.lhs_lo
+    var lhi int = req.lhs_hi
+    var rlo int = req.rhs_lo
+    var rhi int = req.rhs_hi
+    if llo > lhi || rlo > rhi {
+        req.out_lhs_lo = llo
+        req.out_lhs_hi = lhi
+        req.out_rhs_lo = rlo
+        req.out_rhs_hi = rhi
+        req.unsat = 1
+        return 1
+    }
+    var unsat bool = false
+    var tmp int = 0
+    if op == VR_OP_LT {
+        if vr_sub_ok(rhi, 1, &tmp) {
+            if tmp < lhi { lhi = tmp }
+        } else {
+            unsat = true
+        }
+        if vr_add_ok(llo, 1, &tmp) {
+            if tmp > rlo { rlo = tmp }
+        } else {
+            unsat = true
+        }
+    } else if op == VR_OP_LE {
+        if rhi < lhi { lhi = rhi }
+        if llo > rlo { rlo = llo }
+    } else if op == VR_OP_GT {
+        if vr_add_ok(rlo, 1, &tmp) {
+            if tmp > llo { llo = tmp }
+        } else {
+            unsat = true
+        }
+        if vr_sub_ok(lhi, 1, &tmp) {
+            if tmp < rhi { rhi = tmp }
+        } else {
+            unsat = true
+        }
+    } else if op == VR_OP_GE {
+        if rlo > llo { llo = rlo }
+        if lhi < rhi { rhi = lhi }
+    } else if op == VR_OP_EQ {
+        if rlo > llo { llo = rlo }
+        if rhi < lhi { lhi = rhi }
+        if llo > rlo { rlo = llo }
+        if lhi < rhi { rhi = lhi }
+    } else if op == VR_OP_NE {
+        if llo == lhi && rlo == rhi && llo == rlo {
+            unsat = true
+        } else if rlo == rhi {
+            var c int = rlo
+            if llo == c {
+                if vr_add_ok(c, 1, &tmp) { llo = tmp } else { unsat = true }
+            } else if lhi == c {
+                if vr_sub_ok(c, 1, &tmp) { lhi = tmp } else { unsat = true }
+            }
+        } else if llo == lhi {
+            var c int = llo
+            if rlo == c {
+                if vr_add_ok(c, 1, &tmp) { rlo = tmp } else { unsat = true }
+            } else if rhi == c {
+                if vr_sub_ok(c, 1, &tmp) { rhi = tmp } else { unsat = true }
+            }
+        }
+    }
+    if llo > lhi || rlo > rhi {
+        unsat = true
+    }
+    req.out_lhs_lo = llo
+    req.out_lhs_hi = lhi
+    req.out_rhs_lo = rlo
+    req.out_rhs_hi = rhi
+    req.unsat = unsat ? 1 : 0
+    return unsat ? 1 : 0
+}

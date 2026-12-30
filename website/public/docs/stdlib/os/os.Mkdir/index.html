@@ -102,13 +102,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>error</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func os__Mkdir(path string) error {
-    if system_call(SYS_MKDIRAT, AT_FDCWD, int((*char)(path)), 493, 0) &lt; 0 {
+    if darwin_mkdir(int((*char)(path)), 493) &lt; 0 {
         return &quot;cannot create directory&quot;
     }
     return nil
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L44" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:44</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L31" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:31</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/os/os.Exit/">os.Exit</a></li><li><a href="/docs/stdlib/os/os.Getenv/">os.Getenv</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/darwin/os_darwin.rz#L68" target="_blank" rel="noopener">libraries/os/darwin/os_darwin.rz:68</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/linux/os_linux.rz#L44" target="_blank" rel="noopener">libraries/os/linux/os_linux.rz:44</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/windows/os_windows.rz#L31" target="_blank" rel="noopener">libraries/os/windows/os_windows.rz:31</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/os/environment_entries/">environment_entries</a></li><li><a href="/docs/stdlib/os/environment_value/">environment_value</a></li><li><a href="/docs/stdlib/os/os.Exit/">os.Exit</a></li><li><a href="/docs/stdlib/os/os.Getenv/">os.Getenv</a></li><li><a href="/docs/stdlib/os/os.Getpid/">os.Getpid</a></li><li><a href="/docs/stdlib/os/os.Remove/">os.Remove</a></li></ul>
 
   </main>
 </div>

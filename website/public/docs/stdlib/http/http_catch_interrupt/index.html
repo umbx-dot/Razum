@@ -101,14 +101,8 @@
 <p>None.</p><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func http_catch_interrupt() {
-    if http_interrupt_handler == nil {
-        return
-    }
-    var action LinuxSignalAction
-    http_signal_action(action, http_interrupt_handler)
-    system_call(SYS_RT_SIGACTION, SIGINT, int(&amp;action), 0, LINUX_SIGSET_SIZE)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_catch_interrupt.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_catch_interrupt.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_catch_interrupt.rz#L3" target="_blank" rel="noopener">libraries/http/server/darwin/http_catch_interrupt.rz:3</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_catch_interrupt.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_catch_interrupt.rz:7</a></p>
 
   </main>
 </div>

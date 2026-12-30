@@ -101,13 +101,42 @@
 <p>None.</p><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_clipboard_paste() {
-    if !gui.offscreen &amp;&amp; gui_desktop.backend == GUI_WAYLAND {
-        gui_wl_clipboard_paste()
-    } else if !gui.offscreen &amp;&amp; gui_desktop.backend == GUI_X11 {
-        gui_x11_clipboard_paste()
+    if gui.offscreen || gui_darwin.objc_msg_send == 0 {
+        return
+    }
+    var msg int = gui_darwin.objc_msg_send
+    var ns int = 0
+    if gui_darwin.is_ios &amp;&amp; gui_darwin.cls_uipasteboard != 0 {
+        var pb int = darwin_ccall2(msg, gui_darwin.cls_uipasteboard, gui_darwin.sel_general_pasteboard)
+        if pb != 0 &amp;&amp; gui_darwin.sel_string != 0 {
+            ns = darwin_ccall2(msg, pb, gui_darwin.sel_string)
+        }
+    } else if gui_darwin.cls_nspasteboard != 0 {
+        var pb int = darwin_ccall2(msg, gui_darwin.cls_nspasteboard, gui_darwin.sel_general_pasteboard)
+        if pb != 0 &amp;&amp; gui_darwin.sel_string_for_type != 0 {
+            ns = darwin_ccall3(msg, pb, gui_darwin.sel_string_for_type, gui_darwin.paste_type)
+        }
+    }
+    if ns == 0 || gui_darwin.sel_utf8_string == 0 {
+        return
+    }
+    var ptr int = darwin_ccall2(msg, ns, gui_darwin.sel_utf8_string)
+    if ptr == 0 {
+        return
+    }
+    var src *char = (*char)(ptr)
+    var count i32 = 0
+    for count &lt; 4096 &amp;&amp; src[count] != &quot;\0&quot; {
+        gui.paste_buffer[count] = src[count]
+        count++
+    }
+    if count &gt; 0 {
+        gui.paste_length = count
+        gui.paste_buffer[count] = &quot;\0&quot;
+        gui_paste_ready()
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/linux/gui_clipboard_paste.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/linux/gui_clipboard_paste.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/windows/gui_clipboard_paste.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/windows/gui_clipboard_paste.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/darwin/gui_clipboard_paste.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/darwin/gui_clipboard_paste.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/linux/gui_clipboard_paste.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/linux/gui_clipboard_paste.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/editing/windows/gui_clipboard_paste.rz#L7" target="_blank" rel="noopener">libraries/gui/editing/windows/gui_clipboard_paste.rz:7</a></p>
 
   </main>
 </div>

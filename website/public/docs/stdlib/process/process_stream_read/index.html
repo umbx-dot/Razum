@@ -104,13 +104,16 @@
     if stream.child &lt;= 0 || bytes == nil || capacity &lt;= 0 {
         return -1
     }
-    var count int = EINTR
-    for count == EINTR {
-        count = system_call(SYS_READ, stream.output, int(bytes), capacity, 0)
+    var count int = darwin_read(stream.output, int(bytes), capacity)
+    for count &lt; 0 &amp;&amp; i32(darwin_errno()) == EINTR {
+        count = darwin_read(stream.output, int(bytes), capacity)
     }
-    return count == EAGAIN ? 0 : count &gt; 0 ? i32(count) : -1
+    if count &lt; 0 &amp;&amp; i32(darwin_errno()) == EAGAIN {
+        return 0
+    }
+    return count &gt; 0 ? i32(count) : i32(-1)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_read.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_read.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_read.rz#L5" target="_blank" rel="noopener">libraries/process/windows/process_stream_read.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_stream_read.rz#L6" target="_blank" rel="noopener">libraries/process/darwin/process_stream_read.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_stream_read.rz#L5" target="_blank" rel="noopener">libraries/process/linux/process_stream_read.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/windows/process_stream_read.rz#L5" target="_blank" rel="noopener">libraries/process/windows/process_stream_read.rz:5</a></p>
 
   </main>
 </div>

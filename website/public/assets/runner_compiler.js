@@ -1,6 +1,6 @@
 (function () {
   const ABORT = Symbol("RZC_ABORT");
-  const WASM_URL = "/wasm/rzc.wasm?v=0.4.3";
+  const WASM_URL = "/wasm/rzc.wasm?v=0.4.4";
   let modulePromise = null;
 
   async function loadModule() {

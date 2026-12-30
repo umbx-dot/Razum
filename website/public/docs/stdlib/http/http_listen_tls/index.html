@@ -101,24 +101,27 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>server</code></td><td><code>*HttpServer</code></td></tr><tr><td><code>host</code></td><td><code>string</code></td></tr><tr><td><code>port</code></td><td><code>i32</code></td></tr><tr><td><code>certificate_file</code></td><td><code>string</code></td></tr><tr><td><code>password</code></td><td><code>string</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func http_listen_tls(server *HttpServer, host string, port i32, certificate_file string, password string) bool {
-    var file int = system_call(SYS_OPENAT, AT_FDCWD, int(certificate_file), O_RDONLY | O_CLOEXEC, 0)
+    var file int = darwin_open(int(certificate_file), O_RDONLY | O_CLOEXEC, 0)
     if file &lt; 0 {
-        http_last_error = u32(-file)
+        http_last_error = u32(darwin_errno())
         return false
     }
     var data [65536]byte
     var size int = 0
     for size &lt; data.length {
-        var got int = system_call(SYS_READ, file, int(&amp;data[size]), data.length - size, 0)
-        if got == EINTR {
-            continue
+        var got int = darwin_read(file, int(&amp;data[size]), data.length - size)
+        if got &lt; 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
         }
-        if got &lt;= 0 {
+        if got == 0 {
             break
         }
         size += got
     }
-    system_call(SYS_CLOSE, file, 0, 0, 0)
+    darwin_close(file)
     var certificate *Pfx = new(Pfx)
     if size == data.length || !pfx_parse(certificate, &amp;data[0], size, password) {
         http_last_error = 1
@@ -134,7 +137,7 @@
     server.listeners[server.listener_count - 1].certificate = certificate
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_listen_tls.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_listen_tls.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_listen_tls.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_listen_tls.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_listen_tls.rz#L7" target="_blank" rel="noopener">libraries/http/server/darwin/http_listen_tls.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_listen_tls.rz#L7" target="_blank" rel="noopener">libraries/http/server/linux/http_listen_tls.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_listen_tls.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_listen_tls.rz:7</a></p>
 
   </main>
 </div>

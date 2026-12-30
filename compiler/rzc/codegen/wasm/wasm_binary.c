@@ -27,6 +27,40 @@ void wasm_emit_binary_op(WasmContext *ctx, TextBuffer *code, const Expression *e
     ValueType ot = expr->binary.operation;
     uint8_t wt = wasm_val_type(ot);
     bool uns = wasm_is_unsigned_type(ot);
+    if (ctx->program->optimize && (wt == WASM_I32 || wt == WASM_I64) &&
+        expr->binary.right->kind == EXPRESSION_INT) {
+        int64_t rval = expr->binary.right->int_literal.value;
+        int max_shift = wt == WASM_I64 ? 63 : 31;
+        bool is_id = ((op == OP_ADD || op == OP_SUBTRACT || op == OP_BIT_OR || op == OP_BIT_XOR ||
+                       op == OP_SHIFT_LEFT || op == OP_SHIFT_RIGHT) && rval == 0) ||
+                     ((op == OP_MULTIPLY || op == OP_DIVIDE) && rval == 1);
+        if (is_id) {
+            wasm_emit_expr(ctx, code, expr->binary.left);
+            wasm_emit_cast(code, expr->binary.left->type, ot);
+            return;
+        }
+        if (rval > 1 && ((uint64_t)rval & ((uint64_t)rval - 1u)) == 0u) {
+            int shift = 0;
+            uint64_t tmp = (uint64_t)rval;
+            while (tmp > 1u) { tmp >>= 1; shift++; }
+            if (shift >= 1 && shift <= max_shift &&
+                (op == OP_MULTIPLY || (uns && (op == OP_DIVIDE || op == OP_REMAINDER)))) {
+                wasm_emit_expr(ctx, code, expr->binary.left);
+                wasm_emit_cast(code, expr->binary.left->type, ot);
+                int64_t imm = op == OP_REMAINDER ? (rval - 1) : (int64_t)shift;
+                if (wt == WASM_I32) {
+                    wasm_byte(code, 0x41);
+                    wasm_s32(code, (int32_t)imm);
+                    wasm_byte(code, op == OP_MULTIPLY ? 0x74 : op == OP_DIVIDE ? 0x76 : 0x71);
+                } else {
+                    wasm_byte(code, 0x42);
+                    wasm_s64(code, imm);
+                    wasm_byte(code, op == OP_MULTIPLY ? 0x86 : op == OP_DIVIDE ? 0x88 : 0x83);
+                }
+                return;
+            }
+        }
+    }
     wasm_emit_expr(ctx, code, expr->binary.left);
     wasm_emit_cast(code, expr->binary.left->type, ot);
     wasm_emit_expr(ctx, code, expr->binary.right);

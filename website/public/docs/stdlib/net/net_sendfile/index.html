@@ -108,10 +108,60 @@
     if count == 0 {
         return 0
     }
-    var off_ptr int = offset == nil ? 0 : int(offset)
-    return system_call(SYS_SENDFILE, out_socket, in_fd, off_ptr, count)
-}</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_sendfile.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_sendfile.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_sendfile.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_sendfile.rz:5</a></p>
+    var saved int = 0
+    var pos int = 0
+    if offset != nil {
+        pos = *offset
+        if pos &lt; 0 {
+            return int(NET_INVALID)
+        }
+        saved = darwin_lseek(in_fd, 0, SEEK_CUR)
+        if saved &lt; 0 {
+            return net_darwin_result_int(saved)
+        }
+        var seek_res int = darwin_lseek(in_fd, pos, SEEK_SET)
+        if seek_res &lt; 0 {
+            return net_darwin_result_int(seek_res)
+        }
+    }
+    var buf [16384]byte
+    var total int = 0
+    var err int = 0
+    for total &lt; count {
+        var want int = count - total
+        if want &gt; buf.length {
+            want = buf.length
+        }
+        var got int = darwin_read(in_fd, int(&amp;buf[0]), want)
+        if got &lt; 0 {
+            err = net_darwin_result_int(got)
+            break
+        }
+        if got == 0 {
+            break
+        }
+        var at int = 0
+        for at &lt; got {
+            var sent i32 = net_send(out_socket, &amp;buf[at], i32(got - at))
+            if sent &lt; 0 {
+                err = int(sent)
+                break
+            }
+            if sent == 0 {
+                break
+            }
+            at += int(sent)
+            total += int(sent)
+        }
+        if err &lt; 0 || at &lt; got {
+            break
+        }
+    }
+    if offset != nil {
+        darwin_lseek(in_fd, saved, SEEK_SET)
+        *offset = pos + total
+    }</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_sendfile.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_sendfile.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_sendfile.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_sendfile.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_sendfile.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_sendfile.rz:5</a></p>
 
   </main>
 </div>

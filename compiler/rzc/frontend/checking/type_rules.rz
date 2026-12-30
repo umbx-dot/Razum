@@ -1,0 +1,162 @@
+const TR_TYPE_UNKNOWN i32 = 0
+const TR_TYPE_VOID i32 = 1
+const TR_TYPE_BOOL i32 = 2
+const TR_TYPE_CHAR i32 = 3
+const TR_TYPE_BYTE i32 = 4
+const TR_TYPE_SBYTE i32 = 5
+const TR_TYPE_SHORT i32 = 6
+const TR_TYPE_USHORT i32 = 7
+const TR_TYPE_INT i32 = 8
+const TR_TYPE_UINT i32 = 9
+const TR_TYPE_LONG i32 = 10
+const TR_TYPE_ULONG i32 = 11
+const TR_TYPE_FLOAT i32 = 12
+const TR_TYPE_DOUBLE i32 = 13
+const TR_TYPE_STRING i32 = 14
+
+type NativeTypePairRequest struct {
+    from_type i32
+    to_type i32
+    result i32
+}
+
+type NativeBinaryTypeRequest struct {
+    op i32
+    left_type i32
+    right_type i32
+    left_literal_type i32
+    right_literal_type i32
+    left_val int
+    right_val int
+    left_is_int i32
+    right_is_int i32
+    left_from_const i32
+    right_from_const i32
+    left_too_large i32
+    right_too_large i32
+    out_type i32
+}
+
+func tr_size(t i32) i32 {
+    if t == TR_TYPE_BOOL || t == TR_TYPE_CHAR || t == TR_TYPE_BYTE || t == TR_TYPE_SBYTE { return 1 }
+    if t == TR_TYPE_SHORT || t == TR_TYPE_USHORT { return 2 }
+    if t == TR_TYPE_INT || t == TR_TYPE_UINT || t == TR_TYPE_FLOAT { return 4 }
+    if t == TR_TYPE_LONG || t == TR_TYPE_ULONG || t == TR_TYPE_DOUBLE { return 8 }
+    if t == TR_TYPE_STRING || t == 15 || t == 16 { return 8 }
+    return 0
+}
+
+func tr_is_signed(t i32) bool {
+    return t == TR_TYPE_SBYTE || t == TR_TYPE_SHORT || t == TR_TYPE_INT || t == TR_TYPE_LONG || t == TR_TYPE_FLOAT || t == TR_TYPE_DOUBLE
+}
+
+func tr_is_integer(t i32) bool {
+    return t >= TR_TYPE_CHAR && t <= TR_TYPE_ULONG
+}
+
+func tr_is_floating(t i32) bool {
+    return t == TR_TYPE_FLOAT || t == TR_TYPE_DOUBLE
+}
+
+func tr_promote(t i32) i32 {
+    if tr_is_integer(t) && tr_size(t) < 4 {
+        return TR_TYPE_INT
+    }
+    return t
+}
+
+func tr_widens(source i32, target i32) bool {
+    if source == target {
+        return true
+    }
+    if tr_is_floating(target) {
+        return tr_is_integer(source) || (source == TR_TYPE_FLOAT && target == TR_TYPE_DOUBLE)
+    }
+    if !tr_is_integer(source) || !tr_is_integer(target) || target == TR_TYPE_CHAR {
+        return false
+    }
+    var f_signed bool = tr_is_signed(source)
+    var t_signed bool = tr_is_signed(target)
+    var f_size i32 = tr_size(source)
+    var t_size i32 = tr_size(target)
+    if f_signed {
+        return t_signed && t_size >= f_size
+    }
+    return t_signed ? t_size > f_size : t_size >= f_size
+}
+
+func tr_lit_fits(is_int i32, lit_type i32, val int, from_const i32, too_large i32, target i32) bool {
+    if is_int == 0 || !tr_is_integer(target) || target == TR_TYPE_CHAR {
+        return false
+    }
+    var is_const_int bool = from_const != 0 && tr_is_integer(lit_type) && lit_type != TR_TYPE_CHAR
+    if lit_type != TR_TYPE_UNKNOWN && !is_const_int {
+        return false
+    }
+    if too_large != 0 {
+        return target == TR_TYPE_ULONG
+    }
+    var sz i32 = tr_size(target)
+    var sgn bool = tr_is_signed(target)
+    if sz == 8 {
+        return sgn || val >= 0
+    }
+    var bits u64 = u64(sz * 8)
+    if !sgn {
+        return val >= 0 && val < int(u64(1) << bits)
+    }
+    var half int = int(u64(1) << (bits - u64(1)))
+    return val >= -half && val < half
+}
+
+export func rzc_check_widens(req *NativeTypePairRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var ok bool = tr_widens(req.from_type, req.to_type)
+    req.result = ok ? 1 : 0
+    return req.result
+}
+
+export func rzc_check_binary_type(req *NativeBinaryTypeRequest) i32 {
+    if req == nil {
+        return -1
+    }
+    var lt i32 = req.left_type
+    var rt i32 = req.right_type
+    if tr_is_floating(lt) || tr_is_floating(rt) {
+        req.out_type = (lt == TR_TYPE_DOUBLE || rt == TR_TYPE_DOUBLE) ? TR_TYPE_DOUBLE : TR_TYPE_FLOAT
+        return req.out_type
+    }
+    lt = tr_promote(lt)
+    rt = tr_promote(rt)
+    if tr_lit_fits(req.left_is_int, req.left_literal_type, req.left_val, req.left_from_const, req.left_too_large, rt) {
+        lt = rt
+    } else if tr_lit_fits(req.right_is_int, req.right_literal_type, req.right_val, req.right_from_const, req.right_too_large, lt) {
+        rt = lt
+    }
+    if lt == rt {
+        req.out_type = lt
+        return lt
+    }
+    var ls bool = tr_is_signed(lt)
+    var rs bool = tr_is_signed(rt)
+    var lsz i32 = tr_size(lt)
+    var rsz i32 = tr_size(rt)
+    if ls == rs {
+        req.out_type = lsz >= rsz ? lt : rt
+        return req.out_type
+    }
+    var st i32 = ls ? lt : rt
+    var ut i32 = ls ? rt : lt
+    if tr_size(st) > tr_size(ut) {
+        req.out_type = st
+        return st
+    }
+    if tr_size(ut) != 8 {
+        req.out_type = TR_TYPE_LONG
+        return TR_TYPE_LONG
+    }
+    req.out_type = -1
+    return -1
+}

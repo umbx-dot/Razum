@@ -1,6 +1,7 @@
 from .cookbook_concurrency import CONCURRENCY_RECIPES
 from .cookbook_core import CORE_RECIPES
 from .cookbook_data import DATA_RECIPES
+from .cookbook_gui import GUI_AND_FFI_RECIPES
 from .cookbook_http import HTTP_RECIPES
 from .cookbook_net import NET_RECIPES
 from .cookbook_text_io import TEXT_IO_RECIPES
@@ -11,9 +12,10 @@ COOKBOOK_SECTIONS = [
     ("Concurrency: Coroutines, Channels & OS Threads", CONCURRENCY_RECIPES),
     ("Networking & Web", NET_RECIPES + HTTP_RECIPES),
     ("JSON, Crypto & Performance", DATA_RECIPES),
+    ("Native GUI, Floating Glass & C FFI", GUI_AND_FFI_RECIPES),
 ]
 
-COOKBOOK_RECIPES = CORE_RECIPES + TEXT_IO_RECIPES + CONCURRENCY_RECIPES + NET_RECIPES + HTTP_RECIPES + DATA_RECIPES
+COOKBOOK_RECIPES = CORE_RECIPES + TEXT_IO_RECIPES + CONCURRENCY_RECIPES + NET_RECIPES + HTTP_RECIPES + DATA_RECIPES + GUI_AND_FFI_RECIPES
 
 
 def build_cookbook():

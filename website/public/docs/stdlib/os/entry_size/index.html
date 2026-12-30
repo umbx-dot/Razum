@@ -101,10 +101,16 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>directory</code></td><td><code>Directory</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func entry_size(directory Directory) int {
-    var status LinuxFileStatus
-    return entry_status(directory, status) == S_IFREG ? status.size : 0
+    if directory.entry_len &lt;= 0 {
+        return 0
+    }
+    var st DarwinStat
+    if darwin_stat(int(&amp;directory.entry_path[0]), int(&amp;st)) != 0 {
+        return 0
+    }
+    return (int(st.mode) &amp; S_IFMT) == S_IFREG ? st.size : 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/entry_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/entry_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/entry_size.rz#L1" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/entry_size.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/darwin/entry_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/darwin/entry_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/entry_size.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/entry_size.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/entry_size.rz#L1" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/entry_size.rz:1</a></p>
 
   </main>
 </div>

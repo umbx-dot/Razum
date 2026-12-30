@@ -98,15 +98,15 @@
 <pre><code class="lang-razum">import (
     &quot;os&quot;
 )</code></pre><h2>Fields</h2>
-<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>handle</code></td><td><code>int</code></td></tr><tr><td><code>used</code></td><td><code>int</code></td></tr><tr><td><code>position</code></td><td><code>int</code></td></tr><tr><td><code>entry</code></td><td><code>int</code></td></tr><tr><td><code>buffer</code></td><td><code>[4096]char</code></td></tr></tbody></table></div><h2>Definition</h2>
+<div class="table-wrap"><table><thead><tr><th>Field</th><th>Type</th></tr></thead><tbody><tr><td><code>handle</code></td><td><code>int</code></td></tr><tr><td><code>entry_is_dir</code></td><td><code>bool</code></td></tr><tr><td><code>entry_len</code></td><td><code>int</code></td></tr><tr><td><code>entry_path</code></td><td><code>[2048]char</code></td></tr><tr><td><code>base_len</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">type Directory struct {
     handle int
-    used int
-    position int
-    entry int
-    buffer [4096]char
+    entry_is_dir bool
+    entry_len int
+    entry_path [2048]char
+    base_len int
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/directory.rz#L1" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/directory.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/directory.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/darwin/directory.rz#L1" target="_blank" rel="noopener">libraries/os/filesystem/directory/darwin/directory.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/directory.rz#L1" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/directory.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/directory.rz:5</a></p>
 
   </main>
 </div>

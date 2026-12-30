@@ -1,4 +1,5 @@
 #include "codegen/win32_full/win32_full.h"
+#include "codegen/internal/internal_peephole.h"
 
 #ifdef RAZUM_LINUX32_ENCODER
 #include <limits.h>
@@ -172,6 +173,7 @@ TextBuffer emit_win32_full_program(const Program *program, const char *dll_name,
     win32_rewrite_syscalls(&lowered, &rt);
     win32_runtime(&lowered, &rt);
     win32_emit_stubs(&lowered);
+    internal_peephole_optimize(&lowered);
     size_t count = lowered.instructions.length / sizeof(EncoderInstruction);
     size_t pointers = lowered.arm64_pointer_fixups.length / sizeof(uint64_t);
     size_t cap = 8192u + count * 64u + pointers * 32u + lowered.extra_code_padding +

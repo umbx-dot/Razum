@@ -1,0 +1,68 @@
+import (
+    stdio
+    base.file_bytes
+    base.staging
+    bindgen.emit
+    rz_system
+)
+
+func rz_bindgen_command(args []string) i32 {
+    var header string = ""
+    var output string = ""
+    var lib string = "c"
+    var prefix string = ""
+    for i := i32(2); i < args.length; i++ {
+        var arg string = args[i]
+        if equals(arg, "-h") || equals(arg, "--help") || equals(arg, "-help") {
+            print("Usage: rz bindgen <header.h> [-o <out.rz>] [--lib <libname>] [--prefix <pfx>]")
+            return 0
+        } else if (equals(arg, "-o") || equals(arg, "--out") || equals(arg, "--output")) && i + 1 < args.length {
+            i++
+            output = args[i]
+        } else if equals(arg, "--lib") && i + 1 < args.length {
+            i++
+            lib = args[i]
+        } else if equals(arg, "--prefix") && i + 1 < args.length {
+            i++
+            prefix = args[i]
+        } else if arg[0] != "-" && length(header) == 0 {
+            header = arg
+        } else {
+            rz_fail(rz_three("unexpected bindgen argument '", arg, "'"))
+        }
+    }
+    if length(header) == 0 {
+        rz_fail("Usage: rz bindgen <header.h> [-o <out.rz>] [--lib <libname>] [--prefix <pfx>]")
+    }
+    var bytes RzBytes
+    if !rz_read_file(header, &bytes) {
+        rz_fail(rz_pair("cannot read header file: ", header))
+    }
+    var tokens BgTokens
+    bg_lex(string(bytes.data), bytes.size, &tokens)
+    var mod BgModule
+    bg_parse_header(&tokens, prefix, &mod)
+    var out RzBytes
+    bg_emit_module(&mod, lib, &out)
+    if length(output) > 0 {
+        var parent string = rz_parent(output)
+        if length(parent) > 0 && !equals(parent, ".") {
+            rz_make_directories(parent)
+        }
+        var data *byte = out.size > 0 ? out.data : (*byte)("")
+        if !rz_write_file(output, data, out.size) {
+            rz_fail(rz_pair("cannot write bindgen output: ", output))
+        }
+        print(f"Generated {output} ({mod.consts.count} consts, {mod.structs.count} structs, {mod.funcs.count} funcs)")
+    } else if out.size > 0 {
+        _ = rz_write_data(1, out.data, out.size)
+    }
+    if tokens.items != nil {
+        free(tokens.items)
+    }
+    if out.data != nil {
+        free(out.data)
+    }
+    free(bytes.data)
+    return 0
+}

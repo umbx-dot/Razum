@@ -142,16 +142,13 @@
             own = true
         }
         var space int = capacity - used
-        var received int = system_call(SYS_READ, connection.socket, int(&amp;buffer[used]), space, 0)
-        if received == EINTR {
-            continue
-        }
-        if received == 0 {
-            connection.close_after_send = true
-            break
-        }
+        var received int = darwin_read(connection.socket, int(&amp;buffer[used]), space)
         if received &lt; 0 {
-            if received == EAGAIN {
+            var err int = darwin_errno()
+            if err == EINTR {
+                continue
+            }
+            if err == EAGAIN {
                 break
             }
             if own {
@@ -159,8 +156,11 @@
             }
             worker.output_used = 0
             http_close(worker, connection)
-            return</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_serve.rz#L9" target="_blank" rel="noopener">libraries/http/connection/linux/http_serve.rz:9</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_serve.rz#L9" target="_blank" rel="noopener">libraries/http/connection/windows/http_serve.rz:9</a></p>
+            return
+        }
+        if received == 0 {
+            connection.close_after_send = true</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/darwin/http_serve.rz#L9" target="_blank" rel="noopener">libraries/http/connection/darwin/http_serve.rz:9</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_serve.rz#L9" target="_blank" rel="noopener">libraries/http/connection/linux/http_serve.rz:9</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_serve.rz#L9" target="_blank" rel="noopener">libraries/http/connection/windows/http_serve.rz:9</a></p>
 
   </main>
 </div>

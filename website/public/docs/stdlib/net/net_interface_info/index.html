@@ -101,19 +101,10 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>name</code></td><td><code>string</code></td></tr><tr><td><code>out</code></td><td><code>*NetInterface</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_interface_info(name string, out *NetInterface) i32 {
-    if out == nil || length(name) == 0 || length(name) &gt;= out.name.length {
-        return NET_INVALID
-    }
-    var socket int = net_open(NET_IPV4, NET_DATAGRAM, NET_UDP)
-    if socket &lt; 0 {
-        return i32(socket)
-    }
-    var result i32 = net_fill_interface_from_socket(socket, name, out)
-    net_close(socket)
-    return result
+    return NET_UNSUPPORTED
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L98" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:98</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L9" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:9</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/LinuxIfConf64/">LinuxIfConf64</a></li><li><a href="/docs/stdlib/net/LinuxIfConf32/">LinuxIfConf32</a></li><li><a href="/docs/stdlib/net/net_ioctl/">net_ioctl</a></li><li><a href="/docs/stdlib/net/net_fill_interface_from_socket/">net_fill_interface_from_socket</a></li><li><a href="/docs/stdlib/net/net_list_interfaces/">net_list_interfaces</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/darwin/net_interfaces.rz#L9" target="_blank" rel="noopener">libraries/net/ethernet/darwin/net_interfaces.rz:9</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/linux/net_interfaces.rz#L98" target="_blank" rel="noopener">libraries/net/ethernet/linux/net_interfaces.rz:98</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/ethernet/windows/net_interfaces.rz#L9" target="_blank" rel="noopener">libraries/net/ethernet/windows/net_interfaces.rz:9</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_ioctl/">net_ioctl</a></li><li><a href="/docs/stdlib/net/net_list_interfaces/">net_list_interfaces</a></li></ul>
 
   </main>
 </div>

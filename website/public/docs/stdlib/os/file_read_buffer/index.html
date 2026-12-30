@@ -101,13 +101,15 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>file</code></td><td><code>File</code></td></tr><tr><td><code>bytes</code></td><td><code>*byte</code></td></tr><tr><td><code>capacity</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func file_read_buffer(file File, bytes *byte, capacity i32) i32 {
-    var count int = EINTR
-    for count == EINTR {
-        count = system_call(SYS_READ, file.handle, int(bytes), capacity, 0)
+    for {
+        var count int = darwin_read(file.handle, int(bytes), capacity)
+        if count &lt; 0 &amp;&amp; darwin_errno() == EINTR {
+            continue
+        }
+        return count &lt; 0 ? -1 : i32(count)
     }
-    return count &lt; 0 ? -1 : i32(count)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_read_buffer.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_read_buffer.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_read_buffer.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_read_buffer.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/file_read_buffer.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/file_read_buffer.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_read_buffer.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_read_buffer.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_read_buffer.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_read_buffer.rz:5</a></p>
 
   </main>
 </div>

@@ -109,21 +109,27 @@
     if family == 0 {
         return false
     }
-    var socket int = system_call(SYS_SOCKET, family, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, 0)
+    var socket int = darwin_socket(family, SOCK_STREAM, 0)
     if socket &lt; 0 {
         return false
     }
+    var flags int = darwin_fcntl(socket, F_GETFL, 0)
+    if flags &gt;= 0 {
+        darwin_fcntl(socket, F_SETFL, flags | O_NONBLOCK)
+    }
+    darwin_fcntl(socket, F_SETFD, FD_CLOEXEC)
     var yes i32 = 1
     var no i32 = 0
-    system_call6(SYS_SETSOCKOPT, socket, SOL_SOCKET, SO_REUSEADDR, int(&amp;yes), 4, 0)
+    darwin_setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, int(&amp;yes), 4)
+    darwin_setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, int(&amp;yes), 4)
     if family == AF_INET6 {
-        system_call6(SYS_SETSOCKOPT, socket, IPPROTO_IPV6, IPV6_V6ONLY, int(&amp;no), 4, 0)
+        darwin_setsockopt(socket, IPPROTO_IPV6, IPV6_V6ONLY, int(&amp;no), 4)
     }
     var size [1]i32
     size[0] = family == AF_INET6 ? 28 : 16
-    var ready bool = system_call(SYS_BIND, socket, int(&amp;address[0]), int(size[0]), 0) == 0 &amp;&amp; system_call(SYS_LISTEN, socket, 4096, 0, 0) == 0 &amp;&amp; system_call(SYS_GETSOCKNAME, socket, int(&amp;address[0]), int(&amp;size[0]), 0) == 0
+    var ready bool = darwin_bind(socket, int(&amp;address[0]), int(size[0])) == 0 &amp;&amp; darwin_listen(socket, 4096) == 0 &amp;&amp; darwin_getsockname(socket, int(&amp;address[0]), int(&amp;size[0])) == 0
     if !ready {
-        system_call(SYS_CLOSE, socket, 0, 0, 0)
+        darwin_close(socket)
         return false
     }
     var listener *HttpListener = &amp;server.listeners[server.listener_count]
@@ -135,7 +141,7 @@
     server.listener_count++
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_open_listener.rz#L6" target="_blank" rel="noopener">libraries/http/server/linux/http_open_listener.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_open_listener.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_open_listener.rz:7</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/darwin/http_open_listener.rz#L6" target="_blank" rel="noopener">libraries/http/server/darwin/http_open_listener.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/linux/http_open_listener.rz#L6" target="_blank" rel="noopener">libraries/http/server/linux/http_open_listener.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/server/windows/http_open_listener.rz#L7" target="_blank" rel="noopener">libraries/http/server/windows/http_open_listener.rz:7</a></p>
 
   </main>
 </div>

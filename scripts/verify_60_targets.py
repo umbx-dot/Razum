@@ -147,6 +147,7 @@ def main():
             os.path.join(root, "tests/gui/glass_demo.rz"),
             os.path.join(root, "tests/gui/gpu_glass_demo.rz"),
             os.path.join(root, "tests/gui/hw_media_demo.rz"),
+            os.path.join(root, "tests/gui/imgui_suite_demo.rz"),
         ]
         demos = [d for d in demos if os.path.exists(d)]
         gui_fail = []

@@ -101,39 +101,27 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>command</code></td><td><code>string</code></td></tr><tr><td><code>directory</code></td><td><code>string</code></td></tr><tr><td><code>limits</code></td><td><code>ProcessLimits</code></td></tr><tr><td><code>input</code></td><td><code>i32</code></td></tr><tr><td><code>output</code></td><td><code>i32</code></td></tr><tr><td><code>report</code></td><td><code>i32</code></td></tr><tr><td><code>tasks</code></td><td><code>int</code></td></tr><tr><td><code>executable_fd</code></td><td><code>int</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func process_child(command string, directory string, limits ProcessLimits, input i32, output i32, report i32, tasks int, executable_fd int) {
-    system_call(SYS_SETPGID, 0, 0, 0, 0)
-    linux_dup_to(input, 0)
-    linux_dup_to(output, 1)
-    linux_dup_to(output, 2)
+    _ = limits
+    _ = tasks
+    if input != 0 {
+        darwin_dup2(int(input), 0)
+    } else {
+        darwin_fcntl(0, F_SETFD, 0)
+    }
+    if output != 1 {
+        darwin_dup2(int(output), 1)
+    } else {
+        darwin_fcntl(1, F_SETFD, 0)
+    }
+    if output != 2 {
+        darwin_dup2(int(output), 2)
+    } else {
+        darwin_fcntl(2, F_SETFD, 0)
+    }
     var error i32 = 0
     if length(directory) &gt; 0 {
-        error = i32(system_call(SYS_CHDIR, int(directory), 0, 0, 0))
-    }
-    var limit [2]int
-    var limit32 [2]u32
-    if error == 0 &amp;&amp; limits.max_memory &gt; 0 {
-        if LINUX_32BIT {
-            var capped u32 = limits.max_memory &gt; 2147483647 ? u32(2147483647) : u32(limits.max_memory)
-            limit32[0] = capped
-            limit32[1] = capped
-            system_call(SYS_SETRLIMIT, RLIMIT_AS, int(&amp;limit32[0]), 0, 0)
-        } else {
-            limit[0] = limits.max_memory
-            limit[1] = limits.max_memory
-            system_call(SYS_SETRLIMIT, RLIMIT_AS, int(&amp;limit[0]), 0, 0)
-        }
-    }
-    if error == 0 &amp;&amp; limits.max_processes &gt; 0 &amp;&amp; tasks &gt;= 0 {
-        var target int = tasks + limits.max_processes
-        if LINUX_32BIT {
-            var capped u32 = target &gt; 2147483647 ? u32(2147483647) : u32(target)
-            limit32[0] = capped
-            limit32[1] = capped
-            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, int(&amp;limit32[0]), 0, 0)
-        } else {
-            limit[0] = target
-            limit[1] = target
-            system_call(SYS_SETRLIMIT, RLIMIT_NPROC, int(&amp;limit[0]), 0, 0)
+        if i32(darwin_chdir(int((*char)(directory)))) &lt; 0 {
+            error = -i32(darwin_errno())
         }
     }
     var storage [8192]char
@@ -144,12 +132,14 @@
     if error == 0 {
         var program string = string(&amp;storage[0])
         if executable_fd &gt;= 0 {
-            error = i32(system_call6(SYS_EXECVEAT, executable_fd, int(&quot;&quot;), int(&amp;arguments[0]), process_environment(), AT_EMPTY_PATH, 0))
+            error = -78
         } else if find_char(program, &quot;/&quot;) &gt;= 0 {
-            error = i32(system_call(SYS_EXECVE, int(arguments[0]), int(&amp;arguments[0]), process_environment(), 0))
+            if i32(darwin_execve(int(arguments[0]), int(&amp;arguments[0]), process_environment())) &lt; 0 {
+                error = -i32(darwin_errno())
+            }
         } else {
             var search [4096]char
-            if environment_value(&quot;PATH&quot;, search) &lt; 0 {
+            if environment_value(&quot;PATH&quot;, search) &lt;= 0 {
                 copy(search, &quot;/usr/local/bin:/usr/bin:/bin&quot;)
             }
             error = -2
@@ -159,8 +149,18 @@
                 var used int = 0
                 for search[at] != &quot;\0&quot; &amp;&amp; search[at] != &quot;:&quot; &amp;&amp; used &lt; 3000 {
                     candidate[used] = search[at]
-                    used++</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_child.rz#L6" target="_blank" rel="noopener">libraries/process/linux/process_child.rz:6</a></p>
+                    used++
+                    at++
+                }
+                if used == 0 {
+                    candidate[0] = &quot;.&quot;
+                    used = 1
+                }
+                candidate[used] = &quot;/&quot;
+                candidate[used + 1] = &quot;\0&quot;
+                concat(candidate, program)
+                if i32(darwin_execve(int(&amp;candidate[0]), int(&amp;arguments[0]), process_environment())) &lt; 0 {</code></pre><h2>Source Location</h2>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/darwin/process_child.rz#L7" target="_blank" rel="noopener">libraries/process/darwin/process_child.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/process/linux/process_child.rz#L6" target="_blank" rel="noopener">libraries/process/linux/process_child.rz:6</a></p>
 
   </main>
 </div>

@@ -1,0 +1,195 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+    math
+)
+
+func gui_plot_bounds(values []float, min_v float, max_v float, out_lo *float, out_hi *float) {
+    if min_v < max_v {
+        *out_lo = min_v
+        *out_hi = max_v
+        return
+    }
+    var lo float = values[0]
+    var hi float = values[0]
+    for i := i32(1); i < i32(values.length); i++ {
+        if values[i] < lo {
+            lo = values[i]
+        }
+        if values[i] > hi {
+            hi = values[i]
+        }
+    }
+    if hi - lo < 0.0001 {
+        hi = lo + 1.0
+    }
+    *out_lo = lo
+    *out_hi = hi
+}
+
+func gui_plot_lines(label string, values []float, min_v float, max_v float, height float) {
+    var h float = height > 32 ? height : 84.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 8, gui.theme.surface)
+    gui_stroke(x, y, w, h, 8, 1, gui.theme.border)
+    for g := i32(1); g < 4; g++ {
+        var gy float = y + (h * float(g)) / 4.0
+        gui_line(x + 4, gy, x + w - 4, gy, 1, gui_fade(gui.theme.border, 0.45))
+    }
+    if values.length >= 2 {
+        var lo float = 0.0
+        var hi float = 1.0
+        gui_plot_bounds(values, min_v, max_v, &lo, &hi)
+        var span float = hi - lo
+        var n i32 = i32(values.length)
+        var pad float = 8.0
+        var inner_w float = w - pad * 2.0
+        var inner_h float = h - pad * 2.0
+        var hover_idx i32 = -1
+        if gui.mouse_inside && gui.mouse_x >= x + pad && gui.mouse_x <= x + w - pad && gui.mouse_y >= y && gui.mouse_y <= y + h {
+            hover_idx = i32(((gui.mouse_x - (x + pad)) / inner_w) * float(n - 1) + 0.5)
+            if hover_idx < 0 {
+                hover_idx = 0
+            } else if hover_idx >= n {
+                hover_idx = n - 1
+            }
+        }
+        for i := i32(0); i < n - 1; i++ {
+            var x1 float = x + pad + (inner_w * float(i)) / float(n - 1)
+            var x2 float = x + pad + (inner_w * float(i + 1)) / float(n - 1)
+            var t1 float = (values[i] - lo) / span
+            var t2 float = (values[i + 1] - lo) / span
+            t1 = t1 < 0 ? 0.0 : (t1 > 1 ? 1.0 : t1)
+            t2 = t2 < 0 ? 0.0 : (t2 > 1 ? 1.0 : t2)
+            var y1 float = y + pad + inner_h * (1.0 - t1)
+            var y2 float = y + pad + inner_h * (1.0 - t2)
+            gui_line(x1, y1, x2, y2, 2.0, gui.theme.accent)
+        }
+        if hover_idx >= 0 {
+            var hx float = x + pad + (inner_w * float(hover_idx)) / float(n - 1)
+            var ht float = (values[hover_idx] - lo) / span
+            ht = ht < 0 ? 0.0 : (ht > 1 ? 1.0 : ht)
+            var hy float = y + pad + inner_h * (1.0 - ht)
+            gui_line(hx, y + 4, hx, y + h - 4, 1, gui_fade(gui.theme.accent, 0.45))
+            gui_circle(hx - 4, hy - 4, 8, gui.theme.accent)
+            var readout string = gui_format_f2(values[hover_idx])
+            var rw float = gui_measure_text(GUI_SMALL, readout)
+            gui_draw_text(x + w - rw - 8, y + 6, GUI_SMALL, readout, gui.theme.accent)
+        }
+    }
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + 6, GUI_SMALL, label, gui.theme.muted)
+    }
+}
+
+func gui_plot_histogram(label string, values []float, min_v float, max_v float, height float) {
+    var h float = height > 32 ? height : 84.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 8, gui.theme.surface)
+    gui_stroke(x, y, w, h, 8, 1, gui.theme.border)
+    if values.length > 0 {
+        var lo float = 0.0
+        var hi float = 1.0
+        gui_plot_bounds(values, min_v, max_v, &lo, &hi)
+        var span float = hi - lo
+        var n i32 = i32(values.length)
+        var pad float = 8.0
+        var inner_w float = w - pad * 2.0
+        var inner_h float = h - pad * 2.0
+        var step float = inner_w / float(n)
+        var bar_w float = step > 4 ? step - 2.0 : step
+        for i := i32(0); i < n; i++ {
+            var t float = (values[i] - lo) / span
+            t = t < 0 ? 0.0 : (t > 1 ? 1.0 : t)
+            var bh float = inner_h * t
+            var bx float = x + pad + float(i) * step
+            var by float = y + pad + (inner_h - bh)
+            var hov bool = gui.mouse_inside && gui.mouse_x >= bx && gui.mouse_x <= bx + bar_w && gui.mouse_y >= y && gui.mouse_y <= y + h
+            var col u32 = hov ? gui_mix(gui.theme.accent, 4294967295, 0.25) : gui.theme.accent
+            if bh >= 1 {
+                gui_fill(bx, by, bar_w, bh, 2, col)
+            }
+        }
+    }
+    if label.length > 0 {
+        gui_draw_text(x + 10, y + 6, GUI_SMALL, label, gui.theme.muted)
+    }
+}
+
+func gui_table_header(columns []string, widths []float) {
+    if columns.length <= 0 {
+        return
+    }
+    var h float = 30.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 6, gui.theme.raised)
+    gui_stroke(x, y, w, h, 6, 1, gui.theme.border)
+    var n i32 = i32(columns.length)
+    var cx float = x
+    for i := i32(0); i < n; i++ {
+        var cw float = i < i32(widths.length) && widths[i] > 0 ? widths[i] : w / float(n)
+        gui_draw_text(cx + 10, y + (h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, columns[i], gui.theme.text)
+        if i > 0 {
+            gui_line(cx, y + 4, cx, y + h - 4, 1, gui_fade(gui.theme.border, 0.6))
+        }
+        cx += cw
+    }
+}
+
+func gui_table_row(cells []string, widths []float, striped bool, selected bool) bool {
+    if cells.length <= 0 {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var h float = 28.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var hovered bool = gui_hovered(id, x, y, w, h)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var clicked bool = gui_clicked(id, hovered)
+    var bg u32 = selected ? gui_fade(gui.theme.accent, 0.22) : (hovered ? gui.theme.raised : (striped ? gui_fade(gui.theme.raised, 0.45) : gui.theme.surface))
+    gui_fill(x, y, w, h, 4, bg)
+    var n i32 = i32(cells.length)
+    var cx float = x
+    for i := i32(0); i < n; i++ {
+        var cw float = i < i32(widths.length) && widths[i] > 0 ? widths[i] : w / float(n)
+        gui_draw_text(cx + 10, y + (h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, cells[i], selected ? gui.theme.accent : gui.theme.text)
+        cx += cw
+    }
+    return clicked
+}
+
+func gui_spinner(radius float) {
+    var r float = radius > 6 ? radius : 14.0
+    gui_allocate(r * 2.0 + 4.0, r * 2.0 + 4.0)
+    var cx float = gui.slot_x + r + 2.0
+    var cy float = gui.slot_y + r + 2.0
+    gui.animating = true
+    var base float = gui.time * 5.0
+    for i := i32(0); i < 8; i++ {
+        var ang float = base + float(i) * 0.78539816
+        var dx float = float(cos(f64(ang))) * r * 0.72
+        var dy float = float(sin(f64(ang))) * r * 0.72
+        var alpha float = 0.2 + 0.8 * (float(i) / 7.0)
+        var dot float = 4.0 + 2.0 * (float(i) / 7.0)
+        gui_circle(cx + dx - dot * 0.5, cy + dy - dot * 0.5, dot, gui_fade(gui.theme.accent, alpha))
+    }
+}

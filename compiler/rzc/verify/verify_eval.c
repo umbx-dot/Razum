@@ -1,6 +1,9 @@
 #include "verify/verify_internal.h"
 
 #include <string.h>
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 int vexpr_var_index(const VState *s, const Expression *expr) {
     if (expr == NULL) { return -1; }
@@ -72,6 +75,17 @@ bool veval_interval(const VState *s, const Expression *expr, int64_t *lo, int64_
     if (expr->kind == EXPRESSION_UNARY) {
         int64_t alo = 0, ahi = 0;
         if (!veval_interval(s, expr->unary.operand, &alo, &ahi, overflow)) { return false; }
+#ifdef RAZUM_NATIVE_FRONTEND
+        NativeVerifyUnaryRequest req = {
+            .op = (int32_t)expr->unary.operator, .value_type = (int32_t)expr->type,
+            .operand_lo = alo, .operand_hi = ahi,
+        };
+        if (rzc_verify_interval_unary(&req) == 0) { return false; }
+        if (req.overflow != 0) { *overflow = true; }
+        *lo = req.out_lo;
+        *hi = req.out_hi;
+        return true;
+#else
         if (expr->unary.operator == OP_NEGATE) {
             if (alo == INT64_MIN) { *overflow = true; *lo = INT64_MIN; *hi = INT64_MAX; return true; }
             *lo = -ahi;
@@ -84,6 +98,7 @@ bool veval_interval(const VState *s, const Expression *expr, int64_t *lo, int64_
             return true;
         }
         return false;
+#endif
     }
     if (expr->kind == EXPRESSION_BINARY) {
         int64_t llo = 0, lhi = 0, rlo = 0, rhi = 0;
@@ -91,6 +106,20 @@ bool veval_interval(const VState *s, const Expression *expr, int64_t *lo, int64_
             !veval_interval(s, expr->binary.right, &rlo, &rhi, overflow)) {
             return false;
         }
+#ifdef RAZUM_NATIVE_FRONTEND
+        NativeVerifyBinopRequest req = {
+            .op = (int32_t)expr->binary.operator, .value_type = (int32_t)expr->type,
+            .lhs_lo = llo, .lhs_hi = lhi, .rhs_lo = rlo, .rhs_hi = rhi,
+        };
+        if (rzc_verify_interval_binop(&req) == 0) {
+            if (req.overflow != 0) { *overflow = true; }
+            return false;
+        }
+        if (req.overflow != 0) { *overflow = true; }
+        *lo = req.out_lo;
+        *hi = req.out_hi;
+        return true;
+#else
         switch (expr->binary.operator) {
             case OP_ADD:
                 if (!v_add_ok(llo, rlo, lo) || !v_add_ok(lhi, rhi, hi)) { *overflow = true; *lo = INT64_MIN; *hi = INT64_MAX; }
@@ -140,6 +169,7 @@ bool veval_interval(const VState *s, const Expression *expr, int64_t *lo, int64_
                 return false;
             default: return false;
         }
+#endif
     }
     return false;
 }
@@ -161,6 +191,15 @@ bool veval_concrete(const VState *s, const int64_t *vals, const Expression *expr
     if (expr->kind == EXPRESSION_UNARY) {
         int64_t a = 0;
         if (!veval_concrete(s, vals, expr->unary.operand, &a, overflow)) { return false; }
+#ifdef RAZUM_NATIVE_FRONTEND
+        NativeVerifyConcreteRequest req = {
+            .op = (int32_t)expr->unary.operator, .is_unary = 1, .lhs = a,
+        };
+        if (rzc_verify_concrete_op(&req) == 0) { return false; }
+        if (req.overflow != 0) { *overflow = true; return true; }
+        *out = req.out_val;
+        return true;
+#else
         if (expr->unary.operator == OP_NEGATE) {
             if (a == INT64_MIN) { *overflow = true; return true; }
             *out = -a;
@@ -169,6 +208,7 @@ bool veval_concrete(const VState *s, const int64_t *vals, const Expression *expr
         if (expr->unary.operator == OP_NOT) { *out = a == 0 ? 1 : 0; return true; }
         if (expr->unary.operator == OP_BIT_NOT) { *out = ~a; return true; }
         return false;
+#endif
     }
     if (expr->kind == EXPRESSION_BINARY) {
         int64_t a = 0, b = 0;
@@ -176,6 +216,18 @@ bool veval_concrete(const VState *s, const int64_t *vals, const Expression *expr
             !veval_concrete(s, vals, expr->binary.right, &b, overflow)) {
             return false;
         }
+#ifdef RAZUM_NATIVE_FRONTEND
+        NativeVerifyConcreteRequest req = {
+            .op = (int32_t)expr->binary.operator, .is_unary = 0, .lhs = a, .rhs = b,
+        };
+        if (rzc_verify_concrete_op(&req) == 0) {
+            if (req.overflow != 0) { *overflow = true; }
+            return false;
+        }
+        if (req.overflow != 0) { *overflow = true; return true; }
+        *out = req.out_val;
+        return true;
+#else
         switch (expr->binary.operator) {
             case OP_ADD: if (!v_add_ok(a, b, out)) { *overflow = true; } return true;
             case OP_SUBTRACT: if (!v_sub_ok(a, b, out)) { *overflow = true; } return true;
@@ -192,6 +244,7 @@ bool veval_concrete(const VState *s, const int64_t *vals, const Expression *expr
             case OP_OR: *out = (a != 0 || b != 0) ? 1 : 0; return true;
             default: return false;
         }
+#endif
     }
     return false;
 }

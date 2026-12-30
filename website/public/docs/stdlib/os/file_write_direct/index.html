@@ -103,8 +103,8 @@
 <pre><code class="lang-razum">func file_write_direct(file File, data *byte, count int) bool {
     var done int = 0
     for done &lt; count {
-        var wrote int = system_call(SYS_WRITE, file.handle, int(&amp;data[done]), count - done, 0)
-        if wrote == EINTR {
+        var wrote int = darwin_write(file.handle, int(&amp;data[done]), count - done)
+        if wrote &lt; 0 &amp;&amp; darwin_errno() == EINTR {
             continue
         }
         if wrote &lt;= 0 {
@@ -115,7 +115,7 @@
     }
     return true
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_write_direct.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_write_direct.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_write_direct.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_write_direct.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/darwin/file_write_direct.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/darwin/file_write_direct.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/linux/file_write_direct.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/linux/file_write_direct.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/file/windows/file_write_direct.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/file/windows/file_write_direct.rz:5</a></p>
 
   </main>
 </div>

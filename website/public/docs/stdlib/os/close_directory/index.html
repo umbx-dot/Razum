@@ -101,13 +101,13 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>directory</code></td><td><code>Directory</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func close_directory(directory Directory) {
-    if directory.handle &gt;= 0 {
-        system_call(SYS_CLOSE, directory.handle, 0, 0, 0)
+    if directory.handle != 0 {
+        darwin_closedir(directory.handle)
     }
-    directory.handle = -1
-    directory.entry = -1
+    directory.handle = 0
+    directory.entry_len = 0
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/close_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/close_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/close_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/close_directory.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/darwin/close_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/darwin/close_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/linux/close_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/linux/close_directory.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/os/filesystem/directory/windows/close_directory.rz#L5" target="_blank" rel="noopener">libraries/os/filesystem/directory/windows/close_directory.rz:5</a></p>
 
   </main>
 </div>

@@ -104,9 +104,9 @@
     if capacity &lt; 0 || capacity &gt; 0 &amp;&amp; data == nil {
         return NET_INVALID
     }
-    return i32(system_call6(SYS_RECVFROM, socket, int(data), capacity, 0, 0, 0))
+    return net_darwin_result(darwin_recvfrom(socket, int(data), capacity, 0, 0, 0))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_receive.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_receive.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive.rz:6</a></p>
 
   </main>
 </div>

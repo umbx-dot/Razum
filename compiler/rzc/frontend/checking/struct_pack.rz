@@ -1,0 +1,72 @@
+type NativeStructPackRequest struct {
+    count i32
+    old_size i32
+    field_sizes *i32
+    field_aligns *i32
+    order *i32
+    out_offsets *i32
+    out_new_size i32
+    out_max_align i32
+}
+
+export func rzc_pack_struct_fields(req *NativeStructPackRequest) i32 {
+    if req == nil || req.count <= 1 || req.field_sizes == nil || req.field_aligns == nil || req.order == nil || req.out_offsets == nil {
+        return 0
+    }
+    var n i32 = req.count
+    var sizes *i32 = req.field_sizes
+    var aligns *i32 = req.field_aligns
+    var order *i32 = req.order
+    var offsets *i32 = req.out_offsets
+    for i := i32(0); i < n; i++ {
+        order[i] = i
+    }
+    for i := i32(1); i < n; i++ {
+        var key i32 = order[i]
+        var key_align i32 = aligns[key]
+        if key_align < 1 {
+            key_align = 1
+        }
+        var j i32 = i - 1
+        for j >= 0 {
+            var cur_align i32 = aligns[order[j]]
+            if cur_align < 1 {
+                cur_align = 1
+            }
+            if cur_align >= key_align {
+                break
+            }
+            order[j + 1] = order[j]
+            j--
+        }
+        order[j + 1] = key
+    }
+    var offset int = 0
+    var max_align int = 1
+    for i := i32(0); i < n; i++ {
+        var idx i32 = order[i]
+        var align int = int(aligns[idx])
+        if align < 1 {
+            align = 1
+        }
+        var fsize int = int(sizes[idx])
+        if fsize < 0 {
+            fsize = 0
+        }
+        if align > max_align {
+            max_align = align
+        }
+        var mask int = align - 1
+        offset = (offset + mask) & ~mask
+        offsets[idx] = i32(offset)
+        offset += fsize
+    }
+    var tail_mask int = max_align - 1
+    var new_size int = (offset + tail_mask) & ~tail_mask
+    req.out_new_size = i32(new_size)
+    req.out_max_align = i32(max_align)
+    if new_size >= int(req.old_size) {
+        return 0
+    }
+    return 1
+}

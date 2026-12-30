@@ -1,0 +1,75 @@
+import (
+    base.bytes
+    bindgen.parse_top
+)
+
+func bg_emit_module(mod *BgModule, lib string, out *RzBytes) {
+    var clean_lib string = bg_sanitize_lib(lib)
+    var wrote_section bool = false
+    if mod.consts.count > 0 {
+        for i := i32(0); i < mod.consts.count; i++ {
+            var c *BgConst = (*BgConst)(mod.consts.items[i])
+            rz_append(out, "const ")
+            rz_append(out, c.name)
+            rz_append(out, " ")
+            rz_append(out, c.ctype)
+            rz_append(out, " = ")
+            rz_append(out, c.value)
+            rz_append(out, "\n")
+        }
+        wrote_section = true
+    }
+    if mod.structs.count > 0 {
+        if wrote_section {
+            rz_append(out, "\n")
+        }
+        for i := i32(0); i < mod.structs.count; i++ {
+            var s *BgStruct = (*BgStruct)(mod.structs.items[i])
+            rz_append(out, "type ")
+            rz_append(out, s.name)
+            rz_append(out, " struct {\n")
+            if s.opaque || s.fields.count == 0 {
+                rz_append(out, "    _opaque u8\n")
+            } else {
+                for j := i32(0); j < s.fields.count; j++ {
+                    var f *BgField = (*BgField)(s.fields.items[j])
+                    rz_append(out, "    ")
+                    rz_append(out, f.name)
+                    rz_append(out, " ")
+                    rz_append(out, bg_resolve_type(mod, f.ftype))
+                    rz_append(out, "\n")
+                }
+            }
+            rz_append(out, "}\n")
+        }
+        wrote_section = true
+    }
+    if mod.funcs.count > 0 {
+        if wrote_section {
+            rz_append(out, "\n")
+        }
+        for i := i32(0); i < mod.funcs.count; i++ {
+            var fn *BgFunc = (*BgFunc)(mod.funcs.items[i])
+            rz_append(out, "extern \"")
+            rz_append(out, clean_lib)
+            rz_append(out, "\" func ")
+            rz_append(out, fn.name)
+            rz_append(out, "(")
+            for j := i32(0); j < fn.params.count; j++ {
+                if j > 0 {
+                    rz_append(out, ", ")
+                }
+                var prm *BgParam = (*BgParam)(fn.params.items[j])
+                rz_append(out, prm.name)
+                rz_append(out, " ")
+                rz_append(out, bg_resolve_type(mod, prm.ptype))
+            }
+            rz_append(out, ")")
+            if length(fn.ret) > 0 {
+                rz_append(out, " ")
+                rz_append(out, bg_resolve_type(mod, fn.ret))
+            }
+            rz_append(out, "\n")
+        }
+    }
+}

@@ -1,0 +1,169 @@
+import (
+    bindgen.parse_expr
+)
+
+func bg_read_type_spec_raw(p *BgParser, raw_char *bool, keep_void *bool) string {
+    var out string = ""
+    *raw_char = false
+    *keep_void = false
+    for bg_peek(p, 0).kind == BG_IDENT {
+        bg_skip_attrs(p)
+        var tok *BgToken = bg_peek(p, 0)
+        if tok.kind != BG_IDENT {
+            break
+        }
+        var w string = tok.text
+        if bg_is_qualifier(w) || bg_is_storage_skip(w) {
+            p.pos++
+            continue
+        }
+        if equals(w, "struct") || equals(w, "union") || equals(w, "enum") {
+            p.pos++
+            if bg_peek(p, 0).kind == BG_IDENT {
+                var tag string = bg_peek(p, 0).text
+                p.pos++
+                return bg_map_base_type(rz_three(w, " ", tag))
+            }
+            return equals(w, "enum") ? "i32" : ""
+        }
+        var is_c_word bool = equals(w, "signed") || equals(w, "unsigned") || equals(w, "short") ||
+                            equals(w, "long") || equals(w, "int") || equals(w, "char") ||
+                            equals(w, "void") || equals(w, "float") || equals(w, "double") ||
+                            equals(w, "bool") || equals(w, "_Bool")
+        if !is_c_word && length(out) > 0 {
+            break
+        }
+        if equals(w, "char") && length(out) == 0 {
+            *raw_char = true
+        }
+        out = length(out) == 0 ? w : rz_three(out, " ", w)
+        p.pos++
+        if !is_c_word {
+            break
+        }
+    }
+    if equals(out, "void") {
+        *keep_void = true
+    }
+    if equals(out, "signed char") || equals(out, "unsigned char") {
+        *raw_char = false
+    }
+    return bg_map_base_type(out)
+}
+
+func bg_read_type_spec(p *BgParser, raw_char *bool) string {
+    var kv bool = false
+    return bg_read_type_spec_raw(p, raw_char, &kv)
+}
+
+func bg_read_ptrs(p *BgParser) i32 {
+    var depth i32 = 0
+    for {
+        bg_skip_attrs(p)
+        if bg_is_punct(bg_peek(p, 0), "*") {
+            depth++
+            p.pos++
+            continue
+        }
+        if bg_peek(p, 0).kind == BG_IDENT && bg_is_qualifier(bg_peek(p, 0).text) {
+            p.pos++
+            continue
+        }
+        break
+    }
+    return depth
+}
+
+func bg_parse_struct_body(p *BgParser, s *BgStruct) {
+    p.pos++
+    for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), "}") {
+        if bg_is_ident(bg_peek(p, 0), "struct") || bg_is_ident(bg_peek(p, 0), "union") {
+            if bg_is_punct(bg_peek(p, 1), "{") || bg_is_punct(bg_peek(p, 2), "{") {
+                p.pos++
+                if bg_peek(p, 0).kind == BG_IDENT {
+                    p.pos++
+                }
+                bg_skip_balanced(p, "{", "}")
+                for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") {
+                    p.pos++
+                }
+                if bg_is_punct(bg_peek(p, 0), ";") {
+                    p.pos++
+                }
+                continue
+            }
+        }
+        var raw_char bool = false
+        var base string = bg_read_type_spec(p, &raw_char)
+        if length(base) == 0 && !bg_is_punct(bg_peek(p, 0), "*") {
+            p.pos++
+            continue
+        }
+        for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ";") && !bg_is_punct(bg_peek(p, 0), "}") {
+            var ptrs i32 = bg_read_ptrs(p)
+            var is_fn_ptr bool = false
+            var fname string = ""
+            if bg_is_punct(bg_peek(p, 0), "(") && bg_is_punct(bg_peek(p, 1), "*") {
+                is_fn_ptr = true
+                p.pos += 2
+                if bg_peek(p, 0).kind == BG_IDENT {
+                    fname = bg_peek(p, 0).text
+                    p.pos++
+                }
+                for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ")") {
+                    p.pos++
+                }
+                if bg_is_punct(bg_peek(p, 0), ")") {
+                    p.pos++
+                }
+                if bg_is_punct(bg_peek(p, 0), "(") {
+                    bg_skip_balanced(p, "(", ")")
+                }
+            } else if bg_peek(p, 0).kind == BG_IDENT {
+                fname = bg_peek(p, 0).text
+                p.pos++
+            }
+            var ftype string = is_fn_ptr ? "*u8" : bg_apply_ptrs(bg_resolve_type(p.mod, base), ptrs, raw_char)
+            for bg_is_punct(bg_peek(p, 0), "[") {
+                p.pos++
+                var sz string = ""
+                if bg_peek(p, 0).kind == BG_NUMBER {
+                    sz = bg_strip_num_suffix(bg_peek(p, 0).text)
+                    p.pos++
+                } else if bg_peek(p, 0).kind == BG_IDENT {
+                    sz = bg_strip_prefix(bg_peek(p, 0).text, p.prefix)
+                    p.pos++
+                }
+                for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), "]") {
+                    p.pos++
+                }
+                if bg_is_punct(bg_peek(p, 0), "]") {
+                    p.pos++
+                }
+                ftype = bg_wrap_array(ftype, sz)
+            }
+            if bg_is_punct(bg_peek(p, 0), ":") {
+                for bg_peek(p, 0).kind != BG_EOF && !bg_is_punct(bg_peek(p, 0), ",") && !bg_is_punct(bg_peek(p, 0), ";") {
+                    p.pos++
+                }
+            }
+            if length(fname) > 0 && length(ftype) > 0 {
+                var field *BgField = new(BgField)
+                field.name = bg_safe_ident(fname)
+                field.ftype = ftype
+                rz_push(&s.fields, int(field))
+            }
+            if bg_is_punct(bg_peek(p, 0), ",") {
+                p.pos++
+            } else {
+                break
+            }
+        }
+        if bg_is_punct(bg_peek(p, 0), ";") {
+            p.pos++
+        }
+    }
+    if bg_is_punct(bg_peek(p, 0), "}") {
+        p.pos++
+    }
+}

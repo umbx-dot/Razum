@@ -96,7 +96,7 @@
 <p class="lead">Install prebuilt binaries, bootstrap from C17 source, or install the editor extension.</p>
 
 <h2>Prebuilt Toolchains</h2>
-<div class="table-wrap"><table><thead><tr><th>Host Platform</th><th>Binaries</th><th>Cross-Compile Support</th><th>Source</th></tr></thead><tbody><tr><td>Linux x86-64</td><td><code>rzc</code>, <code>rz</code></td><td>All 30 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Linux ARM64</td><td><code>rzc</code>, <code>rz</code></td><td>All 30 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Linux RISC-V 64</td><td><code>rzc</code>, <code>rz</code></td><td>All 30 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Windows x64</td><td><code>rzc.exe</code>, <code>rz.exe</code></td><td>All 30 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Host Platform</th><th>Binaries</th><th>Cross-Compile Support</th><th>Source</th></tr></thead><tbody><tr><td>Linux x86-64</td><td><code>rzc</code>, <code>rz</code></td><td>All 60 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Linux ARM64</td><td><code>rzc</code>, <code>rz</code></td><td>All 60 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Linux RISC-V 64</td><td><code>rzc</code>, <code>rz</code></td><td>All 60 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr><tr><td>Windows x64</td><td><code>rzc.exe</code>, <code>rz.exe</code></td><td>All 60 targets</td><td><a href="https://github.com/umbx-dot/Razum/releases" target="_blank" rel="noopener">GitHub Releases</a></td></tr></tbody></table></div>
 
 <h2>Build from Source (Linux / macOS)</h2>
 <p>Requires a C17 compiler (GCC or Clang) and CMake. <code>./build.sh</code> builds Stage 0, compiles the self-hosted Razum frontend and <code>rasm</code> encoder, and links Stage 1 and <code>rz</code>.</p>
@@ -113,7 +113,7 @@ cmake --install build --prefix &quot;$env:LOCALAPPDATA\Razum&quot;</code></pre>
 
 <h2>VS Code / Antigravity Extension</h2>
 <p>Provides Razum 0.4 syntax highlighting, debounced diagnostics, symbol navigation (<code>rzc --symbols</code>), and document formatting (<code>rzc --fmt --stdin</code>).</p>
-<pre><code class="lang-bash">code --install-extension editors/vscode/razum-0.4.0.vsix</code></pre>
+<pre><code class="lang-bash">code --install-extension build/razum-0.4.4.vsix</code></pre>
 <p><a class="src-link" href="https://github.com/umbx-dot/Razum/tree/main/editors/vscode" target="_blank" rel="noopener">editors/vscode/</a></p>
 
 <h2>WebAssembly Compiler Build (<code>rzc.wasm</code>)</h2>

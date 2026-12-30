@@ -32,7 +32,7 @@ func rz_project_platforms(table *RzTomlNode) int {
 }
 
 func rz_load_project(path string, profile string, profile_set bool, platform i32, architecture i32) *RzProject {
-    var keys []string = {"manifest_version", "project", "profile", "target", "dependencies"}
+    var keys []string = {"manifest_version", "project", "profile", "target", "dependencies", "packages"}
     var metadata_keys []string = {"name", "version", "platforms", "profile", "optimize", "keep_asm", "cpu", "verify", "test"}
     var project *RzProject = new(RzProject)
     if project == nil {
@@ -75,6 +75,17 @@ func rz_load_project(path string, profile string, profile_set bool, platform i32
     var packages *RzTomlNode = rz_field(root, "dependencies", TOML_TABLE, false)
     for var node *RzTomlNode = rz_first(packages); node != nil; node = node.next {
         rz_push(&project.packages, int(rz_parse_package(string(node.key), node, false)))
+    }
+    var extra *RzTomlNode = rz_field(root, "packages", TOML_TABLE, false)
+    for var node *RzTomlNode = rz_first(extra); node != nil; node = node.next {
+        var pkg *RzPackage = rz_parse_package(string(node.key), node, false)
+        for j := i32(0); j < project.packages.count; j++ {
+            var existing *RzPackage = (*RzPackage)(project.packages.items[j])
+            if equals(existing.alias, pkg.alias) {
+                rz_fail(rz_three("duplicate package '", pkg.alias, "' in dependencies/packages"))
+            }
+        }
+        rz_push(&project.packages, int(pkg))
     }
     rz_free_document(parsed)
     return project

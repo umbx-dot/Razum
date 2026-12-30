@@ -64,7 +64,11 @@ func rz_common_fingerprint(project *RzProject, options *RzOptions, compiler stri
     for i := i32(0); i < project.packages.count; i++ {
         var package *RzPackage = (*RzPackage)(project.packages.items[i])
         hash = rz_hash_text(hash, package.alias)
-        hash = rz_hash_text(hash, package.revision)
+        if int(package.revision) != 0 {
+            hash = rz_hash_text(hash, package.revision)
+        } else if int(package.checksum) != 0 {
+            hash = rz_hash_text(hash, package.checksum)
+        }
     }
     if !rz_hash_file(&hash, compiler, true) {
         return string((*char)(nil))

@@ -144,6 +144,8 @@ type RzPackage struct {
     url string
     tag string
     revision string
+    local_path string
+    checksum string
 }
 
 type RzProject struct {

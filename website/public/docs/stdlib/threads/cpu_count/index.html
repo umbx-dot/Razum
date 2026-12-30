@@ -101,17 +101,10 @@
 <p>None.</p><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func cpu_count() i32 {
-    var mask [128]byte
-    var size int = system_call(SYS_SCHED_GETAFFINITY, 0, mask.length, int(&amp;mask[0]), 0)
-    var count i32 = 0
-    for index := 0; index &lt; size; index++ {
-        for bit := i32(0); bit &lt; 8; bit++ {
-            count += mask[index] &gt;&gt; bit &amp; 1
-        }
-    }
-    return count &gt; 0 ? count : 1
+    var count i32 = i32(darwin_sysconf(_SC_NPROCESSORS_ONLN))
+    return count &gt; 0 ? count : i32(1)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/cpu_count.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/linux/cpu_count.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/cpu_count.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/cpu_count.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/darwin/cpu_count.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/darwin/cpu_count.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/cpu_count.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/linux/cpu_count.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/cpu_count.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/cpu_count.rz:5</a></p>
 
   </main>
 </div>

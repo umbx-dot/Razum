@@ -107,7 +107,7 @@
     var flags i32 = item.returned
     return ((flags &amp; 1) != 0 ? NET_READ : 0) | ((flags &amp; 4) != 0 ? NET_WRITE : 0) | ((flags &amp; 16) != 0 ? NET_HANGUP : 0) | ((flags &amp; 8) != 0 ? NET_POLL_ERROR : 0) | ((flags &amp; 32) != 0 ? NET_BAD_SOCKET : 0)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_poll_events.rz#L5" target="_blank" rel="noopener">libraries/net/socket/linux/net_poll_events.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_poll_events.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_poll_events.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_poll_events.rz#L5" target="_blank" rel="noopener">libraries/net/socket/darwin/net_poll_events.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_poll_events.rz#L5" target="_blank" rel="noopener">libraries/net/socket/linux/net_poll_events.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_poll_events.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_poll_events.rz:5</a></p>
 
   </main>
 </div>

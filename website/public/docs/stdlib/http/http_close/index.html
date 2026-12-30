@@ -109,7 +109,7 @@
     if connection.next != nil {
         connection.next.previous = connection.previous
     }
-    system_call(SYS_CLOSE, connection.socket, 0, 0, 0)
+    darwin_close(connection.socket)
     if connection.pending != nil {
         free(connection.pending)
     }
@@ -123,7 +123,7 @@
     atomic_add(&amp;connection.server.connection_count, -1)
     free(connection)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_close.rz#L7" target="_blank" rel="noopener">libraries/http/connection/linux/http_close.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_close.rz#L8" target="_blank" rel="noopener">libraries/http/connection/windows/http_close.rz:8</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/darwin/http_close.rz#L7" target="_blank" rel="noopener">libraries/http/connection/darwin/http_close.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/linux/http_close.rz#L7" target="_blank" rel="noopener">libraries/http/connection/linux/http_close.rz:7</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/http/connection/windows/http_close.rz#L8" target="_blank" rel="noopener">libraries/http/connection/windows/http_close.rz:8</a></p>
 
   </main>
 </div>

@@ -1,4 +1,5 @@
 #include "codegen/internal/internal.h"
+#include "codegen/internal/internal_peephole.h"
 #include "codegen/android/android.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
@@ -57,6 +58,7 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     (void)listing;
     (void)first_label;
 #endif
+    internal_peephole_optimize(program);
     size_t count = program->instructions.length / sizeof(EncoderInstruction);
     EncoderInstruction *instructions = (EncoderInstruction *)program->instructions.data;
     enum { IMAGE_RESERVE = 1536, DATA_RESERVE = 4096, DECIMAL_RESERVE = 128 };

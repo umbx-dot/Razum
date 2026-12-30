@@ -103,14 +103,10 @@
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func thread_join(thread int) {
     var control *ThreadControl = (*ThreadControl)(thread)
-    var id i32 = futex_load(&amp;control.id)
-    for id != 0 {
-        futex(&amp;control.id, FUTEX_WAIT, int(id), 0)
-        id = futex_load(&amp;control.id)
-    }
-    thread_release(control)
+    darwin_pthread_join(control.pthread, 0)
+    free(control)
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_join.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_join.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_join.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_join.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/darwin/thread_join.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/darwin/thread_join.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/linux/thread_join.rz#L6" target="_blank" rel="noopener">libraries/threads/thread/linux/thread_join.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/threads/thread/windows/thread_join.rz#L5" target="_blank" rel="noopener">libraries/threads/thread/windows/thread_join.rz:5</a></p>
 
   </main>
 </div>

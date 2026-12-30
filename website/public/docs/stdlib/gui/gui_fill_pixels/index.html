@@ -101,16 +101,11 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>pixels</code></td><td><code>*u32</code></td></tr><tr><td><code>size</code></td><td><code>i32</code></td></tr><tr><td><code>color</code></td><td><code>u32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <p><code>void</code> (no return value).</p><h2>Definition</h2>
 <pre><code class="lang-razum">func gui_fill_pixels(pixels *u32, size i32, color u32) {
-    asm {
-        push rdi
-        mov rdi, [rsp + 8 + .pixels]
-        mov ecx, dword [rsp + 8 + .size]
-        mov eax, dword [rsp + 8 + .color]
-        rep stosd
-        pop rdi
+    for i := i32(0); i &lt; size; i++ {
+        pixels[i] = color
     }
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/linux/gui_fill_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/render/linux/gui_fill_pixels.rz:1</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/darwin/gui_fill_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/render/darwin/gui_fill_pixels.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/linux/native-non-x64/gui_fill_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/render/linux/native-non-x64/gui_fill_pixels.rz:1</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/gui/render/linux/native-x64/gui_fill_pixels.rz#L1" target="_blank" rel="noopener">libraries/gui/render/linux/native-x64/gui_fill_pixels.rz:1</a></p>
 
   </main>
 </div>

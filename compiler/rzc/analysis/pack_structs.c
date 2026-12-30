@@ -1,6 +1,9 @@
 #include "analysis/inline_internal.h"
 
 #include "common/arena.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 static void pin_shape(const Shape *shape) {
     if (shape == NULL) { return; }
@@ -97,6 +100,27 @@ static void scan_stmt_pins(const Statement *s) {
 static bool repack_one(StructType *st) {
     int n = st->fields.count;
     if (n <= 1) { return false; }
+#ifdef RAZUM_NATIVE_FRONTEND
+    int32_t *sizes = arena_alloc((size_t)n * sizeof *sizes);
+    int32_t *aligns = arena_alloc((size_t)n * sizeof *aligns);
+    int32_t *order = arena_alloc((size_t)n * sizeof *order);
+    int32_t *offsets = arena_alloc((size_t)n * sizeof *offsets);
+    for (int i = 0; i < n; i++) {
+        const Field *f = LIST_AT(st->fields, Field, i);
+        sizes[i] = shape_size(f->shape);
+        aligns[i] = shape_alignment(f->shape);
+    }
+    NativeStructPackRequest req = {
+        .count = n, .old_size = st->size,
+        .field_sizes = sizes, .field_aligns = aligns,
+        .order = order, .out_offsets = offsets,
+    };
+    if (rzc_pack_struct_fields(&req) == 0) { return false; }
+    for (int i = 0; i < n; i++) { LIST_AT(st->fields, Field, i)->offset = offsets[i]; }
+    st->size = req.out_new_size;
+    st->alignment = req.out_max_align;
+    return true;
+#else
     int *order = arena_alloc((size_t)n * sizeof *order);
     for (int i = 0; i < n; i++) { order[i] = i; }
     for (int i = 1; i < n; i++) {
@@ -126,6 +150,7 @@ static bool repack_one(StructType *st) {
     st->size = new_size;
     st->alignment = max_align;
     return true;
+#endif
 }
 
 static void refresh_symbol_size(Symbol *sym) {

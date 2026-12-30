@@ -1,0 +1,142 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+    gui.glass
+)
+
+const GUI_THEME_DARK i32 = 0
+const GUI_THEME_LIGHT i32 = 1
+const GUI_THEME_NORD i32 = 2
+const GUI_THEME_DRACULA i32 = 3
+const GUI_THEME_TOKYO_NIGHT i32 = 4
+const GUI_THEME_SOLARIZED i32 = 5
+const GUI_THEME_HIGH_CONTRAST i32 = 6
+const GUI_THEME_CARBON i32 = 7
+const GUI_THEME_MIDNIGHT i32 = 8
+
+var gui_float_drag_id i32 = 0
+var gui_float_drag_ox float = 0.0
+var gui_float_drag_oy float = 0.0
+
+func gui_floating_window_begin(title string, x *float, y *float, width float, height float, open *bool) bool {
+    if open != nil && !*open {
+        return false
+    }
+    if x == nil || y == nil {
+        return false
+    }
+    var drag_id i32 = gui_next_id()
+    var close_id i32 = gui_next_id()
+    var w float = width > 160 ? width : 300.0
+    var h float = height > 100 ? height : 220.0
+    var bar_h float = 34.0
+    var cx float = *x + w - 26.0
+    var cy float = *y + 7.0
+    var close_hov bool = open != nil && gui_hovered(close_id, cx, cy, 20, 20)
+    if close_hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if open != nil && gui_clicked(close_id, close_hov) {
+        *open = false
+        return false
+    }
+    var bar_hov bool = !close_hov && gui_hovered(drag_id, *x, *y, w - 30, bar_h)
+    if bar_hov && gui.pressed {
+        gui_float_drag_id = drag_id
+        gui_float_drag_ox = gui.mouse_x - *x
+        gui_float_drag_oy = gui.mouse_y - *y
+    }
+    gui_clicked(drag_id, bar_hov)
+    if gui.active == drag_id && gui_float_drag_id == drag_id {
+        *x = gui.mouse_x - gui_float_drag_ox
+        *y = gui.mouse_y - gui_float_drag_oy
+        if *x < 0 {
+            *x = 0
+        }
+        if *y < 0 {
+            *y = 0
+        }
+    }
+    gui_shadow(*x, *y + 4, w, h, 14, 22, gui_fade(gui.theme.shadow, 0.78))
+    gui_glass_rect(*x, *y, w, h, 14, 14, gui_glass_default_tint())
+    gui_fill(*x, *y, w, bar_h, 14, gui_fade(gui.theme.raised, 0.85))
+    gui_stroke(*x, *y, w, h, 14, 1, gui_glass_default_border())
+    gui_draw_text(*x + 14, *y + (bar_h - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, title, gui.theme.text)
+    if open != nil {
+        if close_hov {
+            gui_fill(cx, cy, 20, 20, 6, gui_fade(gui.theme.accent, 0.25))
+        }
+        gui_line(cx + 5, cy + 5, cx + 15, cy + 15, 1.8, gui.theme.muted)
+        gui_line(cx + 15, cy + 5, cx + 5, cy + 15, 1.8, gui.theme.muted)
+    }
+    if gui.depth < gui.boxes.length - 1 {
+        gui.depth++
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    box.row = false
+    box.x = *x + 14.0
+    box.y = *y + bar_h + 10.0
+    box.outer_width = w - 28.0
+    box.width = w - 28.0
+    box.cursor = 0
+    box.extent = 0
+    box.gap = 8
+    box.padding = 0
+    box.background = -1
+    box.count = 0
+    return true
+}
+
+func gui_floating_window_end() {
+    if gui.depth > 0 {
+        gui.depth--
+    }
+}
+
+func gui_set_palette(dark bool, bg u32, surface u32, raised u32, border u32, text u32, muted u32, accent u32, accent_text u32, track u32) {
+    gui.dark = dark
+    gui.theme_from = gui.theme
+    gui.target.background = bg
+    gui.target.surface = surface
+    gui.target.raised = raised
+    gui.target.border = border
+    gui.target.text = text
+    gui.target.muted = muted
+    gui.target.accent = accent
+    gui.target.accent_text = accent_text
+    gui.target.track = track
+    gui.target.knob = u32(4294967295)
+    gui.target.shadow = dark ? u32(2147483648) : u32(805306368)
+    gui.theme_progress = 0.0
+    if !gui.started {
+        gui.theme = gui.target
+        gui.theme_progress = 1.0
+    }
+}
+
+func gui_apply_theme_preset(preset i32) {
+    if preset == GUI_THEME_LIGHT {
+        gui_set_palette(false, 4294309880, 4294967295, 4293981174, 4292140008, 4279507491, 4284836980, 4280644854, 4294967295, 4292732394)
+    } else if preset == GUI_THEME_NORD {
+        gui_set_palette(true, 4281218624, 4282139218, 4282600542, 4283193450, 4293718516, 4290035920, 4287152336, 4281218624, 4283193450)
+    } else if preset == GUI_THEME_DRACULA {
+        gui_set_palette(true, 4280822326, 4281612358, 4282664794, 4284641956, 4294506738, 4284641956, 4290614265, 4280822326, 4282664794)
+    } else if preset == GUI_THEME_TOKYO_NIGHT {
+        gui_set_palette(true, 4279901222, 4280559156, 4281283918, 4282468715, 4290825717, 4283850377, 4286227191, 4279901222, 4281876054)
+    } else if preset == GUI_THEME_SOLARIZED {
+        gui_set_palette(true, 4278201142, 4278662722, 4279518290, 4283985525, 4287868321, 4284840821, 4280716242, 4294967295, 4279518290)
+    } else if preset == GUI_THEME_HIGH_CONTRAST {
+        gui_set_palette(true, 4278190080, 4279045396, 4280032292, 4294967295, 4294967295, 4291611852, 4294954752, 4278190080, 4282400832)
+    } else if preset == GUI_THEME_CARBON {
+        gui_set_palette(true, 4279374611, 4279111183, 4279637783, 4279967008, 4294309375, 4284112228, 4290834218, 4279111183, 4280295713)
+    } else if preset == GUI_THEME_MIDNIGHT {
+        gui_set_palette(true, 4279637530, 4279242772, 4280295461, 4282137660, 4293651438, 4288058782, 4285554816, 4294309375, 4280295461)
+    } else {
+        gui_set_palette(true, 4279440666, 4280033318, 4280691508, 4281678666, 4294178298, 4288258734, 4284461823, 4294967295, 4281415242)
+    }
+}

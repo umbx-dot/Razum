@@ -101,9 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>socket</code></td><td><code>int</code></td></tr><tr><td><code>how</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>i32</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_shutdown(socket int, how i32) i32 {
-    return i32(system_call(SYS_SHUTDOWN, socket, how, 0, 0))
+    return net_darwin_result(darwin_shutdown(socket, how))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_shutdown.rz#L5" target="_blank" rel="noopener">libraries/net/socket/linux/net_shutdown.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_shutdown.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_shutdown.rz:5</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_shutdown.rz#L5" target="_blank" rel="noopener">libraries/net/socket/darwin/net_shutdown.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_shutdown.rz#L5" target="_blank" rel="noopener">libraries/net/socket/linux/net_shutdown.rz:5</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_shutdown.rz#L5" target="_blank" rel="noopener">libraries/net/socket/windows/net_shutdown.rz:5</a></p>
 
   </main>
 </div>

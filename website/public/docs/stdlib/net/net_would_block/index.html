@@ -101,9 +101,9 @@
 <div class="table-wrap"><table><thead><tr><th>Name</th><th>Type</th></tr></thead><tbody><tr><td><code>result</code></td><td><code>i32</code></td></tr></tbody></table></div><h2>Returns</h2>
 <div class="table-wrap"><table><thead><tr><th>Position</th><th>Type</th></tr></thead><tbody><tr><td>1</td><td><code>bool</code></td></tr></tbody></table></div><h2>Definition</h2>
 <pre><code class="lang-razum">func net_would_block(result i32) bool {
-    return result == EAGAIN || result == NET_WOULD_BLOCK
+    return result == -i32(EAGAIN) || result == NET_WOULD_BLOCK
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_would_block.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_would_block.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_would_block.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_would_block.rz:6</a></p>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_would_block.rz#L6" target="_blank" rel="noopener">libraries/net/socket/darwin/net_would_block.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_would_block.rz#L6" target="_blank" rel="noopener">libraries/net/socket/linux/net_would_block.rz:6</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_would_block.rz#L6" target="_blank" rel="noopener">libraries/net/socket/windows/net_would_block.rz:6</a></p>
 
   </main>
 </div>

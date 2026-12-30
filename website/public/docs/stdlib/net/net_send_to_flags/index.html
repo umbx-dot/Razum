@@ -104,10 +104,12 @@
     if length &lt; 0 || length &gt; 0 &amp;&amp; data == nil || !net_valid_address(address) {
         return NET_INVALID
     }
-    return i32(system_call6(SYS_SENDTO, socket, int(data), length, flags | i32(MSG_NOSIGNAL), int(&amp;address.bytes[0]), address.length))
+    var bsd NetAddress
+    net_darwin_to_bsd(address, &amp;bsd)
+    return net_darwin_result(darwin_sendto(socket, int(data), length, net_darwin_msg_flags(flags), int(&amp;bsd.bytes[0]), bsd.length))
 }</code></pre><h2>Source Location</h2>
-<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L37" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:37</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L54" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:54</a></p><h2>Defined in the Same File</h2>
-<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_peek/">net_peek</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_flags/">net_send_flags</a></li></ul>
+<p><a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/darwin/net_receive_flags.rz#L59" target="_blank" rel="noopener">libraries/net/socket/darwin/net_receive_flags.rz:59</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/linux/net_receive_flags.rz#L37" target="_blank" rel="noopener">libraries/net/socket/linux/net_receive_flags.rz:37</a> <a class="src-link" href="https://github.com/umbx-dot/Razum/blob/main/libraries/net/socket/windows/net_receive_flags.rz#L54" target="_blank" rel="noopener">libraries/net/socket/windows/net_receive_flags.rz:54</a></p><h2>Defined in the Same File</h2>
+<ul class="sym-grid"><li><a href="/docs/stdlib/net/net_darwin_msg_flags/">net_darwin_msg_flags</a></li><li><a href="/docs/stdlib/net/net_receive_flags/">net_receive_flags</a></li><li><a href="/docs/stdlib/net/net_peek/">net_peek</a></li><li><a href="/docs/stdlib/net/net_receive_from_flags/">net_receive_from_flags</a></li><li><a href="/docs/stdlib/net/net_send_flags/">net_send_flags</a></li></ul>
 
   </main>
 </div>
