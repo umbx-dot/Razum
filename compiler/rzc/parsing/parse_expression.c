@@ -1,8 +1,10 @@
 #include "parsing/parsing.h"
 
 #include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
+#include "common/arena.h"
 #include "common/diagnostics.h"
 
 typedef struct {
@@ -181,7 +183,23 @@ Expression *parse_postfix(TokenStream *stream, Expression *base) {
             Expression *field = new_expression(EXPRESSION_FIELD, token->line, token->column);
             field->field.base = base;
             field->field.name = stream_expect_name(stream, "a field name after '.'")->text;
-            base = field;
+            if (starts_generic_brackets(stream, 0, "(")) {
+                PointerList type_args = parse_type_args(stream);
+                const Token *call_tok = stream_current(stream);
+                Expression *call = new_expression(EXPRESSION_CALL, call_tok->line, call_tok->column);
+                call->call.callee = field;
+                call->call.type_args = type_args;
+                call->call.arguments = parse_arguments(stream);
+                base = call;
+            } else {
+                base = field;
+            }
+        } else if (starts_postfix_try(stream)) {
+            stream_advance(stream);
+            Expression *try_expr = new_expression(EXPRESSION_UNARY, token->line, token->column);
+            try_expr->is_try = true;
+            try_expr->unary.operand = base;
+            base = try_expr;
         } else {
             return base;
         }
@@ -199,6 +217,73 @@ static Expression *parse_type_conversion(TokenStream *stream, const Token *start
     cast->cast.operand = parse_expression(stream);
     stream_expect_operator(stream, ")");
     return parse_postfix(stream, cast);
+}
+
+static void parse_literal_param_group(TokenStream *stream, PointerList *parameters) {
+    PointerList names = {0};
+    do {
+        arena_list_push(&names, (void *)stream_expect_name(stream, "a parameter name"));
+    } while (stream_accept_operator(stream, ","));
+    Shape *shape = parse_shape(stream);
+    for (int index = 0; index < names.count; index++) {
+        const Token *name = LIST_AT(names, Token, index);
+        Parameter *param = arena_alloc(sizeof *param);
+        param->name = name->text;
+        if (index == 0) {
+            param->shape = shape;
+        } else {
+            Shape *copy = arena_alloc(sizeof *copy);
+            *copy = *shape;
+            param->shape = copy;
+        }
+        param->type = param->shape->kind;
+        param->line = name->line;
+        param->column = name->column;
+        arena_list_push(parameters, param);
+    }
+}
+
+static Expression *parse_func_literal(TokenStream *stream, const Token *start) {
+    Function *lit = arena_alloc(sizeof *lit);
+    lit->line = start->line;
+    lit->column = start->column;
+    stream_expect_operator(stream, "(");
+    if (!stream_is_operator(stream, ")", 0)) {
+        do {
+            parse_literal_param_group(stream, &lit->parameters);
+        } while (stream_accept_operator(stream, ","));
+    }
+    stream_expect_operator(stream, ")");
+    bool has_return = !stream_is_operator(stream, "{", 0) && !stream_at_statement_end(stream, 0);
+    if (has_return && stream_accept_operator(stream, "(")) {
+        lit->return_shape = parse_shape(stream);
+        while (stream_accept_operator(stream, ",")) {
+            Shape *extra = parse_shape(stream);
+            Shape *pointer = new_shape(TYPE_POINTER, extra->line, extra->column);
+            pointer->element = extra;
+            char name_buf[32];
+            snprintf(name_buf, sizeof name_buf, "@ret_%d", lit->extra_returns + 1);
+            Parameter *out_param = arena_alloc(sizeof *out_param);
+            out_param->name = arena_copy_text(name_buf, strlen(name_buf));
+            out_param->shape = pointer;
+            out_param->type = TYPE_POINTER;
+            out_param->line = extra->line;
+            out_param->column = extra->column;
+            arena_list_push(&lit->parameters, out_param);
+            lit->extra_returns++;
+        }
+        stream_expect_operator(stream, ")");
+    } else if (has_return) {
+        lit->return_shape = parse_shape(stream);
+    } else {
+        lit->return_shape = new_shape(TYPE_VOID, start->line, start->column);
+    }
+    lit->return_type = lit->return_shape->kind;
+    lit->body = parse_block(stream);
+    Expression *expr = new_expression(EXPRESSION_FUNCTION, start->line, start->column);
+    expr->is_func_literal = true;
+    expr->function_value = lit;
+    return parse_postfix(stream, expr);
 }
 
 static Expression *parse_primary(TokenStream *stream) {
@@ -274,7 +359,14 @@ static Expression *parse_primary(TokenStream *stream) {
                 return expression;
             }
             stream_advance(stream);
-            if (stream_is_operator(stream, "(", 0)) {
+            if (starts_generic_brackets(stream, 0, "(")) {
+                PointerList type_args = parse_type_args(stream);
+                expression = new_expression(EXPRESSION_CALL, token->line, token->column);
+                expression->call.name = token->text;
+                expression->call.type_args = type_args;
+                expression->call.arguments = parse_arguments(stream);
+                expression = parse_postfix(stream, expression);
+            } else if (stream_is_operator(stream, "(", 0)) {
                 expression = new_expression(EXPRESSION_CALL, token->line, token->column);
                 expression->call.name = token->text;
                 expression->call.arguments = parse_arguments(stream);
@@ -314,6 +406,9 @@ static Expression *parse_primary(TokenStream *stream) {
                 expression->int_literal.value = stream_is_keyword(stream, "true");
                 expression->int_literal.literal_type = TYPE_BOOL;
                 break;
+            }
+            if (stream_accept_keyword(stream, "func")) {
+                return parse_func_literal(stream, token);
             }
             if (stream_accept_operator(stream, "(")) {
                 expression = parse_expression(stream);

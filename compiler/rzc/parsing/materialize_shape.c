@@ -9,6 +9,9 @@ Shape *materialize_shape(const ParseNode *nodes, int index) {
     if (shape->kind == TYPE_STRUCT) {
         const Token *token = (const Token *)node->token;
         shape->struct_name = token->text;
+        for (int arg = node->second; arg != 0; arg = nodes[arg].next) {
+            arena_list_push(&shape->type_args, materialize_shape(nodes, arg));
+        }
     } else if (shape->kind == TYPE_POINTER || shape->kind == TYPE_ARRAY) {
         shape->element = materialize_shape(nodes, node->first);
         if (shape->kind == TYPE_ARRAY) {

@@ -1,0 +1,40 @@
+const SR_OK i32 = 0
+const SR_ERR_RETURN_LOCAL i32 = 1
+const SR_ERR_OUT_PARAM i32 = 2
+const SR_ERR_OUTLIVES i32 = 3
+
+type NativeSafetyRefCheckRequest struct {
+    has_root i32
+    has_dest i32
+    dest_is_global i32
+    dest_is_ref i32
+    dest_is_param i32
+    dest_depth i32
+    root_depth i32
+    is_output i32
+    out_error_kind i32
+}
+
+export func rzc_safety_ref_check(req *NativeSafetyRefCheckRequest) i32 {
+    if req == nil || req.has_root == 0 {
+        if req != nil {
+            req.out_error_kind = SR_OK
+        }
+        return 1
+    }
+    if req.is_output == 0 && req.has_dest != 0 && req.dest_is_global == 0 &&
+        req.dest_is_ref == 0 && req.dest_depth >= req.root_depth {
+        req.out_error_kind = SR_OK
+        return 1
+    }
+    if req.has_dest == 0 {
+        req.out_error_kind = SR_ERR_RETURN_LOCAL
+        return 0
+    }
+    if req.dest_is_param != 0 && req.dest_is_ref == 0 {
+        req.out_error_kind = SR_ERR_OUT_PARAM
+        return 0
+    }
+    req.out_error_kind = SR_ERR_OUTLIVES
+    return 0
+}

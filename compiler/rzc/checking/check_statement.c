@@ -72,6 +72,11 @@ static void check_declaration(Checker *checker, Statement *statement) {
         infer_local_declaration(checker, statement);
         return;
     }
+    if (statement->declaration.initial != NULL && statement->declaration.initial->is_func_literal) {
+        if (bind_closure_declaration(checker, statement, statement->declaration.initial)) {
+            return;
+        }
+    }
     Shape *shape = statement->declaration.shape;
     const char *name = statement->declaration.name;
     if (statement->declaration.array_view) {
@@ -592,6 +597,10 @@ void check_statement(Checker *checker, Statement *statement) {
             break;
         case STATEMENT_CALL:
             statement->call->type = check_any_expression(checker, statement->call);
+            if (statement->call->kind != EXPRESSION_CALL) {
+                statement->kind = STATEMENT_BLOCK;
+                statement->block = (PointerList){0};
+            }
             break;
         case STATEMENT_ASM:
         case STATEMENT_DEFER:

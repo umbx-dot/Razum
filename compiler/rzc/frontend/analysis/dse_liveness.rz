@@ -1,0 +1,72 @@
+const DSE_STMT_OTHER i32 = 0
+const DSE_STMT_CALL i32 = 1
+const DSE_STMT_DECL i32 = 2
+const DSE_STMT_ASSIGN i32 = 3
+const DSE_STMT_TERM i32 = 4
+
+const DSE_FLAG_HAS_DROPS u32 = 1
+const DSE_FLAG_PURE u32 = 2
+const DSE_FLAG_LOCAL_OK u32 = 4
+const DSE_FLAG_READS_FN u32 = 8
+const DSE_FLAG_RHS_READS_TARGET u32 = 16
+
+const DSE_ACT_KEEP i32 = 0
+const DSE_ACT_DROP i32 = 1
+const DSE_ACT_KILL_DECL i32 = 2
+
+type NativeDseRequest struct {
+    count i32
+    kinds *i32
+    flags *u32
+    targets *u64
+    out_actions *i32
+}
+
+export func rzc_analysis_dse_mark(req *NativeDseRequest) i32 {
+    if req == nil || req.count <= 0 || req.kinds == nil || req.flags == nil ||
+       req.targets == nil || req.out_actions == nil {
+        return 0
+    }
+    var n i32 = req.count
+    var kinds *i32 = req.kinds
+    var flags *u32 = req.flags
+    var targets *u64 = req.targets
+    var out *i32 = req.out_actions
+    var end_idx i32 = n
+    for i := i32(0); i < n; i++ {
+        out[i] = DSE_ACT_KEEP
+        if kinds[i] == DSE_STMT_TERM && end_idx == n {
+            end_idx = i + 1
+        }
+    }
+    var dropped i32 = 0
+    for i := end_idx; i < n; i++ {
+        out[i] = DSE_ACT_DROP
+        dropped++
+    }
+    var i i32 = end_idx - 1
+    for i >= 0 {
+        var k i32 = kinds[i]
+        var f u32 = flags[i]
+        var no_drops bool = (f & DSE_FLAG_HAS_DROPS) == 0
+        var pure bool = (f & DSE_FLAG_PURE) != 0
+        var local_ok bool = (f & DSE_FLAG_LOCAL_OK) != 0
+        if no_drops && k == DSE_STMT_CALL && pure {
+            out[i] = DSE_ACT_DROP
+            dropped++
+        } else if no_drops && k == DSE_STMT_DECL && local_ok && pure && (f & DSE_FLAG_READS_FN) == 0 {
+            out[i] = DSE_ACT_KILL_DECL
+            dropped++
+        } else if no_drops && k == DSE_STMT_ASSIGN && local_ok && pure && targets[i] != 0 && i + 1 < n {
+            var next_k i32 = kinds[i + 1]
+            var next_t u64 = targets[i + 1]
+            var next_f u32 = flags[i + 1]
+            if next_k == DSE_STMT_ASSIGN && next_t == targets[i] && (next_f & DSE_FLAG_RHS_READS_TARGET) == 0 {
+                out[i] = DSE_ACT_DROP
+                dropped++
+            }
+        }
+        i--
+    }
+    return dropped
+}

@@ -79,6 +79,16 @@ func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, fl
             parse_token_error(parser, P_MESSAGE, recv_name, "a method receiver must be a struct or pointer to struct")
             return 0
         }
+        for var tp i32 = parser.nodes[base].second; tp != 0; tp = parser.nodes[tp].next {
+            var targ *ParseNode = &parser.nodes[tp]
+            if targ.detail != P_STRUCT || targ.second != 0 || targ.token == nil {
+                parse_token_error(parser, P_MESSAGE, recv_name, "a generic receiver requires type parameter names")
+                return 0
+            }
+            var tparam i32 = parse_node(parser, P_TYPE_PARAM, targ.token)
+            parser.nodes[tparam].token = targ.token
+            parse_link(parser, &routine.second, &tail, tparam)
+        }
         var receiver i32 = parse_node(parser, P_PARAMETER, recv_name)
         parser.nodes[receiver].token = recv_name
         parser.nodes[receiver].first = recv_shape
@@ -93,6 +103,15 @@ func parse_routine_node(parser *Parser, start *ParserToken, dll *ParserToken, fl
     routine.flags = flags
     if dll != nil {
         routine.value = u64(parse_dll_length(dll))
+    }
+    if dll == nil && parse_op(parser, 0, "[") {
+        var extra_tp i32 = parse_type_params_node(parser)
+        for var cur i32 = extra_tp; cur != 0; {
+            var next_id i32 = parser.nodes[cur].next
+            parser.nodes[cur].next = 0
+            parse_link(parser, &routine.second, &tail, cur)
+            cur = next_id
+        }
     }
     parse_expect_op(parser, "(")
     if !parse_op(parser, 0, ")") {

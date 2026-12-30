@@ -33,7 +33,7 @@ def build_docs_hub(packages):
     [
         ['<a href="/docs/internals/rzc/">rzc Compiler</a>', "Self-hosted frontend, demand-driven checking, nil/ownership analysis, warnings, DCE", gh_link("compiler/rzc", "compiler/rzc/", tree=True)],
         ['<a href="/docs/internals/rz/">rz Build Driver</a>', "Zero-dependency TOML manifests, incremental receipts, 1,024-worker parallel DAG", gh_link("compiler/rz", "compiler/rz/", tree=True)],
-        ['<a href="/docs/internals/rasm/">rasm &amp; Target Arches</a>', "Native ELF64/ELF32, PE32/PE32+, pure-PIC .so/.dll, Wasm, and all 30 target architectures", gh_link("compiler/rasm", "compiler/rasm/", tree=True)],
+        ['<a href="/docs/internals/rasm/">rasm &amp; Target Arches</a>', "Native ELF64/ELF32, PE32/PE32+, signed Mach-O, UEFI, pure-PIC .so/.dll, WASI p1/p2/wasm64, and all 60 target architectures", gh_link("compiler/rasm", "compiler/rasm/", tree=True)],
         ['<a href="/docs/internals/optimizer/">Optimizer &amp; Benchmarks</a>', "Register allocation, x86-64 peephole passes, Zen 3 SIMD/crypto lowering, benchmark methodology and data", gh_link("compiler/rzc/codegen/peephole_x64.c", "peephole_x64.c")],
     ],
 )}
@@ -47,28 +47,29 @@ def build_docs_hub(packages):
 def build_language_guide():
     content = f"""
 <h1>Language Reference</h1>
-<p class="lead">Core syntax, type system, memory model, error handling, concurrency, and compiler checks in Razum 0.4.</p>
+<p class="lead">Core syntax, type system, generics, closures, <code>?</code> error propagation, memory model, concurrency, formal verification, and native C FFI in Razum 0.5.</p>
 
 <div class="toc-box">
   <p class="toc-title">Contents</p>
   <ul>
     <li><a href="#imports">Imports</a></li>
     <li><a href="#types">Variables and types</a></li>
-    <li><a href="#functions">Functions, methods, and multi-return</a></li>
+    <li><a href="#functions">Functions, methods, multi-return, and <code>?</code> error propagation</a></li>
+    <li><a href="#generics">Generics and closures</a></li>
     <li><a href="#control">Control flow</a></li>
     <li><a href="#memory">Ownership and nil safety</a></li>
     <li><a href="#concurrency">Concurrency (go)</a></li>
     <li><a href="#verify">Formal verification (requires / ensures)</a></li>
     <li><a href="#testing">Built-in unit testing (rzc test / rz test)</a></li>
     <li><a href="#warnings">Warnings and dead-code stripping</a></li>
-    <li><a href="#ffi">Inline assembly and C FFI</a></li>
+    <li><a href="#ffi">Inline assembly and Dynamic C FFI</a></li>
   </ul>
 </div>
 
 <h2 id="imports">Imports</h2>
 <p>Every standard library or local module dependency is declared in an explicit <code>import ( ... )</code> block. Both quoted and unquoted forms are accepted. Unused imports are stripped to 0 bytes and emit a warning.</p>
 {code_block('''import (
-    "fmt"
+    "stdio"
     "os"
     "net"
 )''', "razum")}
@@ -89,7 +90,7 @@ def build_language_guide():
     ],
 )}
 
-<h2 id="functions">Functions, methods, and multi-return</h2>
+<h2 id="functions">Functions, methods, multi-return, and <code>?</code> error propagation</h2>
 {code_block('''type Vec2 struct {
     x float
     y float
@@ -104,8 +105,36 @@ func divmod(a int, b int) (int, int, error) {
         return 0, 0, "divide by zero"
     }
     return a / b, a % b, nil
+}
+
+func load_count(path string) (int, error) {
+    text := os.ReadFile(path)?
+    return len(text), nil
 }''', "razum")}
-<p>Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded. Use <code>_</code> to discard intentionally (for example <code>q, _, err := divmod(10, 3)</code> or <code>_ = os.Remove(path)</code>).</p>
+<p>Use postfix <code>?</code> inside any function returning <code>error</code> or <code>(..., error)</code> to propagate errors automatically with zero boilerplate. Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded; use <code>_</code> to discard intentionally.</p>
+
+<h2 id="generics">Generics and closures</h2>
+<p>Razum supports zero-cost monomorphized generic structs, generic struct methods, generic functions (with both inferred and explicit <code>[T]</code> type arguments), and inline/capturing closures including <code>go func() &#123; ... &#125;()</code>:</p>
+{code_block('''type Box[T] struct {
+    value T
+}
+
+func (b Box[T]) Get() T {
+    return b.value
+}
+
+func Identity[T](x T) T {
+    return x
+}
+
+func demo() {
+    b := Box[int]{42}
+    offset := 8
+    add := func(x int) int {
+        return x + offset
+    }
+    print(add(b.Get()), Identity("ok"))
+}''', "razum")}
 
 <h2 id="control">Control flow</h2>
 <p>Razum uses a single <code>for</code> keyword for C-style, while-style, infinite, and <code>range</code> loops, along with <code>if</code>/<code>else</code>, <code>switch</code>, and <code>defer</code>.</p>

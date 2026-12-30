@@ -10,6 +10,8 @@ bool inferred_local_address(const Expression *value, const char *name) {
         case EXPRESSION_DEREF:
         case EXPRESSION_UNARY:
             return inferred_local_address(value->unary.operand, name);
+        case EXPRESSION_FUNCTION:
+            return value->is_func_literal;
         case EXPRESSION_BINARY:
             return inferred_local_address(value->binary.left, name) || inferred_local_address(value->binary.right, name);
         case EXPRESSION_CAST:

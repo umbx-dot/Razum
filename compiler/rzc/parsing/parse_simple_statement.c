@@ -54,7 +54,7 @@ int assignment_operator_at(const TokenStream *stream, int offset) {
 }
 
 static Statement *finish_target(TokenStream *stream, const Token *at, Expression *target) {
-    if (target->kind == EXPRESSION_CALL) {
+    if (target->kind == EXPRESSION_CALL || target->is_try) {
         Statement *statement = new_statement(STATEMENT_CALL, at->line, at->column);
         statement->call = target;
         return statement;
@@ -101,12 +101,14 @@ Statement *parse_simple_statement(TokenStream *stream) {
         bind->multi_bind.call = parse_expression(stream);
         return bind;
     }
-    if (stream_is_operator(stream, "(", 0)) {
-        Statement *statement = new_statement(STATEMENT_CALL, name->line, name->column);
-        statement->call = new_expression(EXPRESSION_CALL, name->line, name->column);
-        statement->call->call.name = name->text;
-        statement->call->call.arguments = parse_arguments(stream);
-        return statement;
+    if (stream_is_operator(stream, "(", 0) || starts_generic_brackets(stream, 0, "(")) {
+        Expression *call = new_expression(EXPRESSION_CALL, name->line, name->column);
+        call->call.name = name->text;
+        if (stream_is_operator(stream, "[", 0)) {
+            call->call.type_args = parse_type_args(stream);
+        }
+        call->call.arguments = parse_arguments(stream);
+        return finish_target(stream, name, parse_postfix(stream, call));
     }
     return finish_target(stream, name, parse_target(stream, name));
 }

@@ -4,7 +4,7 @@
 bool internal_riscv64_call_into(InternalProgram *program, const Expression *call, int result, bool indirect) {
     const Function *function = call->call.target;
     const Expression *callee = call->call.callee;
-    if (callee == NULL ? function == NULL || function->body == NULL : callee->shape == NULL || callee->shape->result == NULL) {
+    if (callee == NULL ? function == NULL || (function->body == NULL && (!program->darwin || function->extern_dll == NULL)) : callee->shape == NULL || callee->shape->result == NULL) {
         return false;
     }
     const Shape *returned = callee == NULL ? function->return_shape : callee->shape->result;

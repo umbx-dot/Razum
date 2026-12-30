@@ -1,0 +1,43 @@
+import (
+    gui.state
+)
+
+const GUI_MSG_INFO i32 = 0
+const GUI_MSG_WARNING i32 = 1
+const GUI_MSG_ERROR i32 = 2
+const GUI_MSG_CONFIRM i32 = 3
+
+func gui_open_file_dialog(title string, filter string) string {
+    if gui.offscreen {
+        return ""
+    }
+    return gui_dialog_platform_open_file(title, filter)
+}
+
+func gui_save_file_dialog(title string, default_name string, filter string) string {
+    if gui.offscreen {
+        return ""
+    }
+    return gui_dialog_platform_save_file(title, default_name, filter)
+}
+
+func gui_select_folder_dialog(title string) string {
+    if gui.offscreen {
+        return ""
+    }
+    return gui_dialog_platform_select_folder(title)
+}
+
+func gui_notify(title string, body string) bool {
+    if gui.offscreen {
+        return false
+    }
+    return gui_dialog_platform_notify(title, body)
+}
+
+func gui_message_box(title string, message string, kind i32) bool {
+    if gui.offscreen {
+        return false
+    }
+    return gui_dialog_platform_message_box(title, message, kind)
+}

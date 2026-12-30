@@ -104,6 +104,121 @@ func parse_shape_node(parser *Parser) i32 {
     var index i32 = parse_new_shape(parser, type, token)
     if type == P_STRUCT {
         parser.nodes[index].token = token
+        if parser.input.index > 0 && parse_peek(parser, 0).line == parse_peek(parser, -1).line && parse_op(parser, 0, "[") {
+            parser.nodes[index].second = parse_type_args_node(parser)
+        }
     }
     return index
+}
+
+func parse_type_params_node(parser *Parser) i32 {
+    var head i32 = 0
+    var tail i32 = 0
+    parse_expect_op(parser, "[")
+    for parser.result.code == P_NO_ERROR {
+        var name *ParserToken = parse_expect_identifier(parser, "a type parameter name")
+        var node i32 = parse_node(parser, P_TYPE_PARAM, name)
+        parser.nodes[node].token = name
+        parse_link(parser, &head, &tail, node)
+        if !parse_accept_op(parser, ",") {
+            break
+        }
+    }
+    parse_expect_op(parser, "]")
+    return head
+}
+
+func parse_type_args_node(parser *Parser) i32 {
+    var head i32 = 0
+    var tail i32 = 0
+    parse_expect_op(parser, "[")
+    for parser.result.code == P_NO_ERROR {
+        var arg i32 = parse_shape_node(parser)
+        parse_link(parser, &head, &tail, arg)
+        if !parse_accept_op(parser, ",") {
+            break
+        }
+    }
+    parse_expect_op(parser, "]")
+    return head
+}
+
+func parse_starts_generic_brackets(parser *Parser, offset i32, after_op string) bool {
+    var open *ParserToken = parse_peek(parser, offset)
+    if !parse_op(parser, offset, "[") {
+        return false
+    }
+    if parser.input.index + offset <= 0 || open.line != parse_peek(parser, offset - 1).line {
+        return false
+    }
+    var depth i32 = 1
+    var close_offset i32 = -1
+    var has_comma bool = false
+    var inner_count i32 = 0
+    for var i i32 = offset + 1; ; i++ {
+        var tok *ParserToken = parse_peek(parser, i)
+        if tok.kind == P_END || tok.line != open.line {
+            return false
+        }
+        if parse_op(parser, i, "[") {
+            depth++
+        } else if parse_op(parser, i, "]") {
+            depth--
+            if depth == 0 {
+                close_offset = i
+                break
+            }
+        } else if depth == 1 && parse_op(parser, i, ",") {
+            has_comma = true
+        }
+        inner_count++
+    }
+    if inner_count == 0 || !parse_op(parser, close_offset + 1, after_op) {
+        return false
+    }
+    if parse_peek(parser, close_offset + 1).line != open.line {
+        return false
+    }
+    if after_op[0] == "{" || has_comma {
+        return true
+    }
+    var first *ParserToken = parse_peek(parser, offset + 1)
+    if parser_type_name(first) != P_UNKNOWN ||
+       parse_op(parser, offset + 1, "*") ||
+       parse_op(parser, offset + 1, "[") ||
+       parse_op(parser, offset + 1, "?") ||
+       parse_matches(parser, offset + 1, P_KEYWORD, "func") {
+        return true
+    }
+    return inner_count == 1 && first.kind == P_NAME
+}
+
+func parse_starts_postfix_try(parser *Parser) bool {
+    if !parse_op(parser, 0, "?") {
+        return false
+    }
+    var question *ParserToken = parse_peek(parser, 0)
+    if parser.input.index == 0 || question.line != parse_peek(parser, -1).line {
+        return false
+    }
+    var next *ParserToken = parse_peek(parser, 1)
+    if next.kind == P_END || next.line > question.line {
+        return true
+    }
+    if next.kind != P_OPERATOR {
+        return false
+    }
+    var t string = next.text
+    return parse_words_equal(t, ";") || parse_words_equal(t, ")") ||
+           parse_words_equal(t, ",") || parse_words_equal(t, "}") ||
+           parse_words_equal(t, "]") || parse_words_equal(t, ".") ||
+           parse_words_equal(t, ":") || parse_words_equal(t, "=") ||
+           parse_words_equal(t, "==") || parse_words_equal(t, "!=") ||
+           parse_words_equal(t, "<") || parse_words_equal(t, "<=") ||
+           parse_words_equal(t, ">") || parse_words_equal(t, ">=") ||
+           parse_words_equal(t, "&&") || parse_words_equal(t, "||") ||
+           parse_words_equal(t, "|") || parse_words_equal(t, "^") ||
+           parse_words_equal(t, "<<") || parse_words_equal(t, ">>") ||
+           parse_words_equal(t, "+") || parse_words_equal(t, "/") ||
+           parse_words_equal(t, "%")
 }

@@ -9,9 +9,44 @@ static void emit_word(InternalProgram *p, uint32_t w) {
     internal_instruction(p, ENCODER_RISCV64_ASM_WORD, 0, w);
 }
 
+static bool emit_extern_leaf(InternalProgram *program, const InternalFunction *entry) {
+    const Function *fn = entry->function;
+    int stub = bsd_riscv64_import_label(program, fn->name);
+    ValueType rt = fn->return_type;
+    bool narrow = (rt == TYPE_BOOL || rt == TYPE_CHAR || rt == TYPE_BYTE ||
+                   rt == TYPE_SBYTE || rt == TYPE_SHORT || rt == TYPE_USHORT ||
+                   rt == TYPE_INT || rt == TYPE_UINT);
+    internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+    if (!narrow) {
+        internal_instruction(program, ENCODER_JUMP, stub, 0);
+        return true;
+    }
+    int locations[ENCODER_RISCV64_ARGUMENT_SLOTS];
+    int stack_size = 0;
+    int slots = internal_riscv64_parameter_slots(fn->parameters, false, locations, &stack_size);
+    if (slots < 0 || stack_size > 0) {
+        if (slots >= 0) {
+            internal_instruction(program, ENCODER_JUMP, stub, 0);
+            return true;
+        }
+        return false;
+    }
+    emit_word(program, 0xff010113u);
+    emit_word(program, 0x00113423u);
+    internal_instruction(program, ENCODER_CALL, stub, 0);
+    internal_riscv64_narrow(program, rt);
+    emit_word(program, 0x00813083u);
+    emit_word(program, 0x01010113u);
+    emit_word(program, 0x00008067u);
+    return true;
+}
+
 bool bsd_riscv64_leaf(InternalProgram *program, const InternalFunction *entry) {
     static const char PREFIX[] = "<rzc>/libraries/os/darwin/sys/";
     const Function *fn = entry->function;
+    if (fn->extern_dll != NULL) {
+        return emit_extern_leaf(program, entry);
+    }
     if (!fn->is_library || strncmp(fn->source_path, PREFIX, sizeof PREFIX - 1) != 0) {
         return false;
     }

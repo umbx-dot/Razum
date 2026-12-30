@@ -54,7 +54,7 @@ static long long round_up(long long value, int alignment) {
 }
 
 void layout_struct(const Program *program, StructType *structure) {
-    if (structure->layout == LAYOUT_DONE) {
+    if (structure->layout == LAYOUT_DONE || structure->is_generic) {
         return;
     }
     const char *previous_path = diagnostic_source_path;
@@ -111,6 +111,9 @@ static void resolve_pointee(const Program *program, Shape *shape) {
         resolve_pointee(program, (Shape *)shape->element);
         return;
     }
+    if (shape->kind == TYPE_STRUCT && shape->type_args.count > 0) {
+        instantiate_generic_struct(program, shape);
+    }
     if (shape->kind == TYPE_STRUCT && shape->structure == NULL && !resolve_enum(program, shape)) {
         shape->structure = find_struct(program, shape->struct_name);
         if (shape->structure == NULL) {
@@ -150,6 +153,9 @@ void resolve_shape(const Program *program, Shape *shape) {
             compile_error(shape->line, shape->column, "%s is larger than 2 GiB", describe_shape(shape));
         }
         return;
+    }
+    if (shape->kind == TYPE_STRUCT && shape->type_args.count > 0) {
+        instantiate_generic_struct(program, shape);
     }
     if (shape->kind != TYPE_STRUCT || shape->structure != NULL || resolve_enum(program, shape)) {
         return;

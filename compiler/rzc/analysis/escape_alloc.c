@@ -5,6 +5,10 @@
 #include "checking/checking.h"
 #include "common/arena.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 enum { STACK_ALLOC_MAX_ONE = 4096, STACK_ALLOC_MAX_FN = 16384 };
 
 static bool expr_escapes_sym(const Expression *e, const Symbol *sym, const IpaTable *ipa, bool allow_direct, bool allow_call_arg);
@@ -138,6 +142,7 @@ static bool expr_escapes_sym(const Expression *e, const Symbol *sym, const IpaTa
     }
 }
 
+#ifndef RAZUM_NATIVE_FRONTEND
 static bool allocation_size(const Symbol *sym, const Expression *init, int *out_bytes) {
     if (sym == NULL || init == NULL || sym->kind != SYMBOL_LOCAL || sym->address_taken || sym->is_dead ||
         sym->stack_buf_label != NULL || owned_record(sym->shape) || pointer_mode(sym->shape) != POINTER_OWNED) { return false; }
@@ -158,6 +163,7 @@ static bool allocation_size(const Symbol *sym, const Expression *init, int *out_
     *out_bytes = bytes > 0 ? (int)((bytes + 7) & ~7) : 8;
     return true;
 }
+#endif
 
 static void promote_stmt(const Function *fn, Statement *s, const IpaTable *ipa, int *used_bytes, int *buf_id) {
     if (s == NULL) { return; }
@@ -179,7 +185,46 @@ static void promote_stmt(const Function *fn, Statement *s, const IpaTable *ipa, 
         Symbol *sym = s->declaration.symbol;
         Expression *init = s->declaration.initial;
         int bytes = 0;
+#ifdef RAZUM_NATIVE_FRONTEND
+        if (sym == NULL || init == NULL) { return; }
+        NativeSafetyEscapeRequest req = {
+            .is_local = sym->kind == SYMBOL_LOCAL ? 1 : 0,
+            .address_taken = sym->address_taken ? 1 : 0,
+            .is_dead = sym->is_dead ? 1 : 0,
+            .has_stack_label = sym->stack_buf_label != NULL ? 1 : 0,
+            .is_owned_record = owned_record(sym->shape) ? 1 : 0,
+            .is_pointer_owned = pointer_mode(sym->shape) == POINTER_OWNED ? 1 : 0,
+            .is_managed_array_list = (managed_array(sym->shape) && init->kind == EXPRESSION_LIST) ? 1 : 0,
+            .is_new_expr = init->kind == EXPRESSION_NEW ? 1 : 0,
+            .new_is_valid_kind = (init->kind == EXPRESSION_NEW && (managed_array(sym->shape) || (sym->type == TYPE_POINTER && !owned_record(init->allocation.element)))) ? 1 : 0,
+            .used_bytes = *used_bytes,
+            .escapes = 0,
+        };
+        if (req.is_managed_array_list != 0) {
+            req.elem_count = init->list.count;
+            req.elem_size = shape_size(sym->shape->element);
+        } else if (req.new_is_valid_kind != 0) {
+            int64_t count = 1;
+            int32_t valid = 1;
+            if (init->allocation.count != NULL) {
+                const Expression *lit = try_fold_integer(init->allocation.count);
+                if (lit == NULL || lit->kind != EXPRESSION_INT || lit->int_literal.too_large) {
+                    valid = 0;
+                } else {
+                    count = lit->int_literal.value;
+                }
+            }
+            req.count_valid = valid;
+            req.elem_count = count;
+            req.elem_size = shape_size(init->allocation.element);
+        }
+        if (rzc_safety_escape_decide(&req) == 0) { return; }
+        req.escapes = stmt_escapes_sym(fn->body, sym, ipa, true) ? 1 : 0;
+        if (rzc_safety_escape_decide(&req) == 0) { return; }
+        bytes = req.out_bytes;
+#else
         if (!allocation_size(sym, init, &bytes) || *used_bytes + bytes > STACK_ALLOC_MAX_FN || stmt_escapes_sym(fn->body, sym, ipa, true)) { return; }
+#endif
         char text[32];
         int len = snprintf(text, sizeof text, ".@sbuf%d", (*buf_id)++);
         sym->stack_buf_label = arena_copy_text(text, (size_t)len);

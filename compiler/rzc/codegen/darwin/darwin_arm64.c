@@ -87,6 +87,9 @@ static TextBuffer build_darwin_arm64_macho(const InternalProgram *lowered, Targe
         memcpy(data_buf + pad, elf + data_off, (size_t)data_filesz);
     }
     const char **import_names = import_count > 0 ? arena_alloc(import_count * sizeof *import_names) : NULL;
+    const char **extra_dylibs = import_count > 0 ? arena_alloc(import_count * sizeof *extra_dylibs) : NULL;
+    uint8_t *ordinals = import_count > 0 ? arena_alloc(import_count * sizeof *ordinals) : NULL;
+    size_t extra_dylib_count = 0u;
     size_t rebase_count = lowered->arm64_pointer_fixups.length / sizeof(uint64_t);
     size_t total_fixups = import_count + rebase_count;
     MachOFixup *fixups = total_fixups > 0 ? arena_alloc(total_fixups * sizeof *fixups) : NULL;
@@ -101,6 +104,30 @@ static TextBuffer build_darwin_arm64_macho(const InternalProgram *lowered, Targe
     for (size_t i = 0; i < import_count; i++) {
         const DarwinArm64Import *imp = LIST_AT(lowered->darwin_imports, DarwinArm64Import, (int)i);
         import_names[i] = imp->symbol;
+        const char *path = "/usr/lib/libSystem.B.dylib";
+        for (int k = 0; k < lowered->functions.count; k++) {
+            const InternalFunction *entry = LIST_AT(lowered->functions, InternalFunction, k);
+            const Function *fn = entry->function;
+            if (fn != NULL && fn->extern_dll != NULL && strcmp(darwin_c_symbol(fn->name), imp->symbol) == 0) {
+                path = darwin_map_dylib(fn->extern_dll);
+                break;
+            }
+        }
+        if (strcmp(path, "/usr/lib/libSystem.B.dylib") == 0) {
+            ordinals[i] = 1u;
+        } else {
+            size_t found = extra_dylib_count;
+            for (size_t j = 0; j < extra_dylib_count; j++) {
+                if (strcmp(extra_dylibs[j], path) == 0) {
+                    found = j;
+                    break;
+                }
+            }
+            if (found == extra_dylib_count) {
+                extra_dylibs[extra_dylib_count++] = path;
+            }
+            ordinals[i] = (uint8_t)(2u + found);
+        }
         uint64_t elf_stub_off = (uint64_t)(positions[imp->label] - 1);
         uint64_t stub_rva = shift + elf_stub_off;
         uint64_t slot_rva = got_rva + i * 8u;
@@ -126,6 +153,7 @@ static TextBuffer build_darwin_arm64_macho(const InternalProgram *lowered, Targe
         .data_sec_rva = has_data ? shift + data_vaddr : 0, .data_sec_size = has_data ? data_memsz : 0,
         .got_rva = got_rva, .got_size = import_count * 8u, .entry_off = shift + entry_elf,
         .imports = import_names, .import_count = import_count,
+        .extra_dylibs = extra_dylibs, .extra_dylib_count = extra_dylib_count, .import_ordinals = ordinals,
         .fixups = fixups, .fixup_count = f, .exports = exports, .export_count = exp_count,
     };
     return darwin_build_macho(&in);

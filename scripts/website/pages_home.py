@@ -23,7 +23,7 @@ func clamp(x int, lo int, hi int) int
 func main() {
     var table [6]int = {4, 8, 15, 16, 23, 42}
     idx := clamp(99, 0, 5)
-    print("Razum 0.4.4 on WebAssembly")
+    print("Razum 0.5.0 on WebAssembly")
     print("verified lookup:", table[idx])
 }"""
 

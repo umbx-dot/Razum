@@ -252,6 +252,14 @@ static void check_program_internal(Program *program, bool requires_main, const c
         }
     }
     program->functions.count = concrete;
+    int concrete_structs = 0;
+    for (int index = 0; index < program->structs.count; index++) {
+        StructType *structure = LIST_AT(program->structs, StructType, index);
+        if (!structure->is_generic) {
+            program->structs.items[concrete_structs++] = structure;
+        }
+    }
+    program->structs.count = concrete_structs;
     wire_os_args(program);
     if (diagnostic_count == 0) {
         check_reference_lifetimes(program);

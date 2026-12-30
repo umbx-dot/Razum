@@ -2,6 +2,7 @@ import json
 import os
 
 from . import PUBLIC, ROOT
+from .gui_doc_categories import PACKAGE_DOC_CATEGORIES
 from .layout import code_block, esc, gh_link, table_html, wiki_page, write_page
 from .pages_symbol import build_symbol_page
 from .stdlib_docs import PRIMARY_SYMBOLS, SYMBOL_DOCS
@@ -81,6 +82,73 @@ def export_vscode_docs(packages):
         json.dump(out, f, indent=2)
 
 
+def render_categorized_pkg(pkg: str, summary: str, syms, cat_defs, classifier, structs, enums, consts):
+    callables = sorted([s for s in syms if s["kind"] in ("func", "method")], key=lambda x: x["name"].lower())
+    buckets = {cid: [] for cid, _, _ in cat_defs}
+    internals = []
+    for s in callables:
+        cid = classifier(s["name"], s.get("subpkg", ""))
+        if cid in buckets:
+            buckets[cid].append(s)
+        else:
+            internals.append(s)
+    toc_items = ['<li><a href="#import">Quick Example</a></li>']
+    for cid, ctitle, _ in cat_defs:
+        if buckets[cid]:
+            toc_items.append(f'<li><a href="#cat-{cid}">{esc(ctitle)} ({len(buckets[cid])})</a></li>')
+    if structs:
+        toc_items.append(f'<li><a href="#types">Types ({len(structs)})</a></li>')
+    if enums:
+        toc_items.append(f'<li><a href="#enums">Enums ({len(enums)})</a></li>')
+    if internals:
+        toc_items.append(f'<li><a href="#internals">Platform Internals ({len(internals)})</a></li>')
+    if consts:
+        toc_items.append(f'<li><a href="#constants">Constants ({len(consts)})</a></li>')
+    parts = [
+        f"<h1>Package <code>{pkg}</code></h1>",
+        f'<p class="lead">{esc(summary)}</p>',
+        f'<p>{gh_link(f"libraries/{pkg}", f"libraries/{pkg}/", tree=True)} &middot; <a href="/docs/cookbook/">See Cookbook Recipes</a></p>',
+        f'<h2 id="import">Quick Example</h2>\n{code_block(STDLIB_EXAMPLES[pkg], "razum")}',
+        f'<div class="toc-box"><p class="toc-title">Categories</p><ul>{"".join(toc_items)}</ul></div>',
+    ]
+    for cid, ctitle, cdesc in cat_defs:
+        items = buckets[cid]
+        if not items:
+            continue
+        has_desc = any(doc_for(pkg, s["name"]) for s in items)
+        headers = ["Function / Method", "Inputs", "Returns", "What it does"] if has_desc else ["Function / Method", "Inputs", "Returns"]
+        parts.append(
+            f'<h2 id="cat-{cid}">{esc(ctitle)} ({len(items)})</h2>\n'
+            f'<p>{esc(cdesc)}</p>\n'
+            + table_html(headers, format_callable_rows(pkg, items, has_desc))
+        )
+    if structs:
+        rows = [[f'<a href="{s["url"]}"><code>{esc(s["name"])}</code></a>', f'{len(s.get("fields", []))} fields', gh_link(s["files"][0][0], os.path.basename(s["files"][0][0]), s["files"][0][1])] for s in structs]
+        parts.append(
+            f'<h2 id="types">Types ({len(structs)})</h2>\n'
+            f'<details class="lowlevel-box"><summary>Show all {len(structs)} structs</summary>\n'
+            + table_html(["Struct", "Fields", "Source"], rows)
+            + "\n</details>"
+        )
+    if enums:
+        rows = [[f'<a href="{s["url"]}"><code>{esc(s["name"])}</code></a>', f'{len(s.get("members", []))} members', gh_link(s["files"][0][0], os.path.basename(s["files"][0][0]), s["files"][0][1])] for s in enums]
+        parts.append('<h2 id="enums">Enums</h2>\n' + table_html(["Enum", "Members", "Source"], rows))
+    if internals:
+        parts.append(
+            f'<h2 id="internals">Platform Internals ({len(internals)})</h2>\n'
+            f'<details class="lowlevel-box"><summary>Show {len(internals)} internal Wayland, X11, Win32, Darwin, font &amp; codec helpers</summary>\n'
+            + table_html(["Function / Method", "Inputs", "Returns"], format_callable_rows(pkg, internals, False))
+            + "\n</details>"
+        )
+    if consts:
+        items = "".join(f'<li><a href="{s["url"]}">{esc(s["name"])}</a></li>' for s in consts)
+        parts.append(
+            f'<h2 id="constants">Constants ({len(consts)})</h2>\n'
+            f'<details class="lowlevel-box"><summary>Show all {len(consts)} constants</summary><ul class="sym-grid">{items}</ul></details>'
+        )
+    return "\n".join(parts)
+
+
 def build_stdlib_pages(packages, extra_search=None):
     search_index = list(extra_search or [])
     export_vscode_docs(packages)
@@ -97,6 +165,25 @@ def build_stdlib_pages(packages, extra_search=None):
         other_funcs = sorted([s for s in syms if s["kind"] == "func" and s["name"] not in primary_set], key=lambda x: x["name"].lower())
         other_methods = sorted([s for s in syms if s["kind"] == "method" and s["name"] not in primary_set], key=lambda x: x["name"].lower())
         consts = sorted([s for s in syms if s["kind"] == "const"], key=lambda x: x["name"].lower())
+
+        if pkg in PACKAGE_DOC_CATEGORIES:
+            cat_defs, classifier = PACKAGE_DOC_CATEGORIES[pkg]
+            body = render_categorized_pkg(pkg, summary, syms, cat_defs, classifier, structs, enums, consts)
+            write_page(
+                f"docs/stdlib/{pkg}/index.html",
+                wiki_page(f"{pkg} package", f"/docs/stdlib/{pkg}/", [("Docs", "/docs/"), ("stdlib", "/docs/"), (pkg, None)], body),
+            )
+            search_index.append({"n": pkg, "p": "package", "u": f"/docs/stdlib/{pkg}/", "d": summary, "r": 1})
+            for sym in syms:
+                build_symbol_page(pkg, sym, syms)
+                info = doc_for(pkg, sym["name"])
+                entry = {"n": sym["name"], "p": pkg, "u": sym["url"]}
+                if info:
+                    entry["d"] = info[0]
+                if sym["name"] in primary_set or (sym["kind"] in ("func", "method") and classifier(sym["name"], sym.get("subpkg", "")) != "internal"):
+                    entry["r"] = 1
+                search_index.append(entry)
+            continue
 
         toc_items = ['<li><a href="#import">Quick Example</a></li>']
         if primary_callables:

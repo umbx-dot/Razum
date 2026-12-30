@@ -66,6 +66,10 @@ static StructType *materialize_record(ItemContext *context, const ParseNode *nod
     record->source_path = context->source_path;
     record->is_library = context->is_library;
     const ParseNode *nodes = context->nodes;
+    for (int id = node->third; id != 0; id = nodes[id].next) {
+        arena_list_push(&record->type_params, (void *)node_name(&nodes[id]));
+    }
+    record->is_generic = record->type_params.count > 0;
     for (int id = node->first; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];
         Field *field = arena_alloc(sizeof *field);
@@ -133,6 +137,11 @@ static Function *materialize_function(ItemContext *context, const ParseNode *nod
     function->column = node->column;
     for (int id = node->second; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];
+        if (child->kind == 60) {
+            arena_list_push(&function->type_params, (void *)node_name(child));
+            function->is_generic = true;
+            continue;
+        }
         if (child->kind == 59) {
             Expression *clause = materialize_expression(nodes, child->first);
             arena_list_push(child->flags != 0 ? &function->ensures_clauses : &function->requires_clauses, clause);

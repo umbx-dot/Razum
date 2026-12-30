@@ -1,0 +1,79 @@
+const SE_STACK_ALLOC_MAX_ONE i32 = 4096
+const SE_STACK_ALLOC_MAX_FN i32 = 16384
+
+const SE_OK i32 = 0
+const SE_REJ_SYMBOL i32 = 1
+const SE_REJ_KIND i32 = 2
+const SE_REJ_SIZE i32 = 3
+const SE_REJ_BUDGET i32 = 4
+const SE_REJ_ESCAPES i32 = 5
+
+type NativeSafetyEscapeRequest struct {
+    is_local i32
+    address_taken i32
+    is_dead i32
+    has_stack_label i32
+    is_owned_record i32
+    is_pointer_owned i32
+    is_managed_array_list i32
+    is_new_expr i32
+    new_is_valid_kind i32
+    count_valid i32
+    elem_count int
+    elem_size int
+    used_bytes i32
+    escapes i32
+    out_bytes i32
+    out_reason i32
+}
+
+export func rzc_safety_escape_decide(req *NativeSafetyEscapeRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    req.out_bytes = 0
+    req.out_reason = SE_OK
+    if req.is_local == 0 || req.address_taken != 0 || req.is_dead != 0 ||
+        req.has_stack_label != 0 || req.is_owned_record != 0 || req.is_pointer_owned == 0 {
+        req.out_reason = SE_REJ_SYMBOL
+        return 0
+    }
+    var max_one int = int(SE_STACK_ALLOC_MAX_ONE)
+    var elem_count int = req.elem_count
+    var elem_size int = req.elem_size
+    if req.is_managed_array_list != 0 {
+        if elem_count < 0 || elem_size < 0 {
+            req.out_reason = SE_REJ_SIZE
+            return 0
+        }
+    } else if req.is_new_expr != 0 && req.new_is_valid_kind != 0 {
+        if req.count_valid == 0 || elem_count < 0 || elem_count > max_one || elem_size < 0 {
+            req.out_reason = SE_REJ_SIZE
+            return 0
+        }
+    } else {
+        req.out_reason = SE_REJ_KIND
+        return 0
+    }
+    if elem_size > 0 && elem_count > max_one / elem_size {
+        req.out_reason = SE_REJ_SIZE
+        return 0
+    }
+    var bytes int = elem_count * elem_size
+    if bytes < 0 || bytes > max_one {
+        req.out_reason = SE_REJ_SIZE
+        return 0
+    }
+    var aligned i32 = bytes > 0 ? i32(((bytes + 7) / 8) * 8) : 8
+    if req.used_bytes + aligned > SE_STACK_ALLOC_MAX_FN {
+        req.out_reason = SE_REJ_BUDGET
+        return 0
+    }
+    if req.escapes != 0 {
+        req.out_reason = SE_REJ_ESCAPES
+        return 0
+    }
+    req.out_bytes = aligned
+    req.out_reason = SE_OK
+    return 1
+}

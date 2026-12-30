@@ -1,0 +1,172 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+const GUI_DOCK_LEFT i32 = 0
+const GUI_DOCK_RIGHT i32 = 1
+const GUI_DOCK_BOTTOM i32 = 2
+const GUI_DOCK_FLOAT i32 = 3
+
+var gui_split_drag_id i32 = 0
+
+func gui_split_h(ratio *float, total_w float, height float, left_w *float, right_w *float) bool {
+    if ratio == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var w float = total_w > 40 ? total_w : gui_available_width()
+    var h float = height > 20 ? height : 180.0
+    var bar_w float = 8.0
+    var r float = *ratio
+    if r < 0.15 {
+        r = 0.15
+    } else if r > 0.85 {
+        r = 0.85
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    var ox float = box.x + (box.row ? box.cursor : 0.0)
+    var oy float = box.y + (box.row ? 0.0 : box.cursor)
+    var lx float = ox + (w - bar_w) * r
+    var hovered bool = gui_hovered(id, lx - 3, oy, bar_w + 6, h)
+    if hovered || (gui.active == id && gui_split_drag_id == id) {
+        gui.cursor = GUI_CURSOR_RESIZE_H
+    }
+    var changed bool = false
+    if hovered && gui.pressed {
+        gui.active = id
+        gui_split_drag_id = id
+    }
+    if gui.active == id && gui_split_drag_id == id {
+        if gui.mouse_down {
+            var nr float = (gui.mouse_x - ox - bar_w * 0.5) / (w - bar_w)
+            if nr < 0.15 {
+                nr = 0.15
+            } else if nr > 0.85 {
+                nr = 0.85
+            }
+            if nr != r {
+                r = nr
+                *ratio = nr
+                changed = true
+            }
+        } else {
+            gui.active = -1
+            gui_split_drag_id = 0
+        }
+    }
+    var lw float = (w - bar_w) * r
+    var rw float = w - bar_w - lw
+    if left_w != nil {
+        *left_w = lw
+    }
+    if right_w != nil {
+        *right_w = rw
+    }
+    var active bool = gui.active == id && gui_split_drag_id == id
+    var col u32 = active ? gui.theme.accent : (hovered ? gui_fade(gui.theme.accent, 0.55) : gui.theme.border)
+    gui_fill(ox + lw + 2, oy + 4, 4, h - 8, 2, col)
+    return changed
+}
+
+func gui_split_v(ratio *float, width float, total_h float, top_h *float, bottom_h *float) bool {
+    if ratio == nil {
+        return false
+    }
+    var id i32 = gui_next_id()
+    var w float = width > 20 ? width : gui_available_width()
+    var h float = total_h > 40 ? total_h : 240.0
+    var bar_h float = 8.0
+    var r float = *ratio
+    if r < 0.15 {
+        r = 0.15
+    } else if r > 0.85 {
+        r = 0.85
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    var ox float = box.x + (box.row ? box.cursor : 0.0)
+    var oy float = box.y + (box.row ? 0.0 : box.cursor)
+    var ly float = oy + (h - bar_h) * r
+    var hovered bool = gui_hovered(id, ox, ly - 3, w, bar_h + 6)
+    if hovered || (gui.active == id && gui_split_drag_id == id) {
+        gui.cursor = GUI_CURSOR_RESIZE_V
+    }
+    var changed bool = false
+    if hovered && gui.pressed {
+        gui.active = id
+        gui_split_drag_id = id
+    }
+    if gui.active == id && gui_split_drag_id == id {
+        if gui.mouse_down {
+            var nr float = (gui.mouse_y - oy - bar_h * 0.5) / (h - bar_h)
+            if nr < 0.15 {
+                nr = 0.15
+            } else if nr > 0.85 {
+                nr = 0.85
+            }
+            if nr != r {
+                r = nr
+                *ratio = nr
+                changed = true
+            }
+        } else {
+            gui.active = -1
+            gui_split_drag_id = 0
+        }
+    }
+    var th float = (h - bar_h) * r
+    var bh float = h - bar_h - th
+    if top_h != nil {
+        *top_h = th
+    }
+    if bottom_h != nil {
+        *bottom_h = bh
+    }
+    var active bool = gui.active == id && gui_split_drag_id == id
+    var col u32 = active ? gui.theme.accent : (hovered ? gui_fade(gui.theme.accent, 0.55) : gui.theme.border)
+    gui_fill(ox + 4, oy + th + 2, w - 8, 4, 2, col)
+    return changed
+}
+
+func gui_dock_bar(title string, docked_side *i32) bool {
+    if docked_side == nil {
+        return false
+    }
+    var h float = 28.0
+    gui_allocate(0, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    gui_fill(x, y, w, h, 6, gui.theme.raised)
+    gui_stroke(x, y, w, h, 6, 1, gui.theme.border)
+    gui_draw_text(x + 10, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, title, gui.theme.text)
+    var labels [4]string = {"L", "R", "B", "F"}
+    var btn_w float = 22.0
+    var gap float = 4.0
+    var bx float = x + w - 4.0 * (btn_w + gap) - 4.0
+    var changed bool = false
+    for i := i32(0); i < 4; i++ {
+        var id i32 = gui_next_id()
+        var hovered bool = gui_hovered(id, bx, y + 3, btn_w, h - 6)
+        if hovered {
+            gui.cursor = GUI_CURSOR_HAND
+        }
+        var active bool = *docked_side == i
+        if gui_clicked(id, hovered) {
+            *docked_side = i
+            changed = true
+        }
+        if active || hovered {
+            gui_fill(bx, y + 3, btn_w, h - 6, 4, active ? gui.theme.accent : gui.theme.surface)
+        }
+        var tw float = gui_measure_text(GUI_SMALL, labels[i])
+        gui_draw_text(bx + (btn_w - tw) * 0.5, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, labels[i], active ? gui.theme.accent_text : gui.theme.muted)
+        bx += btn_w + gap
+    }
+    return changed
+}

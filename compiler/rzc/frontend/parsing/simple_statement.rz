@@ -58,7 +58,7 @@ func parse_finish_target(parser *Parser, at *ParserToken, target i32) i32 {
     if parser.result.code != P_NO_ERROR {
         return 0
     }
-    if parser.nodes[target].kind == P_CALL {
+    if parser.nodes[target].kind == P_CALL || parser.nodes[target].kind == P_TRY {
         return parse_call_statement(parser, at, target)
     }
     if parse_op(parser, 0, "++") || parse_op(parser, 0, "--") {
@@ -115,11 +115,14 @@ func parse_simple_node(parser *Parser) i32 {
         bind.second = parse_expression_node(parser)
         return index
     }
-    if parse_op(parser, 0, "(") {
+    if parse_op(parser, 0, "(") || parse_starts_generic_brackets(parser, 0, "(") {
         var call i32 = parse_node(parser, P_CALL, name)
         parser.nodes[call].token = name
+        if parse_op(parser, 0, "[") {
+            parser.nodes[call].third = parse_type_args_node(parser)
+        }
         parse_call_arguments(parser, &parser.nodes[call])
-        return parse_call_statement(parser, name, call)
+        return parse_finish_target(parser, name, parse_postfix_node(parser, call))
     }
     return parse_finish_target(parser, name, parse_named_target(parser, name))
 }

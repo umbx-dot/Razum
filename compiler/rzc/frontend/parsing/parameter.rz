@@ -18,7 +18,7 @@ func parse_parameter_group(parser *Parser, routine *ParseNode, tail *i32, allow_
         }
     }
     var shape i32 = 0
-    if !allow_sized && (routine.flags & P_ITEM_EXPORT) == 0 && parse_op(parser, 0, ")") {
+    if !allow_sized && routine.kind == P_ROUTINE && (routine.flags & P_ITEM_EXPORT) == 0 && parse_op(parser, 0, ")") {
         var first *ParseNode = &parser.nodes[first_id]
         shape = parse_new_shape(parser, P_UNKNOWN, first.token)
     } else {

@@ -100,6 +100,23 @@ static TextBuffer build_bsd_arm64_elf(const InternalProgram *lowered, Target tar
             exports[i] = (BsdExport){.name = exps[i].name, .rva = page + (uint64_t)(positions[exps[i].label] - 1), .section = 1u};
         }
     }
+    const char **extra = NULL;
+    size_t extra_count = 0u;
+    if (lowered->functions.count > 0) {
+        size_t fcap = (size_t)lowered->functions.count;
+        const char **dlls = arena_alloc(fcap * sizeof *dlls);
+        size_t dcount = 0u;
+        for (int i = 0; i < lowered->functions.count; i++) {
+            const InternalFunction *entry = LIST_AT(lowered->functions, InternalFunction, i);
+            if (entry->function != NULL && entry->function->extern_dll != NULL) {
+                dlls[dcount++] = entry->function->extern_dll;
+            }
+        }
+        if (dcount > 0u) {
+            extra = arena_alloc(dcount * sizeof *extra);
+            extra_count = bsd_collect_extra_needed(target, dlls, dcount, extra);
+        }
+    }
     BsdElfInput in = {
         .target = target, .cpu = TARGET_CPU_ARM64, .shared_name = shared_name,
         .text_bytes = text_copy + entry_elf, .text_size = (size_t)(text_filesz - entry_elf),
@@ -107,6 +124,7 @@ static TextBuffer build_bsd_arm64_elf(const InternalProgram *lowered, Target tar
         .data_bytes = data_buf, .data_seg_size = data_seg_size, .data_rva = data_rva,
         .got_rva = got_rva, .got_size = import_count * 8u, .entry_off = page + entry_elf,
         .imports = import_names, .import_count = import_count,
+        .extra_needed = extra, .extra_needed_count = extra_count,
         .relocs = relocs, .reloc_count = f, .exports = exports, .export_count = exp_count,
     };
     return bsd_build_elf64(&in);

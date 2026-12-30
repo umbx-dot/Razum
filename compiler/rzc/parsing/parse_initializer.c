@@ -29,6 +29,12 @@ Expression *parse_collection_literal(TokenStream *stream, const char *closing, b
 
 Expression *parse_initializer(TokenStream *stream) {
     const Token *first = stream_current(stream);
+    if (first->kind == TOKEN_NAME && starts_generic_brackets(stream, 1, "{")) {
+        Shape *shape = parse_shape(stream);
+        Expression *list = parse_collection_literal(stream, "}", false);
+        list->shape = shape;
+        return list;
+    }
     if (first->kind == TOKEN_NAME && stream_is_operator(stream, "{", 1) &&
         stream_peek(stream, 1)->line == first->line) {
         stream_advance(stream);

@@ -43,6 +43,18 @@ static bool main_takes_arguments(const Program *program) {
     return false;
 }
 
+extern void emit_call_set_sysv_abi(bool enabled);
+
+static bool has_used_externs(const Program *program) {
+    for (int index = 0; index < program->functions.count; index++) {
+        const Function *function = LIST_AT(program->functions, Function, index);
+        if (function->is_used && function->extern_dll != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void require_no_externs(const Program *program) {
     for (int index = 0; index < program->functions.count; index++) {
         const Function *function = LIST_AT(program->functions, Function, index);
@@ -61,9 +73,10 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     bool is_bsd = is_bsd_target(program->target);
     bool is_uefi = program->target == TARGET_UEFI;
     bool is_darwin = is_apple_target(program->target) || is_bsd;
-    if (is_linux || is_darwin || is_uefi) {
+    if (is_uefi || (is_linux && object && has_used_externs(program))) {
         require_no_externs(program);
     }
+    emit_call_set_sysv_abi(is_linux || is_darwin);
     ProgramContext context = {0};
     context.optimize = program->optimize;
     context.zen3 = program->zen3;

@@ -51,6 +51,8 @@ typedef struct {
     uint64_t entry_off;
     const char *const *imports;
     size_t import_count;
+    const char *const *extra_needed;
+    size_t extra_needed_count;
     const BsdReloc *relocs;
     size_t reloc_count;
     const BsdExport *exports;
@@ -85,6 +87,8 @@ static inline uint64_t bsd_align_up(uint64_t v, uint64_t a) {
 }
 
 BsdOsSpec bsd_os_spec(Target target);
+const char *bsd_map_soname(Target target, const char *dll);
+size_t bsd_collect_extra_needed(Target target, const char *const *dlls, size_t count, const char **out);
 const char *bsd_normalize_symbol(Target target, const char *raw);
 uint32_t bsd_elf_hash(const char *name);
 uint8_t *bsd_put_phdr(uint8_t *p, uint32_t type, uint32_t flags, uint64_t off, uint64_t vaddr,
@@ -94,6 +98,11 @@ void bsd_arch_info(TargetCPU cpu, uint16_t *machine, uint64_t *page, uint32_t *g
 void bsd_emit_hash_table(uint8_t *hash_ptr, const char *const *sym_names, size_t sym_count);
 void bsd_emit_sym(uint8_t *p, uint32_t name, uint8_t info, uint16_t shndx, uint64_t value);
 TextBuffer bsd_build_elf64(const BsdElfInput *in);
+TextBuffer bsd_pe64_to_elf64_ex(Target target, const char *shared_name, const uint8_t *pe, size_t pe_len,
+                                const char *const *imports, size_t import_count,
+                                const char *const *extra_needed, size_t extra_needed_count,
+                                const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                const BsdExport *exports, size_t export_count);
 TextBuffer bsd_pe64_to_elf64(Target target, const char *shared_name, const uint8_t *pe, size_t pe_len,
                              const char *const *imports, size_t import_count,
                              const uint32_t *rebase_data_offsets, size_t rebase_count,

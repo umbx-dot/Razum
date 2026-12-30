@@ -41,12 +41,16 @@ void bsd_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flush_l
 
 TextBuffer bsd_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe) {
     size_t count = (size_t)assembly->imports->count;
+    const char **dlls = arena_alloc((count > 0 ? count : 1u) * sizeof *dlls);
     const char **syms = arena_alloc((count > 0 ? count : 1u) * sizeof *syms);
     for (size_t i = 0; i < count; i++) {
         const char *ref = LIST_AT(*assembly->imports, const char, (int)i);
         const char *sep = strchr(ref, '@');
+        dlls[i] = sep != NULL ? arena_copy_text(ref, (size_t)(sep - ref)) : "libc";
         syms[i] = sep != NULL ? sep + 1 : ref;
     }
+    const char **extra = count > 0 ? arena_alloc(count * sizeof *extra) : NULL;
+    size_t extra_count = count > 0 ? bsd_collect_extra_needed(target, dlls, count, extra) : 0u;
     size_t icount = assembly->program.instructions.length / sizeof(EncoderInstruction);
     const EncoderInstruction *insns = (const EncoderInstruction *)assembly->program.instructions.data;
     size_t rcount = 0;
@@ -60,7 +64,8 @@ TextBuffer bsd_x64_convert_pe(const GeneratedAssembly *assembly, Target target, 
             rebases[r++] = insns[i].second;
         }
     }
-    return bsd_pe64_to_elf64(target, NULL, (const uint8_t *)pe->data, pe->length, syms, count, rebases, rcount, NULL, 0);
+    return bsd_pe64_to_elf64_ex(target, NULL, (const uint8_t *)pe->data, pe->length, syms, count,
+                                extra, extra_count, rebases, rcount, NULL, 0);
 }
 #endif
 
@@ -80,10 +85,11 @@ static uint64_t align_up(uint64_t v, uint64_t a) {
     return (v + a - 1u) & ~(a - 1u);
 }
 
-TextBuffer bsd_pe64_to_elf64(Target target, const char *shared_name, const uint8_t *pe, size_t pe_len,
-                             const char *const *imports, size_t import_count,
-                             const uint32_t *rebase_data_offsets, size_t rebase_count,
-                             const BsdExport *exports, size_t export_count) {
+TextBuffer bsd_pe64_to_elf64_ex(Target target, const char *shared_name, const uint8_t *pe, size_t pe_len,
+                                const char *const *imports, size_t import_count,
+                                const char *const *extra_needed, size_t extra_needed_count,
+                                const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                const BsdExport *exports, size_t export_count) {
     if (pe == NULL || pe_len < 0x100u) {
         return (TextBuffer){0};
     }
@@ -152,6 +158,8 @@ TextBuffer bsd_pe64_to_elf64(Target target, const char *shared_name, const uint8
     in.got_size = import_count * 8u;
     in.imports = imports;
     in.import_count = import_count;
+    in.extra_needed = extra_needed;
+    in.extra_needed_count = extra_needed_count;
     size_t total_relocs = import_count + rebase_count;
     BsdReloc *relocs = total_relocs > 0 ? arena_alloc(total_relocs * sizeof *relocs) : NULL;
     size_t r = 0;
@@ -178,4 +186,12 @@ TextBuffer bsd_pe64_to_elf64(Target target, const char *shared_name, const uint8
     in.exports = resolved;
     in.export_count = export_count;
     return bsd_build_elf64(&in);
+}
+
+TextBuffer bsd_pe64_to_elf64(Target target, const char *shared_name, const uint8_t *pe, size_t pe_len,
+                             const char *const *imports, size_t import_count,
+                             const uint32_t *rebase_data_offsets, size_t rebase_count,
+                             const BsdExport *exports, size_t export_count) {
+    return bsd_pe64_to_elf64_ex(target, shared_name, pe, pe_len, imports, import_count,
+                                NULL, 0u, rebase_data_offsets, rebase_count, exports, export_count);
 }

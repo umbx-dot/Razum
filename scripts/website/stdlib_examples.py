@@ -167,10 +167,38 @@ func main() {
     "gui"
 )
 
-program gui
-
-func main() {
-    _ = 0
+func main() int {
+    if !gui_open("Razum Studio", 1024, 680) {
+        return 1
+    }
+    gui_apply_theme_preset(GUI_THEME_TOKYO_NIGHT)
+    var split_r float = 0.28
+    var dock_side i32 = GUI_DOCK_LEFT
+    var blur_amt float = 0.65
+    var ed GuiTextEditor
+    gui_text_editor_init(&ed, "func main() {\\n    print(\\"hello gui\\")\\n}\\n")
+    for gui_frame() {
+        var lw float = 0.0
+        var rw float = 0.0
+        gui_split_h(&split_r, gui_available_width(), 620.0, &lw, &rw)
+        gui_begin_row()
+        gui_begin_column(lw)
+        gui_dock_bar("Inspector", &dock_side)
+        gui_begin_glass_panel(14, 16)
+        gui_slider_float("Glass Blur", &blur_amt, 0.0, 1.0)
+        if gui_button("Open File...") {
+            _ = gui_open_file_dialog("Open Razum Source", "*.rz")
+        }
+        gui_end()
+        gui_end()
+        gui_begin_column(rw)
+        gui_text_editor(&ed, 540.0, true)
+        gui_end()
+        gui_end()
+        gui_watermark("RAZUM UI", "Glass + ImGui", 16, 12)
+    }
+    gui_close()
+    return 0
 }''',
     "android": '''import (
     "android"

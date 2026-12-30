@@ -46,7 +46,22 @@ func parse_postfix_node(parser *Parser, base i32) i32 {
             var field i32 = parse_node(parser, P_FIELD, token)
             parser.nodes[field].first = base
             parser.nodes[field].token = parse_expect_identifier(parser, "a field name after '.'")
-            base = field
+            if parse_starts_generic_brackets(parser, 0, "(") {
+                var targs i32 = parse_type_args_node(parser)
+                var call_tok *ParserToken = parse_peek(parser, 0)
+                var call i32 = parse_node(parser, P_CALL, call_tok)
+                parser.nodes[call].first = field
+                parser.nodes[call].third = targs
+                parse_call_arguments(parser, &parser.nodes[call])
+                base = call
+            } else {
+                base = field
+            }
+        } else if parse_starts_postfix_try(parser) {
+            parse_take(parser)
+            var try_node i32 = parse_node(parser, P_TRY, token)
+            parser.nodes[try_node].first = base
+            base = try_node
         } else {
             break
         }

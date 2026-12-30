@@ -22,6 +22,45 @@ static void put_le64(uint8_t *p, uint64_t v) {
     put_le32(p + 4, (uint32_t)(v >> 32));
 }
 
+const char *darwin_map_dylib(const char *dll) {
+    if (dll == NULL || dll[0] == '\0' ||
+        strcmp(dll, "libc") == 0 || strcmp(dll, "c") == 0 ||
+        strcmp(dll, "libm") == 0 || strcmp(dll, "m") == 0 ||
+        strcmp(dll, "libSystem") == 0 || strcmp(dll, "libsystem") == 0 ||
+        strcmp(dll, "libpthread") == 0 || strcmp(dll, "pthread") == 0 ||
+        strcmp(dll, "libdl") == 0 || strcmp(dll, "dl") == 0 ||
+        strcmp(dll, "librt") == 0 || strcmp(dll, "rt") == 0 ||
+        strcmp(dll, "msvcrt") == 0) {
+        return "/usr/lib/libSystem.B.dylib";
+    }
+    if (dll[0] == '/' || dll[0] == '@') {
+        return dll;
+    }
+    size_t len = strlen(dll);
+    bool has_lib = len >= 3u && strncmp(dll, "lib", 3) == 0;
+    bool has_ext = strstr(dll, ".dylib") != NULL;
+    size_t total = 9u + (has_lib ? 0u : 3u) + len + (has_ext ? 0u : 6u) + 1u;
+    char *out = arena_alloc(total);
+    size_t pos = 0u;
+    memcpy(out + pos, "/usr/lib/", 9u); pos += 9u;
+    if (!has_lib) { memcpy(out + pos, "lib", 3u); pos += 3u; }
+    memcpy(out + pos, dll, len); pos += len;
+    if (!has_ext) { memcpy(out + pos, ".dylib", 6u); pos += 6u; }
+    out[pos] = '\0';
+    return out;
+}
+
+const char *darwin_c_symbol(const char *sym) {
+    if (sym == NULL || sym[0] == '\0' || sym[0] == '_') {
+        return sym == NULL ? "" : sym;
+    }
+    size_t len = strlen(sym);
+    char *out = arena_alloc(len + 2u);
+    out[0] = '_';
+    memcpy(out + 1u, sym, len + 1u);
+    return out;
+}
+
 static int compare_fixups(const void *a, const void *b) {
     const MachOFixup *fa = (const MachOFixup *)a;
     const MachOFixup *fb = (const MachOFixup *)b;
@@ -98,7 +137,8 @@ TextBuffer darwin_build_fixups(const MachOInput *in, uint8_t *data_buf) {
     }
     uint32_t str_cursor = 1u;
     for (size_t i = 0; i < in->import_count; i++) {
-        uint32_t entry = 1u | ((str_cursor & 0x7fffffu) << 9);
+        uint32_t ordinal = in->import_ordinals != NULL ? (uint32_t)in->import_ordinals[i] : 1u;
+        uint32_t entry = (ordinal & 0xffu) | ((str_cursor & 0x7fffffu) << 9);
         put_le32(buf + imports_off + i * 4u, entry);
         size_t n = strlen(in->imports[i]) + 1u;
         memcpy(buf + symbols_off + str_cursor, in->imports[i], n);

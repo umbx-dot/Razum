@@ -388,12 +388,32 @@ ValueType check_call(Checker *checker, Expression *call) {
         return TYPE_VOID;
     }
     if (call->call.callee == NULL) {
-        Symbol *variable = scopes_find(&checker->scopes, call->call.name);
-        if (variable != NULL) {
-            Expression *callee = new_expression(EXPRESSION_NAME, call->line, call->column);
-            callee->name.name = call->call.name;
-            call->call.callee = callee;
+        if (call->call.type_args.count == 1) {
+            Symbol *maybe_arr = scopes_find(&checker->scopes, call->call.name);
+            Shape *only_arg = LIST_AT(call->call.type_args, Shape, 0);
+            if (maybe_arr != NULL && only_arg->kind == TYPE_STRUCT && only_arg->type_args.count == 0) {
+                Expression *base = new_expression(EXPRESSION_NAME, call->line, call->column);
+                base->name.name = call->call.name;
+                Expression *idx = new_expression(EXPRESSION_NAME, only_arg->line, only_arg->column);
+                idx->name.name = only_arg->struct_name;
+                Expression *index_expr = new_expression(EXPRESSION_INDEX, call->line, call->column);
+                index_expr->index.base = base;
+                index_expr->index.index = idx;
+                call->call.callee = index_expr;
+                call->call.type_args = (PointerList){0};
+            }
         }
+        if (call->call.callee == NULL && rewrite_closure_call(checker, call)) {
+        } else if (call->call.callee == NULL) {
+            Symbol *variable = scopes_find(&checker->scopes, call->call.name);
+            if (variable != NULL) {
+                Expression *callee = new_expression(EXPRESSION_NAME, call->line, call->column);
+                callee->name.name = call->call.name;
+                call->call.callee = callee;
+            }
+        }
+    } else if (call->call.callee->is_func_literal) {
+        rewrite_closure_call(checker, call);
     }
     if (call->call.callee != NULL && !rewrite_package_call(checker, call) &&
         !rewrite_array_method(checker, call) && !rewrite_struct_method(checker, call)) {
@@ -502,6 +522,8 @@ ValueType check_call(Checker *checker, Expression *call) {
     if (function->is_generic) {
         function = specialize_generic_function(checker, function, call);
         call->call.name = function->name;
+    } else if (call->call.type_args.count > 0) {
+        compile_error(call->line, call->column, "'%s' is not generic and does not accept type arguments", function->name);
     }
     if (strcmp(function->name, "input") == 0 && function->is_library && call->call.arguments.count == 0 &&
         function->parameters.count == 1) {

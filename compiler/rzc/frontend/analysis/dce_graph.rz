@@ -1,0 +1,106 @@
+type NativeDceGraphRequest struct {
+    node_count i32
+    edge_count i32
+    edge_from *i32
+    edge_to *i32
+    used *i32
+    head *i32
+    next_edge *i32
+    queue *i32
+}
+
+func dce_mark_worklist(req *NativeDceGraphRequest) i32 {
+    var n i32 = req.node_count
+    var m i32 = req.edge_count
+    var ef *i32 = req.edge_from
+    var et *i32 = req.edge_to
+    var used *i32 = req.used
+    var head *i32 = req.head
+    var next_e *i32 = req.next_edge
+    var queue *i32 = req.queue
+    for i := i32(0); i < n; i++ {
+        head[i] = -1
+    }
+    for e := i32(0); e < m; e++ {
+        var u i32 = ef[e]
+        var v i32 = et[e]
+        if u >= 0 && u < n && v >= 0 && v < n {
+            next_e[e] = head[u]
+            head[u] = e
+        } else {
+            next_e[e] = -1
+        }
+    }
+    var qhead i32 = 0
+    var qtail i32 = 0
+    for i := i32(0); i < n; i++ {
+        if used[i] != 0 {
+            used[i] = 1
+            queue[qtail] = i
+            qtail++
+        }
+    }
+    for qhead < qtail {
+        var u i32 = queue[qhead]
+        qhead++
+        var e i32 = head[u]
+        for e != -1 {
+            var v i32 = et[e]
+            if used[v] == 0 {
+                used[v] = 1
+                queue[qtail] = v
+                qtail++
+            }
+            e = next_e[e]
+        }
+    }
+    return qtail
+}
+
+func dce_mark_sweep(req *NativeDceGraphRequest) i32 {
+    var n i32 = req.node_count
+    var m i32 = req.edge_count
+    var ef *i32 = req.edge_from
+    var et *i32 = req.edge_to
+    var used *i32 = req.used
+    var changed bool = true
+    for changed {
+        changed = false
+        for e := i32(0); e < m; e++ {
+            var u i32 = ef[e]
+            var v i32 = et[e]
+            if u >= 0 && u < n && v >= 0 && v < n && used[u] != 0 && used[v] == 0 {
+                used[v] = 1
+                changed = true
+            }
+        }
+    }
+    var total i32 = 0
+    for i := i32(0); i < n; i++ {
+        if used[i] != 0 {
+            used[i] = 1
+            total++
+        }
+    }
+    return total
+}
+
+export func rzc_analysis_mark_reachable(req *NativeDceGraphRequest) i32 {
+    if req == nil || req.node_count <= 0 || req.used == nil {
+        return 0
+    }
+    if req.edge_count <= 0 || req.edge_from == nil || req.edge_to == nil {
+        var total i32 = 0
+        for i := i32(0); i < req.node_count; i++ {
+            if req.used[i] != 0 {
+                req.used[i] = 1
+                total++
+            }
+        }
+        return total
+    }
+    if req.head != nil && req.next_edge != nil && req.queue != nil {
+        return dce_mark_worklist(req)
+    }
+    return dce_mark_sweep(req)
+}

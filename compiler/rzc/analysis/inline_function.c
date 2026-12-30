@@ -4,6 +4,9 @@
 #include <string.h>
 
 #include "common/arena.h"
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
 
 typedef struct {
     int stmts;
@@ -46,7 +49,70 @@ static void measure_stmt(const Statement *stmt, CalleeMetrics *m, int loop_depth
     }
 }
 
-static bool can_inline_callee(const Function *caller, const Function *callee, const IpaTable *ipa, bool *needs_break) {
+static bool can_inline_callee(const Function *caller, const Function *callee, const IpaTable *ipa, int *budget, bool *needs_break) {
+#ifdef RAZUM_NATIVE_FRONTEND
+    uint32_t cflags = 0;
+    if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
+        callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
+        is_aggregate(callee->return_type) || owned_record(callee->return_shape)) {
+        cflags |= 1u;
+    }
+    if (callee != NULL && ipa_is_recursive(ipa, callee)) {
+        cflags |= 2u;
+    }
+    if (callee != NULL && callee->body != NULL && callee->body->kind == STATEMENT_BLOCK) {
+        cflags |= 8u;
+    }
+    if ((cflags & 1u) == 0) {
+        for (int i = 0; i < callee->parameters.count; i++) {
+            const Parameter *p = LIST_AT(callee->parameters, Parameter, i);
+            if (p->symbol == NULL || is_aggregate(p->type) || p->symbol->length_label != NULL || owns_storage(p->shape)) {
+                cflags |= 1u;
+                break;
+            }
+        }
+    }
+    if ((cflags & 1u) == 0) {
+        for (int i = 0; i < callee->locals.count; i++) {
+            const Symbol *l = LIST_AT(callee->locals, Symbol, i);
+            if (l->length_label != NULL || owns_storage(l->shape)) {
+                cflags |= 1u;
+                break;
+            }
+        }
+    }
+    NativeInlineRequest ireq = {
+        .budget = (int32_t)*budget,
+        .caller_locals = (int32_t)caller->locals.count,
+        .callee_locals = callee != NULL ? (int32_t)callee->locals.count : 0,
+        .callee_params = callee != NULL ? (int32_t)callee->parameters.count : 0,
+        .callee_priority = callee != NULL ? (int32_t)ipa_inline_priority(ipa, callee) : 0,
+        .callee_flags = cflags | 32u,
+    };
+    if (rzc_analysis_inline_decide(&ireq) == 0) {
+        return false;
+    }
+    CalleeMetrics m = {0};
+    measure_stmt(callee->body, &m, 0, ireq.out_max_stmts);
+    if (m.unsafe_ctrl) {
+        cflags |= 4u;
+    }
+    bool tail_only = (cflags & 8u) != 0 &&
+                     (m.returns == 0 || (m.returns == 1 && callee->body->block.count > 0 &&
+                      LIST_AT(callee->body->block, Statement, callee->body->block.count - 1)->kind == STATEMENT_RETURN));
+    if (tail_only) {
+        cflags |= 16u;
+    }
+    ireq.callee_stmts = (int32_t)m.stmts;
+    ireq.callee_returns = (int32_t)m.returns;
+    ireq.callee_flags = cflags;
+    if (rzc_analysis_inline_decide(&ireq) == 0) {
+        return false;
+    }
+    *needs_break = ireq.out_needs_break != 0;
+    *budget = (int)ireq.out_budget;
+    return true;
+#else
     if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
         callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
         callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape) ||
@@ -70,7 +136,9 @@ static bool can_inline_callee(const Function *caller, const Function *callee, co
     bool tail_only = m.returns == 0 || (m.returns == 1 && callee->body->block.count > 0 &&
                      LIST_AT(callee->body->block, Statement, callee->body->block.count - 1)->kind == STATEMENT_RETURN);
     *needs_break = !tail_only;
+    *budget -= 8;
     return true;
+#endif
 }
 
 static Symbol *clone_local_symbol(Function *caller, const Symbol *orig, int inl_id, int slot) {
@@ -149,13 +217,12 @@ static bool try_inline_call_stmt(Function *caller, Statement *stmt, const Expres
                             call->call.target->return_type != ret_sym->type)) {
         return false;
     }
-    if (!can_inline_callee(caller, call->call.target, ipa, &needs_break)) {
+    if (!can_inline_callee(caller, call->call.target, ipa, budget, &needs_break)) {
         return false;
     }
     int line = stmt->line > 0 ? stmt->line : caller->line;
     int col = stmt->column > 0 ? stmt->column : caller->column;
     *stmt = *build_inlined_block(caller, call->call.target, call, ret_sym, needs_break, line, col, id_counter);
-    *budget -= 8;
     return true;
 }
 

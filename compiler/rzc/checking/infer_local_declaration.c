@@ -30,6 +30,8 @@ static bool expr_uses_name(const Expression *expr, const char *name) {
         case EXPRESSION_DEREF:
         case EXPRESSION_ADDRESS:
             return expr_uses_name(expr->unary.operand, name);
+        case EXPRESSION_FUNCTION:
+            return expr->is_func_literal;
         case EXPRESSION_CAST:
             return expr_uses_name(expr->cast.operand, name);
         case EXPRESSION_BINARY:
@@ -224,6 +226,9 @@ static LocalRange integer_type_range(ValueType type) {
 
 void infer_local_declaration(Checker *checker, Statement *statement) {
     Expression *value = statement->declaration.initial;
+    if (value->is_func_literal && bind_closure_declaration(checker, statement, value)) {
+        return;
+    }
     if (value->kind == EXPRESSION_LIST && !value->is_format) {
         Shape *shape = NULL;
         if (value->shape != NULL && value->shape->kind == TYPE_STRUCT) {

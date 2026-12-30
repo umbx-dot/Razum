@@ -1,0 +1,125 @@
+import (
+    verify.interval_ops
+    verify.dbm_close
+)
+
+const RA_OP_EQ i32 = 6
+const RA_OP_NE i32 = 7
+const RA_OP_LT i32 = 8
+const RA_OP_LE i32 = 9
+const RA_OP_GT i32 = 10
+const RA_OP_GE i32 = 11
+
+type NativeVerifyRelAssumeRequest struct {
+    op i32
+    truth i32
+    lv i32
+    rv i32
+    loff int
+    roff int
+    count i32
+    stride i32
+    inf int
+    diff *int
+    lo *int
+    hi *int
+    unsat i32
+}
+
+func ra_negate_op(op i32) i32 {
+    if op == RA_OP_EQ { return RA_OP_NE }
+    if op == RA_OP_NE { return RA_OP_EQ }
+    if op == RA_OP_LT { return RA_OP_GE }
+    if op == RA_OP_LE { return RA_OP_GT }
+    if op == RA_OP_GT { return RA_OP_LE }
+    if op == RA_OP_GE { return RA_OP_LT }
+    return op
+}
+
+func ra_add_diff(req *NativeVerifyRelAssumeRequest, x i32, y i32, c int) {
+    if req.unsat != 0 || x < 0 || y < 0 || x >= req.count || y >= req.count {
+        return
+    }
+    var inf int = req.inf
+    var neg_inf int = -inf
+    var val int = c
+    if val < neg_inf { val = neg_inf }
+    if val > inf { val = inf }
+    var idx int = int(x) * int(req.stride) + int(y)
+    if val < req.diff[idx] {
+        req.diff[idx] = val
+    }
+    if x == y && val < 0 {
+        req.unsat = 1
+    }
+}
+
+export func rzc_verify_assume_rel(req *NativeVerifyRelAssumeRequest) i32 {
+    if req == nil || req.diff == nil || req.lo == nil || req.hi == nil {
+        return -1
+    }
+    if req.unsat != 0 {
+        return 1
+    }
+    var op i32 = req.op
+    if op < RA_OP_EQ || op > RA_OP_GE {
+        return -1
+    }
+    if req.count <= 0 || req.stride <= 0 || req.lv < 0 || req.rv < 0 ||
+       req.lv >= req.count || req.rv >= req.count {
+        return -1
+    }
+    if req.truth == 0 {
+        op = ra_negate_op(op)
+    }
+    var close_req NativeVerifyDbmRequest
+    close_req.count = req.count
+    close_req.stride = req.stride
+    close_req.inf = req.inf
+    close_req.diff = req.diff
+    close_req.lo = req.lo
+    close_req.hi = req.hi
+    close_req.unsat = 0
+    if rzc_verify_dbm_close(&close_req) != 0 || close_req.unsat != 0 {
+        req.unsat = 1
+        return 1
+    }
+    var d int = 0
+    var nd int = 0
+    var dm1 int = 0
+    var ndm1 int = 0
+    if vi_sub_ok(req.roff, req.loff, &d) && vi_sub_ok(0, d, &nd) {
+        if op == RA_OP_LT {
+            if vi_sub_ok(d, 1, &dm1) {
+                ra_add_diff(req, req.lv, req.rv, dm1)
+            }
+        } else if op == RA_OP_LE {
+            ra_add_diff(req, req.lv, req.rv, d)
+        } else if op == RA_OP_GT {
+            if vi_sub_ok(nd, 1, &ndm1) {
+                ra_add_diff(req, req.rv, req.lv, ndm1)
+            }
+        } else if op == RA_OP_GE {
+            ra_add_diff(req, req.rv, req.lv, nd)
+        } else if op == RA_OP_EQ {
+            ra_add_diff(req, req.lv, req.rv, d)
+            ra_add_diff(req, req.rv, req.lv, nd)
+        } else if op == RA_OP_NE {
+            var lr int = int(req.lv) * int(req.stride) + int(req.rv)
+            var rl int = int(req.rv) * int(req.stride) + int(req.lv)
+            if req.diff[lr] <= d && req.diff[rl] <= nd {
+                req.unsat = 1
+            }
+        }
+    }
+    if req.unsat != 0 {
+        return 1
+    }
+    close_req.unsat = 0
+    if rzc_verify_dbm_close(&close_req) != 0 || close_req.unsat != 0 {
+        req.unsat = 1
+        return 1
+    }
+    req.unsat = 0
+    return 0
+}

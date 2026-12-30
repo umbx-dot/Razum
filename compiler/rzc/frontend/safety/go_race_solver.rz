@@ -1,0 +1,83 @@
+type NativeSafetyGoRaceRequest struct {
+    spawn_count i32
+    read_masks *u64
+    write_masks *u64
+    has_indirect_call i32
+    indirect_write_mask u64
+    atomic_exempt_mask u64
+    channel_exempt_mask u64
+    out_ww_mask u64
+    out_rw_mask u64
+    out_race_mask u64
+    global_count i32
+    go_write *byte
+    go_read *byte
+    main_write_after_go *byte
+    is_exempt *byte
+    out_global_races *byte
+    out_race_count i32
+}
+
+func sg_count_bits(value u64) i32 {
+    var v u64 = value
+    var n i32 = 0
+    for v != 0 {
+        v = v & (v - u64(1))
+        n++
+    }
+    return n
+}
+
+func sg_clear_mask(mask u64, exempt u64) u64 {
+    return mask ^ (mask & exempt)
+}
+
+export func rzc_safety_go_check_races(req *NativeSafetyGoRaceRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var exempt u64 = req.atomic_exempt_mask | req.channel_exempt_mask
+    var ww u64 = 0
+    var rw u64 = 0
+    if req.spawn_count > 0 && req.read_masks != nil && req.write_masks != nil {
+        for i := i32(0); i < req.spawn_count; i++ {
+            var wi u64 = sg_clear_mask(req.write_masks[i], exempt)
+            var ri u64 = sg_clear_mask(req.read_masks[i], exempt)
+            for j := i + 1; j < req.spawn_count; j++ {
+                var wj u64 = sg_clear_mask(req.write_masks[j], exempt)
+                var rj u64 = sg_clear_mask(req.read_masks[j], exempt)
+                ww = ww | (wi & wj)
+                rw = rw | (wi & rj) | (ri & wj)
+            }
+        }
+        if req.has_indirect_call != 0 {
+            var ind u64 = sg_clear_mask(req.indirect_write_mask, exempt)
+            for i := i32(0); i < req.spawn_count; i++ {
+                var wi u64 = sg_clear_mask(req.write_masks[i], exempt)
+                var ri u64 = sg_clear_mask(req.read_masks[i], exempt)
+                ww = ww | (ind & wi)
+                rw = rw | (ind & ri)
+            }
+        }
+    }
+    var race_mask u64 = ww | rw
+    req.out_ww_mask = ww
+    req.out_rw_mask = rw
+    req.out_race_mask = race_mask
+    var total_races i32 = sg_count_bits(race_mask)
+    if req.global_count > 0 && req.go_write != nil && req.go_read != nil &&
+        req.main_write_after_go != nil && req.out_global_races != nil {
+        for g := i32(0); g < req.global_count; g++ {
+            var ex bool = req.is_exempt != nil && req.is_exempt[g] != 0
+            var hit bool = !ex && (req.go_write[g] != 0 || (req.go_read[g] != 0 && req.main_write_after_go[g] != 0))
+            if hit {
+                req.out_global_races[g] = 1
+                total_races++
+            } else {
+                req.out_global_races[g] = 0
+            }
+        }
+    }
+    req.out_race_count = total_races
+    return total_races
+}

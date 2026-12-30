@@ -91,6 +91,20 @@ static void describe_into(const Shape *shape, char *text, size_t size) {
         return;
     }
     const char *name = shape->enumeration != NULL ? shape->enumeration->name : type_name(shape->kind);
+    if (shape->kind == TYPE_STRUCT && shape->type_args.count > 0) {
+        snprintf(text, size, "%s[", shape->struct_name);
+        for (int index = 0; index < shape->type_args.count; index++) {
+            size_t used = strlen(text);
+            if (index > 0) {
+                snprintf(text + used, size - used, ", ");
+                used = strlen(text);
+            }
+            describe_into(LIST_AT(shape->type_args, Shape, index), text + used, size - used);
+        }
+        size_t used = strlen(text);
+        snprintf(text + used, size - used, "]");
+        return;
+    }
     snprintf(text, size, "%s", shape->kind == TYPE_STRUCT ? shape->struct_name : name);
 }
 

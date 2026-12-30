@@ -157,6 +157,16 @@ static Function *parse_function(TokenStream *stream, const Token *start, const c
             compile_error(recv_shape->line, recv_shape->column, "a method receiver must be a struct or pointer to struct");
         }
         receiver_struct = base->struct_name;
+        if (base->type_args.count > 0) {
+            for (int ti = 0; ti < base->type_args.count; ti++) {
+                const Shape *targ = LIST_AT(base->type_args, Shape, ti);
+                if (targ->kind != TYPE_STRUCT || targ->type_args.count > 0 || targ->struct_name == NULL) {
+                    compile_error(targ->line, targ->column, "a generic receiver requires type parameter names");
+                }
+                arena_list_push(&function->type_params, (void *)targ->struct_name);
+            }
+            function->is_generic = true;
+        }
         Parameter *receiver = arena_alloc(sizeof *receiver);
         receiver->name = recv_name->text;
         receiver->shape = recv_shape;
@@ -173,6 +183,13 @@ static Function *parse_function(TokenStream *stream, const Token *start, const c
         function->name = mangled;
     } else {
         function->name = name->text;
+    }
+    if (extern_dll == NULL && stream_is_operator(stream, "[", 0)) {
+        PointerList extra_tparams = parse_type_params(stream);
+        for (int ti = 0; ti < extra_tparams.count; ti++) {
+            arena_list_push(&function->type_params, extra_tparams.items[ti]);
+        }
+        function->is_generic = true;
     }
     stream_expect_operator(stream, "(");
     if (!stream_is_operator(stream, ")", 0)) {
@@ -347,12 +364,21 @@ static void parse_item(void *data) {
     } else if (start->kind == TOKEN_NAME && strcmp(start->text, "type") == 0) {
         stream_advance(stream);
         const Token *name = stream_expect_name(stream, "a type name");
+        PointerList type_params = {0};
+        if (stream_is_operator(stream, "[", 0)) {
+            type_params = parse_type_params(stream);
+        }
         if (stream_accept_keyword(stream, "struct")) {
             StructType *structure = parse_struct(stream, start, name);
             structure->source_path = source_path;
             structure->is_library = is_library;
+            structure->type_params = type_params;
+            structure->is_generic = type_params.count > 0;
             arena_list_push(&program->structs, structure);
         } else if (stream_accept_keyword(stream, "enum")) {
+            if (type_params.count > 0) {
+                compile_error(start->line, start->column, "enum '%s' cannot have type parameters", name->text);
+            }
             EnumType *enumeration = parse_enum(stream, start, name);
             enumeration->source_path = source_path;
             arena_list_push(&program->enums, enumeration);

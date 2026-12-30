@@ -1,0 +1,160 @@
+const SN_NIL_MAYBE i32 = 0
+const SN_NIL_NON_NULL i32 = 1
+const SN_NIL_NULL i32 = 2
+
+const SN_OP_REFINE_BRANCH i32 = 0
+const SN_OP_REQUIRE_NON_NIL i32 = 1
+const SN_OP_CLASSIFY_EXPR i32 = 2
+
+type NativeSafetyNilJoinRequest struct {
+    a_reachable i32
+    a_state i32
+    b_reachable i32
+    b_state i32
+    out_reachable i32
+    out_state i32
+}
+
+type NativeSafetyNilMergeRequest struct {
+    count i32
+    a_reachable i32
+    b_reachable i32
+    a_states *i32
+    b_states *i32
+    out_states *i32
+    out_reachable i32
+}
+
+type NativeSafetyNilRefineRequest struct {
+    mode i32
+    reachable i32
+    nullable i32
+    has_slot i32
+    slot i32
+    count i32
+    state i32
+    is_not_equal i32
+    negated i32
+    is_nil_lit i32
+    is_addr_or_str i32
+    is_name i32
+    has_non_null_shape i32
+    is_ptr_non_null i32
+    true_states *i32
+    false_states *i32
+    out_state i32
+}
+
+export func rzc_safety_nil_join(req *NativeSafetyNilJoinRequest) i32 {
+    if req == nil {
+        return SN_NIL_MAYBE
+    }
+    if req.a_reachable == 0 {
+        req.out_reachable = req.b_reachable
+        req.out_state = req.b_state
+        return req.b_state
+    }
+    if req.b_reachable == 0 {
+        req.out_reachable = req.a_reachable
+        req.out_state = req.a_state
+        return req.a_state
+    }
+    req.out_reachable = 1
+    if req.a_state == req.b_state {
+        req.out_state = req.a_state
+        return req.a_state
+    }
+    req.out_state = SN_NIL_MAYBE
+    return SN_NIL_MAYBE
+}
+
+export func rzc_safety_nil_merge_states(req *NativeSafetyNilMergeRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    if req.a_reachable == 0 {
+        if req.b_reachable != 0 && req.count > 0 && req.b_states != nil && req.out_states != nil {
+            for i := i32(0); i < req.count; i++ {
+                req.out_states[i] = req.b_states[i]
+            }
+        }
+        req.out_reachable = req.b_reachable
+        return req.b_reachable
+    }
+    if req.b_reachable == 0 {
+        if req.count > 0 && req.a_states != nil && req.out_states != nil {
+            for i := i32(0); i < req.count; i++ {
+                req.out_states[i] = req.a_states[i]
+            }
+        }
+        req.out_reachable = 1
+        return 1
+    }
+    if req.count > 0 && req.a_states != nil && req.b_states != nil && req.out_states != nil {
+        for i := i32(0); i < req.count; i++ {
+            var sa i32 = req.a_states[i]
+            var sb i32 = req.b_states[i]
+            req.out_states[i] = sa == sb ? sa : SN_NIL_MAYBE
+        }
+    }
+    req.out_reachable = 1
+    return 1
+}
+
+export func rzc_safety_nil_refine(req *NativeSafetyNilRefineRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    if req.mode == SN_OP_REQUIRE_NON_NIL {
+        if req.reachable == 0 || req.nullable == 0 {
+            req.out_state = SN_NIL_NON_NULL
+            return 1
+        }
+        if req.has_slot != 0 && req.state == SN_NIL_NON_NULL {
+            req.out_state = SN_NIL_NON_NULL
+            return 1
+        }
+        req.out_state = req.state
+        return 0
+    }
+    if req.mode == SN_OP_CLASSIFY_EXPR {
+        if req.is_nil_lit != 0 {
+            req.out_state = SN_NIL_NULL
+            return SN_NIL_NULL
+        }
+        if req.is_addr_or_str != 0 {
+            req.out_state = SN_NIL_NON_NULL
+            return SN_NIL_NON_NULL
+        }
+        if req.is_name != 0 {
+            if req.has_slot != 0 {
+                var st i32 = req.state == SN_NIL_NON_NULL ? SN_NIL_NON_NULL : SN_NIL_MAYBE
+                req.out_state = st
+                return st
+            }
+            var nst i32 = req.has_non_null_shape != 0 ? SN_NIL_NON_NULL : SN_NIL_MAYBE
+            req.out_state = nst
+            return nst
+        }
+        if req.is_ptr_non_null != 0 {
+            req.out_state = SN_NIL_NON_NULL
+            return SN_NIL_NON_NULL
+        }
+        req.out_state = SN_NIL_MAYBE
+        return SN_NIL_MAYBE
+    }
+    if req.slot >= 0 && req.slot < req.count && req.true_states != nil && req.false_states != nil {
+        var effective_ne bool = (req.is_not_equal != 0) != (req.negated != 0)
+        if effective_ne {
+            req.true_states[req.slot] = SN_NIL_NON_NULL
+            req.false_states[req.slot] = SN_NIL_NULL
+            req.out_state = SN_NIL_NON_NULL
+        } else {
+            req.true_states[req.slot] = SN_NIL_NULL
+            req.false_states[req.slot] = SN_NIL_NON_NULL
+            req.out_state = SN_NIL_NULL
+        }
+        return 1
+    }
+    return 0
+}

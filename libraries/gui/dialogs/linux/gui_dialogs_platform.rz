@@ -1,0 +1,191 @@
+import (
+    linux
+    process
+    text
+)
+
+var gui_dlg_result [4096]char
+
+func gui_dlg_file_exists(path string) bool {
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)(path)), O_RDONLY | O_CLOEXEC, 0)
+    if fd < 0 {
+        return false
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    return true
+}
+
+func gui_dlg_is_android() bool {
+    return gui_dlg_file_exists("/system/lib64/libmediandk.so") || gui_dlg_file_exists("/system/lib/libmediandk.so")
+}
+
+func gui_dlg_has_tool(name string) bool {
+    if gui_dlg_is_android() {
+        return false
+    }
+    var search [4096]char
+    if environment_value("PATH", search) < 0 {
+        return false
+    }
+    var at int = 0
+    var candidate [4096]char
+    for search[at] != "\0" {
+        var used int = 0
+        for search[at] != "\0" && search[at] != ":" && used < 4000 {
+            candidate[used] = search[at]
+            used++
+            at++
+        }
+        candidate[used] = "/"
+        candidate[used + 1] = "\0"
+        concat(candidate, name)
+        if gui_dlg_file_exists(string(&candidate[0])) {
+            return true
+        }
+        if search[at] == ":" {
+            at++
+        } else {
+            break
+        }
+    }
+    return false
+}
+
+func gui_dlg_append_quoted(dst []char, src string) {
+    append_char(dst, "\"")
+    var slen int = length(src)
+    for i := 0; i < slen; i++ {
+        var c char = src[i]
+        if c == "\"" || c == "\\" || c == "$" || c == char(96) {
+            append_char(dst, "\\")
+        }
+        append_char(dst, c)
+    }
+    append_char(dst, "\"")
+}
+
+func gui_dlg_append_opt(dst []char, flag string, val string) {
+    if length(val) <= 0 {
+        return
+    }
+    concat(dst, flag)
+    gui_dlg_append_quoted(dst, val)
+}
+
+func gui_dlg_exec_capture(cmd string) string {
+    var limits ProcessLimits = {120000, 4095, 0, 0}
+    var res ProcessResult
+    var ok bool = process_run(res, cmd, "", "", limits)
+    gui_dlg_result[0] = char(0)
+    var out string = ""
+    if ok && res.exit_code == 0 && res.output != nil && res.output_length > 0 {
+        var n int = res.output_length
+        if n > 4095 {
+            n = 4095
+        }
+        for n > 0 && (res.output[n - 1] == char(10) || res.output[n - 1] == char(13)) {
+            n--
+        }
+        for i := 0; i < n; i++ {
+            gui_dlg_result[i] = res.output[i]
+        }
+        gui_dlg_result[n] = char(0)
+        if n > 0 {
+            out = string(&gui_dlg_result[0])
+        }
+    }
+    process_free(res)
+    return out
+}
+
+func gui_dlg_exec_ok(cmd string) bool {
+    var limits ProcessLimits = {60000, 1024, 0, 0}
+    var res ProcessResult
+    var ok bool = process_run(res, cmd, "", "", limits)
+    var success bool = ok && res.exit_code == 0
+    process_free(res)
+    return success
+}
+
+func gui_dialog_platform_open_file(title string, filter string) string {
+    var cmd [2048]char
+    if gui_dlg_has_tool("zenity") {
+        copy(cmd, "zenity --file-selection")
+        gui_dlg_append_opt(cmd, " --title=", title)
+        gui_dlg_append_opt(cmd, " --file-filter=", filter)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    if gui_dlg_has_tool("kdialog") {
+        copy(cmd, "kdialog --getopenfilename .")
+        gui_dlg_append_opt(cmd, " --title ", title)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    return ""
+}
+
+func gui_dialog_platform_save_file(title string, default_name string, filter string) string {
+    var cmd [2048]char
+    if gui_dlg_has_tool("zenity") {
+        copy(cmd, "zenity --file-selection --save --confirm-overwrite")
+        gui_dlg_append_opt(cmd, " --title=", title)
+        gui_dlg_append_opt(cmd, " --filename=", default_name)
+        gui_dlg_append_opt(cmd, " --file-filter=", filter)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    if gui_dlg_has_tool("kdialog") {
+        copy(cmd, "kdialog --getsavefilename ")
+        gui_dlg_append_quoted(cmd, length(default_name) > 0 ? default_name : ".")
+        gui_dlg_append_opt(cmd, " --title ", title)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    return ""
+}
+
+func gui_dialog_platform_select_folder(title string) string {
+    var cmd [2048]char
+    if gui_dlg_has_tool("zenity") {
+        copy(cmd, "zenity --file-selection --directory")
+        gui_dlg_append_opt(cmd, " --title=", title)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    if gui_dlg_has_tool("kdialog") {
+        copy(cmd, "kdialog --getexistingdirectory .")
+        gui_dlg_append_opt(cmd, " --title ", title)
+        return gui_dlg_exec_capture(string(&cmd[0]))
+    }
+    return ""
+}
+
+func gui_dialog_platform_notify(title string, body string) bool {
+    if !gui_dlg_has_tool("notify-send") {
+        return false
+    }
+    var cmd [2048]char
+    copy(cmd, "notify-send ")
+    gui_dlg_append_quoted(cmd, length(title) > 0 ? title : "Notification")
+    concat(cmd, " ")
+    gui_dlg_append_quoted(cmd, body)
+    return gui_dlg_exec_ok(string(&cmd[0]))
+}
+
+func gui_dialog_platform_message_box(title string, message string, kind i32) bool {
+    var cmd [2048]char
+    if gui_dlg_has_tool("zenity") {
+        var flag string = kind == GUI_MSG_WARNING ? "zenity --warning" : (kind == GUI_MSG_ERROR ? "zenity --error" : (kind == GUI_MSG_CONFIRM ? "zenity --question" : "zenity --info"))
+        copy(cmd, flag)
+        concat(cmd, " --title=")
+        gui_dlg_append_quoted(cmd, title)
+        concat(cmd, " --text=")
+        gui_dlg_append_quoted(cmd, message)
+        return gui_dlg_exec_ok(string(&cmd[0]))
+    }
+    if gui_dlg_has_tool("kdialog") {
+        var flag string = kind == GUI_MSG_ERROR ? "kdialog --error " : (kind == GUI_MSG_CONFIRM ? "kdialog --yesno " : (kind == GUI_MSG_WARNING ? "kdialog --sorry " : "kdialog --msgbox "))
+        copy(cmd, flag)
+        gui_dlg_append_quoted(cmd, message)
+        concat(cmd, " --title ")
+        gui_dlg_append_quoted(cmd, title)
+        return gui_dlg_exec_ok(string(&cmd[0]))
+    }
+    return false
+}

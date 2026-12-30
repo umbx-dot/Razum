@@ -54,6 +54,38 @@ void vstate_assume_cond(VState *s, const Expression *expr, bool truth) {
     bool li = veval_interval(s, expr->binary.left, &llo, &lhi, &ov1) && !ov1;
     bool ri = veval_interval(s, expr->binary.right, &rlo, &rhi, &ov2) && !ov2;
     if (llin && rlin) {
+#ifdef RAZUM_NATIVE_FRONTEND
+        int64_t lo[V_MAX_VARS];
+        int64_t hi[V_MAX_VARS];
+        for (int i = 0; i < s->count; i++) {
+            lo[i] = s->vars[i].lo;
+            hi[i] = s->vars[i].hi;
+        }
+        NativeVerifyRelAssumeRequest rreq = {
+            .op = (int32_t)op,
+            .truth = 1,
+            .lv = (int32_t)lv,
+            .rv = (int32_t)rv,
+            .loff = loff,
+            .roff = roff,
+            .count = (int32_t)s->count,
+            .stride = V_MAX_VARS,
+            .inf = V_INF,
+            .diff = &s->diff[0][0],
+            .lo = lo,
+            .hi = hi,
+            .unsat = s->unsat ? 1 : 0,
+        };
+        int32_t rstatus = rzc_verify_assume_rel(&rreq);
+        if (rstatus == 1 || rreq.unsat != 0) {
+            s->unsat = true;
+        } else if (rstatus == 0) {
+            for (int i = 0; i < s->count; i++) {
+                s->vars[i].lo = lo[i];
+                s->vars[i].hi = hi[i];
+            }
+        }
+#else
         vstate_close(s);
         int64_t d = 0, nd = 0, dm1 = 0, ndm1 = 0;
         if (v_sub_ok(roff, loff, &d) && v_sub_ok(0, d, &nd)) {
@@ -64,6 +96,7 @@ void vstate_assume_cond(VState *s, const Expression *expr, bool truth) {
             else if (op == OP_EQUAL) { vstate_add_diff(s, lv, rv, d); vstate_add_diff(s, rv, lv, nd); }
             else if (op == OP_NOT_EQUAL && s->diff[lv][rv] <= d && s->diff[rv][lv] <= nd) { s->unsat = true; }
         }
+#endif
     } else if (llin && ri && rlo == rhi) {
         int64_t c = 0;
         if (v_sub_ok(rlo, loff, &c)) {

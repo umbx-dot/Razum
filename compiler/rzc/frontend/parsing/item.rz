@@ -30,10 +30,20 @@ func parse_item_node(parser *Parser, checked_default bool) i32 {
     if start.kind == P_NAME && parse_words_equal(start.text, "type") {
         parse_take(parser)
         var name *ParserToken = parse_expect_identifier(parser, "a type name")
+        var tparams i32 = 0
+        if parse_op(parser, 0, "[") {
+            tparams = parse_type_params_node(parser)
+        }
         if parse_accept(parser, P_KEYWORD, "struct") {
-            return parse_record_node(parser, start, name)
+            var rec i32 = parse_record_node(parser, start, name)
+            parser.nodes[rec].third = tparams
+            return rec
         }
         if parse_accept(parser, P_KEYWORD, "enum") {
+            if tparams != 0 {
+                parse_token_error(parser, P_MESSAGE, start, "enums cannot have type parameters")
+                return 0
+            }
             return parse_enum_node(parser, start, name)
         }
         parse_token_error(parser, P_FOUND, parse_peek(parser, 0), "expected 'struct' or 'enum' after type name, found")

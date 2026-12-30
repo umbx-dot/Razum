@@ -51,6 +51,13 @@ func parse_initializer_node(parser *Parser) i32 {
         return 0
     }
     var first *ParserToken = parse_peek(parser, 0)
+    if first.kind == P_NAME && parse_starts_generic_brackets(parser, 1, "{") {
+        var shape i32 = parse_shape_node(parser)
+        var list i32 = parse_collection_node(parser, "}", false)
+        parser.nodes[list].detail = 4
+        parser.nodes[list].third = shape
+        return list
+    }
     if first.kind == P_NAME && parse_op(parser, 1, "{") && parse_peek(parser, 1).line == first.line {
         parse_take(parser)
         var list i32 = parse_collection_node(parser, "}", false)

@@ -101,6 +101,7 @@ struct Shape {
     int line;
     int column;
     bool nullable;
+    PointerList type_args;
 };
 
 enum { OWNED_STRING_COUNT = -2 };
@@ -168,6 +169,10 @@ struct StructType {
     DeclarationIndex field_names;
     bool is_library;
     bool layout_pinned;
+    PointerList type_params;
+    bool is_generic;
+    const char *generic_base;
+    PointerList generic_args;
 };
 
 static inline bool owned_record(const Shape *shape) {
@@ -249,6 +254,8 @@ struct Expression {
     const Shape *shape;
     bool is_format;
     bool is_multi_out_arg;
+    bool is_try;
+    bool is_func_literal;
     const PointerList *literal_keys;
     union {
         struct {
@@ -280,6 +287,7 @@ struct Expression {
             bool map_membership;
             bool shrinks_array;
             Expression *callee;
+            PointerList type_args;
         } call;
         struct {
             Operator operator;
@@ -486,6 +494,7 @@ struct Function {
     bool check_queued;
     bool is_go_entry;
     int extra_returns;
+    PointerList type_params;
 };
 
 typedef struct GlobalVariable {

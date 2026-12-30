@@ -13,6 +13,7 @@ void check_function(Checker *checker, Function *function) {
     checker->loop_depth = 0;
     checker->switch_depth = 0;
     checker->hoist_target = NULL;
+    checker->closure_bindings = NULL;
     checker->temp_counter = 0;
     checker->scopes = (Scopes){0};
     checker->scopes.function = function;

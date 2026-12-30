@@ -72,7 +72,7 @@ static void order_flat_data_sections(TextBuffer *output, bool has_readonly) {
 
 static char *finish_linux_program(const Program *program, ProgramContext *context, const TextBuffer *functions, const LinkResult *link,
                                   bool takes_arguments, const TextBuffer *data, bool emit_bodies) {
-    if (link->imports.count > 0) {
+    if (link->imports.count > 0 && program->target != TARGET_LINUX) {
         fatal_error("an asm block calls the Windows function %s, which Linux programs cannot call", LIST_AT(link->imports, const char, 0));
     }
     TextBuffer output = {0};

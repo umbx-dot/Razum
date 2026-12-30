@@ -309,12 +309,20 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             break;
         }
         case EXPRESSION_FUNCTION:
+            if (expression->is_func_literal) {
+                expression->type = check_func_literal(checker, expression);
+                break;
+            }
             expression->type = TYPE_FUNCTION;
             break;
         case EXPRESSION_CALL:
             expression->type = check_call(checker, expression);
             break;
         case EXPRESSION_UNARY:
+            if (expression->is_try) {
+                expression->type = check_try(checker, expression);
+                break;
+            }
             expression->type = check_unary(checker, expression);
             break;
         case EXPRESSION_BINARY:

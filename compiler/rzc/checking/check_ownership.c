@@ -63,7 +63,13 @@ static void check_managed_function(void *data) {
             check_interface_shape(parameter->shape, false);
         }
         if (mode == POINTER_OWNED) {
+#ifdef RAZUM_NATIVE_FRONTEND
+            NativeSafetyOwnStepRequest oreq = {.state = 0, .action = 6};
+            rzc_safety_own_step(&oreq);
+            state.values[symbol->owner_index] = oreq.out_state;
+#else
             state.values[symbol->owner_index] = OWNER_LIVE;
+#endif
             owner_scope(&check, symbol);
         } else if (mode != POINTER_RAW) {
             OwnerLoan *loan = arena_alloc(sizeof *loan);

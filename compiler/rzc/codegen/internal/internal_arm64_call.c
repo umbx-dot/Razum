@@ -6,7 +6,7 @@
 bool internal_arm64_call_into(InternalProgram *program, const Expression *value, int result, bool indirect) {
     const Function *target = value->call.target;
     const Expression *callee = value->call.callee;
-    if (callee == NULL ? target == NULL || (target->body == NULL && (!program->windows || target->extern_dll == NULL)) : callee->shape == NULL) {
+    if (callee == NULL ? target == NULL || (target->body == NULL && (!(program->windows || program->darwin) || target->extern_dll == NULL)) : callee->shape == NULL) {
         return false;
     }
     const Shape *returned = callee == NULL ? target->return_shape : callee->shape->result;
@@ -14,7 +14,7 @@ bool internal_arm64_call_into(InternalProgram *program, const Expression *value,
         returned->kind != TYPE_VOID && !internal_arm64_scalar(returned->kind) && !managed_array(returned)) {
         return false;
     }
-    if (callee == NULL && returned->kind == TYPE_DOUBLE && value->call.arguments.count == 1) {
+    if (callee == NULL && target->extern_dll == NULL && returned->kind == TYPE_DOUBLE && value->call.arguments.count == 1) {
         Arm64FloatUnary operation = internal_arm64_math_unary(target);
         if (operation != ARM64_FLOAT_UNRECOGNIZED) {
             if (!internal_arm64_double(program, LIST_AT(value->call.arguments, Expression, 0))) {

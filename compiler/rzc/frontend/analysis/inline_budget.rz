@@ -1,0 +1,60 @@
+const INL_FLAG_DISQUALIFIED u32 = 1
+const INL_FLAG_RECURSIVE u32 = 2
+const INL_FLAG_UNSAFE_CTRL u32 = 4
+const INL_FLAG_BODY_IS_BLOCK u32 = 8
+const INL_FLAG_TAIL_RETURN u32 = 16
+const INL_FLAG_QUERY_LIMIT_ONLY u32 = 32
+
+type NativeInlineRequest struct {
+    budget i32
+    caller_locals i32
+    callee_locals i32
+    callee_params i32
+    callee_stmts i32
+    callee_returns i32
+    callee_priority i32
+    callee_flags u32
+    out_max_stmts i32
+    out_needs_break i32
+    out_cost i32
+    out_budget i32
+}
+
+export func rzc_analysis_inline_decide(req *NativeInlineRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    req.out_max_stmts = 0
+    req.out_needs_break = 0
+    req.out_cost = 0
+    req.out_budget = req.budget
+    if req.budget <= 0 {
+        return 0
+    }
+    var flags u32 = req.callee_flags
+    if (flags & (INL_FLAG_DISQUALIFIED | INL_FLAG_RECURSIVE)) != 0 {
+        return 0
+    }
+    if req.callee_params < 0 || req.callee_params > 8 {
+        return 0
+    }
+    if req.caller_locals + req.callee_locals + req.callee_params + 2 > 192 {
+        return 0
+    }
+    var prio i32 = req.callee_priority
+    var max_stmts i32 = prio >= 350 ? 48 : prio >= 200 ? 32 : 24
+    req.out_max_stmts = max_stmts
+    if (flags & INL_FLAG_QUERY_LIMIT_ONLY) != 0 {
+        return 1
+    }
+    if (flags & INL_FLAG_UNSAFE_CTRL) != 0 || (flags & INL_FLAG_BODY_IS_BLOCK) == 0 {
+        return 0
+    }
+    if req.callee_stmts > max_stmts {
+        return 0
+    }
+    req.out_needs_break = (flags & INL_FLAG_TAIL_RETURN) != 0 ? 0 : 1
+    req.out_cost = 8
+    req.out_budget = req.budget - 8
+    return 1
+}

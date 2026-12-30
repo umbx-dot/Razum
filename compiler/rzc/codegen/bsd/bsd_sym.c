@@ -41,6 +41,60 @@ BsdOsSpec bsd_os_spec(Target target) {
     };
 }
 
+const char *bsd_map_soname(Target target, const char *dll) {
+    BsdOsSpec spec = bsd_os_spec(target);
+    if (dll == NULL || dll[0] == '\0' ||
+        strcmp(dll, "libc") == 0 || strcmp(dll, "c") == 0 ||
+        strcmp(dll, "libSystem") == 0 || strcmp(dll, "libsystem") == 0 ||
+        strcmp(dll, "msvcrt") == 0) {
+        return spec.needed0;
+    }
+    if (strcmp(dll, "libpthread") == 0 || strcmp(dll, "pthread") == 0) {
+        return spec.needed1;
+    }
+    if (strcmp(dll, "libm") == 0 || strcmp(dll, "m") == 0) {
+        return target == TARGET_FREEBSD ? "libm.so.5" : target == TARGET_NETBSD ? "libm.so.0" : "libm.so";
+    }
+    if (strstr(dll, ".so") != NULL) {
+        return dll;
+    }
+    size_t len = strlen(dll);
+    bool has_lib = len >= 3u && strncmp(dll, "lib", 3) == 0;
+    size_t total = (has_lib ? 0u : 3u) + len + 4u;
+    char *out = arena_alloc(total);
+    if (has_lib) {
+        memcpy(out, dll, len);
+        memcpy(out + len, ".so", 4u);
+    } else {
+        memcpy(out, "lib", 3u);
+        memcpy(out + 3u, dll, len);
+        memcpy(out + 3u + len, ".so", 4u);
+    }
+    return out;
+}
+
+size_t bsd_collect_extra_needed(Target target, const char *const *dlls, size_t count, const char **out) {
+    BsdOsSpec spec = bsd_os_spec(target);
+    size_t n = 0u;
+    for (size_t i = 0; i < count; i++) {
+        const char *soname = bsd_map_soname(target, dlls[i]);
+        if (strcmp(soname, spec.needed0) == 0 || strcmp(soname, spec.needed1) == 0) {
+            continue;
+        }
+        bool seen = false;
+        for (size_t j = 0; j < n; j++) {
+            if (strcmp(out[j], soname) == 0) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) {
+            out[n++] = soname;
+        }
+    }
+    return n;
+}
+
 const char *bsd_normalize_symbol(Target target, const char *raw) {
     if (raw == NULL || raw[0] == '\0') {
         return "";

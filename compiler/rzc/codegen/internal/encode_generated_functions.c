@@ -1,4 +1,5 @@
 #include "codegen/internal/generated_assembly.h"
+#include "codegen/linux_dyn/linux_dyn.h"
 #include "codegen/uefi/uefi.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
@@ -6,6 +7,10 @@
 #include <string.h>
 
 #include "common/arena.h"
+
+extern void linux_dyn_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flush_label, int exit_index,
+                                     bool arguments, bool void_main, bool environment);
+extern TextBuffer linux_dyn_x64_convert_pe(const GeneratedAssembly *assembly, const TextBuffer *pe);
 
 static bool parse_runtime_code(GeneratedAssembly *assembly, const TextBuffer *code) {
     if (assembly->object_sections.count == 0) {
@@ -82,6 +87,7 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
     bool bsd = is_bsd_target(target);
     bool uefi = target == TARGET_UEFI;
     bool darwin = is_apple_target(target) || bsd;
+    bool linux_dyn = is_linux_like(target) && link->imports.count > 0;
     PointerList darwin_imports = {0};
     int darwin_exit_index = -1;
     if (darwin) {
@@ -97,11 +103,34 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
             arena_list_push(&darwin_imports, (void *)"libSystem@_exit");
         }
     }
-    bool use_pe = windows || darwin || uefi;
+    PointerList linux_imports = {0};
+    int linux_exit_index = -1;
+    if (linux_dyn) {
+        bool uses_libc = false;
+        for (int i = 0; i < link->imports.count; i++) {
+            const char *name = LIST_AT(link->imports, const char, i);
+            const char *sep = strchr(name, '@');
+            if (sep != NULL) {
+                const char *dll = arena_copy_text(name, (size_t)(sep - name));
+                if (strcmp(linux_dyn_map_soname(dll), "libc.so.6") == 0) {
+                    uses_libc = true;
+                    if (strcmp(sep + 1, "exit") == 0) {
+                        linux_exit_index = i;
+                    }
+                }
+            }
+            arena_list_push(&linux_imports, (void *)name);
+        }
+        if (uses_libc && linux_exit_index < 0) {
+            linux_exit_index = linux_imports.count;
+            arena_list_push(&linux_imports, (void *)"libc@exit");
+        }
+    }
+    bool use_pe = windows || darwin || uefi || linux_dyn;
     GeneratedAssembly assembly = {
         .program = {.windows = use_pe, .android = target == TARGET_ANDROID, .darwin = darwin, .window_program = window_program,
                     .arguments = arguments && windows, .label_count = ENCODER_FUNCTION_LABEL},
-        .imports = darwin ? &darwin_imports : &link->imports, .inputs = inputs
+        .imports = darwin ? &darwin_imports : linux_dyn ? &linux_imports : &link->imports, .inputs = inputs
     };
     if (!use_pe) {
         GeneratedOperand stack = {.kind = GENERATED_MEMORY, .reg = ENCODER_RSP, .width = 8};
@@ -132,6 +161,8 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
     }
     if (uefi) {
         uefi_x64_emit_entry(&assembly, main_label, flush_label, arguments, void_main);
+    } else if (linux_dyn) {
+        linux_dyn_x64_emit_entry(&assembly, main_label, flush_label, linux_exit_index, arguments, void_main, environment);
     } else if (bsd) {
         bsd_x64_emit_entry(&assembly, main_label, flush_label, darwin_exit_index, arguments, void_main, environment);
     } else if (darwin) {
@@ -155,6 +186,8 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
         image = internal_image(&assembly.program, NULL, 0);
         if (uefi && image.data != NULL) {
             image = uefi_x64_convert_pe(&assembly, &image);
+        } else if (linux_dyn && image.data != NULL) {
+            image = linux_dyn_x64_convert_pe(&assembly, &image);
         } else if (bsd && image.data != NULL) {
             image = bsd_x64_convert_pe(&assembly, target, &image);
         } else if (darwin && image.data != NULL) {

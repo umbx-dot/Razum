@@ -1,0 +1,162 @@
+const OWN_UNINIT byte = 0
+const OWN_OWNED byte = 1
+const OWN_MOVED byte = 2
+const OWN_BORROWED byte = 4
+const OWN_DROPPED byte = 8
+
+const OWN_ACT_READ i32 = 0
+const OWN_ACT_MOVE i32 = 1
+const OWN_ACT_BORROW_SHARED i32 = 2
+const OWN_ACT_BORROW_EXCL i32 = 3
+const OWN_ACT_RELEASE i32 = 4
+const OWN_ACT_DROP i32 = 5
+const OWN_ACT_REASSIGN i32 = 6
+
+const OWN_ERR_NONE i32 = 0
+const OWN_ERR_UNINIT i32 = 1
+const OWN_ERR_MOVED i32 = 2
+const OWN_ERR_BORROWED i32 = 3
+const OWN_ERR_DROPPED i32 = 4
+const OWN_ERR_BAD_ACTION i32 = 5
+
+type NativeSafetyOwnStepRequest struct {
+    state byte
+    action i32
+    out_state byte
+    out_err i32
+}
+
+type NativeSafetyOwnMergeRequest struct {
+    count i32
+    first_reachable i32
+    second_reachable i32
+    first_values *byte
+    second_values *byte
+    out_values *byte
+    out_reachable i32
+    out_changed i32
+}
+
+func so_error_for_state(state byte) i32 {
+    if (state & OWN_MOVED) != 0 {
+        return OWN_ERR_MOVED
+    }
+    if (state & OWN_DROPPED) != 0 {
+        return OWN_ERR_DROPPED
+    }
+    if (state & OWN_BORROWED) != 0 {
+        return OWN_ERR_BORROWED
+    }
+    return OWN_ERR_UNINIT
+}
+
+export func rzc_safety_own_step(req *NativeSafetyOwnStepRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    var st byte = req.state
+    var act i32 = req.action
+    req.out_state = st
+    req.out_err = OWN_ERR_NONE
+    if act == OWN_ACT_READ {
+        if st == OWN_OWNED {
+            return 1
+        }
+        req.out_err = so_error_for_state(st)
+        return 0
+    }
+    if act == OWN_ACT_MOVE {
+        if st == OWN_OWNED {
+            req.out_state = OWN_MOVED
+            return 1
+        }
+        req.out_err = so_error_for_state(st)
+        return 0
+    }
+    if act == OWN_ACT_BORROW_SHARED {
+        if st == OWN_OWNED || st == OWN_BORROWED {
+            req.out_state = OWN_BORROWED
+            return 1
+        }
+        req.out_err = so_error_for_state(st)
+        return 0
+    }
+    if act == OWN_ACT_BORROW_EXCL {
+        if st == OWN_OWNED {
+            req.out_state = OWN_BORROWED
+            return 1
+        }
+        req.out_err = so_error_for_state(st)
+        return 0
+    }
+    if act == OWN_ACT_RELEASE {
+        if (st & OWN_BORROWED) != 0 && (st & (OWN_MOVED | OWN_DROPPED)) == 0 {
+            req.out_state = OWN_OWNED
+            return 1
+        }
+        req.out_err = so_error_for_state(st)
+        return 0
+    }
+    if act == OWN_ACT_DROP {
+        if (st & OWN_BORROWED) != 0 {
+            req.out_err = OWN_ERR_BORROWED
+            return 0
+        }
+        if st == OWN_OWNED {
+            req.out_state = OWN_DROPPED
+            return 1
+        }
+        return 1
+    }
+    if act == OWN_ACT_REASSIGN {
+        if (st & OWN_BORROWED) != 0 {
+            req.out_err = OWN_ERR_BORROWED
+            return 0
+        }
+        req.out_state = OWN_OWNED
+        return 1
+    }
+    req.out_err = OWN_ERR_BAD_ACTION
+    return 0
+}
+
+export func rzc_safety_own_merge(req *NativeSafetyOwnMergeRequest) i32 {
+    if req == nil {
+        return 0
+    }
+    if req.first_reachable == 0 {
+        if req.second_reachable != 0 && req.count > 0 && req.second_values != nil && req.out_values != nil {
+            for i := i32(0); i < req.count; i++ {
+                req.out_values[i] = req.second_values[i]
+            }
+        }
+        req.out_reachable = req.second_reachable
+        req.out_changed = req.second_reachable
+        return req.second_reachable
+    }
+    if req.second_reachable == 0 {
+        if req.count > 0 && req.first_values != nil && req.out_values != nil {
+            for i := i32(0); i < req.count; i++ {
+                req.out_values[i] = req.first_values[i]
+            }
+        }
+        req.out_reachable = 1
+        req.out_changed = 0
+        return 1
+    }
+    var changed i32 = 0
+    if req.count > 0 && req.first_values != nil && req.second_values != nil && req.out_values != nil {
+        for i := i32(0); i < req.count; i++ {
+            var a byte = req.first_values[i]
+            var b byte = req.second_values[i]
+            var merged byte = byte(a | b)
+            if merged != a {
+                changed = 1
+            }
+            req.out_values[i] = merged
+        }
+    }
+    req.out_reachable = 1
+    req.out_changed = changed
+    return 1
+}

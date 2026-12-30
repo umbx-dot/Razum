@@ -38,6 +38,7 @@ typedef struct {
     const char *go_scope_wg;
     PointerList *go_scope_borrows;
     PointerList *hoist_target;
+    PointerList *closure_bindings;
     int temp_counter;
 } Checker;
 
@@ -97,8 +98,23 @@ ValueType check_shrink_array(Checker *checker, Expression *call);
 ValueType check_shrink_string(Checker *checker, Expression *call);
 ValueType check_clone(Checker *checker, Expression *call);
 Shape *clone_shape(const Shape *source);
+typedef struct {
+    const char **names;
+    Shape **shapes;
+    int count;
+} TypeSubst;
+Shape *substitute_shape(const TypeSubst *subst, const Shape *source);
 Function *clone_function_ast(const Function *source, const char *name, Shape **param_shapes);
+Function *clone_function_subst(const Function *source, const char *name, const TypeSubst *subst, Shape **param_shapes);
 Function *specialize_generic_function(Checker *checker, Function *tmpl, Expression *call);
+void instantiate_generic_struct(const Program *program, Shape *shape);
+void append_shape_tag(void *buf, const Shape *shape);
+Shape *inferred_parameter_shape(const Expression *arg);
+void unify_type_params(const TypeSubst *subst, const Shape *pattern, const Shape *actual, const Expression *arg);
+ValueType check_try(Checker *checker, Expression *expression);
+ValueType check_func_literal(Checker *checker, Expression *expression);
+bool bind_closure_declaration(Checker *checker, Statement *statement, Expression *literal);
+bool rewrite_closure_call(Checker *checker, Expression *call);
 Function *text_helper_function(Program *program, const char *name);
 Function *panic_helper_function(Program *program, const char *name);
 Function *go_helper_function(Program *program, const char *name);

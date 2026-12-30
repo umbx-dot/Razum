@@ -1,0 +1,152 @@
+import (
+    gui.state
+    gui.theme
+    gui.draw
+)
+
+const GUI_PI float = 3.14159265358979
+const GUI_TWO_PI float = 6.28318530717959
+
+func gui_canvas_wrap_angle(a float) float {
+    var x float = a
+    for x > GUI_PI {
+        x -= GUI_TWO_PI
+    }
+    for x < -GUI_PI {
+        x += GUI_TWO_PI
+    }
+    return x
+}
+
+func gui_canvas_sin(a float) float {
+    var x float = gui_canvas_wrap_angle(a)
+    var x2 float = x * x
+    var x3 float = x2 * x
+    var x5 float = x3 * x2
+    var x7 float = x5 * x2
+    var x9 float = x7 * x2
+    return x - x3 / 6.0 + x5 / 120.0 - x7 / 5040.0 + x9 / 362880.0
+}
+
+func gui_canvas_cos(a float) float {
+    return gui_canvas_sin(a + GUI_PI * 0.5)
+}
+
+func gui_draw_bezier_cubic(x0 float, y0 float, cx0 float, cy0 float, cx1 float, cy1 float, x1 float, y1 float, thickness float, color u32) {
+    var steps i32 = 24
+    var px float = x0
+    var py float = y0
+    var t_w float = thickness > 0.5 ? thickness : 1.5
+    for i := i32(1); i <= steps; i++ {
+        var t float = float(i) / float(steps)
+        var u float = 1.0 - t
+        var u2 float = u * u
+        var u3 float = u2 * u
+        var t2 float = t * t
+        var t3 float = t2 * t
+        var nx float = u3 * x0 + 3.0 * u2 * t * cx0 + 3.0 * u * t2 * cx1 + t3 * x1
+        var ny float = u3 * y0 + 3.0 * u2 * t * cy0 + 3.0 * u * t2 * cy1 + t3 * y1
+        gui_line(px, py, nx, ny, t_w, color)
+        px = nx
+        py = ny
+    }
+}
+
+func gui_draw_polyline(xs []float, ys []float, count i32, thickness float, color u32, closed bool) {
+    var n i32 = count
+    if i32(xs.length) < n {
+        n = i32(xs.length)
+    }
+    if i32(ys.length) < n {
+        n = i32(ys.length)
+    }
+    if n < 2 {
+        return
+    }
+    var t_w float = thickness > 0.5 ? thickness : 1.5
+    for i := i32(0); i < n - 1; i++ {
+        gui_line(xs[i], ys[i], xs[i + 1], ys[i + 1], t_w, color)
+    }
+    if closed {
+        gui_line(xs[n - 1], ys[n - 1], xs[0], ys[0], t_w, color)
+    }
+}
+
+func gui_draw_arc(cx float, cy float, radius float, start_ang float, end_ang float, thickness float, color u32) {
+    if radius <= 0.5 {
+        return
+    }
+    var span float = end_ang - start_ang
+    var mag float = span >= 0 ? span : -span
+    if mag < 0.001 {
+        return
+    }
+    var steps i32 = i32(mag * radius * 0.25) + 8
+    if steps < 12 {
+        steps = 12
+    } else if steps > 72 {
+        steps = 72
+    }
+    var t_w float = thickness > 0.5 ? thickness : 2.0
+    var px float = cx + gui_canvas_cos(start_ang) * radius
+    var py float = cy + gui_canvas_sin(start_ang) * radius
+    for i := i32(1); i <= steps; i++ {
+        var t float = float(i) / float(steps)
+        var ang float = start_ang + span * t
+        var nx float = cx + gui_canvas_cos(ang) * radius
+        var ny float = cy + gui_canvas_sin(ang) * radius
+        gui_line(px, py, nx, ny, t_w, color)
+        px = nx
+        py = ny
+    }
+}
+
+func gui_draw_ring_progress(cx float, cy float, radius float, thickness float, progress float, fg u32, bg u32) {
+    var p float = progress
+    if p < 0 {
+        p = 0
+    } else if p > 1.0 {
+        p = 1.0
+    }
+    var start float = -GUI_PI * 0.5
+    gui_draw_arc(cx, cy, radius, start, start + GUI_TWO_PI, thickness, bg)
+    if p > 0.001 {
+        gui_draw_arc(cx, cy, radius, start, start + GUI_TWO_PI * p, thickness, fg)
+    }
+}
+
+func gui_draw_gradient_h(x float, y float, w float, h float, left_c u32, right_c u32) {
+    if w <= 0 || h <= 0 {
+        return
+    }
+    var strips i32 = i32(w / 4.0)
+    if strips < 8 {
+        strips = 8
+    } else if strips > 48 {
+        strips = 48
+    }
+    var sw float = w / float(strips)
+    for i := i32(0); i < strips; i++ {
+        var t float = strips > 1 ? float(i) / float(strips - 1) : 0.0
+        var c u32 = gui_mix(left_c, right_c, t)
+        gui_fill(x + float(i) * sw, y, sw + 1.0, h, 0, c)
+    }
+}
+
+func gui_draw_gradient_v(x float, y float, w float, h float, top_c u32, bottom_c u32) {
+    if w <= 0 || h <= 0 {
+        return
+    }
+    var strips i32 = i32(h / 4.0)
+    if strips < 8 {
+        strips = 8
+    } else if strips > 48 {
+        strips = 48
+    }
+    var sh float = h / float(strips)
+    for i := i32(0); i < strips; i++ {
+        var t float = strips > 1 ? float(i) / float(strips - 1) : 0.0
+        var c u32 = gui_mix(top_c, bottom_c, t)
+        gui_fill(x, y + float(i) * sh, w, sh + 1.0, 0, c)
+    }
+}

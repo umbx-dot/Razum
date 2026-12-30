@@ -121,7 +121,7 @@ cmake --install build --prefix "$env:LOCALAPPDATA\\Razum"''', "powershell")}
 
 <h2>VS Code / Antigravity Extension</h2>
 <p>Provides Razum 0.4 syntax highlighting, debounced diagnostics, symbol navigation (<code>rzc --symbols</code>), and document formatting (<code>rzc --fmt --stdin</code>).</p>
-{code_block('''code --install-extension build/razum-0.4.4.vsix''', "bash")}
+{code_block('''code --install-extension build/razum-0.5.0.vsix''', "bash")}
 <p>{gh_link("editors/vscode", "editors/vscode/", tree=True)}</p>
 
 <h2>WebAssembly Compiler Build (<code>rzc.wasm</code>)</h2>

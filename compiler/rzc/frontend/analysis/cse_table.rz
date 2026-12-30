@@ -1,0 +1,127 @@
+const CSE_OP_ADD i32 = 1
+const CSE_OP_SUB i32 = 2
+const CSE_OP_MUL i32 = 3
+const CSE_OP_BIT_AND i32 = 16
+const CSE_OP_BIT_OR i32 = 17
+const CSE_OP_BIT_XOR i32 = 18
+const CSE_OP_SHL i32 = 19
+const CSE_OP_SHR i32 = 20
+
+const CSE_FLAG_IS_INT u32 = 1
+const CSE_FLAG_LEFT_ALIASED u32 = 2
+const CSE_FLAG_RIGHT_ALIASED u32 = 4
+
+type NativeCseFindRequest struct {
+    count i32
+    query_op i32
+    query_type i32
+    query_right_const i32
+    query_flags u32
+    query_left u64
+    query_right u64
+    query_right_val int
+    ops *i32
+    types *i32
+    lefts *u64
+    rights *u64
+    right_const *i32
+    right_vals *int
+}
+
+type NativeCseKillRequest struct {
+    count i32
+    kill_sym u64
+    kill_mask *i32
+    targets *u64
+    ops *i32
+    types *i32
+    lefts *u64
+    rights *u64
+    right_const *i32
+    right_vals *int
+}
+
+func cse_op_allowed(op i32) bool {
+    return op == CSE_OP_ADD || op == CSE_OP_SUB || op == CSE_OP_MUL ||
+           op == CSE_OP_BIT_AND || op == CSE_OP_BIT_OR || op == CSE_OP_BIT_XOR ||
+           op == CSE_OP_SHL || op == CSE_OP_SHR
+}
+
+func cse_op_commutative(op i32) bool {
+    return op == CSE_OP_ADD || op == CSE_OP_MUL ||
+           op == CSE_OP_BIT_AND || op == CSE_OP_BIT_OR || op == CSE_OP_BIT_XOR
+}
+
+export func rzc_analysis_cse_find(req *NativeCseFindRequest) i32 {
+    if req == nil || req.count <= 0 || req.ops == nil || req.types == nil ||
+       req.lefts == nil || req.rights == nil || req.right_const == nil || req.right_vals == nil {
+        return -1
+    }
+    if (req.query_flags & CSE_FLAG_IS_INT) == 0 || (req.query_flags & CSE_FLAG_LEFT_ALIASED) != 0 {
+        return -1
+    }
+    if req.query_left == 0 || !cse_op_allowed(req.query_op) {
+        return -1
+    }
+    var rc bool = req.query_right_const != 0
+    if !rc && (req.query_right == 0 || (req.query_flags & CSE_FLAG_RIGHT_ALIASED) != 0) {
+        return -1
+    }
+    var op i32 = req.query_op
+    var ty i32 = req.query_type
+    var left u64 = req.query_left
+    var right u64 = req.query_right
+    var rv int = req.query_right_val
+    var comm bool = cse_op_commutative(op)
+    var n i32 = req.count
+    for i := i32(0); i < n; i++ {
+        if req.ops[i] != op || req.types[i] != ty {
+            continue
+        }
+        var erc bool = req.right_const[i] != 0
+        if rc {
+            if erc && req.lefts[i] == left && req.right_vals[i] == rv {
+                return i
+            }
+        } else if !erc {
+            var el u64 = req.lefts[i]
+            var er u64 = req.rights[i]
+            if (el == left && er == right) || (comm && el == right && er == left) {
+                return i
+            }
+        }
+    }
+    return -1
+}
+
+export func rzc_analysis_cse_kill(req *NativeCseKillRequest) i32 {
+    if req == nil || req.count <= 0 || req.targets == nil || req.ops == nil || req.types == nil ||
+       req.lefts == nil || req.rights == nil || req.right_const == nil || req.right_vals == nil {
+        return 0
+    }
+    var n i32 = req.count
+    var out i32 = 0
+    var use_mask bool = req.kill_mask != nil
+    var sym u64 = req.kill_sym
+    for i := i32(0); i < n; i++ {
+        var keep bool = false
+        if use_mask {
+            keep = req.kill_mask[i] == 0
+        } else {
+            keep = req.targets[i] != sym && req.lefts[i] != sym && req.rights[i] != sym
+        }
+        if keep {
+            if out != i {
+                req.targets[out] = req.targets[i]
+                req.ops[out] = req.ops[i]
+                req.types[out] = req.types[i]
+                req.lefts[out] = req.lefts[i]
+                req.rights[out] = req.rights[i]
+                req.right_const[out] = req.right_const[i]
+                req.right_vals[out] = req.right_vals[i]
+            }
+            out++
+        }
+    }
+    return out
+}

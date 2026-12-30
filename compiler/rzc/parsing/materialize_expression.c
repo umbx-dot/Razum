@@ -1,6 +1,9 @@
 #include "parsing/native_parser.h"
 
 #ifdef RAZUM_NATIVE_FRONTEND
+#include <stdio.h>
+#include <string.h>
+
 #include "common/arena.h"
 
 static void materialize_list(PointerList *list, const ParseNode *nodes, int first) {
@@ -9,8 +12,14 @@ static void materialize_list(PointerList *list, const ParseNode *nodes, int firs
     }
 }
 
+static void materialize_shape_list(PointerList *list, const ParseNode *nodes, int first) {
+    for (int index = first; index != 0; index = nodes[index].next) {
+        arena_list_push(list, materialize_shape(nodes, index));
+    }
+}
+
 static void materialize_collection(Expression *expression, const ParseNode *nodes, const ParseNode *node) {
-    enum { MAP = 1, FORMAT = 2, SLICE_LIT = 3 };
+    enum { MAP = 1, FORMAT = 2, SLICE_LIT = 3, GENERIC_STRUCT_LIT = 4 };
     materialize_list(&expression->list, nodes, node->first);
     expression->is_format = node->detail == FORMAT;
     if (node->detail == MAP) {
@@ -19,7 +28,7 @@ static void materialize_collection(Expression *expression, const ParseNode *node
             arena_list_push(keys, nodes[index].token);
         }
         expression->literal_keys = keys;
-    } else if (node->detail == SLICE_LIT) {
+    } else if (node->detail == SLICE_LIT || node->detail == GENERIC_STRUCT_LIT) {
         expression->shape = materialize_shape(nodes, node->third);
     } else if (node->token != NULL) {
         const Token *name = (const Token *)node->token;
@@ -36,6 +45,45 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
     const ParseNode *node = &nodes[index];
     const Token *token = (const Token *)node->token;
     const FormatPart *part = (const FormatPart *)node->part;
+    if (node->kind == 18) {
+        Expression *expression = new_expression(EXPRESSION_UNARY, node->line, node->column);
+        expression->is_try = true;
+        expression->unary.operand = materialize_expression(nodes, node->first);
+        return expression;
+    }
+    if (node->kind == 19) {
+        Function *lit = arena_alloc(sizeof *lit);
+        lit->line = node->line;
+        lit->column = node->column;
+        lit->return_shape = materialize_shape(nodes, node->first);
+        lit->return_type = lit->return_shape->kind;
+        for (int id = node->second; id != 0; id = nodes[id].next) {
+            const ParseNode *child = &nodes[id];
+            Parameter *param = arena_alloc(sizeof *param);
+            if (child->token != NULL) {
+                param->name = ((const Token *)child->token)->text;
+                param->shape = materialize_shape(nodes, child->first);
+                param->type = param->shape->kind;
+            } else {
+                char name_buf[32];
+                snprintf(name_buf, sizeof name_buf, "@ret_%d", lit->extra_returns + 1);
+                param->name = arena_copy_text(name_buf, strlen(name_buf));
+                Shape *pointer = new_shape(TYPE_POINTER, child->line, child->column);
+                pointer->element = materialize_shape(nodes, child->first);
+                param->shape = pointer;
+                param->type = TYPE_POINTER;
+                lit->extra_returns++;
+            }
+            param->line = child->line;
+            param->column = child->column;
+            arena_list_push(&lit->parameters, param);
+        }
+        lit->body = materialize_statement(nodes, node->third);
+        Expression *expression = new_expression(EXPRESSION_FUNCTION, node->line, node->column);
+        expression->is_func_literal = true;
+        expression->function_value = lit;
+        return expression;
+    }
     Expression *expression = new_expression((ExpressionKind)node->kind, node->line, node->column);
     switch (expression->kind) {
         case EXPRESSION_INT:
@@ -60,6 +108,7 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
                 expression->call.callee = materialize_expression(nodes, node->first);
             }
             materialize_list(&expression->call.arguments, nodes, node->second);
+            materialize_shape_list(&expression->call.type_args, nodes, node->third);
             break;
         case EXPRESSION_UNARY:
             expression->unary.operator = (Operator)node->detail;

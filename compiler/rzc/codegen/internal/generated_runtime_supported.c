@@ -24,7 +24,7 @@ bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool
                                          "<rzc>/libraries/program/assembly/windows/allocate.asm";
     const char *release = linux_target ? "<rzc>/libraries/program/assembly/linux/release.asm" :
                                         "<rzc>/libraries/program/assembly/windows/release.asm";
-    if (linux_target && link->imports.count != 0) {
+    if (linux_target && !embedded_payloads && link->imports.count != 0) {
         return false;
     }
     for (int index = 0; index < link->units.count; index++) {

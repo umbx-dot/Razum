@@ -83,10 +83,29 @@ static void resolve_pending(const Program *program, CheckResolution *state, int 
     }
 }
 
+static void instantiate_type_args_in(const Program *program, Shape *shape) {
+    if (shape == NULL) {
+        return;
+    }
+    if (shape->element != NULL) {
+        instantiate_type_args_in(program, (Shape *)shape->element);
+    }
+    for (int i = 0; i < shape->parameters.count; i++) {
+        instantiate_type_args_in(program, LIST_AT(shape->parameters, Shape, i));
+    }
+    if (shape->result != NULL) {
+        instantiate_type_args_in(program, (Shape *)shape->result);
+    }
+    if (shape->kind == TYPE_STRUCT && shape->type_args.count > 0) {
+        instantiate_generic_struct(program, shape);
+    }
+}
+
 void resolve_shape(const Program *program, Shape *shape) {
     if (shape->kind < TYPE_POINTER) {
         return;
     }
+    instantiate_type_args_in(program, shape);
     CheckResolution state = resolution(program);
     int status;
     while ((status = rzc_resolve_shape(&state, (CheckTypeShape *)shape, false)) != RESOLVED) {
@@ -95,7 +114,7 @@ void resolve_shape(const Program *program, Shape *shape) {
 }
 
 void layout_struct(const Program *program, StructType *structure) {
-    if (structure->layout == LAYOUT_DONE) {
+    if (structure->layout == LAYOUT_DONE || structure->is_generic) {
         return;
     }
     const char *previous_path = diagnostic_source_path;
@@ -104,6 +123,9 @@ void layout_struct(const Program *program, StructType *structure) {
         compile_error(structure->line, structure->column, "struct '%s' contains itself, so it would never end", structure->name);
     }
     structure->layout = LAYOUT_RUNNING;
+    for (int i = 0; i < structure->fields.count; i++) {
+        instantiate_type_args_in(program, LIST_AT(structure->fields, Field, i)->shape);
+    }
     CheckResolution state = resolution(program);
     int status;
     while ((status = rzc_layout_record(&state, (CheckRecord *)structure)) != RESOLVED) {

@@ -34,10 +34,31 @@ void darwin_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flus
 TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe) {
     size_t count = (size_t)assembly->imports->count;
     const char **syms = arena_alloc((count > 0 ? count : 1u) * sizeof *syms);
+    const char **extra = arena_alloc((count > 0 ? count : 1u) * sizeof *extra);
+    uint8_t *ordinals = arena_alloc((count > 0 ? count : 1u) * sizeof *ordinals);
+    size_t extra_count = 0u;
     for (size_t i = 0; i < count; i++) {
         const char *ref = LIST_AT(*assembly->imports, const char, (int)i);
         const char *sep = strchr(ref, '@');
-        syms[i] = sep != NULL ? sep + 1 : ref;
+        const char *dll = sep != NULL ? arena_copy_text(ref, (size_t)(sep - ref)) : "libSystem";
+        const char *raw = sep != NULL ? sep + 1 : ref;
+        syms[i] = darwin_c_symbol(raw);
+        const char *path = darwin_map_dylib(dll);
+        if (strcmp(path, "/usr/lib/libSystem.B.dylib") == 0) {
+            ordinals[i] = 1u;
+        } else {
+            size_t found = extra_count;
+            for (size_t j = 0; j < extra_count; j++) {
+                if (strcmp(extra[j], path) == 0) {
+                    found = j;
+                    break;
+                }
+            }
+            if (found == extra_count) {
+                extra[extra_count++] = path;
+            }
+            ordinals[i] = (uint8_t)(2u + found);
+        }
     }
     size_t icount = assembly->program.instructions.length / sizeof(EncoderInstruction);
     const EncoderInstruction *insns = (const EncoderInstruction *)assembly->program.instructions.data;
@@ -52,7 +73,8 @@ TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, Target targe
             rebases[r++] = insns[i].second;
         }
     }
-    return darwin_pe64_to_macho(target, NULL, (const uint8_t *)pe->data, pe->length, syms, count, rebases, rcount, NULL, 0);
+    return darwin_pe64_to_macho_ex(target, NULL, (const uint8_t *)pe->data, pe->length, syms, count,
+                                   extra, extra_count, ordinals, rebases, rcount, NULL, 0);
 }
 #endif
 
@@ -72,10 +94,12 @@ static uint64_t align_up(uint64_t v, uint64_t a) {
     return (v + a - 1u) & ~(a - 1u);
 }
 
-TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uint8_t *pe, size_t pe_len,
-                                const char *const *imports, size_t import_count,
-                                const uint32_t *rebase_data_offsets, size_t rebase_count,
-                                const MachOExport *exports, size_t export_count) {
+TextBuffer darwin_pe64_to_macho_ex(Target target, const char *dylib_name, const uint8_t *pe, size_t pe_len,
+                                   const char *const *imports, size_t import_count,
+                                   const char *const *extra_dylibs, size_t extra_dylib_count,
+                                   const uint8_t *import_ordinals,
+                                   const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                   const MachOExport *exports, size_t export_count) {
     if (pe == NULL || pe_len < 0x100u) {
         return (TextBuffer){0};
     }
@@ -160,6 +184,9 @@ TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uin
     in.got_size = import_count * 8u;
     in.imports = imports;
     in.import_count = import_count;
+    in.extra_dylibs = extra_dylibs;
+    in.extra_dylib_count = extra_dylib_count;
+    in.import_ordinals = import_ordinals;
     size_t total_fixups = import_count + rebase_count;
     MachOFixup *fixups = total_fixups > 0 ? arena_alloc(total_fixups * sizeof *fixups) : NULL;
     size_t f = 0;
@@ -189,4 +216,12 @@ TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uin
     in.exports = resolved;
     in.export_count = export_count;
     return darwin_build_macho(&in);
+}
+
+TextBuffer darwin_pe64_to_macho(Target target, const char *dylib_name, const uint8_t *pe, size_t pe_len,
+                                const char *const *imports, size_t import_count,
+                                const uint32_t *rebase_data_offsets, size_t rebase_count,
+                                const MachOExport *exports, size_t export_count) {
+    return darwin_pe64_to_macho_ex(target, dylib_name, pe, pe_len, imports, import_count,
+                                   NULL, 0u, NULL, rebase_data_offsets, rebase_count, exports, export_count);
 }

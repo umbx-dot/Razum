@@ -164,13 +164,16 @@ TextBuffer darwin_build_macho(const MachOInput *in) {
         p += 24;
     }
     p = emit_dylib_cmd(p, 0x0cu, "/usr/lib/libSystem.B.dylib", 0x05270000u, 0x00010000u);
+    for (size_t i = 0; i < in->extra_dylib_count; i++) {
+        p = emit_dylib_cmd(p, 0x0cu, in->extra_dylibs[i], 0x00010000u, 0x00010000u);
+    }
     p = emit_linkdata(p, 0x1du, codesig_off, (uint32_t)codesig_size);
     uint32_t sizeofcmds = (uint32_t)(p - (out + 32));
     w32(out + 0, 0xfeedfacfu);
     w32(out + 4, in->arm64 ? 0x0100000cu : 0x01000007u);
     w32(out + 8, in->arm64 ? 0u : 3u);
     w32(out + 12, is_dylib ? 6u : 2u);
-    w32(out + 16, is_dylib ? 13u : 15u);
+    w32(out + 16, (is_dylib ? 13u : 15u) + (uint32_t)in->extra_dylib_count);
     w32(out + 20, sizeofcmds);
     w32(out + 24, is_dylib ? 0x00100085u : 0x00200085u);
     w32(out + 28, 0u);

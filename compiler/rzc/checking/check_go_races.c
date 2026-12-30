@@ -4,6 +4,10 @@
 
 #include "common/diagnostics.h"
 
+#ifdef RAZUM_NATIVE_FRONTEND
+#include "native_frontend.h"
+#endif
+
 static int find_fn_index(const Program *program, const Function *fn) {
     if (fn == NULL) {
         return -1;
@@ -151,6 +155,44 @@ void check_go_races(const Program *program) {
     }
 
     const char *prev_path = diagnostic_source_path;
+#ifdef RAZUM_NATIVE_FRONTEND
+    size_t gcount = (size_t)program->globals.count;
+    uint8_t *gw = calloc(gcount, 1);
+    uint8_t *gr = calloc(gcount, 1);
+    uint8_t *mw = calloc(gcount, 1);
+    uint8_t *ex = calloc(gcount, 1);
+    uint8_t *races = calloc(gcount, 1);
+    for (int i = 0; i < program->globals.count; i++) {
+        const GlobalVariable *g = LIST_AT(program->globals, GlobalVariable, i);
+        gw[i] = info[i].go_write ? 1 : 0;
+        gr[i] = info[i].go_read ? 1 : 0;
+        mw[i] = info[i].main_write_after_go ? 1 : 0;
+        ex[i] = (g->is_library || g->is_const) ? 1 : 0;
+    }
+    NativeSafetyGoRaceRequest req = {
+        .global_count = program->globals.count,
+        .go_write = gw,
+        .go_read = gr,
+        .main_write_after_go = mw,
+        .is_exempt = ex,
+        .out_global_races = races,
+    };
+    rzc_safety_go_check_races(&req);
+    for (int i = 0; i < program->globals.count; i++) {
+        if (races[i] != 0) {
+            const GlobalVariable *g = LIST_AT(program->globals, GlobalVariable, i);
+            diagnostic_source_path = info[i].path != NULL ? info[i].path : g->source_path;
+            compile_error(info[i].line > 0 ? info[i].line : g->line, info[i].col > 0 ? info[i].col : g->column,
+                          "data race on shared global '%s' accessed concurrently without synchronization; use atomic_add/atomic_load or protect with a Mutex",
+                          g->name);
+        }
+    }
+    free(gw);
+    free(gr);
+    free(mw);
+    free(ex);
+    free(races);
+#else
     for (int i = 0; i < program->globals.count; i++) {
         const GlobalVariable *g = LIST_AT(program->globals, GlobalVariable, i);
         if (g->is_library || g->is_const) {
@@ -163,6 +205,7 @@ void check_go_races(const Program *program) {
                           g->name);
         }
     }
+#endif
     diagnostic_source_path = prev_path;
     free(concurrent);
     free(info);

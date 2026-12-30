@@ -13,6 +13,9 @@ static void check_struct(void *data) {
     int index = work->index;
     {
         StructType *structure = LIST_AT(program->structs, StructType, index);
+        if (structure->is_generic) {
+            return;
+        }
         diagnostic_source_path = structure->source_path;
         const StructType *first = find_struct(program, structure->name);
         if (first != structure) {

@@ -1,0 +1,90 @@
+import (
+    stdio
+    os
+    gui
+)
+
+func draw_desktop_app(ed *GuiTextEditor, split_h_ratio *float, split_v_ratio *float, dock_side *i32,
+                      order []i32, items []string) {
+    var left_w float = 0.0
+    var right_w float = 0.0
+    var total_w float = gui_available_width()
+    gui_split_h(split_h_ratio, total_w, 520.0, &left_w, &right_w)
+    gui_begin_row()
+    gui_begin_column(left_w)
+    gui_dock_bar("Workspace", dock_side)
+    gui_heading("Reorder Layers")
+    gui_reorder_list(items, order)
+    gui_separator()
+    if gui_button("Open File...") {
+        _ = gui_open_file_dialog("Open Project", "*.rz")
+    }
+    if gui_button("Save As...") {
+        _ = gui_save_file_dialog("Save Project", "app.rz", "*.rz")
+    }
+    if gui_button("Notify") {
+        _ = gui_notify("Razum Desktop", "Build finished cleanly")
+    }
+    gui_end()
+    gui_begin_column(right_w)
+    var top_h float = 0.0
+    var bot_h float = 0.0
+    gui_split_v(split_v_ratio, right_w, 500.0, &top_h, &bot_h)
+    gui_text_editor(ed, top_h, true)
+    var cx float = gui.slot_x
+    var cy float = gui.slot_y + top_h + 18.0
+    gui_draw_gradient_h(cx, cy, right_w - 8.0, 22.0, gui.theme.accent, gui.theme.raised)
+    gui_draw_gradient_v(cx + right_w - 50.0, cy + 32.0, 36.0, 120.0, gui.theme.accent, gui.theme.surface)
+    gui_draw_bezier_cubic(cx + 12.0, cy + 120.0, cx + 90.0, cy + 28.0, cx + 190.0, cy + 150.0, cx + 280.0, cy + 52.0, 2.5, gui.theme.accent)
+    var xs [4]float = {cx + 20.0, cx + 80.0, cx + 140.0, cx + 200.0}
+    var ys [4]float = {cy + 140.0, cy + 110.0, cy + 135.0, cy + 95.0}
+    gui_draw_polyline(xs, ys, 4, 1.8, gui.theme.muted, false)
+    gui_draw_arc(cx + 360.0, cy + 92.0, 34.0, -1.57, 1.2, 4.0, gui.theme.accent)
+    gui_draw_ring_progress(cx + 460.0, cy + 92.0, 36.0, 6.0, 0.72, gui.theme.accent, gui.theme.track)
+    gui_end()
+    gui_end()
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(1024, 640) : gui_open("Razum Desktop Widgets", 1024, 640)
+    if !opened {
+        return 1
+    }
+    gui_apply_theme_preset(GUI_THEME_TOKYO_NIGHT)
+    var ed GuiTextEditor
+    gui_text_editor_init(&ed, "func main() {\n    print(\"hello desktop\")\n}\n")
+    var split_h float = 0.30
+    var split_v float = 0.56
+    var dock_side i32 = GUI_DOCK_LEFT
+    var items [4]string = {"Viewport", "Timeline", "Inspector", "Console"}
+    var order [4]i32 = {0, 1, 2, 3}
+    var fpath string = gui_open_file_dialog("Open", "*.rz")
+    var spath string = gui_save_file_dialog("Save", "out.rz", "*.rz")
+    var dpath string = gui_select_folder_dialog("Folder")
+    var notified bool = gui_notify("Test", "Headless check")
+    var boxed bool = gui_message_box("Info", "Headless check", GUI_MSG_INFO)
+    if headless {
+        if length(fpath) != 0 || length(spath) != 0 || length(dpath) != 0 || notified || boxed {
+            print("DIALOG_HEADLESS_FAIL")
+            return 1
+        }
+        gui_begin_frame()
+        draw_desktop_app(&ed, &split_h, &split_v, &dock_side, order, items)
+        gui_finish_frame()
+        gui_close()
+        var txt string = gui_text_editor_text(&ed)
+        print("DESKTOP_DEMO_OK", length(txt), gui.command_count)
+        return 0
+    }
+    for gui_frame() {
+        draw_desktop_app(&ed, &split_h, &split_v, &dock_side, order, items)
+    }
+    gui_close()
+    return 0
+}

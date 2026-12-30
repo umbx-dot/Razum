@@ -36,6 +36,16 @@ import (
     verify.dbm_close
     verify.dbm_model
     verify.interval_eval
+    safety.nil_flow
+    safety.ownership_state
+    safety.ref_lifetime
+    safety.go_race_solver
+    safety.escape_solver
+    analysis.dce_graph
+    analysis.cse_table
+    analysis.dse_liveness
+    analysis.inline_budget
+    analysis.relational_assume
 )
 
 type LexReport struct {

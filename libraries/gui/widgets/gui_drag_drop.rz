@@ -1,0 +1,115 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+)
+
+var gui_drag_list_id i32 = 0
+var gui_drag_from_idx i32 = -1
+var gui_drag_target_idx i32 = -1
+
+func gui_draw_grip_dots(x float, y float, color u32) {
+    for row := i32(0); row < 3; row++ {
+        gui_circle(x, y + float(row) * 5.0, 2.5, color)
+        gui_circle(x + 5.0, y + float(row) * 5.0, 2.5, color)
+    }
+}
+
+func gui_reorder_list(items []string, order []i32) bool {
+    var count i32 = i32(items.length)
+    if i32(order.length) < count {
+        count = i32(order.length)
+    }
+    if count <= 0 {
+        return false
+    }
+    var list_id i32 = gui_next_id()
+    var row_h float = 34.0
+    var gap float = 4.0
+    var total_h float = float(count) * row_h + float(count - 1) * gap
+    gui_allocate(0, total_h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var w float = gui.slot_width
+    var step float = row_h + gap
+    var changed bool = false
+    var dragging bool = gui_drag_list_id == list_id && gui_drag_from_idx >= 0
+    if dragging {
+        var rel_y float = gui.mouse_y - y
+        var target i32 = i32((rel_y + step * 0.5) / step)
+        if target < 0 {
+            target = 0
+        } else if target > count - 1 {
+            target = count - 1
+        }
+        gui_drag_target_idx = target
+        gui.cursor = GUI_CURSOR_RESIZE_V
+        if !gui.mouse_down {
+            if gui_drag_target_idx != gui_drag_from_idx {
+                var moved i32 = order[gui_drag_from_idx]
+                if gui_drag_target_idx < gui_drag_from_idx {
+                    for k := gui_drag_from_idx; k > gui_drag_target_idx; k-- {
+                        order[k] = order[k - 1]
+                    }
+                } else {
+                    for k := gui_drag_from_idx; k < gui_drag_target_idx; k++ {
+                        order[k] = order[k + 1]
+                    }
+                }
+                order[gui_drag_target_idx] = moved
+                changed = true
+            }
+            gui_drag_list_id = 0
+            gui_drag_from_idx = -1
+            gui_drag_target_idx = -1
+            dragging = false
+        }
+    }
+    for i := i32(0); i < count; i++ {
+        var ry float = y + float(i) * step
+        var hovered bool = gui.mouse_inside && gui.mouse_x >= x && gui.mouse_x <= x + w && gui.mouse_y >= ry && gui.mouse_y <= ry + row_h
+        if hovered && !dragging {
+            gui.cursor = GUI_CURSOR_HAND
+            if gui.pressed {
+                gui_drag_list_id = list_id
+                gui_drag_from_idx = i
+                gui_drag_target_idx = i
+                dragging = true
+            }
+        }
+        var is_src bool = dragging && i == gui_drag_from_idx
+        var bg u32 = is_src ? gui_fade(gui.theme.accent, 0.20) : (hovered ? gui.theme.raised : gui.theme.surface)
+        var brd u32 = is_src ? gui.theme.accent : gui.theme.border
+        gui_fill(x, ry, w, row_h, 6, bg)
+        gui_stroke(x, ry, w, row_h, 6, 1, brd)
+        gui_draw_grip_dots(x + 12, ry + 10, is_src ? gui.theme.accent : gui.theme.muted)
+        var idx i32 = order[i]
+        if idx >= 0 && idx < i32(items.length) {
+            gui_draw_text(x + 30, ry + (row_h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, items[idx], is_src ? gui.theme.accent : gui.theme.text)
+        }
+    }
+    if dragging && gui_drag_target_idx >= 0 && gui_drag_target_idx != gui_drag_from_idx {
+        var iy float = y + float(gui_drag_target_idx) * step - 2.0
+        if gui_drag_target_idx > gui_drag_from_idx {
+            iy += row_h + 2.0
+        }
+        gui_fill(x + 2, iy, w - 4, 3, 2, gui.theme.accent)
+        gui_circle(x - 1, iy - 2.5, 8, gui.theme.accent)
+    }
+    if dragging {
+        var ghost_idx i32 = order[gui_drag_from_idx]
+        if ghost_idx >= 0 && ghost_idx < i32(items.length) {
+            var gy float = gui.mouse_y - row_h * 0.5
+            gui_shadow(x + 6, gy + 2, w - 12, row_h, 6, 12, gui_fade(gui.theme.shadow, 0.65))
+            gui_fill(x + 6, gy, w - 12, row_h, 6, gui_fade(gui.theme.raised, 0.90))
+            gui_stroke(x + 6, gy, w - 12, row_h, 6, 1.5, gui.theme.accent)
+            gui_draw_grip_dots(x + 18, gy + 10, gui.theme.accent)
+            gui_draw_text(x + 36, gy + (row_h - gui.line_heights[GUI_BODY]) * 0.5, GUI_BODY, items[ghost_idx], gui.theme.text)
+        }
+    }
+    return changed
+}

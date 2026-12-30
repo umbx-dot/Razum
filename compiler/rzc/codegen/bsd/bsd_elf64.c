@@ -35,6 +35,10 @@ TextBuffer bsd_build_elf64(const BsdElfInput *in) {
     text_append_bytes(&strtab, "", 1u);
     uint32_t needed0_off = add_str(&strtab, spec.needed0);
     uint32_t needed1_off = add_str(&strtab, spec.needed1);
+    uint32_t *extra_offs = in->extra_needed_count > 0u ? arena_alloc(in->extra_needed_count * sizeof *extra_offs) : NULL;
+    for (size_t i = 0; i < in->extra_needed_count; i++) {
+        extra_offs[i] = add_str(&strtab, in->extra_needed[i]);
+    }
     uint32_t soname_off = is_shared ? add_str(&strtab, in->shared_name) : 0u;
     size_t sym_count = 1u + in->import_count + in->export_count;
     const char **sym_names = arena_alloc(sym_count * sizeof *sym_names);
@@ -68,7 +72,7 @@ TextBuffer bsd_build_elf64(const BsdElfInput *in) {
     uint64_t total_rela = (uint64_t)(rel_count + bind_count);
     uint64_t rela_size = total_rela * 24u;
     uint64_t dynamic_rel = rela_rel + rela_size;
-    uint64_t dynamic_size = (10u + (is_shared ? 1u : 0u) + (total_rela > 0 ? 3u : 0u) + (rel_count > 0 ? 1u : 0u)) * 16u;
+    uint64_t dynamic_size = (10u + in->extra_needed_count + (is_shared ? 1u : 0u) + (total_rela > 0 ? 3u : 0u) + (rel_count > 0 ? 1u : 0u)) * 16u;
     uint64_t dyn_total = dynamic_rel + dynamic_size;
     size_t total = (size_t)(dyn_file + dyn_total);
     uint8_t *out = arena_alloc(total);
@@ -111,6 +115,9 @@ TextBuffer bsd_build_elf64(const BsdElfInput *in) {
     uint8_t *d = out + dyn_file + dynamic_rel;
     d = bsd_put_dyn(d, 1u, needed0_off);
     d = bsd_put_dyn(d, 1u, needed1_off);
+    for (size_t i = 0; i < in->extra_needed_count; i++) {
+        d = bsd_put_dyn(d, 1u, extra_offs[i]);
+    }
     if (is_shared) { d = bsd_put_dyn(d, 14u, soname_off); }
     d = bsd_put_dyn(d, 4u, dyn_va + hash_rel);
     d = bsd_put_dyn(d, 5u, dyn_va + str_rel);

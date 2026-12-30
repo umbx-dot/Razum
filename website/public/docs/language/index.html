@@ -93,28 +93,29 @@
     <div class="crumb"><a href="/docs/">Docs</a> / Language Reference</div>
     
 <h1>Language Reference</h1>
-<p class="lead">Core syntax, type system, memory model, error handling, concurrency, and compiler checks in Razum 0.4.</p>
+<p class="lead">Core syntax, type system, generics, closures, <code>?</code> error propagation, memory model, concurrency, formal verification, and native C FFI in Razum 0.5.</p>
 
 <div class="toc-box">
   <p class="toc-title">Contents</p>
   <ul>
     <li><a href="#imports">Imports</a></li>
     <li><a href="#types">Variables and types</a></li>
-    <li><a href="#functions">Functions, methods, and multi-return</a></li>
+    <li><a href="#functions">Functions, methods, multi-return, and <code>?</code> error propagation</a></li>
+    <li><a href="#generics">Generics and closures</a></li>
     <li><a href="#control">Control flow</a></li>
     <li><a href="#memory">Ownership and nil safety</a></li>
     <li><a href="#concurrency">Concurrency (go)</a></li>
     <li><a href="#verify">Formal verification (requires / ensures)</a></li>
     <li><a href="#testing">Built-in unit testing (rzc test / rz test)</a></li>
     <li><a href="#warnings">Warnings and dead-code stripping</a></li>
-    <li><a href="#ffi">Inline assembly and C FFI</a></li>
+    <li><a href="#ffi">Inline assembly and Dynamic C FFI</a></li>
   </ul>
 </div>
 
 <h2 id="imports">Imports</h2>
 <p>Every standard library or local module dependency is declared in an explicit <code>import ( ... )</code> block. Both quoted and unquoted forms are accepted. Unused imports are stripped to 0 bytes and emit a warning.</p>
 <pre><code class="lang-razum">import (
-    &quot;fmt&quot;
+    &quot;stdio&quot;
     &quot;os&quot;
     &quot;net&quot;
 )</code></pre>
@@ -123,7 +124,7 @@
 <p>Use <code>:=</code> for inferred local variables, <code>var name Type</code> for explicit declarations, and <code>const</code> for compile-time constants.</p>
 <div class="table-wrap"><table><thead><tr><th>Type</th><th>Representation</th><th>Notes</th></tr></thead><tbody><tr><td><code>int</code> / <code>i64</code></td><td>64-bit signed integer</td><td>Default integer type</td></tr><tr><td><code>i8</code>, <code>i16</code>, <code>i32</code></td><td>8, 16, 32-bit signed integer</td><td>Fixed-width signed integers</td></tr><tr><td><code>u8</code> / <code>byte</code>, <code>u16</code>, <code>u32</code>, <code>u64</code></td><td>8 to 64-bit unsigned integer</td><td>Fixed-width unsigned integers</td></tr><tr><td><code>float</code> / <code>f64</code>, <code>f32</code></td><td>64-bit / 32-bit IEEE-754</td><td>Hardware floating point</td></tr><tr><td><code>bool</code>, <code>char</code>, <code>string</code></td><td>1 B / 1 B / C-string pointer</td><td>Character literals use double quotes (e.g. <code>"A"</code>)</td></tr><tr><td><code>error</code></td><td>Nullable string</td><td><code>nil</code> indicates success</td></tr><tr><td><code>*T</code>, <code>?*T</code></td><td>Pointer / nullable pointer</td><td><code>?*T</code> requires a nil check before dereference</td></tr><tr><td><code>[N]T</code>, <code>[]T</code></td><td>Fixed array / slice</td><td>Slice is a fat pointer <code>(ptr, len)</code></td></tr></tbody></table></div>
 
-<h2 id="functions">Functions, methods, and multi-return</h2>
+<h2 id="functions">Functions, methods, multi-return, and <code>?</code> error propagation</h2>
 <pre><code class="lang-razum">type Vec2 struct {
     x float
     y float
@@ -138,8 +139,36 @@ func divmod(a int, b int) (int, int, error) {
         return 0, 0, &quot;divide by zero&quot;
     }
     return a / b, a % b, nil
+}
+
+func load_count(path string) (int, error) {
+    text := os.ReadFile(path)?
+    return len(text), nil
 }</code></pre>
-<p>Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded. Use <code>_</code> to discard intentionally (for example <code>q, _, err := divmod(10, 3)</code> or <code>_ = os.Remove(path)</code>).</p>
+<p>Use postfix <code>?</code> inside any function returning <code>error</code> or <code>(..., error)</code> to propagate errors automatically with zero boilerplate. Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded; use <code>_</code> to discard intentionally.</p>
+
+<h2 id="generics">Generics and closures</h2>
+<p>Razum supports zero-cost monomorphized generic structs, generic struct methods, generic functions (with both inferred and explicit <code>[T]</code> type arguments), and inline/capturing closures including <code>go func() &#123; ... &#125;()</code>:</p>
+<pre><code class="lang-razum">type Box[T] struct {
+    value T
+}
+
+func (b Box[T]) Get() T {
+    return b.value
+}
+
+func Identity[T](x T) T {
+    return x
+}
+
+func demo() {
+    b := Box[int]{42}
+    offset := 8
+    add := func(x int) int {
+        return x + offset
+    }
+    print(add(b.Get()), Identity(&quot;ok&quot;))
+}</code></pre>
 
 <h2 id="control">Control flow</h2>
 <p>Razum uses a single <code>for</code> keyword for C-style, while-style, infinite, and <code>range</code> loops, along with <code>if</code>/<code>else</code>, <code>switch</code>, and <code>defer</code>.</p>
