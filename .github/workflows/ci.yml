@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   linux:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/v'))
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/v') && !startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -37,7 +37,7 @@ jobs:
           cp build/razum-setup.sh build/razum-setup-linux-arm64.sh
           bash .github/smoke-linux.sh build/razum-setup-linux-arm64.sh --https
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v'))
         with:
           name: razum-linux-arm64
           path: |
@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
 
   linux-package:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v')) || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -100,7 +100,7 @@ jobs:
                     apk add --no-cache bash libcurl openssl python3
                     bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET" --https'
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v'))
         with:
           name: razum-linux-${{ matrix.cpu }}-musl
           path: |
@@ -143,7 +143,7 @@ jobs:
             cp /build/razum-setup.sh "/build/$INSTALLER_ASSET"
             bash .github/smoke-linux.sh "/build/$INSTALLER_ASSET"'
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v'))
         with:
           name: ${{ matrix.asset }}
           path: ${{ runner.temp }}/razum-riscv64/${{ matrix.asset }}
@@ -219,7 +219,7 @@ jobs:
               }
           }
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v'))
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v') || startsWith(github.ref, 'refs/tags/v'))
         with:
           name: razum-windows-x86_64
           path: |
@@ -273,7 +273,7 @@ jobs:
             arch: x64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: darwin-test-binaries
           path: darwin-bins
@@ -404,3 +404,34 @@ jobs:
             echo "$SIM_LIB_OUT"
             echo "$SIM_LIB_OUT" | grep -q "DYLIB_LINK_EXEC_OK"
           fi
+
+  publish-release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-package, linux-arm64, linux-musl, linux-riscv64, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist-artifacts
+      - name: Upload all platform installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp dist-artifacts/razum-windows-x86_64/installer/razum-setup.exe release-assets/razum-setup.exe
+          cp dist-artifacts/razum-linux-x86_64/razum-setup.sh release-assets/razum-setup.sh
+          cp dist-artifacts/razum-linux-x86_64-musl/razum-setup-musl.sh release-assets/razum-setup-musl.sh
+          cp dist-artifacts/razum-linux-arm64/razum-setup-linux-arm64.sh release-assets/razum-setup-linux-arm64.sh
+          cp dist-artifacts/razum-linux-arm64-musl/razum-setup-musl-arm64.sh release-assets/razum-setup-musl-arm64.sh
+          cp dist-artifacts/razum-setup-linux-riscv64.sh/razum-setup-linux-riscv64.sh release-assets/razum-setup-linux-riscv64.sh
+          cp dist-artifacts/razum-setup-musl-riscv64.sh/razum-setup-musl-riscv64.sh release-assets/razum-setup-musl-riscv64.sh
+          cp dist-artifacts/razum-linux-x86_64/*.vsix release-assets/
+          ls -lh release-assets
+          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "Razum ${TAG#v}" --generate-notes
+          fi
+          gh release upload "$TAG" release-assets/* --clobber --repo "${{ github.repository }}"
