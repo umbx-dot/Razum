@@ -56,7 +56,7 @@ func linux32_branch(image []byte, at i32, abi Elf32Abi, instruction EncoderInstr
         encoder_write_le(image, at, u32(target - at - 4), 4)
         return at + 4
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         var condition i32 = conditional ? arm64_condition(instruction.second) : 14
         var delta i32 = target - at - 8
         if condition < 0 || (delta & 3) != 0 || delta < -33554432 || delta > 33554428 {

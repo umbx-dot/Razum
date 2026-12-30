@@ -6,6 +6,7 @@
 #include "analysis/analysis.h"
 #include "codegen/assembly_macros.h"
 #include "codegen/internal/generated_assembly.h"
+#include "codegen/uefi/uefi.h"
 #include "common/diagnostics.h"
 #include "linking/linking.h"
 #include "platform/helper_payload.h"
@@ -57,8 +58,10 @@ char *emit_program(const Program *program, const PointerList *units, const char 
                    bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs) {
     bool is_dll = dll_name != NULL;
     bool is_linux = is_linux_like(program->target);
-    bool is_darwin = is_apple_target(program->target);
-    if (is_linux || is_darwin) {
+    bool is_bsd = is_bsd_target(program->target);
+    bool is_uefi = program->target == TARGET_UEFI;
+    bool is_darwin = is_apple_target(program->target) || is_bsd;
+    if (is_linux || is_darwin || is_uefi) {
         require_no_externs(program);
     }
     ProgramContext context = {0};
@@ -85,7 +88,11 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     reserve_global_strings(&context, program);
     bool takes_arguments = !is_dll && !object && main_takes_arguments(program);
     TextBuffer scanned = {0};
-    text_line(&scanned, takes_arguments && !is_darwin ? "    call rz@arguments" : "");
+    text_line(&scanned, takes_arguments && !is_darwin && !is_uefi ? "    call rz@arguments" : "");
+    if (is_uefi) {
+        text_line(&scanned, "    mov rax, [rz@uefi_image_handle]");
+        text_line(&scanned, "    mov rax, [rz@uefi_system_table]");
+    }
     text_append_bytes(&scanned, native_functions->data, native_functions->length);
     PointerList available = {0};
     static const AsmUnit NO_LOCK = {
@@ -100,7 +107,12 @@ char *emit_program(const Program *program, const PointerList *units, const char 
     for (int index = 0; index < units->count; index++) {
         arena_list_push(&available, units->items[index]);
     }
-    LinkResult link = link_units(scanned.data, &available, !is_linux && !is_darwin && !object, resolve_assembly_unit, &resolution);
+#ifdef RAZUM_INTERNAL_ENCODER
+    if (is_uefi) {
+        uefi_x64_filter_units(&available);
+    }
+#endif
+    LinkResult link = link_units(scanned.data, &available, !is_linux && !is_darwin && !is_uefi && !object, resolve_assembly_unit, &resolution);
     free(scanned.data);
     if (object && !is_darwin && link.imports.count > 0) {
         fatal_error("--object cannot use Windows imports: %s; call OS functions in the native host", LIST_AT(link.imports, const char, 0));
@@ -164,7 +176,9 @@ char *emit_program(const Program *program, const PointerList *units, const char 
             if (data.data == NULL) {
                 emit_data_section(&data, &context, program);
             }
-            if (is_darwin && shared_name != NULL) {
+            if (is_bsd && shared_name != NULL) {
+                *binary = encode_bsd_x64_shared(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
+            } else if (is_darwin && shared_name != NULL) {
                 *binary = encode_generated_dylib(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);
             } else {
                 *binary = encode_generated_object(program, &wrappers, native_functions, &data, &link, shared_name, assembly_inputs);

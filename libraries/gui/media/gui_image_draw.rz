@@ -1,0 +1,52 @@
+import (
+    gui.state
+    gui.draw
+)
+
+func gui_image_scale_pixels(src *u32, sw i32, sh i32, dst *u32, dw i32, dh i32) {
+    if src == nil || dst == nil || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0 {
+        return
+    }
+    for y := i32(0); y < dh; y++ {
+        var sy i32 = i32((int(y) * int(sh)) / int(dh))
+        var srow int = int(sy) * int(sw)
+        var drow int = int(y) * int(dw)
+        for x := i32(0); x < dw; x++ {
+            var sx i32 = i32((int(x) * int(sw)) / int(dw))
+            dst[drow + int(x)] = src[srow + int(sx)]
+        }
+    }
+}
+
+func gui_image_draw(img *GuiImage, x float, y float, width float, height float) {
+    if img == nil || img.pixels == nil || img.width <= 0 || img.height <= 0 || gui.commands == nil {
+        return
+    }
+    var dw i32 = width > 0 ? i32(width) : img.width
+    var dh i32 = height > 0 ? i32(height) : img.height
+    if dw <= 0 || dh <= 0 || dw > 4096 || dh > 4096 {
+        return
+    }
+    var src *u32 = img.pixels
+    if dw != img.width || dh != img.height {
+        if img.scaled == nil || img.scaled_w != dw || img.scaled_h != dh {
+            if img.scaled != nil {
+                free(img.scaled)
+            }
+            img.scaled = new(u32, int(dw) * int(dh))
+            if img.scaled == nil {
+                img.scaled_w = 0
+                img.scaled_h = 0
+                return
+            }
+            img.scaled_w = dw
+            img.scaled_h = dh
+        }
+        gui_image_scale_pixels(img.pixels, img.width, img.height, img.scaled, dw, dh)
+        src = img.scaled
+    }
+    var index i32 = gui_push(GUI_IMAGE, x, y, float(dw), float(dh), 0)
+    if index < 8192 {
+        gui.commands[index].image = src
+    }
+}

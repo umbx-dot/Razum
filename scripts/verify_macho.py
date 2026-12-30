@@ -54,7 +54,11 @@ def verify_macho(path, expected_arch=None, expected_platform=None, expected_kind
             build_plat = struct.unpack_from("<I", data, off + 8)[0]
         off += cmdsize
     assert off == 32 + sizeofcmds, "sizeofcmds mismatch"
-    plat_map = {"macos": 1, "ios": 2, "ios-sim": 7}
+    plat_map = {
+        "macos": 1, "ios": 2, "tvos": 3, "watchos": 4,
+        "ios-sim": 7, "tvos-sim": 8, "watchos-sim": 9,
+        "visionos": 11, "visionos-sim": 12,
+    }
     if expected_platform is not None:
         assert build_plat == plat_map[expected_platform], f"expected platform {expected_platform}, got {build_plat}"
     assert "/usr/lib/libSystem.B.dylib" in dylibs, f"missing libSystem in {dylibs}"
@@ -132,7 +136,11 @@ def verify_macho(path, expected_arch=None, expected_platform=None, expected_kind
         actual = data[cd + hoff + i * 32 : cd + hoff + (i + 1) * 32]
         assert actual == expected, f"page {i} SHA-256 mismatch"
     arch_name = "arm64" if cputype == 0x0100000C else "x86_64"
-    plat_name = {1: "macOS", 2: "iOS", 7: "iOS-Simulator"}.get(build_plat, str(build_plat))
+    plat_name = {
+        1: "macOS", 2: "iOS", 3: "tvOS", 4: "watchOS",
+        7: "iOS-Simulator", 8: "tvOS-Simulator", 9: "watchOS-Simulator",
+        11: "visionOS", 12: "visionOS-Simulator",
+    }.get(build_plat, str(build_plat))
     kind_name = "dylib" if is_dylib else "exe"
     print(f"OK {path}: Mach-O {plat_name} {arch_name} {kind_name}, {len(data)}B, {icnt} imports ({binds} binds, {rebases} rebases), {ncode} SHA-256 pages")
 

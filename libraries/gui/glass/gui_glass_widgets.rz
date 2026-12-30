@@ -1,0 +1,186 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.editing
+    gui.window
+)
+
+func gui_glass_rect(x float, y float, width float, height float, radius float, blur float, tint u32) i32 {
+    var index i32 = gui_push(GUI_GLASS, x, y, width, height, tint)
+    gui.commands[index].radius = radius
+    gui.commands[index].stroke = blur
+    return index
+}
+
+func gui_glass_default_tint() u32 {
+    if gui.dark {
+        return gui_glass_argb(74, 28, 34, 52)
+    }
+    return gui_glass_argb(82, 255, 255, 255)
+}
+
+func gui_glass_default_border() u32 {
+    if gui.dark {
+        return gui_glass_argb(92, 255, 255, 255)
+    }
+    return gui_glass_argb(128, 255, 255, 255)
+}
+
+func gui_begin_glass_panel(radius float, blur float) {
+    gui_begin_box(false, 0, 20, 12)
+    var r float = radius > 0 ? radius : 16.0
+    var b float = blur > 0 ? blur : 14.0
+    var shadow i32 = gui_shadow(0, 0, 0, 0, r, 18, gui_glass_argb(gui.dark ? 110 : 52, 6, 10, 24))
+    gui_glass_rect(0, 0, 0, 0, r, b, gui_glass_default_tint())
+    gui_stroke(0, 0, 0, 0, r, 1, gui_glass_default_border())
+    gui.boxes[gui.depth].background = shadow
+}
+
+func gui_begin_floating_glass(x float, y float, width float, height float, radius float, blur float) {
+    var r float = radius > 0 ? radius : 20.0
+    var b float = blur > 0 ? blur : 18.0
+    var padding float = 18.0
+    gui_shadow(x, y, width, height, r, 24, gui_glass_argb(gui.dark ? 136 : 72, 6, 10, 24))
+    gui_glass_rect(x, y, width, height, r, b, gui_glass_argb(gui.dark ? 112 : 96, gui.dark ? 22 : 255, gui.dark ? 28 : 255, gui.dark ? 44 : 255))
+    gui_stroke(x, y, width, height, r, 1, gui_glass_argb(gui.dark ? 105 : 152, 255, 255, 255))
+    if gui.depth < gui.boxes.length - 1 {
+        gui.depth++
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    box.row = false
+    box.x = x + padding
+    box.y = y + padding
+    box.outer_width = width
+    box.width = width - 2 * padding
+    box.cursor = 0
+    box.extent = 0
+    box.gap = 10
+    box.padding = padding
+    box.background = -1
+    box.count = 0
+}
+
+func gui_glass_button(label string) bool {
+    var id i32 = gui_next_id()
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(label, -1)
+    var text_width float = gui_measure(GUI_STRONG, start, length, 0)
+    gui_allocate(text_width + 36, 38)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var width float = gui.slot_width
+    var height float = gui.slot_height
+    var hovered bool = gui_hovered(id, x, y, width, height)
+    var clicked bool = gui_clicked(id, hovered)
+    if hovered {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var hover float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+    var press float = gui_animate(gui.motion, id, gui.active == id && hovered ? 1.0 : 0.0)
+    var inset float = press * 1.5
+    var bx float = x + inset
+    var by float = y + inset
+    var bw float = width - 2 * inset
+    var bh float = height - 2 * inset
+    var r float = bh * 0.5
+    var base_a i32 = i32((gui.dark ? 78.0 : 108.0) + hover * 56.0 - press * 24.0)
+    var base_c u32 = gui.dark ? gui_glass_argb(base_a, 240, 244, 255) : gui_glass_argb(base_a, 255, 255, 255)
+    var border_a i32 = i32((gui.dark ? 96.0 : 148.0) + hover * 72.0)
+    gui_shadow(bx, by + 2, bw, bh, r, 10, gui_glass_argb(gui.dark ? 90 : 40, 8, 12, 28))
+    gui_glass_rect(bx, by, bw, bh, r, 10, base_c)
+    gui_stroke(bx, by, bw, bh, r, 1, gui_glass_argb(border_a, 255, 255, 255))
+    var text_color u32 = gui.dark ? gui_glass_argb(255, 248, 250, 255) : gui_glass_argb(255, 22, 28, 45)
+    gui_text_at(bx + 18, by + (bh - gui.line_heights[GUI_STRONG]) * 0.5, GUI_STRONG, start, length, text_color)
+    return clicked
+}
+
+func gui_glass_pill(text string, accent u32) {
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    var text_width float = gui_measure(GUI_SMALL, start, length, 0)
+    var h float = 28.0
+    var w float = text_width + 38.0
+    gui_allocate(w, h)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var r float = h * 0.5
+    var tint u32 = gui_glass_argb(gui.dark ? 88 : 112, gui.dark ? 28 : 255, gui.dark ? 34 : 255, gui.dark ? 52 : 255)
+    gui_shadow(x, y + 1, w, h, r, 8, gui_glass_argb(gui.dark ? 78 : 34, 6, 10, 24))
+    gui_glass_rect(x, y, w, h, r, 10, tint)
+    gui_stroke(x, y, w, h, r, 1, gui_glass_argb(gui.dark ? 96 : 148, 255, 255, 255))
+    gui_circle(x + 10, y + (h - 8.0) * 0.5, 8.0, accent)
+    var text_color u32 = gui.dark ? gui_glass_argb(245, 245, 248, 255) : gui_glass_argb(245, 22, 28, 45)
+    gui_text_at(x + 24, y + (h - gui.line_heights[GUI_SMALL]) * 0.5, GUI_SMALL, start, length, text_color)
+}
+
+func gui_glass_dock_begin(item_count i32, item_width float, height float) {
+    var count i32 = item_count > 0 ? item_count : 1
+    var gap float = 10.0
+    var pad float = 10.0
+    var dock_w float = float(count) * item_width + float(count - 1) * gap + pad * 2.0
+    var max_w float = float(gui.width) - 32.0
+    if dock_w > max_w && max_w > 40.0 {
+        dock_w = max_w
+    }
+    var dock_h float = height > 36.0 ? height : 56.0
+    var x float = (float(gui.width) - dock_w) * 0.5
+    var y float = float(gui.height) - dock_h - 18.0
+    var r float = dock_h * 0.5
+    gui_shadow(x, y + 4, dock_w, dock_h, r, 24, gui_glass_argb(gui.dark ? 148 : 80, 4, 8, 22))
+    gui_glass_rect(x, y, dock_w, dock_h, r, 20, gui_glass_argb(gui.dark ? 108 : 102, gui.dark ? 22 : 255, gui.dark ? 28 : 255, gui.dark ? 44 : 255))
+    gui_stroke(x, y, dock_w, dock_h, r, 1, gui_glass_argb(gui.dark ? 120 : 168, 255, 255, 255))
+    if gui.depth < gui.boxes.length - 1 {
+        gui.depth++
+    }
+    var box *GuiBox = &gui.boxes[gui.depth]
+    box.row = true
+    box.x = x + pad
+    box.y = y + (dock_h - 38.0) * 0.5
+    box.outer_width = dock_w
+    box.width = dock_w - pad * 2.0
+    box.cursor = 0
+    box.extent = 0
+    box.gap = gap
+    box.padding = pad
+    box.background = -1
+    box.count = 0
+    gui_glass.dock_active = true
+}
+
+func gui_glass_dock_end() {
+    if gui.depth > 0 {
+        gui.depth--
+    }
+    gui_glass.dock_active = false
+}
+
+func gui_glass_gradient_orb(cx float, cy float, radius float, color u32) {
+    for layer := i32(0); layer < 5; layer++ {
+        var frac float = 1.0 - float(layer) * 0.16
+        var size float = radius * 2.0 * frac
+        var a u32 = u32(float(color >> 24 & 255) * (0.28 + float(layer) * 0.10))
+        gui_circle(cx - size * 0.5, cy - size * 0.5, size, (color & 16777215) | (a << 24))
+    }
+}
+
+func gui_glass_gradient_bg(top_color u32, bottom_color u32) {
+    var w float = float(gui.width)
+    var h float = float(gui.height)
+    if w <= 0 || h <= 0 {
+        return
+    }
+    var bands i32 = 40
+    var band_h float = h / float(bands)
+    for i := i32(0); i < bands; i++ {
+        var t float = float(i) / float(bands - 1)
+        var c u32 = gui_glass_mix_color(top_color, bottom_color, t)
+        gui_fill(0, float(i) * band_h, w, band_h + 1.5, 0, c)
+    }
+    gui_glass_gradient_orb(w * 0.18, h * 0.22, h * 0.34, gui_glass_argb(66, 94, 178, 255))
+    gui_glass_gradient_orb(w * 0.80, h * 0.30, h * 0.30, gui_glass_argb(62, 236, 102, 198))
+    gui_glass_gradient_orb(w * 0.52, h * 0.82, h * 0.38, gui_glass_argb(56, 72, 219, 194))
+}

@@ -1,0 +1,10 @@
+import (
+    gui.state
+)
+
+func gui_set_overlay_input_regions(rects []GuiInputRect, count i32) bool {
+    if count < 0 || count > rects.length || gui.click_through {
+        return false
+    }
+    return true
+}

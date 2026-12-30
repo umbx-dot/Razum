@@ -19,7 +19,7 @@ func linux32_io_fd(image []byte, at i32, abi Elf32Abi, fd u32, call Linux32Call)
         encoder_write_le(image, at, 3247032969, 4)
         at += 4
         break
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         encoder_write_le(image, at, 3785367553, 4)
         encoder_write_le(image, at + 4, 3785363456, 4)
         at += 8

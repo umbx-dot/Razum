@@ -80,8 +80,8 @@ static bool la64_is_path_skip(const char *p) {
         "<rzc>/libraries/math/real/floor/native-x64/floor.rz",
         "<rzc>/libraries/math/real/ceil.rz",
         "<rzc>/libraries/math/real/trunc.rz",
-        "<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz",
-        "<rzc>/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz",
+        "<rzc>/libraries/gui/render/linux/native-non-x64/gui_fill_pixels.rz",
+        "<rzc>/libraries/gui/wayland/linux/native-non-x64/gui_wl_copy_pixels.rz",
     };
     for (size_t i = 0; i < sizeof paths / sizeof paths[0]; i++) {
         if (strcmp(p, paths[i]) == 0) {

@@ -26,7 +26,7 @@ func linux32_load_reloc(code []byte, at i32, abi Elf32Abi, reg i32, addend u32) 
         encoder_write_le(code, at + 8, addend + 3, 4)
         return at + 12
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         if reg >= 15 || space < 16 {
             return -1
         }
@@ -140,7 +140,7 @@ func linux32_load_pcrel(code []byte, at i32, abi Elf32Abi, reg i32, target_vaddr
         encoder_write_le(code, at + 8, delta, 4)
         return at + 12
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         if reg >= 15 || space < 16 {
             return -1
         }

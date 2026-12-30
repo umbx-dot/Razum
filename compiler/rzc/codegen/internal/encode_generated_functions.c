@@ -1,4 +1,5 @@
 #include "codegen/internal/generated_assembly.h"
+#include "codegen/uefi/uefi.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
 #include <stdlib.h>
@@ -78,7 +79,9 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
                                       bool window_program, bool arguments, bool void_main, bool flush, bool environment,
                                       const LinkResult *link, const PointerList *inputs) {
     bool windows = target == TARGET_WINDOWS;
-    bool darwin = is_apple_target(target);
+    bool bsd = is_bsd_target(target);
+    bool uefi = target == TARGET_UEFI;
+    bool darwin = is_apple_target(target) || bsd;
     PointerList darwin_imports = {0};
     int darwin_exit_index = -1;
     if (darwin) {
@@ -94,7 +97,7 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
             arena_list_push(&darwin_imports, (void *)"libSystem@_exit");
         }
     }
-    bool use_pe = windows || darwin;
+    bool use_pe = windows || darwin || uefi;
     GeneratedAssembly assembly = {
         .program = {.windows = use_pe, .android = target == TARGET_ANDROID, .darwin = darwin, .window_program = window_program,
                     .arguments = arguments && windows, .label_count = ENCODER_FUNCTION_LABEL},
@@ -127,7 +130,11 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
     if (use_pe && assembly.program.import_symbols.length == 0 && link->units.count > (arguments ? 1 : 0)) {
         pack_import_names(&assembly);
     }
-    if (darwin) {
+    if (uefi) {
+        uefi_x64_emit_entry(&assembly, main_label, flush_label, arguments, void_main);
+    } else if (bsd) {
+        bsd_x64_emit_entry(&assembly, main_label, flush_label, darwin_exit_index, arguments, void_main, environment);
+    } else if (darwin) {
         darwin_x64_emit_entry(&assembly, main_label, flush_label, darwin_exit_index, arguments, void_main, environment);
     } else {
         internal_console_entry(&assembly.program, main_label, argument_label, flush_label);
@@ -146,7 +153,11 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
         all_labels_defined(&assembly)) {
         assembly.program.separate_data = assembly.program.data.length != 0 || runtime_bss.length != 0 || (use_pe && assembly.program.readonly);
         image = internal_image(&assembly.program, NULL, 0);
-        if (darwin && image.data != NULL) {
+        if (uefi && image.data != NULL) {
+            image = uefi_x64_convert_pe(&assembly, &image);
+        } else if (bsd && image.data != NULL) {
+            image = bsd_x64_convert_pe(&assembly, target, &image);
+        } else if (darwin && image.data != NULL) {
             image = darwin_x64_convert_pe(&assembly, target, &image);
         }
     }

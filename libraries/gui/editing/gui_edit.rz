@@ -28,6 +28,17 @@ func gui_edit(text []char) bool {
             }
             continue
         }
+        if event == -GUI_EDIT_CUT {
+            if right > left {
+                gui_clipboard_copy(&text[left], right - left)
+                gui_remove(text, left, right)
+                gui.caret = left
+                gui.selection_anchor = left
+                size -= right - left
+                changed = true
+            }
+            continue
+        }
         if event == -GUI_EDIT_PASTE {
             gui.paste_focus = gui.focus
             gui_clipboard_paste()

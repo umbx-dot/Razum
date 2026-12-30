@@ -14,7 +14,7 @@ func linux32_atomic_lock(code []byte, at i32, abi Elf32Abi) i32 {
         encoder_write_le(code, at + 7, 51337, 2)
         return at + 9
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         encoder_write_le(code, at, 3785367552, 4)
         encoder_write_le(code, at + 4, 3818913792, 4)
         encoder_write_le(code, at + 8, 3818917889, 4)
@@ -95,7 +95,7 @@ func linux32_atomic_unlock(code []byte, at i32, abi Elf32Abi) i32 {
         encoder_write_le(code, at + 2, 2183, 2)
         return at + 4
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         encoder_write_le(code, at, 3785367552, 4)
         encoder_write_le(code, at + 4, 3823122959, 4)
         encoder_write_le(code, at + 8, 3796054111, 4)

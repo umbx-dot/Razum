@@ -1,6 +1,7 @@
 import (
     gui.state
     gui.theme
+    gui.glass
 )
 
 func gui_render() {
@@ -16,6 +17,8 @@ func gui_render() {
             var radius float = cmd.kind == GUI_CIRCLE ? cmd.width / 2 : cmd.radius
             var stroke float = cmd.kind == GUI_STROKE ? cmd.stroke : 0
             gui_shape(cmd.x, cmd.y, cmd.width, cmd.height, radius, stroke, cmd.color)
+        } else if cmd.kind == GUI_GLASS {
+            gui_draw_glass_surface((*u32)(gui.pixels), gui.buffer_width, gui.buffer_height, gui_clip.left, gui_clip.top, gui_clip.right, gui_clip.bottom, cmd, gui.dark, gui.transparent)
         } else if cmd.kind == GUI_SHADOW {
             for layer := i32(1); layer <= 6; layer++ {
                 var spread float = cmd.stroke * layer / 6

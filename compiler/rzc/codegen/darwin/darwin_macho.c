@@ -134,9 +134,17 @@ TextBuffer darwin_build_macho(const MachOInput *in) {
     w32(p + 4, 24u);
     memcpy(p + 8, digest, 16);
     p += 24;
-    uint32_t platform = in->target == TARGET_IOS ? 2u : in->target == TARGET_IOS_SIM ? 7u : 1u;
-    uint32_t minos = in->target == TARGET_DARWIN ? 0x000c0000u : 0x000f0000u;
-    uint32_t sdk = in->target == TARGET_DARWIN ? 0x000e0000u : 0x00120000u;
+    uint32_t platform = 1u;
+    uint32_t minos = 0x000c0000u;
+    uint32_t sdk = 0x000e0000u;
+    if (in->target == TARGET_IOS) { platform = 2u; minos = 0x000f0000u; sdk = 0x00120000u; }
+    else if (in->target == TARGET_IOS_SIM) { platform = 7u; minos = 0x000f0000u; sdk = 0x00120000u; }
+    else if (in->target == TARGET_TVOS) { platform = 3u; minos = 0x000f0000u; sdk = 0x00120000u; }
+    else if (in->target == TARGET_TVOS_SIM) { platform = 8u; minos = 0x000f0000u; sdk = 0x00120000u; }
+    else if (in->target == TARGET_WATCHOS) { platform = 4u; minos = 0x00080000u; sdk = 0x000b0000u; }
+    else if (in->target == TARGET_WATCHOS_SIM) { platform = 9u; minos = 0x00080000u; sdk = 0x000b0000u; }
+    else if (in->target == TARGET_VISIONOS) { platform = 11u; minos = 0x00010000u; sdk = 0x00020000u; }
+    else if (in->target == TARGET_VISIONOS_SIM) { platform = 12u; minos = 0x00010000u; sdk = 0x00020000u; }
     w32(p + 0, 0x32u);
     w32(p + 4, 24u);
     w32(p + 8, platform);

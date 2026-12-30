@@ -53,7 +53,7 @@ func linux32_binary(code []byte, at i32, abi Elf32Abi, op i32) i32 {
             break
         }
         break
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         switch kind {
         case Linux32Binary.AND:
             first = 3758161920

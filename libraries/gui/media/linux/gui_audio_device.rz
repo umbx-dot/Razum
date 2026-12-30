@@ -1,0 +1,48 @@
+import (
+    linux
+)
+
+type GuiLinuxAudioDevice struct {
+    fd int
+    opened bool
+}
+
+var gui_linux_audio GuiLinuxAudioDevice
+
+func gui_audio_device_open(sample_rate i32) bool {
+    if gui_linux_audio.opened {
+        gui_audio_device_close()
+    }
+    var fd int = system_call(SYS_OPENAT, AT_FDCWD, int((*char)("/dev/dsp")), O_WRONLY | O_NONBLOCK | O_CLOEXEC, 0)
+    if fd < 0 {
+        gui_linux_audio.fd = -1
+        gui_linux_audio.opened = false
+        return false
+    }
+    var fmt i32 = 16
+    var ch i32 = 2
+    var sr i32 = sample_rate > 0 ? sample_rate : 44100
+    system_call(SYS_IOCTL, fd, 3221508101, int(&fmt), 0)
+    system_call(SYS_IOCTL, fd, 3221508102, int(&ch), 0)
+    system_call(SYS_IOCTL, fd, 3221508098, int(&sr), 0)
+    gui_linux_audio.fd = fd
+    gui_linux_audio.opened = true
+    return true
+}
+
+func gui_audio_device_write(samples *i16, frames i32) bool {
+    if !gui_linux_audio.opened || gui_linux_audio.fd < 0 || samples == nil || frames <= 0 {
+        return false
+    }
+    var bytes int = int(frames) * 4
+    var written int = system_call(SYS_WRITE, gui_linux_audio.fd, int(samples), bytes, 0)
+    return written > 0
+}
+
+func gui_audio_device_close() {
+    if gui_linux_audio.opened && gui_linux_audio.fd >= 0 {
+        system_call(SYS_CLOSE, gui_linux_audio.fd, 0, 0, 0)
+    }
+    gui_linux_audio.fd = -1
+    gui_linux_audio.opened = false
+}

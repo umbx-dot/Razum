@@ -1,0 +1,156 @@
+import (
+    gui.state
+    gui.render
+    gui.input
+)
+
+func gui_ios_attach_layer(calayer_ptr int, width i32, height i32, scale float) bool {
+    if calayer_ptr == 0 || width <= 0 || height <= 0 || width > GUI_MAX_EDGE || height > GUI_MAX_EDGE {
+        return false
+    }
+    if !darwin_objc_init() {
+        return false
+    }
+    gui_darwin.is_ios = true
+    gui_input_ext.primary_is_super = true
+    gui_darwin.layer = calayer_ptr
+    gui_darwin.backing_scale = scale >= 1.0 && scale <= 4.0 ? scale : 1.0
+    gui.offscreen = false
+    gui.quit = false
+    gui.width = width
+    gui.height = height
+    gui.scale = gui_darwin.backing_scale
+    if gui.commands == nil {
+        if !gui_start() {
+            gui_close()
+            return false
+        }
+    }
+    return gui_resize_buffer()
+}
+
+func gui_ios_resize(width i32, height i32, scale float) {
+    if width <= 0 || height <= 0 || width > GUI_MAX_EDGE || height > GUI_MAX_EDGE {
+        return
+    }
+    gui.width = width
+    gui.height = height
+    if scale >= 1.0 && scale <= 4.0 {
+        gui_darwin.backing_scale = scale
+        gui.scale = scale
+    }
+}
+
+func gui_ios_set_safe_area(top float, bottom float, left float, right float) {
+    gui_darwin.safe_top = top >= 0 ? top : 0
+    gui_darwin.safe_bottom = bottom >= 0 ? bottom : 0
+    gui_darwin.safe_left = left >= 0 ? left : 0
+    gui_darwin.safe_right = right >= 0 ? right : 0
+}
+
+func gui_ios_touch_began(x float, y float) {
+    gui_darwin.touch_active = true
+    gui_darwin.touch_x = x
+    gui_darwin.touch_y = y
+    gui.mouse_x = x
+    gui.mouse_y = y
+    gui.mouse_inside = true
+    gui.mouse_down = true
+    gui.pressed = true
+    gui.animating = true
+}
+
+func gui_ios_touch_moved(x float, y float) {
+    gui_darwin.touch_x = x
+    gui_darwin.touch_y = y
+    gui.mouse_x = x
+    gui.mouse_y = y
+    gui.mouse_inside = true
+    gui.animating = true
+}
+
+func gui_ios_touch_ended(x float, y float) {
+    gui_darwin.touch_active = false
+    gui_darwin.touch_x = x
+    gui_darwin.touch_y = y
+    gui.mouse_x = x
+    gui.mouse_y = y
+    gui.mouse_down = false
+    gui.released = true
+    gui.animating = true
+}
+
+func gui_ios_multi_touch(id i32, x float, y float, phase i32) {
+    gui_note_touch(id, x, y, phase)
+    if id == 0 {
+        if phase == GUI_TOUCH_BEGAN {
+            gui_ios_touch_began(x, y)
+        } else if phase == GUI_TOUCH_MOVED {
+            gui_ios_touch_moved(x, y)
+        } else {
+            gui_ios_touch_ended(x, y)
+        }
+    }
+}
+
+func gui_ios_keyboard_frame(visible bool, height float) {
+    gui_keyboard_set_metrics(visible, height)
+}
+
+func gui_ios_key_text(unit u16) {
+    if unit == 8 || unit == 127 {
+        gui_note_key(GUI_KEY_BACKSPACE)
+        gui_push_event(-GUI_KEY_BACKSPACE)
+        return
+    }
+    if unit == 10 || unit == 13 {
+        gui_note_key(GUI_KEY_ENTER)
+        gui_push_event(-GUI_KEY_ENTER)
+        return
+    }
+    gui_type(unit)
+}
+
+func gui_ios_present() {
+    if gui.quit || gui_darwin.layer == 0 {
+        return
+    }
+    darwin_cg_present_layer(gui_darwin.layer)
+}
+
+func gui_ios_begin_frame() bool {
+    if gui.quit {
+        return false
+    }
+    gui.started = true
+    gui_begin_frame()
+    if gui_darwin.safe_top > 0 || gui_darwin.safe_left > 0 || gui_darwin.safe_right > 0 {
+        var root *GuiBox = &gui.boxes[0]
+        var pad_left float = 24.0 + gui_darwin.safe_left
+        var pad_right float = 24.0 + gui_darwin.safe_right
+        root.x = pad_left
+        root.y = 24.0 + gui_darwin.safe_top
+        root.width = root.outer_width - pad_left - pad_right
+    }
+    return !gui.quit
+}
+
+func gui_ios_end_frame() {
+    if gui.pressed && !gui.focus_claimed {
+        gui.focus = -1
+    }
+    if !gui.mouse_down {
+        gui.active = -1
+    }
+    if gui.pressed || gui.released || gui.event_count > 0 {
+        gui.animating = true
+    }
+    if !gui.hidden {
+        gui_render()
+        gui_ios_present()
+    }
+    gui.pressed = false
+    gui.released = false
+    gui.event_count = 0
+    gui_clear_keys()
+}

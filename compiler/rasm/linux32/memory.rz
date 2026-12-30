@@ -36,7 +36,7 @@ func linux32_memory(code []byte, at i32, abi Elf32Abi, op EncoderOperation, sign
             width = 3
         }
         break
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         if address {
             word = 3766485005
         } else if store {

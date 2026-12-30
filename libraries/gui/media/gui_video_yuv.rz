@@ -1,0 +1,101 @@
+const GUI_VIDEO_RGBA i32 = 1
+const GUI_VIDEO_RGB24 i32 = 2
+const GUI_VIDEO_YUV420 i32 = 3
+const GUI_VIDEO_Y4M i32 = 4
+
+type GuiVideo struct {
+    width i32
+    height i32
+    fps float
+    frame_index i32
+    frame_count i32
+    playing bool
+    loop bool
+    muted bool
+    volume float
+    elapsed float
+    duration float
+    pixels *u32
+    scaled *u32
+    scaled_w i32
+    scaled_h i32
+    frames *byte
+    frame_stride i32
+    format i32
+}
+
+func gui_video_clamp_u8(v i32) u32 {
+    if v < 0 {
+        return 0
+    }
+    if v > 255 {
+        return 255
+    }
+    return u32(v)
+}
+
+func gui_video_push_rgba(v *GuiVideo, rgba *byte, stride i32) {
+    if v == nil || v.pixels == nil || rgba == nil || v.width <= 0 || v.height <= 0 {
+        return
+    }
+    var st i32 = stride > 0 ? stride : v.width * 4
+    for y := i32(0); y < v.height; y++ {
+        var srow int = int(y) * int(st)
+        var drow int = int(y) * int(v.width)
+        for x := i32(0); x < v.width; x++ {
+            var off int = srow + int(x) * 4
+            var r u32 = u32(rgba[off])
+            var g u32 = u32(rgba[off + 1])
+            var b u32 = u32(rgba[off + 2])
+            var a u32 = u32(rgba[off + 3])
+            v.pixels[drow + int(x)] = gui_rgba_to_argb_premul(r, g, b, a)
+        }
+    }
+}
+
+func gui_video_push_rgb24(v *GuiVideo, rgb *byte, stride i32) {
+    if v == nil || v.pixels == nil || rgb == nil || v.width <= 0 || v.height <= 0 {
+        return
+    }
+    var st i32 = stride > 0 ? stride : v.width * 3
+    for y := i32(0); y < v.height; y++ {
+        var srow int = int(y) * int(st)
+        var drow int = int(y) * int(v.width)
+        for x := i32(0); x < v.width; x++ {
+            var off int = srow + int(x) * 3
+            var r u32 = u32(rgb[off])
+            var g u32 = u32(rgb[off + 1])
+            var b u32 = u32(rgb[off + 2])
+            v.pixels[drow + int(x)] = u32(4278190080) | (r << 16) | (g << 8) | b
+        }
+    }
+}
+
+func gui_video_push_yuv420(v *GuiVideo, y_plane *byte, u_plane *byte, v_plane *byte, y_stride i32, uv_stride i32) {
+    if v == nil || v.pixels == nil || y_plane == nil || u_plane == nil || v_plane == nil {
+        return
+    }
+    if v.width <= 0 || v.height <= 0 {
+        return
+    }
+    var yst i32 = y_stride > 0 ? y_stride : v.width
+    var uvst i32 = uv_stride > 0 ? uv_stride : (v.width + 1) / 2
+    for y := i32(0); y < v.height; y++ {
+        var yrow int = int(y) * int(yst)
+        var uvrow int = int(y / 2) * int(uvst)
+        var drow int = int(y) * int(v.width)
+        for x := i32(0); x < v.width; x++ {
+            var cy i32 = i32(y_plane[yrow + int(x)]) - 16
+            if cy < 0 {
+                cy = 0
+            }
+            var du i32 = i32(u_plane[uvrow + int(x / 2)]) - 128
+            var ev i32 = i32(v_plane[uvrow + int(x / 2)]) - 128
+            var c298 i32 = 298 * cy
+            var r u32 = gui_video_clamp_u8((c298 + 409 * ev + 128) >> 8)
+            var g u32 = gui_video_clamp_u8((c298 - 100 * du - 208 * ev + 128) >> 8)
+            var b u32 = gui_video_clamp_u8((c298 + 516 * du + 128) >> 8)
+            v.pixels[drow + int(x)] = u32(4278190080) | (r << 16) | (g << 8) | b
+        }
+    }
+}

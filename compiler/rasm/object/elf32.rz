@@ -49,7 +49,7 @@ func elf32_text_reloc(image []byte, at i32, abi Elf32Abi, site i32, sym i32, add
     switch abi {
     case Elf32Abi.I386:
         return elf32_write_reloc(image, at, false, false, u32(rel_site + 8), sym, 2, 0)
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         return elf32_write_reloc(image, at, false, false, u32(rel_site + 12), sym, 3, 0)
     case Elf32Abi.MIPS_O32, Elf32Abi.MIPSEL_O32:
         at = elf32_write_reloc(image, at, big, false, u32(rel_site), sym, 5, 0)

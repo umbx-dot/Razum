@@ -150,7 +150,8 @@ int compile_command(int argc, char **argv, const char *receipt_path) {
     }
     bool shared_elf = options.shared && !windows;
     bool object_code = options.object || shared_elf;
-    const char *extension = options.cpu == TARGET_CPU_WASM32 ? ".wasm"
+    const char *extension = is_wasm_cpu(options.cpu) ? ".wasm"
+                          : options.target == TARGET_UEFI ? ".efi"
                           : options.dll ? ".dll"
                           : shared_elf ? (apple ? ".dylib" : ".so")
                           : options.object ? (windows ? ".obj" : ".o")

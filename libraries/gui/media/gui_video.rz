@@ -1,0 +1,162 @@
+import (
+    gui.state
+    gui.draw
+)
+
+func gui_video_create(width i32, height i32, fps float) *GuiVideo {
+    if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
+        return nil
+    }
+    var out *GuiVideo = new(GuiVideo)
+    var count int = int(width) * int(height)
+    var buf *u32 = new(u32, count)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for i := 0; i < count; i++ {
+        buf[i] = 4278190080
+    }
+    out.width = width
+    out.height = height
+    out.fps = fps > 0 ? fps : 30.0
+    out.volume = 1.0
+    out.loop = true
+    out.pixels = buf
+    out.format = GUI_VIDEO_RGBA
+    return out
+}
+
+func gui_video_decode_frame(v *GuiVideo, index i32) {
+    if v == nil || v.frames == nil || v.frame_stride <= 0 || index < 0 || index >= v.frame_count {
+        return
+    }
+    var base *byte = &v.frames[int(index) * int(v.frame_stride)]
+    var y_size int = int(v.width) * int(v.height)
+    var uv_w i32 = (v.width + 1) / 2
+    var uv_h i32 = (v.height + 1) / 2
+    var uv_size int = int(uv_w) * int(uv_h)
+    gui_video_push_yuv420(v, base, &base[y_size], &base[y_size + uv_size], v.width, uv_w)
+}
+
+func gui_video_play(v *GuiVideo) {
+    if v != nil {
+        v.playing = true
+    }
+}
+
+func gui_video_pause(v *GuiVideo) {
+    if v != nil {
+        v.playing = false
+    }
+}
+
+func gui_video_toggle(v *GuiVideo) {
+    if v != nil {
+        v.playing = !v.playing
+    }
+}
+
+func gui_video_set_loop(v *GuiVideo, loop bool) {
+    if v != nil {
+        v.loop = loop
+    }
+}
+
+func gui_video_seek(v *GuiVideo, seconds float) {
+    if v == nil || v.frame_count <= 0 {
+        return
+    }
+    var t float = seconds < 0 ? 0 : seconds
+    if v.duration > 0 && t > v.duration {
+        t = v.duration
+    }
+    v.elapsed = t
+    var idx i32 = i32(t * v.fps)
+    if idx >= v.frame_count {
+        idx = v.frame_count - 1
+    }
+    if idx < 0 {
+        idx = 0
+    }
+    v.frame_index = idx
+    gui_video_decode_frame(v, idx)
+}
+
+func gui_video_update(v *GuiVideo) {
+    if v == nil || !v.playing || v.frame_count <= 0 || v.fps <= 0 {
+        return
+    }
+    v.elapsed += gui.dt
+    if v.duration > 0 && v.elapsed >= v.duration {
+        if v.loop {
+            for v.elapsed >= v.duration {
+                v.elapsed -= v.duration
+            }
+        } else {
+            v.elapsed = v.duration
+            v.playing = false
+        }
+    }
+    var next i32 = i32(v.elapsed * v.fps)
+    if next >= v.frame_count {
+        next = v.frame_count - 1
+    }
+    if next != v.frame_index {
+        v.frame_index = next
+        gui_video_decode_frame(v, next)
+    }
+}
+
+func gui_video_draw(v *GuiVideo, x float, y float, width float, height float) {
+    if v == nil || v.pixels == nil || v.width <= 0 || v.height <= 0 || gui.commands == nil {
+        return
+    }
+    var dw i32 = width > 0 ? i32(width) : v.width
+    var dh i32 = height > 0 ? i32(height) : v.height
+    if dw <= 0 || dh <= 0 || dw > 4096 || dh > 4096 {
+        return
+    }
+    var src *u32 = v.pixels
+    if dw != v.width || dh != v.height {
+        if v.scaled == nil || v.scaled_w != dw || v.scaled_h != dh {
+            if v.scaled != nil {
+                free(v.scaled)
+            }
+            v.scaled = new(u32, int(dw) * int(dh))
+            if v.scaled == nil {
+                v.scaled_w = 0
+                v.scaled_h = 0
+                return
+            }
+            v.scaled_w = dw
+            v.scaled_h = dh
+        }
+        gui_image_scale_pixels(v.pixels, v.width, v.height, v.scaled, dw, dh)
+        src = v.scaled
+    }
+    var index i32 = gui_push(GUI_IMAGE, x, y, float(dw), float(dh), 0)
+    if index < 8192 {
+        gui.commands[index].image = src
+    }
+}
+
+func gui_video_close(v *GuiVideo) {
+    if v == nil {
+        return
+    }
+    if v.pixels != nil {
+        free(v.pixels)
+        v.pixels = nil
+    }
+    if v.scaled != nil {
+        free(v.scaled)
+        v.scaled = nil
+    }
+    if v.frames != nil {
+        free(v.frames)
+        v.frames = nil
+    }
+    free(v)
+}

@@ -1,0 +1,7 @@
+import (
+    gui.state
+)
+
+func gui_titlebar_height() i32 {
+    return gui.bar_height
+}

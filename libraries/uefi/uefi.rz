@@ -1,0 +1,59 @@
+func uefi__SystemTable() int {
+    asm {
+        call rz@uefi_system_table_get
+    }
+}
+
+func uefi__ImageHandle() int {
+    asm {
+        call rz@uefi_image_handle_get
+    }
+}
+
+func uefi__ClearScreen() {
+    asm {
+        call rz@uefi_clear_screen
+    }
+}
+
+func uefi__Print(s string) {
+    asm {
+        mov rcx, qword [rsp + .s]
+        call rz@uefi_print
+    }
+}
+
+func uefi__Println(s string) {
+    asm {
+        mov rcx, qword [rsp + .s]
+        call rz@uefi_println
+    }
+}
+
+func uefi__StallMs(ms int) {
+    asm {
+        mov rcx, qword [rsp + .ms]
+        call rz@uefi_stall_ms
+    }
+}
+
+func uefi__Exit(code int) {
+    asm {
+        mov rcx, qword [rsp + .code]
+        call rz@uefi_exit
+    }
+}
+
+func uefi__ResetCold() {
+    asm {
+        xor ecx, ecx
+        call rz@uefi_reset
+    }
+}
+
+func uefi__ResetShutdown() {
+    asm {
+        mov ecx, 2
+        call rz@uefi_reset
+    }
+}

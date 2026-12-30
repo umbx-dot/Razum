@@ -150,7 +150,7 @@ static PointerList exported_structs(const Program *program) {
 }
 
 char *emit_c_header(const Program *program, bool dll, TargetCPU cpu) {
-    bool elf = (is_linux_like(program->target) || is_apple_target(program->target)) && cpu == TARGET_CPU_X64;
+    bool elf = (is_linux_like(program->target) || is_posix_libc_target(program->target)) && cpu == TARGET_CPU_X64;
     TextBuffer output = {0};
     text_line(&output, "#pragma once");
     text_line(&output, "");

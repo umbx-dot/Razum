@@ -1,0 +1,130 @@
+import (
+    darwin.sys
+    gui.state
+    gui.theme
+    gui.typography
+    gui.input
+    text
+)
+
+func gui_darwin_detect_dark() bool {
+    if gui_darwin.cls_nsdefaults == 0 || gui_darwin.sel_std_defaults == 0 || gui_darwin.sel_string_for_key == 0 {
+        return false
+    }
+    var msg int = gui_darwin.objc_msg_send
+    var defaults int = darwin_ccall2(msg, gui_darwin.cls_nsdefaults, gui_darwin.sel_std_defaults)
+    if defaults == 0 {
+        return false
+    }
+    var key int = darwin_nsstring("AppleInterfaceStyle")
+    var val int = darwin_ccall3(msg, defaults, gui_darwin.sel_string_for_key, key)
+    if val == 0 {
+        return false
+    }
+    var dark int = darwin_nsstring("Dark")
+    var eq int = darwin_ccall3(msg, val, gui_darwin.sel_is_equal_to_string, dark)
+    return (eq & 255) != 0
+}
+
+func gui_darwin_load_default_font() {
+    if gui_set_font("/System/Library/Fonts/Supplemental/Arial.ttf", 14.0) {
+        return
+    }
+    if gui_set_font("/System/Library/Fonts/SFNS.ttf", 14.0) {
+        return
+    }
+    gui_set_font("/Library/Fonts/Arial.ttf", 14.0)
+}
+
+func gui_macos_open(title string) bool {
+    if !darwin_objc_init() || gui_darwin.is_ios {
+        return false
+    }
+    if gui_darwin.cls_nsapp == 0 || gui_darwin.cls_nswindow == 0 {
+        return false
+    }
+    var msg int = gui_darwin.objc_msg_send
+    gui_input_ext.primary_is_super = true
+    gui_darwin.nsapp = darwin_ccall2(msg, gui_darwin.cls_nsapp, gui_darwin.sel_shared_app)
+    if gui_darwin.nsapp == 0 {
+        return false
+    }
+    darwin_ccall3(msg, gui_darwin.nsapp, gui_darwin.sel_set_activation_policy, 0)
+    darwin_ccall2(msg, gui_darwin.nsapp, gui_darwin.sel_finish_launching)
+    darwin_ccall3(msg, gui_darwin.nsapp, gui_darwin.sel_activate_ignoring, 1)
+    if gui_darwin_detect_dark() {
+        gui_set_dark(true)
+    }
+    var raw int = darwin_ccall2(msg, gui_darwin.cls_nswindow, gui_darwin.sel_alloc)
+    if raw == 0 {
+        return false
+    }
+    var style int = 15
+    if gui.titlebar == GUI_TITLEBAR_NONE || (gui.window_flags & GUI_WINDOW_TOPMOST) != 0 {
+        style = 0
+    }
+    gui_darwin.window = darwin_ccall_rect(msg, raw, gui_darwin.sel_init_rect, 120.0, 120.0, float(gui.width), float(gui.height), style, 2, 0)
+    if gui_darwin.window == 0 {
+        return false
+    }
+    if gui_darwin.sel_set_released_closed != 0 {
+        darwin_ccall3(msg, gui_darwin.window, gui_darwin.sel_set_released_closed, 0)
+    }
+    var nstitle int = darwin_nsstring(title)
+    if nstitle != 0 && gui_darwin.sel_set_title != 0 {
+        darwin_ccall3(msg, gui_darwin.window, gui_darwin.sel_set_title, nstitle)
+    }
+    gui_darwin.view = darwin_ccall2(msg, gui_darwin.window, gui_darwin.sel_content_view)
+    if gui_darwin.view == 0 {
+        return false
+    }
+    darwin_ccall3(msg, gui_darwin.view, gui_darwin.sel_set_wants_layer, 1)
+    gui_darwin.layer = darwin_ccall2(msg, gui_darwin.view, gui_darwin.sel_layer)
+    if gui_darwin.sel_backing_scale != 0 {
+        var s float = darwin_ccall_ret_f64(msg, gui_darwin.window, gui_darwin.sel_backing_scale)
+        if s >= 1.0 && s <= 4.0 {
+            gui_darwin.backing_scale = s
+            gui.scale = s
+        }
+    }
+    darwin_ccall2(msg, gui_darwin.window, gui_darwin.sel_center)
+    darwin_ccall3(msg, gui_darwin.window, gui_darwin.sel_make_key_front, 0)
+    copy(gui_darwin.title, title)
+    gui_darwin_load_default_font()
+    return gui_darwin.layer != 0
+}
+
+func gui_macos_poll(delay_ms i32) {
+    if gui_darwin.nsapp == 0 || gui_darwin.window == 0 {
+        return
+    }
+    var msg int = gui_darwin.objc_msg_send
+    var vis int = darwin_ccall2(msg, gui_darwin.window, gui_darwin.sel_is_visible)
+    if (vis & 255) == 0 {
+        gui.quit = true
+        return
+    }
+    var timeout float = delay_ms < 0 ? 0.25 : float(delay_ms) / 1000.0
+    var date int = 0
+    if delay_ms != 0 && gui_darwin.cls_nsdate != 0 && gui_darwin.sel_date_since_now != 0 {
+        date = darwin_ccall_f64_1(msg, gui_darwin.cls_nsdate, gui_darwin.sel_date_since_now, timeout)
+    }
+    for i := i32(0); i < 64 && !gui.quit; i++ {
+        var wait_date int = i == 0 ? date : 0
+        var ev int = darwin_ccall6(msg, gui_darwin.nsapp, gui_darwin.sel_next_event, -1, wait_date, gui_darwin.run_loop_mode, 1)
+        if ev == 0 {
+            break
+        }
+        gui_macos_handle_event(ev)
+        darwin_ccall3(msg, gui_darwin.nsapp, gui_darwin.sel_send_event, ev)
+    }
+    var rect [4]float
+    var stret int = gui_darwin.objc_msg_send_stret != 0 ? gui_darwin.objc_msg_send_stret : msg
+    darwin_ccall_ret_rect(stret, gui_darwin.view, gui_darwin.sel_bounds, int(&rect[0]))
+    var nw i32 = i32(rect[2])
+    var nh i32 = i32(rect[3])
+    if nw > 0 && nh > 0 && nw <= GUI_MAX_EDGE && nh <= GUI_MAX_EDGE {
+        gui.width = nw
+        gui.height = nh
+    }
+}

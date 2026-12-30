@@ -25,7 +25,7 @@ func linux32_syscall6(code []byte, at i32, abi Elf32Abi) i32 {
         encoder_write_le(code, at, 32973, 2)
         return at + 2
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         for slot := i32(0); slot < 7; slot++ {
             var reg u32 = u32(linux32_register(abi, slot))
             encoder_write_le(code, at, 3852271616 | reg << 12 | u32(slot * 4), 4)

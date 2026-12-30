@@ -1,0 +1,8 @@
+import (
+    gui.state
+)
+
+func gui_open(title string, width i32, height i32) bool {
+    var options GuiWindowOptions = {0, GUI_TITLEBAR_SYSTEM, 0}
+    return gui_open_ex(title, width, height, options)
+}

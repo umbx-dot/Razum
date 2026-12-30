@@ -1,0 +1,61 @@
+import (
+    gui.state
+    gui.window
+    windows
+)
+
+const DWMWA_WINDOW_CORNER_PREFERENCE u32 = 33
+const DWMWA_SYSTEMBACKDROP_TYPE u32 = 38
+const DWMWCP_ROUND i32 = 2
+const DWMSBT_NONE i32 = 1
+const DWMSBT_MAINWINDOW i32 = 2
+const DWMSBT_TRANSIENTWINDOW i32 = 3
+const DWMSBT_TABBEDWINDOW i32 = 4
+
+func gui_set_window_vibrancy(mode i32) bool {
+    if mode < GUI_VIBRANCY_NONE || mode > GUI_VIBRANCY_HUD {
+        return false
+    }
+    gui_glass.vibrancy = mode
+    if gui.window == 0 {
+        return true
+    }
+    var corner i32 = mode == GUI_VIBRANCY_NONE ? 0 : DWMWCP_ROUND
+    DwmSetWindowAttribute(gui.window, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, 4)
+    var backdrop i32 = DWMSBT_NONE
+    if mode == GUI_VIBRANCY_MICA {
+        backdrop = DWMSBT_MAINWINDOW
+    } else if mode == GUI_VIBRANCY_ACRYLIC || mode == GUI_VIBRANCY_HUD {
+        backdrop = DWMSBT_TRANSIENTWINDOW
+    } else if mode == GUI_VIBRANCY_GLASS {
+        backdrop = DWMSBT_TABBEDWINDOW
+    }
+    DwmSetWindowAttribute(gui.window, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, 4)
+    return true
+}
+
+func gui_set_window_opacity(opacity float) bool {
+    var clamped float = opacity
+    if clamped < 0.05 {
+        clamped = 0.05
+    }
+    if clamped > 1.0 {
+        clamped = 1.0
+    }
+    gui_glass.opacity = clamped
+    if gui.window == 0 || gui.transparent {
+        return true
+    }
+    var alpha byte = byte(i32(clamped * 255.0 + 0.5))
+    return SetLayeredWindowAttributes(gui.window, 0, alpha, LWA_ALPHA) != 0
+}
+
+func gui_open_floating_glass(title string, width i32, height i32) bool {
+    var options GuiWindowOptions = {GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT, GUI_TITLEBAR_NONE, 0}
+    if !gui_open_ex(title, width, height, options) {
+        return false
+    }
+    gui_set_window_vibrancy(GUI_VIBRANCY_ACRYLIC)
+    gui_glass.opacity = 0.96
+    return true
+}

@@ -53,6 +53,8 @@ typedef struct {
 } LoadedProgram;
 
 bool parse_options(int argc, char **argv, Options *options);
+bool parse_target_name(const char *target, Target *out_target, TargetCPU *out_cpu);
+void print_supported_targets(void);
 char *replace_extension(const char *path, const char *extension);
 char *read_source(const Options *options, size_t *length);
 typedef struct {

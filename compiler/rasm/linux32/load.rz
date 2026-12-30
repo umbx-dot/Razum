@@ -17,7 +17,7 @@ func linux32_load(code []byte, at i32, abi Elf32Abi, reg i32, value u32) i32 {
         encoder_write_le(code, at + 1, value, 4)
         return at + 5
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         if reg >= 15 || space < 4 || value > 255 && space < 12 {
             return -1
         }

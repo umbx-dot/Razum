@@ -1,0 +1,24 @@
+import (
+    gui.state
+    gui.render
+)
+
+func gui_resize_buffer() bool {
+    var width i32 = gui.width
+    var height i32 = gui.height
+    if width <= 0 || width > GUI_MAX_EDGE || height <= 0 || height > GUI_MAX_EDGE {
+        return false
+    }
+    var pixels *u32 = new(u32, int(width) * height)
+    if pixels == nil {
+        return false
+    }
+    if !gui.transparent {
+        gui_fill_pixels(pixels, width * height, gui.theme.background)
+    }
+    free((*u32)(gui.pixels))
+    gui.pixels = int(pixels)
+    gui.buffer_width = width
+    gui.buffer_height = height
+    return true
+}

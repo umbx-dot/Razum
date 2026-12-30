@@ -1,0 +1,162 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.layout
+    gui.media
+)
+
+func gui_image_widget(img *GuiImage, width float, height float) {
+    var w float = width > 0 ? width : (img != nil && img.width > 0 ? float(img.width) : 128.0)
+    var h float = height > 0 ? height : (img != nil && img.height > 0 ? float(img.height) : 96.0)
+    gui_allocate(w, h)
+    if img == nil || img.pixels == nil || img.width <= 0 || img.height <= 0 {
+        gui_fill(gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height, 8, gui.theme.surface)
+        gui_stroke(gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height, 8, 1, gui.theme.border)
+        return
+    }
+    gui_image_draw(img, gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height)
+    gui_stroke(gui.slot_x, gui.slot_y, gui.slot_width, gui.slot_height, 2, 1, gui.theme.border)
+}
+
+func gui_video_widget(v *GuiVideo, width float, height float) {
+    var vid_id i32 = gui_next_id()
+    var bar_id i32 = gui_next_id()
+    if v != nil {
+        gui_video_update(v)
+    }
+    var w float = width > 0 ? width : (v != nil && v.width > 0 ? float(v.width) : 240.0)
+    var h float = height > 0 ? height : (v != nil && v.height > 0 ? float(v.height) : 135.0)
+    var bar_h float = 30.0
+    gui_allocate(w, h + bar_h + 6.0)
+    var x float = gui.slot_x
+    var y float = gui.slot_y
+    var vw float = gui.slot_width
+    gui_fill(x, y, vw, h, 6, 4279308561)
+    if v != nil && v.pixels != nil && v.width > 0 && v.height > 0 {
+        gui_video_draw(v, x, y, vw, h)
+    }
+    gui_stroke(x, y, vw, h, 6, 1, gui.theme.border)
+    var by float = y + h + 6.0
+    var btn_w float = 64.0
+    var hovered_btn bool = gui_hovered(vid_id, x, by, btn_w, bar_h)
+    var clicked_btn bool = gui_clicked(vid_id, hovered_btn)
+    if hovered_btn {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if clicked_btn && v != nil {
+        gui_video_toggle(v)
+    }
+    var is_playing bool = v != nil && v.playing
+    var btn_col u32 = gui_mix(gui.theme.accent, 4294967295, hovered_btn ? 0.14 : 0.0)
+    gui_fill(x, by, btn_w, bar_h, 6, btn_col)
+    var start i32 = gui.text_used
+    var lbl string = is_playing ? "Pause" : "Play"
+    var llen i32 = gui_wide(lbl, -1)
+    var tw float = gui_measure(GUI_SMALL, start, llen, 0)
+    gui_text_at(x + (btn_w - tw) / 2, by + (bar_h - gui.line_heights[GUI_SMALL]) / 2, GUI_SMALL, start, llen, gui.theme.accent_text)
+    var sx float = x + btn_w + 10.0
+    var sw float = vw - btn_w - 10.0
+    if sw > 12 {
+        var hovered_bar bool = gui_hovered(bar_id, sx, by, sw, bar_h)
+        if hovered_bar {
+            gui.cursor = GUI_CURSOR_HAND
+        }
+        gui_clicked(bar_id, hovered_bar)
+        if gui.active == bar_id && v != nil && v.duration > 0 {
+            var frac float = (gui.mouse_x - sx) / sw
+            if frac < 0 {
+                frac = 0
+            } else if frac > 1 {
+                frac = 1
+            }
+            gui_video_seek(v, frac * v.duration)
+        }
+        var progress float = 0.0
+        if v != nil && v.duration > 0 {
+            progress = v.elapsed / v.duration
+            if progress < 0 {
+                progress = 0
+            } else if progress > 1 {
+                progress = 1
+            }
+        }
+        var cy float = by + bar_h / 2
+        gui_fill(sx, cy - 3, sw, 6, 3, gui.theme.track)
+        if progress * sw >= 1 {
+            gui_fill(sx, cy - 3, sw * progress, 6, 3, gui.theme.accent)
+        }
+        gui_circle(sx + sw * progress - 6, cy - 6, 12, gui.theme.accent)
+        gui_circle(sx + sw * progress - 3, cy - 3, 6, gui.theme.knob)
+    }
+}
+
+func gui_tabs(labels []string, selected *i32) bool {
+    if selected == nil || labels.length <= 0 {
+        return false
+    }
+    var changed bool = false
+    gui_begin_row()
+    for i := i32(0); i < i32(labels.length); i++ {
+        var id i32 = gui_next_id()
+        var start i32 = gui.text_used
+        var llen i32 = gui_wide(labels[i], -1)
+        var tw float = gui_measure(GUI_STRONG, start, llen, 0)
+        var w float = tw + 28
+        var h float = 34
+        gui_allocate(w, h)
+        var x float = gui.slot_x
+        var y float = gui.slot_y
+        var hovered bool = gui_hovered(id, x, y, w, h)
+        if hovered {
+            gui.cursor = GUI_CURSOR_HAND
+        }
+        if gui_clicked(id, hovered) && *selected != i {
+            *selected = i
+            changed = true
+        }
+        var active bool = *selected == i
+        var hv float = gui_animate(gui.hover, id, hovered ? 1.0 : 0.0)
+        var bg u32 = active ? gui.theme.raised : gui_mix(gui.theme.surface, gui.theme.raised, hv)
+        gui_fill(x, y, w, h, 6, bg)
+        gui_stroke(x, y, w, h, 6, 1, active ? gui.theme.accent : gui.theme.border)
+        if active {
+            gui_fill(x + 6, y + h - 3, w - 12, 3, 2, gui.theme.accent)
+        }
+        var tc u32 = active ? gui.theme.accent : gui.theme.text
+        gui_text_at(x + 14, y + (h - gui.line_heights[GUI_STRONG]) / 2, GUI_STRONG, start, llen, tc)
+    }
+    gui_end()
+    return changed
+}
+
+func gui_color_swatch(color u32, size float, label string) {
+    var sz float = size > 0 ? size : 24.0
+    var start i32 = gui.text_used
+    var llen i32 = gui_wide(label, -1)
+    var tw float = llen > 0 ? gui_measure(GUI_BODY, start, llen, 0) + 10 : 0
+    gui_allocate(sz + tw, sz)
+    gui_fill(gui.slot_x, gui.slot_y, sz, sz, 6, color)
+    gui_stroke(gui.slot_x, gui.slot_y, sz, sz, 6, 1, gui.theme.border)
+    if llen > 0 {
+        gui_text_at(gui.slot_x + sz + 8, gui.slot_y + (sz - gui.line_heights[GUI_BODY]) / 2, GUI_BODY, start, llen, gui.theme.text)
+    }
+}
+
+func gui_badge(txt string, color u32) {
+    var start i32 = gui.text_used
+    var llen i32 = gui_wide(txt, -1)
+    var tw float = gui_measure(GUI_SMALL, start, llen, 0)
+    var w float = tw + 18
+    var h float = 22
+    gui_allocate(w, h)
+    gui_fill(gui.slot_x, gui.slot_y, w, h, 11, color)
+    var r u32 = (color >> 16) & 255
+    var g u32 = (color >> 8) & 255
+    var b u32 = color & 255
+    var luma u32 = (r * 299 + g * 587 + b * 114) / 1000
+    var tc u32 = luma > 150 ? u32(4279308561) : u32(4294967295)
+    gui_text_at(gui.slot_x + 9, gui.slot_y + (h - gui.line_heights[GUI_SMALL]) / 2, GUI_SMALL, start, llen, tc)
+}

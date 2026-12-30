@@ -1,0 +1,75 @@
+func gui_sound_set_volume(voice i32, volume float) {
+    if voice >= 0 && voice < GUI_AUDIO_MAX_VOICES {
+        gui_audio.voices[voice].volume = volume < 0 ? 0 : (volume > 2 ? 2 : volume)
+    }
+}
+
+func gui_sound_set_pan(voice i32, pan float) {
+    if voice >= 0 && voice < GUI_AUDIO_MAX_VOICES {
+        gui_audio.voices[voice].pan = pan < -1 ? -1 : (pan > 1 ? 1 : pan)
+    }
+}
+
+func gui_audio_set_master_volume(volume float) {
+    gui_audio.master_volume = volume < 0 ? 0 : (volume > 2 ? 2 : volume)
+}
+
+func gui_audio_set_muted(muted bool) {
+    gui_audio.muted = muted
+}
+
+func gui_audio_clamp_sample(v i32) i16 {
+    if v > 32767 {
+        return 32767
+    }
+    if v < -32767 {
+        return -32767
+    }
+    return i16(v)
+}
+
+func gui_audio_mix(out *i16, frames i32) {
+    if out == nil || frames <= 0 {
+        return
+    }
+    if !gui_audio.initialized || gui_audio.muted || gui_audio.master_volume <= 0 {
+        for i := i32(0); i < frames * 2; i++ {
+            out[i] = 0
+        }
+        return
+    }
+    var master float = gui_audio.master_volume
+    for f := i32(0); f < frames; f++ {
+        var acc_l float = 0
+        var acc_r float = 0
+        for vi := i32(0); vi < GUI_AUDIO_MAX_VOICES; vi++ {
+            var v *GuiAudioVoice = &gui_audio.voices[vi]
+            if !v.playing || v.paused || v.sound == nil || v.sound.samples == nil {
+                continue
+            }
+            if v.position >= v.sound.frame_count {
+                if v.loop && v.sound.frame_count > 0 {
+                    v.position = 0
+                } else {
+                    v.playing = false
+                    v.sound = nil
+                    continue
+                }
+            }
+            var idx int = int(v.position) * 2
+            var sl float = float(v.sound.samples[idx])
+            var sr float = float(v.sound.samples[idx + 1])
+            var gl float = v.volume * (v.pan > 0 ? 1.0 - v.pan : 1.0)
+            var gr float = v.volume * (v.pan < 0 ? 1.0 + v.pan : 1.0)
+            acc_l += sl * gl
+            acc_r += sr * gr
+            v.position++
+            if v.position >= v.sound.frame_count && !v.loop {
+                v.playing = false
+                v.sound = nil
+            }
+        }
+        out[int(f) * 2] = gui_audio_clamp_sample(i32(acc_l * master))
+        out[int(f) * 2 + 1] = gui_audio_clamp_sample(i32(acc_r * master))
+    }
+}

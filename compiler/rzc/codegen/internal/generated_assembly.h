@@ -87,6 +87,12 @@ TextBuffer encode_generated_dylib(const Program *program, const TextBuffer *wrap
 void darwin_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flush_label, int exit_index,
                            bool arguments, bool void_main, bool environment);
 TextBuffer darwin_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe);
+void bsd_x64_emit_entry(GeneratedAssembly *assembly, int main_label, int flush_label, int exit_index,
+                        bool arguments, bool void_main, bool environment);
+TextBuffer bsd_x64_convert_pe(const GeneratedAssembly *assembly, Target target, const TextBuffer *pe);
+TextBuffer encode_bsd_x64_shared(const Program *program, const TextBuffer *wrappers, const TextBuffer *functions,
+                                 const TextBuffer *data, const LinkResult *link, const char *shared_name,
+                                 const PointerList *inputs);
 TextBuffer encode_generated_object(const Program *program, const TextBuffer *wrappers, const TextBuffer *functions,
                                    const TextBuffer *data, const LinkResult *link, const char *shared_name, const PointerList *inputs);
 TextBuffer encode_generated_dll(const Program *program, const TextBuffer *entry, const TextBuffer *functions,

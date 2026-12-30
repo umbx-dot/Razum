@@ -214,7 +214,7 @@ static int fits_linux32_folder(const char *name, size_t length, TargetCPU cpu) {
     }
     if (segment_is(name, length, "arm32")) {
 #ifdef RAZUM_LINUX32_ENCODER
-        return cpu == TARGET_CPU_ARM32;
+        return cpu == TARGET_CPU_ARM32 || cpu == TARGET_CPU_ARM32HF;
 #else
         return 0;
 #endif
@@ -228,16 +228,16 @@ static int fits_linux32_folder(const char *name, size_t length, TargetCPU cpu) {
     }
     if (segment_is(name, length, "mips")) {
 #ifdef RAZUM_LINUX32_ENCODER
-        return cpu == TARGET_CPU_MIPS;
+        return cpu == TARGET_CPU_MIPS || cpu == TARGET_CPU_MIPS64;
 #else
-        return 0;
+        return cpu == TARGET_CPU_MIPS64;
 #endif
     }
     if (segment_is(name, length, "mipsel")) {
 #ifdef RAZUM_LINUX32_ENCODER
-        return cpu == TARGET_CPU_MIPSEL;
+        return cpu == TARGET_CPU_MIPSEL || cpu == TARGET_CPU_MIPS64LE;
 #else
-        return 0;
+        return cpu == TARGET_CPU_MIPS64LE;
 #endif
     }
     if (segment_is(name, length, "ppc32")) {
@@ -302,25 +302,59 @@ static bool fits_cpu(const char *path, TargetCPU cpu) {
                 return false;
             }
         } else if (length == sizeof generic64 - 1 && memcmp(segment, generic64, length) == 0) {
-            if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64 && cpu != TARGET_CPU_LOONG64 && cpu != TARGET_CPU_S390X) {
+            if (cpu != TARGET_CPU_ARM64 && cpu != TARGET_CPU_RISCV64 && cpu != TARGET_CPU_LOONG64 &&
+                cpu != TARGET_CPU_S390X && !is_wasm_cpu(cpu)) {
                 return false;
             }
         } else if (length > 7 && memcmp(segment, "native-", 7) == 0) {
-            int linux32_match = fits_linux32_folder(segment + 7, length - 7, cpu);
-            if (linux32_match == 0) {
-                return false;
-            }
-            if (linux32_match < 0) {
-                TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
-                bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
-                                   (cpu == TARGET_CPU_RISCV64 || cpu == TARGET_CPU_WASM32 ||
-                                    cpu == TARGET_CPU_LOONG64 || cpu == TARGET_CPU_S390X
-#ifdef RAZUM_LINUX32_ENCODER
-                                    || linux32_cpu(cpu)
-#endif
-                                   );
-                if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
+            if (segment_is(segment + 7, length - 7, "ppc64")) {
+                if (cpu != TARGET_CPU_PPC64 && cpu != TARGET_CPU_PPC64LE) {
                     return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "ppc64be")) {
+                if (cpu != TARGET_CPU_PPC64) {
+                    return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "ppc64le")) {
+                if (cpu != TARGET_CPU_PPC64LE) {
+                    return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "mips64")) {
+                if (cpu != TARGET_CPU_MIPS64 && cpu != TARGET_CPU_MIPS64LE) {
+                    return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "mips64be")) {
+                if (cpu != TARGET_CPU_MIPS64) {
+                    return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "mips64le")) {
+                if (cpu != TARGET_CPU_MIPS64LE) {
+                    return false;
+                }
+            } else if (segment_is(segment + 7, length - 7, "wasm64")) {
+                if (!is_wasm_cpu(cpu)) {
+                    return false;
+                }
+            } else {
+                int linux32_match = fits_linux32_folder(segment + 7, length - 7, cpu);
+                if (linux32_match == 0) {
+                    return false;
+                }
+                if (linux32_match < 0) {
+                    TargetCPU selected = target_cpu_from_name(segment + 7, length - 7);
+                    bool shared_math = selected == TARGET_CPU_ARM64 && is_shared_math_path(path) &&
+                                       (cpu == TARGET_CPU_RISCV64 || is_wasm_cpu(cpu) ||
+                                        cpu == TARGET_CPU_LOONG64 || cpu == TARGET_CPU_S390X ||
+                                        cpu == TARGET_CPU_PPC64 || cpu == TARGET_CPU_PPC64LE ||
+                                        cpu == TARGET_CPU_MIPS64 || cpu == TARGET_CPU_MIPS64LE ||
+                                        cpu == TARGET_CPU_SPARC64
+#ifdef RAZUM_LINUX32_ENCODER
+                                        || linux32_cpu(cpu)
+#endif
+                                       );
+                    if (selected != TARGET_CPU_COUNT && selected != cpu && !shared_math) {
+                        return false;
+                    }
                 }
             }
         }
@@ -347,8 +381,16 @@ static bool is_darwin_shared_crypto(const char *path) {
            strncmp(path, "crypt/kdf/linux/", 16) == 0;
 }
 
+static bool is_darwin_shared_gui(const char *path) {
+    return (strncmp(path, "gui/render/linux/", 17) == 0 && strstr(path, "gui_fill_pixels.rz") == NULL) ||
+           (strncmp(path, "gui/font/linux/", 15) == 0 && strcmp(path, "gui/font/linux/gui_font_read.rz") != 0) ||
+           strncmp(path, "gui/typography/linux/", 21) == 0 ||
+           strncmp(path, "gui/theme/linux/", 16) == 0 ||
+           strncmp(path, "gui/input/linux/", 16) == 0;
+}
+
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
-    bool has_native_coro = (!is_apple_target(target) && cpu == TARGET_CPU_X64) ||
+    bool has_native_coro = (!is_posix_libc_target(target) && target != TARGET_UEFI && cpu == TARGET_CPU_X64) ||
                            (is_linux_like(target) && (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64));
     if (path_has_segment(path, "native-coro") && !has_native_coro) {
         return false;
@@ -359,7 +401,7 @@ static bool fits_target(const char *path, Target target, TargetCPU cpu) {
     if (!fits_cpu(path, cpu)) {
         return false;
     }
-    if (cpu == TARGET_CPU_WASM32) {
+    if (cpu == TARGET_CPU_WASM32 && target != TARGET_WASIP2) {
         if (path_has_segment(path, "linux") || path_has_segment(path, "windows") ||
             path_has_segment(path, "winsock") || path_has_segment(path, "darwin") ||
             path_has_segment(path, "filesystem") || path_has_segment(path, "os_fs")) {
@@ -370,11 +412,11 @@ static bool fits_target(const char *path, Target target, TargetCPU cpu) {
     if (path_has_segment(path, "wasm")) {
         return false;
     }
-    if (is_apple_target(target)) {
+    if (is_posix_libc_target(target) || target == TARGET_UEFI) {
         if (path_has_segment(path, "windows") || path_has_segment(path, "winsock")) {
             return false;
         }
-        if (path_has_segment(path, "linux") && !is_darwin_shared_crypto(path)) {
+        if (path_has_segment(path, "linux") && !is_darwin_shared_crypto(path) && !is_darwin_shared_gui(path)) {
             return false;
         }
         return true;
@@ -578,7 +620,7 @@ static bool load_embedded(Loader *loader, const char *relative) {
             } else {
                 queue_lazy_embedded(loader, index);
             }
-            riscv64_input |= loader->program->cpu == TARGET_CPU_RISCV64 && strncmp(embedded->path, STDIO_INPUT, sizeof STDIO_INPUT - 1) == 0;
+            riscv64_input |= is_linux_like(loader->program->target) && loader->program->cpu == TARGET_CPU_RISCV64 && strncmp(embedded->path, STDIO_INPUT, sizeof STDIO_INPUT - 1) == 0;
         }
     }
     if (riscv64_input) {
@@ -656,7 +698,7 @@ static const char *library_names(Target target, TargetCPU cpu) {
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const char *path = EMBEDDED_FILES[index].path;
         size_t length = strcspn(path, "/.");
-        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || ((is_linux_like(target) || is_apple_target(target)) && is_windows_only_library(path, length))) {
+        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || ((is_linux_like(target) || is_posix_libc_target(target) || target == TARGET_UEFI) && is_windows_only_library(path, length))) {
             continue;
         }
         char *name = arena_copy_text(path, length);
@@ -686,12 +728,12 @@ static void load_import(Loader *loader, Import *import) {
         const char *folder = LIST_AT(loader->folders, const char, index);
         found = strcmp(base, folder) != 0 && load_disk(loader, folder, relative);
     }
-    if (!found && loader->program->cpu == TARGET_CPU_WASM32 && !is_library_file && is_wasm_unsupported_library(relative, strcspn(relative, "/"))) {
+    if (!found && loader->program->cpu == TARGET_CPU_WASM32 && loader->program->target != TARGET_WASIP2 && !is_library_file && is_wasm_unsupported_library(relative, strcspn(relative, "/"))) {
         diagnostic_source_path = import->source_path;
         compile_error(import->line, import->column, "the '%.*s' library requires native OS support and is not available on WebAssembly (wasip1-wasm)",
                       (int)strcspn(relative, "/"), relative);
     }
-    if (!found && (is_linux_like(loader->program->target) || is_apple_target(loader->program->target)) && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
+    if (!found && (is_linux_like(loader->program->target) || is_posix_libc_target(loader->program->target) || loader->program->target == TARGET_UEFI) && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
         diagnostic_source_path = import->source_path;
         compile_error(import->line, import->column, "the %.*s library uses Windows and is not available on this target",
                       (int)strcspn(relative, "/"), relative);
@@ -708,7 +750,7 @@ static void load_import(Loader *loader, Import *import) {
             const char *path = EMBEDDED_FILES[index].path;
             size_t len = strcspn(path, "/.");
             if (has_suffix(path, ".rz") && fits_target(path, loader->program->target, loader->program->cpu) &&
-                !((is_linux_like(loader->program->target) || is_apple_target(loader->program->target)) && is_windows_only_library(path, len))) {
+                !((is_linux_like(loader->program->target) || is_posix_libc_target(loader->program->target) || loader->program->target == TARGET_UEFI) && is_windows_only_library(path, len))) {
                 suggest_consider(&suggest, import->name, arena_copy_text(path, len));
             }
         }
@@ -760,7 +802,7 @@ static void load_module_siblings(Loader *loader, const char *main_path) {
     const char *folder = length == 0 ? "." : arena_copy_text(base, length - 1);
     PointerList paths = {0};
     const char *platform = loader->program->target == TARGET_WINDOWS ? "windows" :
-                           is_apple_target(loader->program->target) ? "darwin" : "linux";
+                           (is_posix_libc_target(loader->program->target) || loader->program->target == TARGET_UEFI) ? "darwin" : "linux";
     list_input_files(loader, folder, INPUT_MODULE_FOLDER, &paths);
     list_input_files(loader, joined(folder, "/", platform), INPUT_MODULE_FOLDER, &paths);
     const char *name = folder;

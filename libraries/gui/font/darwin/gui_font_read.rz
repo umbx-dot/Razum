@@ -1,0 +1,37 @@
+import (
+    darwin
+    darwin.sys
+)
+
+func gui_font_read(path string, result **byte) i32 {
+    var file int = darwin_open(int((*char)(path)), O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0)
+    if file < 0 {
+        return 0
+    }
+    var size int = darwin_lseek(file, 0, SEEK_END)
+    var bytes *byte = nil
+    if size >= 12 && size <= 16777216 && darwin_lseek(file, 0, SEEK_SET) == 0 {
+        bytes = new(byte, size)
+    }
+    var used int = 0
+    for bytes != nil && used < size {
+        var count int = darwin_read(file, int(&bytes[used]), size - used)
+        if count < 0 {
+            if darwin_errno() == EINTR {
+                continue
+            }
+            break
+        }
+        if count == 0 {
+            break
+        }
+        used += count
+    }
+    darwin_close(file)
+    if bytes == nil || used != size {
+        free(bytes)
+        return 0
+    }
+    *result = bytes
+    return i32(size)
+}

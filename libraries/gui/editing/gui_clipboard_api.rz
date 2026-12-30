@@ -1,0 +1,41 @@
+import (
+    gui.state
+    gui.input
+    text
+)
+
+func gui_clipboard_set(txt string) {
+    var n i32 = i32(length(txt))
+    if n > 4096 {
+        n = 4096
+    }
+    for i := i32(0); i < n; i++ {
+        gui.paste_buffer[i] = txt[i]
+    }
+    gui.paste_buffer[n] = "\0"
+    gui.paste_length = n
+    if n > 0 {
+        gui_clipboard_copy(&gui.paste_buffer[0], n)
+    }
+}
+
+func gui_clipboard_get() string {
+    gui_clipboard_paste()
+    if gui.paste_length <= 0 {
+        return ""
+    }
+    gui.paste_buffer[gui.paste_length] = "\0"
+    return string(&gui.paste_buffer[0])
+}
+
+func gui_cut_event() {
+    gui_push_event(-GUI_EDIT_CUT)
+}
+
+func gui_copy_event() {
+    gui_push_event(-GUI_EDIT_COPY)
+}
+
+func gui_paste_event() {
+    gui_push_event(-GUI_EDIT_PASTE)
+}

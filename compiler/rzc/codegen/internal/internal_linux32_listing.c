@@ -9,6 +9,7 @@ static const char *listing_cpu_name(TargetCPU cpu) {
     switch (cpu) {
         case TARGET_CPU_I386: return "i386";
         case TARGET_CPU_ARM32: return "ARM32";
+        case TARGET_CPU_ARM32HF: return "ARM32HF";
         case TARGET_CPU_MIPS: return "MIPS32";
         case TARGET_CPU_MIPSEL: return "MIPSEL32";
         case TARGET_CPU_POWERPC: return "PowerPC32";

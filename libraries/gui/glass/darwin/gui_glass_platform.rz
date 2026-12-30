@@ -1,0 +1,153 @@
+import (
+    darwin.sys
+    gui.state
+    gui.window
+)
+
+func gui_darwin_vibrancy_material(mode i32) int {
+    if mode == GUI_VIBRANCY_ACRYLIC {
+        return 7
+    }
+    if mode == GUI_VIBRANCY_MICA {
+        return 15
+    }
+    if mode == GUI_VIBRANCY_HUD {
+        return 13
+    }
+    return 6
+}
+
+func gui_darwin_ensure_effect_view() int {
+    if gui_glass.effect_view != 0 {
+        return gui_glass.effect_view
+    }
+    if gui_darwin.window == 0 || gui_darwin.view == 0 || gui_darwin.is_ios {
+        return 0
+    }
+    var cls_effect int = darwin_objc_class("NSVisualEffectView")
+    if cls_effect == 0 {
+        return 0
+    }
+    var msg int = gui_darwin.objc_msg_send
+    var sel_init_frame int = darwin_objc_sel("initWithFrame:")
+    var sel_set_mask int = darwin_objc_sel("setAutoresizingMask:")
+    var sel_set_content int = darwin_objc_sel("setContentView:")
+    var sel_add_sub int = darwin_objc_sel("addSubview:")
+    var rect [4]float
+    var stret int = gui_darwin.objc_msg_send_stret != 0 ? gui_darwin.objc_msg_send_stret : msg
+    darwin_ccall_ret_rect(stret, gui_darwin.view, gui_darwin.sel_bounds, int(&rect[0]))
+    var alloc_ev int = darwin_ccall2(msg, cls_effect, gui_darwin.sel_alloc)
+    if alloc_ev == 0 {
+        return 0
+    }
+    var ev int = darwin_ccall_rect(msg, alloc_ev, sel_init_frame, rect[0], rect[1], rect[2], rect[3], 0, 0, 0)
+    if ev == 0 {
+        return 0
+    }
+    darwin_ccall3(msg, ev, sel_set_mask, 18)
+    darwin_ccall3(msg, gui_darwin.view, sel_set_mask, 18)
+    darwin_ccall3(msg, gui_darwin.window, sel_set_content, ev)
+    darwin_ccall3(msg, ev, sel_add_sub, gui_darwin.view)
+    gui_glass.effect_view = ev
+    return ev
+}
+
+func gui_set_window_vibrancy(mode i32) bool {
+    if mode < GUI_VIBRANCY_NONE || mode > GUI_VIBRANCY_HUD {
+        return false
+    }
+    gui_glass.vibrancy = mode
+    var transparent bool = mode != GUI_VIBRANCY_NONE
+    gui.transparent = transparent
+    if gui_darwin.objc_msg_send == 0 {
+        return true
+    }
+    var msg int = gui_darwin.objc_msg_send
+    if gui_darwin.is_ios {
+        if gui_darwin.layer != 0 {
+            var sel_set_opaque_ios int = darwin_objc_sel("setOpaque:")
+            if sel_set_opaque_ios != 0 {
+                darwin_ccall3(msg, gui_darwin.layer, sel_set_opaque_ios, transparent ? 0 : 1)
+            }
+        }
+        return true
+    }
+    if gui_darwin.window == 0 {
+        return true
+    }
+    var sel_set_opaque int = darwin_objc_sel("setOpaque:")
+    var sel_set_shadow int = darwin_objc_sel("setHasShadow:")
+    var sel_set_bg int = darwin_objc_sel("setBackgroundColor:")
+    var sel_set_hidden int = darwin_objc_sel("setHidden:")
+    if sel_set_opaque != 0 {
+        darwin_ccall3(msg, gui_darwin.window, sel_set_opaque, transparent ? 0 : 1)
+    }
+    if sel_set_shadow != 0 {
+        darwin_ccall3(msg, gui_darwin.window, sel_set_shadow, 1)
+    }
+    if transparent && sel_set_bg != 0 {
+        var cls_color int = darwin_objc_class("NSColor")
+        var sel_clear int = darwin_objc_sel("clearColor")
+        if cls_color != 0 && sel_clear != 0 {
+            var clear_color int = darwin_ccall2(msg, cls_color, sel_clear)
+            if clear_color != 0 {
+                darwin_ccall3(msg, gui_darwin.window, sel_set_bg, clear_color)
+            }
+        }
+    }
+    if !transparent {
+        if gui_glass.effect_view != 0 && sel_set_hidden != 0 {
+            darwin_ccall3(msg, gui_glass.effect_view, sel_set_hidden, 1)
+        }
+        return true
+    }
+    var ev int = gui_darwin_ensure_effect_view()
+    if ev == 0 {
+        return true
+    }
+    var sel_set_material int = darwin_objc_sel("setMaterial:")
+    var sel_set_blending int = darwin_objc_sel("setBlendingMode:")
+    var sel_set_state int = darwin_objc_sel("setState:")
+    if sel_set_hidden != 0 {
+        darwin_ccall3(msg, ev, sel_set_hidden, 0)
+    }
+    if sel_set_blending != 0 {
+        darwin_ccall3(msg, ev, sel_set_blending, 0)
+    }
+    if sel_set_state != 0 {
+        darwin_ccall3(msg, ev, sel_set_state, 1)
+    }
+    if sel_set_material != 0 {
+        darwin_ccall3(msg, ev, sel_set_material, gui_darwin_vibrancy_material(mode))
+    }
+    return true
+}
+
+func gui_set_window_opacity(opacity float) bool {
+    var clamped float = opacity
+    if clamped < 0.05 {
+        clamped = 0.05
+    }
+    if clamped > 1.0 {
+        clamped = 1.0
+    }
+    gui_glass.opacity = clamped
+    if gui_darwin.is_ios || gui_darwin.window == 0 || gui_darwin.objc_msg_send == 0 {
+        return true
+    }
+    var sel_set_alpha int = darwin_objc_sel("setAlphaValue:")
+    if sel_set_alpha != 0 {
+        darwin_ccall_f64_1(gui_darwin.objc_msg_send, gui_darwin.window, sel_set_alpha, clamped)
+    }
+    return true
+}
+
+func gui_open_floating_glass(title string, width i32, height i32) bool {
+    var options GuiWindowOptions = {GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT, GUI_TITLEBAR_NONE, 0}
+    if !gui_open_ex(title, width, height, options) {
+        return false
+    }
+    gui_set_window_vibrancy(GUI_VIBRANCY_GLASS)
+    gui_set_window_opacity(0.96)
+    return true
+}

@@ -8,7 +8,7 @@
 #include "common/arena.h"
 
 static bool align_wide_arg(TargetCPU cpu) {
-    return cpu == TARGET_CPU_ARM32 || cpu == TARGET_CPU_MIPS ||
+    return cpu == TARGET_CPU_ARM32 || cpu == TARGET_CPU_ARM32HF || cpu == TARGET_CPU_MIPS ||
            cpu == TARGET_CPU_MIPSEL || cpu == TARGET_CPU_POWERPC;
 }
 
@@ -16,7 +16,7 @@ static int c_arg_offset(TargetCPU cpu, int frame, int word) {
     if (cpu == TARGET_CPU_I386 || cpu == TARGET_CPU_M68K) {
         return frame + 20 + word * 4;
     }
-    if (cpu == TARGET_CPU_ARM32) {
+    if (cpu == TARGET_CPU_ARM32 || cpu == TARGET_CPU_ARM32HF) {
         return frame + 24 + word * 4;
     }
     if (cpu == TARGET_CPU_SPARC) {

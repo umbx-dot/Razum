@@ -22,6 +22,9 @@ typedef struct {
 
 TextBuffer emit_loong64_program(const Program *program, bool object, const char *shared_name);
 TextBuffer emit_s390x_program(const Program *program, bool object, const char *shared_name);
+TextBuffer emit_ppc64_program(const Program *program, bool little_endian, bool object, const char *shared_name);
+TextBuffer emit_mips64_program(const Program *program, bool little_endian, bool object, const char *shared_name);
+TextBuffer emit_sparc64_program(const Program *program, bool object, const char *shared_name);
 
 TextBuffer emit_elf64_relocatable(uint16_t machine, uint32_t e_flags, bool big_endian,
                                   const char *text, size_t text_len,

@@ -1,0 +1,154 @@
+func gui_glass_ensure_scratch(needed i32) *u32 {
+    if needed <= 0 {
+        return nil
+    }
+    if gui_glass.blur_scratch != nil && gui_glass.blur_scratch_cap >= needed {
+        return gui_glass.blur_scratch
+    }
+    var next_cap i32 = gui_glass.blur_scratch_cap > 0 ? gui_glass.blur_scratch_cap : 65536
+    for next_cap < needed {
+        if next_cap >= 1073741824 {
+            next_cap = needed
+            break
+        }
+        next_cap = next_cap * 2
+    }
+    var buffer *u32 = new(u32, int(next_cap))
+    if buffer == nil {
+        return nil
+    }
+    if gui_glass.blur_scratch != nil {
+        free(gui_glass.blur_scratch)
+    }
+    gui_glass.blur_scratch = buffer
+    gui_glass.blur_scratch_cap = next_cap
+    return buffer
+}
+
+func gui_glass_box_blur_h(src *u32, dst *u32, w i32, h i32, radius i32) {
+    var window i32 = radius * 2 + 1
+    var scale i32 = 65536 / window
+    for y := i32(0); y < h; y++ {
+        var row_off i32 = y * w
+        var first u32 = src[row_off]
+        var last u32 = src[row_off + w - 1]
+        var sum_a i32 = i32(first >> 24 & 255) * (radius + 1)
+        var sum_r i32 = i32(first >> 16 & 255) * (radius + 1)
+        var sum_g i32 = i32(first >> 8 & 255) * (radius + 1)
+        var sum_b i32 = i32(first & 255) * (radius + 1)
+        for i := i32(1); i <= radius; i++ {
+            var px u32 = src[row_off + (i < w ? i : w - 1)]
+            sum_a += i32(px >> 24 & 255)
+            sum_r += i32(px >> 16 & 255)
+            sum_g += i32(px >> 8 & 255)
+            sum_b += i32(px & 255)
+        }
+        for x := i32(0); x < w; x++ {
+            var out_a u32 = u32((sum_a * scale + 32768) >> 16)
+            var out_r u32 = u32((sum_r * scale + 32768) >> 16)
+            var out_g u32 = u32((sum_g * scale + 32768) >> 16)
+            var out_b u32 = u32((sum_b * scale + 32768) >> 16)
+            if out_a > 255 {
+                out_a = 255
+            }
+            if out_r > 255 {
+                out_r = 255
+            }
+            if out_g > 255 {
+                out_g = 255
+            }
+            if out_b > 255 {
+                out_b = 255
+            }
+            dst[row_off + x] = out_a << 24 | out_r << 16 | out_g << 8 | out_b
+            var add_x i32 = x + radius + 1
+            var sub_x i32 = x - radius
+            var add_px u32 = add_x < w ? src[row_off + add_x] : last
+            var sub_px u32 = sub_x >= 0 ? src[row_off + sub_x] : first
+            sum_a += i32(add_px >> 24 & 255) - i32(sub_px >> 24 & 255)
+            sum_r += i32(add_px >> 16 & 255) - i32(sub_px >> 16 & 255)
+            sum_g += i32(add_px >> 8 & 255) - i32(sub_px >> 8 & 255)
+            sum_b += i32(add_px & 255) - i32(sub_px & 255)
+        }
+    }
+}
+
+func gui_glass_box_blur_v(src *u32, dst *u32, w i32, h i32, radius i32) {
+    var window i32 = radius * 2 + 1
+    var scale i32 = 65536 / window
+    for x := i32(0); x < w; x++ {
+        var first u32 = src[x]
+        var last u32 = src[(h - 1) * w + x]
+        var sum_a i32 = i32(first >> 24 & 255) * (radius + 1)
+        var sum_r i32 = i32(first >> 16 & 255) * (radius + 1)
+        var sum_g i32 = i32(first >> 8 & 255) * (radius + 1)
+        var sum_b i32 = i32(first & 255) * (radius + 1)
+        for i := i32(1); i <= radius; i++ {
+            var py i32 = i < h ? i : h - 1
+            var px u32 = src[py * w + x]
+            sum_a += i32(px >> 24 & 255)
+            sum_r += i32(px >> 16 & 255)
+            sum_g += i32(px >> 8 & 255)
+            sum_b += i32(px & 255)
+        }
+        for y := i32(0); y < h; y++ {
+            var out_a u32 = u32((sum_a * scale + 32768) >> 16)
+            var out_r u32 = u32((sum_r * scale + 32768) >> 16)
+            var out_g u32 = u32((sum_g * scale + 32768) >> 16)
+            var out_b u32 = u32((sum_b * scale + 32768) >> 16)
+            if out_a > 255 {
+                out_a = 255
+            }
+            if out_r > 255 {
+                out_r = 255
+            }
+            if out_g > 255 {
+                out_g = 255
+            }
+            if out_b > 255 {
+                out_b = 255
+            }
+            dst[y * w + x] = out_a << 24 | out_r << 16 | out_g << 8 | out_b
+            var add_y i32 = y + radius + 1
+            var sub_y i32 = y - radius
+            var add_px u32 = add_y < h ? src[add_y * w + x] : last
+            var sub_px u32 = sub_y >= 0 ? src[sub_y * w + x] : first
+            sum_a += i32(add_px >> 24 & 255) - i32(sub_px >> 24 & 255)
+            sum_r += i32(add_px >> 16 & 255) - i32(sub_px >> 16 & 255)
+            sum_g += i32(add_px >> 8 & 255) - i32(sub_px >> 8 & 255)
+            sum_b += i32(add_px & 255) - i32(sub_px & 255)
+        }
+    }
+}
+
+func gui_glass_blur_extract(pixels *u32, buf_w i32, x0 i32, y0 i32, w i32, h i32, radius i32) *u32 {
+    if pixels == nil || w <= 0 || h <= 0 {
+        return nil
+    }
+    var count i32 = w * h
+    var scratch *u32 = gui_glass_ensure_scratch(count * 2)
+    if scratch == nil {
+        return nil
+    }
+    var temp *u32 = &scratch[count]
+    for y := i32(0); y < h; y++ {
+        var src_row i32 = (y0 + y) * buf_w + x0
+        var dst_row i32 = y * w
+        for x := i32(0); x < w; x++ {
+            scratch[dst_row + x] = pixels[src_row + x]
+        }
+    }
+    var r i32 = radius
+    if r < 1 {
+        return scratch
+    }
+    if r > 32 {
+        r = 32
+    }
+    gui_glass_box_blur_h(scratch, temp, w, h, r)
+    gui_glass_box_blur_v(temp, scratch, w, h, r)
+    var r2 i32 = r > 1 ? r / 2 : 1
+    gui_glass_box_blur_h(scratch, temp, w, h, r2)
+    gui_glass_box_blur_v(temp, scratch, w, h, r2)
+    return scratch
+}

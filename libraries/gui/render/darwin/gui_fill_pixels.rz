@@ -1,0 +1,5 @@
+func gui_fill_pixels(pixels *u32, size i32, color u32) {
+    for i := i32(0); i < size; i++ {
+        pixels[i] = color
+    }
+}

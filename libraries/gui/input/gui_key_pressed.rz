@@ -3,8 +3,13 @@ import (
 )
 
 func gui_key_pressed(key i32) bool {
-    if key < 0 || key >= 128 {
+    if key < 0 || key >= 256 {
         return false
     }
-    return (gui.key_bits[key / 32] & u32(1) << key % 32) != 0
+    if key < 128 {
+        if (gui.key_bits[key / 32] & (u32(1) << (key % 32))) != 0 {
+            return true
+        }
+    }
+    return (gui_input_ext.keys_pressed[key / 32] & (u32(1) << (key % 32))) != 0
 }

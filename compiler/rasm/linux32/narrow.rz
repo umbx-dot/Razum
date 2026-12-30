@@ -19,7 +19,7 @@ func linux32_narrow(code []byte, at i32, abi Elf32Abi, sign i32, bytes u32) i32 
         first = u32(byte_width ? (signed_value ? 12631567 : 12629519) : signed_value ? 12631823 : 12629775)
         width = 3
         break
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         if byte_width && !signed_value {
             first = 3791651071
         } else {

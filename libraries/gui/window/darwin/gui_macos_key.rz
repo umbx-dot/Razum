@@ -1,0 +1,41 @@
+import (
+    gui.state
+)
+
+func gui_macos_map_key(code i32) i32 {
+    switch code {
+    case 51:
+        return GUI_KEY_BACKSPACE
+    case 48:
+        return GUI_KEY_TAB
+    case 36, 76:
+        return GUI_KEY_ENTER
+    case 53:
+        return GUI_KEY_ESCAPE
+    case 117:
+        return GUI_KEY_DELETE
+    case 115:
+        return GUI_KEY_HOME
+    case 119:
+        return GUI_KEY_END
+    case 116:
+        return GUI_KEY_PAGE_UP
+    case 121:
+        return GUI_KEY_PAGE_DOWN
+    case 123:
+        return GUI_KEY_LEFT
+    case 124:
+        return GUI_KEY_RIGHT
+    case 125:
+        return GUI_KEY_DOWN
+    case 126:
+        return GUI_KEY_UP
+    case 0:
+        return GUI_KEY_A
+    case 8:
+        return GUI_KEY_C
+    case 9:
+        return GUI_KEY_V
+    }
+    return 0
+}

@@ -30,7 +30,7 @@ import (
 
 export func rzc_encode_linux32_library(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, symbols []EncoderObjectSymbol, names []byte, soname []byte, writable []byte, zero_fill i32, fixups []u64, target i32) i32 {
     var abi Elf32Abi = Elf32Abi(target)
-    if image.length > 2147483647 || target < 0 || target > i32(Elf32Abi.LOONG32) || zero_fill < 0 || writable.length > 2147483631 {
+    if image.length > 2147483647 || target < 0 || target > i32(Elf32Abi.ARM_EABI_HF) || zero_fill < 0 || writable.length > 2147483631 {
         return -1
     }
     var shared bool = soname.length != 0

@@ -6,4 +6,5 @@ func gui_clear_keys() {
     for index := i32(0); index < gui.key_bits.length; index++ {
         gui.key_bits[index] = 0
     }
+    gui_input_ext_end_frame()
 }

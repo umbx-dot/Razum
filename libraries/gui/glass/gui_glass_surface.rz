@@ -1,0 +1,200 @@
+import (
+    gui.state
+    math.real
+)
+
+func gui_glass_sdf(px float, py float, cx float, cy float, hw float, hh float, r float) float {
+    var dx float = fabs(px - cx) - (hw - r)
+    var dy float = fabs(py - cy) - (hh - r)
+    var ox float = dx > 0 ? dx : 0
+    var oy float = dy > 0 ? dy : 0
+    var outside float = sqrt(ox * ox + oy * oy)
+    var mx float = dx > dy ? dx : dy
+    var inside float = mx < 0 ? mx : 0
+    return outside + inside - r
+}
+
+func gui_glass_clamp_byte(v i32) u32 {
+    if v < 0 {
+        return 0
+    }
+    if v > 255 {
+        return 255
+    }
+    return u32(v)
+}
+
+func gui_glass_blend_over(dst u32, sr i32, sg i32, sb i32, sa i32, transparent bool) u32 {
+    if sa <= 0 {
+        return dst
+    }
+    if sa >= 255 {
+        return gui_glass_argb(255, sr, sg, sb)
+    }
+    var da i32 = i32(dst >> 24 & 255)
+    var dr i32 = i32(dst >> 16 & 255)
+    var dg i32 = i32(dst >> 8 & 255)
+    var db i32 = i32(dst & 255)
+    var inv i32 = 255 - sa
+    var out_r i32 = (sr * sa + dr * inv + 127) / 255
+    var out_g i32 = (sg * sa + dg * inv + 127) / 255
+    var out_b i32 = (sb * sa + db * inv + 127) / 255
+    var out_a i32 = transparent ? sa + (da * inv + 127) / 255 : 255
+    return gui_glass_clamp_byte(out_a) << 24 | gui_glass_clamp_byte(out_r) << 16 | gui_glass_clamp_byte(out_g) << 8 | gui_glass_clamp_byte(out_b)
+}
+
+func gui_glass_mix_color(a u32, b u32, alpha float) u32 {
+    if alpha <= 0 {
+        return a
+    }
+    if alpha >= 1 {
+        return b
+    }
+    var t i32 = i32(alpha * 255.0 + 0.5)
+    var inv i32 = 255 - t
+    var aa i32 = i32(a >> 24 & 255)
+    var ar i32 = i32(a >> 16 & 255)
+    var ag i32 = i32(a >> 8 & 255)
+    var ab i32 = i32(a & 255)
+    var ba i32 = i32(b >> 24 & 255)
+    var br i32 = i32(b >> 16 & 255)
+    var bg i32 = i32(b >> 8 & 255)
+    var bb i32 = i32(b & 255)
+    var oa i32 = (aa * inv + ba * t + 127) / 255
+    var or_c i32 = (ar * inv + br * t + 127) / 255
+    var og i32 = (ag * inv + bg * t + 127) / 255
+    var ob i32 = (ab * inv + bb * t + 127) / 255
+    return gui_glass_clamp_byte(oa) << 24 | gui_glass_clamp_byte(or_c) << 16 | gui_glass_clamp_byte(og) << 8 | gui_glass_clamp_byte(ob)
+}
+
+func gui_draw_glass_surface(pixels *u32, buf_w i32, buf_h i32, clip_l i32, clip_t i32, clip_r i32, clip_b i32, cmd *GuiCommand, dark bool, transparent bool) {
+    if pixels == nil || cmd == nil || cmd.width <= 0 || cmd.height <= 0 {
+        return
+    }
+    var x float = cmd.x
+    var y float = cmd.y
+    var w float = cmd.width
+    var h float = cmd.height
+    var hw float = w * 0.5
+    var hh float = h * 0.5
+    var cx float = x + hw
+    var cy float = y + hh
+    var radius float = cmd.radius
+    var shortest float = fmin(w, h) * 0.5
+    if radius > shortest {
+        radius = shortest
+    }
+    if radius < 0 {
+        radius = 0
+    }
+    var blur_r i32 = i32(cmd.stroke + 0.5)
+    if blur_r < 0 {
+        blur_r = 0
+    }
+    if blur_r > 32 {
+        blur_r = 32
+    }
+    var left i32 = i32(floor(x))
+    var top i32 = i32(floor(y))
+    var right i32 = i32(ceil(x + w))
+    var bottom i32 = i32(ceil(y + h))
+    if left < clip_l {
+        left = clip_l
+    }
+    if top < clip_t {
+        top = clip_t
+    }
+    if right > clip_r {
+        right = clip_r
+    }
+    if bottom > clip_b {
+        bottom = clip_b
+    }
+    if left < 0 {
+        left = 0
+    }
+    if top < 0 {
+        top = 0
+    }
+    if right > buf_w {
+        right = buf_w
+    }
+    if bottom > buf_h {
+        bottom = buf_h
+    }
+    if right <= left || bottom <= top {
+        return
+    }
+    var halo i32 = blur_r > 0 ? (blur_r < 16 ? blur_r : 16) : 0
+    var bx0 i32 = left - halo
+    var by0 i32 = top - halo
+    var bx1 i32 = right + halo
+    var by1 i32 = bottom + halo
+    if bx0 < 0 {
+        bx0 = 0
+    }
+    if by0 < 0 {
+        by0 = 0
+    }
+    if bx1 > buf_w {
+        bx1 = buf_w
+    }
+    if by1 > buf_h {
+        by1 = buf_h
+    }
+    var bw i32 = bx1 - bx0
+    var bh i32 = by1 - by0
+    var blurred *u32 = blur_r > 0 ? gui_glass_blur_extract(pixels, buf_w, bx0, by0, bw, bh, blur_r) : nil
+    var tint_a i32 = i32(cmd.color >> 24 & 255)
+    var tint_r i32 = i32(cmd.color >> 16 & 255)
+    var tint_g i32 = i32(cmd.color >> 8 & 255)
+    var tint_b i32 = i32(cmd.color & 255)
+    var inv_h float = h > 1.0 ? 1.0 / h : 1.0
+    var rim_base float = dark ? 115.0 : 195.0
+    for py := i32(top); py < bottom; py++ {
+        var fy float = float(py) + 0.5
+        var v float = (fy - y) * inv_h
+        if v < 0 {
+            v = 0
+        }
+        if v > 1 {
+            v = 1
+        }
+        var sheen_top float = 1.0 - v
+        var sheen_a i32 = i32(sheen_top * sheen_top * (dark ? 38.0 : 62.0))
+        var cool_a i32 = i32(v * v * (dark ? 28.0 : 18.0))
+        var row_idx i32 = py * buf_w
+        var blur_row i32 = (py - by0) * bw
+        for px := i32(left); px < right; px++ {
+            var fx float = float(px) + 0.5
+            var d float = gui_glass_sdf(fx, fy, cx, cy, hw, hh, radius)
+            if d >= 0.75 {
+                continue
+            }
+            var cov float = d <= -0.75 ? 1.0 : (0.75 - d) / 1.5
+            var idx i32 = row_idx + px
+            var orig u32 = pixels[idx]
+            var glass u32 = blurred != nil ? blurred[blur_row + (px - bx0)] : orig
+            glass = gui_glass_blend_over(glass, tint_r, tint_g, tint_b, tint_a, transparent)
+            if sheen_a > 0 {
+                glass = gui_glass_blend_over(glass, 255, 255, 255, sheen_a, transparent)
+            }
+            if cool_a > 0 {
+                glass = gui_glass_blend_over(glass, 14, 22, 42, cool_a, transparent)
+            }
+            if d > -1.75 && d < 0.25 {
+                var rim_w float = 1.0 - fabs(d + 0.75)
+                if rim_w > 0 {
+                    var light float = (1.0 - v) * 0.75 + (1.0 - (fx - x) / w) * 0.25
+                    var rim_a i32 = i32(rim_w * (rim_base * (0.28 + 0.72 * light)))
+                    glass = gui_glass_blend_over(glass, 255, 255, 255, rim_a, transparent)
+                }
+            }
+            if cov >= 0.999 {
+                pixels[idx] = glass
+            } else {
+                pixels[idx] = gui_glass_mix_color(orig, glass, cov)
+            }
+        }
+    }
+}

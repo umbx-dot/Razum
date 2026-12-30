@@ -1,6 +1,7 @@
 import (
     gui.state
     gui.theme
+    gui.glass
     windows
 )
 
@@ -25,6 +26,26 @@ func gui_render() {
                 gui_rounded_path(command.x, command.y, command.width, command.height, command.radius)
                 GdipFillPath(graphics, gui.brush, gui.path)
             }
+        } else if kind == GUI_GLASS {
+            var glass_r float = command.radius > 0 ? command.radius : 12.0
+            GdipSetSolidFillColor(gui.brush, command.color)
+            gui_rounded_path(command.x, command.y, command.width, command.height, glass_r)
+            GdipFillPath(graphics, gui.brush, gui.path)
+            var sheen_h float = command.height * 0.42
+            if sheen_h > 56.0 {
+                sheen_h = 56.0
+            }
+            if sheen_h > 4.0 && command.width > 8.0 {
+                var sheen_alpha i32 = gui.dark ? 28 : 48
+                GdipSetSolidFillColor(gui.brush, gui_glass_argb(sheen_alpha, 255, 255, 255))
+                gui_rounded_path(command.x + 1.0, command.y + 1.0, command.width - 2.0, sheen_h, glass_r > 1.0 ? glass_r - 1.0 : 1.0)
+                GdipFillPath(graphics, gui.brush, gui.path)
+            }
+            var rim_alpha i32 = gui.dark ? 115 : 175
+            GdipSetPenColor(gui.pen, gui_glass_argb(rim_alpha, 255, 255, 255))
+            GdipSetPenWidth(gui.pen, f32(1.0))
+            gui_rounded_path(command.x + 0.5, command.y + 0.5, command.width - 1.0, command.height - 1.0, glass_r > 0.5 ? glass_r - 0.5 : 0.5)
+            GdipDrawPath(graphics, gui.pen, gui.path)
         } else if kind == GUI_SHADOW {
             GdipSetSolidFillColor(gui.brush, gui_fade(command.color, 0.17999999999999999))
             for layer := i32(1); layer <= 6; layer++ {

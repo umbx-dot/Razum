@@ -1,0 +1,43 @@
+import (
+    gui.state
+    gui.window
+)
+
+func gui_set_window_vibrancy(mode i32) bool {
+    if mode < GUI_VIBRANCY_NONE || mode > GUI_VIBRANCY_HUD {
+        return false
+    }
+    gui_glass.vibrancy = mode
+    var want_transparent bool = mode != GUI_VIBRANCY_NONE
+    if (gui.window_flags & GUI_WINDOW_TRANSPARENT) != 0 || gui.transparent {
+        gui.transparent = want_transparent
+        if want_transparent {
+            gui.window_background = gui.window_background & 16777215
+        }
+    }
+    return true
+}
+
+func gui_set_window_opacity(opacity float) bool {
+    var clamped float = opacity
+    if clamped < 0.05 {
+        clamped = 0.05
+    }
+    if clamped > 1.0 {
+        clamped = 1.0
+    }
+    gui_glass.opacity = clamped
+    var alpha u32 = u32(clamped * 255.0 + 0.5)
+    gui.window_background = (gui.window_background & 16777215) | (alpha << 24)
+    return true
+}
+
+func gui_open_floating_glass(title string, width i32, height i32) bool {
+    var options GuiWindowOptions = {GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT, GUI_TITLEBAR_NONE, 0}
+    if !gui_open_ex(title, width, height, options) {
+        return false
+    }
+    gui_set_window_vibrancy(GUI_VIBRANCY_GLASS)
+    gui_set_window_opacity(0.96)
+    return true
+}

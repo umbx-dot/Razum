@@ -13,7 +13,7 @@ export func rzc_target_cpu_from_name(name *byte, length int, has_linux32 i32) i3
     if cpu_eq(name, length, "x64") || cpu_eq(name, length, "amd64") {
         return 0
     }
-    if cpu_eq(name, length, "arm64") {
+    if cpu_eq(name, length, "arm64") || cpu_eq(name, length, "aarch64") {
         return 1
     }
     if cpu_eq(name, length, "riscv64") {
@@ -22,51 +22,72 @@ export func rzc_target_cpu_from_name(name *byte, length int, has_linux32 i32) i3
     if cpu_eq(name, length, "wasm32") {
         return 3
     }
-    if cpu_eq(name, length, "loong64") || cpu_eq(name, length, "loongarch64") {
+    if cpu_eq(name, length, "wasm64") {
         return 4
     }
-    if cpu_eq(name, length, "s390x") {
+    if cpu_eq(name, length, "loong64") || cpu_eq(name, length, "loongarch64") {
         return 5
     }
-    if has_linux32 == 0 {
+    if cpu_eq(name, length, "s390x") {
         return 6
+    }
+    if cpu_eq(name, length, "ppc64") || cpu_eq(name, length, "powerpc64") {
+        return 7
+    }
+    if cpu_eq(name, length, "ppc64le") || cpu_eq(name, length, "powerpc64le") {
+        return 8
+    }
+    if cpu_eq(name, length, "mips64") {
+        return 9
+    }
+    if cpu_eq(name, length, "mips64le") {
+        return 10
+    }
+    if cpu_eq(name, length, "sparc64") {
+        return 11
+    }
+    if has_linux32 == 0 {
+        return 12
     }
     if cpu_eq(name, length, "i486") || cpu_eq(name, length, "i586") ||
        cpu_eq(name, length, "i686") || cpu_eq(name, length, "i386") ||
        cpu_eq(name, length, "386") || cpu_eq(name, length, "x86") {
-        return 6
+        return 12
     }
     if cpu_eq(name, length, "armv4l") || cpu_eq(name, length, "armv5l") ||
        cpu_eq(name, length, "armv6l") || cpu_eq(name, length, "armv7l") ||
        cpu_eq(name, length, "armv7") || cpu_eq(name, length, "arm") {
-        return 7
-    }
-    if cpu_eq(name, length, "mips") {
-        return 8
-    }
-    if cpu_eq(name, length, "mipsel") {
-        return 9
-    }
-    if cpu_eq(name, length, "powerpc") || cpu_eq(name, length, "powerpc-440fp") {
-        return 10
-    }
-    if cpu_eq(name, length, "m68k") {
-        return 11
-    }
-    if cpu_eq(name, length, "sh4") {
-        return 12
-    }
-    if cpu_eq(name, length, "sparc") {
         return 13
     }
-    if cpu_eq(name, length, "arc700") {
+    if cpu_eq(name, length, "mips") {
         return 14
     }
-    if cpu_eq(name, length, "riscv32") {
+    if cpu_eq(name, length, "mipsel") {
         return 15
     }
-    if cpu_eq(name, length, "loong32") || cpu_eq(name, length, "loongarch32") {
+    if cpu_eq(name, length, "powerpc") || cpu_eq(name, length, "powerpc-440fp") {
         return 16
     }
-    return 17
+    if cpu_eq(name, length, "m68k") {
+        return 17
+    }
+    if cpu_eq(name, length, "sh4") {
+        return 18
+    }
+    if cpu_eq(name, length, "sparc") {
+        return 19
+    }
+    if cpu_eq(name, length, "arc700") {
+        return 20
+    }
+    if cpu_eq(name, length, "riscv32") {
+        return 21
+    }
+    if cpu_eq(name, length, "loong32") || cpu_eq(name, length, "loongarch32") {
+        return 22
+    }
+    if cpu_eq(name, length, "armv7hf") || cpu_eq(name, length, "armhf") || cpu_eq(name, length, "armv7eabihf") {
+        return 23
+    }
+    return 24
 }

@@ -1,0 +1,72 @@
+#include "codegen/elf64/ppc64/ppc_internal.h"
+
+void ppc_emit_rt_input(PPCCtx *ctx) {
+    ppc_bind_label(ctx, ctx->rt_read_input);
+    ppc_mr(ctx, PPC_A3, PPC_A0);
+    ppc_mr(ctx, PPC_A4, PPC_A1);
+    int ri_eof = ppc_new_label(ctx);
+    int ri_loop = ppc_new_label(ctx);
+    int ri_end = ppc_new_label(ctx);
+    ppc_cmpdi(ctx, PPC_A4, 0);
+    ppc_bcond(ctx, 2, true, ri_eof);
+    ppc_addi(ctx, PPC_A4, PPC_A4, -1);
+    ppc_li64(ctx, PPC_A5, 0);
+    ppc_bind_label(ctx, ri_loop);
+    ppc_cmpd(ctx, PPC_A5, PPC_A4);
+    ppc_bcond(ctx, 0, false, ri_end);
+    ppc_sp_alloc(ctx, 16);
+    ppc_li64(ctx, PPC_A0, 0);
+    ppc_mr(ctx, PPC_A1, PPC_SP);
+    ppc_li64(ctx, PPC_A2, 1);
+    ppc_li64(ctx, PPC_R0, 3);
+    ppc_syscall(ctx);
+    ppc_lbz(ctx, PPC_A6, PPC_SP, 0);
+    ppc_sp_free(ctx, 16);
+    ppc_cmpdi(ctx, PPC_A0, 0);
+    ppc_bcond(ctx, 1, false, ri_end);
+    ppc_cmpldi(ctx, PPC_A6, '\n');
+    ppc_bcond(ctx, 2, true, ri_end);
+    ppc_add(ctx, PPC_T1, PPC_A3, PPC_A5);
+    ppc_stb(ctx, PPC_A6, PPC_T1, 0);
+    ppc_addi(ctx, PPC_A5, PPC_A5, 1);
+    ppc_b(ctx, ri_loop);
+    ppc_bind_label(ctx, ri_end);
+    ppc_add(ctx, PPC_T1, PPC_A3, PPC_A5);
+    ppc_li64(ctx, PPC_T0, 0);
+    ppc_stb(ctx, PPC_T0, PPC_T1, 0);
+    ppc_li64(ctx, PPC_A0, 1);
+    ppc_emit(ctx, 0x4E800020u);
+    ppc_bind_label(ctx, ri_eof);
+    ppc_li64(ctx, PPC_A0, 0);
+    ppc_emit(ctx, 0x4E800020u);
+
+    ppc_bind_label(ctx, ctx->rt_read_int);
+    ppc_mr(ctx, PPC_T0, PPC_SP);
+    ppc_sp_alloc(ctx, 80);
+    ppc_emit(ctx, (31u << 26) | 0x000802A6u);
+    ppc_std(ctx, PPC_R0, PPC_T0, -8);
+    ppc_mr(ctx, PPC_A0, PPC_SP);
+    ppc_li64(ctx, PPC_A1, 64);
+    ppc_bl(ctx, ctx->rt_read_input);
+    ppc_mr(ctx, PPC_A0, PPC_SP);
+    ppc_bl(ctx, ctx->rt_parse_int);
+    ppc_ld(ctx, PPC_R0, PPC_SP, 72);
+    ppc_emit(ctx, (31u << 26) | 0x000803A6u);
+    ppc_sp_free(ctx, 80);
+    ppc_emit(ctx, 0x4E800020u);
+
+    ppc_bind_label(ctx, ctx->rt_read_double);
+    ppc_mr(ctx, PPC_T0, PPC_SP);
+    ppc_sp_alloc(ctx, 80);
+    ppc_emit(ctx, (31u << 26) | 0x000802A6u);
+    ppc_std(ctx, PPC_R0, PPC_T0, -8);
+    ppc_mr(ctx, PPC_A0, PPC_SP);
+    ppc_li64(ctx, PPC_A1, 64);
+    ppc_bl(ctx, ctx->rt_read_input);
+    ppc_mr(ctx, PPC_A0, PPC_SP);
+    ppc_bl(ctx, ctx->rt_parse_double);
+    ppc_ld(ctx, PPC_R0, PPC_SP, 72);
+    ppc_emit(ctx, (31u << 26) | 0x000803A6u);
+    ppc_sp_free(ctx, 80);
+    ppc_emit(ctx, 0x4E800020u);
+}

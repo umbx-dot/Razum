@@ -3,8 +3,11 @@ import (
 )
 
 func gui_note_key(key i32) {
-    if key < 0 || key >= 128 {
+    if key < 0 || key >= 256 {
         return
     }
-    gui.key_bits[key / 32] = gui.key_bits[key / 32] | u32(1) << key % 32
+    if key < 128 {
+        gui.key_bits[key / 32] = gui.key_bits[key / 32] | (u32(1) << (key % 32))
+    }
+    gui_note_key_down(key)
 }

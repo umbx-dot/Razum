@@ -1,0 +1,12 @@
+import (
+    gui.state
+)
+
+func gui_present() {
+    if gui.offscreen || gui.quit {
+        return
+    }
+    if gui_darwin.layer != 0 {
+        darwin_cg_present_layer(gui_darwin.layer)
+    }
+}

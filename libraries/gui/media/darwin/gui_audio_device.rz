@@ -1,0 +1,115 @@
+import (
+    darwin.sys
+)
+
+type DarwinAudioDesc struct {
+    sample_rate float
+    format_id u32
+    format_flags u32
+    bytes_per_packet u32
+    frames_per_packet u32
+    bytes_per_frame u32
+    channels_per_frame u32
+    bits_per_channel u32
+    reserved u32
+}
+
+type GuiDarwinAudioDevice struct {
+    loaded bool
+    opened bool
+    lib int
+    fn_new_output int
+    fn_alloc_buf int
+    fn_enqueue_buf int
+    fn_start int
+    fn_stop int
+    fn_dispose int
+    queue int
+}
+
+var gui_darwin_audio GuiDarwinAudioDevice
+
+func gui_darwin_audio_load() bool {
+    if gui_darwin_audio.loaded {
+        return gui_darwin_audio.fn_new_output != 0
+    }
+    gui_darwin_audio.loaded = true
+    gui_darwin_audio.lib = darwin_dlopen(int((*char)("/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox")), 2)
+    if gui_darwin_audio.lib == 0 {
+        return false
+    }
+    gui_darwin_audio.fn_new_output = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueNewOutput")))
+    gui_darwin_audio.fn_alloc_buf = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueAllocateBuffer")))
+    gui_darwin_audio.fn_enqueue_buf = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueEnqueueBuffer")))
+    gui_darwin_audio.fn_start = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueStart")))
+    gui_darwin_audio.fn_stop = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueStop")))
+    gui_darwin_audio.fn_dispose = darwin_dlsym(gui_darwin_audio.lib, int((*char)("AudioQueueDispose")))
+    return gui_darwin_audio.fn_new_output != 0 && gui_darwin_audio.fn_alloc_buf != 0 && gui_darwin_audio.fn_enqueue_buf != 0
+}
+
+func gui_audio_device_open(sample_rate i32) bool {
+    if gui_darwin_audio.opened {
+        gui_audio_device_close()
+    }
+    if !gui_darwin_audio_load() {
+        return false
+    }
+    var desc DarwinAudioDesc
+    desc.sample_rate = float(sample_rate > 0 ? sample_rate : 44100)
+    desc.format_id = 1819304813
+    desc.format_flags = 12
+    desc.bytes_per_packet = 4
+    desc.frames_per_packet = 1
+    desc.bytes_per_frame = 4
+    desc.channels_per_frame = 2
+    desc.bits_per_channel = 16
+    desc.reserved = 0
+    var queue int = 0
+    var err int = darwin_ccall6(gui_darwin_audio.fn_new_output, int(&desc), 0, 0, 0, 0, int(&queue))
+    if err != 0 || queue == 0 {
+        return false
+    }
+    gui_darwin_audio.queue = queue
+    if gui_darwin_audio.fn_start != 0 {
+        darwin_ccall2(gui_darwin_audio.fn_start, queue, 0)
+    }
+    gui_darwin_audio.opened = true
+    return true
+}
+
+func gui_audio_device_write(samples *i16, frames i32) bool {
+    if !gui_darwin_audio.opened || gui_darwin_audio.queue == 0 || samples == nil || frames <= 0 {
+        return false
+    }
+    var byte_size i32 = frames * 4
+    var buf_ptr int = 0
+    if darwin_ccall3(gui_darwin_audio.fn_alloc_buf, gui_darwin_audio.queue, int(byte_size), int(&buf_ptr)) != 0 || buf_ptr == 0 {
+        return false
+    }
+    var data_field *int = (*int)(buf_ptr + 8)
+    var data_ptr int = data_field[0]
+    if data_ptr == 0 {
+        return false
+    }
+    var dst *i16 = (*i16)(data_ptr)
+    var count i32 = frames * 2
+    for i := i32(0); i < count; i++ {
+        dst[i] = samples[i]
+    }
+    var size_field *u32 = (*u32)(buf_ptr + 16)
+    size_field[0] = u32(byte_size)
+    return darwin_ccall4(gui_darwin_audio.fn_enqueue_buf, gui_darwin_audio.queue, buf_ptr, 0, 0) == 0
+}
+
+func gui_audio_device_close() {
+    if gui_darwin_audio.opened && gui_darwin_audio.queue != 0 {
+        if gui_darwin_audio.fn_stop != 0 {
+            darwin_ccall2(gui_darwin_audio.fn_stop, gui_darwin_audio.queue, 1)
+        }
+        if gui_darwin_audio.fn_dispose != 0 {
+            darwin_ccall2(gui_darwin_audio.fn_dispose, gui_darwin_audio.queue, 1)
+        }
+    }
+    gui_darwin_audio.queue = 0
+    gui_darwin_audio.opened = false
+}

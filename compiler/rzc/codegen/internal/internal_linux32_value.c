@@ -117,18 +117,29 @@ bool internal_linux32_value(InternalProgram *program, const Expression *value, V
             return false;
         }
         if (type == TYPE_BOOL) {
-            const Function *cmp = program->runtime_libraries == NULL ? NULL :
-                                  find_function(program->runtime_libraries, "sf_cmp64");
-            if (cmp == NULL || program->spills >= 31) {
-                return false;
+            if (program->cpu == TARGET_CPU_ARM32HF) {
+                if (program->spills >= 31) {
+                    return false;
+                }
+                internal_linux32_push_wide(program);
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+                internal_instruction(program, ENCODER_ARM32_VFP, 7, 0);
+                program->spills--;
+            } else {
+                const Function *cmp = program->runtime_libraries == NULL ? NULL :
+                                      find_function(program->runtime_libraries, "sf_cmp64");
+                if (cmp == NULL || program->spills >= 31) {
+                    return false;
+                }
+                internal_linux32_push_wide(program);
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+                internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+                internal_linux32_push_wide(program);
+                internal_call(program, internal_function_label(program, cmp));
+                program->spills -= 2;
+                internal_instruction(program, ENCODER_ADD_RSP, 0, 16);
             }
-            internal_linux32_push_wide(program);
-            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
-            internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
-            internal_linux32_push_wide(program);
-            internal_call(program, internal_function_label(program, cmp));
-            program->spills -= 2;
-            internal_instruction(program, ENCODER_ADD_RSP, 0, 16);
             int done = internal_label(program);
             internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
             internal_instruction(program, ENCODER_JUMP_IF, done, ENCODER_EQUAL);

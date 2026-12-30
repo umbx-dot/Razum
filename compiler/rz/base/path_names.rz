@@ -56,7 +56,10 @@ func rz_parent(path string) string {
 
 func rz_platform(platform i32, architecture i32) string {
     if platform == RZ_WASI {
-        return "wasip1-wasm"
+        return architecture == RZ_WASM64 ? "wasm64" : "wasip1-wasm"
+    }
+    if platform == RZ_WASIP2 {
+        return "wasip2-wasm"
     }
     if platform == RZ_DARWIN {
         return architecture == RZ_X64 ? "darwin-x64" : "darwin-arm64"
@@ -66,6 +69,36 @@ func rz_platform(platform i32, architecture i32) string {
     }
     if platform == RZ_IOS_SIM {
         return architecture == RZ_X64 ? "ios-sim-x64" : "ios-sim-arm64"
+    }
+    if platform == RZ_TVOS {
+        return "tvos-arm64"
+    }
+    if platform == RZ_TVOS_SIM {
+        return architecture == RZ_X64 ? "tvos-sim-x64" : "tvos-sim-arm64"
+    }
+    if platform == RZ_WATCHOS {
+        return "watchos-arm64"
+    }
+    if platform == RZ_WATCHOS_SIM {
+        return architecture == RZ_X64 ? "watchos-sim-x64" : "watchos-sim-arm64"
+    }
+    if platform == RZ_VISIONOS {
+        return "visionos-arm64"
+    }
+    if platform == RZ_VISIONOS_SIM {
+        return "visionos-sim-arm64"
+    }
+    if platform == RZ_FREEBSD {
+        return architecture == RZ_ARM64 ? "freebsd-arm64" : architecture == RZ_RISCV64 ? "freebsd-riscv64" : "freebsd-x64"
+    }
+    if platform == RZ_OPENBSD {
+        return architecture == RZ_ARM64 ? "openbsd-arm64" : "openbsd-x64"
+    }
+    if platform == RZ_NETBSD {
+        return architecture == RZ_ARM64 ? "netbsd-arm64" : "netbsd-x64"
+    }
+    if platform == RZ_UEFI {
+        return architecture == RZ_ARM64 ? "uefi-arm64" : "uefi-x64"
     }
     if platform == RZ_WINDOWS {
         if architecture == RZ_I686 {
@@ -151,12 +184,29 @@ func rz_platform(platform i32, architecture i32) string {
     if architecture == RZ_S390X {
         return "linux-s390x"
     }
+    if architecture == RZ_PPC64 {
+        return "linux-ppc64"
+    }
+    if architecture == RZ_PPC64LE {
+        return "linux-ppc64le"
+    }
+    if architecture == RZ_MIPS64 {
+        return "linux-mips64"
+    }
+    if architecture == RZ_MIPS64LE {
+        return "linux-mips64le"
+    }
+    if architecture == RZ_SPARC64 {
+        return "linux-sparc64"
+    }
+    if architecture == RZ_ARMV7HF {
+        return "linux-armv7hf"
+    }
     return platform == RZ_WINDOWS ? "windows-x64" : "linux-x64"
 }
 
 func rz_platform_name(platform i32, architecture i32) string {
-    if platform == RZ_WASI || platform == RZ_ANDROID || platform == RZ_DARWIN ||
-       platform == RZ_IOS || platform == RZ_IOS_SIM || architecture != RZ_X64 {
+    if platform != RZ_WINDOWS && platform != RZ_LINUX || architecture != RZ_X64 {
         return rz_platform(platform, architecture)
     }
     return platform == RZ_WINDOWS ? "windows" : "linux"
@@ -166,7 +216,10 @@ func rz_exe_suffix(platform i32) string {
     if platform == RZ_WINDOWS {
         return ".exe"
     }
-    if platform == RZ_WASI {
+    if platform == RZ_UEFI {
+        return ".efi"
+    }
+    if platform == RZ_WASI || platform == RZ_WASIP2 {
         return ".wasm"
     }
     return ""

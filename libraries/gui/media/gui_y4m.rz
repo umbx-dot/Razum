@@ -1,0 +1,110 @@
+import (
+    os
+)
+
+func gui_y4m_parse_int(data []byte, pos *int) i32 {
+    var val i32 = 0
+    for *pos < data.length && data[*pos] >= 48 && data[*pos] <= 57 {
+        val = val * 10 + i32(data[*pos] - 48)
+        *pos++
+    }
+    return val
+}
+
+func gui_y4m_is_frame(data []byte, pos int) bool {
+    if pos + 5 > data.length {
+        return false
+    }
+    return data[pos] == 70 && data[pos + 1] == 82 && data[pos + 2] == 65 && data[pos + 3] == 77 && data[pos + 4] == 69
+}
+
+func gui_video_open(path string) *GuiVideo {
+    data, err := os__ReadBytes(path)
+    if err != nil || data.length < 16 {
+        return nil
+    }
+    if data[0] != 89 || data[1] != 85 || data[2] != 86 || data[3] != 52 || data[4] != 77 {
+        return nil
+    }
+    var pos int = 10
+    var w i32 = 0
+    var h i32 = 0
+    var fnum i32 = 30
+    var fden i32 = 1
+    for pos < data.length && data[pos] != 10 {
+        var tag byte = data[pos]
+        pos++
+        if tag == 87 {
+            w = gui_y4m_parse_int(data, &pos)
+        } else if tag == 72 {
+            h = gui_y4m_parse_int(data, &pos)
+        } else if tag == 70 {
+            fnum = gui_y4m_parse_int(data, &pos)
+            if pos < data.length && data[pos] == 58 {
+                pos++
+                fden = gui_y4m_parse_int(data, &pos)
+            }
+        }
+        for pos < data.length && data[pos] != 32 && data[pos] != 10 {
+            pos++
+        }
+        if pos < data.length && data[pos] == 32 {
+            pos++
+        }
+    }
+    if pos >= data.length || w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+        return nil
+    }
+    pos++
+    var fps float = fnum > 0 && fden > 0 ? float(fnum) / float(fden) : 30.0
+    var uv_w i32 = (w + 1) / 2
+    var uv_h i32 = (h + 1) / 2
+    var frame_bytes int = int(w) * int(h) + 2 * int(uv_w) * int(uv_h)
+    var count i32 = 0
+    var scan int = pos
+    for scan + 6 + frame_bytes <= data.length && gui_y4m_is_frame(data, scan) {
+        for scan < data.length && data[scan] != 10 {
+            scan++
+        }
+        if scan >= data.length {
+            break
+        }
+        scan++
+        if scan + frame_bytes > data.length {
+            break
+        }
+        count++
+        scan += frame_bytes
+    }
+    if count <= 0 {
+        return nil
+    }
+    var out *GuiVideo = gui_video_create(w, h, fps)
+    if out == nil || out.pixels == nil {
+        return nil
+    }
+    var raw *byte = new(byte, int(count) * frame_bytes)
+    if raw == nil {
+        gui_video_close(out)
+        return nil
+    }
+    var read_pos int = pos
+    for f := i32(0); f < count; f++ {
+        for read_pos < data.length && data[read_pos] != 10 {
+            read_pos++
+        }
+        read_pos++
+        var dst int = int(f) * frame_bytes
+        for b := 0; b < frame_bytes; b++ {
+            raw[dst + b] = data[read_pos + b]
+        }
+        read_pos += frame_bytes
+    }
+    out.frames = raw
+    out.frame_stride = i32(frame_bytes)
+    out.frame_count = count
+    out.duration = float(count) / fps
+    out.format = GUI_VIDEO_Y4M
+    gui_video_decode_frame(out, 0)
+    return out
+}

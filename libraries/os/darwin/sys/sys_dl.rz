@@ -1,0 +1,181 @@
+func darwin_dlopen(path int, mode int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .path]
+        mov rsi, qword [rsp + 16 + .mode]
+        call rz@darwin_dlopen
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_dlsym(handle int, symbol int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .handle]
+        mov rsi, qword [rsp + 16 + .symbol]
+        call rz@darwin_dlsym
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_dlclose(handle int) int {
+    asm {
+        push rsi
+        push rdi
+        mov rdi, qword [rsp + 16 + .handle]
+        call rz@darwin_dlclose
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall6(fn int, a0 int, a1 int, a2 int, a3 int, a4 int, a5 int) int {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .a0]
+        mov rsi, qword [rsp + 16 + .a1]
+        mov rdx, qword [rsp + 16 + .a2]
+        mov rcx, qword [rsp + 16 + .a3]
+        mov r8, qword [rsp + 16 + .a4]
+        mov r9, qword [rsp + 16 + .a5]
+        call rz@darwin_ccall0
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall0(fn int) int {
+    return darwin_ccall6(fn, 0, 0, 0, 0, 0, 0)
+}
+
+func darwin_ccall1(fn int, a0 int) int {
+    return darwin_ccall6(fn, a0, 0, 0, 0, 0, 0)
+}
+
+func darwin_ccall2(fn int, a0 int, a1 int) int {
+    return darwin_ccall6(fn, a0, a1, 0, 0, 0, 0)
+}
+
+func darwin_ccall3(fn int, a0 int, a1 int, a2 int) int {
+    return darwin_ccall6(fn, a0, a1, a2, 0, 0, 0)
+}
+
+func darwin_ccall4(fn int, a0 int, a1 int, a2 int, a3 int) int {
+    return darwin_ccall6(fn, a0, a1, a2, a3, 0, 0)
+}
+
+func darwin_ccall5(fn int, a0 int, a1 int, a2 int, a3 int, a4 int) int {
+    return darwin_ccall6(fn, a0, a1, a2, a3, a4, 0)
+}
+
+func darwin_ccall_f64_1(fn int, a0 int, a1 int, f0 float) int {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .a0]
+        mov rsi, qword [rsp + 16 + .a1]
+        movsd xmm0, qword [rsp + 16 + .f0]
+        call rz@darwin_ccall0
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall_ret_f64(fn int, a0 int, a1 int) float {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .a0]
+        mov rsi, qword [rsp + 16 + .a1]
+        call rz@darwin_ccall0
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall_ret_point(fn int, a0 int, a1 int, out_x int, out_y int) {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .a0]
+        mov rsi, qword [rsp + 16 + .a1]
+        mov rdx, qword [rsp + 16 + .out_x]
+        mov rcx, qword [rsp + 16 + .out_y]
+        call rz@darwin_ccall_ret_point
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall_ret_rect(fn int, a0 int, a1 int, out_rect int) {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .out_rect]
+        mov rsi, qword [rsp + 16 + .a0]
+        mov rdx, qword [rsp + 16 + .a1]
+        call rz@darwin_ccall0
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall_rect(fn int, a0 int, a1 int, x float, y float, w float, h float, a2 int, a3 int, a4 int) int {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .a0]
+        mov rsi, qword [rsp + 16 + .a1]
+        mov rdx, qword [rsp + 16 + .a2]
+        mov rcx, qword [rsp + 16 + .a3]
+        mov r8, qword [rsp + 16 + .a4]
+        movsd xmm0, qword [rsp + 16 + .x]
+        movsd xmm1, qword [rsp + 16 + .y]
+        movsd xmm2, qword [rsp + 16 + .w]
+        movsd xmm3, qword [rsp + 16 + .h]
+        call rz@darwin_ccall_rect
+        pop rdi
+        pop rsi
+    }
+}
+
+func darwin_ccall_cgimage(fn int, w int, h int, bpc int, bpp int, bpr int, cs int, info int, provider int, decode int, interp int, intent int) int {
+    asm {
+        push rsi
+        push rdi
+        mov r11, qword [rsp + 16 + .fn]
+        mov rdi, qword [rsp + 16 + .w]
+        mov rsi, qword [rsp + 16 + .h]
+        mov rdx, qword [rsp + 16 + .bpc]
+        mov rcx, qword [rsp + 16 + .bpp]
+        mov r8, qword [rsp + 16 + .bpr]
+        mov r9, qword [rsp + 16 + .cs]
+        sub rsp, 40
+        mov rax, qword [rsp + 56 + .info]
+        mov qword [rsp], rax
+        mov rax, qword [rsp + 56 + .provider]
+        mov qword [rsp + 8], rax
+        mov rax, qword [rsp + 56 + .decode]
+        mov qword [rsp + 16], rax
+        mov rax, qword [rsp + 56 + .interp]
+        mov qword [rsp + 24], rax
+        mov rax, qword [rsp + 56 + .intent]
+        mov qword [rsp + 32], rax
+        mov r10, rsp
+        call rz@darwin_ccall_cgimage
+        add rsp, 40
+        pop rdi
+        pop rsi
+    }
+}

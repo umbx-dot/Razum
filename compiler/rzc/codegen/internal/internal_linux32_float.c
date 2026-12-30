@@ -29,6 +29,16 @@ void internal_linux32_push_wide(InternalProgram *program) {
 }
 
 bool internal_linux32_float_call1(InternalProgram *program, const char *name, bool wide_arg) {
+    if (program->cpu == TARGET_CPU_ARM32HF) {
+        if (strcmp(name, "sf_f32_to_f64") == 0) {
+            internal_instruction(program, ENCODER_ARM32_VFP, 4, 0);
+            return true;
+        }
+        if (strcmp(name, "sf_f64_to_f32") == 0) {
+            internal_instruction(program, ENCODER_ARM32_VFP, 5, 0);
+            return true;
+        }
+    }
     const Function *fn = program->runtime_libraries == NULL ? NULL : find_function(program->runtime_libraries, name);
     if (fn == NULL || program->spills >= 32) {
         return false;
@@ -45,6 +55,18 @@ bool internal_linux32_float_call1(InternalProgram *program, const char *name, bo
 }
 
 bool internal_linux32_float_apply(InternalProgram *program, Operator op, ValueType result_type) {
+    if (program->cpu == TARGET_CPU_ARM32HF) {
+        int kind = op == OP_ADD ? 0 : op == OP_SUBTRACT ? 1 : op == OP_MULTIPLY ? 2 : op == OP_DIVIDE ? 3 : -1;
+        if (kind < 0) {
+            return false;
+        }
+        internal_instruction(program, ENCODER_ARM32_VFP, kind, 0);
+        program->spills--;
+        if (result_type == TYPE_FLOAT) {
+            internal_instruction(program, ENCODER_ARM32_VFP, 5, 0);
+        }
+        return true;
+    }
     const char *name = NULL;
     switch (op) {
         case OP_ADD: name = "sf_add64"; break;
@@ -65,22 +87,35 @@ bool internal_linux32_float_apply(InternalProgram *program, Operator op, ValueTy
 }
 
 bool internal_linux32_float_compare(InternalProgram *program, const Expression *value, int label) {
-    const Function *cmp = program->runtime_libraries == NULL ? NULL : find_function(program->runtime_libraries, "sf_cmp64");
-    if (cmp == NULL || program->spills >= 31) {
-        return false;
-    }
-    if (!internal_linux32_value(program, value->binary.left, TYPE_DOUBLE)) {
-        return false;
-    }
-    internal_linux32_push_wide(program);
-    if (!internal_linux32_value(program, value->binary.right, TYPE_DOUBLE)) {
+    if (program->cpu == TARGET_CPU_ARM32HF) {
+        if (program->spills >= 31 || !internal_linux32_value(program, value->binary.left, TYPE_DOUBLE)) {
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        if (!internal_linux32_value(program, value->binary.right, TYPE_DOUBLE)) {
+            program->spills--;
+            return false;
+        }
+        internal_instruction(program, ENCODER_ARM32_VFP, 7, 0);
         program->spills--;
-        return false;
+    } else {
+        const Function *cmp = program->runtime_libraries == NULL ? NULL : find_function(program->runtime_libraries, "sf_cmp64");
+        if (cmp == NULL || program->spills >= 31) {
+            return false;
+        }
+        if (!internal_linux32_value(program, value->binary.left, TYPE_DOUBLE)) {
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        if (!internal_linux32_value(program, value->binary.right, TYPE_DOUBLE)) {
+            program->spills--;
+            return false;
+        }
+        internal_linux32_push_wide(program);
+        internal_call(program, internal_function_label(program, cmp));
+        program->spills -= 2;
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 16);
     }
-    internal_linux32_push_wide(program);
-    internal_call(program, internal_function_label(program, cmp));
-    program->spills -= 2;
-    internal_instruction(program, ENCODER_ADD_RSP, 0, 16);
     switch (value->binary.operator) {
         case OP_EQUAL:
             internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
@@ -124,6 +159,11 @@ bool internal_linux32_math_unary(InternalProgram *program, const InternalFunctio
         return false;
     }
     const char *path = function->source_path + sizeof MATH_REAL - 1;
+    if (program->cpu == TARGET_CPU_ARM32HF && strcmp(path, "sqrt.rz") == 0) {
+        internal_instruction(program, ENCODER_LABEL, entry->label, 0);
+        internal_instruction(program, ENCODER_ARM32_VFP, 6, 0);
+        return true;
+    }
     const char *helper = NULL;
     if (strcmp(path, "sqrt.rz") == 0) {
         helper = "sf_sqrt64";

@@ -1,0 +1,188 @@
+import (
+    darwin.sys
+    gui.state
+)
+
+func darwin_objc_class(name string) int {
+    if gui_darwin.objc_get_class == 0 {
+        return 0
+    }
+    return darwin_ccall1(gui_darwin.objc_get_class, int((*char)(name)))
+}
+
+func darwin_objc_sel(name string) int {
+    if gui_darwin.sel_register_name == 0 {
+        return 0
+    }
+    return darwin_ccall1(gui_darwin.sel_register_name, int((*char)(name)))
+}
+
+func darwin_nsstring(text string) int {
+    if gui_darwin.cls_nsstring == 0 || gui_darwin.sel_string_utf8 == 0 {
+        return 0
+    }
+    return darwin_ccall3(gui_darwin.objc_msg_send, gui_darwin.cls_nsstring, gui_darwin.sel_string_utf8, int((*char)(text)))
+}
+
+func darwin_nsstring_ptr(ptr *char) int {
+    if gui_darwin.cls_nsstring == 0 || gui_darwin.sel_string_utf8 == 0 || ptr == nil {
+        return 0
+    }
+    return darwin_ccall3(gui_darwin.objc_msg_send, gui_darwin.cls_nsstring, gui_darwin.sel_string_utf8, int(ptr))
+}
+
+func darwin_objc_init() bool {
+    if gui_darwin.initialized {
+        if gui_darwin.cg_colorspace == 0 && gui_darwin.cg_colorspace_create != 0 {
+            gui_darwin.cg_colorspace = darwin_ccall0(gui_darwin.cg_colorspace_create)
+        }
+        return gui_darwin.objc_msg_send != 0 && gui_darwin.cg_image_create != 0 && gui_darwin.cg_colorspace != 0
+    }
+    gui_darwin.initialized = true
+    gui_darwin.backing_scale = 1.0
+    gui_darwin.libobjc = darwin_dlopen(int((*char)("/usr/lib/libobjc.A.dylib")), 2)
+    gui_darwin.foundation = darwin_dlopen(int((*char)("/System/Library/Frameworks/Foundation.framework/Foundation")), 2)
+    gui_darwin.coregraphics = darwin_dlopen(int((*char)("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")), 2)
+    gui_darwin.quartzcore = darwin_dlopen(int((*char)("/System/Library/Frameworks/QuartzCore.framework/QuartzCore")), 2)
+    gui_darwin.corefoundation = darwin_dlopen(int((*char)("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")), 2)
+    gui_darwin.appkit = darwin_dlopen(int((*char)("/System/Library/Frameworks/AppKit.framework/AppKit")), 2)
+    if gui_darwin.appkit == 0 {
+        gui_darwin.uikit = darwin_dlopen(int((*char)("/System/Library/Frameworks/UIKit.framework/UIKit")), 2)
+        gui_darwin.is_ios = gui_darwin.uikit != 0
+    }
+    if gui_darwin.libobjc == 0 || gui_darwin.coregraphics == 0 || gui_darwin.quartzcore == 0 {
+        return false
+    }
+    gui_darwin.objc_get_class = darwin_dlsym(gui_darwin.libobjc, int((*char)("objc_getClass")))
+    gui_darwin.sel_register_name = darwin_dlsym(gui_darwin.libobjc, int((*char)("sel_registerName")))
+    gui_darwin.objc_msg_send = darwin_dlsym(gui_darwin.libobjc, int((*char)("objc_msgSend")))
+    gui_darwin.objc_msg_send_stret = darwin_dlsym(gui_darwin.libobjc, int((*char)("objc_msgSend_stret")))
+    gui_darwin.cg_colorspace_create = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGColorSpaceCreateDeviceRGB")))
+    gui_darwin.cg_colorspace_release = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGColorSpaceRelease")))
+    gui_darwin.cg_provider_create = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGDataProviderCreateWithData")))
+    gui_darwin.cg_provider_create_cfdata = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGDataProviderCreateWithCFData")))
+    gui_darwin.cg_provider_release = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGDataProviderRelease")))
+    gui_darwin.cg_image_create = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGImageCreate")))
+    gui_darwin.cg_image_release = darwin_dlsym(gui_darwin.coregraphics, int((*char)("CGImageRelease")))
+    if gui_darwin.corefoundation != 0 {
+        gui_darwin.cf_data_create = darwin_dlsym(gui_darwin.corefoundation, int((*char)("CFDataCreate")))
+        gui_darwin.cf_release = darwin_dlsym(gui_darwin.corefoundation, int((*char)("CFRelease")))
+    }
+    if gui_darwin.objc_get_class == 0 || gui_darwin.sel_register_name == 0 || gui_darwin.objc_msg_send == 0 {
+        return false
+    }
+    if gui_darwin.cg_colorspace_create != 0 {
+        gui_darwin.cg_colorspace = darwin_ccall0(gui_darwin.cg_colorspace_create)
+    }
+    gui_darwin.cls_nsstring = darwin_objc_class("NSString")
+    gui_darwin.cls_nsdate = darwin_objc_class("NSDate")
+    gui_darwin.cls_nsapp = darwin_objc_class("NSApplication")
+    gui_darwin.cls_nswindow = darwin_objc_class("NSWindow")
+    gui_darwin.cls_nspasteboard = darwin_objc_class("NSPasteboard")
+    gui_darwin.cls_uipasteboard = darwin_objc_class("UIPasteboard")
+    gui_darwin.cls_catransaction = darwin_objc_class("CATransaction")
+    gui_darwin.cls_nsdefaults = darwin_objc_class("NSUserDefaults")
+    gui_darwin.sel_string_utf8 = darwin_objc_sel("stringWithUTF8String:")
+    gui_darwin.sel_utf8_string = darwin_objc_sel("UTF8String")
+    gui_darwin.sel_alloc = darwin_objc_sel("alloc")
+    gui_darwin.sel_init_rect = darwin_objc_sel("initWithContentRect:styleMask:backing:defer:")
+    gui_darwin.sel_set_title = darwin_objc_sel("setTitle:")
+    gui_darwin.sel_content_view = darwin_objc_sel("contentView")
+    gui_darwin.sel_set_wants_layer = darwin_objc_sel("setWantsLayer:")
+    gui_darwin.sel_layer = darwin_objc_sel("layer")
+    gui_darwin.sel_set_contents = darwin_objc_sel("setContents:")
+    gui_darwin.sel_set_contents_scale = darwin_objc_sel("setContentsScale:")
+    gui_darwin.sel_center = darwin_objc_sel("center")
+    gui_darwin.sel_make_key_front = darwin_objc_sel("makeKeyAndOrderFront:")
+    gui_darwin.sel_close = darwin_objc_sel("close")
+    gui_darwin.sel_is_visible = darwin_objc_sel("isVisible")
+    gui_darwin.sel_bounds = darwin_objc_sel("bounds")
+    gui_darwin.sel_backing_scale = darwin_objc_sel("backingScaleFactor")
+    gui_darwin.sel_shared_app = darwin_objc_sel("sharedApplication")
+    gui_darwin.sel_set_activation_policy = darwin_objc_sel("setActivationPolicy:")
+    gui_darwin.sel_finish_launching = darwin_objc_sel("finishLaunching")
+    gui_darwin.sel_activate_ignoring = darwin_objc_sel("activateIgnoringOtherApps:")
+    gui_darwin.sel_next_event = darwin_objc_sel("nextEventMatchingMask:untilDate:inMode:dequeue:")
+    gui_darwin.sel_send_event = darwin_objc_sel("sendEvent:")
+    gui_darwin.sel_date_since_now = darwin_objc_sel("dateWithTimeIntervalSinceNow:")
+    gui_darwin.sel_event_type = darwin_objc_sel("type")
+    gui_darwin.sel_location_in_window = darwin_objc_sel("locationInWindow")
+    gui_darwin.sel_key_code = darwin_objc_sel("keyCode")
+    gui_darwin.sel_modifier_flags = darwin_objc_sel("modifierFlags")
+    gui_darwin.sel_characters = darwin_objc_sel("characters")
+    gui_darwin.sel_length = darwin_objc_sel("length")
+    gui_darwin.sel_char_at = darwin_objc_sel("characterAtIndex:")
+    gui_darwin.sel_begin = darwin_objc_sel("begin")
+    gui_darwin.sel_commit = darwin_objc_sel("commit")
+    gui_darwin.sel_flush = darwin_objc_sel("flush")
+    gui_darwin.sel_set_disable_actions = darwin_objc_sel("setDisableActions:")
+    gui_darwin.sel_general_pasteboard = darwin_objc_sel("generalPasteboard")
+    gui_darwin.sel_clear_contents = darwin_objc_sel("clearContents")
+    gui_darwin.sel_set_string_for_type = darwin_objc_sel("setString:forType:")
+    gui_darwin.sel_string_for_type = darwin_objc_sel("stringForType:")
+    gui_darwin.sel_set_string = darwin_objc_sel("setString:")
+    gui_darwin.sel_string = darwin_objc_sel("string")
+    gui_darwin.sel_std_defaults = darwin_objc_sel("standardUserDefaults")
+    gui_darwin.sel_string_for_key = darwin_objc_sel("stringForKey:")
+    gui_darwin.sel_is_equal_to_string = darwin_objc_sel("isEqualToString:")
+    gui_darwin.sel_set_released_closed = darwin_objc_sel("setReleasedWhenClosed:")
+    gui_darwin.sel_scroll_dx = darwin_objc_sel("scrollingDeltaX")
+    gui_darwin.sel_scroll_dy = darwin_objc_sel("scrollingDeltaY")
+    gui_darwin.run_loop_mode = darwin_nsstring("kCFRunLoopDefaultMode")
+    gui_darwin.paste_type = darwin_nsstring("public.utf8-plain-text")
+    return gui_darwin.cg_image_create != 0 && gui_darwin.cg_colorspace != 0
+}
+
+func darwin_cg_present_layer(layer int) {
+    if layer == 0 || gui.pixels == 0 || gui.buffer_width <= 0 || gui.buffer_height <= 0 {
+        return
+    }
+    if gui_darwin.cg_image_create == 0 || gui_darwin.cg_colorspace == 0 {
+        return
+    }
+    var w int = int(gui.buffer_width)
+    var h int = int(gui.buffer_height)
+    var bpr int = w * 4
+    var total int = bpr * h
+    var cfdata int = 0
+    var provider int = 0
+    if gui_darwin.cf_data_create != 0 && gui_darwin.cg_provider_create_cfdata != 0 && gui_darwin.cf_release != 0 {
+        cfdata = darwin_ccall3(gui_darwin.cf_data_create, 0, gui.pixels, total)
+        if cfdata != 0 {
+            provider = darwin_ccall1(gui_darwin.cg_provider_create_cfdata, cfdata)
+            darwin_ccall1(gui_darwin.cf_release, cfdata)
+        }
+    }
+    if provider == 0 && gui_darwin.cg_provider_create != 0 {
+        provider = darwin_ccall4(gui_darwin.cg_provider_create, 0, gui.pixels, total, 0)
+    }
+    if provider == 0 {
+        return
+    }
+    var image int = darwin_ccall_cgimage(gui_darwin.cg_image_create, w, h, 8, 32, bpr, gui_darwin.cg_colorspace, 8194, provider, 0, 0, 0)
+    if gui_darwin.cg_provider_release != 0 {
+        darwin_ccall1(gui_darwin.cg_provider_release, provider)
+    }
+    if image == 0 {
+        return
+    }
+    var tx int = gui_darwin.cls_catransaction
+    if tx != 0 && gui_darwin.sel_begin != 0 && gui_darwin.sel_set_disable_actions != 0 {
+        darwin_ccall2(gui_darwin.objc_msg_send, tx, gui_darwin.sel_begin)
+        darwin_ccall3(gui_darwin.objc_msg_send, tx, gui_darwin.sel_set_disable_actions, 1)
+    }
+    darwin_ccall3(gui_darwin.objc_msg_send, layer, gui_darwin.sel_set_contents, image)
+    var scale float = gui_darwin.backing_scale > 0 ? gui_darwin.backing_scale : 1.0
+    if gui_darwin.sel_set_contents_scale != 0 {
+        darwin_ccall_f64_1(gui_darwin.objc_msg_send, layer, gui_darwin.sel_set_contents_scale, scale)
+    }
+    if tx != 0 && gui_darwin.sel_commit != 0 {
+        darwin_ccall2(gui_darwin.objc_msg_send, tx, gui_darwin.sel_commit)
+        if cfdata == 0 && gui_darwin.sel_flush != 0 {
+            darwin_ccall2(gui_darwin.objc_msg_send, tx, gui_darwin.sel_flush)
+        }
+    }
+    if gui_darwin.cg_image_release != 0 {
+        darwin_ccall1(gui_darwin.cg_image_release, image)
+    }
+}

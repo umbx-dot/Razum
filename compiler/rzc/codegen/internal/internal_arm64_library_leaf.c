@@ -36,8 +36,8 @@ bool internal_arm64_library_leaf(InternalProgram *program, const InternalFunctio
         {"<rzc>/libraries/os/filesystem/file/file_copy_bytes.rz", ENCODER_ARM64_COPY_BYTES},
         {"<rzc>/libraries/http/memory/http_copy.rz", ENCODER_ARM64_COPY_BYTES},
         {"<rzc>/libraries/http/memory/http_find.rz", ENCODER_ARM64_FIND_BYTE},
-        {"<rzc>/libraries/gui/render/linux/gui_fill_pixels.rz", ENCODER_ARM64_FILL_PIXELS},
-        {"<rzc>/libraries/gui/wayland/linux/gui_wl_copy_pixels.rz", ENCODER_ARM64_COPY_PIXELS},
+        {"<rzc>/libraries/gui/render/linux/native-non-x64/gui_fill_pixels.rz", ENCODER_ARM64_FILL_PIXELS},
+        {"<rzc>/libraries/gui/wayland/linux/native-non-x64/gui_wl_copy_pixels.rz", ENCODER_ARM64_COPY_PIXELS},
     };
     for (size_t index = 0; index < sizeof leaves / sizeof leaves[0]; index++) {
         if (strcmp(function->source_path, leaves[index].path) == 0) {

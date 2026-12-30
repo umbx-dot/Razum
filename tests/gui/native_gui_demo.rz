@@ -1,0 +1,77 @@
+import (
+    gui
+    os
+    text
+)
+
+func draw_demo(dark *bool, accent_index *i32, level *float, enabled *bool, agreed *bool, clicks *i32, name []char) {
+    gui_heading("Razum Native GUI")
+    gui_muted("Shared pure-Razum widgets across macOS, iOS, Android, Linux, and Windows")
+    gui_begin_panel(0)
+    gui_begin_row()
+    gui_begin_column(220)
+    if gui_switch("Dark mode", dark) {
+        gui_set_dark(*dark)
+    }
+    gui_checkbox("Enable updates", agreed)
+    if gui_button("Primary Action") {
+        *clicks = *clicks + 1
+    }
+    if gui_button_quiet("Cycle Accent") {
+        *accent_index = (*accent_index + 1) % 3
+        if *accent_index == 0 {
+            gui_set_accent(4284704497)
+        } else if *accent_index == 1 {
+            gui_set_accent(4280650113)
+        } else {
+            gui_set_accent(4293467747)
+        }
+    }
+    gui_end()
+    gui_begin_column(0)
+    gui_strong("Profile")
+    gui_input(name, "Enter your name")
+    gui_space(8)
+    gui_muted("Intensity")
+    gui_slider(level, 0.0, 1.0)
+    gui_progress(*level)
+    gui_switch("Active", enabled)
+    gui_end()
+    gui_end()
+    gui_end()
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(640, 400) : gui_open("Razum Native GUI", 640, 400)
+    if !opened {
+        return 1
+    }
+    var dark bool = false
+    var accent_index i32 = 0
+    var level float = 0.65
+    var enabled bool = true
+    var agreed bool = true
+    var clicks i32 = 0
+    var name [128]char
+    copy(name, "Razum")
+    gui_set_dark(dark)
+    gui_set_accent(4284704497)
+    if headless {
+        gui_begin_frame()
+        draw_demo(&dark, &accent_index, &level, &enabled, &agreed, &clicks, name)
+        gui_finish_frame()
+        gui_close()
+        return 0
+    }
+    for gui_frame() {
+        draw_demo(&dark, &accent_index, &level, &enabled, &agreed, &clicks, name)
+    }
+    gui_close()
+    return 0
+}

@@ -1,0 +1,87 @@
+import (
+    gui.state
+    text
+)
+
+func gui_keyboard_show() {
+    gui_input_ext.keyboard_visible = true
+}
+
+func gui_keyboard_hide() {
+    gui_input_ext.keyboard_visible = false
+    gui_input_ext.keyboard_height = 0
+}
+
+func gui_keyboard_visible() bool {
+    return gui_input_ext.keyboard_visible
+}
+
+func gui_keyboard_height() float {
+    return gui_input_ext.keyboard_height
+}
+
+func gui_keyboard_set_metrics(visible bool, height float) {
+    gui_input_ext.keyboard_visible = visible
+    gui_input_ext.keyboard_height = height > 0 ? height : 0
+}
+
+func gui_ime_set(txt string, cursor i32) {
+    var n i32 = i32(length(txt))
+    if n > 255 {
+        n = 255
+    }
+    for i := i32(0); i < n; i++ {
+        gui_input_ext.ime_text[i] = txt[i]
+    }
+    gui_input_ext.ime_text[n] = "\0"
+    gui_input_ext.ime_len = n
+    gui_input_ext.ime_cursor = cursor < 0 ? 0 : (cursor > n ? n : cursor)
+}
+
+func gui_ime_clear() {
+    gui_input_ext.ime_text[0] = "\0"
+    gui_input_ext.ime_len = 0
+    gui_input_ext.ime_cursor = 0
+}
+
+func gui_ime_commit(txt string) {
+    var n i32 = i32(length(txt))
+    for i := i32(0); i < n && gui.event_count < 64; i++ {
+        gui_push_event(i32(byte(txt[i])))
+    }
+    gui_ime_clear()
+}
+
+func gui_ime_text() string {
+    return string(&gui_input_ext.ime_text[0])
+}
+
+func gui_note_dropped_file(path string) {
+    if gui_input_ext.dropped_count < 16 {
+        gui_input_ext.dropped_files[gui_input_ext.dropped_count] = path
+        gui_input_ext.dropped_count++
+    }
+}
+
+func gui_dropped_file_count() i32 {
+    return gui_input_ext.dropped_count
+}
+
+func gui_dropped_file(index i32) string {
+    if index < 0 || index >= gui_input_ext.dropped_count {
+        return ""
+    }
+    return gui_input_ext.dropped_files[index]
+}
+
+func gui_input_ext_end_frame() {
+    for i := i32(0); i < 8; i++ {
+        gui_input_ext.keys_pressed[i] = 0
+        gui_input_ext.keys_released[i] = 0
+    }
+    gui_input_ext.mouse_clicked = 0
+    gui_input_ext.scroll_x = 0
+    gui_input_ext.scroll_y = 0
+    gui_input_ext.pinch_delta = 0
+    gui_input_ext.dropped_count = 0
+}

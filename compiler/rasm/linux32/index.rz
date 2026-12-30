@@ -16,7 +16,7 @@ func linux32_index(image []byte, at i32, abi Elf32Abi, offset u32, store bool) i
         var width i32 = offset == 0 ? 0 : offset < 128 ? 1 : 4
         encoder_write_le(image, at + 3, offset, width)
         return at + 3 + width
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         if offset >= 1024 {
             encoder_write_le(image, at, 3800042497, 4)
             at += 4

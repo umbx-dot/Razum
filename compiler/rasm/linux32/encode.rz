@@ -17,7 +17,7 @@ import (
 
 export func rzc_encode_linux32(image []byte, instructions []EncoderInstruction, data []byte, labels []i32, writable []byte, zero_fill i32, fixups []u64, target i32) i32 {
     var abi Elf32Abi = Elf32Abi(target)
-    if image.length > 2147483647 || target < 0 || target > i32(Elf32Abi.LOONG32) || zero_fill < 0 || writable.length > 2147483631 || (i32(writable.length) + 15 & ~15) > 2147483647 - zero_fill {
+    if image.length > 2147483647 || target < 0 || target > i32(Elf32Abi.ARM_EABI_HF) || zero_fill < 0 || writable.length > 2147483631 || (i32(writable.length) + 15 & ~15) > 2147483647 - zero_fill {
         return -1
     }
     for label := i32(0); label < labels.length; label++ {
@@ -40,7 +40,7 @@ export func rzc_encode_linux32(image []byte, instructions []EncoderInstruction, 
         var item EncoderInstruction = instructions[index]
         var first i32 = item.first
         var op EncoderOperation = EncoderOperation(item.operation)
-        if at < 0 || at > limit - 24 {
+        if at < 0 || at > limit - 40 {
             return -1
         }
         if op == EncoderOperation.LABEL {

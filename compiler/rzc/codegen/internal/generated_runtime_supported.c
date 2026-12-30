@@ -11,6 +11,7 @@ const char generated_archive_origin[] = "<rzc>/libraries/archive/backend/image/a
 bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool embedded_payloads) {
     static const char stdio[] = "<rzc>/libraries/stdio/assembly/";
     static const char program_darwin[] = "<rzc>/libraries/program/assembly/darwin/";
+    static const char uefi_asm[] = "<rzc>/uefi/";
     static const char signal[] = "<rzc>/libraries/http/server/assembly/linux/signal.asm";
     static const char threads_asm[] = "<rzc>/libraries/threads/assembly/";
     static const char environment[] = "<rzc>/libraries/program/assembly/linux/environment.asm";
@@ -40,6 +41,7 @@ bool generated_runtime_supported(const LinkResult *link, bool linux_target, bool
             strcmp(unit->origin, release) != 0 && strcmp(unit->origin, "<rzc>/one thread") != 0 &&
             strcmp(unit->origin, "<rzc>/one thread allocator") != 0 &&
             strncmp(unit->origin, program_darwin, sizeof program_darwin - 1) != 0 &&
+            strncmp(unit->origin, uefi_asm, sizeof uefi_asm - 1) != 0 &&
             strncmp(unit->origin, threads_asm, sizeof threads_asm - 1) != 0 &&
             (!linux_target || (strcmp(unit->origin, heap_state) != 0 && strcmp(unit->origin, environment) != 0 &&
                                strcmp(unit->origin, signal) != 0)) &&

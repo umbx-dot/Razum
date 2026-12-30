@@ -1,0 +1,103 @@
+import (
+    os
+)
+
+func gui_wav_u16_le(data []byte, off int) u32 {
+    return u32(data[off]) | (u32(data[off + 1]) << 8)
+}
+
+func gui_wav_u32_le(data []byte, off int) u32 {
+    return u32(data[off]) | (u32(data[off + 1]) << 8) | (u32(data[off + 2]) << 16) | (u32(data[off + 3]) << 24)
+}
+
+func gui_wav_match4(data []byte, off int, a byte, b byte, c byte, d byte) bool {
+    return data[off] == a && data[off + 1] == b && data[off + 2] == c && data[off + 3] == d
+}
+
+func gui_wav_read_sample(data []byte, off int, bits u32) i16 {
+    if bits == 8 {
+        return i16((i32(data[off]) - 128) * 256)
+    }
+    if bits == 16 {
+        var lo u32 = u32(data[off])
+        var hi u32 = u32(data[off + 1])
+        return i16(u16(lo | (hi << 8)))
+    }
+    var mid u32 = u32(data[off + 1])
+    var top u32 = u32(data[off + 2])
+    return i16(u16(mid | (top << 8)))
+}
+
+func gui_sound_decode_wav(data []byte) *GuiSound {
+    if data.length < 44 {
+        return nil
+    }
+    if !gui_wav_match4(data, 0, 82, 73, 70, 70) || !gui_wav_match4(data, 8, 87, 65, 86, 69) {
+        return nil
+    }
+    var audio_fmt u32 = 0
+    var channels u32 = 0
+    var sample_rate u32 = 0
+    var bits u32 = 0
+    var data_off int = -1
+    var data_len int = 0
+    var pos int = 12
+    for pos + 8 <= data.length {
+        var chunk_len int = int(gui_wav_u32_le(data, pos + 4))
+        if chunk_len < 0 || pos + 8 + chunk_len > data.length {
+            break
+        }
+        if gui_wav_match4(data, pos, 102, 109, 116, 32) && chunk_len >= 16 {
+            audio_fmt = gui_wav_u16_le(data, pos + 8)
+            channels = gui_wav_u16_le(data, pos + 10)
+            sample_rate = gui_wav_u32_le(data, pos + 12)
+            bits = gui_wav_u16_le(data, pos + 22)
+        } else if gui_wav_match4(data, pos, 100, 97, 116, 97) {
+            data_off = pos + 8
+            data_len = chunk_len
+        }
+        pos += 8 + chunk_len
+        if (chunk_len & 1) != 0 {
+            pos++
+        }
+    }
+    if audio_fmt != 1 || (channels != 1 && channels != 2) || sample_rate == 0 {
+        return nil
+    }
+    if (bits != 8 && bits != 16 && bits != 24) || data_off < 0 || data_len <= 0 {
+        return nil
+    }
+    var bytes_per_sample int = int(bits / 8)
+    var frame_bytes int = bytes_per_sample * int(channels)
+    var frames int = data_len / frame_bytes
+    if frames <= 0 {
+        return nil
+    }
+    var out *GuiSound = new(GuiSound)
+    var buf *i16 = new(i16, frames * 2)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for f := 0; f < frames; f++ {
+        var off int = data_off + f * frame_bytes
+        var left i16 = gui_wav_read_sample(data, off, bits)
+        var right i16 = channels == 2 ? gui_wav_read_sample(data, off + bytes_per_sample, bits) : left
+        buf[f * 2] = left
+        buf[f * 2 + 1] = right
+    }
+    out.sample_rate = i32(sample_rate)
+    out.channels = 2
+    out.frame_count = i32(frames)
+    out.samples = buf
+    return out
+}
+
+func gui_sound_load(path string) *GuiSound {
+    data, err := os__ReadBytes(path)
+    if err != nil {
+        return nil
+    }
+    return gui_sound_decode_wav(data)
+}

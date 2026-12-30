@@ -26,6 +26,9 @@ bool darwin_arm64_leaf(InternalProgram *program, const InternalFunction *entry) 
     if (!fn->is_library || strncmp(fn->source_path, PREFIX, sizeof PREFIX - 1) != 0) {
         return false;
     }
+    if (darwin_arm64_dl_leaf(program, entry)) {
+        return true;
+    }
     const char *name = fn->name;
     if (strcmp(name, "darwin_argc") == 0 || strcmp(name, "darwin_argv") == 0 || strcmp(name, "darwin_envp") == 0) {
         uint32_t ldr = strcmp(name, "darwin_argc") == 0 ? 0xf9400120u

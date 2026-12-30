@@ -1,0 +1,169 @@
+import (
+    gui
+    os
+    text
+)
+
+func build_demo_image(w i32, h i32) *GuiImage {
+    var img *GuiImage = gui_image_create(w, h, 4279308561)
+    if img == nil || img.pixels == nil {
+        return img
+    }
+    for y := i32(0); y < h; y++ {
+        for x := i32(0); x < w; x++ {
+            var r u32 = u32((x * 255) / (w > 1 ? w - 1 : 1))
+            var g u32 = u32((y * 255) / (h > 1 ? h - 1 : 1))
+            var b u32 = u32(200)
+            img.pixels[int(y) * int(w) + int(x)] = u32(4278190080) | (r << 16) | (g << 8) | b
+        }
+    }
+    return img
+}
+
+func fill_demo_video_frame(v *GuiVideo, phase i32) {
+    if v == nil || v.width <= 0 || v.height <= 0 {
+        return
+    }
+    var w i32 = v.width
+    var h i32 = v.height
+    var uvw i32 = (w + 1) / 2
+    var uvh i32 = (h + 1) / 2
+    var y_len int = int(w) * int(h)
+    var uv_len int = int(uvw) * int(uvh)
+    var yp *byte = new(byte, y_len)
+    var up *byte = new(byte, uv_len)
+    var vp *byte = new(byte, uv_len)
+    if yp == nil || up == nil || vp == nil {
+        free(yp)
+        free(up)
+        free(vp)
+        return
+    }
+    for y := i32(0); y < h; y++ {
+        for x := i32(0); x < w; x++ {
+            yp[int(y) * int(w) + int(x)] = byte(16 + ((x + phase * 4 + y) % 200))
+        }
+    }
+    for y := i32(0); y < uvh; y++ {
+        for x := i32(0); x < uvw; x++ {
+            var idx int = int(y) * int(uvw) + int(x)
+            up[idx] = byte(80 + ((x * 2 + phase) % 120))
+            vp[idx] = byte(100 + ((y * 2 + phase) % 120))
+        }
+    }
+    gui_video_push_yuv420(v, yp, up, vp, w, uvw)
+    free(yp)
+    free(up)
+    free(vp)
+}
+
+func draw_media_demo(tab *i32, img *GuiImage, vid *GuiVideo, tone *GuiSound, dark *bool, phase *i32) {
+    gui_heading("Razum Full Media GUI")
+    gui_muted("Images, Audio, Video, Multi-Touch, IME, iPad Hardware Keyboard & Tabs")
+    gui_begin_row()
+    gui_badge("CROSS-PLATFORM", 4284704497)
+    gui_badge("PURE RAZUM", 4280650113)
+    gui_color_swatch(gui.theme.accent, 22, "Accent")
+    gui_end()
+    var labels [3]string
+    labels[0] = "Media"
+    labels[1] = "Input"
+    labels[2] = "Audio"
+    gui_tabs(labels, tab)
+    gui_begin_panel(0)
+    if *tab == 0 {
+        gui_begin_row()
+        gui_begin_column(220)
+        gui_strong("Procedural Image")
+        gui_image_widget(img, 192, 128)
+        gui_end()
+        gui_begin_column(0)
+        gui_strong("YUV420p Video")
+        gui_video_widget(vid, 240, 128)
+        gui_end()
+        gui_end()
+    } else if *tab == 1 {
+        if gui_switch("Dark mode", dark) {
+            gui_set_dark(*dark)
+        }
+        if gui_button("Show Virtual Keyboard") {
+            gui_keyboard_show()
+        }
+        if gui_button_quiet("Hide Virtual Keyboard") {
+            gui_keyboard_hide()
+        }
+        if gui_primary_shortcut(GUI_KEY_C) {
+            gui_clipboard_set("Copied from Razum Media Demo")
+        }
+        gui_muted(gui_keyboard_visible() ? "Keyboard: visible" : "Keyboard: hidden")
+    } else {
+        if gui_button("Play 440Hz Tone") {
+            gui_sound_play(tone, 0.7, false)
+        }
+        if gui_button_quiet("Stop All Audio") {
+            gui_sound_stop_all()
+        }
+        gui_muted("16-voice stereo mixer ready")
+    }
+    gui_end()
+    if vid != nil && vid.playing {
+        *phase = *phase + 1
+        fill_demo_video_frame(vid, *phase)
+    }
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(720, 480) : gui_open("Razum Full Media GUI", 720, 480)
+    if !opened {
+        return 1
+    }
+    gui_audio_init(44100)
+    var img *GuiImage = build_demo_image(128, 96)
+    var tone *GuiSound = gui_sound_tone(440.0, 200, 0.6)
+    var vid *GuiVideo = gui_video_create(160, 90, 30.0)
+    if vid != nil {
+        vid.duration = 4.0
+        fill_demo_video_frame(vid, 0)
+    }
+    var mix_buf [256]i16
+    gui_sound_play(tone, 0.5, false)
+    gui_audio_mix(&mix_buf[0], 128)
+    gui_clipboard_set("Razum Media Ready")
+    gui_ios_hardware_key(6, GUI_MOD_SUPER, true)
+    var shortcut_ok bool = gui_primary_shortcut(GUI_KEY_C) || gui_key_pressed(GUI_KEY_C)
+    gui_ios_hardware_key(6, 0, false)
+    gui_ime_set("raz", 3)
+    gui_ime_commit("um")
+    var tab i32 = 0
+    var dark bool = false
+    var phase i32 = 0
+    gui_set_dark(dark)
+    gui_set_accent(4284704497)
+    if headless {
+        gui_begin_frame()
+        draw_media_demo(&tab, img, vid, tone, &dark, &phase)
+        gui_finish_frame()
+        gui_video_close(vid)
+        gui_sound_free(tone)
+        gui_image_free(img)
+        gui_audio_close()
+        gui_close()
+        return shortcut_ok ? 0 : 2
+    }
+    gui_video_play(vid)
+    for gui_frame() {
+        draw_media_demo(&tab, img, vid, tone, &dark, &phase)
+    }
+    gui_video_close(vid)
+    gui_sound_free(tone)
+    gui_image_free(img)
+    gui_audio_close()
+    gui_close()
+    return 0
+}

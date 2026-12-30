@@ -1,0 +1,20 @@
+import (
+    gui.state
+)
+
+func gui_wait() {
+    if gui.offscreen || gui.quit || gui_darwin.is_ios {
+        return
+    }
+    var delay i32 = -1
+    if !gui.hidden && gui.animating {
+        delay = 16
+    } else if !gui.hidden && gui.focus >= 0 {
+        var elapsed int = int((gui.time - gui.caret_since) * 1000)
+        delay = i32(530 - elapsed % 530)
+    }
+    if !gui.hidden && gui.wake_delay > 0 && (delay < 0 || gui.wake_delay < delay) {
+        delay = gui.wake_delay
+    }
+    gui_macos_poll(delay)
+}

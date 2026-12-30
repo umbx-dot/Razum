@@ -56,7 +56,7 @@ func linux32_thunk(code []byte, at i32, abi Elf32Abi, mode i32, frame u32) i32 {
         code[at + 4] = 195
         return at + 5
     }
-    if abi == Elf32Abi.ARM_EABI {
+    if abi == Elf32Abi.ARM_EABI || abi == Elf32Abi.ARM_EABI_HF {
         if enter {
             encoder_write_le(code, at, 3912040463, 4)
             encoder_write_le(code, at + 4, 3912057328, 4)

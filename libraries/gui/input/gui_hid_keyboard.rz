@@ -1,0 +1,103 @@
+import (
+    gui.state
+)
+
+func gui_hid_to_key(hid_usage i32) i32 {
+    if hid_usage >= 4 && hid_usage <= 29 {
+        return GUI_KEY_A + (hid_usage - 4)
+    }
+    if hid_usage >= 30 && hid_usage <= 38 {
+        return GUI_KEY_1 + (hid_usage - 30)
+    }
+    if hid_usage >= 58 && hid_usage <= 69 {
+        return GUI_KEY_F1 + (hid_usage - 58)
+    }
+    switch hid_usage {
+    case 39:
+        return GUI_KEY_0
+    case 40:
+        return GUI_KEY_ENTER
+    case 41:
+        return GUI_KEY_ESCAPE
+    case 42:
+        return GUI_KEY_BACKSPACE
+    case 43:
+        return GUI_KEY_TAB
+    case 44:
+        return GUI_KEY_SPACE
+    case 45:
+        return GUI_KEY_MINUS
+    case 46:
+        return GUI_KEY_EQUAL
+    case 47:
+        return GUI_KEY_LEFT_BRACKET
+    case 48:
+        return GUI_KEY_RIGHT_BRACKET
+    case 49:
+        return GUI_KEY_BACKSLASH
+    case 51:
+        return GUI_KEY_SEMICOLON
+    case 52:
+        return GUI_KEY_QUOTE
+    case 53:
+        return GUI_KEY_GRAVE
+    case 54:
+        return GUI_KEY_COMMA
+    case 55:
+        return GUI_KEY_PERIOD
+    case 56:
+        return GUI_KEY_SLASH
+    case 57:
+        return GUI_KEY_CAPS_LOCK
+    case 73:
+        return GUI_KEY_INSERT
+    case 74:
+        return GUI_KEY_HOME
+    case 75:
+        return GUI_KEY_PAGE_UP
+    case 76:
+        return GUI_KEY_DELETE
+    case 77:
+        return GUI_KEY_END
+    case 78:
+        return GUI_KEY_PAGE_DOWN
+    case 79:
+        return GUI_KEY_RIGHT
+    case 80:
+        return GUI_KEY_LEFT
+    case 81:
+        return GUI_KEY_DOWN
+    case 82:
+        return GUI_KEY_UP
+    case 127:
+        return GUI_KEY_VOLUME_MUTE
+    case 128:
+        return GUI_KEY_VOLUME_UP
+    case 129:
+        return GUI_KEY_VOLUME_DOWN
+    }
+    return 0
+}
+
+func gui_ios_hardware_key(hid_usage i32, mods u32, down bool) {
+    gui_set_modifiers(mods)
+    var key i32 = gui_hid_to_key(hid_usage)
+    if key == 0 {
+        return
+    }
+    if !down {
+        gui_note_key_up(key)
+        return
+    }
+    gui_note_key(key)
+    var primary bool = (mods & (GUI_MOD_SUPER | GUI_MOD_CTRL)) != 0
+    var shift bool = (mods & GUI_MOD_SHIFT) != 0
+    if primary {
+        if gui_edit_command(key, true, shift) {
+            return
+        }
+    } else if !gui_edit_command(key, false, shift) {
+        gui_push_event(-key)
+    }
+    gui.animating = true
+}

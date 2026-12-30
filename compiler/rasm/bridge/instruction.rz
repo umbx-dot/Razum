@@ -141,6 +141,7 @@ type EncoderOperation enum {
     LINUX_NARROW
     LINUX_BINARY
     LINUX32_THUNK
+    ARM32_VFP
 }
 
 const ENCODER_BRANCH_SHORT u32 = 1

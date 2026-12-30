@@ -1,0 +1,106 @@
+import (
+    darwin.sys
+    gui.state
+    gui.input
+)
+
+func gui_macos_mods(flags int) u32 {
+    var mods u32 = 0
+    if (flags & 131072) != 0 {
+        mods = mods | GUI_MOD_SHIFT
+    }
+    if (flags & 262144) != 0 {
+        mods = mods | GUI_MOD_CTRL
+    }
+    if (flags & 524288) != 0 {
+        mods = mods | GUI_MOD_ALT
+    }
+    if (flags & 1048576) != 0 {
+        mods = mods | GUI_MOD_SUPER
+    }
+    if (flags & 65536) != 0 {
+        mods = mods | GUI_MOD_CAPS
+    }
+    return mods
+}
+
+func gui_macos_handle_event(ev int) {
+    var msg int = gui_darwin.objc_msg_send
+    var kind int = darwin_ccall2(msg, ev, gui_darwin.sel_event_type)
+    if kind == 1 || kind == 2 || kind == 3 || kind == 4 || kind == 5 || kind == 6 || kind == 7 {
+        var px float = 0.0
+        var py float = 0.0
+        darwin_ccall_ret_point(msg, ev, gui_darwin.sel_location_in_window, int(&px), int(&py))
+        gui.mouse_x = px
+        gui.mouse_y = float(gui.height) - py
+        gui.mouse_inside = gui.mouse_x >= 0 && gui.mouse_y >= 0 && gui.mouse_x < float(gui.width) && gui.mouse_y < float(gui.height)
+        if kind == 1 {
+            gui.mouse_down = true
+            gui.pressed = true
+            gui_note_mouse_button(GUI_MOUSE_LEFT, true)
+        } else if kind == 2 {
+            gui.mouse_down = false
+            gui.released = true
+            gui_note_mouse_button(GUI_MOUSE_LEFT, false)
+        } else if kind == 3 {
+            gui_note_mouse_button(GUI_MOUSE_RIGHT, true)
+        } else if kind == 4 {
+            gui_note_mouse_button(GUI_MOUSE_RIGHT, false)
+        }
+        return
+    }
+    if kind == 22 {
+        var dx float = 0.0
+        var dy float = 0.0
+        if gui_darwin.sel_scroll_dx != 0 {
+            dx = darwin_ccall_ret_f64(msg, ev, gui_darwin.sel_scroll_dx)
+        }
+        if gui_darwin.sel_scroll_dy != 0 {
+            dy = darwin_ccall_ret_f64(msg, ev, gui_darwin.sel_scroll_dy)
+        }
+        gui_note_scroll(dx, dy)
+        return
+    }
+    var flags int = darwin_ccall2(msg, ev, gui_darwin.sel_modifier_flags)
+    var mods u32 = gui_macos_mods(flags)
+    if kind == 12 {
+        gui_set_modifiers(mods)
+        return
+    }
+    if kind == 11 {
+        gui_set_modifiers(mods)
+        var up_key i32 = gui_macos_map_key(i32(darwin_ccall2(msg, ev, gui_darwin.sel_key_code) & 65535))
+        if up_key != 0 {
+            gui_note_key_up(up_key)
+        }
+        return
+    }
+    if kind == 10 {
+        gui_set_modifiers(mods)
+        var shift bool = (mods & GUI_MOD_SHIFT) != 0
+        var primary bool = (mods & (GUI_MOD_SUPER | GUI_MOD_CTRL)) != 0
+        var key i32 = gui_macos_map_key(i32(darwin_ccall2(msg, ev, gui_darwin.sel_key_code) & 65535))
+        if key != 0 {
+            gui_note_key(key)
+            if primary && gui_edit_command(key, true, shift) {
+                return
+            }
+            if !gui_edit_command(key, false, shift) {
+                gui_push_event(-key)
+            }
+            if key == GUI_KEY_BACKSPACE || key == GUI_KEY_DELETE || key == GUI_KEY_ENTER || key == GUI_KEY_TAB || key == GUI_KEY_ESCAPE {
+                return
+            }
+        }
+        if !primary {
+            var chars int = darwin_ccall2(msg, ev, gui_darwin.sel_characters)
+            if chars != 0 {
+                var n int = darwin_ccall2(msg, chars, gui_darwin.sel_length)
+                for i := 0; i < n && i < 16; i++ {
+                    var unit u16 = u16(darwin_ccall3(msg, chars, gui_darwin.sel_char_at, i) & 65535)
+                    gui_type(unit)
+                }
+            }
+        }
+    }
+}

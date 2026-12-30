@@ -13,7 +13,10 @@ func rz_target_bit(platform i32, architecture i32) int {
         return RZ_TARGET_WIN_X64
     }
     if platform == RZ_WASI {
-        return RZ_TARGET_WASI_WASM
+        return architecture == RZ_WASM64 ? int(1) << 59 : RZ_TARGET_WASI_WASM
+    }
+    if platform == RZ_WASIP2 {
+        return int(1) << 58
     }
     if platform == RZ_DARWIN {
         return architecture == RZ_X64 ? RZ_TARGET_DARWIN_X64 : RZ_TARGET_DARWIN_ARM64
@@ -23,6 +26,36 @@ func rz_target_bit(platform i32, architecture i32) int {
     }
     if platform == RZ_IOS_SIM {
         return architecture == RZ_X64 ? RZ_TARGET_IOS_SIM_X64 : RZ_TARGET_IOS_SIM_ARM64
+    }
+    if platform == RZ_TVOS {
+        return int(1) << 35
+    }
+    if platform == RZ_TVOS_SIM {
+        return architecture == RZ_X64 ? int(1) << 37 : int(1) << 36
+    }
+    if platform == RZ_WATCHOS {
+        return int(1) << 38
+    }
+    if platform == RZ_WATCHOS_SIM {
+        return architecture == RZ_X64 ? int(1) << 40 : int(1) << 39
+    }
+    if platform == RZ_VISIONOS {
+        return int(1) << 41
+    }
+    if platform == RZ_VISIONOS_SIM {
+        return int(1) << 42
+    }
+    if platform == RZ_FREEBSD {
+        return architecture == RZ_ARM64 ? int(1) << 44 : architecture == RZ_RISCV64 ? int(1) << 45 : int(1) << 43
+    }
+    if platform == RZ_OPENBSD {
+        return architecture == RZ_ARM64 ? int(1) << 47 : int(1) << 46
+    }
+    if platform == RZ_NETBSD {
+        return architecture == RZ_ARM64 ? int(1) << 49 : int(1) << 48
+    }
+    if platform == RZ_UEFI {
+        return architecture == RZ_ARM64 ? int(1) << 51 : int(1) << 50
     }
     if platform == RZ_ANDROID {
         if architecture == RZ_ARM64 {
@@ -45,6 +78,24 @@ func rz_target_bit(platform i32, architecture i32) int {
     if architecture == RZ_S390X {
         return RZ_TARGET_LINUX_S390X
     }
+    if architecture == RZ_PPC64 {
+        return int(1) << 52
+    }
+    if architecture == RZ_PPC64LE {
+        return int(1) << 53
+    }
+    if architecture == RZ_MIPS64 {
+        return int(1) << 54
+    }
+    if architecture == RZ_MIPS64LE {
+        return int(1) << 55
+    }
+    if architecture == RZ_SPARC64 {
+        return int(1) << 56
+    }
+    if architecture == RZ_ARMV7HF {
+        return int(1) << 57
+    }
     return int(1) << (architecture + 1)
 }
 
@@ -55,8 +106,11 @@ func rz_target_index_platform(index i32) i32 {
     if index >= 20 && index <= 23 {
         return RZ_ANDROID
     }
-    if index == 24 {
+    if index == 24 || index == 59 {
         return RZ_WASI
+    }
+    if index == 58 {
+        return RZ_WASIP2
     }
     if index == 30 || index == 31 {
         return RZ_DARWIN
@@ -67,33 +121,60 @@ func rz_target_index_platform(index i32) i32 {
     if index == 33 || index == 34 {
         return RZ_IOS_SIM
     }
+    if index == 35 {
+        return RZ_TVOS
+    }
+    if index == 36 || index == 37 {
+        return RZ_TVOS_SIM
+    }
+    if index == 38 {
+        return RZ_WATCHOS
+    }
+    if index == 39 || index == 40 {
+        return RZ_WATCHOS_SIM
+    }
+    if index == 41 {
+        return RZ_VISIONOS
+    }
+    if index == 42 {
+        return RZ_VISIONOS_SIM
+    }
+    if index >= 43 && index <= 45 {
+        return RZ_FREEBSD
+    }
+    if index == 46 || index == 47 {
+        return RZ_OPENBSD
+    }
+    if index == 48 || index == 49 {
+        return RZ_NETBSD
+    }
+    if index == 50 || index == 51 {
+        return RZ_UEFI
+    }
     return RZ_LINUX
 }
 
 func rz_target_index_architecture(index i32) i32 {
-    if index == 0 {
+    if index == 0 || index == 21 || index == 31 || index == 34 || index == 37 || index == 40 || index == 43 || index == 46 || index == 48 || index == 50 {
         return RZ_X64
     }
-    if index == 20 {
+    if index == 20 || index == 26 || index == 30 || index == 32 || index == 33 || index == 35 || index == 36 || index == 38 || index == 39 || index == 41 || index == 42 || index == 44 || index == 47 || index == 49 || index == 51 {
         return RZ_ARM64
     }
-    if index == 21 {
-        return RZ_X64
+    if index == 45 {
+        return RZ_RISCV64
     }
     if index == 22 {
         return RZ_ARMV7L
     }
-    if index == 23 {
+    if index == 23 || index == 25 {
         return RZ_I686
     }
-    if index == 24 {
+    if index == 24 || index == 58 {
         return RZ_WASM32
     }
-    if index == 25 {
-        return RZ_I686
-    }
-    if index == 26 {
-        return RZ_ARM64
+    if index == 59 {
+        return RZ_WASM64
     }
     if index == 27 {
         return RZ_LOONG32
@@ -104,17 +185,23 @@ func rz_target_index_architecture(index i32) i32 {
     if index == 29 {
         return RZ_S390X
     }
-    if index == 30 {
-        return RZ_ARM64
+    if index == 52 {
+        return RZ_PPC64
     }
-    if index == 31 {
-        return RZ_X64
+    if index == 53 {
+        return RZ_PPC64LE
     }
-    if index == 32 || index == 33 {
-        return RZ_ARM64
+    if index == 54 {
+        return RZ_MIPS64
     }
-    if index == 34 {
-        return RZ_X64
+    if index == 55 {
+        return RZ_MIPS64LE
+    }
+    if index == 56 {
+        return RZ_SPARC64
+    }
+    if index == 57 {
+        return RZ_ARMV7HF
     }
     return index - 1
 }
@@ -198,6 +285,24 @@ func rz_parse_target_name(name string) int {
     if equals(name, "linux-s390x") {
         return RZ_TARGET_LINUX_S390X
     }
+    if equals(name, "linux-ppc64") || equals(name, "linux-powerpc64") {
+        return int(1) << 52
+    }
+    if equals(name, "linux-ppc64le") || equals(name, "linux-powerpc64le") {
+        return int(1) << 53
+    }
+    if equals(name, "linux-mips64") {
+        return int(1) << 54
+    }
+    if equals(name, "linux-mips64le") {
+        return int(1) << 55
+    }
+    if equals(name, "linux-sparc64") {
+        return int(1) << 56
+    }
+    if equals(name, "linux-armv7hf") || equals(name, "linux-armhf") {
+        return int(1) << 57
+    }
     if equals(name, "android-arm64") {
         return int(1) << 20
     }
@@ -231,11 +336,95 @@ func rz_parse_target_name(name string) int {
     if equals(name, "ios-all") {
         return RZ_TARGETS_IOS
     }
+    if equals(name, "tvos-arm64") || equals(name, "tvos") || equals(name, "appletv") {
+        return int(1) << 35
+    }
+    if equals(name, "tvos-sim-arm64") || equals(name, "tvos-sim") {
+        return int(1) << 36
+    }
+    if equals(name, "tvos-sim-x64") {
+        return int(1) << 37
+    }
+    if equals(name, "tvos-all") {
+        return RZ_TARGETS_TVOS
+    }
+    if equals(name, "watchos-arm64") || equals(name, "watchos") {
+        return int(1) << 38
+    }
+    if equals(name, "watchos-sim-arm64") || equals(name, "watchos-sim") {
+        return int(1) << 39
+    }
+    if equals(name, "watchos-sim-x64") {
+        return int(1) << 40
+    }
+    if equals(name, "watchos-all") {
+        return RZ_TARGETS_WATCHOS
+    }
+    if equals(name, "visionos-arm64") || equals(name, "visionos") || equals(name, "xros") {
+        return int(1) << 41
+    }
+    if equals(name, "visionos-sim-arm64") || equals(name, "visionos-sim") {
+        return int(1) << 42
+    }
+    if equals(name, "visionos-all") {
+        return RZ_TARGETS_VISIONOS
+    }
     if equals(name, "apple-all") || equals(name, "apple") {
         return RZ_TARGETS_APPLE
     }
+    if equals(name, "freebsd-x64") || equals(name, "freebsd-amd64") {
+        return int(1) << 43
+    }
+    if equals(name, "freebsd-arm64") || equals(name, "freebsd-aarch64") {
+        return int(1) << 44
+    }
+    if equals(name, "freebsd-riscv64") {
+        return int(1) << 45
+    }
+    if equals(name, "freebsd-all") || equals(name, "freebsd") {
+        return RZ_TARGETS_FREEBSD
+    }
+    if equals(name, "openbsd-x64") || equals(name, "openbsd-amd64") {
+        return int(1) << 46
+    }
+    if equals(name, "openbsd-arm64") || equals(name, "openbsd-aarch64") {
+        return int(1) << 47
+    }
+    if equals(name, "openbsd-all") || equals(name, "openbsd") {
+        return RZ_TARGETS_OPENBSD
+    }
+    if equals(name, "netbsd-x64") || equals(name, "netbsd-amd64") {
+        return int(1) << 48
+    }
+    if equals(name, "netbsd-arm64") || equals(name, "netbsd-aarch64") {
+        return int(1) << 49
+    }
+    if equals(name, "netbsd-all") || equals(name, "netbsd") {
+        return RZ_TARGETS_NETBSD
+    }
+    if equals(name, "bsd-all") || equals(name, "bsd") {
+        return RZ_TARGETS_BSD
+    }
+    if equals(name, "uefi-x64") || equals(name, "uefi-amd64") || equals(name, "efi-x64") {
+        return int(1) << 50
+    }
+    if equals(name, "uefi-arm64") || equals(name, "uefi-aarch64") || equals(name, "efi-arm64") {
+        return int(1) << 51
+    }
+    if equals(name, "uefi-all") || equals(name, "uefi") {
+        return RZ_TARGETS_UEFI
+    }
     if equals(name, "wasip1-wasm") || equals(name, "wasm") || equals(name, "wasm32") || equals(name, "wasi") {
         return RZ_TARGET_WASI_WASM
+    }
+    if equals(name, "wasip2-wasm") || equals(name, "wasip2") || equals(name, "wasi-p2") {
+        return int(1) << 58
+    }
+    if equals(name, "wasm64") || equals(name, "memory64") {
+        return int(1) << 59
+    }
+    if equals(name, "wasm-all") {
+        return RZ_TARGETS_WASM
     }
     if equals(name, "all") {
         return RZ_TARGETS_ALL

@@ -5,11 +5,14 @@
 
 #include "analysis/analysis.h"
 #include "checking/checking.h"
+#include "codegen/bsd/bsd.h"
 #include "codegen/codegen.h"
 #include "codegen/darwin/darwin.h"
 #include "codegen/elf64/elf64_arch.h"
 #include "codegen/internal/internal.h"
+#include "codegen/uefi/uefi.h"
 #include "codegen/wasm/wasm.h"
+#include "codegen/wasm_next/wasm_next.h"
 #include "codegen/win32/win32.h"
 #include "common/arena.h"
 #include "common/diagnostics.h"
@@ -81,6 +84,24 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     if (check_only) {
         return result;
     }
+    if (target == TARGET_WASIP2) {
+        TextBuffer wasm = emit_wasip2_program(loaded.program);
+        if (wasm.data == NULL) {
+            fatal_error("WASI Preview 2 backend cannot lower this program");
+        }
+        result.binary = wasm.data;
+        result.binary_length = wasm.length;
+        return result;
+    }
+    if (cpu == TARGET_CPU_WASM64) {
+        TextBuffer wasm = emit_wasm64_program(loaded.program);
+        if (wasm.data == NULL) {
+            fatal_error("WebAssembly Memory64 backend cannot lower this program");
+        }
+        result.binary = wasm.data;
+        result.binary_length = wasm.length;
+        return result;
+    }
     if (cpu == TARGET_CPU_WASM32) {
         TextBuffer wasm = emit_wasm_program(loaded.program);
         if (wasm.data == NULL) {
@@ -106,6 +127,42 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         TextBuffer elf = emit_s390x_program(loaded.program, object && shared_name == NULL, shared_name);
         if (elf.data == NULL) {
             fatal_error("Linux s390x backend cannot lower this program");
+        }
+        result.binary = elf.data;
+        result.binary_length = elf.length;
+        if (object || shared_name != NULL) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+    if (cpu == TARGET_CPU_PPC64 || cpu == TARGET_CPU_PPC64LE) {
+        TextBuffer elf = emit_ppc64_program(loaded.program, cpu == TARGET_CPU_PPC64LE, object && shared_name == NULL, shared_name);
+        if (elf.data == NULL) {
+            fatal_error("Linux PowerPC64 backend cannot lower this program");
+        }
+        result.binary = elf.data;
+        result.binary_length = elf.length;
+        if (object || shared_name != NULL) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+    if (cpu == TARGET_CPU_MIPS64 || cpu == TARGET_CPU_MIPS64LE) {
+        TextBuffer elf = emit_mips64_program(loaded.program, cpu == TARGET_CPU_MIPS64LE, object && shared_name == NULL, shared_name);
+        if (elf.data == NULL) {
+            fatal_error("Linux MIPS64 backend cannot lower this program");
+        }
+        result.binary = elf.data;
+        result.binary_length = elf.length;
+        if (object || shared_name != NULL) {
+            result.header = emit_c_header(loaded.program, false, cpu);
+        }
+        return result;
+    }
+    if (cpu == TARGET_CPU_SPARC64) {
+        TextBuffer elf = emit_sparc64_program(loaded.program, object && shared_name == NULL, shared_name);
+        if (elf.data == NULL) {
+            fatal_error("Linux SPARC64 backend cannot lower this program");
         }
         result.binary = elf.data;
         result.binary_length = elf.length;
@@ -177,7 +234,9 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
         const Program *runtime = load_linux_runtime(loaded.program);
         const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
-        TextBuffer arm64 = is_apple_target(target) ? emit_darwin_arm64_program(loaded.program, shared_name, runtime, &loaded.units, listing) :
+        TextBuffer arm64 = target == TARGET_UEFI ? emit_uefi_arm64_program(loaded.program, runtime, &loaded.units, listing) :
+                           is_bsd_target(target) ? emit_bsd_arm64_program(loaded.program, shared_name, runtime, &loaded.units, listing) :
+                           is_apple_target(target) ? emit_darwin_arm64_program(loaded.program, shared_name, runtime, &loaded.units, listing) :
                            object ? emit_arm64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
                            emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
         if (arm64.data == NULL) {
@@ -208,7 +267,8 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, object, false);
         const Program *runtime = load_linux_runtime(loaded.program);
         const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
-        TextBuffer riscv64 = object ? emit_riscv64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
+        TextBuffer riscv64 = is_bsd_target(target) ? emit_bsd_riscv64_program(loaded.program, shared_name, runtime, &loaded.units, listing) :
+                             object ? emit_riscv64_library(loaded.program, shared_name, runtime, &loaded.units, listing) :
                              emit_internal_program(loaded.program, cpu, runtime, &loaded.units, listing);
         if (riscv64.data == NULL) {
             fatal_error("Rasm's Linux RISC-V backend cannot lower this program yet");
@@ -227,7 +287,7 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
     TextBuffer binary = {0};
 #ifdef RAZUM_INTERNAL_ENCODER
-    if (use_encoder && !object && dll_name == NULL && !is_apple_target(target)) {
+    if (use_encoder && !object && dll_name == NULL && !is_posix_libc_target(target) && target != TARGET_UEFI) {
         binary = emit_internal_program(loaded.program, cpu, NULL, NULL, NULL);
         if (binary.data != NULL && !keep_assembly) {
             result.binary = binary.data;

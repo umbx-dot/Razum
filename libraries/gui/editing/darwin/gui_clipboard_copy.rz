@@ -1,0 +1,38 @@
+import (
+    darwin.sys
+    gui.state
+)
+
+func gui_clipboard_copy(data *char, length i32) {
+    if gui.offscreen || length <= 0 || data == nil || gui_darwin.objc_msg_send == 0 {
+        return
+    }
+    var n i32 = length
+    if n > 4096 {
+        n = 4096
+    }
+    var temp [4097]char
+    for i := i32(0); i < n; i++ {
+        temp[i] = data[i]
+    }
+    temp[n] = "\0"
+    var ns int = darwin_nsstring_ptr(&temp[0])
+    if ns == 0 {
+        return
+    }
+    var msg int = gui_darwin.objc_msg_send
+    if gui_darwin.is_ios && gui_darwin.cls_uipasteboard != 0 {
+        var pb int = darwin_ccall2(msg, gui_darwin.cls_uipasteboard, gui_darwin.sel_general_pasteboard)
+        if pb != 0 && gui_darwin.sel_set_string != 0 {
+            darwin_ccall3(msg, pb, gui_darwin.sel_set_string, ns)
+        }
+        return
+    }
+    if gui_darwin.cls_nspasteboard != 0 {
+        var pb int = darwin_ccall2(msg, gui_darwin.cls_nspasteboard, gui_darwin.sel_general_pasteboard)
+        if pb != 0 && gui_darwin.sel_clear_contents != 0 && gui_darwin.sel_set_string_for_type != 0 {
+            darwin_ccall2(msg, pb, gui_darwin.sel_clear_contents)
+            darwin_ccall4(msg, pb, gui_darwin.sel_set_string_for_type, ns, gui_darwin.paste_type)
+        }
+    }
+}

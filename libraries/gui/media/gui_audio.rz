@@ -1,0 +1,200 @@
+const GUI_AUDIO_MAX_VOICES i32 = 16
+const GUI_AUDIO_PI float = 3.1415926535897931
+const GUI_AUDIO_TAU float = 6.2831853071795862
+
+type GuiSound struct {
+    sample_rate i32
+    channels i32
+    frame_count i32
+    samples *i16
+}
+
+type GuiAudioVoice struct {
+    sound *GuiSound
+    position i32
+    volume float
+    pan float
+    loop bool
+    playing bool
+    paused bool
+}
+
+type GuiAudioState struct {
+    initialized bool
+    device_open bool
+    sample_rate i32
+    master_volume float
+    muted bool
+    voices [16]GuiAudioVoice
+    beep_sound *GuiSound
+}
+
+var gui_audio GuiAudioState
+
+func gui_audio_sin(angle float) float {
+    var x float = angle
+    if x > GUI_AUDIO_PI || x < -GUI_AUDIO_PI {
+        var turns float = float(int(x / GUI_AUDIO_TAU))
+        x = x - turns * GUI_AUDIO_TAU
+        if x > GUI_AUDIO_PI {
+            x -= GUI_AUDIO_TAU
+        } else if x < -GUI_AUDIO_PI {
+            x += GUI_AUDIO_TAU
+        }
+    }
+    var ax float = x < 0 ? -x : x
+    var y float = 1.2732395447351628 * x - 0.4052847345693511 * x * ax
+    var ay float = y < 0 ? -y : y
+    return 0.225 * (y * ay - y) + y
+}
+
+func gui_sound_free(s *GuiSound) {
+    if s == nil {
+        return
+    }
+    if s.samples != nil {
+        free(s.samples)
+        s.samples = nil
+    }
+    free(s)
+}
+
+func gui_sound_tone(freq float, duration_ms i32, volume float) *GuiSound {
+    if duration_ms <= 0 || freq <= 0 {
+        return nil
+    }
+    var sr i32 = gui_audio.sample_rate > 0 ? gui_audio.sample_rate : 44100
+    var frames i32 = i32((int(sr) * int(duration_ms)) / 1000)
+    if frames <= 0 {
+        frames = 1
+    }
+    var out *GuiSound = new(GuiSound)
+    var buf *i16 = new(i16, int(frames) * 2)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    var vol float = volume < 0 ? 0 : (volume > 1 ? 1 : volume)
+    var fade i32 = sr / 200
+    if fade > frames / 2 {
+        fade = frames / 2
+    }
+    if fade < 1 {
+        fade = 1
+    }
+    var phase float = 0
+    var step float = GUI_AUDIO_TAU * freq / float(sr)
+    for i := i32(0); i < frames; i++ {
+        var env float = 1.0
+        if i < fade {
+            env = float(i) / float(fade)
+        } else if i >= frames - fade {
+            env = float(frames - 1 - i) / float(fade)
+        }
+        var sample i32 = i32(gui_audio_sin(phase) * env * vol * 30000.0)
+        if sample > 32767 {
+            sample = 32767
+        } else if sample < -32767 {
+            sample = -32767
+        }
+        buf[int(i) * 2] = i16(sample)
+        buf[int(i) * 2 + 1] = i16(sample)
+        phase += step
+        if phase >= GUI_AUDIO_TAU {
+            phase -= GUI_AUDIO_TAU
+        }
+    }
+    out.sample_rate = sr
+    out.channels = 2
+    out.frame_count = frames
+    out.samples = buf
+    return out
+}
+
+func gui_audio_init(sample_rate i32) bool {
+    var sr i32 = sample_rate > 0 ? sample_rate : 44100
+    if gui_audio.initialized {
+        gui_audio_close()
+    }
+    gui_audio.sample_rate = sr
+    gui_audio.master_volume = 1.0
+    gui_audio.muted = false
+    gui_audio.initialized = true
+    gui_audio.device_open = gui_audio_device_open(sr)
+    return true
+}
+
+func gui_audio_close() {
+    gui_sound_stop_all()
+    if gui_audio.device_open {
+        gui_audio_device_close()
+        gui_audio.device_open = false
+    }
+    gui_sound_free(gui_audio.beep_sound)
+    gui_audio.beep_sound = nil
+    gui_audio.initialized = false
+}
+
+func gui_sound_play(s *GuiSound, volume float, loop bool) i32 {
+    if s == nil || s.samples == nil || s.frame_count <= 0 {
+        return -1
+    }
+    if !gui_audio.initialized {
+        gui_audio.sample_rate = s.sample_rate > 0 ? s.sample_rate : 44100
+        gui_audio.master_volume = 1.0
+        gui_audio.initialized = true
+    }
+    for i := i32(0); i < GUI_AUDIO_MAX_VOICES; i++ {
+        if !gui_audio.voices[i].playing {
+            gui_audio.voices[i].sound = s
+            gui_audio.voices[i].position = 0
+            gui_audio.voices[i].volume = volume < 0 ? 0 : (volume > 2 ? 2 : volume)
+            gui_audio.voices[i].pan = 0
+            gui_audio.voices[i].loop = loop
+            gui_audio.voices[i].playing = true
+            gui_audio.voices[i].paused = false
+            return i
+        }
+    }
+    return -1
+}
+
+func gui_sound_beep(freq float, duration_ms i32) {
+    gui_sound_free(gui_audio.beep_sound)
+    gui_audio.beep_sound = gui_sound_tone(freq, duration_ms, 0.5)
+    if gui_audio.beep_sound != nil && gui_audio.beep_sound.samples != nil {
+        if gui_audio.device_open {
+            gui_audio_device_write(gui_audio.beep_sound.samples, gui_audio.beep_sound.frame_count)
+        } else {
+            gui_sound_play(gui_audio.beep_sound, 1.0, false)
+        }
+    }
+}
+
+func gui_sound_pause(voice i32) {
+    if voice >= 0 && voice < GUI_AUDIO_MAX_VOICES {
+        gui_audio.voices[voice].paused = true
+    }
+}
+
+func gui_sound_resume(voice i32) {
+    if voice >= 0 && voice < GUI_AUDIO_MAX_VOICES {
+        gui_audio.voices[voice].paused = false
+    }
+}
+
+func gui_sound_stop(voice i32) {
+    if voice >= 0 && voice < GUI_AUDIO_MAX_VOICES {
+        gui_audio.voices[voice].playing = false
+        gui_audio.voices[voice].paused = false
+        gui_audio.voices[voice].sound = nil
+        gui_audio.voices[voice].position = 0
+    }
+}
+
+func gui_sound_stop_all() {
+    for i := i32(0); i < GUI_AUDIO_MAX_VOICES; i++ {
+        gui_sound_stop(i)
+    }
+}

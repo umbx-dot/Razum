@@ -67,9 +67,67 @@ func arm32_instruction(image []byte, at i32, instruction EncoderInstruction) i32
     case EncoderOperation.RET:
         word = 3785420814
         break
+    case EncoderOperation.ARM32_VFP:
+        return arm32_vfp(image, at, instruction.first)
     default:
         return -1
     }
     encoder_write_le(image, at, word, 4)
     return at + 4
+}
+
+func arm32_vfp(image []byte, at i32, kind i32) i32 {
+    if kind >= 0 && kind <= 3 {
+        if at > image.length - 20 {
+            return -1
+        }
+        var op u32 = kind == 0 ? u32(3996125953) : kind == 1 ? u32(3996126017) : kind == 2 ? u32(3995077377) : u32(4001368833)
+        encoder_write_le(image, at, 3986492160, 4)
+        encoder_write_le(image, at + 4, 3800944648, 4)
+        encoder_write_le(image, at + 8, 3963685649, 4)
+        encoder_write_le(image, at + 12, op, 4)
+        encoder_write_le(image, at + 16, 3964734224, 4)
+        return at + 20
+    }
+    if kind == 4 || kind == 5 {
+        if at > image.length - 12 {
+            return -1
+        }
+        if kind == 4 {
+            encoder_write_le(image, at, 3992979984, 4)
+            encoder_write_le(image, at + 4, 4004973248, 4)
+            encoder_write_le(image, at + 8, 3964734224, 4)
+        } else {
+            encoder_write_le(image, at, 3963685648, 4)
+            encoder_write_le(image, at + 4, 4004973504, 4)
+            encoder_write_le(image, at + 8, 3994028560, 4)
+        }
+        return at + 12
+    }
+    if kind == 6 {
+        if at > image.length - 16 {
+            return -1
+        }
+        encoder_write_le(image, at, 3986492160, 4)
+        encoder_write_le(image, at + 4, 4004580288, 4)
+        encoder_write_le(image, at + 8, 3964734224, 4)
+        encoder_write_le(image, at + 12, 3778019102, 4)
+        return at + 16
+    }
+    if kind == 7 {
+        if at > image.length - 36 {
+            return -1
+        }
+        encoder_write_le(image, at, 3986492160, 4)
+        encoder_write_le(image, at + 4, 3800944648, 4)
+        encoder_write_le(image, at + 8, 3963685649, 4)
+        encoder_write_le(image, at + 12, 4004776769, 4)
+        encoder_write_le(image, at + 16, 4008835600, 4)
+        encoder_write_le(image, at + 20, 3818913794, 4)
+        encoder_write_le(image, at + 24, 60817408, 4)
+        encoder_write_le(image, at + 28, 1138753536, 4)
+        encoder_write_le(image, at + 32, 3282042881, 4)
+        return at + 36
+    }
+    return -1
 }

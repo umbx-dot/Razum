@@ -1,0 +1,35 @@
+import (
+    gui.state
+    gui.input
+    gui.editing
+    gui.media
+)
+
+func android_gui_touch_id(id i32, x float, y float, phase i32) {
+    gui_note_touch(id, x, y, phase)
+    if id == 0 {
+        if phase == GUI_TOUCH_BEGAN {
+            android_gui_touch_down(x, y)
+        } else if phase == GUI_TOUCH_MOVED {
+            android_gui_touch_move(x, y)
+        } else {
+            android_gui_touch_up(x, y)
+        }
+    }
+}
+
+func android_gui_scroll(dx float, dy float) {
+    gui_note_scroll(dx, dy)
+}
+
+func android_gui_keyboard_metrics(visible bool, height float) {
+    gui_keyboard_set_metrics(visible, height)
+}
+
+func android_gui_clipboard_set_text(txt string) {
+    gui_clipboard_set(txt)
+}
+
+func android_audio_mix_i16(out *i16, frames i32) {
+    gui_audio_mix(out, frames)
+}

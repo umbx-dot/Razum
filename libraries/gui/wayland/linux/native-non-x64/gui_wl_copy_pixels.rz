@@ -1,0 +1,7 @@
+func gui_wl_copy_pixels(target int, source int, count i32) {
+    var dst *u32 = (*u32)(target)
+    var src *u32 = (*u32)(source)
+    for i := i32(0); i < count; i++ {
+        dst[i] = src[i]
+    }
+}

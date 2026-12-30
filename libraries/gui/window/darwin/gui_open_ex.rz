@@ -1,0 +1,42 @@
+import (
+    gui.state
+    text
+)
+
+func gui_open_ex(title string, width i32, height i32, options GuiWindowOptions) bool {
+    var supported u32 = GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | GUI_WINDOW_TRANSPARENT | GUI_WINDOW_CLICK_THROUGH | GUI_WINDOW_NO_ACTIVATE | GUI_WINDOW_SCREEN_CANVAS
+    if !gui_window_options_valid(options) || (options.flags & ~supported) != 0 || width <= 0 || height <= 0 || width > GUI_MAX_EDGE || height > GUI_MAX_EDGE {
+        return false
+    }
+    gui.width = width
+    gui.height = height
+    gui.window_flags = options.flags
+    gui.titlebar = options.titlebar
+    gui.window_background = options.background
+    gui.bar_height = options.titlebar == GUI_TITLEBAR_CLIENT ? GUI_TITLE_HEIGHT : 0
+    gui.hidden = false
+    gui.transparent = (options.flags & GUI_WINDOW_TRANSPARENT) != 0
+    gui.click_through = (options.flags & GUI_WINDOW_CLICK_THROUGH) != 0
+    if !gui_start() {
+        gui_close()
+        return false
+    }
+    copy(gui_darwin.title, title)
+    if !gui_macos_open(title) {
+        if gui_darwin.is_ios {
+            gui.offscreen = true
+            if !gui_resize_buffer() {
+                gui_close()
+                return false
+            }
+            return true
+        }
+        gui_close()
+        return false
+    }
+    if !gui_resize_buffer() {
+        gui_close()
+        return false
+    }
+    return true
+}

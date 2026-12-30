@@ -1,0 +1,63 @@
+import (
+    gui.state
+)
+
+const GUI_GLASS i32 = 10
+const GUI_VIBRANCY_NONE i32 = 0
+const GUI_VIBRANCY_GLASS i32 = 1
+const GUI_VIBRANCY_ACRYLIC i32 = 2
+const GUI_VIBRANCY_MICA i32 = 3
+const GUI_VIBRANCY_HUD i32 = 4
+
+type GuiGlassStyle struct {
+    blur_radius i32
+    tint u32
+    tint_alpha float
+    border_alpha float
+    specular_alpha float
+    shadow_size float
+    corner_radius float
+}
+
+type GuiGlassState struct {
+    vibrancy i32
+    opacity float
+    effect_view int
+    blur_scratch *u32
+    blur_scratch_cap i32
+    dock_active bool
+}
+
+var gui_glass GuiGlassState
+
+func gui_glass_argb(a i32, r i32, g i32, b i32) u32 {
+    return (u32(a) & 255) << 24 | (u32(r) & 255) << 16 | (u32(g) & 255) << 8 | (u32(b) & 255)
+}
+
+func gui_glass_style_default(out *GuiGlassStyle) {
+    var style GuiGlassStyle = {12, gui_glass_argb(46, 255, 255, 255), 0.18, 0.28, 0.42, 18.0, 16.0}
+    if out != nil {
+        *out = style
+    }
+}
+
+func gui_glass_style_liquid(out *GuiGlassStyle) {
+    var style GuiGlassStyle = {18, gui_glass_argb(56, 240, 248, 255), 0.22, 0.42, 0.62, 24.0, 22.0}
+    if out != nil {
+        *out = style
+    }
+}
+
+func gui_glass_style_hud(out *GuiGlassStyle) {
+    var style GuiGlassStyle = {16, gui_glass_argb(128, 20, 24, 34), 0.50, 0.24, 0.34, 22.0, 18.0}
+    if out != nil {
+        *out = style
+    }
+}
+
+func gui_glass_style_frosted(out *GuiGlassStyle) {
+    var style GuiGlassStyle = {22, gui_glass_argb(92, 255, 255, 255), 0.36, 0.36, 0.52, 20.0, 16.0}
+    if out != nil {
+        *out = style
+    }
+}

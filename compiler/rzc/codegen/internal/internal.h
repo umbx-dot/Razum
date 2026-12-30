@@ -35,7 +35,7 @@ typedef enum {
     ENCODER_RISCV64_GLOBAL_ADDRESS, ENCODER_RISCV64_CODE_ADDRESS, ENCODER_RISCV64_THREAD_PRIMITIVE,
     ENCODER_RISCV64_ASM_WORD, ENCODER_RISCV64_EXTERNAL_BRANCH, ENCODER_LINUX_WRITE_LITERAL,
     ENCODER_LINUX_INDEX_LOAD, ENCODER_LINUX_INDEX_STORE, ENCODER_LINUX_LOAD, ENCODER_LINUX_STORE, ENCODER_LINUX_NARROW,
-    ENCODER_LINUX_BINARY, ENCODER_LINUX32_THUNK
+    ENCODER_LINUX_BINARY, ENCODER_LINUX32_THUNK, ENCODER_ARM32_VFP
 } EncoderOperation;
 
 enum {
@@ -182,6 +182,7 @@ typedef struct {
     bool windows;
     bool android;
     bool darwin;
+    bool uefi;
     TargetCPU cpu;
     bool window_program;
     bool arguments;
@@ -454,8 +455,16 @@ TextBuffer emit_win32_full_program(const Program *program, const char *dll_name,
                                    const PointerList *units, const char **listing);
 #endif
 #ifdef RAZUM_ARM64_ENCODER
+bool darwin_arm64_dl_leaf(InternalProgram *program, const InternalFunction *entry);
+bool bsd_arm64_leaf(InternalProgram *program, const InternalFunction *entry);
+bool uefi_arm64_leaf(InternalProgram *program, const InternalFunction *entry);
+TextBuffer emit_uefi_arm64_program(const Program *program, const Program *runtime,
+                                   const PointerList *units, const char **listing);
 bool winarm64_leaf(InternalProgram *program, const InternalFunction *entry);
 TextBuffer emit_winarm64_full_program(const Program *program, const char *dll_name, const Program *runtime,
                                       const PointerList *units, const char **listing);
+#endif
+#ifdef RAZUM_RISCV64_ENCODER
+bool bsd_riscv64_leaf(InternalProgram *program, const InternalFunction *entry);
 #endif
 #endif

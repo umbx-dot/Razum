@@ -1,0 +1,159 @@
+import (
+    gui.state
+    gui.draw
+    image
+)
+
+type GuiImage struct {
+    width i32
+    height i32
+    pixels *u32
+    scaled *u32
+    scaled_w i32
+    scaled_h i32
+}
+
+func gui_rgba_to_argb_premul(r u32, g u32, b u32, a u32) u32 {
+    if a == 255 {
+        return u32(4278190080) | (r << 16) | (g << 8) | b
+    }
+    if a == 0 {
+        return 0
+    }
+    var pr u32 = (r * a + 127) / 255
+    var pg u32 = (g * a + 127) / 255
+    var pb u32 = (b * a + 127) / 255
+    return (a << 24) | (pr << 16) | (pg << 8) | pb
+}
+
+func gui_image_from_raw(src *Image) *GuiImage {
+    if src == nil || src.pixels == nil || src.width <= 0 || src.height <= 0 {
+        return nil
+    }
+    var w i32 = i32(src.width)
+    var h i32 = i32(src.height)
+    if w > 4096 || h > 4096 {
+        return nil
+    }
+    var out *GuiImage = new(GuiImage)
+    var count int = int(w) * int(h)
+    var buf *u32 = new(u32, count)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for i := 0; i < count; i++ {
+        var off int = i * 4
+        var r u32 = u32(src.pixels[off])
+        var g u32 = u32(src.pixels[off + 1])
+        var b u32 = u32(src.pixels[off + 2])
+        var a u32 = u32(src.pixels[off + 3])
+        buf[i] = gui_rgba_to_argb_premul(r, g, b, a)
+    }
+    out.width = w
+    out.height = h
+    out.pixels = buf
+    return out
+}
+
+func gui_image_from_rgba(data []byte, width i32, height i32) *GuiImage {
+    if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
+        return nil
+    }
+    var count int = int(width) * int(height)
+    if data.length < count * 4 {
+        return nil
+    }
+    var out *GuiImage = new(GuiImage)
+    var buf *u32 = new(u32, count)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for i := 0; i < count; i++ {
+        var off int = i * 4
+        var r u32 = u32(data[off])
+        var g u32 = u32(data[off + 1])
+        var b u32 = u32(data[off + 2])
+        var a u32 = u32(data[off + 3])
+        buf[i] = gui_rgba_to_argb_premul(r, g, b, a)
+    }
+    out.width = width
+    out.height = height
+    out.pixels = buf
+    return out
+}
+
+func gui_image_decode(data []byte) *GuiImage {
+    var raw *Image = nil
+    if data.length >= 8 && data[0] == 137 && data[1] == 80 && data[2] == 78 && data[3] == 71 {
+        img, err := image__DecodePNG(data)
+        if err == nil {
+            raw = img
+        }
+    } else if data.length >= 2 && data[0] == 66 && data[1] == 77 {
+        img, err := image__DecodeBMP(data)
+        if err == nil {
+            raw = img
+        }
+    } else if data.length >= 2 && data[0] == 80 && data[1] == 54 {
+        img, err := image__DecodePPM(data)
+        if err == nil {
+            raw = img
+        }
+    }
+    if raw == nil {
+        return nil
+    }
+    var out *GuiImage = gui_image_from_raw(raw)
+    raw.Close()
+    return out
+}
+
+func gui_image_load(path string) *GuiImage {
+    raw, err := image__Load(path)
+    if err != nil || raw == nil {
+        return nil
+    }
+    var out *GuiImage = gui_image_from_raw(raw)
+    raw.Close()
+    return out
+}
+
+func gui_image_create(width i32, height i32, fill u32) *GuiImage {
+    if width <= 0 || height <= 0 || width > 4096 || height > 4096 {
+        return nil
+    }
+    var out *GuiImage = new(GuiImage)
+    var count int = int(width) * int(height)
+    var buf *u32 = new(u32, count)
+    if out == nil || buf == nil {
+        free(buf)
+        free(out)
+        return nil
+    }
+    for i := 0; i < count; i++ {
+        buf[i] = fill
+    }
+    out.width = width
+    out.height = height
+    out.pixels = buf
+    return out
+}
+
+func gui_image_free(img *GuiImage) {
+    if img == nil {
+        return
+    }
+    if img.pixels != nil {
+        free(img.pixels)
+        img.pixels = nil
+    }
+    if img.scaled != nil {
+        free(img.scaled)
+        img.scaled = nil
+    }
+    free(img)
+}

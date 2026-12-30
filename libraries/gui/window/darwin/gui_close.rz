@@ -1,0 +1,28 @@
+import (
+    darwin.sys
+    gui.state
+    gui.typography
+)
+
+func gui_close() {
+    if gui_darwin.window != 0 && gui_darwin.objc_msg_send != 0 && gui_darwin.sel_close != 0 {
+        darwin_ccall2(gui_darwin.objc_msg_send, gui_darwin.window, gui_darwin.sel_close)
+    }
+    gui_darwin.window = 0
+    gui_darwin.view = 0
+    gui_darwin.layer = 0
+    if gui_darwin.cg_colorspace != 0 && gui_darwin.cg_colorspace_release != 0 {
+        darwin_ccall1(gui_darwin.cg_colorspace_release, gui_darwin.cg_colorspace)
+        gui_darwin.cg_colorspace = 0
+    }
+    gui_release_font()
+    gui.bar_height = 0
+    gui.bar_pointer_inside = false
+    free((*u32)(gui.pixels))
+    free(gui.commands)
+    free(gui.text)
+    free(gui.hover)
+    free(gui.motion)
+    var empty GuiState
+    gui = empty
+}

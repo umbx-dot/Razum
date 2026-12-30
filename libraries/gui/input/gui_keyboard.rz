@@ -1,0 +1,194 @@
+import (
+    gui.state
+    text
+)
+
+type GuiTouchPoint struct {
+    id i32
+    x float
+    y float
+    phase i32
+    active bool
+}
+
+type GuiInputExt struct {
+    keys_down [8]u32
+    keys_pressed [8]u32
+    keys_released [8]u32
+    modifiers u32
+    primary_is_super bool
+    mouse_buttons u32
+    mouse_clicked u32
+    scroll_x float
+    scroll_y float
+    pinch_delta float
+    touches [10]GuiTouchPoint
+    touch_count i32
+    keyboard_visible bool
+    keyboard_height float
+    ime_text [256]char
+    ime_len i32
+    ime_cursor i32
+    dropped_files [16]string
+    dropped_count i32
+}
+
+var gui_input_ext GuiInputExt
+
+func gui_key_down(key i32) bool {
+    if key < 0 || key >= 256 {
+        return false
+    }
+    return (gui_input_ext.keys_down[key / 32] & (u32(1) << (key % 32))) != 0
+}
+
+func gui_key_released(key i32) bool {
+    if key < 0 || key >= 256 {
+        return false
+    }
+    return (gui_input_ext.keys_released[key / 32] & (u32(1) << (key % 32))) != 0
+}
+
+func gui_note_key_down(key i32) {
+    if key < 0 || key >= 256 {
+        return
+    }
+    var idx i32 = key / 32
+    var bit u32 = u32(1) << (key % 32)
+    gui_input_ext.keys_down[idx] = gui_input_ext.keys_down[idx] | bit
+    gui_input_ext.keys_pressed[idx] = gui_input_ext.keys_pressed[idx] | bit
+}
+
+func gui_note_key_up(key i32) {
+    if key < 0 || key >= 256 {
+        return
+    }
+    var idx i32 = key / 32
+    var bit u32 = u32(1) << (key % 32)
+    gui_input_ext.keys_down[idx] = gui_input_ext.keys_down[idx] & ~bit
+    gui_input_ext.keys_released[idx] = gui_input_ext.keys_released[idx] | bit
+}
+
+func gui_set_modifiers(mods u32) {
+    gui_input_ext.modifiers = mods
+    gui.shift_key = (mods & GUI_MOD_SHIFT) != 0
+}
+
+func gui_modifiers() u32 {
+    return gui_input_ext.modifiers
+}
+
+func gui_primary_mod() u32 {
+    return gui_input_ext.primary_is_super ? GUI_MOD_SUPER : GUI_MOD_CTRL
+}
+
+func gui_shortcut(mods u32, key i32) bool {
+    if (gui_input_ext.modifiers & mods) != mods {
+        return false
+    }
+    return gui_key_pressed(key)
+}
+
+func gui_primary_shortcut(key i32) bool {
+    return gui_shortcut(gui_primary_mod(), key)
+}
+
+func gui_mouse_button_down(btn i32) bool {
+    if btn < 0 || btn >= 32 {
+        return false
+    }
+    return (gui_input_ext.mouse_buttons & (u32(1) << btn)) != 0
+}
+
+func gui_mouse_button_clicked(btn i32) bool {
+    if btn < 0 || btn >= 32 {
+        return false
+    }
+    return (gui_input_ext.mouse_clicked & (u32(1) << btn)) != 0
+}
+
+func gui_note_mouse_button(btn i32, down bool) {
+    if btn < 0 || btn >= 32 {
+        return
+    }
+    var bit u32 = u32(1) << btn
+    if down {
+        gui_input_ext.mouse_buttons = gui_input_ext.mouse_buttons | bit
+        gui_input_ext.mouse_clicked = gui_input_ext.mouse_clicked | bit
+    } else {
+        gui_input_ext.mouse_buttons = gui_input_ext.mouse_buttons & ~bit
+    }
+}
+
+func gui_scroll_x() float {
+    return gui_input_ext.scroll_x
+}
+
+func gui_scroll_y() float {
+    return gui_input_ext.scroll_y
+}
+
+func gui_note_scroll(dx float, dy float) {
+    gui_input_ext.scroll_x += dx
+    gui_input_ext.scroll_y += dy
+}
+
+func gui_touch_count() i32 {
+    return gui_input_ext.touch_count
+}
+
+func gui_touch_get(index i32, out *GuiTouchPoint) bool {
+    if out == nil || index < 0 || index >= 10 {
+        return false
+    }
+    *out = gui_input_ext.touches[index]
+    return out.active
+}
+
+func gui_note_touch(id i32, x float, y float, phase i32) {
+    var slot i32 = -1
+    for i := i32(0); i < 10; i++ {
+        if gui_input_ext.touches[i].active && gui_input_ext.touches[i].id == id {
+            slot = i
+            break
+        }
+    }
+    if slot < 0 && (phase == GUI_TOUCH_BEGAN || phase == GUI_TOUCH_MOVED) {
+        for i := i32(0); i < 10; i++ {
+            if !gui_input_ext.touches[i].active {
+                slot = i
+                break
+            }
+        }
+    }
+    if slot < 0 {
+        return
+    }
+    if phase == GUI_TOUCH_ENDED || phase == GUI_TOUCH_CANCELLED {
+        gui_input_ext.touches[slot].active = false
+        gui_input_ext.touches[slot].x = x
+        gui_input_ext.touches[slot].y = y
+        gui_input_ext.touches[slot].phase = phase
+    } else {
+        gui_input_ext.touches[slot].id = id
+        gui_input_ext.touches[slot].x = x
+        gui_input_ext.touches[slot].y = y
+        gui_input_ext.touches[slot].phase = phase
+        gui_input_ext.touches[slot].active = true
+    }
+    var count i32 = 0
+    for i := i32(0); i < 10; i++ {
+        if gui_input_ext.touches[i].active {
+            count++
+        }
+    }
+    gui_input_ext.touch_count = count
+}
+
+func gui_pinch_delta() float {
+    return gui_input_ext.pinch_delta
+}
+
+func gui_note_pinch(delta float) {
+    gui_input_ext.pinch_delta += delta
+}

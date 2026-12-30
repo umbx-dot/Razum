@@ -1,0 +1,16 @@
+import (
+    darwin.sys
+    gui.state
+    text
+)
+
+func gui_darwin_set_title(title string) {
+    copy(gui_darwin.title, title)
+    if gui_darwin.window == 0 || gui_darwin.objc_msg_send == 0 || gui_darwin.sel_set_title == 0 {
+        return
+    }
+    var nstitle int = darwin_nsstring(title)
+    if nstitle != 0 {
+        darwin_ccall3(gui_darwin.objc_msg_send, gui_darwin.window, gui_darwin.sel_set_title, nstitle)
+    }
+}

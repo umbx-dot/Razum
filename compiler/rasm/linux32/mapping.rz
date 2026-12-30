@@ -33,7 +33,7 @@ func linux32_mapping(code []byte, at i32, abi Elf32Abi, allocate bool) i32 {
     } else if allocate {
         var copy u32 = 0
         switch abi {
-        case Elf32Abi.ARM_EABI:
+        case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
             copy = 3785363456
             break
         case Elf32Abi.POWERPC:

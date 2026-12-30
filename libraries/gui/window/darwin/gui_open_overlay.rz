@@ -1,0 +1,14 @@
+import (
+    gui.state
+)
+
+func gui_open_overlay(title string, width i32, height i32, key i32, modifiers u32) bool {
+    return gui_open_overlay_ex(title, width, height, key, modifiers, 0)
+}
+
+func gui_open_overlay_ex(title string, width i32, height i32, key i32, modifiers u32, flags u32) bool {
+    gui.hotkey_key = key
+    gui.hotkey_modifiers = modifiers
+    var options GuiWindowOptions = {GUI_WINDOW_TOPMOST | GUI_WINDOW_TOOL | flags, GUI_TITLEBAR_NONE, 0}
+    return gui_open_ex(title, width, height, options)
+}

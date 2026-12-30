@@ -1,0 +1,111 @@
+import (
+    gui
+    os
+    text
+)
+
+func draw_glass_demo(dark *bool, vibrancy *i32, blur *float, clicks *i32, show_hud *bool, active_tab *i32) {
+    if *dark {
+        gui_glass_gradient_bg(gui_glass_argb(255, 16, 20, 40), gui_glass_argb(255, 38, 18, 56))
+    } else {
+        gui_glass_gradient_bg(gui_glass_argb(255, 108, 148, 248), gui_glass_argb(255, 224, 152, 228))
+    }
+    gui_begin_row()
+    gui_glass_pill("Liquid Glass UI", gui_glass_argb(255, 86, 232, 164))
+    if *vibrancy == GUI_VIBRANCY_GLASS {
+        gui_glass_pill("Mode: Glass", gui_glass_argb(255, 106, 178, 255))
+    } else if *vibrancy == GUI_VIBRANCY_ACRYLIC {
+        gui_glass_pill("Mode: Acrylic", gui_glass_argb(255, 255, 172, 92))
+    } else if *vibrancy == GUI_VIBRANCY_MICA {
+        gui_glass_pill("Mode: Mica", gui_glass_argb(255, 188, 134, 255))
+    } else {
+        gui_glass_pill("Mode: HUD", gui_glass_argb(255, 255, 112, 154))
+    }
+    gui_end()
+    gui_space(6)
+    gui_begin_glass_panel(20, *blur)
+    gui_begin_column(430)
+    gui_heading("Floating Frosted Glass")
+    gui_muted("Real-time 2-pass separable backdrop blur across Linux, Windows, macOS, iOS, and Android")
+    gui_begin_row()
+    if gui_glass_button("Toggle Theme") {
+        *dark = !*dark
+        gui_set_dark(*dark)
+    }
+    if gui_glass_button("Cycle Vibrancy") {
+        *vibrancy = *vibrancy >= GUI_VIBRANCY_HUD ? GUI_VIBRANCY_GLASS : *vibrancy + 1
+        gui_set_window_vibrancy(*vibrancy)
+    }
+    if gui_glass_button("Toggle HUD") {
+        *show_hud = !*show_hud
+    }
+    gui_end()
+    gui_space(4)
+    gui_muted("Backdrop Blur Radius")
+    gui_slider(blur, 2.0, 28.0)
+    gui_end()
+    gui_end()
+    if *show_hud {
+        gui_begin_floating_glass(float(gui.width) - 264.0, 86.0, 238.0, 152.0, 22.0, *blur + 4.0)
+        gui_strong("Control Center")
+        gui_muted("Live translucent overlay sheet")
+        gui_space(2)
+        if gui_glass_button("Ping Glass") {
+            *clicks = *clicks + 1
+        }
+        if *clicks > 0 {
+            gui_glass_pill("Active Pulse", gui_glass_argb(255, 92, 238, 198))
+        }
+        gui_end()
+    }
+    gui_glass_dock_begin(4, 88.0, 58.0)
+    if gui_glass_button("Home") {
+        *active_tab = 0
+    }
+    if gui_glass_button("Glass") {
+        *active_tab = 1
+    }
+    if gui_glass_button("HUD") {
+        *show_hud = !*show_hud
+        *active_tab = 2
+    }
+    if gui_glass_button("Theme") {
+        *dark = !*dark
+        gui_set_dark(*dark)
+        *active_tab = 3
+    }
+    gui_glass_dock_end()
+}
+
+func main() int {
+    var headless bool = false
+    for i := 1; i < len(os.Args); i++ {
+        if equals(os.Args[i], "--headless") {
+            headless = true
+        }
+    }
+    var opened bool = headless ? gui_open_offscreen(760, 500) : gui_open("Razum Glass Showcase", 760, 500)
+    if !opened {
+        return 1
+    }
+    var dark bool = true
+    var vibrancy i32 = GUI_VIBRANCY_GLASS
+    var blur float = 16.0
+    var clicks i32 = 0
+    var show_hud bool = true
+    var active_tab i32 = 1
+    gui_set_dark(dark)
+    gui_set_window_vibrancy(vibrancy)
+    if headless {
+        gui_begin_frame()
+        draw_glass_demo(&dark, &vibrancy, &blur, &clicks, &show_hud, &active_tab)
+        gui_finish_frame()
+        gui_close()
+        return 0
+    }
+    for gui_frame() {
+        draw_glass_demo(&dark, &vibrancy, &blur, &clicks, &show_hud, &active_tab)
+    }
+    gui_close()
+    return 0
+}

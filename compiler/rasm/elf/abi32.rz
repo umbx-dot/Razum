@@ -10,13 +10,14 @@ type Elf32Abi enum {
     ARC700
     RISCV32
     LOONG32
+    ARM_EABI_HF
 }
 
 func elf32_machine(abi Elf32Abi) i32 {
     switch abi {
     case Elf32Abi.I386:
         return 3
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         return 40
     case Elf32Abi.MIPS_O32:
         return 8
@@ -44,6 +45,8 @@ func elf32_flags(abi Elf32Abi) u32 {
     switch abi {
     case Elf32Abi.ARM_EABI:
         return 83886592
+    case Elf32Abi.ARM_EABI_HF:
+        return 83887104
     case Elf32Abi.MIPS_O32:
         return 1342181377
     case Elf32Abi.MIPSEL_O32:
@@ -80,7 +83,7 @@ func elf32_reloc_abs32(abi Elf32Abi) u32 {
     switch abi {
     case Elf32Abi.I386:
         return 1
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         return 2
     case Elf32Abi.MIPS_O32:
         return 2
@@ -108,7 +111,7 @@ func elf32_reloc_relative(abi Elf32Abi) u32 {
     switch abi {
     case Elf32Abi.I386:
         return 8
-    case Elf32Abi.ARM_EABI:
+    case Elf32Abi.ARM_EABI, Elf32Abi.ARM_EABI_HF:
         return 23
     case Elf32Abi.MIPS_O32:
         return 3

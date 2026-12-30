@@ -28,6 +28,13 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
                           function->return_type == TYPE_VOID) &&
                          (function->parameters.count == 0 || program->arguments);
 #ifdef RAZUM_ARM64_ENCODER
+        if (arm64 && program->uefi && uefi_arm64_leaf(program, pending)) {
+            continue;
+        }
+        if (arm64 && program->darwin && program->source_program != NULL &&
+            is_bsd_target(program->source_program->target) && bsd_arm64_leaf(program, pending)) {
+            continue;
+        }
         if (arm64 && program->darwin && darwin_arm64_leaf(program, pending)) {
             continue;
         }
@@ -63,6 +70,10 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)console;
 #endif
 #ifdef RAZUM_RISCV64_ENCODER
+        if (riscv64 && program->darwin && program->source_program != NULL &&
+            is_bsd_target(program->source_program->target) && bsd_riscv64_leaf(program, pending)) {
+            continue;
+        }
         if (riscv64 && (internal_linux_helper_leaf(program, pending) || internal_riscv64_library_leaf(program, pending) ||
                         internal_riscv64_thread_primitive(program, pending))) {
             continue;

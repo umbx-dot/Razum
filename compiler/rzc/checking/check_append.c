@@ -7,7 +7,10 @@
 #include "common/diagnostics.h"
 
 static bool uses_direct_append(TargetCPU cpu) {
-    return cpu == TARGET_CPU_X64 || cpu == TARGET_CPU_LOONG64 || cpu == TARGET_CPU_S390X;
+    return cpu == TARGET_CPU_X64 || cpu == TARGET_CPU_LOONG64 || cpu == TARGET_CPU_S390X ||
+           cpu == TARGET_CPU_PPC64 || cpu == TARGET_CPU_PPC64LE ||
+           cpu == TARGET_CPU_MIPS64 || cpu == TARGET_CPU_MIPS64LE ||
+           cpu == TARGET_CPU_SPARC64 || cpu == TARGET_CPU_WASM64;
 }
 
 static Expression *mk_name(const char *name) { Expression *e = new_expression(EXPRESSION_NAME, 0, 1); e->name.name = name; return e; }
