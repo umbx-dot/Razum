@@ -5,46 +5,48 @@
 
 #include "common/arena.h"
 
+static void la64_init_rt_labels(LA64Ctx *ctx) {
+    ctx->rt_write = la64_new_label(ctx);
+    ctx->rt_strlen = la64_new_label(ctx);
+    ctx->rt_write_cstr = la64_new_label(ctx);
+    ctx->rt_write_i64 = la64_new_label(ctx);
+    ctx->rt_write_u64 = la64_new_label(ctx);
+    ctx->rt_write_f64 = la64_new_label(ctx);
+    ctx->rt_alloc = la64_new_label(ctx);
+    ctx->rt_memcpy = la64_new_label(ctx);
+    ctx->rt_memset = la64_new_label(ctx);
+    ctx->rt_getenv = la64_new_label(ctx);
+    ctx->rt_write_file = la64_new_label(ctx);
+    ctx->rt_read_file = la64_new_label(ctx);
+    ctx->rt_stat_kind = la64_new_label(ctx);
+    ctx->rt_file_size = la64_new_label(ctx);
+    ctx->rt_getwd = la64_new_label(ctx);
+    ctx->rt_go_spawn = la64_new_label(ctx);
+    ctx->rt_strcmp = la64_new_label(ctx);
+    ctx->rt_text_copy = la64_new_label(ctx);
+    ctx->rt_text_concat = la64_new_label(ctx);
+    ctx->rt_find_char = la64_new_label(ctx);
+    ctx->rt_find_byte = la64_new_label(ctx);
+    ctx->rt_json_ascii_end = la64_new_label(ctx);
+    ctx->rt_int_to_text = la64_new_label(ctx);
+    ctx->rt_ulong_to_text = la64_new_label(ctx);
+    ctx->rt_double_to_text = la64_new_label(ctx);
+    ctx->rt_parse_int = la64_new_label(ctx);
+    ctx->rt_parse_double = la64_new_label(ctx);
+    ctx->rt_read_input = la64_new_label(ctx);
+    ctx->rt_read_int = la64_new_label(ctx);
+    ctx->rt_read_double = la64_new_label(ctx);
+}
+
 TextBuffer emit_loong64_program(const Program *program, bool object, const char *shared_name) {
     bool is_shared = shared_name != NULL;
     bool is_lib = object || is_shared;
     mark_used_functions((Program *)program);
     LA64Ctx ctx = {.program = program};
-    ctx.rt_write = la64_new_label(&ctx);
-    ctx.rt_strlen = la64_new_label(&ctx);
-    ctx.rt_write_cstr = la64_new_label(&ctx);
-    ctx.rt_write_i64 = la64_new_label(&ctx);
-    ctx.rt_alloc = la64_new_label(&ctx);
-    ctx.rt_getenv = la64_new_label(&ctx);
-    ctx.rt_write_file = la64_new_label(&ctx);
-    ctx.rt_read_file = la64_new_label(&ctx);
-    ctx.rt_stat_kind = la64_new_label(&ctx);
-    ctx.rt_file_size = la64_new_label(&ctx);
-    ctx.rt_getwd = la64_new_label(&ctx);
-    ctx.rt_go_spawn = la64_new_label(&ctx);
+    la64_init_rt_labels(&ctx);
 
     ctx.envp_off = 0;
     for (int k = 0; k < 8; k++) { la64_b1(&ctx.data, 0); }
-
-    ctx.globals = arena_alloc((size_t)(program->globals.count + 1) * sizeof *ctx.globals);
-    for (int i = 0; i < program->globals.count; i++) {
-        const GlobalVariable *g = LIST_AT(program->globals, GlobalVariable, i);
-        if (!g->symbol->is_used && !g->is_exported) {
-            continue;
-        }
-        while ((ctx.data.length & 7) != 0) {
-            la64_b1(&ctx.data, 0);
-        }
-        uint32_t off = (uint32_t)ctx.data.length;
-        int sz = shape_size(g->shape);
-        for (int k = 0; k < sz; k++) {
-            la64_b1(&ctx.data, 0);
-        }
-        if (g->initial != NULL && g->initial->kind == EXPRESSION_INT) {
-            la64_put8(ctx.data.data + off, (uint64_t)g->initial->int_literal.value);
-        }
-        ctx.globals[ctx.global_count++] = (LA64Global){g, off};
-    }
 
     ctx.funcs = arena_alloc((size_t)(program->functions.count + 1) * sizeof *ctx.funcs);
     const Function *main_fn = NULL;
@@ -62,6 +64,18 @@ TextBuffer emit_loong64_program(const Program *program, bool object, const char 
         }
     }
 
+    ctx.globals = arena_alloc((size_t)(program->globals.count + 1) * sizeof *ctx.globals);
+    for (int i = 0; i < program->globals.count; i++) {
+        const GlobalVariable *g = LIST_AT(program->globals, GlobalVariable, i);
+        if (!g->symbol->is_used && !g->is_exported) { continue; }
+        while ((ctx.data.length & 7) != 0) { la64_b1(&ctx.data, 0); }
+        uint32_t off = (uint32_t)ctx.data.length;
+        int sz = shape_size(g->shape);
+        for (int k = 0; k < sz; k++) { la64_b1(&ctx.data, 0); }
+        la64_emit_global_init(&ctx, off, g->shape, g->initial);
+        ctx.globals[ctx.global_count++] = (LA64Global){g, off};
+    }
+
     if (!is_lib) {
         la64_b4(&ctx.code, 0x28C00065u);
         la64_b4(&ctx.code, 0x02C0406Cu);
@@ -72,9 +86,7 @@ TextBuffer emit_loong64_program(const Program *program, bool object, const char 
         if (main_fn != NULL) {
             la64_b4(&ctx.code, 0x02C02064u);
             la64_bl(&ctx, main_label);
-            if (main_fn->return_type == TYPE_VOID) {
-                la64_li64(&ctx.code, 4, 0);
-            }
+            if (main_fn->return_type == TYPE_VOID) { la64_li64(&ctx.code, 4, 0); }
         } else {
             la64_li64(&ctx.code, 4, 0);
         }
@@ -85,6 +97,9 @@ TextBuffer emit_loong64_program(const Program *program, bool object, const char 
     la64_emit_rt_core(&ctx);
     la64_emit_rt_fs(&ctx);
     la64_emit_rt_proc(&ctx);
+    la64_emit_rt_text(&ctx);
+    la64_emit_rt_fmt(&ctx);
+    la64_emit_rt_input(&ctx);
     int *fn_ends = ctx.func_count > 0 ? malloc((size_t)ctx.func_count * sizeof *fn_ends) : NULL;
     for (int i = 0; i < ctx.func_count; i++) {
         la64_emit_function(&ctx, ctx.funcs[i].function, ctx.funcs[i].label);
@@ -93,11 +108,9 @@ TextBuffer emit_loong64_program(const Program *program, bool object, const char 
 
     if (ctx.has_error) {
         free(fn_ends);
-        free(ctx.code.data); free(ctx.rodata.data); free(ctx.data.data);
-        free(ctx.fixups); free(ctx.labels); free(ctx.vars);
+        la64_free_ctx(&ctx);
         return (TextBuffer){0};
     }
-
     if (is_lib) {
         return la64_emit_library(&ctx, object, shared_name, fn_ends);
     }

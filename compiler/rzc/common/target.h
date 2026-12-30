@@ -6,10 +6,15 @@
 typedef enum {
     TARGET_WINDOWS,
     TARGET_LINUX,
+    TARGET_ANDROID,
     TARGET_DARWIN,
     TARGET_IOS,
     TARGET_IOS_SIM,
 } Target;
+
+static inline bool is_linux_like(Target target) {
+    return target == TARGET_LINUX || target == TARGET_ANDROID;
+}
 
 static inline bool is_apple_target(Target target) {
     return target == TARGET_DARWIN || target == TARGET_IOS || target == TARGET_IOS_SIM;

@@ -1,0 +1,7 @@
+import (
+    windows
+)
+
+func linux32_spin_yield() {
+    Sleep(0)
+}

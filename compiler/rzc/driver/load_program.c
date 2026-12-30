@@ -349,7 +349,7 @@ static bool is_darwin_shared_crypto(const char *path) {
 
 static bool fits_target(const char *path, Target target, TargetCPU cpu) {
     bool has_native_coro = (!is_apple_target(target) && cpu == TARGET_CPU_X64) ||
-                           (target == TARGET_LINUX && (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64));
+                           (is_linux_like(target) && (cpu == TARGET_CPU_ARM64 || cpu == TARGET_CPU_RISCV64));
     if (path_has_segment(path, "native-coro") && !has_native_coro) {
         return false;
     }
@@ -656,7 +656,7 @@ static const char *library_names(Target target, TargetCPU cpu) {
     for (int index = 0; index < EMBEDDED_FILE_COUNT; index++) {
         const char *path = EMBEDDED_FILES[index].path;
         size_t length = strcspn(path, "/.");
-        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || ((target == TARGET_LINUX || is_apple_target(target)) && is_windows_only_library(path, length))) {
+        if (!has_suffix(path, ".rz") || !fits_target(path, target, cpu) || ((is_linux_like(target) || is_apple_target(target)) && is_windows_only_library(path, length))) {
             continue;
         }
         char *name = arena_copy_text(path, length);
@@ -691,7 +691,7 @@ static void load_import(Loader *loader, Import *import) {
         compile_error(import->line, import->column, "the '%.*s' library requires native OS support and is not available on WebAssembly (wasip1-wasm)",
                       (int)strcspn(relative, "/"), relative);
     }
-    if (!found && (loader->program->target == TARGET_LINUX || is_apple_target(loader->program->target)) && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
+    if (!found && (is_linux_like(loader->program->target) || is_apple_target(loader->program->target)) && !is_library_file && is_windows_only_library(relative, strcspn(relative, "/"))) {
         diagnostic_source_path = import->source_path;
         compile_error(import->line, import->column, "the %.*s library uses Windows and is not available on this target",
                       (int)strcspn(relative, "/"), relative);
@@ -708,7 +708,7 @@ static void load_import(Loader *loader, Import *import) {
             const char *path = EMBEDDED_FILES[index].path;
             size_t len = strcspn(path, "/.");
             if (has_suffix(path, ".rz") && fits_target(path, loader->program->target, loader->program->cpu) &&
-                !((loader->program->target == TARGET_LINUX || is_apple_target(loader->program->target)) && is_windows_only_library(path, len))) {
+                !((is_linux_like(loader->program->target) || is_apple_target(loader->program->target)) && is_windows_only_library(path, len))) {
                 suggest_consider(&suggest, import->name, arena_copy_text(path, len));
             }
         }

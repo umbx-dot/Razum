@@ -96,7 +96,7 @@ TextBuffer encode_generated_functions(const TextBuffer *functions, const TextBuf
     }
     bool use_pe = windows || darwin;
     GeneratedAssembly assembly = {
-        .program = {.windows = use_pe, .darwin = darwin, .window_program = window_program,
+        .program = {.windows = use_pe, .android = target == TARGET_ANDROID, .darwin = darwin, .window_program = window_program,
                     .arguments = arguments && windows, .label_count = ENCODER_FUNCTION_LABEL},
         .imports = darwin ? &darwin_imports : &link->imports, .inputs = inputs
     };

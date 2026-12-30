@@ -106,7 +106,7 @@ static char *finish_linux_program(const Program *program, ProgramContext *contex
 char *emit_assembly_listing(const Program *program, ProgramContext *context, const TextBuffer *functions,
                           const LinkResult *link, bool takes_arguments, const TextBuffer *data,
                           const char *dll_name, bool has_dll_main, bool object, bool emit_bodies) {
-    bool is_linux = program->target == TARGET_LINUX;
+    bool is_linux = is_linux_like(program->target);
     bool is_dll = dll_name != NULL;
     bool keeps_environment = is_linux && assembly_links(&link->units, "rz@environment");
     if (is_linux && !object) {

@@ -1,10 +1,50 @@
 #include "codegen/internal/internal.h"
+#include "codegen/android/android.h"
 
 #ifdef RAZUM_INTERNAL_ENCODER
 #include <limits.h>
 
 #include "common/arena.h"
 #include "common/diagnostics.h"
+
+static TextBuffer wrap_android_pie(const InternalProgram *program, const TextBuffer *image) {
+#ifdef RAZUM_LINUX32_ENCODER
+    if (linux32_cpu(program->cpu)) {
+        return android_elf32_to_pie((const uint8_t *)image->data, image->length, 192u, "/system/bin/linker", "libc.so");
+    }
+#endif
+    uint32_t *offsets = NULL;
+    size_t reloc_count = 0;
+    if (program->cpu == TARGET_CPU_ARM64) {
+        reloc_count = program->arm64_pointer_fixups.length / sizeof(uint64_t);
+        if (reloc_count > 0) {
+            offsets = arena_alloc(reloc_count * sizeof *offsets);
+            const uint64_t *fixups = (const uint64_t *)program->arm64_pointer_fixups.data;
+            for (size_t i = 0; i < reloc_count; i++) {
+                offsets[i] = (uint32_t)fixups[i];
+            }
+        }
+    } else {
+        size_t count = program->instructions.length / sizeof(EncoderInstruction);
+        const EncoderInstruction *ins = (const EncoderInstruction *)program->instructions.data;
+        for (size_t i = 0; i < count; i++) {
+            if (ins[i].operation == ENCODER_DATA_POINTER) {
+                reloc_count++;
+            }
+        }
+        if (reloc_count > 0) {
+            offsets = arena_alloc(reloc_count * sizeof *offsets);
+            size_t k = 0;
+            for (size_t i = 0; i < count; i++) {
+                if (ins[i].operation == ENCODER_DATA_POINTER) {
+                    offsets[k++] = ins[i].second;
+                }
+            }
+        }
+    }
+    return android_elf64_to_pie((const uint8_t *)image->data, image->length, offsets, reloc_count,
+                                "/system/bin/linker64", "libc.so");
+}
 
 TextBuffer internal_image(InternalProgram *program, const char **listing, int first_label) {
 #if defined(RAZUM_ARM64_ENCODER) || defined(RAZUM_RISCV64_ENCODER) || defined(RAZUM_LINUX32_ENCODER)
@@ -23,11 +63,12 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     size_t max_instruction = program->cpu == TARGET_CPU_X64 ? 15 : 16;
 #ifdef RAZUM_LINUX32_ENCODER
     if (linux32_cpu(program->cpu)) {
-        max_instruction = 24;
+        max_instruction = program->android ? 48 : 24;
     }
 #endif
     uint64_t reserve = IMAGE_RESERVE + (program->separate_data ? DATA_RESERVE : 0) + (uint64_t)program->extra_code_padding +
-                       program->writable.length;
+                       program->writable.length +
+                       (program->android ? 8192 + 32 * (program->arm64_pointer_fixups.length / sizeof(uint64_t)) : 0);
 #ifdef RAZUM_RISCV64_ENCODER
     size_t wide_literals = 0;
     size_t thread_primitives = 0;
@@ -65,12 +106,25 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
     int size;
 #ifdef RAZUM_LINUX32_ENCODER
     if (linux32_cpu(program->cpu)) {
-        size = rzc_encode_linux32((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
-                                  data, (int64_t)program->data.length, positions, labels,
-                                  (uint8_t *)program->writable.data, (int64_t)program->writable.length,
-                                  (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
-                                  (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)),
-                                  program->cpu - TARGET_CPU_I386);
+        if (program->android) {
+            static const uint8_t soname[] = "a.out";
+            EncoderObjectSymbol dummy_sym = {0};
+            uint8_t dummy_name = 0;
+            size = rzc_encode_linux32_library((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                              data, (int64_t)program->data.length, positions, labels,
+                                              &dummy_sym, 0, &dummy_name, 0, (uint8_t *)soname, (int64_t)sizeof soname,
+                                              (uint8_t *)program->writable.data, (int64_t)program->writable.length,
+                                              (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
+                                              (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)),
+                                              program->cpu - TARGET_CPU_I386);
+        } else {
+            size = rzc_encode_linux32((uint8_t *)image.data, (int64_t)capacity, instructions, (int64_t)count,
+                                      data, (int64_t)program->data.length, positions, labels,
+                                      (uint8_t *)program->writable.data, (int64_t)program->writable.length,
+                                      (int32_t)program->arm64_zero_fill, (uint64_t *)program->arm64_pointer_fixups.data,
+                                      (int64_t)(program->arm64_pointer_fixups.length / sizeof(uint64_t)),
+                                      program->cpu - TARGET_CPU_I386);
+        }
     } else
 #endif
 #ifdef RAZUM_ARM64_ENCODER
@@ -132,6 +186,9 @@ TextBuffer internal_image(InternalProgram *program, const char **listing, int fi
                                             data_offset);
     }
 #endif
+    if (program->android) {
+        return wrap_android_pie(program, &image);
+    }
     return image;
 }
 #endif

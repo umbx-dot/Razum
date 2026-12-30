@@ -56,7 +56,7 @@ static void require_no_externs(const Program *program) {
 char *emit_program(const Program *program, const PointerList *units, const char *dll_name, const char *shared_name,
                    bool has_dll_main, bool object, bool keep_assembly, TextBuffer *binary, PointerList *assembly_inputs) {
     bool is_dll = dll_name != NULL;
-    bool is_linux = program->target == TARGET_LINUX;
+    bool is_linux = is_linux_like(program->target);
     bool is_darwin = is_apple_target(program->target);
     if (is_linux || is_darwin) {
         require_no_externs(program);

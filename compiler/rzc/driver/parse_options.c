@@ -100,7 +100,7 @@ bool parse_options(int argc, char **argv, Options *options) {
                         || options->cpu == TARGET_CPU_ARM32 || options->cpu == TARGET_CPU_I386
 #endif
                        )) {
-                options->target = TARGET_LINUX;
+                options->target = TARGET_ANDROID;
             } else if (strcmp(target, "darwin-arm64") == 0 || strcmp(target, "macos-arm64") == 0 ||
                        strcmp(target, "macos") == 0 || strcmp(target, "darwin") == 0) {
                 options->target = TARGET_DARWIN;
@@ -185,7 +185,7 @@ bool parse_options(int argc, char **argv, Options *options) {
     if (options->run && (options->target != host_target() || options->cpu != host_cpu())) {
         return usage_error("--run requires the host target", "");
     }
-    if (options->cpu == TARGET_CPU_ARM64 && (options->target == TARGET_LINUX || is_apple_target(options->target))) {
+    if (options->cpu == TARGET_CPU_ARM64 && (is_linux_like(options->target) || is_apple_target(options->target))) {
         if (options->dll || options->zen3 || options->window_program > 0) {
             return usage_error("ARM64 native output requires default CPU tuning", "");
         }

@@ -180,6 +180,7 @@ typedef struct {
     const Program *source_program;
     bool optimize;
     bool windows;
+    bool android;
     bool darwin;
     TargetCPU cpu;
     bool window_program;
@@ -448,5 +449,13 @@ TextBuffer emit_arm64_library(const Program *program, const char *shared_name, c
 TextBuffer emit_riscv64_library(const Program *program, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
 #ifdef RAZUM_LINUX32_ENCODER
 TextBuffer emit_linux32_library(const Program *program, TargetCPU cpu, const char *shared_name, const Program *runtime, const PointerList *units, const char **listing);
+bool win32_full_leaf(InternalProgram *program, const InternalFunction *entry);
+TextBuffer emit_win32_full_program(const Program *program, const char *dll_name, const Program *runtime,
+                                   const PointerList *units, const char **listing);
+#endif
+#ifdef RAZUM_ARM64_ENCODER
+bool winarm64_leaf(InternalProgram *program, const InternalFunction *entry);
+TextBuffer emit_winarm64_full_program(const Program *program, const char *dll_name, const Program *runtime,
+                                      const PointerList *units, const char **listing);
 #endif
 #endif

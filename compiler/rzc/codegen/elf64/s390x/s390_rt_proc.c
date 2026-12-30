@@ -133,4 +133,29 @@ void s390_emit_rt_proc(S390Ctx *ctx) {
     s390_rxy(c, 0xE3, 0x04, 8, 0, 15, 16);
     s390_agfi(c, 15, 24);
     s390_be2(c, 0x07FEu);
+
+    s390_bind_label(ctx, ctx->rt_thread_clone);
+    s390_agfi(c, 2, -16);
+    s390_li64(c, 0, (uint64_t)-16);
+    s390_rre(c, 0xB980u, 2, 0);
+    s390_rxy(c, 0xE3, 0x24, 4, 0, 2, 0);
+    s390_rxy(c, 0xE3, 0x24, 3, 0, 2, 8);
+    s390_rre(c, 0xB904u, 4, 3);
+    s390_rre(c, 0xB904u, 5, 3);
+    s390_li64(c, 3, 0x00350F00ULL);
+    s390_li64(c, 6, 0);
+    s390_li64(c, 1, 120);
+    s390_be2(c, 0x0A00u);
+    int tc_parent = s390_new_label(ctx);
+    s390_rre(c, 0xB902u, 2, 2);
+    s390_brcl(ctx, 7, tc_parent);
+    s390_rxy(c, 0xE3, 0x04, 3, 0, 15, 0);
+    s390_rxy(c, 0xE3, 0x04, 2, 0, 15, 8);
+    s390_agfi(c, 15, 16);
+    s390_be2(c, 0x0DE3u);
+    s390_li64(c, 2, 0);
+    s390_li64(c, 1, 1);
+    s390_be2(c, 0x0A00u);
+    s390_bind_label(ctx, tc_parent);
+    s390_be2(c, 0x07FEu);
 }

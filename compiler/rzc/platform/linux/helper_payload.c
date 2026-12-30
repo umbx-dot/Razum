@@ -36,7 +36,7 @@ extern const unsigned char razum_riscv64_https_end[];
 #endif
 
 size_t archive_payload(Target target, TargetCPU cpu, const unsigned char **data) {
-    if (target == TARGET_LINUX) {
+    if (is_linux_like(target)) {
         if (cpu == host_cpu()) {
             *data = razum_archive_start;
             return (uintptr_t)razum_archive_end - (uintptr_t)razum_archive_start;

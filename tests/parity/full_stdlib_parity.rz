@@ -1,0 +1,175 @@
+import (
+    "stdio"
+    "os"
+    "time"
+    "text"
+    "json"
+    "crypt"
+    "threads"
+    "net"
+    "http"
+    "process"
+    "regex"
+    "url"
+    "flag"
+    "csv"
+    "toml"
+    "yaml"
+    "log"
+    "math"
+)
+
+type Point struct {
+    x int
+    y int
+}
+
+var global_tag string = "razum-parity"
+
+func add_pts(a Point, b Point) int {
+    return a.x + b.x + a.y + b.y
+}
+
+func div_checked(a int, b int) (int, error) {
+    if b == 0 {
+        return 0, error("div0")
+    }
+    return a / b, nil
+}
+
+func double_it(x int) int {
+    return x * 2
+}
+
+var global_fn func(int) int = double_it
+
+func bump(p *int) {
+    *p = *p + 1
+}
+
+func main(args []string) int {
+    var cleanup int = 0
+    defer bump(&cleanup)
+    var p Point = {3, 4}
+    var q Point = {5, 6}
+    s := add_pts(p, q)
+    q_val, q_err := div_checked(84, 2)
+    if q_err != nil || q_val != 42 {
+        return 1
+    }
+    var arr []int = make([]int, 0)
+    arr = append(arr, 10)
+    arr = append(arr, 20)
+    arr = append(arr, 30)
+    sub := arr[1:3]
+    if len(sub) != 2 || sub[0] != 20 {
+        return 2
+    }
+    var mode int = 2
+    var picked int = 0
+    switch mode {
+    case 1:
+        picked = 10
+    case 2:
+        picked = 20
+    default:
+        picked = 30
+    }
+    if picked != 20 {
+        return 3
+    }
+    var fn func(int) int = global_fn
+    if fn(21) != 42 {
+        return 4
+    }
+    var digest string = crypt.Sha256Hex("abc")
+    if len(digest) != 64 {
+        return 5
+    }
+    var upper string = text.ToUpper(global_tag)
+    if !text.Contains(upper, "PARITY") {
+        return 7
+    }
+    jdoc, jerr := json.Parse("{\"k\":123,\"name\":\"rz\"}")
+    if jerr != nil {
+        return 8
+    }
+    defer jdoc.Close()
+    kval, kok := jdoc.GetInt("k")
+    if !kok || kval != 123 {
+        return 8
+    }
+    var m Mutex
+    mutex_lock(&m)
+    mutex_unlock(&m)
+    ch := channel_new(2)
+    defer channel_free(ch)
+    ch.Send(99)
+    got, _ := ch.Receive()
+    if got != 99 {
+        return 9
+    }
+    var now int = time.NowUnixMs()
+    if now < 0 {
+        return 10
+    }
+    rx, _ := regex.Match("^[a-z]+-[0-9]+$", "rz-42")
+    if !rx {
+        return 11
+    }
+    u, uerr := url.Parse("https://example.com:8443/path?a=1")
+    if uerr != nil {
+        return 12
+    }
+    defer u.Close()
+    if !text.Equals(u.port, "8443") {
+        return 12
+    }
+    var pid int = os.Getpid()
+    if pid < 0 {
+        return 13
+    }
+    cdoc, cerr := csv.Parse("a,b,c\n1,2,3\n")
+    if cerr != nil {
+        return 14
+    }
+    defer cdoc.Close()
+    if cdoc.RowCount() != 2 {
+        return 14
+    }
+    tdoc, terr := toml.Parse("[s]\nk = \"v\"\n")
+    if terr != nil {
+        return 15
+    }
+    defer tdoc.Close()
+    tv, _ := tdoc.GetString("s.k")
+    if len(tv) == 0 {
+        return 15
+    }
+    ydoc, yerr := yaml.Parse("k: v\n")
+    if yerr != nil {
+        return 16
+    }
+    defer ydoc.Close()
+    yv, _ := ydoc.GetString("k")
+    if len(yv) == 0 {
+        return 16
+    }
+    var total int = len(args) + s + cleanup
+    var sq f64 = sqrt(16.0)
+    var nf *int = flag.Int("n", 7, "num")
+    log.SetLevel(3)
+    if total < 0 || sq < 3.0 || *nf != 7 {
+        return 17
+    }
+    if len(args) > 999 {
+        ln, _ := net.Listen("tcp", "127.0.0.1:0")
+        if ln != nil {
+            ln.Close()
+        }
+        _, _ = http.Get("http://127.0.0.1:1/")
+        _, _ = process.Run("true", "")
+    }
+    print("FULL_PARITY_OK ", s, " ", q_val, " ", digest)
+    return 0
+}

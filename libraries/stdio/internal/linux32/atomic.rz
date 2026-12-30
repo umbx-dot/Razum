@@ -1,7 +1,3 @@
-import (
-    linux
-)
-
 var linux32_atomic_locks [65]i32
 
 func linux32_raw_try_lock(slot *i32) i32 {
@@ -23,7 +19,7 @@ func linux32_spin_lock(slot *i32) {
         spins++
         if spins >= 64 {
             spins = 0
-            system_call(SYS_SCHED_YIELD, 0, 0, 0, 0)
+            linux32_spin_yield()
         }
     }
 }
@@ -70,70 +66,4 @@ func linux32_atomic_compare_exchange(target *int, expected int, desired int) boo
     }
     linux32_raw_unlock(slot)
     return matched
-}
-
-func linux32_futex_load(word *int) i32 {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cell *i32 = (*i32)(word)
-    var value i32 = *cell
-    linux32_raw_unlock(slot)
-    return value
-}
-
-func linux32_futex_exchange(word *int, value i32) i32 {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cell *i32 = (*i32)(word)
-    var old i32 = *cell
-    *cell = value
-    linux32_raw_unlock(slot)
-    return old
-}
-
-func linux32_futex_compare_exchange(word *int, expected i32, desired i32) i32 {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cell *i32 = (*i32)(word)
-    var old i32 = *cell
-    if old == expected {
-        *cell = desired
-    }
-    linux32_raw_unlock(slot)
-    return old
-}
-
-func linux32_futex_begin_wait(condition *int) i32 {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cells *i32 = (*i32)(condition)
-    var epoch_index i32 = LINUX_BIG_ENDIAN ? 1 : 0
-    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
-    var sequence i32 = cells[epoch_index]
-    cells[wait_index] = cells[wait_index] + 1
-    linux32_raw_unlock(slot)
-    return sequence
-}
-
-func linux32_futex_end_wait(condition *int) {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cells *i32 = (*i32)(condition)
-    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
-    cells[wait_index] = cells[wait_index] - 1
-    linux32_raw_unlock(slot)
-}
-
-func linux32_futex_advance_if_waiting(condition *int) bool {
-    var slot *i32 = &linux32_atomic_locks[0]
-    linux32_spin_lock(slot)
-    var cells *i32 = (*i32)(condition)
-    var epoch_index i32 = LINUX_BIG_ENDIAN ? 1 : 0
-    var wait_index i32 = LINUX_BIG_ENDIAN ? 0 : 1
-    var waiting bool = cells[wait_index] != 0
-    if waiting {
-        cells[epoch_index] = cells[epoch_index] + 1
-    }
-    linux32_raw_unlock(slot)
-    return waiting
 }

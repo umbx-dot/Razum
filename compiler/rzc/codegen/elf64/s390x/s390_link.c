@@ -3,6 +3,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool is_data_ptr_fix(S390FixKind k) {
+    return k == S390_FIX_DATA_PTR_RODATA || k == S390_FIX_DATA_PTR_CODE || k == S390_FIX_DATA_PTR_DATA;
+}
+
 TextBuffer s390_emit_library(S390Ctx *ctx, bool object, const char *shared_name, int *fn_ends) {
     int exp_cap = ctx->func_count + ctx->global_count + 1;
     Elf64Export *exports = malloc((size_t)exp_cap * sizeof *exports);
@@ -26,6 +30,7 @@ TextBuffer s390_emit_library(S390Ctx *ctx, bool object, const char *shared_name,
         int rela_count = 0;
         for (int i = 0; i < ctx->fix_count; i++) {
             S390Fixup f = ctx->fixups[i];
+            if (is_data_ptr_fix(f.kind)) { continue; }
             if (f.kind == S390_FIX_LARL_DATA) {
                 relas[rela_count++] = (Elf64Rela){(uint64_t)f.insn_offset + 2, 2u, 19u, (int64_t)f.target + 2};
             } else {
@@ -56,6 +61,13 @@ TextBuffer s390_emit_library(S390Ctx *ctx, bool object, const char *shared_name,
     uint64_t rodata_vaddr = code_vaddr + (uint64_t)rodata_in_text;
     for (int i = 0; i < ctx->fix_count; i++) {
         S390Fixup f = ctx->fixups[i];
+        if (is_data_ptr_fix(f.kind)) {
+            uint64_t val = f.kind == S390_FIX_DATA_PTR_RODATA ? (rodata_vaddr + f.target) :
+                           f.kind == S390_FIX_DATA_PTR_CODE ? (code_vaddr + (uint64_t)ctx->labels[f.target]) :
+                           (data_vaddr + f.target);
+            s390_put_be8(ctx->data.data + f.insn_offset, val);
+            continue;
+        }
         int64_t pc = (int64_t)(code_vaddr + f.insn_offset);
         int64_t tgt = f.kind == S390_FIX_REL32_LABEL ? (int64_t)(code_vaddr + (uint64_t)ctx->labels[f.target]) :
                       f.kind == S390_FIX_LARL_RODATA ? (int64_t)(rodata_vaddr + f.target) :
@@ -84,6 +96,13 @@ TextBuffer s390_emit_executable(S390Ctx *ctx) {
 
     for (int i = 0; i < ctx->fix_count; i++) {
         S390Fixup f = ctx->fixups[i];
+        if (is_data_ptr_fix(f.kind)) {
+            uint64_t val = f.kind == S390_FIX_DATA_PTR_RODATA ? (rodata_vaddr + f.target) :
+                           f.kind == S390_FIX_DATA_PTR_CODE ? (S390_BASE + S390_CODE_OFF + (uint64_t)ctx->labels[f.target]) :
+                           (data_vaddr + f.target);
+            s390_put_be8(ctx->data.data + f.insn_offset, val);
+            continue;
+        }
         int64_t pc = (int64_t)(S390_BASE + S390_CODE_OFF + f.insn_offset);
         int64_t tgt = 0;
         if (f.kind == S390_FIX_REL32_LABEL) {

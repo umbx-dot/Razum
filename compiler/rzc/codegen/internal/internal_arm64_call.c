@@ -6,7 +6,7 @@
 bool internal_arm64_call_into(InternalProgram *program, const Expression *value, int result, bool indirect) {
     const Function *target = value->call.target;
     const Expression *callee = value->call.callee;
-    if (callee == NULL ? target == NULL || target->body == NULL : callee->shape == NULL) {
+    if (callee == NULL ? target == NULL || (target->body == NULL && (!program->windows || target->extern_dll == NULL)) : callee->shape == NULL) {
         return false;
     }
     const Shape *returned = callee == NULL ? target->return_shape : callee->shape->result;

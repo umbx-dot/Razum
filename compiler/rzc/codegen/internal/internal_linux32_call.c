@@ -11,8 +11,9 @@ bool internal_linux32_signature(const Function *function) {
     }
     for (int index = 0; index < function->parameters.count; index++) {
         const Parameter *parameter = LIST_AT(function->parameters, Parameter, index);
-        if (parameter->symbol == NULL || !internal_linux32_type(parameter->symbol->shape) ||
-            (parameter->symbol->is_reference && parameter->type != TYPE_ARRAY && parameter->type != TYPE_STRUCT)) {
+        const Shape *shape = parameter->symbol != NULL ? parameter->symbol->shape : parameter->shape;
+        if ((parameter->symbol == NULL && function->extern_dll == NULL) || !internal_linux32_type(shape) ||
+            (parameter->symbol != NULL && parameter->symbol->is_reference && parameter->type != TYPE_ARRAY && parameter->type != TYPE_STRUCT)) {
             return false;
         }
     }
@@ -22,7 +23,7 @@ bool internal_linux32_signature(const Function *function) {
 bool internal_linux32_call_into(InternalProgram *program, const Expression *value, int result, bool indirect) {
     const Function *target = value->call.target;
     const Expression *callee = value->call.callee;
-    if (callee == NULL ? (target == NULL || target->body == NULL || !internal_linux32_signature(target)) :
+    if (callee == NULL ? (target == NULL || (target->body == NULL && (!program->windows || target->extern_dll == NULL)) || !internal_linux32_signature(target)) :
         (callee->shape == NULL || callee->shape->result == NULL)) {
         return false;
     }

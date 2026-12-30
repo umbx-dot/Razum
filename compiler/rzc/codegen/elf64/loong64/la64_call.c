@@ -1,187 +1,134 @@
 #include "codegen/elf64/loong64/la64_internal.h"
 
-#include <string.h>
-
-void la64_emit_call(LA64Ctx *ctx, const Expression *expr) {
-    if (la64_emit_call_io(ctx, expr) || la64_emit_call_fs(ctx, expr)) {
-        return;
-    }
+static bool la64_call_dispatch(LA64Ctx *ctx, const Expression *expr, bool indirect,
+                               const Function *target, const Shape *ret_shape,
+                               int32_t dst_off, bool dst_is_ptr) {
     TextBuffer *c = &ctx->code;
-    if (expr->call.name != NULL && (strcmp(expr->call.name, "__rz_go_spawn") == 0 || strcmp(expr->call.name, "__rz_coro_spawn") == 0) && expr->call.arguments.count == 2) {
-        la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
-        la64_push_a0(c);
-        la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));
-        la64_b4(c, 0x00150085u);
-        la64_pop_a0(c);
-        la64_bl(ctx, ctx->rt_go_spawn);
-        return;
-    }
-    if (expr->call.name != NULL &&
-        ((strcmp(expr->call.name, "wait_group_add") == 0 && expr->call.arguments.count == 2) ||
-         (strcmp(expr->call.name, "wait_group_done") == 0 && expr->call.arguments.count == 1))) {
-        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
-        if (wg->type == TYPE_STRUCT) { la64_emit_addr(ctx, wg); } else { la64_emit_expr(ctx, wg); }
-        la64_push_a0(c);
-        if (expr->call.arguments.count == 2) {
-            la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 1));
-        } else {
-            la64_li64(c, 4, (uint64_t)-1);
+    PointerList params = indirect ? expr->call.callee->shape->parameters : target->parameters;
+    int argc = expr->call.arguments.count;
+    bool has_sret = la64_is_sret(ret_shape);
+    int locs[64];
+    int slot_is_fp[64];
+    int slots = 0;
+    int ireg = has_sret ? 5 : 4;
+    int freg = 0;
+    int stacked = 0;
+    for (int i = 0; i < argc && slots < 62; i++) {
+        const Shape *ps = indirect ? LIST_AT(params, Shape, i) : LIST_AT(params, Parameter, i)->shape;
+        int w = la64_is_slice(ps) ? 2 : 1;
+        bool fp = !la64_is_slice(ps) && is_floating(ps->kind);
+        for (int k = 0; k < w; k++) {
+            slot_is_fp[slots] = fp ? 1 : 0;
+            if (fp && freg < 8) { locs[slots] = freg++; }
+            else if (!fp && ireg <= 11) { locs[slots] = ireg++; }
+            else { locs[slots] = -1 - stacked++; }
+            slots++;
         }
-        la64_b4(c, 0x0015008Du);
-        la64_pop_a0(c);
-        la64_b4(c, 0x38693480u);
-        return;
     }
-    if (expr->call.name != NULL && strcmp(expr->call.name, "wait_group_wait") == 0 && expr->call.arguments.count == 1) {
-        const Expression *wg = LIST_AT(expr->call.arguments, Expression, 0);
-        if (wg->type == TYPE_STRUCT) { la64_emit_addr(ctx, wg); } else { la64_emit_expr(ctx, wg); }
-        la64_push_a0(c);
-        int loop = la64_new_label(ctx);
-        int done = la64_new_label(ctx);
-        la64_bind_label(ctx, loop);
-        la64_b4(c, 0x28C0006Cu);
-        la64_b4(c, 0x28C0018Du);
-        la64_b4(c, 0x38720000u);
-        la64_b4(c, 0x00123404u);
-        la64_bcond_zero(ctx, true, done);
-        la64_li64(c, 11, 124);
-        la64_b4(c, 0x002B0000u);
-        la64_b(ctx, loop);
-        la64_bind_label(ctx, done);
-        la64_pop_a0(c);
-        return;
+    int32_t out_bytes = la64_align16(stacked * 8);
+    if (out_bytes > 0) {
+        la64_li64(c, 12, (uint64_t)out_bytes);
+        la64_b4(c, 0x0011B063u);
     }
-    if (expr->call.name != NULL &&
-        (strcmp(expr->call.name, "time__NowUnixMs") == 0 ||
-         strcmp(expr->call.name, "time__NowMonotonicNs") == 0 ||
-         strcmp(expr->call.name, "time_monotonic_ns") == 0)) {
-        bool is_ms = strcmp(expr->call.name, "time__NowUnixMs") == 0;
-        la64_b4(c, 0x02FFC063u);
-        la64_li64(c, 4, is_ms ? 0 : 1);
-        la64_b4(c, 0x00150065u);
-        la64_li64(c, 11, 113);
-        la64_b4(c, 0x002B0000u);
-        la64_b4(c, 0x28C00064u);
-        la64_b4(c, 0x28C02065u);
-        if (is_ms) {
-            la64_li64(c, 12, 1000);
-            la64_b4(c, 0x001DB084u);
-            la64_li64(c, 12, 1000000);
-            la64_b4(c, 0x002330A5u);
-            la64_b4(c, 0x00109484u);
-        } else {
-            la64_li64(c, 12, 1000000000ULL);
-            la64_b4(c, 0x001DB084u);
-            la64_b4(c, 0x00109484u);
-        }
-        la64_b4(c, 0x02C04063u);
-        return;
-    }
-    if (expr->call.name != NULL && strcmp(expr->call.name, "time__Sleep") == 0 && expr->call.arguments.count == 1) {
-        la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
-        la64_b4(c, 0x02FFC063u);
-        la64_li64(c, 12, 1000);
-        la64_b4(c, 0x00233085u);
-        la64_b4(c, 0x0023B086u);
-        la64_li64(c, 12, 1000000);
-        la64_b4(c, 0x001DB0C6u);
-        la64_b4(c, 0x29C00065u);
-        la64_b4(c, 0x29C02066u);
-        la64_b4(c, 0x00150064u);
-        la64_li64(c, 5, 0);
-        la64_li64(c, 11, 101);
-        la64_b4(c, 0x002B0000u);
-        la64_b4(c, 0x02C04063u);
-        return;
-    }
-    if (expr->call.name != NULL &&
-        (strcmp(expr->call.name, "system_call") == 0 || strcmp(expr->call.name, "system_call6") == 0) &&
-        expr->call.arguments.count >= 5) {
-        int argc = expr->call.arguments.count;
-        for (int i = 0; i < argc; i++) {
-            la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, i));
+    int32_t saved_cursor = ctx->sret_cursor;
+    int pushed = 0;
+    for (int i = 0; i < argc; i++) {
+        const Expression *arg = LIST_AT(expr->call.arguments, Expression, i);
+        const Shape *ps = indirect ? LIST_AT(params, Shape, i) : LIST_AT(params, Parameter, i)->shape;
+        if (la64_is_slice(ps)) {
+            la64_emit_slice_value(ctx, arg);
             la64_push_a0(c);
+            la64_push_reg(c, 5);
+            pushed += 2;
+        } else if ((ps->kind == TYPE_STRUCT && arg->type != TYPE_POINTER) ||
+                   (ps->kind == TYPE_ARRAY && ps->count >= 0)) {
+            la64_emit_addr(ctx, arg);
+            la64_push_a0(c);
+            pushed++;
+        } else if (is_floating(ps->kind)) {
+            la64_emit_expr(ctx, arg);
+            la64_emit_cast(ctx, arg->type, ps->kind);
+            la64_push_f0(c);
+            pushed++;
+        } else {
+            la64_emit_expr(ctx, arg);
+            la64_emit_cast(ctx, arg->type, ps->kind);
+            la64_push_a0(c);
+            pushed++;
         }
-        for (int i = argc - 1; i >= 1; i--) {
-            la64_b4(c, 0x28C00060u | (uint32_t)(3 + i));
-            la64_b4(c, 0x02C04063u);
+    }
+    ctx->sret_cursor = saved_cursor;
+    int32_t tmp_bytes = pushed * 8;
+    for (int s = 0; s < slots && s < pushed; s++) {
+        int32_t off = (pushed - 1 - s) * 8;
+        if (locs[s] < 0) {
+            int32_t d = tmp_bytes + (-locs[s] - 1) * 8;
+            la64_li64(c, 12, (uint64_t)off);
+            la64_b4(c, 0x0010B06Du);
+            la64_b4(c, 0x28C001AEu);
+            la64_li64(c, 12, (uint64_t)d);
+            la64_b4(c, 0x0010B06Du);
+            la64_b4(c, 0x29C001AEu);
         }
-        la64_b4(c, 0x28C0006Bu);
-        la64_b4(c, 0x02C04063u);
-        la64_b4(c, 0x002B0000u);
-        return;
     }
-    if (expr->call.name != NULL && strcmp(expr->call.name, "length") == 0 && expr->call.arguments.count == 1) {
-        la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
-        la64_bl(ctx, ctx->rt_strlen);
-        return;
+    if (indirect) {
+        la64_emit_expr(ctx, expr->call.callee);
+        la64_b4(c, 0x00150091u);
     }
-    if (expr->call.name != NULL && strcmp(expr->call.name, "sqrt") == 0 && expr->call.arguments.count == 1) {
-        la64_emit_expr(ctx, LIST_AT(expr->call.arguments, Expression, 0));
-        la64_emit_cast(ctx, LIST_AT(expr->call.arguments, Expression, 0)->type, TYPE_DOUBLE);
-        la64_b4(c, 0x01144800u);
-        return;
+    for (int s = 0; s < slots && s < pushed; s++) {
+        if (locs[s] >= 0) {
+            int32_t off = (pushed - 1 - s) * 8;
+            la64_li64(c, 12, (uint64_t)off);
+            la64_b4(c, 0x0010B06Du);
+            if (slot_is_fp[s]) { la64_b4(c, 0x2B8001A0u | (uint32_t)locs[s]); }
+            else { la64_b4(c, 0x28C001A0u | (uint32_t)locs[s]); }
+        }
+    }
+    if (tmp_bytes > 0) {
+        la64_li64(c, 12, (uint64_t)tmp_bytes);
+        la64_b4(c, 0x0010B063u);
+    }
+    if (has_sret) {
+        if (dst_is_ptr) { la64_ld_fp(c, 4, dst_off); }
+        else { la64_sub_fp(c, 4, dst_off); }
+    }
+    if (indirect) {
+        la64_b4(c, 0x4C000221u);
+    } else {
+        int lbl = la64_find_fn_label(ctx, target);
+        if (lbl < 0) {
+            ctx->has_error = true;
+            return false;
+        }
+        la64_bl(ctx, lbl);
+    }
+    if (out_bytes > 0) {
+        la64_li64(c, 12, (uint64_t)out_bytes);
+        la64_b4(c, 0x0010B063u);
+    }
+    return true;
+}
+
+bool la64_emit_call_into(LA64Ctx *ctx, const Expression *expr, int32_t dst_off, bool dst_is_ptr) {
+    if (expr->call.callee != NULL) {
+        const Shape *ret = expr->call.callee->shape != NULL ? expr->call.callee->shape->result : NULL;
+        return la64_call_dispatch(ctx, expr, true, NULL, ret, dst_off, dst_is_ptr);
     }
     const Function *target = expr->call.target;
-    int lbl = target != NULL ? la64_find_fn_label(ctx, target) : -1;
-    if (lbl < 0) {
+    if (target == NULL) {
         ctx->has_error = true;
+        return false;
+    }
+    return la64_call_dispatch(ctx, expr, false, target, target->return_shape, dst_off, dst_is_ptr);
+}
+
+void la64_emit_call(LA64Ctx *ctx, const Expression *expr) {
+    if (expr->call.is_slice || expr->call.shrinks_array) { la64_emit_slice_call(ctx, expr); return; }
+    if (expr->call.is_append) { la64_emit_append_call(ctx, expr); return; }
+    if (expr->call.map_keys != NULL) { la64_emit_map_lookup(ctx, expr); return; }
+    if (la64_emit_call_io(ctx, expr) || la64_emit_call_fs(ctx, expr) ||
+        la64_emit_call_atomic(ctx, expr) || la64_emit_call_sys(ctx, expr)) {
         return;
     }
-    for (int i = 0; i < expr->call.arguments.count; i++) {
-        const Expression *arg = LIST_AT(expr->call.arguments, Expression, i);
-        const Parameter *p = LIST_AT(target->parameters, Parameter, i);
-        if (la64_is_slice(p->shape)) {
-            if (arg->shape != NULL && arg->shape->kind == TYPE_ARRAY && arg->shape->count >= 0) {
-                la64_emit_addr(ctx, arg);
-                la64_push_a0(c);
-                la64_li64(c, 4, (uint64_t)arg->shape->count);
-                la64_push_a0(c);
-            } else if (arg->type == TYPE_CHAR) {
-                la64_emit_expr(ctx, arg);
-                la64_push_a0(c);
-                la64_li64(c, 4, 1);
-                la64_b4(c, 0x00150065u);
-                la64_li64(c, 6, 1);
-                la64_bl(ctx, ctx->rt_write);
-                la64_b4(c, 0x02C04063u);
-            } else {
-                la64_emit_addr(ctx, arg);
-                la64_b4(c, 0x28C00085u);
-                la64_b4(c, 0x28C02086u);
-                la64_b4(c, 0x001500A4u);
-                la64_push_a0(c);
-                la64_b4(c, 0x001500C4u);
-                la64_push_a0(c);
-            }
-        } else if (is_floating(p->type)) {
-            la64_emit_expr(ctx, arg);
-            la64_emit_cast(ctx, arg->type, TYPE_DOUBLE);
-            la64_push_f0(c);
-        } else {
-            la64_emit_expr(ctx, arg);
-            la64_emit_cast(ctx, arg->type, p->type);
-            la64_push_a0(c);
-        }
-    }
-    int ireg = 4;
-    int freg = 0;
-    for (int i = 0; i < expr->call.arguments.count; i++) {
-        const Parameter *p = LIST_AT(target->parameters, Parameter, i);
-        if (la64_is_slice(p->shape)) { ireg += 2; }
-        else if (is_floating(p->type)) { freg++; }
-        else { ireg++; }
-    }
-    for (int i = expr->call.arguments.count - 1; i >= 0; i--) {
-        const Parameter *p = LIST_AT(target->parameters, Parameter, i);
-        if (la64_is_slice(p->shape)) {
-            ireg--; la64_b4(c, 0x28C00060u | (uint32_t)ireg); la64_b4(c, 0x02C04063u);
-            ireg--; la64_b4(c, 0x28C00060u | (uint32_t)ireg); la64_b4(c, 0x02C04063u);
-        } else if (is_floating(p->type)) {
-            freg--; la64_b4(c, 0x2B800060u | (uint32_t)freg); la64_b4(c, 0x02C04063u);
-        } else {
-            ireg--; la64_b4(c, 0x28C00060u | (uint32_t)ireg); la64_b4(c, 0x02C04063u);
-        }
-    }
-    la64_bl(ctx, lbl);
+    la64_emit_call_into(ctx, expr, 0, false);
 }

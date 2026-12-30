@@ -115,7 +115,14 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         return result;
     }
     if (target == TARGET_WINDOWS && cpu == TARGET_CPU_ARM64) {
+#ifdef RAZUM_ARM64_ENCODER
+        loaded.program->arm64_sync_output = !runs_on_one_thread(loaded.program, dll_name != NULL, false);
+        const Program *runtime = load_linux_runtime(loaded.program);
+        const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
+        TextBuffer pe = emit_winarm64_full_program(loaded.program, dll_name, runtime, &loaded.units, listing);
+#else
         TextBuffer pe = emit_winarm64_program(loaded.program, dll_name);
+#endif
         if (pe.data == NULL) {
             fatal_error("Windows ARM64 backend cannot lower this program");
         }
@@ -129,7 +136,9 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
     }
 #ifdef RAZUM_LINUX32_ENCODER
     if (target == TARGET_WINDOWS && cpu == TARGET_CPU_I386) {
-        TextBuffer pe = emit_win32_program(loaded.program, dll_name);
+        const Program *runtime = load_linux_runtime(loaded.program);
+        const char **listing = keep_assembly || !use_encoder ? &result.assembly : NULL;
+        TextBuffer pe = emit_win32_full_program(loaded.program, dll_name, runtime, &loaded.units, listing);
         if (pe.data == NULL) {
             fatal_error("Windows 32-bit (windows-386) backend cannot lower this program");
         }
@@ -141,8 +150,8 @@ CompiledProgram compile_source(const char *source_path, const char *text, size_t
         }
         return result;
     }
-    if (target == TARGET_LINUX && linux32_cpu(cpu)) {
-        if (target != TARGET_LINUX || zen3 || dll_name != NULL ||
+    if (is_linux_like(target) && linux32_cpu(cpu)) {
+        if (!is_linux_like(target) || zen3 || dll_name != NULL ||
             loaded.program->is_window_program || loaded.units.count != 0) {
             fatal_error("Linux32 targets require native Linux output with default CPU tuning");
         }

@@ -31,6 +31,9 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         if (arm64 && program->darwin && darwin_arm64_leaf(program, pending)) {
             continue;
         }
+        if (arm64 && program->windows && !program->darwin && winarm64_leaf(program, pending)) {
+            continue;
+        }
         if (arm64 && (internal_linux_helper_leaf(program, pending) || internal_arm64_library_leaf(program, pending, console) ||
                       internal_arm64_thread_primitive(program, pending) || internal_arm64_crypto_leaf(program, pending, console))) {
             continue;
@@ -81,6 +84,10 @@ bool internal_lower_functions(InternalProgram *program, bool console) {
         (void)riscv64;
 #endif
 #ifdef RAZUM_LINUX32_ENCODER
+        if (program->cpu == TARGET_CPU_I386 && program->windows && !program->darwin &&
+            win32_full_leaf(program, pending)) {
+            continue;
+        }
         if (linux32_cpu(program->cpu) && internal_linux32_library_leaf(program, pending)) {
             continue;
         }

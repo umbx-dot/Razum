@@ -1,0 +1,174 @@
+#include "codegen/win32_full/win32_full.h"
+
+#ifdef RAZUM_LINUX32_ENCODER
+static void emit_cmdline_split(InternalProgram *program) {
+    int get_cmd = win32_import_label(program, "kernel32", "GetCommandLineA");
+    int get_heap = win32_import_label(program, "kernel32", "GetProcessHeap");
+    int heap_alloc = win32_import_label(program, "kernel32", "HeapAlloc");
+    int l_len = internal_label(program), l_len_done = internal_label(program);
+    int l_skip = internal_label(program), l_adv = internal_label(program);
+    int l_tok = internal_label(program), l_char = internal_label(program);
+    int l_store = internal_label(program), l_quote = internal_label(program);
+    int l_end_tok = internal_label(program), l_done = internal_label(program);
+    int l_empty = internal_label(program), l_ret = internal_label(program);
+    internal_instruction(program, ENCODER_SUB_RSP, 0, 32);
+    internal_instruction(program, ENCODER_CALL, get_cmd, 0);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_empty, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 4);
+    internal_instruction(program, ENCODER_LABEL, l_len, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 4);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_LINUX_LOAD, 0, 1);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_len_done, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RAX, 1);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RCX, ENCODER_RAX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, 4);
+    internal_instruction(program, ENCODER_JUMP, l_len, 0);
+    internal_instruction(program, ENCODER_LABEL, l_len_done, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 4);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 16);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_C(0xFFFFFFF0));
+    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_AND, 0);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 8);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 4);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 16);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, UINT32_C(0xFFFFFFF0));
+    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_AND, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 8);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 28);
+    internal_instruction(program, ENCODER_CALL, get_heap, 0);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_empty, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_SUB_RSP, 0, 12);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    win32_emit_stdcall_imm(program, 8, 4);
+    win32_emit_stdcall_arg(program, 40, 8);
+    internal_instruction(program, ENCODER_CALL, heap_alloc, 0);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_empty, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 12);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 8);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 16);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 20);
+    internal_instruction(program, ENCODER_LABEL, l_skip, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_LINUX_LOAD, 0, 1);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_done, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 32);
+    internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_JUMP_IF, l_adv, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 9);
+    internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_JUMP_IF, l_adv, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_JUMP, l_tok, 0);
+    internal_instruction(program, ENCODER_LABEL, l_adv, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP, l_skip, 0);
+    internal_instruction(program, ENCODER_LABEL, l_tok, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 20);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RAX);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 12);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 16);
+    internal_instruction(program, ENCODER_LINUX_STORE, 0, 4);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 20);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 20);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 24);
+    internal_instruction(program, ENCODER_LABEL, l_char, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_LINUX_LOAD, 0, 1);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_end_tok, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 34);
+    internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_JUMP_IF, l_quote, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 28);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 24);
+    internal_instruction(program, ENCODER_TEST_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP_IF, l_store, ENCODER_NOT_EQUAL);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 28);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 32);
+    internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_JUMP_IF, l_end_tok, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 9);
+    internal_instruction(program, ENCODER_CMP_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_JUMP_IF, l_end_tok, ENCODER_EQUAL);
+    internal_instruction(program, ENCODER_LABEL, l_store, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 28);
+    internal_instruction(program, ENCODER_LINUX_STORE, 0, 1);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 16);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP, l_char, 0);
+    internal_instruction(program, ENCODER_LABEL, l_quote, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 24);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_LINUX_BINARY, LINUX32_XOR, 0);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 24);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_JUMP, l_char, 0);
+    internal_instruction(program, ENCODER_LABEL, l_end_tok, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 16);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+    internal_instruction(program, ENCODER_LINUX_STORE, 0, 1);
+    internal_instruction(program, ENCODER_MOV_IMM, ENCODER_RCX, 1);
+    internal_instruction(program, ENCODER_ADD_REG32, ENCODER_RAX, ENCODER_RCX);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 16);
+    internal_instruction(program, ENCODER_JUMP, l_skip, 0);
+    internal_instruction(program, ENCODER_LABEL, l_done, 0);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RAX, 12);
+    internal_instruction(program, ENCODER_LOAD_STACK32, ENCODER_RCX, 20);
+    internal_instruction(program, ENCODER_JUMP, l_ret, 0);
+    internal_instruction(program, ENCODER_LABEL, l_empty, 0);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RCX, 0);
+    internal_instruction(program, ENCODER_LABEL, l_ret, 0);
+    internal_instruction(program, ENCODER_ADD_RSP, 0, 32);
+}
+
+void win32_entry(InternalProgram *program, int entry_label, int main_label,
+                 bool void_main, bool takes_args) {
+    int exit_stub = win32_import_label(program, "kernel32", "ExitProcess");
+    internal_instruction(program, ENCODER_LABEL, entry_label, 0);
+    if (takes_args) {
+        emit_cmdline_split(program);
+        internal_instruction(program, ENCODER_PUSH, ENCODER_RAX, 0);
+        internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RCX, 4);
+    }
+    internal_instruction(program, ENCODER_CALL, main_label, 0);
+    if (takes_args) {
+        internal_instruction(program, ENCODER_ADD_RSP, 0, 8);
+    }
+    if (void_main) {
+        internal_instruction(program, ENCODER_ZERO_REG32, ENCODER_RAX, 0);
+    }
+    internal_instruction(program, ENCODER_SUB_RSP, 0, 4);
+    internal_instruction(program, ENCODER_STORE_STACK32, ENCODER_RAX, 0);
+    internal_instruction(program, ENCODER_CALL, exit_stub, 0);
+}
+#endif

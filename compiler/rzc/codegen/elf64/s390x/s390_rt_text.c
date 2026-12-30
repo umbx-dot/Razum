@@ -1,0 +1,197 @@
+#include "codegen/elf64/s390x/s390_internal.h"
+
+static void emit_rt_text_fmt_int(S390Ctx *ctx, bool is_signed) {
+    TextBuffer *c = &ctx->code;
+    s390_agfi(c, 15, -64);
+    s390_rxy(c, 0xE3, 0x24, 7, 0, 15, 0);
+    s390_rxy(c, 0xE3, 0x24, 8, 0, 15, 8);
+    s390_rxy(c, 0xE3, 0x24, 9, 0, 15, 16);
+    s390_rxy(c, 0xE3, 0x24, 10, 0, 15, 24);
+    s390_rre(c, 0xB904u, 7, 2);
+    s390_rre(c, 0xB904u, 8, 3);
+    s390_li64(c, 9, 0);
+    int fi_zero = s390_new_label(ctx);
+    s390_rre(c, 0xB902u, 8, 8);
+    s390_brcl(ctx, 12, fi_zero);
+    if (is_signed) {
+        s390_rre(c, 0xB902u, 4, 4);
+        int pos = s390_new_label(ctx);
+        s390_brcl(ctx, 10, pos);
+        s390_rre(c, 0xB903u, 4, 4);
+        s390_li64(c, 9, 1);
+        s390_bind_label(ctx, pos);
+    }
+    s390_rre(c, 0xB904u, 6, 15);
+    s390_agfi(c, 6, 63);
+    s390_rre(c, 0xB904u, 10, 6);
+    s390_rre(c, 0xB904u, 5, 4);
+    s390_li64(c, 3, 10);
+    int dloop = s390_new_label(ctx);
+    s390_bind_label(ctx, dloop);
+    s390_li64(c, 4, 0);
+    s390_rre(c, 0xB987u, 4, 3);
+    s390_agfi(c, 4, 48);
+    s390_agfi(c, 6, -1);
+    s390_rxy(c, 0xE3, 0x72, 4, 0, 6, 0);
+    s390_rre(c, 0xB902u, 5, 5);
+    s390_brcl(ctx, 7, dloop);
+    if (is_signed) {
+        s390_rre(c, 0xB902u, 9, 9);
+        int nm = s390_new_label(ctx);
+        s390_brcl(ctx, 8, nm);
+        s390_agfi(c, 6, -1);
+        s390_li64(c, 4, 45);
+        s390_rxy(c, 0xE3, 0x72, 4, 0, 6, 0);
+        s390_bind_label(ctx, nm);
+    }
+    s390_agfi(c, 8, -1);
+    s390_li64(c, 2, 0);
+    int cloop = s390_new_label(ctx);
+    int cdone = s390_new_label(ctx);
+    s390_bind_label(ctx, cloop);
+    s390_rre(c, 0xB920u, 6, 10);
+    s390_brcl(ctx, 10, cdone);
+    s390_rre(c, 0xB920u, 2, 8);
+    s390_brcl(ctx, 10, cdone);
+    s390_rxy(c, 0xE3, 0x90, 4, 0, 6, 0);
+    s390_rxy(c, 0xE3, 0x72, 4, 2, 7, 0);
+    s390_agfi(c, 6, 1);
+    s390_agfi(c, 2, 1);
+    s390_brcl(ctx, 15, cloop);
+    s390_bind_label(ctx, cdone);
+    s390_li64(c, 4, 0);
+    s390_rxy(c, 0xE3, 0x72, 4, 2, 7, 0);
+    int fi_end = s390_new_label(ctx);
+    s390_brcl(ctx, 15, fi_end);
+    s390_bind_label(ctx, fi_zero);
+    s390_li64(c, 2, 0);
+    s390_bind_label(ctx, fi_end);
+    s390_rxy(c, 0xE3, 0x04, 7, 0, 15, 0);
+    s390_rxy(c, 0xE3, 0x04, 8, 0, 15, 8);
+    s390_rxy(c, 0xE3, 0x04, 9, 0, 15, 16);
+    s390_rxy(c, 0xE3, 0x04, 10, 0, 15, 24);
+    s390_agfi(c, 15, 64);
+    s390_be2(c, 0x07FEu);
+}
+
+static void emit_rt_text_cmp_copy(S390Ctx *ctx) {
+    TextBuffer *c = &ctx->code;
+
+    s390_bind_label(ctx, ctx->rt_strcmp);
+    int sc_loop = s390_new_label(ctx);
+    int sc_diff = s390_new_label(ctx);
+    int sc_eq = s390_new_label(ctx);
+    s390_rre(c, 0xB902u, 2, 2);
+    int sc_n1 = s390_new_label(ctx);
+    s390_brcl(ctx, 7, sc_n1);
+    s390_rre(c, 0xB902u, 3, 3);
+    s390_brcl(ctx, 8, sc_eq);
+    s390_li64(c, 2, (uint64_t)-1);
+    s390_be2(c, 0x07FEu);
+    s390_bind_label(ctx, sc_n1);
+    s390_rre(c, 0xB902u, 3, 3);
+    s390_brcl(ctx, 7, sc_loop);
+    s390_li64(c, 2, 1);
+    s390_be2(c, 0x07FEu);
+    s390_bind_label(ctx, sc_loop);
+    s390_rxy(c, 0xE3, 0x90, 4, 0, 2, 0);
+    s390_rxy(c, 0xE3, 0x90, 5, 0, 3, 0);
+    s390_rre(c, 0xB920u, 4, 5);
+    s390_brcl(ctx, 7, sc_diff);
+    s390_rre(c, 0xB902u, 4, 4);
+    s390_brcl(ctx, 8, sc_eq);
+    s390_agfi(c, 2, 1);
+    s390_agfi(c, 3, 1);
+    s390_brcl(ctx, 15, sc_loop);
+    s390_bind_label(ctx, sc_diff);
+    s390_rre(c, 0xB909u, 4, 5);
+    s390_rre(c, 0xB904u, 2, 4);
+    s390_be2(c, 0x07FEu);
+    s390_bind_label(ctx, sc_eq);
+    s390_li64(c, 2, 0);
+    s390_be2(c, 0x07FEu);
+
+    s390_bind_label(ctx, ctx->rt_text_copy);
+    int tc_done = s390_new_label(ctx);
+    int tc_loop = s390_new_label(ctx);
+    int tc_end = s390_new_label(ctx);
+    s390_rre(c, 0xB904u, 5, 2);
+    s390_li64(c, 2, 0);
+    s390_rre(c, 0xB902u, 3, 3);
+    s390_brcl(ctx, 12, tc_done);
+    s390_agfi(c, 3, -1);
+    s390_rre(c, 0xB902u, 4, 4);
+    s390_brcl(ctx, 8, tc_end);
+    s390_bind_label(ctx, tc_loop);
+    s390_rre(c, 0xB920u, 2, 3);
+    s390_brcl(ctx, 10, tc_end);
+    s390_rxy(c, 0xE3, 0x90, 6, 2, 4, 0);
+    s390_rre(c, 0xB902u, 6, 6);
+    s390_brcl(ctx, 8, tc_end);
+    s390_rxy(c, 0xE3, 0x72, 6, 2, 5, 0);
+    s390_agfi(c, 2, 1);
+    s390_brcl(ctx, 15, tc_loop);
+    s390_bind_label(ctx, tc_end);
+    s390_li64(c, 6, 0);
+    s390_rxy(c, 0xE3, 0x72, 6, 2, 5, 0);
+    s390_bind_label(ctx, tc_done);
+    s390_be2(c, 0x07FEu);
+
+    s390_bind_label(ctx, ctx->rt_text_concat);
+    int ta_len = s390_new_label(ctx);
+    int ta_copy = s390_new_label(ctx);
+    int ta_end = s390_new_label(ctx);
+    int ta_done = s390_new_label(ctx);
+    s390_rre(c, 0xB904u, 5, 2);
+    s390_li64(c, 2, 0);
+    s390_rre(c, 0xB902u, 3, 3);
+    s390_brcl(ctx, 12, ta_done);
+    s390_agfi(c, 3, -1);
+    s390_bind_label(ctx, ta_len);
+    s390_rre(c, 0xB920u, 2, 3);
+    s390_brcl(ctx, 10, ta_end);
+    s390_rxy(c, 0xE3, 0x90, 6, 2, 5, 0);
+    s390_rre(c, 0xB902u, 6, 6);
+    s390_brcl(ctx, 8, ta_copy);
+    s390_agfi(c, 2, 1);
+    s390_brcl(ctx, 15, ta_len);
+    s390_bind_label(ctx, ta_copy);
+    s390_rre(c, 0xB902u, 4, 4);
+    s390_brcl(ctx, 8, ta_end);
+    int ta_c2 = s390_new_label(ctx);
+    s390_bind_label(ctx, ta_c2);
+    s390_rre(c, 0xB920u, 2, 3);
+    s390_brcl(ctx, 10, ta_end);
+    s390_rxy(c, 0xE3, 0x90, 6, 0, 4, 0);
+    s390_rre(c, 0xB902u, 6, 6);
+    s390_brcl(ctx, 8, ta_end);
+    s390_rxy(c, 0xE3, 0x72, 6, 2, 5, 0);
+    s390_agfi(c, 2, 1);
+    s390_agfi(c, 4, 1);
+    s390_brcl(ctx, 15, ta_c2);
+    s390_bind_label(ctx, ta_end);
+    s390_li64(c, 6, 0);
+    s390_rxy(c, 0xE3, 0x72, 6, 2, 5, 0);
+    s390_bind_label(ctx, ta_done);
+    s390_be2(c, 0x07FEu);
+}
+
+void s390_emit_rt_text(S390Ctx *ctx) {
+    emit_rt_text_cmp_copy(ctx);
+    s390_bind_label(ctx, ctx->rt_text_from_int);
+    emit_rt_text_fmt_int(ctx, true);
+    s390_bind_label(ctx, ctx->rt_text_from_uint);
+    emit_rt_text_fmt_int(ctx, false);
+
+    TextBuffer *c = &ctx->code;
+    s390_bind_label(ctx, ctx->rt_find_byte);
+    s390_rre(c, 0xB904u, 5, 2); s390_li64(c, 2, 0);
+    int fb_loop = s390_new_label(ctx), fb_miss = s390_new_label(ctx), fb_done = s390_new_label(ctx);
+    s390_bind_label(ctx, fb_loop);
+    s390_rre(c, 0xB920u, 2, 3); s390_brcl(ctx, 10, fb_miss);
+    s390_rxy(c, 0xE3, 0x90, 6, 2, 5, 0);
+    s390_rre(c, 0xB920u, 6, 4); s390_brcl(ctx, 8, fb_done);
+    s390_agfi(c, 2, 1); s390_brcl(ctx, 15, fb_loop);
+    s390_bind_label(ctx, fb_miss); s390_li64(c, 2, (uint64_t)-1);
+    s390_bind_label(ctx, fb_done); s390_be2(c, 0x07FEu);
+}

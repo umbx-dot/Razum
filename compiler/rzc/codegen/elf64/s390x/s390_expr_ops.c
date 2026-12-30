@@ -10,8 +10,12 @@ void s390_emit_addr(S390Ctx *ctx, const Expression *expr) {
         }
         S390Var *v = s390_find_var(ctx, sym);
         if (v != NULL) {
-            s390_rre(c, 0xB904u, 2, 11);
-            s390_agfi(c, 2, -v->offset);
+            if (v->is_ref) {
+                s390_load_frame_g(c, 2, -v->offset);
+            } else {
+                s390_rre(c, 0xB904u, 2, 11);
+                s390_agfi(c, 2, -v->offset);
+            }
             return;
         }
         ctx->has_error = true;
@@ -36,9 +40,8 @@ void s390_emit_addr(S390Ctx *ctx, const Expression *expr) {
         const Shape *bs = expr->index.base->shape;
         if (bs != NULL && bs->kind == TYPE_ARRAY && bs->count >= 0) {
             s390_emit_addr(ctx, expr->index.base);
-        } else if (bs != NULL && bs->kind == TYPE_ARRAY) {
-            s390_emit_addr(ctx, expr->index.base);
-            s390_rxy(c, 0xE3, 0x04, 2, 0, 2, 0);
+        } else if (s390_is_slice(bs)) {
+            s390_emit_slice_expr(ctx, expr->index.base);
         } else {
             s390_emit_expr(ctx, expr->index.base);
         }
@@ -53,7 +56,71 @@ void s390_emit_addr(S390Ctx *ctx, const Expression *expr) {
         s390_rre(c, 0xB908u, 2, 3);
         return;
     }
+    if (expr->kind == EXPRESSION_STRING) {
+        s390_larl_rodata(ctx, 2, s390_add_cstr(ctx, expr->string.bytes, expr->string.length));
+        return;
+    }
+    if (expr->kind == EXPRESSION_LIST || expr->kind == EXPRESSION_NEW) {
+        s390_emit_expr(ctx, expr);
+        return;
+    }
+    if (expr->kind == EXPRESSION_CALL) {
+        if (s390_is_slice(expr->shape)) { s390_emit_slice_expr(ctx, expr); return; }
+        s390_emit_expr(ctx, expr);
+        return;
+    }
+    if (expr->kind == EXPRESSION_CONDITIONAL) {
+        int lf = s390_new_label(ctx);
+        int le = s390_new_label(ctx);
+        s390_emit_expr(ctx, expr->conditional.condition);
+        s390_rre(c, 0xB902u, 2, 2);
+        s390_brcl(ctx, 8, lf);
+        s390_emit_addr(ctx, expr->conditional.when_true);
+        s390_brcl(ctx, 15, le);
+        s390_bind_label(ctx, lf);
+        s390_emit_addr(ctx, expr->conditional.when_false);
+        s390_bind_label(ctx, le);
+        return;
+    }
+    if (expr->kind == EXPRESSION_CAST) {
+        s390_emit_expr(ctx, expr);
+        return;
+    }
     ctx->has_error = true;
+}
+
+static void emit_fp_binary(S390Ctx *ctx, const Expression *expr) {
+    TextBuffer *c = &ctx->code;
+    Operator op = expr->binary.operator;
+    s390_emit_expr(ctx, expr->binary.left);
+    if (!is_floating(expr->binary.left->type)) { s390_rre(c, 0xB3A5u, 0, 2); }
+    s390_push_f0(c);
+    s390_emit_expr(ctx, expr->binary.right);
+    if (!is_floating(expr->binary.right->type)) { s390_rre(c, 0xB3A5u, 0, 2); }
+    s390_be2(c, 0x2840u);
+    s390_pop_f2(c);
+    s390_be2(c, 0x2802u);
+    s390_be2(c, 0x2824u);
+    switch (op) {
+        case OP_ADD: s390_rre(c, 0xB31Au, 0, 2); return;
+        case OP_SUBTRACT: s390_rre(c, 0xB31Bu, 0, 2); return;
+        case OP_MULTIPLY: s390_rre(c, 0xB31Cu, 0, 2); return;
+        case OP_DIVIDE: s390_rre(c, 0xB31Du, 0, 2); return;
+        default: {
+            s390_rre(c, 0xB319u, 0, 2);
+            uint8_t mask = op == OP_EQUAL ? 8 : op == OP_NOT_EQUAL ? 7 : op == OP_LESS ? 4 :
+                           op == OP_LESS_EQUAL ? 12 : op == OP_GREATER ? 2 : 10;
+            int lt = s390_new_label(ctx);
+            int le = s390_new_label(ctx);
+            s390_brcl(ctx, mask, lt);
+            s390_li64(c, 2, 0);
+            s390_brcl(ctx, 15, le);
+            s390_bind_label(ctx, lt);
+            s390_li64(c, 2, 1);
+            s390_bind_label(ctx, le);
+            return;
+        }
+    }
 }
 
 void s390_emit_binary(S390Ctx *ctx, const Expression *expr) {
@@ -81,37 +148,10 @@ void s390_emit_binary(S390Ctx *ctx, const Expression *expr) {
     }
     ValueType ot = expr->binary.operation;
     if (is_floating(ot)) {
-        s390_emit_expr(ctx, expr->binary.left);
-        if (!is_floating(expr->binary.left->type)) { s390_rre(c, 0xB3A5u, 0, 2); }
-        s390_push_f0(c);
-        s390_emit_expr(ctx, expr->binary.right);
-        if (!is_floating(expr->binary.right->type)) { s390_rre(c, 0xB3A5u, 0, 2); }
-        s390_be2(c, 0x2840u);
-        s390_pop_f2(c);
-        s390_be2(c, 0x2802u);
-        s390_be2(c, 0x2824u);
-        switch (op) {
-            case OP_ADD: s390_rre(c, 0xB31Au, 0, 2); return;
-            case OP_SUBTRACT: s390_rre(c, 0xB31Bu, 0, 2); return;
-            case OP_MULTIPLY: s390_rre(c, 0xB31Cu, 0, 2); return;
-            case OP_DIVIDE: s390_rre(c, 0xB31Du, 0, 2); return;
-            default: {
-                s390_rre(c, 0xB319u, 0, 2);
-                uint8_t mask = op == OP_EQUAL ? 8 : op == OP_NOT_EQUAL ? 7 : op == OP_LESS ? 4 :
-                               op == OP_LESS_EQUAL ? 12 : op == OP_GREATER ? 2 : 10;
-                int lt = s390_new_label(ctx);
-                int le = s390_new_label(ctx);
-                s390_brcl(ctx, mask, lt);
-                s390_li64(c, 2, 0);
-                s390_brcl(ctx, 15, le);
-                s390_bind_label(ctx, lt);
-                s390_li64(c, 2, 1);
-                s390_bind_label(ctx, le);
-                return;
-            }
-        }
+        emit_fp_binary(ctx, expr);
+        return;
     }
-    bool uns = ot == TYPE_UINT || ot == TYPE_ULONG || ot == TYPE_BYTE || ot == TYPE_USHORT || ot == TYPE_POINTER;
+    bool uns = s390_is_unsigned(ot);
     s390_emit_expr(ctx, expr->binary.left);
     s390_push_r2(c);
     s390_emit_expr(ctx, expr->binary.right);
@@ -135,12 +175,8 @@ void s390_emit_binary(S390Ctx *ctx, const Expression *expr) {
         case OP_BIT_AND: s390_rre(c, 0xB980u, 2, 3); break;
         case OP_BIT_OR: s390_rre(c, 0xB981u, 2, 3); break;
         case OP_BIT_XOR: s390_rre(c, 0xB982u, 2, 3); break;
-        case OP_SHIFT_LEFT:
-            s390_rxy(c, 0xEB, 0x0D, 2, 2, 3, 0);
-            break;
-        case OP_SHIFT_RIGHT:
-            s390_rxy(c, 0xEB, uns ? 0x0C : 0x0A, 2, 2, 3, 0);
-            break;
+        case OP_SHIFT_LEFT: s390_rsy(c, 0xEB, 0x0D, 2, 2, 3, 0); break;
+        case OP_SHIFT_RIGHT: s390_rsy(c, 0xEB, uns ? 0x0C : 0x0A, 2, 2, 3, 0); break;
         default: {
             s390_rre(c, uns ? 0xB921u : 0xB920u, 2, 3);
             uint8_t mask = op == OP_EQUAL ? 8 : op == OP_NOT_EQUAL ? 7 : op == OP_LESS ? 4 :
@@ -153,7 +189,10 @@ void s390_emit_binary(S390Ctx *ctx, const Expression *expr) {
             s390_bind_label(ctx, l_t);
             s390_li64(c, 2, 1);
             s390_bind_label(ctx, l_e);
-            break;
+            return;
         }
+    }
+    if (s390_is_narrow_int(expr->type)) {
+        s390_narrow_r2(c, expr->type);
     }
 }
