@@ -28,6 +28,7 @@ static const char USAGE[] =
     "\n"
     "Tools & info:\n"
     "  doc [topic]          Quick terminal docs (tldr) for packages, symbols & recipes\n"
+    "  lsp                  Run built-in Language Server Protocol (JSON-RPC stdio)\n"
     "  test                 Discover and run inline test_* functions in a file\n"
     "  verify [--json]      Formally verify contracts, bounds, div-by-zero & overflow\n"
     "  --fmt [-w]           Format Razum source (use -w to edit in place)\n"

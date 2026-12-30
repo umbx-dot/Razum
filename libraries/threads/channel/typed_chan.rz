@@ -1,0 +1,175 @@
+import (
+    threads.system
+    threads.coro_hooks
+)
+
+type Chan[T] struct {
+    lock int
+    readable int
+    writable int
+    items *T
+    head int
+    tail int
+    count int
+    capacity int
+    closed bool
+    coro_send_waiters int
+    coro_recv_waiters int
+}
+
+func ChanNew[T](capacity int) *Chan[T] {
+    var ch *Chan[T] = new(Chan[T])
+    if ch == nil {
+        return nil
+    }
+    var cap int = capacity <= 0 ? 1 : capacity
+    ch.items = new(T, cap)
+    if ch.items == nil {
+        free(ch)
+        return nil
+    }
+    ch.capacity = cap
+    ch.head = 0
+    ch.tail = 0
+    ch.count = 0
+    ch.closed = false
+    return ch
+}
+
+func (ch *Chan[T]) Send(value T) bool {
+    var in_coro bool = coro_is_active()
+    AcquireSRWLockExclusive(&ch.lock)
+    for ch.count == ch.capacity && !ch.closed {
+        if in_coro && coro_park_unlock(&ch.coro_send_waiters, &ch.lock) {
+            AcquireSRWLockExclusive(&ch.lock)
+        } else {
+            SleepConditionVariableSRW(&ch.writable, &ch.lock, INFINITE, 0)
+        }
+    }
+    if ch.closed {
+        ReleaseSRWLockExclusive(&ch.lock)
+        return false
+    }
+    ch.items[ch.tail] = value
+    ch.tail = ch.tail + 1
+    if ch.tail == ch.capacity {
+        ch.tail = 0
+    }
+    ch.count = ch.count + 1
+    if !coro_unpark_one(&ch.coro_recv_waiters) {
+        WakeConditionVariable(&ch.readable)
+    }
+    ReleaseSRWLockExclusive(&ch.lock)
+    channel_signal()
+    return true
+}
+
+func (ch *Chan[T]) RecvInto(out *T) bool {
+    var in_coro bool = coro_is_active()
+    AcquireSRWLockExclusive(&ch.lock)
+    for ch.count == 0 && !ch.closed {
+        if in_coro && coro_park_unlock(&ch.coro_recv_waiters, &ch.lock) {
+            AcquireSRWLockExclusive(&ch.lock)
+        } else {
+            SleepConditionVariableSRW(&ch.readable, &ch.lock, INFINITE, 0)
+        }
+    }
+    if ch.count == 0 {
+        ReleaseSRWLockExclusive(&ch.lock)
+        return false
+    }
+    if out != nil {
+        *out = ch.items[ch.head]
+    }
+    ch.head = ch.head + 1
+    if ch.head == ch.capacity {
+        ch.head = 0
+    }
+    ch.count = ch.count - 1
+    if !coro_unpark_one(&ch.coro_send_waiters) {
+        WakeConditionVariable(&ch.writable)
+    }
+    ReleaseSRWLockExclusive(&ch.lock)
+    return true
+}
+
+func (ch *Chan[T]) TrySend(value T) bool {
+    AcquireSRWLockExclusive(&ch.lock)
+    if ch.closed || ch.count == ch.capacity {
+        ReleaseSRWLockExclusive(&ch.lock)
+        return false
+    }
+    ch.items[ch.tail] = value
+    ch.tail = ch.tail + 1
+    if ch.tail == ch.capacity {
+        ch.tail = 0
+    }
+    ch.count = ch.count + 1
+    if !coro_unpark_one(&ch.coro_recv_waiters) {
+        WakeConditionVariable(&ch.readable)
+    }
+    ReleaseSRWLockExclusive(&ch.lock)
+    channel_signal()
+    return true
+}
+
+func (ch *Chan[T]) TryRecvInto(out *T) bool {
+    AcquireSRWLockExclusive(&ch.lock)
+    if ch.count == 0 {
+        ReleaseSRWLockExclusive(&ch.lock)
+        return false
+    }
+    if out != nil {
+        *out = ch.items[ch.head]
+    }
+    ch.head = ch.head + 1
+    if ch.head == ch.capacity {
+        ch.head = 0
+    }
+    ch.count = ch.count - 1
+    if !coro_unpark_one(&ch.coro_send_waiters) {
+        WakeConditionVariable(&ch.writable)
+    }
+    ReleaseSRWLockExclusive(&ch.lock)
+    return true
+}
+
+func (ch *Chan[T]) Close() {
+    AcquireSRWLockExclusive(&ch.lock)
+    ch.closed = true
+    coro_unpark_all(&ch.coro_recv_waiters)
+    coro_unpark_all(&ch.coro_send_waiters)
+    WakeAllConditionVariable(&ch.readable)
+    WakeAllConditionVariable(&ch.writable)
+    ReleaseSRWLockExclusive(&ch.lock)
+    channel_signal()
+}
+
+func (ch *Chan[T]) IsClosed() bool {
+    AcquireSRWLockExclusive(&ch.lock)
+    var closed bool = ch.closed
+    ReleaseSRWLockExclusive(&ch.lock)
+    return closed
+}
+
+func (ch *Chan[T]) Len() int {
+    AcquireSRWLockExclusive(&ch.lock)
+    var n int = ch.count
+    ReleaseSRWLockExclusive(&ch.lock)
+    return n
+}
+
+func (ch *Chan[T]) Cap() int {
+    return ch.capacity
+}
+
+func (ch *Chan[T]) Free() {
+    if ch == nil {
+        return
+    }
+    if ch.items != nil {
+        free(ch.items)
+        ch.items = nil
+    }
+    free(ch)
+}

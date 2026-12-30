@@ -162,4 +162,52 @@ func main() {
 }''',
         "verify formal verification contracts requires ensures proof counterexample bounds overflow",
     ),
+    (
+        "collections",
+        "Generic Collections (Vec[T], HashMap[K, V], Set[T], Chan[T])",
+        "Use pure-Razum generic containers from collections (WASM-ready) and typed bounded Chan[T] from threads for dynamic lists, hash maps, hash sets, and coroutine/thread-safe message passing. Pass dynamic string keys through DupStr(s) so loop-scoped buffers stay valid inside maps and sets.",
+        '''import (
+    "collections"
+    "stdio"
+    "threads"
+)
+
+type Point struct {
+    x int
+    y int
+}
+
+func main() {
+    pts := VecNew[Point]()
+    defer pts.Free()
+    var p Point = Point{3, 4}
+    pts.Push(p)
+    var got_pt Point
+    _ = pts.GetInto(0, &got_pt)
+
+    counts := StrMapNew[int]()
+    defer counts.Free()
+    for i := 0; i < 5; i++ {
+        var k string = f"item_{i}"
+        counts.Set(DupStr(k), i * 10)
+    }
+    v, ok := counts.Get("item_3")
+
+    tags := StrSetNew()
+    defer tags.Free()
+    _ = tags.Add("fast")
+    _ = tags.Add("typed")
+
+    ch := ChanNew[int](4)
+    defer ch.Free()
+    go func() {
+        ch.Send(v)
+        ch.Close()
+    }()
+    var out int = 0
+    _ = ch.RecvInto(&out)
+    print(got_pt.x, got_pt.y, ok, out, tags.Len())
+}''',
+        "collections generics vec hashmap set chan strmap strset dupstr dynamic array map",
+    ),
 ]

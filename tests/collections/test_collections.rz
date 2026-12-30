@@ -1,0 +1,128 @@
+import (
+    "collections"
+    "stdio"
+    "test_map_set_chan"
+    "threads"
+)
+
+type Point struct {
+    x int
+    y int
+}
+
+func test_vec_int() int {
+    v := VecNew[int]()
+    if !v.IsEmpty() || v.Len() != 0 {
+        return 1
+    }
+    for i := 0; i < 1000; i++ {
+        v.Push(i * 3)
+    }
+    if v.Len() != 1000 || v.Cap() < 1000 {
+        return 2
+    }
+    var val int = 0
+    if !v.GetInto(0, &val) || val != 0 {
+        return 3
+    }
+    if !v.GetInto(999, &val) || val != 2997 {
+        return 4
+    }
+    if v.GetInto(-1, &val) || v.GetInto(1000, &val) {
+        return 5
+    }
+    if !v.Set(500, 4242) || v.Set(1000, 1) {
+        return 6
+    }
+    p := v.GetPtr(500)
+    if p == nil || *p != 4242 {
+        return 7
+    }
+    if !v.SwapRemoveInto(0, &val) || val != 0 || v.Len() != 999 {
+        return 8
+    }
+    if !v.GetInto(0, &val) || val != 2997 {
+        return 9
+    }
+    if !v.PopInto(&val) || val != 2994 || v.Len() != 998 {
+        return 10
+    }
+    v.Clear()
+    if !v.IsEmpty() || v.PopInto(&val) {
+        return 11
+    }
+    v.Free()
+    return 0
+}
+
+func test_vec_string() int {
+    v := VecWithCap[string](2)
+    v.Push("alpha")
+    v.Push("beta")
+    v.Push("gamma")
+    var s string = ""
+    if !v.GetInto(1, &s) || s != "beta" {
+        return 21
+    }
+    if !v.Set(1, "BETA") || !v.GetInto(1, &s) || s != "BETA" {
+        return 22
+    }
+    if !v.SwapRemoveInto(0, &s) || s != "alpha" || v.Len() != 2 {
+        return 23
+    }
+    if !v.PopInto(&s) || s != "BETA" || !v.PopInto(&s) || s != "gamma" {
+        return 24
+    }
+    v.Free()
+    return 0
+}
+
+func test_vec_point() int {
+    v := VecNew[Point]()
+    for i := 0; i < 1000; i++ {
+        var pt Point = Point{i, i * 2}
+        v.Push(pt)
+    }
+    if v.Len() != 1000 || v.Cap() < 1000 {
+        return 31
+    }
+    var out Point
+    if !v.GetInto(777, &out) || out.x != 777 || out.y != 1554 {
+        return 32
+    }
+    var rep Point = Point{9, 8}
+    if !v.Set(0, rep) {
+        return 33
+    }
+    ptr := v.GetPtr(0)
+    if ptr == nil || ptr.x != 9 || ptr.y != 8 {
+        return 34
+    }
+    if !v.SwapRemoveInto(0, &out) || out.x != 9 || v.Len() != 999 {
+        return 35
+    }
+    if !v.PopInto(&out) || out.x != 998 || out.y != 1996 {
+        return 36
+    }
+    v.Clear()
+    if v.Len() != 0 {
+        return 37
+    }
+    v.Free()
+    return 0
+}
+
+func main() int {
+    r1 := test_vec_int()
+    if r1 != 0 { return r1 }
+    r2 := test_vec_string()
+    if r2 != 0 { return r2 }
+    r3 := test_vec_point()
+    if r3 != 0 { return r3 }
+    r4 := test_hashmap()
+    if r4 != 0 { return r4 }
+    r5 := test_set_and_chan()
+    if r5 != 0 { return r5 }
+    print("COLLECTIONS_OK")
+    return 0
+}

@@ -10,6 +10,7 @@ STDLIB_META = [
     ("time", "Monotonic and Unix wall-clock timestamps, sleep, TimeDate UTC calendar, RFC3339 format/parse, Ticker, After, and duration helpers."),
     ("math", "Integer math helpers, IEEE-754 floating-point math functions, and pseudo-random number generation."),
     ("array", "Generic array and slice algorithms: sorting, searching, min/max/sum reductions, fill, and reverse."),
+    ("collections", "Generic standard collections: Vec[T] dynamic array, HashMap[K, V] open-addressing hash map (with StrMapNew), Set[T] hash set (with StrSetNew), and DupStr helper. Works across Linux, Windows, macOS, ARM64, RISC-V64, and WebAssembly; typed bounded Chan[T] lives in threads."),
     ("flag", "Command-line flag parser: flag.String, flag.Int, flag.Bool, flag.Parse, positional args, and automatic --help usage output."),
     ("log", "Leveled structured logger (Debug, Info, Warn, Error) with UTC timestamps, ANSI colors, key-value fields, and JSON output mode."),
     ("url", "URL parser, query parameter lookup, percent-encoding/decoding (url.Encode / url.Decode), and canonical URL reconstruction."),

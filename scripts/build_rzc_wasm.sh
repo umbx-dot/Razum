@@ -3,7 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="$ROOT/build/wasm"
-OUT_WASM="${1:-$ROOT/website/public/wasm/rzc.wasm}"
+SITE_DIR="${RAZUM_WEBSITE_DIR:-$([ -d "$ROOT/../razum-website" ] && echo "$ROOT/../razum-website" || echo "$ROOT/website")}"
+OUT_WASM="${1:-$SITE_DIR/public/wasm/rzc.wasm}"
 mkdir -p "$OUT_DIR/obj" "$(dirname "$OUT_WASM")"
 
 python3 - "$ROOT/libraries" "$OUT_DIR/wasm_embedded_files.c" << 'PY'
@@ -112,7 +113,7 @@ CFLAGS=(
     -std=c17
     -Wall -Wextra -Werror
     -Wno-unused-parameter
-    -DRAZUM_TOOL_VERSION=\"0.5.0\"
+    -DRAZUM_TOOL_VERSION=\"0.5.1\"
     -isystem "$ROOT/compiler/rzc/platform/wasm/include"
     -I "$ROOT/compiler/rzc"
 )

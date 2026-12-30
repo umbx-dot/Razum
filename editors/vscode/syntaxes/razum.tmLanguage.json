@@ -10,6 +10,7 @@
         { "include": "#type-definition" },
         { "include": "#method-definition" },
         { "include": "#function-definition" },
+        { "include": "#generic-params" },
         { "include": "#range-loop" },
         { "include": "#keywords" },
         { "include": "#types" },
@@ -131,9 +132,17 @@
                 { "name": "keyword.instruction.asm", "match": "^\\s*[A-Za-z][A-Za-z0-9]*\\b" }
             ]
         },
+        "generic-params": {
+            "match": "(?<=[A-Za-z_0-9])(\\[)([A-Z][A-Za-z0-9_]*(?:\\s*,\\s*[A-Z][A-Za-z0-9_]*)*)(\\])",
+            "captures": {
+                "1": { "name": "punctuation.definition.typeparameters.begin.razum" },
+                "2": { "name": "entity.name.type.parameter.razum" },
+                "3": { "name": "punctuation.definition.typeparameters.end.razum" }
+            }
+        },
         "keywords": {
             "name": "keyword.control.razum",
-            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|requires|ensures|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
+            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|select|scope|requires|ensures|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
         },
         "types": {
             "name": "storage.type.razum",

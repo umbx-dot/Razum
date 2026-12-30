@@ -1,0 +1,108 @@
+func (m *HashMap[K, V]) Set(key K, val V) {
+    if m.used * 10 >= m.capacity * 7 {
+        var next_cap int = m.length * 10 >= m.capacity * 5 ? m.capacity * 2 : m.capacity
+        m.rehash(next_cap)
+    }
+    var mask int = m.capacity - 1
+    var idx int = int(m.key_hash(key) & u64(mask))
+    var first_tomb int = -1
+    for {
+        var st u8 = m.states[idx]
+        if st == 0 {
+            var target int = first_tomb >= 0 ? first_tomb : idx
+            if first_tomb < 0 {
+                m.used = m.used + 1
+            }
+            m.keys[target] = key
+            m.vals[target] = val
+            m.states[target] = 1
+            m.length = m.length + 1
+            return
+        }
+        if st == 1 {
+            if m.key_eq(m.keys[idx], key) {
+                m.vals[idx] = val
+                return
+            }
+        } else if first_tomb < 0 {
+            first_tomb = idx
+        }
+        idx = (idx + 1) & mask
+    }
+}
+
+func (m *HashMap[K, V]) find_slot(key K) int {
+    if m.capacity == 0 || m.length == 0 {
+        return -1
+    }
+    var mask int = m.capacity - 1
+    var idx int = int(m.key_hash(key) & u64(mask))
+    for i := 0; i < m.capacity; i++ {
+        var st u8 = m.states[idx]
+        if st == 0 {
+            return -1
+        }
+        if st == 1 && m.key_eq(m.keys[idx], key) {
+            return idx
+        }
+        idx = (idx + 1) & mask
+    }
+    return -1
+}
+
+func (m *HashMap[K, V]) Get(key K) (V, bool) {
+    var zero V
+    var idx int = m.find_slot(key)
+    if idx < 0 {
+        return zero, false
+    }
+    return m.vals[idx], true
+}
+
+func (m *HashMap[K, V]) Has(key K) bool {
+    return m.find_slot(key) >= 0
+}
+
+func (m *HashMap[K, V]) Delete(key K) bool {
+    var idx int = m.find_slot(key)
+    if idx < 0 {
+        return false
+    }
+    m.states[idx] = 2
+    m.length = m.length - 1
+    return true
+}
+
+func (m *HashMap[K, V]) Len() int {
+    return m.length
+}
+
+func (m *HashMap[K, V]) Clear() {
+    for i := 0; i < m.capacity; i++ {
+        m.states[i] = 0
+    }
+    m.length = 0
+    m.used = 0
+}
+
+func (m *HashMap[K, V]) Free() {
+    if m == nil {
+        return
+    }
+    if m.keys != nil {
+        free(m.keys)
+        m.keys = nil
+    }
+    if m.vals != nil {
+        free(m.vals)
+        m.vals = nil
+    }
+    if m.states != nil {
+        free(m.states)
+        m.states = nil
+    }
+    m.length = 0
+    m.used = 0
+    m.capacity = 0
+    free(m)
+}

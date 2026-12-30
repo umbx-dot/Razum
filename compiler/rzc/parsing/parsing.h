@@ -8,6 +8,7 @@ void parse_file(TokenArray tokens, Program *program, const char *source_path, co
 int assignment_operator_at(const TokenStream *stream, int offset);
 bool starts_binary_operator(const TokenStream *stream, int offset);
 Expression *parse_expression(TokenStream *stream);
+Expression *parse_unary(TokenStream *stream);
 Expression *parse_format(const Token *token);
 PointerList parse_arguments(TokenStream *stream);
 Statement *parse_statement(TokenStream *stream);

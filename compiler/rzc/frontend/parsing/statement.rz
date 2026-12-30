@@ -5,6 +5,10 @@ import (
 )
 
 func parse_control_node(parser *Parser, start *ParserToken) i32 {
+    if start.kind == P_NAME && parse_words_equal(start.text, "select") && parse_op(parser, 1, "{") {
+        parse_take(parser)
+        return parse_select_node(parser, start)
+    }
     if start.kind != P_KEYWORD {
         return 0
     }

@@ -2,7 +2,7 @@
     "name": "razum",
     "displayName": "Razum",
     "description": "Razum (.rz) language support: syntax highlighting, diagnostics on save, hover, go to definition, run, build, and show-asm commands.",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "publisher": "idom",
     "license": "MIT",
     "engines": {

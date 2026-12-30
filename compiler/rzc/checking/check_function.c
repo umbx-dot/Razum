@@ -14,6 +14,9 @@ void check_function(Checker *checker, Function *function) {
     checker->switch_depth = 0;
     checker->hoist_target = NULL;
     checker->closure_bindings = NULL;
+    checker->defer_stack = (PointerList){0};
+    checker->defer_break_base = 0;
+    checker->defer_continue_base = 0;
     checker->temp_counter = 0;
     checker->scopes = (Scopes){0};
     checker->scopes.function = function;
@@ -35,7 +38,6 @@ void check_function(Checker *checker, Function *function) {
         check_condition(checker, LIST_AT(function->requires_clauses, Expression, index), "a requires contract");
     }
     lower_multi_return(function);
-    lower_defer(function);
     check_block_statements(checker, function->body);
     prune_unused_locals(function);
     if (function->return_type == TYPE_UNKNOWN && function->result == RESULT_INFERRED_BODY) {

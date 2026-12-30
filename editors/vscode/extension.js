@@ -8,6 +8,7 @@ const { buildDocMarkdown, cleanMethodSignature, completionProvider, inferVarType
 const { codeActionProvider } = require("./quick_fixes");
 const { formattingProvider } = require("./formatter");
 const { inlayHintsProvider } = require("./inlay_hints");
+const { LspClient, makeEdit, makeRange } = require("./lsp_client");
 
 const DEFAULT_CHECK_DELAY_MS = 1200;
 const IMPORT_RETRY_MS = 2000;
@@ -318,9 +319,10 @@ function clearEditedLineDiagnostics(diagnostics, event) {
 
 function activate(context) {
     const diagnostics = vscode.languages.createDiagnosticCollection("razum");
+    const lsp = new LspClient(() => compilerPath(context), diagnostics);
     const timers = new Map();
     const schedule = (document, delay = 0) => {
-        if (document.languageId !== "razum" || document.uri.scheme !== "file") { return; }
+        if (document.languageId !== "razum" || document.uri.scheme !== "file" || lsp.isReady()) { return; }
         const key = document.uri.toString();
         clearTimeout(timers.get(key));
         const timer = setTimeout(async () => {
@@ -342,15 +344,147 @@ function activate(context) {
             if (!path.isAbsolute(relative) && !relative.split(path.sep).includes("..")) { schedule(document); }
         }
     });
+    const fallbackHover = hoverProvider(context, projects);
+    const fallbackCompletion = completionProvider(context, projects, symbolsOf);
+    const fallbackDefinition = definitionProvider(context, projects);
+    const fallbackActions = codeActionProvider(context);
+    const fallbackFormat = formattingProvider(context, runCompiler);
+    const fallbackHints = inlayHintsProvider(context, projects, symbolsOf);
     const selector = [{ language: "razum", scheme: "file" }, { language: "razum", scheme: LIBRARY_SCHEME }];
+    const lspHover = {
+        async provideHover(document, position, token) {
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/hover", { textDocument: { uri: document.uri.toString() }, position: { line: position.line, character: position.character } });
+                    if (res && res.contents) {
+                        const md = new vscode.MarkdownString(typeof res.contents === "string" ? res.contents : res.contents.value);
+                        return new vscode.Hover(md);
+                    }
+                    return null;
+                } catch (_) {}
+            }
+            return fallbackHover.provideHover(document, position, token);
+        },
+    };
+    const lspCompletion = {
+        async provideCompletionItems(document, position, token, ctx) {
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/completion", { textDocument: { uri: document.uri.toString() }, position: { line: position.line, character: position.character } });
+                    if (Array.isArray(res)) {
+                        return res.map((i) => {
+                            const item = new vscode.CompletionItem(i.label, i.kind);
+                            if (i.detail) { item.detail = i.detail; }
+                            if (i.documentation) { item.documentation = new vscode.MarkdownString(typeof i.documentation === "string" ? i.documentation : i.documentation.value); }
+                            return item;
+                        });
+                    }
+                } catch (_) {}
+            }
+            return fallbackCompletion.provideCompletionItems(document, position, token, ctx);
+        },
+    };
+    const lspDefinition = {
+        async provideDefinition(document, position, token) {
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/definition", { textDocument: { uri: document.uri.toString() }, position: { line: position.line, character: position.character } });
+                    if (res && res.uri) { return new vscode.Location(vscode.Uri.parse(res.uri), makeRange(res.range)); }
+                    return null;
+                } catch (_) {}
+            }
+            return fallbackDefinition.provideDefinition(document, position, token);
+        },
+    };
+    const lspDocSymbols = {
+        async provideDocumentSymbols(document) {
+            if (!lsp.isReady()) { return []; }
+            try {
+                const res = await lsp.request("textDocument/documentSymbol", { textDocument: { uri: document.uri.toString() } });
+                if (!Array.isArray(res)) { return []; }
+                return res.map((s) => new vscode.DocumentSymbol(s.name, s.detail || "", s.kind, makeRange(s.range), makeRange(s.selectionRange)));
+            } catch (_) { return []; }
+        },
+    };
+    const lspFormat = {
+        async provideDocumentFormattingEdits(document, options, token) {
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/formatting", { textDocument: { uri: document.uri.toString() }, options });
+                    if (Array.isArray(res)) { return res.map((e) => vscode.TextEdit.replace(makeRange(e.range), e.newText)); }
+                } catch (_) {}
+            }
+            return fallbackFormat.provideDocumentFormattingEdits(document, options, token);
+        },
+    };
+    const lspHints = {
+        async provideInlayHints(document, range, token) {
+            if (!vscode.workspace.getConfiguration("razum").get("inlayHints.enabled", true)) { return []; }
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/inlayHint", { textDocument: { uri: document.uri.toString() }, range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } } });
+                    if (Array.isArray(res)) {
+                        return res.map((h) => {
+                            const hint = new vscode.InlayHint(new vscode.Position(h.position.line, h.position.character), h.label, h.kind || vscode.InlayHintKind.Type);
+                            hint.paddingLeft = Boolean(h.paddingLeft);
+                            return hint;
+                        });
+                    }
+                } catch (_) {}
+            }
+            return fallbackHints.provideInlayHints(document, range, token);
+        },
+    };
+    const lspActions = {
+        async provideCodeActions(document, range, actionContext, token) {
+            if (lsp.isReady()) {
+                try {
+                    const res = await lsp.request("textDocument/codeAction", {
+                        textDocument: { uri: document.uri.toString() },
+                        range: { start: { line: range.start.line, character: range.start.character }, end: { line: range.end.line, character: range.end.character } },
+                        context: { diagnostics: (actionContext.diagnostics || []).map((d) => ({ message: d.message })) },
+                    });
+                    if (Array.isArray(res)) {
+                        return res.map((a) => {
+                            const act = new vscode.CodeAction(a.title, vscode.CodeActionKind.QuickFix);
+                            act.edit = makeEdit(a.edit);
+                            act.isPreferred = true;
+                            return act;
+                        });
+                    }
+                } catch (_) {}
+            }
+            return fallbackActions.provideCodeActions(document, range, actionContext, token);
+        },
+    };
+    const lspRename = {
+        async provideRenameEdits(document, position, newName) {
+            if (!lsp.isReady()) { return null; }
+            try {
+                const res = await lsp.request("textDocument/rename", { textDocument: { uri: document.uri.toString() }, position: { line: position.line, character: position.character }, newName });
+                return res ? makeEdit(res) : null;
+            } catch (_) { return null; }
+        },
+    };
     context.subscriptions.push(
         diagnostics,
         projects,
+        lsp,
         { dispose: () => { for (const timer of timers.values()) { clearTimeout(timer); } timers.clear(); } },
-        vscode.workspace.onDidOpenTextDocument((document) => schedule(document, 0)),
-        vscode.workspace.onDidSaveTextDocument((document) => schedule(document, 0)),
+        vscode.workspace.onDidOpenTextDocument((document) => {
+            if (document.languageId === "razum" && document.uri.scheme === "file") { lsp.didOpen(document); }
+            schedule(document, 0);
+        }),
+        vscode.workspace.onDidSaveTextDocument((document) => {
+            if (document.languageId === "razum" && document.uri.scheme === "file" && lsp.isReady()) { lsp.didChange(document); }
+            schedule(document, 0);
+        }),
         vscode.workspace.onDidChangeTextDocument((event) => {
             if (event.document.languageId !== "razum" || event.document.uri.scheme !== "file") {
+                return;
+            }
+            if (lsp.isReady()) {
+                lsp.didChange(event.document);
                 return;
             }
             if (checkOnTypeEnabled()) {
@@ -366,6 +500,7 @@ function activate(context) {
             const key = document.uri.toString();
             clearTimeout(timers.get(key));
             timers.delete(key);
+            if (document.languageId === "razum" && document.uri.scheme === "file") { lsp.didClose(document); }
             diagnostics.delete(document.uri);
             symbolCache.delete(key);
         }),
@@ -374,21 +509,31 @@ function activate(context) {
                 schedule(document, 0);
             }
         })),
-        vscode.languages.registerHoverProvider(selector, hoverProvider(context, projects)),
-        vscode.languages.registerCompletionItemProvider(selector, completionProvider(context, projects, symbolsOf), "."),
+        vscode.languages.registerHoverProvider(selector, lspHover),
+        vscode.languages.registerCompletionItemProvider(selector, lspCompletion, "."),
         vscode.languages.registerSignatureHelpProvider(selector, signatureHelpProvider(context, projects, symbolsOf), "(", ","),
-        vscode.languages.registerDefinitionProvider(selector, definitionProvider(context, projects)),
-        vscode.languages.registerCodeActionsProvider({ language: "razum" }, codeActionProvider(context), { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
-        vscode.languages.registerDocumentFormattingEditProvider({ language: "razum" }, formattingProvider(context, runCompiler)),
-        vscode.languages.registerInlayHintsProvider({ language: "razum" }, inlayHintsProvider(context, projects, symbolsOf)),
+        vscode.languages.registerDefinitionProvider(selector, lspDefinition),
+        vscode.languages.registerDocumentSymbolProvider({ language: "razum" }, lspDocSymbols),
+        vscode.languages.registerCodeActionsProvider({ language: "razum" }, lspActions, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
+        vscode.languages.registerDocumentFormattingEditProvider({ language: "razum" }, lspFormat),
+        vscode.languages.registerInlayHintsProvider({ language: "razum" }, lspHints),
+        vscode.languages.registerRenameProvider({ language: "razum" }, lspRename),
         vscode.workspace.registerTextDocumentContentProvider(LIBRARY_SCHEME, libraryContentProvider(context)),
         vscode.commands.registerCommand("razum.run", () => runFile(context, projects)),
         vscode.commands.registerCommand("razum.buildProject", () => buildProject(context)),
         vscode.commands.registerCommand("razum.showAsm", () => showAsm(context, projects)),
     );
     vscode.workspace.textDocuments.forEach((document) => {
+        if (document.languageId === "razum" && document.uri.scheme === "file") { lsp.didOpen(document); }
         if (!document.isDirty || checkOnTypeEnabled()) {
             schedule(document, 0);
+        }
+    });
+    lsp.start().then((ok) => {
+        if (!ok) {
+            vscode.workspace.textDocuments.forEach((document) => {
+                if (!document.isDirty || checkOnTypeEnabled()) { schedule(document, 0); }
+            });
         }
     });
 }

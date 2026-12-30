@@ -31,6 +31,88 @@ func parse_case_node(parser *Parser) i32 {
     return index
 }
 
+func parse_is_chan_arrow(parser *Parser) bool {
+    var lt *ParserToken = parse_peek(parser, 0)
+    var minus *ParserToken = parse_peek(parser, 1)
+    return parse_op(parser, 0, "<") && parse_op(parser, 1, "-") && lt.line == minus.line && lt.column + 1 == minus.column
+}
+
+func parse_select_case_node(parser *Parser) i32 {
+    var start *ParserToken = parse_peek(parser, 0)
+    var index i32 = parse_node(parser, P_CASE, start)
+    var branch *ParseNode = &parser.nodes[index]
+    if parse_accept(parser, P_KEYWORD, "default") {
+        branch.flags = 1
+    } else if parse_accept(parser, P_KEYWORD, "case") {
+        var tail i32 = 0
+        if parse_is_chan_arrow(parser) {
+            parse_take(parser)
+            parse_take(parser)
+            branch.flags = 2
+            parse_link(parser, &branch.first, &tail, parse_expression_node(parser))
+        } else if parse_peek(parser, 0).kind == P_NAME && parse_op(parser, 1, ",") && parse_peek(parser, 2).kind == P_NAME && parse_op(parser, 3, ":=") {
+            branch.token = parse_take(parser)
+            parse_take(parser)
+            branch.alternate = parse_take(parser)
+            parse_take(parser)
+            if parse_is_chan_arrow(parser) {
+                parse_take(parser)
+                parse_take(parser)
+                branch.flags = 2
+            }
+            parse_link(parser, &branch.first, &tail, parse_expression_node(parser))
+        } else if parse_peek(parser, 0).kind == P_NAME && parse_op(parser, 1, ":=") {
+            branch.token = parse_take(parser)
+            parse_take(parser)
+            if parse_is_chan_arrow(parser) {
+                parse_take(parser)
+                parse_take(parser)
+                branch.flags = 2
+            }
+            parse_link(parser, &branch.first, &tail, parse_expression_node(parser))
+        } else {
+            var saved i32 = parser.input.index
+            var saved_count i32 = parser.count
+            var lhs i32 = parse_unary_node(parser)
+            if parser.result.code == P_NO_ERROR && parse_is_chan_arrow(parser) {
+                parse_take(parser)
+                parse_take(parser)
+                branch.flags = 4
+                parse_link(parser, &branch.first, &tail, lhs)
+                parse_link(parser, &branch.first, &tail, parse_expression_node(parser))
+            } else {
+                parser.input.index = saved
+                parser.count = saved_count
+                parser.result.code = P_NO_ERROR
+                parse_link(parser, &branch.first, &tail, parse_expression_node(parser))
+            }
+        }
+    } else {
+        parse_token_error(parser, P_FOUND, start, "expected 'case' or 'default' in a select, found")
+        return 0
+    }
+    parse_expect_op(parser, ":")
+    branch.second = parse_node(parser, P_BLOCK, start)
+    var body *ParseNode = &parser.nodes[branch.second]
+    var btail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_matches(parser, 0, P_KEYWORD, "case") && !parse_matches(parser, 0, P_KEYWORD, "default") && !parse_op(parser, 0, "}") && parse_peek(parser, 0).kind != P_END {
+        parse_link(parser, &body.first, &btail, parse_statement_node(parser))
+    }
+    return index
+}
+
+func parse_select_node(parser *Parser, start *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_SWITCH, start)
+    var statement *ParseNode = &parser.nodes[index]
+    statement.flags = 1
+    parse_expect_op(parser, "{")
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
+        parse_link(parser, &statement.second, &tail, parse_select_case_node(parser))
+    }
+    return index
+}
+
 func parse_switch_node(parser *Parser, start *ParserToken) i32 {
     var index i32 = parse_node(parser, P_SWITCH, start)
     var statement *ParseNode = &parser.nodes[index]

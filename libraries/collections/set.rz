@@ -1,0 +1,68 @@
+type Set[T] struct {
+    inner *HashMap[T, bool]
+}
+
+func SetNew[T]() *Set[T] {
+    var s *Set[T] = new(Set[T])
+    if s == nil {
+        return nil
+    }
+    s.inner = MapNew[T, bool]()
+    if s.inner == nil {
+        free(s)
+        return nil
+    }
+    return s
+}
+
+func StrSetNew() *Set[string] {
+    var s *Set[string] = new(Set[string])
+    if s == nil {
+        return nil
+    }
+    s.inner = StrMapNew[bool]()
+    if s.inner == nil {
+        free(s)
+        return nil
+    }
+    return s
+}
+
+func (s *Set[T]) Add(item T) bool {
+    if s.inner.Has(item) {
+        return false
+    }
+    s.inner.Set(item, true)
+    return true
+}
+
+func (s *Set[T]) Has(item T) bool {
+    return s.inner.Has(item)
+}
+
+func (s *Set[T]) Remove(item T) bool {
+    return s.inner.Delete(item)
+}
+
+func (s *Set[T]) Len() int {
+    return s.inner.Len()
+}
+
+func (s *Set[T]) IsEmpty() bool {
+    return s.inner.Len() == 0
+}
+
+func (s *Set[T]) Clear() {
+    s.inner.Clear()
+}
+
+func (s *Set[T]) Free() {
+    if s == nil {
+        return
+    }
+    if s.inner != nil {
+        s.inner.Free()
+        s.inner = nil
+    }
+    free(s)
+}

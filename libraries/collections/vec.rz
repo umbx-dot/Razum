@@ -1,0 +1,138 @@
+type Vec[T] struct {
+    data *T
+    length int
+    capacity int
+}
+
+func VecWithCap[T](cap int) *Vec[T] {
+    var v *Vec[T] = new(Vec[T])
+    if v == nil {
+        return nil
+    }
+    var initial int = cap < 0 ? 0 : cap
+    v.length = 0
+    v.capacity = initial
+    if initial > 0 {
+        v.data = new(T, initial)
+        if v.data == nil {
+            free(v)
+            return nil
+        }
+    } else {
+        v.data = nil
+    }
+    return v
+}
+
+func VecNew[T]() *Vec[T] {
+    return VecWithCap[T](0)
+}
+
+func (v *Vec[T]) grow(min_cap int) {
+    if min_cap <= v.capacity {
+        return
+    }
+    var next_cap int = v.capacity == 0 ? 8 : v.capacity * 2
+    for next_cap < min_cap {
+        next_cap = next_cap * 2
+    }
+    var next_data *T = new(T, next_cap)
+    if next_data == nil {
+        return
+    }
+    for i := 0; i < v.length; i++ {
+        next_data[i] = v.data[i]
+    }
+    if v.data != nil {
+        free(v.data)
+    }
+    v.data = next_data
+    v.capacity = next_cap
+}
+
+func (v *Vec[T]) Push(item T) {
+    if v.length >= v.capacity {
+        v.grow(v.length + 1)
+    }
+    v.data[v.length] = item
+    v.length = v.length + 1
+}
+
+func (v *Vec[T]) PopInto(out *T) bool {
+    if v.length == 0 {
+        return false
+    }
+    v.length = v.length - 1
+    if out != nil {
+        *out = v.data[v.length]
+    }
+    return true
+}
+
+func (v *Vec[T]) GetInto(index int, out *T) bool {
+    if index < 0 || index >= v.length {
+        return false
+    }
+    if out != nil {
+        *out = v.data[index]
+    }
+    return true
+}
+
+func (v *Vec[T]) GetPtr(index int) *T {
+    if index < 0 || index >= v.length {
+        return nil
+    }
+    return &v.data[index]
+}
+
+func (v *Vec[T]) Set(index int, item T) bool {
+    if index < 0 || index >= v.length {
+        return false
+    }
+    v.data[index] = item
+    return true
+}
+
+func (v *Vec[T]) SwapRemoveInto(index int, out *T) bool {
+    if index < 0 || index >= v.length {
+        return false
+    }
+    if out != nil {
+        *out = v.data[index]
+    }
+    v.length = v.length - 1
+    if index < v.length {
+        v.data[index] = v.data[v.length]
+    }
+    return true
+}
+
+func (v *Vec[T]) Len() int {
+    return v.length
+}
+
+func (v *Vec[T]) Cap() int {
+    return v.capacity
+}
+
+func (v *Vec[T]) IsEmpty() bool {
+    return v.length == 0
+}
+
+func (v *Vec[T]) Clear() {
+    v.length = 0
+}
+
+func (v *Vec[T]) Free() {
+    if v == nil {
+        return
+    }
+    if v.data != nil {
+        free(v.data)
+        v.data = nil
+    }
+    v.length = 0
+    v.capacity = 0
+    free(v)
+}

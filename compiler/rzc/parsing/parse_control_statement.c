@@ -149,6 +149,86 @@ static SwitchCase *parse_case(TokenStream *stream) {
     return switch_case;
 }
 
+static bool tokens_adjacent(const Token *left, const Token *right) {
+    return left->line == right->line && left->column + 1 == right->column;
+}
+
+static bool starts_chan_arrow(const TokenStream *stream) {
+    return stream_is_operator(stream, "<", 0) && stream_is_operator(stream, "-", 1) &&
+           tokens_adjacent(stream_peek(stream, 0), stream_peek(stream, 1));
+}
+
+static SwitchCase *parse_select_case(TokenStream *stream) {
+    const Token *start = stream_current(stream);
+    SwitchCase *switch_case = arena_alloc(sizeof *switch_case);
+    switch_case->line = start->line;
+    switch_case->column = start->column;
+    if (stream_accept_keyword(stream, "default")) {
+        switch_case->is_default = true;
+    } else if (stream_accept_keyword(stream, "case")) {
+        if (starts_chan_arrow(stream)) {
+            stream_advance(stream);
+            stream_advance(stream);
+            switch_case->is_select_recv = true;
+            arena_list_push(&switch_case->values, parse_expression(stream));
+        } else if (stream_current(stream)->kind == TOKEN_NAME && stream_is_operator(stream, ",", 1) &&
+                   stream_peek(stream, 2)->kind == TOKEN_NAME && stream_is_operator(stream, ":=", 3)) {
+            switch_case->select_var = stream_advance(stream)->text;
+            stream_advance(stream);
+            switch_case->select_ok = stream_advance(stream)->text;
+            stream_advance(stream);
+            if (starts_chan_arrow(stream)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                switch_case->is_select_recv = true;
+            }
+            arena_list_push(&switch_case->values, parse_expression(stream));
+        } else if (stream_current(stream)->kind == TOKEN_NAME && stream_is_operator(stream, ":=", 1)) {
+            switch_case->select_var = stream_advance(stream)->text;
+            stream_advance(stream);
+            if (starts_chan_arrow(stream)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                switch_case->is_select_recv = true;
+            }
+            arena_list_push(&switch_case->values, parse_expression(stream));
+        } else {
+            int saved = stream->index;
+            Expression *lhs = parse_unary(stream);
+            if (starts_chan_arrow(stream)) {
+                stream_advance(stream);
+                stream_advance(stream);
+                switch_case->is_select_send = true;
+                arena_list_push(&switch_case->values, lhs);
+                arena_list_push(&switch_case->values, parse_expression(stream));
+            } else {
+                stream->index = saved;
+                arena_list_push(&switch_case->values, parse_expression(stream));
+            }
+        }
+    } else {
+        compile_error(start->line, start->column, "expected 'case' or 'default' in a select, found %s", describe_token(start));
+    }
+    stream_expect_operator(stream, ":");
+    Statement *body = new_statement(STATEMENT_BLOCK, start->line, start->column);
+    while (!stream_is_keyword(stream, "case") && !stream_is_keyword(stream, "default") && !stream_is_operator(stream, "}", 0) &&
+           stream_current(stream)->kind != TOKEN_END) {
+        arena_list_push(&body->block, parse_statement(stream));
+    }
+    switch_case->body = body;
+    return switch_case;
+}
+
+static Statement *parse_select(TokenStream *stream, const Token *start) {
+    Statement *statement = new_statement(STATEMENT_SWITCH, start->line, start->column);
+    statement->switch_statement.is_select = true;
+    stream_expect_operator(stream, "{");
+    while (!stream_accept_operator(stream, "}")) {
+        arena_list_push(&statement->switch_statement.cases, parse_select_case(stream));
+    }
+    return statement;
+}
+
 static Statement *parse_switch(TokenStream *stream, const Token *start) {
     Statement *statement = new_statement(STATEMENT_SWITCH, start->line, start->column);
     statement->switch_statement.value = parse_expression(stream);
@@ -202,6 +282,10 @@ static void parse_go_parameter_group(TokenStream *stream, PointerList *parameter
 
 Statement *parse_control_statement(TokenStream *stream) {
     const Token *start = stream_current(stream);
+    if (start->kind == TOKEN_NAME && strcmp(start->text, "select") == 0 && stream_is_operator(stream, "{", 1)) {
+        stream_advance(stream);
+        return parse_select(stream, start);
+    }
     if (stream_accept_keyword(stream, "if")) {
         return parse_if(stream, start);
     }

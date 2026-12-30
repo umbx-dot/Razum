@@ -9,6 +9,7 @@
 #include "common/version_option.h"
 #include "driver/driver.h"
 #include "format/format.h"
+#include "lsp/lsp.h"
 #include "migrate/migrate.h"
 #include "platform/filesystem.h"
 #include "platform/process.h"
@@ -236,6 +237,9 @@ int main(int argc, char **argv) {
     }
     if (argc >= 2 && (strcmp(argv[1], "doc") == 0 || strcmp(argv[1], "--doc") == 0)) {
         return print_doc_command(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && (strcmp(argv[1], "lsp") == 0 || strcmp(argv[1], "--lsp") == 0)) {
+        return rzc_run_lsp();
     }
     if (argc == 3 && strcmp(argv[1], RZ_BATCH_OPTION) == 0) {
         return compile_project_batch(argv[2]);

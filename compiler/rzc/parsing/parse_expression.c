@@ -31,8 +31,6 @@ static const BinaryOperator *const LEVELS[] = {
 };
 enum { LEVEL_COUNT = sizeof LEVELS / sizeof LEVELS[0] };
 
-static Expression *parse_unary(TokenStream *stream);
-
 static const BinaryOperator *match_operator(const TokenStream *stream, int level) {
     for (const BinaryOperator *candidate = LEVELS[level]; candidate->text != NULL; candidate++) {
         if (stream_is_operator(stream, candidate->text, 0)) {
@@ -421,7 +419,7 @@ static Expression *parse_primary(TokenStream *stream) {
     return expression;
 }
 
-static Expression *parse_unary(TokenStream *stream) {
+Expression *parse_unary(TokenStream *stream) {
     const Token *token = stream_current(stream);
     if (stream_accept_operator(stream, "-")) {
         return negate(token, parse_unary(stream));

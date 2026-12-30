@@ -1,0 +1,72 @@
+func fnv1a_bytes(p *u8, n int) u64 {
+    var h u64 = 14695981039346656037
+    for i := 0; i < n; i++ {
+        h = (h ^ u64(p[i])) * 1099511628211
+    }
+    return h
+}
+
+func fnv1a_cstr(p *u8) u64 {
+    if p == nil {
+        return 14695981039346656037
+    }
+    var h u64 = 14695981039346656037
+    var i int = 0
+    for p[i] != 0 {
+        h = (h ^ u64(p[i])) * 1099511628211
+        i = i + 1
+    }
+    return h
+}
+
+func default_hash[K](k K) u64 {
+    return fnv1a_bytes((*u8)(&k), sizeof(K))
+}
+
+func str_ptr_hash[K](k K) u64 {
+    var pp **u8 = (**u8)(&k)
+    return fnv1a_cstr(*pp)
+}
+
+func default_eq[K](a K, b K) bool {
+    return a == b
+}
+
+func StrHash(s string) u64 {
+    return fnv1a_cstr((*u8)(s))
+}
+
+func StrEq(a string, b string) bool {
+    return a == b
+}
+
+func IntHash(x int) u64 {
+    var z u64 = u64(x) + 11400714819323198485
+    z = (z ^ (z >> 30)) * 13787848793156543929
+    z = (z ^ (z >> 27)) * 10723151780598845931
+    return z ^ (z >> 31)
+}
+
+func IntEq(a int, b int) bool {
+    return a == b
+}
+
+func DupStr(s string) string {
+    var src *u8 = (*u8)(s)
+    if src == nil {
+        return ""
+    }
+    var n int = 0
+    for src[n] != 0 {
+        n = n + 1
+    }
+    var buf *u8 = new(u8, n + 1)
+    if buf == nil {
+        return ""
+    }
+    for i := 0; i < n; i++ {
+        buf[i] = src[i]
+    }
+    buf[n] = 0
+    return string(buf)
+}

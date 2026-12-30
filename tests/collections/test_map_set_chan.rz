@@ -1,0 +1,149 @@
+func test_hashmap() int {
+    mi := MapNew[int, int]()
+    for i := 0; i < 200; i++ {
+        mi.Set(i, i * 10)
+    }
+    if mi.Len() != 200 {
+        return 41
+    }
+    for i := 0; i < 200; i++ {
+        got, ok := mi.Get(i)
+        if !ok || got != i * 10 {
+            return 42
+        }
+    }
+    mi.Set(50, 9999)
+    ov, ov_ok := mi.Get(50)
+    if !ov_ok || ov != 9999 || mi.Len() != 200 {
+        return 43
+    }
+    for i := 0; i < 100; i++ {
+        if !mi.Delete(i) {
+            return 44
+        }
+    }
+    if mi.Len() != 100 || mi.Has(50) || mi.Delete(50) {
+        return 45
+    }
+    _, miss_ok := mi.Get(50)
+    if miss_ok {
+        return 46
+    }
+    mi.Set(50, 1234)
+    re, re_ok := mi.Get(50)
+    if !re_ok || re != 1234 || mi.Len() != 101 {
+        return 47
+    }
+    mi.Clear()
+    if mi.Len() != 0 || mi.Has(150) {
+        return 48
+    }
+    mi.Free()
+
+    ms := StrMapNew[int]()
+    for i := 0; i < 200; i++ {
+        var key string = f"k_{i}"
+        ms.Set(DupStr(key), i + 7)
+    }
+    if ms.Len() != 200 {
+        return 49
+    }
+    for i := 0; i < 200; i++ {
+        var key string = f"k_{i}"
+        gv, gok := ms.Get(key)
+        if !gok || gv != i + 7 {
+            return 50
+        }
+    }
+    ms.Delete("k_10")
+    if ms.Has("k_10") || ms.Len() != 199 {
+        return 51
+    }
+    ms.Free()
+
+    mss := StrMapNew[string]()
+    mss.Set("lang", "razum")
+    mss.Set("ver", "0.5")
+    lv, lok := mss.Get("lang")
+    if !lok || lv != "razum" {
+        return 52
+    }
+    mss.Free()
+    return 0
+}
+
+func test_set_and_chan() int {
+    si := SetNew[int]()
+    if !si.Add(10) || si.Add(10) || !si.Add(20) || !si.Has(10) || si.Has(99) || si.Len() != 2 {
+        return 61
+    }
+    if !si.Remove(10) || si.Remove(10) || si.Has(10) || si.Len() != 1 {
+        return 62
+    }
+    si.Free()
+
+    ss := StrSetNew()
+    var dyn_key string = "ab"
+    dyn_key = dyn_key + "c"
+    if !ss.Add("abc") || ss.Add(dyn_key) || !ss.Has("abc") || ss.Len() != 1 {
+        return 63
+    }
+    ss.Free()
+
+    ci := ChanNew[int](4)
+    if !ci.TrySend(1) || !ci.TrySend(2) || !ci.TrySend(3) || !ci.TrySend(4) || ci.TrySend(5) {
+        return 71
+    }
+    var n int = 0
+    if !ci.TryRecvInto(&n) || n != 1 || ci.Len() != 3 {
+        return 72
+    }
+    ci.Free()
+
+    cp := ChanNew[int](8)
+    go func() {
+        for i := 1; i <= 200; i++ {
+            cp.Send(i)
+        }
+        cp.Close()
+    }()
+    var sum int = 0
+    var item int = 0
+    for cp.RecvInto(&item) {
+        sum = sum + item
+    }
+    cp.Free()
+    if sum != 20100 {
+        return 73
+    }
+
+    cs := ChanNew[string](2)
+    go func() {
+        cs.Send("one")
+        cs.Send("two")
+        cs.Close()
+    }()
+    var st string = ""
+    if !cs.RecvInto(&st) || st != "one" || !cs.RecvInto(&st) || st != "two" || cs.RecvInto(&st) {
+        return 74
+    }
+    cs.Free()
+
+    cpt := ChanNew[Point](2)
+    go func() {
+        var p1 Point = Point{11, 22}
+        var p2 Point = Point{33, 44}
+        cpt.Send(p1)
+        cpt.Send(p2)
+        cpt.Close()
+    }()
+    var pt Point
+    if !cpt.RecvInto(&pt) || pt.x != 11 || pt.y != 22 {
+        return 75
+    }
+    if !cpt.RecvInto(&pt) || pt.x != 33 || pt.y != 44 || cpt.RecvInto(&pt) {
+        return 76
+    }
+    cpt.Free()
+    return 0
+}

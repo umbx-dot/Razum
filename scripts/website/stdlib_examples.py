@@ -134,6 +134,39 @@ func main() {
     array_sort_int(nums)
     fmt.Println("min:", nums[0], "max:", nums[4], "sum:", array_sum_int(nums))
 }''',
+    "collections": '''import (
+    "collections"
+    "stdio"
+    "threads"
+)
+
+func main() {
+    nums := VecNew[int]()
+    defer nums.Free()
+    nums.Push(10)
+    nums.Push(20)
+    var val int = 0
+    _ = nums.PopInto(&val)
+
+    scores := StrMapNew[int]()
+    defer scores.Free()
+    scores.Set("alice", 95)
+    got, ok := scores.Get("alice")
+
+    seen := StrSetNew()
+    defer seen.Free()
+    _ = seen.Add("razum")
+
+    ch := ChanNew[int](4)
+    defer ch.Free()
+    go func() {
+        ch.Send(got)
+        ch.Close()
+    }()
+    var out int = 0
+    _ = ch.RecvInto(&out)
+    print(val, ok, seen.Has("razum"), out)
+}''',
     "archive": '''import (
     "archive"
     "fmt"

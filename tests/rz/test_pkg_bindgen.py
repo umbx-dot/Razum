@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 RZC = ROOT / "build" / "rzc"
-RZ = Path(os.environ.get("RZ_BIN", "/tmp/test_rz"))
+RZ = Path(os.environ.get("RZ_BIN", str(ROOT / "build" / "rz")))
 
 
 def run_cmd(args, cwd=None, env=None, check=True):

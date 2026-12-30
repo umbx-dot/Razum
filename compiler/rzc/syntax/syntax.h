@@ -357,6 +357,10 @@ typedef struct {
     PointerList values;
     struct Statement *body;
     bool is_default;
+    bool is_select_recv;
+    bool is_select_send;
+    const char *select_var;
+    const char *select_ok;
     int line;
     int column;
 } SwitchCase;
@@ -420,6 +424,7 @@ struct Statement {
         struct {
             Expression *value;
             PointerList cases;
+            bool is_select;
         } switch_statement;
         struct {
             PointerList targets;

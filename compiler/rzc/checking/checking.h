@@ -39,6 +39,9 @@ typedef struct {
     PointerList *go_scope_borrows;
     PointerList *hoist_target;
     PointerList *closure_bindings;
+    PointerList defer_stack;
+    int defer_break_base;
+    int defer_continue_base;
     int temp_counter;
 } Checker;
 
@@ -64,6 +67,9 @@ void lower_multi_return(Function *function);
 void prune_unused_locals(Function *function);
 void check_program_warnings(Program *program, bool requires_main);
 void lower_defer(Function *function);
+void emit_active_defers(Checker *checker, PointerList *out, int target_base);
+Statement *defer_save_return(Checker *checker, Statement *ret_stmt);
+void lower_select(Checker *checker, Statement *statement);
 void infer_function_result(Program *program, Function *function, int line, int column);
 void infer_return_value(Checker *checker, Statement *statement);
 void check_reference_lifetimes(const Program *program);

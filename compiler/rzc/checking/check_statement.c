@@ -39,9 +39,15 @@ static void check_branch(Checker *checker, Statement *statement) {
 }
 
 static void check_loop_body(Checker *checker, Statement *body) {
+    int saved_break = checker->defer_break_base;
+    int saved_continue = checker->defer_continue_base;
+    checker->defer_break_base = checker->defer_stack.count;
+    checker->defer_continue_base = checker->defer_stack.count;
     checker->loop_depth++;
     check_branch(checker, body);
     checker->loop_depth--;
+    checker->defer_break_base = saved_break;
+    checker->defer_continue_base = saved_continue;
 }
 
 static void check_constant(Checker *checker, Statement *statement) {
@@ -470,9 +476,69 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
 void check_block_statements(Checker *checker, Statement *statement) {
     PointerList *previous = checker->hoist_target;
     PointerList rebuilt = {0};
+    int defer_base = checker->defer_stack.count;
     bool changed = false;
+    bool ends_jump = false;
     for (int index = 0; index < statement->block.count; index++) {
         Statement *child = LIST_AT(statement->block, Statement, index);
+        if (child->kind == STATEMENT_DEFER) {
+            if (!changed) {
+                for (int copy = 0; copy < index; copy++) {
+                    arena_list_push(&rebuilt, statement->block.items[copy]);
+                }
+                changed = true;
+            }
+            arena_list_push(&checker->defer_stack, child->defer_body);
+            ends_jump = false;
+            continue;
+        }
+        if (child->kind == STATEMENT_RETURN && checker->defer_stack.count > 0) {
+            if (!changed) {
+                for (int copy = 0; copy < index; copy++) {
+                    arena_list_push(&rebuilt, statement->block.items[copy]);
+                }
+                changed = true;
+            }
+            Statement *saved_decl = defer_save_return(checker, child);
+            if (saved_decl != NULL) {
+                PointerList decl_pending = {0};
+                checker->hoist_target = &decl_pending;
+                check_statement_safely(checker, saved_decl);
+                checker->hoist_target = previous;
+                for (int item = 0; item < decl_pending.count; item++) {
+                    arena_list_push(&rebuilt, decl_pending.items[item]);
+                }
+                arena_list_push(&rebuilt, saved_decl);
+            }
+            PointerList ret_pending = {0};
+            checker->hoist_target = &ret_pending;
+            check_statement_safely(checker, child);
+            checker->hoist_target = previous;
+            for (int item = 0; item < ret_pending.count; item++) {
+                arena_list_push(&rebuilt, ret_pending.items[item]);
+            }
+            emit_active_defers(checker, &rebuilt, 0);
+            arena_list_push(&rebuilt, child);
+            ends_jump = true;
+            continue;
+        }
+        if ((child->kind == STATEMENT_BREAK && checker->defer_stack.count > checker->defer_break_base) ||
+            (child->kind == STATEMENT_CONTINUE && checker->defer_stack.count > checker->defer_continue_base)) {
+            if (!changed) {
+                for (int copy = 0; copy < index; copy++) {
+                    arena_list_push(&rebuilt, statement->block.items[copy]);
+                }
+                changed = true;
+            }
+            int target_base = child->kind == STATEMENT_BREAK ? checker->defer_break_base : checker->defer_continue_base;
+            check_statement_safely(checker, child);
+            checker->hoist_target = previous;
+            emit_active_defers(checker, &rebuilt, target_base);
+            arena_list_push(&rebuilt, child);
+            ends_jump = true;
+            continue;
+        }
+        ends_jump = child->kind == STATEMENT_RETURN || child->kind == STATEMENT_BREAK || child->kind == STATEMENT_CONTINUE;
         PointerList pending = {0};
         checker->hoist_target = &pending;
         bool was_multi = child->kind == STATEMENT_MULTI_BIND;
@@ -498,6 +564,16 @@ void check_block_statements(Checker *checker, Statement *statement) {
             arena_list_push(&rebuilt, child);
         }
     }
+    if (!ends_jump && checker->defer_stack.count > defer_base) {
+        if (!changed) {
+            for (int copy = 0; copy < statement->block.count; copy++) {
+                arena_list_push(&rebuilt, statement->block.items[copy]);
+            }
+            changed = true;
+        }
+        emit_active_defers(checker, &rebuilt, defer_base);
+    }
+    checker->defer_stack.count = defer_base;
     if (changed) {
         statement->block = rebuilt;
     }
@@ -573,7 +649,14 @@ void check_statement(Checker *checker, Statement *statement) {
             break;
         }
         case STATEMENT_SWITCH:
-            check_switch(checker, statement);
+            if (statement->switch_statement.is_select) {
+                lower_select(checker, statement);
+            } else {
+                int saved_break = checker->defer_break_base;
+                checker->defer_break_base = checker->defer_stack.count;
+                check_switch(checker, statement);
+                checker->defer_break_base = saved_break;
+            }
             break;
         case STATEMENT_FOR:
             if (statement->for_statement.iterable != NULL) {
