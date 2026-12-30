@@ -43,6 +43,14 @@ func parse_postfix_node(parser *Parser, base i32) i32 {
             base = index
         } else if lead == "." {
             parse_take(parser)
+            if parse_accept_op(parser, "(") {
+                var ta i32 = parse_node(parser, P_TYPE_ASSERT, token)
+                parser.nodes[ta].first = base
+                parser.nodes[ta].second = parse_shape_node(parser)
+                parse_expect_op(parser, ")")
+                base = ta
+                continue
+            }
             var field i32 = parse_node(parser, P_FIELD, token)
             parser.nodes[field].first = base
             parser.nodes[field].token = parse_expect_identifier(parser, "a field name after '.'")

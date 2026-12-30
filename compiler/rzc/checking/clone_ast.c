@@ -70,6 +70,9 @@ static Expression *clone_expression(const Expression *source, const TypeSubst *s
             break;
         case EXPRESSION_NAME:
             copy->name.name = source->name.name;
+            if (source->shape != NULL) {
+                copy->shape = substitute_shape(subst, source->shape);
+            }
             break;
         case EXPRESSION_CALL:
             copy->call.name = source->call.name;
@@ -108,6 +111,14 @@ static Expression *clone_expression(const Expression *source, const TypeSubst *s
         case EXPRESSION_INDEX:
             copy->index.base = clone_expression(source->index.base, subst);
             copy->index.index = clone_expression(source->index.index, subst);
+            if (subst != NULL && source->index.index != NULL && source->index.index->kind == EXPRESSION_NAME) {
+                for (int i = 0; i < subst->count; i++) {
+                    if (strcmp(source->index.index->name.name, subst->names[i]) == 0 && subst->shapes[i] != NULL) {
+                        copy->index.index->shape = clone_shape(subst->shapes[i]);
+                        break;
+                    }
+                }
+            }
             break;
         case EXPRESSION_FIELD:
             copy->field.base = clone_expression(source->field.base, subst);
@@ -132,6 +143,10 @@ static Expression *clone_expression(const Expression *source, const TypeSubst *s
             } else {
                 copy->function_value = source->function_value;
             }
+            break;
+        case EXPRESSION_TYPE_ASSERT:
+            copy->type_assert.operand = clone_expression(source->type_assert.operand, subst);
+            copy->type_assert.target = substitute_shape(subst, source->type_assert.target);
             break;
     }
     return copy;
@@ -191,11 +206,21 @@ static Statement *clone_statement(const Statement *source, const TypeSubst *subs
             copy->for_statement.index_name = source->for_statement.index_name;
             break;
         case STATEMENT_SWITCH:
+            copy->switch_statement.is_select = source->switch_statement.is_select;
+            copy->switch_statement.is_match = source->switch_statement.is_match;
+            copy->switch_statement.is_exhaustive = source->switch_statement.is_exhaustive;
             copy->switch_statement.value = clone_expression(source->switch_statement.value, subst);
             for (int i = 0; i < source->switch_statement.cases.count; i++) {
                 const SwitchCase *src_case = LIST_AT(source->switch_statement.cases, SwitchCase, i);
                 SwitchCase *dst_case = arena_alloc(sizeof *dst_case);
                 dst_case->is_default = src_case->is_default;
+                dst_case->is_select_recv = src_case->is_select_recv;
+                dst_case->is_select_send = src_case->is_select_send;
+                dst_case->select_var = src_case->select_var;
+                dst_case->select_ok = src_case->select_ok;
+                dst_case->match_enum_name = src_case->match_enum_name;
+                dst_case->match_variant = src_case->match_variant;
+                dst_case->match_bindings = src_case->match_bindings;
                 dst_case->line = src_case->line;
                 dst_case->column = src_case->column;
                 for (int v = 0; v < src_case->values.count; v++) {

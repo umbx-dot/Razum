@@ -69,6 +69,12 @@ func (v *Vec[T]) PopInto(out *T) bool {
     return true
 }
 
+func (v *Vec[T]) Pop() (T, bool) {
+    var out T
+    var ok bool = v.PopInto(&out)
+    return out, ok
+}
+
 func (v *Vec[T]) GetInto(index int, out *T) bool {
     if index < 0 || index >= v.length {
         return false
@@ -77,6 +83,12 @@ func (v *Vec[T]) GetInto(index int, out *T) bool {
         *out = v.data[index]
     }
     return true
+}
+
+func (v *Vec[T]) Get(index int) (T, bool) {
+    var out T
+    var ok bool = v.GetInto(index, &out)
+    return out, ok
 }
 
 func (v *Vec[T]) GetPtr(index int) *T {
@@ -106,6 +118,12 @@ func (v *Vec[T]) SwapRemoveInto(index int, out *T) bool {
         v.data[index] = v.data[v.length]
     }
     return true
+}
+
+func (v *Vec[T]) SwapRemove(index int) (T, bool) {
+    var out T
+    var ok bool = v.SwapRemoveInto(index, &out)
+    return out, ok
 }
 
 func (v *Vec[T]) Len() int {

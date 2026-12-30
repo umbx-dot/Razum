@@ -178,6 +178,14 @@ Expression *parse_postfix(TokenStream *stream, Expression *base) {
                 base = call;
             }
         } else if (stream_accept_operator(stream, ".")) {
+            if (stream_accept_operator(stream, "(")) {
+                Expression *assert_expr = new_expression(EXPRESSION_TYPE_ASSERT, token->line, token->column);
+                assert_expr->type_assert.operand = base;
+                assert_expr->type_assert.target = parse_shape(stream);
+                stream_expect_operator(stream, ")");
+                base = assert_expr;
+                continue;
+            }
             Expression *field = new_expression(EXPRESSION_FIELD, token->line, token->column);
             field->field.base = base;
             field->field.name = stream_expect_name(stream, "a field name after '.'")->text;
@@ -356,6 +364,34 @@ static Expression *parse_primary(TokenStream *stream) {
                 stream_expect_operator(stream, ")");
                 return expression;
             }
+            if (!stream->no_struct_lit && starts_generic_brackets(stream, 1, "{")) {
+                Shape *shape = parse_shape(stream);
+                Expression *list = parse_collection_literal(stream, "}", false);
+                list->shape = shape;
+                return parse_postfix(stream, list);
+            }
+            if (starts_generic_brackets(stream, 1, ".") &&
+                !(stream_peek(stream, 2)->kind == TOKEN_NAME && stream_is_operator(stream, "]", 3))) {
+                Shape *shape = parse_shape(stream);
+                stream_expect_operator(stream, ".");
+                const Token *vname = stream_expect_name(stream, "a variant name after '.'");
+                Expression *base_name = new_expression(EXPRESSION_NAME, token->line, token->column);
+                base_name->name.name = token->text;
+                base_name->shape = shape;
+                Expression *field = new_expression(EXPRESSION_FIELD, vname->line, vname->column);
+                field->field.base = base_name;
+                field->field.name = vname->text;
+                return parse_postfix(stream, field);
+            }
+            if (!stream->no_struct_lit && stream_is_operator(stream, "{", 1) &&
+                stream_peek(stream, 1)->line == token->line) {
+                stream_advance(stream);
+                Expression *list = parse_collection_literal(stream, "}", false);
+                Shape *shape = new_shape(TYPE_STRUCT, token->line, token->column);
+                shape->struct_name = token->text;
+                list->shape = shape;
+                return parse_postfix(stream, list);
+            }
             stream_advance(stream);
             if (starts_generic_brackets(stream, 0, "(")) {
                 PointerList type_args = parse_type_args(stream);
@@ -409,8 +445,11 @@ static Expression *parse_primary(TokenStream *stream) {
                 return parse_func_literal(stream, token);
             }
             if (stream_accept_operator(stream, "(")) {
+                bool saved_no_lit = stream->no_struct_lit;
+                stream->no_struct_lit = false;
                 expression = parse_expression(stream);
                 stream_expect_operator(stream, ")");
+                stream->no_struct_lit = saved_no_lit;
                 return parse_postfix(stream, expression);
             }
             compile_error(token->line, token->column, "expected a value, found %s", describe_token(token));

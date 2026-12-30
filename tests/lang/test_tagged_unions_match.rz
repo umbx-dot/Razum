@@ -1,0 +1,153 @@
+import (
+    "stdio"
+    "collections"
+)
+
+type Point struct {
+    x i64
+    y i64
+}
+
+type Color enum {
+    Red
+    Green
+    Blue
+}
+
+type Packet enum {
+    Ping
+    Code(i64)
+    Pair(i64, string)
+    PointMsg(Point)
+}
+
+type Option[T] enum {
+    None
+    Some(T)
+}
+
+type Result[T, E] enum {
+    Ok(T)
+    Err(E)
+}
+
+func (p Packet) IsPing() bool {
+    match p {
+    case Ping:
+        return true
+    case _:
+        return false
+    }
+}
+
+func DescribePacket(p Packet) i64 {
+    match p {
+    case Packet.Ping:
+        return 1
+    case Code(c):
+        return c
+    case Packet.Pair(id, _):
+        return id * 10
+    case PointMsg(pt):
+        return pt.x + pt.y
+    }
+}
+
+func ColorScore(c Color) i64 {
+    match c {
+    case Color.Red:
+        return 10
+    case Green:
+        return 20
+    case Blue:
+        return 30
+    }
+}
+
+func UnwrapOr[T](opt Option[T], fallback T) T {
+    match opt {
+    case Some(v):
+        return v
+    case None:
+        return fallback
+    }
+}
+
+func SafeDiv(a i64, b i64) Result[i64, string] {
+    if b == 0 {
+        return Result[i64, string].Err("div0")
+    }
+    return Result[i64, string].Ok(a / b)
+}
+
+func main() {
+    p0 := Packet.Ping
+    p1 := Packet.Code(404)
+    p2 := Packet.Pair(7, "hello")
+    p3 := Packet.PointMsg(Point{x: 12, y: 30})
+    if !p0.IsPing() || p1.IsPing() {
+        panic("IsPing failed")
+    }
+    if DescribePacket(p0) != 1 || DescribePacket(p1) != 404 ||
+       DescribePacket(p2) != 70 || DescribePacket(p3) != 42 {
+        panic("DescribePacket failed")
+    }
+    var pair_msg string = ""
+    match p2 {
+    case Pair(_, msg):
+        pair_msg = msg
+    default:
+        panic("wrong arm")
+    }
+    if pair_msg != "hello" {
+        panic("Pair payload string failed")
+    }
+    if ColorScore(Color.Red) + ColorScore(Color.Green) + ColorScore(Color.Blue) != 60 {
+        panic("plain enum match failed")
+    }
+    o1 := Option[i64].Some(99)
+    o2 := Option[i64].None
+    if UnwrapOr[i64](o1, -1) != 99 || UnwrapOr[i64](o2, -1) != -1 {
+        panic("generic Option[i64] failed")
+    }
+    op := Option[Point].Some(Point{x: 3, y: 8})
+    unwrapped := UnwrapOr[Point](op, Point{x: 0, y: 0})
+    if unwrapped.x != 3 || unwrapped.y != 8 {
+        panic("generic Option[Point] failed")
+    }
+    r1 := SafeDiv(42, 6)
+    r2 := SafeDiv(42, 0)
+    var r1_val i64 = 0
+    match r1 {
+    case Ok(v):
+        r1_val = v
+    case Err(_):
+        panic("expected Ok")
+    }
+    var r2_err string = ""
+    match r2 {
+    case Ok(_):
+        panic("expected Err")
+    case Err(e):
+        r2_err = e
+    }
+    if r1_val != 7 || r2_err != "div0" {
+        panic("Result[i64, string] failed")
+    }
+    pkts := collections.VecNew[Packet]()
+    defer pkts.Free()
+    pkts.Push(Packet.Ping)
+    pkts.Push(Packet.Code(200))
+    pkts.Push(Packet.PointMsg(Point{x: 5, y: 5}))
+    var sum i64 = 0
+    for i := 0; i < pkts.Len(); i++ {
+        pkt, ok := pkts.Get(i)
+        if ok {
+            sum = sum + DescribePacket(pkt)
+        }
+    }
+    if sum != 211 {
+        panic("Vec[Packet] sum failed")
+    }
+    print("TAGGED_UNIONS_MATCH_OK")
+}

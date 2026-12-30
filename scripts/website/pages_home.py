@@ -23,7 +23,7 @@ func clamp(x int, lo int, hi int) int
 func main() {
     var table [6]int = {4, 8, 15, 16, 23, 42}
     idx := clamp(99, 0, 5)
-    print("Razum 0.5.1 on WebAssembly")
+    print("Razum 0.6.0 on WebAssembly")
     print("verified lookup:", table[idx])
 }"""
 
@@ -51,7 +51,7 @@ func main() {
     <div>
       <h1 class="hero-title">Ultra-fast systems code.<br><span class="hero-accent">Go simplicity, zero GC.</span></h1>
       <p class="lead">
-        Razum compiles in under 10 ms to tiny standalone native binaries that rival or beat C, Rust, and Go. Write clean Go-like code with automatic RAII ownership, M:N coroutines, compile-time <code>go scope</code> data-race safety, a self-hosted formal verifier, GPU floating-glass &amp; ImGui-grade native GUI, and <code>rz bindgen</code> C FFI, targeting 60 architectures with zero external linkers.
+        Razum compiles in under 10 ms to tiny standalone native binaries that rival or beat C, Rust, and Go. Write clean Go-like code with struct value returns, interfaces, tagged unions &amp; exhaustive <code>match</code>, generics, automatic RAII ownership, M:N coroutines, compile-time <code>go scope</code> data-race safety, a built-in formal verifier, and <code>rz bindgen</code> C FFI, targeting 60 architectures with zero external linkers.
       </p>
       <div class="action-links">
         <a class="btn btn-accent" href="/get-started/">Get Started</a>

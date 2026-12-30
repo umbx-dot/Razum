@@ -1,0 +1,104 @@
+import (
+    "stdio"
+    "collections"
+    "threads"
+)
+
+type Point struct {
+    x i64
+    y i64
+}
+
+func MakePoint(x i64, y i64) Point {
+    return Point{x: x, y: y}
+}
+
+func MakeDefaultX(y i64) Point {
+    return Point{y: y}
+}
+
+func (p Point) Add(q Point) Point {
+    return Point{x: p.x + q.x, y: p.y + q.y}
+}
+
+func SumPoint(p Point) i64 {
+    return p.x + p.y
+}
+
+func ParsePoint(x i64, y i64) (Point, error) {
+    if x < 0 {
+        return Point{0, 0}, error("negative x")
+    }
+    return Point{x: x, y: y}, nil
+}
+
+func DoubleParsed(x i64, y i64, cleaned *i64) (Point, error) {
+    defer {
+        *cleaned = *cleaned + 1
+    }
+    p := ParsePoint(x, y)?
+    return p.Add(p), nil
+}
+
+func main() {
+    p := MakePoint(3, 4)
+    if p.x != 3 || p.y != 4 {
+        panic("MakePoint failed")
+    }
+    p = MakePoint(10, 20)
+    if p.x != 10 || p.y != 20 {
+        panic("assign MakePoint failed")
+    }
+    d := MakeDefaultX(99)
+    if d.x != 0 || d.y != 99 {
+        panic("MakeDefaultX failed")
+    }
+    if MakePoint(7, 8).x != 7 || MakePoint(7, 8).y != 8 {
+        panic("field on sret failed")
+    }
+    c := MakePoint(1, 2).Add(Point{x: 3, y: 4})
+    if c.x != 4 || c.y != 6 {
+        panic("chained Add failed")
+    }
+    if SumPoint(MakePoint(11, 22)) != 33 {
+        panic("arg sret failed")
+    }
+    var cleaned i64 = 0
+    dp, err1 := DoubleParsed(5, 6, &cleaned)
+    if err1 != nil || dp.x != 10 || dp.y != 12 || cleaned != 1 {
+        panic("DoubleParsed ok failed")
+    }
+    _, err2 := DoubleParsed(-1, 6, &cleaned)
+    if err2 == nil || cleaned != 2 {
+        panic("DoubleParsed err+defer failed")
+    }
+    v := collections.VecNew[Point]()
+    defer v.Free()
+    v.Push(Point{x: 1, y: 2})
+    v.Push(Point{x: 3, y: 4})
+    v.Push(Point{x: 5, y: 6})
+    g0, gok := v.Get(1)
+    if !gok || g0.x != 3 || g0.y != 4 {
+        panic("Vec.Get failed")
+    }
+    popped, pok := v.Pop()
+    if !pok || popped.x != 5 || popped.y != 6 {
+        panic("Vec.Pop failed")
+    }
+    sr, srok := v.SwapRemove(0)
+    if !srok || sr.x != 1 || sr.y != 2 || v.Len() != 1 {
+        panic("Vec.SwapRemove failed")
+    }
+    ch := threads.ChanNew[Point](4)
+    defer ch.Free()
+    ch.Send(Point{x: 42, y: 84})
+    got, cok := ch.Recv()
+    if !cok || got.x != 42 || got.y != 84 {
+        panic("Chan.Recv failed")
+    }
+    _, empty_ok := ch.TryRecv()
+    if empty_ok {
+        panic("Chan.TryRecv empty failed")
+    }
+    print("STRUCT_RETURN_OK")
+}

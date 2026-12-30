@@ -8,7 +8,7 @@ Expression *parse_format(const Token *token) {
     for (const FormatPart *part = token->format_parts; part != NULL; part = part->next) {
         Expression *value;
         if (part->bytes == NULL) {
-            TokenStream stream = {part->value, 0};
+            TokenStream stream = {part->value, 0, false};
             value = parse_expression(&stream);
             if (stream_current(&stream)->kind != TOKEN_END) {
                 const Token *extra = stream_current(&stream);

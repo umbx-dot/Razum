@@ -88,6 +88,10 @@ static Expression *clone_defer_expr(const Expression *source) {
         case EXPRESSION_FUNCTION:
             copy->function_value = source->function_value;
             break;
+        case EXPRESSION_TYPE_ASSERT:
+            copy->type_assert.operand = clone_defer_expr(source->type_assert.operand);
+            copy->type_assert.target = clone_shape(source->type_assert.target);
+            break;
     }
     return copy;
 }

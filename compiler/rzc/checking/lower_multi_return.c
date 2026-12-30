@@ -9,28 +9,36 @@
 static void rewrite_returns_in_block(Function *function, Statement *block, int *counter);
 
 static void rewrite_return_statement(Function *function, Statement *statement, PointerList *out, int *counter) {
+    bool has_sret = function->sret_shape != NULL;
     if (statement->extra_return_values.count != function->extra_returns) {
         compile_error(statement->line, statement->column, "'%s' returns %d values, not %d",
                       function->name, function->extra_returns + 1,
                       statement->return_value == NULL ? 0 : statement->extra_return_values.count + 1);
     }
-    if (function->extra_returns == 0) {
+    if (function->extra_returns == 0 && !has_sret) {
         arena_list_push(out, statement);
         return;
     }
-    int base_param = function->parameters.count - function->extra_returns;
+    if (statement->return_value == NULL) {
+        compile_error(statement->line, statement->column, "'%s' must return %s",
+                      function->name, has_sret ? describe_shape(function->sret_shape) : type_with_article(function->return_type));
+    }
+    int base_param = visible_parameter_count(function);
+    const Shape *first_ret_shape = has_sret ? function->sret_shape : function->return_shape;
     char first_name[32];
     snprintf(first_name, sizeof first_name, "@mret_%d_0", *counter);
     const char *first_copy = arena_copy_text(first_name, strlen(first_name));
     Statement *first_decl = new_statement(STATEMENT_DECLARATION, statement->line, statement->column);
     first_decl->declaration.name = first_copy;
     Shape *first_shape = arena_alloc(sizeof *first_shape);
-    *first_shape = *function->return_shape;
+    *first_shape = *first_ret_shape;
     first_decl->declaration.shape = first_shape;
     first_decl->declaration.type = first_shape->kind;
     first_decl->declaration.initial = statement->return_value;
     arena_list_push(out, first_decl);
-    const char **temp_names = arena_alloc((size_t)function->extra_returns * sizeof *temp_names);
+    const char **temp_names = function->extra_returns > 0
+        ? arena_alloc((size_t)function->extra_returns * sizeof *temp_names)
+        : NULL;
     for (int i = 0; i < function->extra_returns; i++) {
         const Parameter *param = LIST_AT(function->parameters, Parameter, base_param + i);
         char name_buf[32];
@@ -59,9 +67,25 @@ static void rewrite_return_statement(Function *function, Statement *statement, P
         store->assignment.value = val_ref;
         arena_list_push(out, store);
     }
-    Expression *ret_ref = new_expression(EXPRESSION_NAME, statement->line, statement->column);
-    ret_ref->name.name = first_copy;
-    statement->return_value = ret_ref;
+    if (has_sret) {
+        const Parameter *sret_param = LIST_AT(function->parameters, Parameter, function->parameters.count - 1);
+        Expression *param_ref = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        param_ref->name.name = sret_param->name;
+        Expression *deref = new_expression(EXPRESSION_DEREF, statement->line, statement->column);
+        deref->unary.operand = param_ref;
+        Expression *val_ref = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        val_ref->name.name = first_copy;
+        Statement *store = new_statement(STATEMENT_ASSIGNMENT, statement->line, statement->column);
+        store->assignment.target = deref;
+        store->assignment.operator = OP_ASSIGN;
+        store->assignment.value = val_ref;
+        arena_list_push(out, store);
+        statement->return_value = NULL;
+    } else {
+        Expression *ret_ref = new_expression(EXPRESSION_NAME, statement->line, statement->column);
+        ret_ref->name.name = first_copy;
+        statement->return_value = ret_ref;
+    }
     statement->extra_return_values = (PointerList){0};
     arena_list_push(out, statement);
     (*counter)++;

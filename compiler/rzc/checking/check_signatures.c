@@ -32,9 +32,7 @@ static void check_signature(void *data) {
             compile_error(function->line, function->column, "a borrow cannot be returned");
         }
         function->has_managed_values = result_mode != POINTER_RAW || owned_record(function->return_shape);
-        if (function->return_type == TYPE_STRUCT && !owned_record(function->return_shape)) {
-            compile_error(function->line, function->column, "a function cannot return a struct; pass one as a parameter and fill it in");
-        }
+        prepare_struct_return(function);
         Function *first = find_function(program, function->name);
         if (first != function && function->is_library && !first->is_library) {
             diagnostic_source_path = first->source_path;

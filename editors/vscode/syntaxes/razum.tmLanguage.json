@@ -51,7 +51,7 @@
             }
         },
         "type-definition": {
-            "match": "\\b(type)\\s+([A-Za-z_]\\w*)\\s+(struct|enum)\\b",
+            "match": "\\b(type)\\s+([A-Za-z_]\\w*)(?:\\[[^\\]]+\\])?\\s+(struct|interface|enum)\\b",
             "captures": {
                 "1": { "name": "keyword.declaration.type.razum" },
                 "2": { "name": "entity.name.type.struct.razum" },
@@ -142,7 +142,7 @@
         },
         "keywords": {
             "name": "keyword.control.razum",
-            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|select|scope|requires|ensures|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
+            "match": "\\b(go\\s+scope(?=\\s*\\{)|go\\s+thread(?!\\s*\\()|select|match|interface|scope|requires|ensures|if|else|for|switch|case|default|return|break|continue|defer|go|func|var|const|struct|enum|extern|export|import|asm)\\b"
         },
         "types": {
             "name": "storage.type.razum",

@@ -52,3 +52,90 @@ func parse_record_node(parser *Parser, start *ParserToken, name *ParserToken) i3
     parse_accept_op(parser, ";")
     return index
 }
+
+func parse_iface_param_group(parser *Parser, method *ParseNode, tail *i32) {
+    var first_id i32 = 0
+    var group_tail i32 = 0
+    for {
+        var name *ParserToken = parse_expect_identifier(parser, "a parameter name")
+        if parser.result.code != P_NO_ERROR {
+            return
+        }
+        var param i32 = parse_node(parser, P_PARAMETER, name)
+        parser.nodes[param].token = name
+        parse_link(parser, &first_id, &group_tail, param)
+        if !parse_accept_op(parser, ",") {
+            break
+        }
+    }
+    var shape i32 = parse_shape_node(parser)
+    if parser.result.code != P_NO_ERROR {
+        return
+    }
+    for var id i32 = first_id; id != 0; id = parser.nodes[id].next {
+        parser.nodes[id].first = shape
+    }
+    if method.second == 0 {
+        method.second = first_id
+    } else {
+        parser.nodes[*tail].next = first_id
+    }
+    *tail = group_tail
+}
+
+func parse_interface_node(parser *Parser, start *ParserToken, name *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_INTERFACE, start)
+    var iface *ParseNode = &parser.nodes[index]
+    iface.token = name
+    parse_expect_op(parser, "{")
+    var mtail i32 = 0
+    var etail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
+        var mname *ParserToken = parse_expect_identifier(parser, "a method or embedded interface name")
+        if parser.result.code != P_NO_ERROR {
+            return 0
+        }
+        if !parse_accept_op(parser, "(") {
+            var emb i32 = parse_node(parser, P_IFACE_EMBED, mname)
+            parser.nodes[emb].token = mname
+            parse_link(parser, &iface.second, &etail, emb)
+            parse_end_statement(parser)
+            continue
+        }
+        var mid i32 = parse_node(parser, P_IFACE_METHOD, mname)
+        var method *ParseNode = &parser.nodes[mid]
+        method.token = mname
+        var ptail i32 = 0
+        if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, ")") {
+            for parser.result.code == P_NO_ERROR {
+                parse_iface_param_group(parser, method, &ptail)
+                if !parse_accept_op(parser, ",") {
+                    break
+                }
+            }
+        }
+        parse_expect_op(parser, ")")
+        if parser.result.code == P_NO_ERROR && !parse_at_statement_end(parser, 0) && !parse_op(parser, 0, "}") {
+            if parse_accept_op(parser, "(") {
+                method.first = parse_shape_node(parser)
+                var rtail i32 = 0
+                for parser.result.code == P_NO_ERROR && parse_accept_op(parser, ",") {
+                    var ext_tok *ParserToken = parse_peek(parser, 0)
+                    var ext_shape i32 = parse_shape_node(parser)
+                    var ext_node i32 = parse_node(parser, P_PARAMETER, ext_tok)
+                    parser.nodes[ext_node].first = ext_shape
+                    parse_link(parser, &method.third, &rtail, ext_node)
+                }
+                parse_expect_op(parser, ")")
+            } else {
+                method.first = parse_shape_node(parser)
+            }
+        } else {
+            method.first = parse_new_shape(parser, P_VOID, mname)
+        }
+        parse_end_statement(parser)
+        parse_link(parser, &iface.first, &mtail, mid)
+    }
+    parse_accept_op(parser, ";")
+    return index
+}

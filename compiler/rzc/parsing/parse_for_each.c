@@ -35,7 +35,10 @@ Statement *parse_for_each(TokenStream *stream, const Token *start) {
         call->call.arguments = parse_arguments(stream);
         loop->for_statement.iterable = call;
     } else {
+        bool saved = stream->no_struct_lit;
+        stream->no_struct_lit = true;
         loop->for_statement.iterable = parse_expression(stream);
+        stream->no_struct_lit = saved;
     }
     loop->for_statement.body = parse_block(stream);
     return loop;

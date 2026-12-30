@@ -1,13 +1,26 @@
 import (
     parsing.nodes
     parsing.statement_end
+    parsing.shape
 )
 
-func parse_enum_member(parser *Parser, next *u64) i32 {
+func parse_enum_member(parser *Parser, next *u64, is_tagged *bool) i32 {
     var name *ParserToken = parse_expect_identifier(parser, "an enum member name")
     var index i32 = parse_node(parser, P_ENUM_MEMBER, name)
     parser.nodes[index].token = name
-    if parse_accept_op(parser, "=") {
+    if parse_accept_op(parser, "(") {
+        *is_tagged = true
+        var ptail i32 = 0
+        if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, ")") {
+            for parser.result.code == P_NO_ERROR {
+                parse_link(parser, &parser.nodes[index].first, &ptail, parse_shape_node(parser))
+                if !parse_accept_op(parser, ",") {
+                    break
+                }
+            }
+        }
+        parse_expect_op(parser, ")")
+    } else if parse_accept_op(parser, "=") {
         var negative bool = parse_accept_op(parser, "-")
         var value *ParserToken = parse_peek(parser, 0)
         if value.kind != P_INT || value.integer > u64(2147483648) {
@@ -29,14 +42,18 @@ func parse_enum_node(parser *Parser, start *ParserToken, name *ParserToken) i32 
     parse_expect_op(parser, "{")
     var next u64 = 0
     var tail i32 = 0
+    var is_tagged bool = false
     for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
-        parse_link(parser, &enumeration.first, &tail, parse_enum_member(parser, &next))
+        parse_link(parser, &enumeration.first, &tail, parse_enum_member(parser, &next, &is_tagged))
         if !parse_accept_op(parser, ",") && !parse_accept_op(parser, ";") {
             if !parse_op(parser, 0, "}") && !parse_at_statement_end(parser, 0) {
                 parse_expect_op(parser, "}")
                 break
             }
         }
+    }
+    if is_tagged {
+        enumeration.flags = 1
     }
     if parser.result.code == P_NO_ERROR && enumeration.first == 0 {
         parse_error(parser, P_NO_MEMBERS, start.line, start.column, "enum")

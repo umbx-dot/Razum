@@ -25,6 +25,8 @@ void la64_emit_expr(LA64Ctx *ctx, const Expression *expr) {
         case EXPRESSION_STRING:
             la64_adr_rodata(ctx, 4, la64_add_cstr(ctx, expr->string.bytes, expr->string.length));
             return;
+        case EXPRESSION_TYPE_ASSERT:
+            return;
         case EXPRESSION_FUNCTION: {
             int lbl = la64_find_fn_label(ctx, expr->function_value);
             if (lbl < 0) {

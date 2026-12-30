@@ -122,7 +122,8 @@ static void check_aggregate_argument(const Expression *argument, const Parameter
     const Shape *wanted = parameter->shape;
     const Shape *given = argument->shape;
     bool is_nil_slice = wanted->kind == TYPE_ARRAY && wanted->count < 0 && argument->type == TYPE_POINTER && given == NULL;
-    bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX || argument->kind == EXPRESSION_FIELD;
+    bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX ||
+                    argument->kind == EXPRESSION_FIELD || argument->kind == EXPRESSION_DEREF;
     bool through_pointer = wanted->kind == TYPE_STRUCT && argument->type == TYPE_POINTER && given != NULL && same_shape(given->element, wanted);
     bool fits = is_nil_slice || through_pointer ||
                 (is_place && is_aggregate(argument->type) &&
@@ -206,7 +207,8 @@ static ValueType check_indirect_call(Checker *checker, Expression *call) {
         bool through_pointer = parameter->kind == TYPE_STRUCT && argument->type == TYPE_POINTER && argument->shape != NULL &&
                                same_shape(argument->shape->element, parameter);
         bool by_reference = parameter->kind == TYPE_STRUCT && argument->type == TYPE_STRUCT && same_shape(argument->shape, parameter);
-        bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX || argument->kind == EXPRESSION_FIELD;
+        bool is_place = argument->kind == EXPRESSION_NAME || argument->kind == EXPRESSION_INDEX ||
+                    argument->kind == EXPRESSION_FIELD || argument->kind == EXPRESSION_DEREF;
         bool by_array = parameter->kind == TYPE_ARRAY &&
                         ((parameter->count < 0 && argument->type == TYPE_POINTER && argument->shape == NULL) ||
                          (is_place && argument->type == TYPE_ARRAY &&
@@ -271,6 +273,19 @@ bool rewrite_package_call(Checker *checker, Expression *call) {
     char *mangled = arena_alloc(size);
     snprintf(mangled, size, "%s__%s", pkg, member);
     if (find_function(checker->program, mangled) == NULL) {
+        Function *direct = find_function(checker->program, member);
+        if (direct != NULL && direct->source_path != NULL) {
+            for (int i = 0; i < checker->program->imports.count; i++) {
+                const Import *imp = LIST_AT(checker->program->imports, Import, i);
+                if (imp->name != NULL && imp->resolved_prefix != NULL &&
+                    strcmp(imp->name, pkg) == 0 &&
+                    strncmp(direct->source_path, imp->resolved_prefix, strlen(imp->resolved_prefix)) == 0) {
+                    call->call.callee = NULL;
+                    call->call.name = member;
+                    return true;
+                }
+            }
+        }
         if (is_fmt_or_stdio && has_stdio_import(checker->program)) {
             Suggestion suggest;
             suggest_init(&suggest, member);
@@ -415,6 +430,9 @@ ValueType check_call(Checker *checker, Expression *call) {
     } else if (call->call.callee->is_func_literal) {
         rewrite_closure_call(checker, call);
     }
+    if (try_check_tagged_variant_call(checker, call)) {
+        return TYPE_STRUCT;
+    }
     if (call->call.callee != NULL && !rewrite_package_call(checker, call) &&
         !rewrite_array_method(checker, call) && !rewrite_struct_method(checker, call)) {
         if (call->call.callee->kind == EXPRESSION_FIELD &&
@@ -540,8 +558,9 @@ ValueType check_call(Checker *checker, Expression *call) {
             function = replacement;
         }
     }
-    if (call->call.arguments.count != function->parameters.count) {
-        int visible = function->parameters.count - function->extra_returns;
+    bool needs_sret_hoist = function->sret_shape != NULL && call->call.arguments.count == function->parameters.count - 1;
+    if (!needs_sret_hoist && call->call.arguments.count != function->parameters.count) {
+        int visible = visible_parameter_count(function);
         if (function->extra_returns > 0 && call->call.arguments.count == visible) {
             compile_error(call->line, call->column,
                           "'%s' returns %d values; unpack them as 'a, b := ...' (use '_' to ignore)",
@@ -574,6 +593,9 @@ ValueType check_call(Checker *checker, Expression *call) {
             hoist_owned_temporary(checker, argument);
         }
         if (is_aggregate(parameter->type) && !managed_array(parameter->shape)) {
+            if (try_box_interface(checker, parameter->shape, argument)) {
+                continue;
+            }
             if (managed_array(argument->shape)) {
                 hoist_owned_temporary(checker, argument);
                 if (parameter->shape->kind != TYPE_ARRAY || !same_shape(argument->shape->element, parameter->shape->element)) {
@@ -634,6 +656,10 @@ ValueType check_call(Checker *checker, Expression *call) {
     }
     if (checker->function != NULL) {
         checker->function->has_managed_values |= function->managed_signature;
+    }
+    if (needs_sret_hoist) {
+        hoist_sret_call(checker, call, function);
+        return TYPE_STRUCT;
     }
     return function->return_type;
 }

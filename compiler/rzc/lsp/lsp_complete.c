@@ -70,8 +70,8 @@ static void add_owner_items(TextBuffer *out, int *count, const LspDoc *doc, cons
 
 void lsp_handle_completion(const LspReq *req, const LspDoc *doc) {
     static const char *const KEYWORDS[] = {
-        "func", "var", "const", "type", "struct", "enum", "if", "else", "for", "switch",
-        "case", "default", "return", "break", "continue", "defer", "go", "scope", "select",
+        "func", "var", "const", "type", "struct", "interface", "enum", "if", "else", "for", "switch",
+        "match", "case", "default", "return", "break", "continue", "defer", "go", "scope", "select",
         "requires", "ensures", "import", "extern", "export", "range", "true", "false", "nil",
         "int", "float", "bool", "string", "error", "byte", "char", "i32", "i64", "u32", "u64",
     };

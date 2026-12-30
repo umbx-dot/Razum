@@ -247,3 +247,66 @@ Inline assembly uses Rasm syntax inside `asm { ... }` blocks inside any function
 - Line 1 of every error is `file:line:column: error: message` (with Levenshtein "did you mean '...'?" suggestions for locals, globals, functions, package functions, struct fields, enum members, types, and imports, plus missing-import and `0.3 -> 0.4` hints).
 - On interactive terminals (or `RZ_DIAGNOSTICS=rich`), `rzc` prints a colored source snippet with line-number gutter and `^~~~` caret underline. On pipes (such as editor integrations), output remains clean single-line diagnostics.
 - `rzc --symbols FILE.rz` prints tab-separated symbol tables (`kind`, `name`, `detail`, `file`, `line`, `column`, `scopeStart`, `scopeEnd`) for hover and go-to-definition.
+- `rzc lsp` starts the built-in JSON-RPC Language Server for VS Code and Antigravity.
+
+## Struct Value Returns & Named Literals
+
+Functions and methods can return plain and generic structs directly by value across all 60 targets (including WebAssembly), construct structs inline with positional or named fields (`Point{x: 3, y: 4}`), and combine struct returns with multi-return `(Point, error)` and `?` + `defer`:
+
+```razum
+type Point struct {
+    x i64
+    y i64
+}
+
+func MakePoint(x i64, y i64) Point {
+    return Point{x: x, y: y}
+}
+
+func (p Point) Add(q Point) Point {
+    return Point{x: p.x + q.x, y: p.y + q.y}
+}
+```
+
+## Interfaces & Type Assertions
+
+Razum interfaces use Go-style implicit structural satisfaction. Any struct implementing the required methods satisfies the interface with no explicit `implements` declaration. Interfaces support embedding, sub-interface conversion, `nil` comparisons (`s == nil` / `s != nil`), multi-return and struct-returning methods, and checked or unchecked type assertions (`v, ok := s.(*Circle)` and `v := s.(*Circle)`):
+
+```razum
+type Shape2D interface {
+    Area() i64
+}
+
+type NamedShape interface {
+    Shape2D
+    Label() string
+}
+```
+
+## Tagged Unions & Exhaustive `match`
+
+Enums can attach typed payload fields to variants and accept generic type parameters (`Option[T]`, `Result[T, E]`). The `match` statement destructures variant payloads and enforces compile-time exhaustiveness for both tagged unions and plain enums (unless a `default:` or `case _:` arm is present):
+
+```razum
+type Option[T] enum {
+    None
+    Some(T)
+}
+
+type Packet enum {
+    Ping
+    Code(i64)
+    Pair(i64, string)
+}
+
+func describe(p Packet) i64 {
+    match p {
+    case Ping:
+        return 0
+    case Code(c):
+        return c
+    case Packet.Pair(id, _):
+        return id
+    }
+}
+```

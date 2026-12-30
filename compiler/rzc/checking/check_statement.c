@@ -355,6 +355,10 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
     PointerList targets = statement->multi_bind.targets;
     Expression *call = statement->multi_bind.call;
     bool is_declare = statement->multi_bind.is_declare;
+    if (call != NULL && call->kind == EXPRESSION_TYPE_ASSERT) {
+        check_type_assert_bind(checker, statement);
+        return;
+    }
     if (call == NULL || call->kind != EXPRESSION_CALL) {
         compile_error(statement->line, statement->column, "multiple assignment needs a multi-return function call");
     }
@@ -363,6 +367,10 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
     }
     Function *target = call->call.callee == NULL && call->call.name != NULL
         ? find_function(checker->program, call->call.name) : NULL;
+    if (target != NULL && target->is_generic) {
+        target = specialize_generic_function(checker, target, call);
+        call->call.name = target->name;
+    }
     if (target == NULL || target->extra_returns == 0) {
         compile_error(statement->line, statement->column, "function '%s' does not return multiple values",
                       call->call.name != NULL ? call->call.name : "<expression>");
@@ -372,7 +380,7 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
         compile_error(statement->line, statement->column, "'%s' returns %d values, not %d",
                       target->name, total_returns, targets.count);
     }
-    int base_param = target->parameters.count - target->extra_returns;
+    int base_param = visible_parameter_count(target);
     const char **out_names = arena_alloc((size_t)target->extra_returns * sizeof *out_names);
     for (int i = 0; i < target->extra_returns; i++) {
         const char *target_name = LIST_AT(targets, char, i + 1);
@@ -407,17 +415,22 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
         arena_list_push(&call->call.arguments, addr);
     }
     const char *first_target = LIST_AT(targets, char, 0);
+    const Shape *first_ret_shape = target->sret_shape != NULL ? target->sret_shape : target->return_shape;
     if (is_declare) {
         if (strcmp(first_target, "_") == 0) {
             statement->kind = STATEMENT_CALL;
             statement->call = call;
             statement->call->type = check_any_expression(checker, statement->call);
+            if (statement->call->kind != EXPRESSION_CALL) {
+                statement->kind = STATEMENT_BLOCK;
+                statement->block = (PointerList){0};
+            }
         } else {
             statement->kind = STATEMENT_DECLARATION;
             memset(&statement->declaration, 0, sizeof statement->declaration);
             statement->declaration.name = first_target;
             Shape *first_shape = arena_alloc(sizeof *first_shape);
-            *first_shape = *target->return_shape;
+            *first_shape = *first_ret_shape;
             statement->declaration.shape = first_shape;
             statement->declaration.type = first_shape->kind;
             statement->declaration.initial = call;
@@ -434,7 +447,7 @@ static void check_multi_bind(Checker *checker, Statement *statement) {
     Statement *ret0_decl = new_statement(STATEMENT_DECLARATION, statement->line, statement->column);
     ret0_decl->declaration.name = ret0_name;
     Shape *first_shape = arena_alloc(sizeof *first_shape);
-    *first_shape = *target->return_shape;
+    *first_shape = *first_ret_shape;
     ret0_decl->declaration.shape = first_shape;
     ret0_decl->declaration.type = first_shape->kind;
     ret0_decl->declaration.initial = call;
@@ -651,6 +664,8 @@ void check_statement(Checker *checker, Statement *statement) {
         case STATEMENT_SWITCH:
             if (statement->switch_statement.is_select) {
                 lower_select(checker, statement);
+            } else if (statement->switch_statement.is_match) {
+                lower_match(checker, statement);
             } else {
                 int saved_break = checker->defer_break_base;
                 checker->defer_break_base = checker->defer_stack.count;

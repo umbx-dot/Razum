@@ -3,13 +3,21 @@
 #include "common/arena.h"
 #include "common/diagnostics.h"
 
-static EnumMember *parse_member(TokenStream *stream, int64_t *next) {
+static EnumMember *parse_member(TokenStream *stream, int64_t *next, bool *is_tagged) {
     const Token *name = stream_expect_name(stream, "an enum member name");
     EnumMember *member = arena_alloc(sizeof *member);
     member->name = name->text;
     member->line = name->line;
     member->column = name->column;
-    if (stream_accept_operator(stream, "=")) {
+    if (stream_accept_operator(stream, "(")) {
+        *is_tagged = true;
+        if (!stream_is_operator(stream, ")", 0)) {
+            do {
+                arena_list_push(&member->payload_shapes, parse_shape(stream));
+            } while (stream_accept_operator(stream, ","));
+        }
+        stream_expect_operator(stream, ")");
+    } else if (stream_accept_operator(stream, "=")) {
         bool negative = stream_accept_operator(stream, "-");
         const Token *value = stream_current(stream);
         if (value->kind != TOKEN_INT || value->int_value > 0x80000000u) {
@@ -32,7 +40,7 @@ EnumType *parse_enum(TokenStream *stream, const Token *start, const Token *name)
     stream_expect_operator(stream, "{");
     int64_t next = 0;
     while (!stream_accept_operator(stream, "}")) {
-        arena_list_push(&enumeration->members, parse_member(stream, &next));
+        arena_list_push(&enumeration->members, parse_member(stream, &next, &enumeration->is_tagged));
         if (!stream_accept_operator(stream, ",") && !stream_accept_operator(stream, ";")) {
             if (!stream_is_operator(stream, "}", 0) && !stream_at_statement_end(stream, 0)) {
                 stream_expect_operator(stream, "}");

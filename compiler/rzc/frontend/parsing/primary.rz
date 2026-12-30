@@ -114,6 +114,33 @@ func parse_primary_node(parser *Parser) i32 {
             parse_expect_op(parser, ")")
             return index
         }
+        if !parser.no_struct_lit && parse_starts_generic_brackets(parser, 1, "{") {
+            var shape i32 = parse_shape_node(parser)
+            var list i32 = parse_collection_node(parser, "}", false)
+            parser.nodes[list].detail = 4
+            parser.nodes[list].third = shape
+            return parse_postfix_node(parser, list)
+        }
+        if parse_starts_generic_brackets(parser, 1, ".") &&
+            !(parse_peek(parser, 2).kind == P_NAME && parse_op(parser, 3, "]")) {
+            var shape i32 = parse_shape_node(parser)
+            parse_expect_op(parser, ".")
+            var vname *ParserToken = parse_expect_identifier(parser, "a variant name after '.'")
+            var base_id i32 = parse_node(parser, P_IDENTIFIER, token)
+            parser.nodes[base_id].token = token
+            parser.nodes[base_id].third = shape
+            parser.nodes[base_id].flags = 1
+            var fld i32 = parse_node(parser, P_FIELD, vname)
+            parser.nodes[fld].first = base_id
+            parser.nodes[fld].token = vname
+            return parse_postfix_node(parser, fld)
+        }
+        if !parser.no_struct_lit && parse_op(parser, 1, "{") && parse_peek(parser, 1).line == token.line {
+            parse_take(parser)
+            var list i32 = parse_collection_node(parser, "}", false)
+            parser.nodes[list].token = token
+            return parse_postfix_node(parser, list)
+        }
         parse_take(parser)
         var targs i32 = 0
         var has_targs bool = parse_starts_generic_brackets(parser, 0, "(")
@@ -166,8 +193,11 @@ func parse_primary_node(parser *Parser) i32 {
         return parse_func_literal_node(parser, token)
     }
     if parse_accept_op(parser, "(") {
+        var saved bool = parser.no_struct_lit
+        parser.no_struct_lit = false
         var expression i32 = parse_expression_node(parser)
         parse_expect_op(parser, ")")
+        parser.no_struct_lit = saved
         return parse_postfix_node(parser, expression)
     }
     parse_token_error(parser, P_FOUND, token, "expected a value, found")

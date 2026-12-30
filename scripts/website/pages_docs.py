@@ -47,14 +47,16 @@ def build_docs_hub(packages):
 def build_language_guide():
     content = f"""
 <h1>Language Reference</h1>
-<p class="lead">Core syntax, type system, generics, closures, <code>?</code> error propagation, memory model, concurrency, formal verification, and native C FFI in Razum 0.5.</p>
+<p class="lead">Core syntax, type system, struct value returns, interfaces, tagged unions &amp; exhaustive <code>match</code>, generics, closures, <code>?</code> error propagation, memory model, concurrency, formal verification, and native C FFI in Razum 0.6.</p>
 
 <div class="toc-box">
   <p class="toc-title">Contents</p>
   <ul>
     <li><a href="#imports">Imports</a></li>
     <li><a href="#types">Variables and types</a></li>
-    <li><a href="#functions">Functions, methods, multi-return, and <code>?</code> error propagation</a></li>
+    <li><a href="#functions">Functions, struct value returns, multi-return, and <code>?</code></a></li>
+    <li><a href="#interfaces">Interfaces and type assertions</a></li>
+    <li><a href="#tagged-unions">Tagged unions and exhaustive <code>match</code></a></li>
     <li><a href="#generics">Generics and closures</a></li>
     <li><a href="#control">Control flow</a></li>
     <li><a href="#memory">Ownership and nil safety</a></li>
@@ -90,28 +92,79 @@ def build_language_guide():
     ],
 )}
 
-<h2 id="functions">Functions, methods, multi-return, and <code>?</code> error propagation</h2>
+<h2 id="functions">Functions, struct value returns, multi-return, and <code>?</code></h2>
+<p>Functions and methods can return plain structs and generic structs directly by value across all 60 targets (including WebAssembly), construct structs inline with positional or named fields (<code>Point&#123;x: 3, y: 4&#125;</code>), and return multiple values. Postfix <code>?</code> automatically runs active <code>defer</code> statements in LIFO order before propagating an error.</p>
 {code_block('''type Vec2 struct {
     x float
     y float
 }
 
-func (v Vec2) norm2() float {
-    return v.x * v.x + v.y * v.y
+func MakeVec(x float, y float) Vec2 {
+    return Vec2{x: x, y: y}
 }
 
-func divmod(a int, b int) (int, int, error) {
-    if b == 0 {
-        return 0, 0, "divide by zero"
-    }
-    return a / b, a % b, nil
+func (v Vec2) Add(o Vec2) Vec2 {
+    return Vec2{x: v.x + o.x, y: v.y + o.y}
 }
 
 func load_count(path string) (int, error) {
     text := os.ReadFile(path)?
     return len(text), nil
 }''', "razum")}
-<p>Use postfix <code>?</code> inside any function returning <code>error</code> or <code>(..., error)</code> to propagate errors automatically with zero boilerplate. Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded; use <code>_</code> to discard intentionally.</p>
+<p>Leaving a returned binding unused triggers a compiler warning describing what the compiler stripped or discarded; use <code>_</code> to discard intentionally.</p>
+
+<h2 id="interfaces">Interfaces and type assertions</h2>
+<p>Razum interfaces use Go-style structural satisfaction: any struct implementing the required methods satisfies an interface automatically with zero boilerplate. Interfaces support embedding, sub-interface conversion, <code>nil</code> checks, multi-return and struct-returning methods, and checked or unchecked type assertions (<code>x.(T)</code>).</p>
+{code_block('''type Shape2D interface {
+    Area() i64
+}
+
+type NamedShape interface {
+    Shape2D
+    Label() string
+}
+
+type Square struct {
+    side i64
+    tag string
+}
+
+func (s *Square) Area() i64 { return s.side * s.side }
+func (s *Square) Label() string { return s.tag }
+
+func inspect(s Shape2D) {
+    if s == nil {
+        return
+    }
+    print("area:", s.Area())
+    if sq, ok := s.(*Square); ok {
+        print("square side:", sq.side)
+    }
+}''', "razum")}
+
+<h2 id="tagged-unions">Tagged unions and exhaustive <code>match</code></h2>
+<p>Enums can attach typed data payloads to variants and accept generic type parameters such as <code>Option[T]</code> or <code>Result[T, E]</code>. The <code>match</code> statement destructures payloads and verifies exhaustiveness at compile time for both tagged unions and plain enums (unless a <code>default:</code> or <code>case _:</code> wildcard arm is present).</p>
+{code_block('''type Packet enum {
+    Ping
+    Code(i64)
+    Pair(i64, string)
+}
+
+type Option[T] enum {
+    None
+    Some(T)
+}
+
+func describe(p Packet) i64 {
+    match p {
+    case Ping:
+        return 0
+    case Code(c):
+        return c
+    case Packet.Pair(id, _):
+        return id
+    }
+}''', "razum")}
 
 <h2 id="generics">Generics and closures</h2>
 <p>Razum supports zero-cost monomorphized generic structs, generic struct methods, generic functions (with both inferred and explicit <code>[T]</code> type arguments), and inline/capturing closures including <code>go func() &#123; ... &#125;()</code>:</p>

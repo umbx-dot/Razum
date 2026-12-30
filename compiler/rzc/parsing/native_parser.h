@@ -17,6 +17,9 @@ enum ParsedItem {
     PARSED_ENUM_MEMBER,
     PARSED_GLOBAL,
     PARSED_FUNCTION,
+    PARSED_INTERFACE = 61,
+    PARSED_IFACE_METHOD = 62,
+    PARSED_IFACE_EMBED = 63,
 };
 
 enum ParserError {

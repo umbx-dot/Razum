@@ -6,7 +6,7 @@ def build_try():
   <div>
     <h1 style="margin:0 0 6px;border:0;padding:0;font-size:1.5rem;">Try Razum</h1>
     <p class="lead" style="margin:0;">
-      Compiles Razum 0.4 to WebAssembly 1.0 (WASI Preview 1) and executes locally in your browser via <code>rzc.wasm</code>. No code leaves your device.
+      Compiles Razum 0.6 to WebAssembly 1.0 (WASI Preview 1) and executes locally in your browser via <code>rzc.wasm</code>. No code leaves your device.
     </p>
   </div>
 
@@ -15,6 +15,7 @@ def build_try():
       <label for="runner-preset" style="font-size:0.84rem;color:var(--text-muted);">Example:</label>
       <select id="runner-preset" class="runner-select">
         <option value="hello">Hello &amp; stdio</option>
+        <option value="v06">Interfaces, Tagged Unions &amp; match (0.6)</option>
         <option value="verify">Formal Verification (requires / ensures)</option>
         <option value="fib">Fibonacci &amp; Struct Methods</option>
         <option value="errors">Multi-Return &amp; error</option>

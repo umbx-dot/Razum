@@ -133,7 +133,12 @@ static void parse_contracts(TokenStream *stream, Function *function) {
         bool is_ensures = strcmp(stream_current(stream)->text, "ensures") == 0;
         stream_advance(stream);
         bool braced = stream_accept_operator(stream, "{");
+        bool saved = stream->no_struct_lit;
+        if (!braced) {
+            stream->no_struct_lit = true;
+        }
         Expression *expr = parse_expression(stream);
+        stream->no_struct_lit = saved;
         if (braced) {
             stream_expect_operator(stream, "}");
         }
@@ -375,16 +380,27 @@ static void parse_item(void *data) {
             structure->type_params = type_params;
             structure->is_generic = type_params.count > 0;
             arena_list_push(&program->structs, structure);
-        } else if (stream_accept_keyword(stream, "enum")) {
+        } else if (stream_current(stream)->kind == TOKEN_NAME && strcmp(stream_current(stream)->text, "interface") == 0) {
             if (type_params.count > 0) {
-                compile_error(start->line, start->column, "enum '%s' cannot have type parameters", name->text);
+                compile_error(start->line, start->column, "interface '%s' cannot have type parameters", name->text);
             }
+            stream_advance(stream);
+            InterfaceType *iface = parse_interface(stream, start, name);
+            iface->source_path = source_path;
+            iface->is_library = is_library;
+            arena_list_push(&program->interfaces, iface);
+        } else if (stream_accept_keyword(stream, "enum")) {
             EnumType *enumeration = parse_enum(stream, start, name);
             enumeration->source_path = source_path;
-            arena_list_push(&program->enums, enumeration);
+            enumeration->type_params = type_params;
+            enumeration->is_generic = type_params.count > 0;
+            if (enumeration->is_generic) {
+                enumeration->is_tagged = true;
+            }
+            arena_list_push(enumeration->is_tagged ? &program->tagged_enums : &program->enums, enumeration);
         } else {
             const Token *found = stream_current(stream);
-            compile_error(found->line, found->column, "expected 'struct' or 'enum' after 'type %s', found %s",
+            compile_error(found->line, found->column, "expected 'struct', 'interface', or 'enum' after 'type %s', found %s",
                           name->text, describe_token(found));
         }
     } else if (stream_accept_keyword(stream, "const")) {
@@ -482,7 +498,7 @@ static void skip_to_next_item(TokenStream *stream, int item_start) {
 }
 
 void parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library) {
-    TokenStream stream = {tokens, 0};
+    TokenStream stream = {tokens, 0, false};
 #ifdef RAZUM_NATIVE_FRONTEND
     static ParseNode *shared_nodes = NULL;
     static int shared_capacity = 0;

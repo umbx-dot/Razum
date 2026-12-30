@@ -104,6 +104,9 @@ static ValueType enum_member(Expression *expression, const EnumType *enumeration
 ValueType check_field(Checker *checker, Expression *expression) {
     Expression *base = expression->field.base;
     const char *name = expression->field.name;
+    if (try_check_tagged_unit_variant(checker, expression)) {
+        return TYPE_STRUCT;
+    }
     if (strcmp(name, "length") == 0 && is_os_args(base) &&
         scopes_find(&checker->scopes, "os") == NULL &&
         find_global(checker->program, "__os_args_len") != NULL) {

@@ -146,11 +146,13 @@ static Function *specialize_typed_generic(Checker *checker, Function *tmpl, Expr
         return existing;
     }
     Function *specialized = clone_function_subst(tmpl, mangled, &subst, NULL);
+    specialized->is_referenced = true;
     const char *previous_path = diagnostic_source_path;
     diagnostic_source_path = specialized->source_path;
     resolve_shape(checker->program, specialized->return_shape);
     specialized->return_type = specialized->return_shape->kind;
     specialized->has_managed_values = pointer_mode(specialized->return_shape) != POINTER_RAW || owned_record(specialized->return_shape);
+    prepare_struct_return(specialized);
     for (int i = 0; i < specialized->parameters.count; i++) {
         Parameter *param = LIST_AT(specialized->parameters, Parameter, i);
         resolve_shape(checker->program, param->shape);
@@ -216,11 +218,13 @@ Function *specialize_generic_function(Checker *checker, Function *tmpl, Expressi
     }
 
     Function *specialized = clone_function_ast(tmpl, mangled, param_shapes);
+    specialized->is_referenced = true;
     const char *previous_path = diagnostic_source_path;
     diagnostic_source_path = specialized->source_path;
     resolve_shape(checker->program, specialized->return_shape);
     specialized->return_type = specialized->return_shape->kind;
     specialized->has_managed_values = pointer_mode(specialized->return_shape) != POINTER_RAW || owned_record(specialized->return_shape);
+    prepare_struct_return(specialized);
     for (int i = 0; i < specialized->parameters.count; i++) {
         Parameter *param = LIST_AT(specialized->parameters, Parameter, i);
         resolve_shape(checker->program, param->shape);

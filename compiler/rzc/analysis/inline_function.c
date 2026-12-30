@@ -54,7 +54,7 @@ static bool can_inline_callee(const Function *caller, const Function *callee, co
     uint32_t cflags = 0;
     if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
         callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
-        is_aggregate(callee->return_type) || owned_record(callee->return_shape)) {
+        callee->sret_shape != NULL || is_aggregate(callee->return_type) || owned_record(callee->return_shape)) {
         cflags |= 1u;
     }
     if (callee != NULL && ipa_is_recursive(ipa, callee)) {
@@ -115,7 +115,7 @@ static bool can_inline_callee(const Function *caller, const Function *callee, co
 #else
     if (callee == NULL || callee == caller || callee->body == NULL || callee->extern_dll != NULL ||
         callee->has_managed_values || callee->uses_new || callee->uses_free || callee->extra_returns > 0 ||
-        callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape) ||
+        callee->sret_shape != NULL || callee->parameters.count > 8 || is_aggregate(callee->return_type) || owned_record(callee->return_shape) ||
         ipa_is_recursive(ipa, callee) ||
         caller->locals.count + callee->locals.count + callee->parameters.count + 2 > 192) {
         return false;

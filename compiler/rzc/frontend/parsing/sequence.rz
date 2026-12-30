@@ -5,6 +5,8 @@ import (
 func parse_initializer_node(parser *Parser) i32
 
 func parse_call_arguments(parser *Parser, call *ParseNode) {
+    var saved bool = parser.no_struct_lit
+    parser.no_struct_lit = false
     parse_expect_op(parser, "(")
     var tail i32 = 0
     if !parse_op(parser, 0, ")") {
@@ -16,12 +18,19 @@ func parse_call_arguments(parser *Parser, call *ParseNode) {
         }
     }
     parse_expect_op(parser, ")")
+    parser.no_struct_lit = saved
 }
 
 func parse_collection_node(parser *Parser, closing string, mapping bool) i32 {
     var index i32 = parse_node(parser, P_LIST, parse_take(parser))
+    var saved bool = parser.no_struct_lit
+    parser.no_struct_lit = false
     var list *ParseNode = &parser.nodes[index]
     list.detail = mapping ? 1 : 0
+    var named bool = !mapping && closing[0] == "}" && parse_peek(parser, 0).kind == P_NAME && parse_op(parser, 1, ":")
+    if named {
+        list.flags = 1
+    }
     var tail i32 = 0
     var key_tail i32 = 0
     for parser.result.code == P_NO_ERROR && !parse_op(parser, 0, closing) {
@@ -29,11 +38,18 @@ func parse_collection_node(parser *Parser, closing string, mapping bool) i32 {
             var key *ParserToken = parse_peek(parser, 0)
             if key.kind != P_STRING {
                 parse_token_error(parser, P_MESSAGE, key, "a map key needs quoted text")
+                parser.no_struct_lit = saved
                 return 0
             }
             parse_take(parser)
             var entry i32 = parse_node(parser, P_MAP_KEY, key)
             parser.nodes[entry].token = key
+            parse_link(parser, &list.second, &key_tail, entry)
+            parse_expect_op(parser, ":")
+        } else if named {
+            var fname *ParserToken = parse_expect_identifier(parser, "a field name")
+            var entry i32 = parse_node(parser, P_MAP_KEY, fname)
+            parser.nodes[entry].token = fname
             parse_link(parser, &list.second, &key_tail, entry)
             parse_expect_op(parser, ":")
         }
@@ -43,6 +59,7 @@ func parse_collection_node(parser *Parser, closing string, mapping bool) i32 {
         }
     }
     parse_expect_op(parser, closing)
+    parser.no_struct_lit = saved
     return index
 }
 

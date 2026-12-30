@@ -167,7 +167,11 @@ void wasm_emit_call(WasmContext *ctx, TextBuffer *code, const Expression *expr) 
         if (wasm_is_slice_shape(param->shape)) {
             wasm_emit_slice(ctx, code, arg);
         } else if (param->type == TYPE_STRUCT) {
-            wasm_emit_addr(ctx, code, arg);
+            if (arg->type == TYPE_POINTER) {
+                wasm_emit_expr(ctx, code, arg);
+            } else {
+                wasm_emit_addr(ctx, code, arg);
+            }
         } else {
             wasm_emit_expr(ctx, code, arg);
             wasm_emit_cast(code, arg->type, param->type);

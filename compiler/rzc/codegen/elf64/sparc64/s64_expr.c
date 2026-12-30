@@ -21,6 +21,8 @@ void s64_emit_expr(S64Ctx *ctx, const Expression *expr) {
         case EXPRESSION_STRING:
             s64_adr_rodata(ctx, S_O0, s64_add_cstr(ctx, expr->string.bytes, expr->string.length));
             return;
+        case EXPRESSION_TYPE_ASSERT:
+            return;
         case EXPRESSION_FUNCTION: {
             int lbl = s64_find_fn_label(ctx, expr->function_value);
             if (lbl < 0) { s64_li64(ctx, S_O0, 0); return; }

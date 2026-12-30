@@ -9,6 +9,13 @@ func parse_control_node(parser *Parser, start *ParserToken) i32 {
         parse_take(parser)
         return parse_select_node(parser, start)
     }
+    if start.kind == P_NAME && parse_words_equal(start.text, "match") &&
+        !parse_op(parser, 1, "(") && !parse_op(parser, 1, "=") &&
+        !parse_op(parser, 1, ":=") && !parse_op(parser, 1, ".") &&
+        !parse_op(parser, 1, "[") && !parse_at_statement_end(parser, 1) {
+        parse_take(parser)
+        return parse_match_node(parser, start)
+    }
     if start.kind != P_KEYWORD {
         return 0
     }
@@ -18,7 +25,10 @@ func parse_control_node(parser *Parser, start *ParserToken) i32 {
             var init i32 = parse_starts_declaration(parser) ? parse_declaration_node(parser, false) : parse_simple_node(parser)
             parse_expect_op(parser, ";")
             var index i32 = parse_node(parser, P_IF, start)
+            var saved bool = parser.no_struct_lit
+            parser.no_struct_lit = true
             parser.nodes[index].first = parse_expression_node(parser)
+            parser.no_struct_lit = saved
             parser.nodes[index].second = parse_block_node(parser)
             if parse_accept(parser, P_KEYWORD, "else") {
                 if parse_matches(parser, 0, P_KEYWORD, "if") {
@@ -33,7 +43,10 @@ func parse_control_node(parser *Parser, start *ParserToken) i32 {
             return wrapper
         }
         var index i32 = parse_node(parser, P_IF, start)
+        var saved2 bool = parser.no_struct_lit
+        parser.no_struct_lit = true
         parser.nodes[index].first = parse_expression_node(parser)
+        parser.no_struct_lit = saved2
         parser.nodes[index].second = parse_block_node(parser)
         if parse_accept(parser, P_KEYWORD, "else") {
             if parse_matches(parser, 0, P_KEYWORD, "if") {

@@ -11,14 +11,27 @@ static SwitchCase *materialize_case(const ParseNode *nodes, int index) {
     branch->is_default = (node->flags & 1) != 0;
     branch->is_select_recv = (node->flags & 2) != 0;
     branch->is_select_send = (node->flags & 4) != 0;
-    if (node->token != NULL) {
-        branch->select_var = ((const Token *)node->token)->text;
-    }
-    if (node->alternate != NULL) {
-        branch->select_ok = ((const Token *)node->alternate)->text;
-    }
-    for (int value = node->first; value != 0; value = nodes[value].next) {
-        arena_list_push(&branch->values, materialize_expression(nodes, value));
+    if ((node->flags & 8) != 0) {
+        if (node->token != NULL) {
+            branch->match_variant = ((const Token *)node->token)->text;
+        }
+        if (node->alternate != NULL) {
+            branch->match_enum_name = ((const Token *)node->alternate)->text;
+        }
+        for (int b = node->first; b != 0; b = nodes[b].next) {
+            const Token *bt = (const Token *)nodes[b].token;
+            arena_list_push(&branch->match_bindings, (void *)bt->text);
+        }
+    } else {
+        if (node->token != NULL) {
+            branch->select_var = ((const Token *)node->token)->text;
+        }
+        if (node->alternate != NULL) {
+            branch->select_ok = ((const Token *)node->alternate)->text;
+        }
+        for (int value = node->first; value != 0; value = nodes[value].next) {
+            arena_list_push(&branch->values, materialize_expression(nodes, value));
+        }
     }
     branch->body = materialize_statement(nodes, node->second);
     return branch;
@@ -108,7 +121,8 @@ Statement *materialize_statement(const ParseNode *nodes, int index) {
             statement->asm_text = token->text;
             break;
         case STATEMENT_SWITCH:
-            statement->switch_statement.is_select = node->flags != 0;
+            statement->switch_statement.is_select = (node->flags & 1) != 0;
+            statement->switch_statement.is_match = (node->flags & 2) != 0;
             statement->switch_statement.value = materialize_expression(nodes, node->first);
             for (int branch = node->second; branch != 0; branch = nodes[branch].next) {
                 arena_list_push(&statement->switch_statement.cases, materialize_case(nodes, branch));

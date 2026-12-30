@@ -59,9 +59,9 @@ void check_function(Checker *checker, Function *function) {
         function->locals.count = saved_locals;
         function->declared.count = saved_declared;
     }
-    if (function->return_type != TYPE_VOID && !always_returns(function->body) &&
-        (function->result == RESULT_INFERRED_BODY || owned_record(function->return_shape) || !ends_with_asm(function->body))) {
+    if ((function->return_type != TYPE_VOID || function->sret_shape != NULL) && !always_returns(function->body) &&
+        (function->result == RESULT_INFERRED_BODY || owned_record(function->return_shape) || function->sret_shape != NULL || !ends_with_asm(function->body))) {
         compile_error(function->line, function->column, "'%s' can reach its end without returning %s",
-                      function->name, type_with_article(function->return_type));
+                      function->name, function->sret_shape != NULL ? describe_shape(function->sret_shape) : type_with_article(function->return_type));
     }
 }

@@ -196,6 +196,8 @@ static void check_program_internal(Program *program, bool requires_main, const c
 #endif
     check_enums(program);
     declare_globals(program);
+    check_interfaces(program);
+    check_tagged_enums(program);
     check_structs(program);
     infer_ownership(program);
     check_global_declarations(program);
@@ -233,6 +235,18 @@ static void check_program_internal(Program *program, bool requires_main, const c
             enqueue_library_check(program, variable->initial->function_value);
         }
     }
+    for (int cursor = 0; cursor < program->pending_checks.count; cursor++) {
+        Function *function = LIST_AT(program->pending_checks, Function, cursor);
+        if (!function->body_checked && function->result != RESULT_RESOLVED) {
+            if (function->result == RESULT_PENDING) {
+                infer_function_result(program, function, function->line, function->column);
+            } else {
+                FunctionWork work = {&checker, function};
+                diagnostic_try(check_function_work, &work);
+            }
+        }
+    }
+    synthesize_interface_dispatches(program);
     for (int cursor = 0; cursor < program->pending_checks.count; cursor++) {
         Function *function = LIST_AT(program->pending_checks, Function, cursor);
         if (!function->body_checked && function->result != RESULT_RESOLVED) {

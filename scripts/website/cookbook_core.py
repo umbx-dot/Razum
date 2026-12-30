@@ -178,12 +178,10 @@ type Point struct {
 }
 
 func main() {
-    pts := VecNew[Point]()
+    pts := collections.VecNew[Point]()
     defer pts.Free()
-    var p Point = Point{3, 4}
-    pts.Push(p)
-    var got_pt Point
-    _ = pts.GetInto(0, &got_pt)
+    pts.Push(Point{x: 3, y: 4})
+    got_pt, _ := pts.Get(0)
 
     counts := StrMapNew[int]()
     defer counts.Free()
@@ -198,16 +196,109 @@ func main() {
     _ = tags.Add("fast")
     _ = tags.Add("typed")
 
-    ch := ChanNew[int](4)
+    ch := threads.ChanNew[int](4)
     defer ch.Free()
     go func() {
         ch.Send(v)
         ch.Close()
     }()
-    var out int = 0
-    _ = ch.RecvInto(&out)
+    out, _ := ch.Recv()
     print(got_pt.x, got_pt.y, ok, out, tags.Len())
 }''',
         "collections generics vec hashmap set chan strmap strset dupstr dynamic array map",
+    ),
+    (
+        "interfaces",
+        "Interfaces, Embedded Interfaces & Type Assertions",
+        "Define structural Go-style interfaces with implicit satisfaction, interface embedding, nil checks, struct-returning methods, and checked or unchecked type assertions across all 60 targets including WebAssembly.",
+        '''import (
+    "stdio"
+)
+
+type Shape2D interface {
+    Area() i64
+}
+
+type NamedShape interface {
+    Shape2D
+    Label() string
+}
+
+type Square struct {
+    side i64
+    tag string
+}
+
+func (s *Square) Area() i64 { return s.side * s.side }
+func (s *Square) Label() string { return s.tag }
+
+type Rect struct {
+    w i64
+    h i64
+}
+
+func (r Rect) Area() i64 { return r.w * r.h }
+
+func total_area(a Shape2D, b Shape2D) i64 {
+    return a.Area() + b.Area()
+}
+
+func main() {
+    sq := Square{side: 5, tag: "sq"}
+    rc := Rect{w: 3, h: 7}
+    var ns NamedShape = &sq
+    var s Shape2D = ns
+    print("total:", total_area(s, &rc), "label:", ns.Label())
+    if ptr, ok := s.(*Square); ok {
+        print("unwrapped square side:", ptr.side)
+    }
+}''',
+        "interface interfaces polymorphism trait type assertion dynamic dispatch nil embed",
+    ),
+    (
+        "tagged_unions",
+        "Tagged Unions (Option[T], Result[T, E], Packets) & Exhaustive match",
+        "Attach typed payloads to enum variants, parameterize enums with generics, and destructure them safely with compile-time exhaustive match statements.",
+        '''import (
+    "stdio"
+)
+
+type Option[T] enum {
+    None
+    Some(T)
+}
+
+type Packet enum {
+    Ping
+    Code(i64)
+    Pair(i64, string)
+}
+
+func unwrap_or[T](opt Option[T], fallback T) T {
+    match opt {
+    case Some(v):
+        return v
+    case None:
+        return fallback
+    }
+}
+
+func describe(p Packet) string {
+    match p {
+    case Ping:
+        return "ping"
+    case Code(c):
+        return c == 200 ? "ok" : "error"
+    case Pair(_, msg):
+        return msg
+    }
+}
+
+func main() {
+    print(unwrap_or[i64](Option[i64].Some(42), 0))
+    print(unwrap_or[i64](Option[i64].None, -1))
+    print(describe(Packet.Pair(1, "connected")))
+}''',
+        "tagged union sum type enum variant option result match exhaustive pattern matching",
     ),
 ]

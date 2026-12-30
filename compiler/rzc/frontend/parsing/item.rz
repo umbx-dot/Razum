@@ -39,14 +39,23 @@ func parse_item_node(parser *Parser, checked_default bool) i32 {
             parser.nodes[rec].third = tparams
             return rec
         }
-        if parse_accept(parser, P_KEYWORD, "enum") {
+        if parse_peek(parser, 0).kind == P_NAME && parse_words_equal(parse_peek(parser, 0).text, "interface") {
             if tparams != 0 {
-                parse_token_error(parser, P_MESSAGE, start, "enums cannot have type parameters")
+                parse_token_error(parser, P_MESSAGE, start, "interfaces cannot have type parameters")
                 return 0
             }
-            return parse_enum_node(parser, start, name)
+            parse_take(parser)
+            return parse_interface_node(parser, start, name)
         }
-        parse_token_error(parser, P_FOUND, parse_peek(parser, 0), "expected 'struct' or 'enum' after type name, found")
+        if parse_accept(parser, P_KEYWORD, "enum") {
+            var en i32 = parse_enum_node(parser, start, name)
+            parser.nodes[en].third = tparams
+            if tparams != 0 {
+                parser.nodes[en].flags = 1
+            }
+            return en
+        }
+        parse_token_error(parser, P_FOUND, parse_peek(parser, 0), "expected 'struct', 'interface', or 'enum' after type name, found")
         return 0
     }
     if parse_accept(parser, P_KEYWORD, "const") {

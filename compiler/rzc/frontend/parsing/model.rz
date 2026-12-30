@@ -28,6 +28,7 @@ const P_SHAPE i32 = 16
 const P_MAP_KEY i32 = 17
 const P_TRY i32 = 18
 const P_FUNC_LITERAL i32 = 19
+const P_TYPE_ASSERT i32 = 20
 const P_BLOCK i32 = 32
 const P_DECLARATION i32 = 33
 const P_ASSIGNMENT i32 = 34
@@ -57,6 +58,9 @@ const P_MULTI_BIND i32 = 57
 const P_GO i32 = 58
 const P_CONTRACT i32 = 59
 const P_TYPE_PARAM i32 = 60
+const P_INTERFACE i32 = 61
+const P_IFACE_METHOD i32 = 62
+const P_IFACE_EMBED i32 = 63
 const P_ITEM_EXPORT i32 = 1
 const P_ITEM_CHECKED i32 = 2
 const P_ITEM_PROTOTYPE i32 = 4
@@ -183,4 +187,5 @@ type Parser struct {
     count i32
     capacity i32
     result *ParserResult
+    no_struct_lit bool
 }

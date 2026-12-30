@@ -308,7 +308,7 @@ static void skip_to_next_item(TokenStream *stream, int item_start) {
 }
 
 void v3_parse_file(TokenArray tokens, Program *program, const char *source_path, const char *source_text, bool is_library) {
-    TokenStream stream = {tokens, 0};
+    TokenStream stream = {tokens, 0, false};
     const Token *first = stream_current(&stream);
     bool checked_by_default = first->kind == TOKEN_NAME && strcmp(first->text, "checked") == 0 &&
                               stream_is_operator(&stream, ";", 1);

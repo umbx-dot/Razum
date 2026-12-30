@@ -22,7 +22,7 @@ static bool breaks_out(const Statement *statement) {
 }
 
 static bool switch_always_returns(const Statement *statement) {
-    bool has_default = false;
+    bool has_default = statement->switch_statement.is_exhaustive;
     for (int index = 0; index < statement->switch_statement.cases.count; index++) {
         const SwitchCase *switch_case = LIST_AT(statement->switch_statement.cases, SwitchCase, index);
         has_default = has_default || switch_case->is_default;

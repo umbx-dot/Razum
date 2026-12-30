@@ -36,6 +36,14 @@ static void materialize_collection(Expression *expression, const ParseNode *node
         shape->struct_name = name->text;
         expression->shape = shape;
     }
+    if (node->detail != MAP && node->flags != 0 && node->second != 0) {
+        PointerList *fields = arena_alloc(sizeof *fields);
+        for (int index = node->second; index != 0; index = nodes[index].next) {
+            const Token *fname = (const Token *)nodes[index].token;
+            arena_list_push(fields, (void *)fname->text);
+        }
+        expression->named_fields = fields;
+    }
 }
 
 Expression *materialize_expression(const ParseNode *nodes, int index) {
@@ -49,6 +57,12 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
         Expression *expression = new_expression(EXPRESSION_UNARY, node->line, node->column);
         expression->is_try = true;
         expression->unary.operand = materialize_expression(nodes, node->first);
+        return expression;
+    }
+    if (node->kind == 20) {
+        Expression *expression = new_expression(EXPRESSION_TYPE_ASSERT, node->line, node->column);
+        expression->type_assert.operand = materialize_expression(nodes, node->first);
+        expression->type_assert.target = materialize_shape(nodes, node->second);
         return expression;
     }
     if (node->kind == 19) {
@@ -100,6 +114,9 @@ Expression *materialize_expression(const ParseNode *nodes, int index) {
             break;
         case EXPRESSION_NAME:
             expression->name.name = token->text;
+            if (node->flags != 0 && node->third != 0) {
+                expression->shape = materialize_shape(nodes, node->third);
+            }
             break;
         case EXPRESSION_CALL:
             if (token != NULL) {

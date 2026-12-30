@@ -254,6 +254,12 @@ void emit_v4_expression(TextBuffer *out, const Expression *expression, int min_p
         case EXPRESSION_FUNCTION:
             text_append(out, expression->function_value != NULL ? expression->function_value->name : "nil");
             break;
+        case EXPRESSION_TYPE_ASSERT:
+            emit_v4_expression(out, expression->type_assert.operand, 11);
+            text_append(out, ".(");
+            emit_v4_shape(out, expression->type_assert.target);
+            text_append(out, ")");
+            break;
     }
     if (wrap) {
         text_append(out, ")");

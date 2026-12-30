@@ -49,7 +49,12 @@ func parse_routine_contracts(parser *Parser, routine *ParseNode, tail *i32) {
         var tok *ParserToken = parse_take(parser)
         var is_ensures i32 = parse_words_equal(tok.text, "ensures") ? 1 : 0
         var braced bool = parse_accept_op(parser, "{")
+        var saved bool = parser.no_struct_lit
+        if !braced {
+            parser.no_struct_lit = true
+        }
         var expr i32 = parse_expression_node(parser)
+        parser.no_struct_lit = saved
         if braced {
             parse_expect_op(parser, "}")
         }

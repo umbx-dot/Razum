@@ -88,7 +88,10 @@ func parse_for_each_node(parser *Parser, at *ParserToken) i32 {
         parse_call_arguments(parser, &parser.nodes[call])
         loop.first = call
     } else {
+        var saved bool = parser.no_struct_lit
+        parser.no_struct_lit = true
         loop.first = parse_expression_node(parser)
+        parser.no_struct_lit = saved
     }
     loop.fourth = parse_block_node(parser)
     return index
@@ -115,13 +118,19 @@ func parse_for_node(parser *Parser, at *ParserToken) i32 {
         }
         parse_expect_op(parser, ";")
         if !parse_op(parser, 0, "{") {
+            var saved bool = parser.no_struct_lit
+            parser.no_struct_lit = true
             loop.third = parse_simple_node(parser)
+            parser.no_struct_lit = saved
         }
         loop.fourth = parse_block_node(parser)
         return index
     }
     var index i32 = parse_node(parser, P_WHILE, at)
+    var savedw bool = parser.no_struct_lit
+    parser.no_struct_lit = true
     parser.nodes[index].first = parse_expression_node(parser)
+    parser.no_struct_lit = savedw
     parser.nodes[index].second = parse_block_node(parser)
     return index
 }

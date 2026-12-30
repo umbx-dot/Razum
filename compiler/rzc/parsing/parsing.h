@@ -29,4 +29,5 @@ Expression *parse_initializer(TokenStream *stream);
 Expression *parse_collection_literal(TokenStream *stream, const char *closing, bool mapping);
 Expression *parse_postfix(TokenStream *stream, Expression *base);
 StructType *parse_struct(TokenStream *stream, const Token *start, const Token *name);
+InterfaceType *parse_interface(TokenStream *stream, const Token *start, const Token *name);
 EnumType *parse_enum(TokenStream *stream, const Token *start, const Token *name);

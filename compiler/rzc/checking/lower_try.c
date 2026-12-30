@@ -74,7 +74,7 @@ static Statement *emit_err_return(Checker *checker, const char *err_name, int li
         ret->return_value = make_name(err_name, line, col);
         arena_list_push(&body->block, ret);
     } else {
-        int base_param = fn->parameters.count - fn->extra_returns;
+        int base_param = visible_parameter_count(fn);
         for (int i = 0; i < fn->extra_returns; i++) {
             const Parameter *param = LIST_AT(fn->parameters, Parameter, base_param + i);
             Expression *deref = new_expression(EXPRESSION_DEREF, line, col);
@@ -87,9 +87,22 @@ static Statement *emit_err_return(Checker *checker, const char *err_name, int li
                 : make_zero_expr(checker, param->shape->element, line, col, hoist);
             arena_list_push(&body->block, store);
         }
-        Statement *ret = new_statement(STATEMENT_RETURN, line, col);
-        ret->return_value = make_zero_expr(checker, fn->return_shape, line, col, hoist);
-        arena_list_push(&body->block, ret);
+        if (fn->sret_shape != NULL) {
+            const Parameter *sp = LIST_AT(fn->parameters, Parameter, fn->parameters.count - 1);
+            Expression *deref = new_expression(EXPRESSION_DEREF, line, col);
+            deref->unary.operand = make_name(sp->name, line, col);
+            Statement *store = new_statement(STATEMENT_ASSIGNMENT, line, col);
+            store->assignment.target = deref;
+            store->assignment.operator = OP_ASSIGN;
+            store->assignment.value = make_zero_expr(checker, fn->sret_shape, line, col, hoist);
+            arena_list_push(&body->block, store);
+            Statement *ret = new_statement(STATEMENT_RETURN, line, col);
+            arena_list_push(&body->block, ret);
+        } else {
+            Statement *ret = new_statement(STATEMENT_RETURN, line, col);
+            ret->return_value = make_zero_expr(checker, fn->return_shape, line, col, hoist);
+            arena_list_push(&body->block, ret);
+        }
     }
     Statement *guard = new_statement(STATEMENT_IF, line, col);
     guard->if_statement.condition = cond;
@@ -121,7 +134,7 @@ ValueType check_try(Checker *checker, Expression *expression) {
     }
     const Shape *last_ret = fn->extra_returns == 0
         ? fn->return_shape
-        : LIST_AT(fn->parameters, Parameter, fn->parameters.count - 1)->shape->element;
+        : LIST_AT(fn->parameters, Parameter, visible_parameter_count(fn) + fn->extra_returns - 1)->shape->element;
     if (last_ret == NULL || last_ret->kind != TYPE_STRING) {
         compile_error(line, col, "'?' requires enclosing function '%s' to return error or (..., error)", fn->name);
     }
@@ -158,7 +171,7 @@ ValueType check_try(Checker *checker, Expression *expression) {
             compile_error(line, col, "'?' supports functions returning error or (T, error), not %d values",
                           multi_target->extra_returns + 1);
         }
-        const Parameter *ep = LIST_AT(multi_target->parameters, Parameter, multi_target->parameters.count - 1);
+        const Parameter *ep = LIST_AT(multi_target->parameters, Parameter, visible_parameter_count(multi_target) + multi_target->extra_returns - 1);
         if (ep->shape->element->kind != TYPE_STRING) {
             compile_error(line, col, "'?' requires the last return value of '%s' to be error", multi_target->name);
         }
@@ -167,7 +180,8 @@ ValueType check_try(Checker *checker, Expression *expression) {
         err_addr->unary.operand = make_name(err_name, line, col);
         err_addr->is_multi_out_arg = true;
         arena_list_push(&operand->call.arguments, err_addr);
-        result_name = hoist_decl(checker, "@try_val", multi_target->return_shape, operand, line, col, hoist);
+        const Shape *first_ret = multi_target->sret_shape != NULL ? multi_target->sret_shape : multi_target->return_shape;
+        result_name = hoist_decl(checker, "@try_val", first_ret, operand, line, col, hoist);
     } else {
         ValueType op_type = check_expression(checker, operand);
         if (op_type != TYPE_STRING) {

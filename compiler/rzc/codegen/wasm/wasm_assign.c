@@ -60,6 +60,45 @@ static void emit_compound_rhs(WasmContext *ctx, TextBuffer *code, Operator op, V
 }
 
 void wasm_emit_assign(WasmContext *ctx, TextBuffer *code, const Expression *target, Operator op, const Expression *rhs) {
+    if (is_aggregate(target->type) && op == OP_ASSIGN) {
+        int total = shape_size(target->shape);
+        uint32_t dst = wasm_alloc_local(ctx, WASM_I32);
+        uint32_t src = wasm_alloc_local(ctx, WASM_I32);
+        wasm_emit_addr(ctx, code, target);
+        wasm_byte(code, 0x21);
+        wasm_u32(code, dst);
+        wasm_emit_addr(ctx, code, rhs);
+        wasm_byte(code, 0x21);
+        wasm_u32(code, src);
+        int pos = 0;
+        while (pos + 4 <= total) {
+            wasm_byte(code, 0x20);
+            wasm_u32(code, dst);
+            wasm_byte(code, 0x20);
+            wasm_u32(code, src);
+            wasm_byte(code, 0x28);
+            wasm_u32(code, 2);
+            wasm_u32(code, (uint32_t)pos);
+            wasm_byte(code, 0x36);
+            wasm_u32(code, 2);
+            wasm_u32(code, (uint32_t)pos);
+            pos += 4;
+        }
+        while (pos < total) {
+            wasm_byte(code, 0x20);
+            wasm_u32(code, dst);
+            wasm_byte(code, 0x20);
+            wasm_u32(code, src);
+            wasm_byte(code, 0x2D);
+            wasm_u32(code, 0);
+            wasm_u32(code, (uint32_t)pos);
+            wasm_byte(code, 0x3A);
+            wasm_u32(code, 0);
+            wasm_u32(code, (uint32_t)pos);
+            pos++;
+        }
+        return;
+    }
     if (target->kind == EXPRESSION_NAME) {
         const Symbol *sym = target->name.symbol;
         if (sym->kind != SYMBOL_GLOBAL) {

@@ -24,6 +24,8 @@ void ppc_emit_expr(PPCCtx *ctx, const Expression *expr) {
         case EXPRESSION_STRING:
             ppc_adr_rodata(ctx, PPC_A0, ppc_add_cstr(ctx, expr->string.bytes, expr->string.length));
             return;
+        case EXPRESSION_TYPE_ASSERT:
+            return;
         case EXPRESSION_FUNCTION: {
             int lbl = ppc_find_fn_label(ctx, expr->function_value);
             if (lbl < 0) {

@@ -83,6 +83,8 @@ void wn_emit_expr(WnCtx *ctx, TextBuffer *c, const Expression *expr) {
         case EXPRESSION_STRING:
             wn_ptr_const(ctx, c, (int64_t)wn_add_cstr(ctx, expr->string.bytes, expr->string.length));
             return;
+        case EXPRESSION_TYPE_ASSERT:
+            return;
         case EXPRESSION_FUNCTION:
             wn_ptr_const(ctx, c, (int64_t)wn_find_table_index(ctx, expr->function_value));
             return;

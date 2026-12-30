@@ -82,13 +82,57 @@ static StructType *materialize_record(ItemContext *context, const ParseNode *nod
     return record;
 }
 
+static InterfaceType *materialize_interface(ItemContext *context, const ParseNode *node) {
+    InterfaceType *iface = arena_alloc(sizeof *iface);
+    iface->name = node_name(node);
+    iface->line = node->line;
+    iface->column = node->column;
+    iface->source_path = context->source_path;
+    iface->is_library = context->is_library;
+    const ParseNode *nodes = context->nodes;
+    for (int id = node->second; id != 0; id = nodes[id].next) {
+        arena_list_push(&iface->embeds, (void *)node_name(&nodes[id]));
+    }
+    for (int id = node->first; id != 0; id = nodes[id].next) {
+        const ParseNode *mnode = &nodes[id];
+        InterfaceMethod *method = arena_alloc(sizeof *method);
+        method->name = node_name(mnode);
+        method->line = mnode->line;
+        method->column = mnode->column;
+        method->return_shape = materialize_shape(nodes, mnode->first);
+        for (int pid = mnode->second; pid != 0; pid = nodes[pid].next) {
+            const ParseNode *pnode = &nodes[pid];
+            Parameter *param = arena_alloc(sizeof *param);
+            param->name = node_name(pnode);
+            param->shape = materialize_shape(nodes, pnode->first);
+            param->type = param->shape->kind;
+            param->line = pnode->line;
+            param->column = pnode->column;
+            arena_list_push(&method->parameters, param);
+        }
+        for (int rid = mnode->third; rid != 0; rid = nodes[rid].next) {
+            arena_list_push(&method->extra_return_shapes, materialize_shape(nodes, nodes[rid].first));
+        }
+        arena_list_push(&iface->methods, method);
+    }
+    return iface;
+}
+
 static EnumType *materialize_enum(ItemContext *context, const ParseNode *node) {
     EnumType *enumeration = arena_alloc(sizeof *enumeration);
     enumeration->name = node_name(node);
     enumeration->line = node->line;
     enumeration->column = node->column;
     enumeration->source_path = context->source_path;
+    enumeration->is_tagged = node->flags != 0;
     const ParseNode *nodes = context->nodes;
+    for (int id = node->third; id != 0; id = nodes[id].next) {
+        arena_list_push(&enumeration->type_params, (void *)node_name(&nodes[id]));
+    }
+    enumeration->is_generic = enumeration->type_params.count > 0;
+    if (enumeration->is_generic) {
+        enumeration->is_tagged = true;
+    }
     for (int id = node->first; id != 0; id = nodes[id].next) {
         const ParseNode *child = &nodes[id];
         EnumMember *member = arena_alloc(sizeof *member);
@@ -96,6 +140,9 @@ static EnumType *materialize_enum(ItemContext *context, const ParseNode *node) {
         member->value = (int64_t)child->value;
         member->line = child->line;
         member->column = child->column;
+        for (int pid = child->first; pid != 0; pid = nodes[pid].next) {
+            arena_list_push(&member->payload_shapes, materialize_shape(nodes, pid));
+        }
         arena_list_push(&enumeration->members, member);
     }
     return enumeration;
@@ -198,7 +245,12 @@ void materialize_item(ItemContext *context, int index) {
             }
             break;
         case PARSED_RECORD: arena_list_push(&program->structs, materialize_record(context, node)); break;
-        case PARSED_ENUM: arena_list_push(&program->enums, materialize_enum(context, node)); break;
+        case PARSED_INTERFACE: arena_list_push(&program->interfaces, materialize_interface(context, node)); break;
+        case PARSED_ENUM: {
+            EnumType *en = materialize_enum(context, node);
+            arena_list_push(en->is_tagged ? &program->tagged_enums : &program->enums, en);
+            break;
+        }
         case PARSED_GLOBAL: arena_list_push(&program->globals, materialize_global(context, node)); break;
         case PARSED_FUNCTION: arena_list_push(&program->functions, materialize_function(context, node)); break;
         default: fatal_error("invalid frontend item node");

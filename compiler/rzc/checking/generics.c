@@ -65,6 +65,7 @@ static void instantiate_struct_methods(Program *program, const StructType *tmpl,
         resolve_shape(program, copy->return_shape);
         copy->return_type = copy->return_shape->kind;
         copy->has_managed_values = pointer_mode(copy->return_shape) != POINTER_RAW || owned_record(copy->return_shape);
+        prepare_struct_return(copy);
         for (int p = 0; p < copy->parameters.count; p++) {
             Parameter *param = LIST_AT(copy->parameters, Parameter, p);
             resolve_shape(program, param->shape);
@@ -91,6 +92,11 @@ static void instantiate_struct_methods(Program *program, const StructType *tmpl,
 void instantiate_generic_struct(const Program *program, Shape *shape) {
     Program *mut = (Program *)program;
     StructType *tmpl = find_struct(program, shape->struct_name);
+    if (tmpl == NULL) {
+        if (instantiate_generic_enum(program, shape)) {
+            return;
+        }
+    }
     if (tmpl == NULL || !tmpl->is_generic) {
         compile_error(shape->line, shape->column, "'%s' is not a generic struct", shape->struct_name);
     }

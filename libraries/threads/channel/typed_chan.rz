@@ -134,6 +134,18 @@ func (ch *Chan[T]) TryRecvInto(out *T) bool {
     return true
 }
 
+func (ch *Chan[T]) Recv() (T, bool) {
+    var out T
+    var ok bool = ch.RecvInto(&out)
+    return out, ok
+}
+
+func (ch *Chan[T]) TryRecv() (T, bool) {
+    var out T
+    var ok bool = ch.TryRecvInto(&out)
+    return out, ok
+}
+
 func (ch *Chan[T]) Close() {
     AcquireSRWLockExclusive(&ch.lock)
     ch.closed = true

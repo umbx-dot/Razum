@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "common/arena.h"
 #include "common/diagnostics.h"
 
 static void require_numeric(const Expression *expression, const char *context) {
@@ -93,9 +94,67 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     if (operator == OP_AND || operator == OP_OR) {
         check_condition(checker, left, context);
         PointerList *previous = checker->hoist_target;
-        checker->hoist_target = NULL;
+        PointerList rhs_hoist = {0};
+        checker->hoist_target = previous != NULL ? &rhs_hoist : NULL;
         check_condition(checker, right, context);
         checker->hoist_target = previous;
+        if (rhs_hoist.count > 0 && previous != NULL) {
+            char buf[32];
+            int n = snprintf(buf, sizeof buf, "@sc_%d", checker->temp_counter++);
+            const char *sc_name = arena_copy_text(buf, (size_t)n);
+            Shape *bshape = new_shape(TYPE_BOOL, expression->line, expression->column);
+            Symbol *sym = scopes_declare(&checker->scopes, sc_name, bshape, SYMBOL_LOCAL, expression->line, expression->column, 0);
+            sym->is_multi_return = true;
+            Statement *decl = new_statement(STATEMENT_DECLARATION, expression->line, expression->column);
+            decl->declaration.name = sc_name;
+            decl->declaration.shape = bshape;
+            decl->declaration.type = TYPE_BOOL;
+            decl->declaration.initial = left;
+            decl->declaration.symbol = sym;
+            arena_list_push(previous, decl);
+            Expression *sc_ref1 = new_expression(EXPRESSION_NAME, expression->line, expression->column);
+            sc_ref1->name.name = sc_name;
+            sc_ref1->name.symbol = sym;
+            sc_ref1->type = TYPE_BOOL;
+            sc_ref1->shape = bshape;
+            Expression *guard_cond = sc_ref1;
+            if (operator == OP_OR) {
+                Expression *neg = new_expression(EXPRESSION_UNARY, expression->line, expression->column);
+                neg->unary.operator = OP_NOT;
+                neg->unary.operand = sc_ref1;
+                neg->type = TYPE_BOOL;
+                neg->shape = bshape;
+                guard_cond = neg;
+            }
+            Statement *then_blk = new_statement(STATEMENT_BLOCK, expression->line, expression->column);
+            for (int i = 0; i < rhs_hoist.count; i++) {
+                arena_list_push(&then_blk->block, rhs_hoist.items[i]);
+            }
+            Expression *sc_ref2 = new_expression(EXPRESSION_NAME, expression->line, expression->column);
+            sc_ref2->name.name = sc_name;
+            sc_ref2->name.symbol = sym;
+            sc_ref2->type = TYPE_BOOL;
+            sc_ref2->shape = bshape;
+            Statement *assign = new_statement(STATEMENT_ASSIGNMENT, expression->line, expression->column);
+            assign->assignment.target = sc_ref2;
+            assign->assignment.operator = OP_ASSIGN;
+            assign->assignment.value = right;
+            arena_list_push(&then_blk->block, assign);
+            Statement *guard = new_statement(STATEMENT_IF, expression->line, expression->column);
+            guard->if_statement.condition = guard_cond;
+            guard->if_statement.then_branch = then_blk;
+            arena_list_push(previous, guard);
+            int line = expression->line;
+            int col = expression->column;
+            memset(expression, 0, sizeof *expression);
+            expression->kind = EXPRESSION_NAME;
+            expression->line = line;
+            expression->column = col;
+            expression->type = TYPE_BOOL;
+            expression->shape = bshape;
+            expression->name.name = sc_name;
+            expression->name.symbol = sym;
+        }
         return TYPE_BOOL;
     }
     bool is_equality = operator == OP_EQUAL || operator == OP_NOT_EQUAL;
@@ -105,6 +164,26 @@ static ValueType check_binary(Checker *checker, Expression *expression) {
     char_beside_integer(right, left);
     bool left_nil = left->type == TYPE_POINTER && left->shape == NULL;
     bool right_nil = right->type == TYPE_POINTER && right->shape == NULL;
+    if (is_equality && ((is_interface_shape(left->shape) && right_nil) || (is_interface_shape(right->shape) && left_nil))) {
+        Expression *iface_expr = is_interface_shape(left->shape) ? left : right;
+        Expression *nil_side = is_interface_shape(left->shape) ? right : left;
+        Expression *tid = new_expression(EXPRESSION_FIELD, iface_expr->line, iface_expr->column);
+        tid->field.base = iface_expr;
+        tid->field.name = "type_id";
+        tid->field.field = LIST_AT(iface_expr->shape->structure->fields, Field, 1);
+        tid->type = TYPE_LONG;
+        tid->shape = new_shape(TYPE_LONG, iface_expr->line, iface_expr->column);
+        nil_side->int_literal.value = 0;
+        nil_side->int_literal.literal_type = TYPE_LONG;
+        nil_side->type = TYPE_LONG;
+        if (is_interface_shape(left->shape)) {
+            expression->binary.left = tid;
+        } else {
+            expression->binary.right = tid;
+        }
+        expression->binary.operation = TYPE_LONG;
+        return TYPE_BOOL;
+    }
     if (is_equality && ((left->type == TYPE_STRING && right_nil) || (right->type == TYPE_STRING && left_nil))) {
         expression->binary.operation = TYPE_ULONG;
         return TYPE_BOOL;
@@ -352,6 +431,9 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
         case EXPRESSION_SIZEOF:
             expression->type = check_sizeof(checker, expression);
             break;
+        case EXPRESSION_TYPE_ASSERT:
+            expression->type = check_type_assert(checker, expression);
+            break;
         case EXPRESSION_LIST:
             if (expression->is_format) {
                 expression->type = lower_format_value(checker, expression);
@@ -359,6 +441,10 @@ ValueType check_any_expression(Checker *checker, Expression *expression) {
             }
             if (expression->shape != NULL && expression->shape->kind == TYPE_ARRAY && expression->shape->count < 0) {
                 expression->type = check_slice_literal(checker, expression);
+                break;
+            }
+            if (expression->shape != NULL && expression->shape->kind == TYPE_STRUCT) {
+                expression->type = check_struct_literal_expr(checker, expression);
                 break;
             }
             compile_error(expression->line, expression->column, "a { } list can only give the first value of an array or struct");

@@ -87,6 +87,40 @@ void wasm_emit_init_aggregate(WasmContext *ctx, TextBuffer *code, uint32_t dst_a
         wasm_byte(code, 0x20);
         wasm_u32(code, len_tmp);
         wasm_emit_store(code, TYPE_INT, (uint32_t)(base_offset + 8));
+        return;
+    }
+    if (init->kind != EXPRESSION_LIST && init->kind != EXPRESSION_NEW && init->kind != EXPRESSION_STRING) {
+        uint32_t src = wasm_alloc_local(ctx, WASM_I32);
+        wasm_emit_addr(ctx, code, init);
+        wasm_byte(code, 0x21);
+        wasm_u32(code, src);
+        int pos = 0;
+        while (pos + 4 <= total) {
+            wasm_byte(code, 0x20);
+            wasm_u32(code, dst_addr_local);
+            wasm_byte(code, 0x20);
+            wasm_u32(code, src);
+            wasm_byte(code, 0x28);
+            wasm_u32(code, 2);
+            wasm_u32(code, (uint32_t)pos);
+            wasm_byte(code, 0x36);
+            wasm_u32(code, 2);
+            wasm_u32(code, (uint32_t)(base_offset + pos));
+            pos += 4;
+        }
+        while (pos < total) {
+            wasm_byte(code, 0x20);
+            wasm_u32(code, dst_addr_local);
+            wasm_byte(code, 0x20);
+            wasm_u32(code, src);
+            wasm_byte(code, 0x2D);
+            wasm_u32(code, 0);
+            wasm_u32(code, (uint32_t)pos);
+            wasm_byte(code, 0x3A);
+            wasm_u32(code, 0);
+            wasm_u32(code, (uint32_t)(base_offset + pos));
+            pos++;
+        }
     }
 }
 

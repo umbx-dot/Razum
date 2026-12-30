@@ -4,11 +4,15 @@
 
 static bool is_place(const Expression *expression) {
     return expression->kind == EXPRESSION_NAME || expression->kind == EXPRESSION_INDEX ||
+           expression->kind == EXPRESSION_DEREF ||
            (expression->kind == EXPRESSION_FIELD && !expression->field.is_length);
 }
 
 void check_copy_source(Checker *checker, const Shape *target, Expression *value, const char *name) {
     check_any_expression(checker, value);
+    if (try_box_interface(checker, target, value)) {
+        return;
+    }
     if (owned_record(target)) {
         if ((value->kind == EXPRESSION_CALL || (value->kind == EXPRESSION_NAME && value->name.symbol->kind == SYMBOL_LOCAL)) &&
             value->shape != NULL && same_shape(value->shape, target)) {
@@ -37,6 +41,7 @@ static void check_list(Checker *checker, Shape *shape, Expression *list, const c
         return;
     }
     const StructType *structure = shape->structure;
+    normalize_named_struct_fields(structure, list);
     if (owned_record(shape) && list->list.count != structure->fields.count) {
         compile_error(list->line, list->column, "initialize all %d fields of '%s'", structure->fields.count, structure->name);
     }

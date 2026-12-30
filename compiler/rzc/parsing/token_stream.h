@@ -7,6 +7,7 @@
 typedef struct {
     TokenArray tokens;
     int index;
+    bool no_struct_lit;
 } TokenStream;
 
 const Token *stream_current(const TokenStream *stream);

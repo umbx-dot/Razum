@@ -76,6 +76,7 @@ typedef enum {
 typedef struct StructType StructType;
 typedef struct Shape Shape;
 typedef struct EnumType EnumType;
+typedef struct InterfaceType InterfaceType;
 struct Expression;
 struct GlobalVariable;
 
@@ -122,6 +123,7 @@ static inline bool owned_string(const Shape *shape) {
 typedef struct {
     const char *name;
     int64_t value;
+    PointerList payload_shapes;
     int line;
     int column;
 } EnumMember;
@@ -136,6 +138,12 @@ struct EnumType {
     PointerList members;
     DeclarationIndex member_names;
     Shape *shape;
+    StructType *record;
+    PointerList type_params;
+    PointerList generic_args;
+    const char *generic_base;
+    bool is_tagged;
+    bool is_generic;
     int line;
     int column;
     const char *source_path;
@@ -173,7 +181,43 @@ struct StructType {
     bool is_generic;
     const char *generic_base;
     PointerList generic_args;
+    const InterfaceType *interface_type;
+    const EnumType *tagged_enum;
+    int type_id;
 };
+
+typedef struct {
+    const char *name;
+    PointerList parameters;
+    Shape *return_shape;
+    PointerList extra_return_shapes;
+    int line;
+    int column;
+} InterfaceMethod;
+
+struct InterfaceType {
+    const char *name;
+    PointerList methods;
+    PointerList embeds;
+    PointerList implementors;
+    PointerList sub_interfaces;
+    StructType *record;
+    int line;
+    int column;
+    const char *source_path;
+    bool is_library;
+    bool checked;
+};
+
+static inline bool is_interface_shape(const Shape *shape) {
+    return shape != NULL && shape->kind == TYPE_STRUCT && shape->structure != NULL &&
+           shape->structure->interface_type != NULL;
+}
+
+static inline bool is_tagged_enum_shape(const Shape *shape) {
+    return shape != NULL && shape->kind == TYPE_STRUCT && shape->structure != NULL &&
+           shape->structure->tagged_enum != NULL;
+}
 
 static inline bool owned_record(const Shape *shape) {
     return shape != NULL && shape->kind == TYPE_STRUCT && shape->structure != NULL && shape->structure->has_owned_fields;
@@ -242,6 +286,7 @@ typedef enum {
     EXPRESSION_NEW,
     EXPRESSION_SIZEOF,
     EXPRESSION_FUNCTION,
+    EXPRESSION_TYPE_ASSERT,
 } ExpressionKind;
 
 typedef struct Expression Expression;
@@ -257,6 +302,7 @@ struct Expression {
     bool is_try;
     bool is_func_literal;
     const PointerList *literal_keys;
+    const PointerList *named_fields;
     union {
         struct {
             int64_t value;
@@ -330,6 +376,10 @@ struct Expression {
             Expression *when_true;
             Expression *when_false;
         } conditional;
+        struct {
+            Expression *operand;
+            Shape *target;
+        } type_assert;
     };
 };
 
@@ -361,6 +411,9 @@ typedef struct {
     bool is_select_send;
     const char *select_var;
     const char *select_ok;
+    const char *match_enum_name;
+    const char *match_variant;
+    PointerList match_bindings;
     int line;
     int column;
 } SwitchCase;
@@ -425,6 +478,8 @@ struct Statement {
             Expression *value;
             PointerList cases;
             bool is_select;
+            bool is_match;
+            bool is_exhaustive;
         } switch_statement;
         struct {
             PointerList targets;
@@ -499,6 +554,7 @@ struct Function {
     bool check_queued;
     bool is_go_entry;
     int extra_returns;
+    Shape *sret_shape;
     PointerList type_params;
 };
 
@@ -535,7 +591,9 @@ typedef struct Program Program;
 struct Program {
     PointerList imports;
     PointerList structs;
+    PointerList interfaces;
     PointerList enums;
+    PointerList tagged_enums;
     PointerList globals;
     PointerList constants;
     PointerList functions;
@@ -547,6 +605,7 @@ struct Program {
     Program *go_helpers;
     PointerList helper_units;
     int go_counter;
+    int next_type_id;
     const char *main_path;
     bool is_window_program;
     bool signatures_ready;

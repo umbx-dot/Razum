@@ -113,10 +113,80 @@ func parse_select_node(parser *Parser, start *ParserToken) i32 {
     return index
 }
 
+func parse_match_case_node(parser *Parser) i32 {
+    var start *ParserToken = parse_peek(parser, 0)
+    var index i32 = parse_node(parser, P_CASE, start)
+    var branch *ParseNode = &parser.nodes[index]
+    if parse_accept(parser, P_KEYWORD, "default") {
+        branch.flags = 1
+    } else if parse_accept(parser, P_KEYWORD, "case") {
+        var first *ParserToken = parse_expect_identifier(parser, "a variant name or '_'")
+        if parser.result.code != P_NO_ERROR {
+            return 0
+        }
+        if parse_words_equal(first.text, "_") && parse_op(parser, 0, ":") {
+            branch.flags = 1
+        } else {
+            branch.flags = 8
+            if parse_accept_op(parser, ".") {
+                branch.alternate = first
+                branch.token = parse_expect_identifier(parser, "a variant name after '.'")
+            } else {
+                branch.token = first
+            }
+            if parse_accept_op(parser, "(") {
+                var btail i32 = 0
+                if parser.result.code == P_NO_ERROR && !parse_op(parser, 0, ")") {
+                    for parser.result.code == P_NO_ERROR {
+                        var btok *ParserToken = parse_expect_identifier(parser, "a binding name or '_'")
+                        var bnode i32 = parse_node(parser, P_MAP_KEY, btok)
+                        parser.nodes[bnode].token = btok
+                        parse_link(parser, &branch.first, &btail, bnode)
+                        if !parse_accept_op(parser, ",") {
+                            break
+                        }
+                    }
+                }
+                parse_expect_op(parser, ")")
+            }
+        }
+    } else {
+        parse_token_error(parser, P_FOUND, start, "expected 'case' or 'default' in match, found")
+        return 0
+    }
+    parse_expect_op(parser, ":")
+    branch.second = parse_node(parser, P_BLOCK, start)
+    var body *ParseNode = &parser.nodes[branch.second]
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_matches(parser, 0, P_KEYWORD, "case") && !parse_matches(parser, 0, P_KEYWORD, "default") && !parse_op(parser, 0, "}") && parse_peek(parser, 0).kind != P_END {
+        parse_link(parser, &body.first, &tail, parse_statement_node(parser))
+    }
+    return index
+}
+
+func parse_match_node(parser *Parser, start *ParserToken) i32 {
+    var index i32 = parse_node(parser, P_SWITCH, start)
+    var statement *ParseNode = &parser.nodes[index]
+    statement.flags = 2
+    var saved bool = parser.no_struct_lit
+    parser.no_struct_lit = true
+    statement.first = parse_expression_node(parser)
+    parser.no_struct_lit = saved
+    parse_expect_op(parser, "{")
+    var tail i32 = 0
+    for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {
+        parse_link(parser, &statement.second, &tail, parse_match_case_node(parser))
+    }
+    return index
+}
+
 func parse_switch_node(parser *Parser, start *ParserToken) i32 {
     var index i32 = parse_node(parser, P_SWITCH, start)
     var statement *ParseNode = &parser.nodes[index]
+    var saved bool = parser.no_struct_lit
+    parser.no_struct_lit = true
     statement.first = parse_expression_node(parser)
+    parser.no_struct_lit = saved
     parse_expect_op(parser, "{")
     var tail i32 = 0
     for parser.result.code == P_NO_ERROR && !parse_accept_op(parser, "}") {

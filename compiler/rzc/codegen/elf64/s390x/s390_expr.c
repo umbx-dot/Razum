@@ -47,6 +47,7 @@ void s390_emit_expr(S390Ctx *ctx, const Expression *expr) {
         case EXPRESSION_STRING:
             s390_larl_rodata(ctx, 2, s390_add_cstr(ctx, expr->string.bytes, expr->string.length));
             return;
+        case EXPRESSION_TYPE_ASSERT: return;
         case EXPRESSION_FUNCTION: {
             int lbl = s390_find_fn_label(ctx, expr->function_value);
             if (lbl < 0) { s390_li64(c, 2, 0); return; }

@@ -141,12 +141,11 @@ func main() {
 )
 
 func main() {
-    nums := VecNew[int]()
+    nums := collections.VecNew[int]()
     defer nums.Free()
     nums.Push(10)
     nums.Push(20)
-    var val int = 0
-    _ = nums.PopInto(&val)
+    val, _ := nums.Pop()
 
     scores := StrMapNew[int]()
     defer scores.Free()
@@ -157,14 +156,13 @@ func main() {
     defer seen.Free()
     _ = seen.Add("razum")
 
-    ch := ChanNew[int](4)
+    ch := threads.ChanNew[int](4)
     defer ch.Free()
     go func() {
         ch.Send(got)
         ch.Close()
     }()
-    var out int = 0
-    _ = ch.RecvInto(&out)
+    out, _ := ch.Recv()
     print(val, ok, seen.Has("razum"), out)
 }''',
     "archive": '''import (
