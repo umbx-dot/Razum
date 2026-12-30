@@ -1,5 +1,11 @@
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include "lsp/lsp.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,7 +20,7 @@ static const char INIT_CAPS[] =
     "\"inlayHintProvider\":true,"
     "\"codeActionProvider\":true,"
     "\"renameProvider\":true"
-    "},\"serverInfo\":{\"name\":\"rzc-lsp\",\"version\":\"0.5.0\"}}";
+    "},\"serverInfo\":{\"name\":\"rzc-lsp\",\"version\":\"0.6.0\"}}";
 
 static void dispatch(LspState *state, const LspReq *req) {
     if (strcmp(req->method, "initialize") == 0) {
@@ -88,6 +94,10 @@ static void dispatch(LspState *state, const LspReq *req) {
 }
 
 int rzc_run_lsp(void) {
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     LspState state = {.running = true};
     while (state.running) {
         char *msg = lsp_read_message();

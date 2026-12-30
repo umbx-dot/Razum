@@ -1,4 +1,6 @@
-#ifndef _WIN32
+#ifdef _WIN32
+#include <io.h>
+#else
 #define _POSIX_C_SOURCE 200809L
 #include <sys/wait.h>
 #include <unistd.h>
@@ -125,9 +127,25 @@ static void run_load(void *data) {
     ctx->loaded = load_program(ctx->path, ctx->text, ctx->length, host_target(), host_cpu(), true, NULL);
 }
 
-static void run_check(void *data) {
-    AnalyzeCtx *ctx = data;
-    check_program(ctx->loaded.program, false);
+static void run_check(void *data) { check_program(((AnalyzeCtx *)data)->loaded.program, false); }
+
+static void run_analysis_body(LspState *state, LspDoc *doc) {
+    Arena job = {0};
+    Arena *prev = arena_select(&job);
+    free(import_folders.items);
+    import_folders = (PointerList){0};
+    if (state->root_path != NULL && state->root_path[0] != '\0') { list_push(&import_folders, state->root_path); }
+    diagnostic_count = 0;
+    AnalyzeCtx ctx = {.path = doc->path, .text = doc->text, .length = doc->length};
+    bool loaded_ok = diagnostic_try(run_load, &ctx);
+    if (loaded_ok && ctx.loaded.program != NULL) {
+        if (diagnostic_count == 0) { diagnostic_try(run_check, &ctx); }
+        print_symbols(ctx.loaded.program);
+    }
+    fflush(stdout);
+    fflush(stderr);
+    arena_clear(&job);
+    arena_select(prev);
 }
 
 void lsp_analyze_doc(LspState *state, LspDoc *doc) {
@@ -140,7 +158,18 @@ void lsp_analyze_doc(LspState *state, LspDoc *doc) {
         doc->analyzed = true;
         return;
     }
-#ifndef _WIN32
+#ifdef _WIN32
+    int saved_err = _dup(2);
+    int saved_out = _dup(1);
+    fflush(stdout);
+    fflush(stderr);
+    _dup2(_fileno(diag_fp), 2);
+    _dup2(_fileno(sym_fp), 1);
+    _putenv("RZ_DIAGNOSTICS=plain");
+    run_analysis_body(state, doc);
+    if (saved_err >= 0) { _dup2(saved_err, 2); _close(saved_err); }
+    if (saved_out >= 0) { _dup2(saved_out, 1); _close(saved_out); }
+#else
     pid_t pid = fork();
     if (pid == 0) {
         dup2(fileno(diag_fp), STDERR_FILENO);
@@ -148,22 +177,7 @@ void lsp_analyze_doc(LspState *state, LspDoc *doc) {
         fclose(diag_fp);
         fclose(sym_fp);
         setenv("RZ_DIAGNOSTICS", "plain", 1);
-        Arena job = {0};
-        arena_select(&job);
-        free(import_folders.items);
-        import_folders = (PointerList){0};
-        if (state->root_path != NULL && state->root_path[0] != '\0') {
-            list_push(&import_folders, state->root_path);
-        }
-        diagnostic_count = 0;
-        AnalyzeCtx ctx = {.path = doc->path, .text = doc->text, .length = doc->length};
-        bool loaded_ok = diagnostic_try(run_load, &ctx);
-        if (loaded_ok && ctx.loaded.program != NULL) {
-            if (diagnostic_count == 0) { diagnostic_try(run_check, &ctx); }
-            print_symbols(ctx.loaded.program);
-        }
-        fflush(stdout);
-        fflush(stderr);
+        run_analysis_body(state, doc);
         _exit(diagnostic_count > 0 ? 1 : 0);
     }
     if (pid > 0) {
