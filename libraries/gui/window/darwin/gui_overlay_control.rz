@@ -1,0 +1,26 @@
+import (
+    gui.state
+)
+
+func gui_set_overlay_hotkey(key i32, modifiers u32, custom bool) bool {
+    gui.hotkey_key = key
+    gui.hotkey_modifiers = modifiers
+    gui.hotkey_custom = custom
+    gui.hotkey_triggered = false
+    return true
+}
+
+func gui_set_overlay_keyboard(interactive bool) bool {
+    if interactive {
+        gui.window_flags = gui.window_flags & ~GUI_WINDOW_NO_ACTIVATE
+    } else {
+        gui.window_flags = gui.window_flags | GUI_WINDOW_NO_ACTIVATE
+    }
+    return true
+}
+
+func gui_request_redraw() {
+    if gui.wake_delay <= 0 || gui.wake_delay > 16 {
+        gui.wake_delay = 16
+    }
+}

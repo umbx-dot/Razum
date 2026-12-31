@@ -1,5 +1,6 @@
 import (
     gui.state
+    gui.input
 )
 
 func gui_wl_pointer(opcode i32, words *u32, size i32) {
@@ -47,18 +48,35 @@ func gui_wl_pointer(opcode i32, words *u32, size i32) {
         gui_desktop.wl_cursor_serial = 0
         gui.mouse_inside = false
         gui.bar_pointer_inside = false
-    } else if opcode == 3 && size >= 24 && words[4] == 272 {
-        if words[5] == 0 && gui_desktop.wl_drag {
-            gui_desktop.wl_drag = false
-            if gui_desktop.wl_overlay_child != 0 && !gui_wl_commit_panel(true) {
-                gui.quit = true
+    } else if opcode == 3 && size >= 24 {
+        var btn u32 = words[4]
+        var down bool = words[5] == 1
+        if btn == 272 {
+            if !down && gui_desktop.wl_drag {
+                gui_desktop.wl_drag = false
+                if gui_desktop.wl_overlay_child != 0 && !gui_wl_commit_panel(true) {
+                    gui.quit = true
+                }
             }
+            if !down && gui.mouse_down {
+                gui.mouse_down = false
+                gui.released = true
+                gui_note_mouse_button(GUI_MOUSE_LEFT, false)
+            } else if down {
+                gui_wl_press(words[2])
+            }
+        } else if btn == 273 {
+            gui_note_mouse_button(GUI_MOUSE_RIGHT, down)
+        } else if btn == 274 {
+            gui_note_mouse_button(GUI_MOUSE_MIDDLE, down)
         }
-        if words[5] == 0 && gui.mouse_down {
-            gui.mouse_down = false
-            gui.released = true
-        } else if words[5] == 1 {
-            gui_wl_press(words[2])
+    } else if opcode == 4 && size >= 20 {
+        var axis u32 = words[3]
+        var delta float = float(i32(words[4])) / 256.0
+        if axis == 0 {
+            gui_note_scroll(0.0, -delta / 10.0)
+        } else if axis == 1 {
+            gui_note_scroll(-delta / 10.0, 0.0)
         }
     }
 }

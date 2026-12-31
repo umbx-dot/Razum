@@ -1,6 +1,7 @@
 import (
     gui.state
     gui.wire
+    gui.input
 )
 
 func gui_x11_event() {
@@ -90,6 +91,15 @@ func gui_x11_event() {
                 gui.mouse_down = kind == 4
                 gui.pressed = gui.pressed || kind == 4
                 gui.released = gui.released || kind == 5
+                gui_note_mouse_button(GUI_MOUSE_LEFT, kind == 4)
+            } else if button == 3 && (kind == 4 || kind == 5) {
+                gui_note_mouse_button(GUI_MOUSE_RIGHT, kind == 4)
+            } else if button == 2 && (kind == 4 || kind == 5) {
+                gui_note_mouse_button(GUI_MOUSE_MIDDLE, kind == 4)
+            } else if button == 4 && kind == 4 {
+                gui_note_scroll(0.0, 1.0)
+            } else if button == 5 && kind == 4 {
+                gui_note_scroll(0.0, -1.0)
             }
         }
     } else if kind == 8 {
@@ -109,7 +119,11 @@ func gui_x11_event() {
     } else if kind == 2 {
         var code i32 = i32(message[0] >> 8 & 255)
         if code == gui_desktop.x_grab_key {
-            gui_x11_toggle_overlay()
+            if gui.hotkey_custom {
+                gui.hotkey_triggered = true
+            } else {
+                gui_x11_toggle_overlay()
+            }
             return
         }
         gui_desktop.x_key_time = message[1]

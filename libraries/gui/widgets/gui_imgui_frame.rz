@@ -124,5 +124,31 @@ func gui_fieldset_end() {
 
 func gui_window_frame(x float, y float, w float, h float, fill u32, border u32, accent u32) {
     gui_draw_bevel_rect(x, y, w, h, fill, border)
-    gui_fill(x + 2.0, y + 2.0, w - 4.0, 2.0, 0, accent)
+    gui_fill(x + 2.0, y + 2.0, w - 4.0, 1.0, 0, accent)
+}
+
+func gui_tabbed_frame(x float, y float, w float, h float, tab_x float, tab_w float, tab_h float, fill u32, border u32, accent u32) {
+    var black u32 = u32(4278190080)
+    var top float = y - tab_h
+    var ex float = x + w
+    var ey float = y + h
+    var te float = tab_x + tab_w
+    gui_fill(x, y, w, h, 0, fill)
+    gui_fill(tab_x, top, tab_w, tab_h + 2.0, 0, fill)
+    gui_fill(x, y, 1.0, h, 0, black)
+    gui_fill(x + 1.0, y + 1.0, 1.0, h - 2.0, 0, border)
+    gui_fill(ex - 1.0, y, 1.0, h, 0, black)
+    gui_fill(ex - 2.0, y + 1.0, 1.0, h - 2.0, 0, border)
+    gui_fill(x, ey - 1.0, w, 1.0, 0, black)
+    gui_fill(x + 1.0, ey - 2.0, w - 2.0, 1.0, 0, border)
+    gui_fill(x, y, tab_x - x + 1.0, 1.0, 0, black)
+    gui_fill(x + 1.0, y + 1.0, tab_x - x, 1.0, 0, border)
+    gui_fill(te - 1.0, y, ex - te + 1.0, 1.0, 0, black)
+    gui_fill(te - 1.0, y + 1.0, ex - te, 1.0, 0, border)
+    gui_fill(tab_x, top, 1.0, tab_h + 1.0, 0, black)
+    gui_fill(tab_x + 1.0, top + 1.0, 1.0, tab_h + 1.0, 0, border)
+    gui_fill(te - 1.0, top, 1.0, tab_h + 1.0, 0, black)
+    gui_fill(te - 2.0, top + 1.0, 1.0, tab_h + 1.0, 0, border)
+    gui_fill(tab_x, top, tab_w, 1.0, 0, black)
+    gui_fill(tab_x + 1.0, top + 1.0, tab_w - 2.0, 1.0, 0, accent)
 }

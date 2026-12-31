@@ -76,7 +76,11 @@ func gui_wl_event() bool {
         gui.quit = true
     } else if object == gui_desktop.wl_shortcut && opcode == 0 {
         redraw = true
-        gui_wl_toggle_overlay()
+        if gui.hotkey_custom {
+            gui.hotkey_triggered = true
+        } else {
+            gui_wl_toggle_overlay()
+        }
     } else if object == gui_desktop.wl_shell && opcode == 0 && size >= 12 {
         var pong [3]u32 = {0, 0, words[2]}
         gui_wl_request(object, 3, pong)

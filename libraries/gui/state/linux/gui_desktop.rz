@@ -76,6 +76,8 @@ type GuiDesktop struct {
     wl_layer_surface u32
     wl_shortcut_manager u32
     wl_shortcut u32
+    wl_hypr_bound bool
+    wl_hypr_chord [64]char
     wl_overlay bool
     wl_argb bool
     wl_drag bool

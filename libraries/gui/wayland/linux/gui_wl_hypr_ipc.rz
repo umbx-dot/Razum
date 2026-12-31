@@ -1,0 +1,141 @@
+import (
+    gui.state
+    gui.wire
+    linux
+    text
+)
+
+func gui_wl_hypr_send(command string, reply []char) bool {
+    var runtime [96]char
+    var sig [96]char
+    if environment_value("XDG_RUNTIME_DIR", runtime) <= 0 || environment_value("HYPRLAND_INSTANCE_SIGNATURE", sig) <= 0 {
+        return false
+    }
+    var path [108]char
+    copy(path, runtime)
+    concat(path, "/hypr/")
+    concat(path, sig)
+    concat(path, "/.socket.sock")
+    var fd int = gui_connect(path)
+    if fd < 0 {
+        return false
+    }
+    var total int = length(command)
+    var sent int = 0
+    for sent < total {
+        var n int = system_call(SYS_WRITE, fd, int(&command[sent]), total - sent, 0)
+        if n <= 0 {
+            break
+        }
+        sent += n
+    }
+    var got int = 0
+    if sent == total && reply.length > 1 {
+        var n2 int = system_call(SYS_READ, fd, int(&reply[0]), reply.length - 1, 0)
+        if n2 > 0 {
+            got = n2
+        }
+    }
+    if reply.length > 0 {
+        reply[got] = "\0"
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    return sent == total
+}
+
+func gui_wl_hypr_chord(out []char) {
+    out[0] = "\0"
+    if (gui.hotkey_modifiers & GUI_MOD_CONTROL) != 0 {
+        concat(out, "CTRL + ")
+    }
+    if (gui.hotkey_modifiers & GUI_MOD_ALT) != 0 {
+        concat(out, "ALT + ")
+    }
+    if (gui.hotkey_modifiers & GUI_MOD_SHIFT) != 0 {
+        concat(out, "SHIFT + ")
+    }
+    if (gui.hotkey_modifiers & GUI_MOD_SUPER) != 0 {
+        concat(out, "SUPER + ")
+    }
+    var key i32 = gui.hotkey_key
+    if key == GUI_KEY_PAGE_UP {
+        concat(out, "Page_Up")
+    } else if key == GUI_KEY_PAGE_DOWN {
+        concat(out, "Page_Down")
+    } else if key == GUI_KEY_INSERT {
+        concat(out, "Insert")
+    } else if key == GUI_KEY_HOME {
+        concat(out, "Home")
+    } else if key == GUI_KEY_END {
+        concat(out, "End")
+    } else if key == GUI_KEY_DELETE {
+        concat(out, "Delete")
+    } else if key == GUI_KEY_ESCAPE {
+        concat(out, "Escape")
+    } else if key == GUI_KEY_F1 {
+        concat(out, "F1")
+    } else if key == GUI_KEY_F2 {
+        concat(out, "F2")
+    } else if key == GUI_KEY_F3 {
+        concat(out, "F3")
+    } else if key == GUI_KEY_F4 {
+        concat(out, "F4")
+    } else if key == GUI_KEY_F5 {
+        concat(out, "F5")
+    } else if key == GUI_KEY_F6 {
+        concat(out, "F6")
+    } else if key == GUI_KEY_F7 {
+        concat(out, "F7")
+    } else if key == GUI_KEY_F8 {
+        concat(out, "F8")
+    } else if key == GUI_KEY_F9 {
+        concat(out, "F9")
+    } else if key == GUI_KEY_F10 {
+        concat(out, "F10")
+    } else if key == GUI_KEY_F11 {
+        concat(out, "F11")
+    } else if key == GUI_KEY_F12 {
+        concat(out, "F12")
+    } else if key >= GUI_KEY_A && key <= GUI_KEY_Z || key >= GUI_KEY_0 && key <= GUI_KEY_9 {
+        var at i32 = i32(length(out))
+        out[at] = char(key)
+        out[at + 1] = "\0"
+    }
+}
+
+func gui_wl_hypr_bind() bool {
+    var chord [64]char
+    gui_wl_hypr_chord(chord)
+    if length(chord) <= 0 {
+        return false
+    }
+    var cmd [512]char
+    copy(cmd, "eval __rz_hk=__rz_hk or {}; if __rz_hk[\"toggle\"] then __rz_hk[\"toggle\"]:set_enabled(true) else __rz_hk[\"toggle\"]=hl.bind(\"")
+    concat(cmd, chord)
+    concat(cmd, "\",hl.dsp.global(\"razum.gui:toggle\"),{description=\"razum.gui:toggle\",auto_consuming=true,submap_universal=true}) end")
+    var reply [64]char
+    if gui_wl_hypr_send(cmd, reply) && starts_with(reply, "ok") {
+        copy(gui_desktop.wl_hypr_chord, chord)
+        gui_desktop.wl_hypr_bound = true
+        return true
+    }
+    var kw [256]char
+    copy(kw, "keyword bind , ")
+    concat(kw, chord)
+    concat(kw, ", global, razum.gui:toggle")
+    if gui_wl_hypr_send(kw, reply) && starts_with(reply, "ok") {
+        copy(gui_desktop.wl_hypr_chord, chord)
+        gui_desktop.wl_hypr_bound = true
+        return true
+    }
+    return false
+}
+
+func gui_wl_hypr_unbind() {
+    if !gui_desktop.wl_hypr_bound {
+        return
+    }
+    var reply [64]char
+    _ = gui_wl_hypr_send("eval if __rz_hk and __rz_hk[\"toggle\"] then __rz_hk[\"toggle\"]:set_enabled(false) end", reply)
+    gui_desktop.wl_hypr_bound = false
+}

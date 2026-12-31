@@ -1,0 +1,43 @@
+import (
+    gui.state
+    windows
+)
+
+func gui_set_overlay_hotkey(key i32, modifiers u32, custom bool) bool {
+    gui.hotkey_key = key
+    gui.hotkey_modifiers = modifiers
+    gui.hotkey_custom = custom
+    gui.hotkey_triggered = false
+    if gui.window == 0 || key == 0 {
+        return false
+    }
+    var mods u32 = 0
+    if (modifiers & GUI_MOD_ALT) != 0 {
+        mods |= MOD_ALT
+    }
+    if (modifiers & GUI_MOD_CONTROL) != 0 {
+        mods |= MOD_CONTROL
+    }
+    if (modifiers & GUI_MOD_SHIFT) != 0 {
+        mods |= MOD_SHIFT
+    }
+    if (modifiers & GUI_MOD_SUPER) != 0 {
+        mods |= MOD_WIN
+    }
+    return RegisterHotKey(gui.window, 1, mods, u32(key)) != 0
+}
+
+func gui_set_overlay_keyboard(interactive bool) bool {
+    if interactive {
+        gui.window_flags = gui.window_flags & ~GUI_WINDOW_NO_ACTIVATE
+    } else {
+        gui.window_flags = gui.window_flags | GUI_WINDOW_NO_ACTIVATE
+    }
+    return true
+}
+
+func gui_request_redraw() {
+    if gui.wake_delay <= 0 || gui.wake_delay > 16 {
+        gui.wake_delay = 16
+    }
+}

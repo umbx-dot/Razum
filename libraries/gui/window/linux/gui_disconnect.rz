@@ -5,6 +5,7 @@ import (
 )
 
 func gui_disconnect() {
+    gui_wl_hypr_unbind()
     if gui_desktop.socket >= 0 {
         system_call(SYS_CLOSE, gui_desktop.socket, 0, 0, 0)
     }

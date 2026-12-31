@@ -9,6 +9,10 @@ import (
 
 func gui_window_procedure(window int, message u32, wparam u64, lparam int) int {
     if message == WM_HOTKEY && wparam == 1 {
+        if gui.hotkey_custom {
+            gui.hotkey_triggered = true
+            return 0
+        }
         gui.hidden = !gui.hidden
         if gui.hidden {
             ShowWindow(window, SW_HIDE)
@@ -52,6 +56,7 @@ func gui_window_procedure(window int, message u32, wparam u64, lparam int) int {
         gui.shift_key = (wparam & 4) != 0
         gui.mouse_down = true
         gui.pressed = true
+        gui_note_mouse_button(GUI_MOUSE_LEFT, true)
         if window != 0 {
             SetCapture(window)
         }
@@ -60,6 +65,7 @@ func gui_window_procedure(window int, message u32, wparam u64, lparam int) int {
     if message == WM_LBUTTONUP {
         gui.mouse_down = false
         gui.released = true
+        gui_note_mouse_button(GUI_MOUSE_LEFT, false)
         if window != 0 {
             ReleaseCapture()
         }

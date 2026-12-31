@@ -1,0 +1,48 @@
+import (
+    gui.state
+    gui.wayland
+    gui.x11
+)
+
+func gui_set_overlay_hotkey(key i32, modifiers u32, custom bool) bool {
+    gui.hotkey_key = key
+    gui.hotkey_modifiers = modifiers
+    gui.hotkey_custom = custom
+    gui.hotkey_triggered = false
+    if gui_desktop.backend == GUI_WAYLAND {
+        if gui_desktop.wl_shortcut_manager == 0 {
+            return false
+        }
+        var trigger [64]char
+        gui_wl_hotkey_text(trigger)
+        if gui_desktop.wl_shortcut == 0 && !gui_wl_register_shortcut(trigger) {
+            return false
+        }
+        return gui_wl_hypr_bind()
+    }
+    if gui_desktop.backend == GUI_X11 {
+        return gui_x11_grab_key()
+    }
+    return false
+}
+
+func gui_set_overlay_keyboard(interactive bool) bool {
+    if interactive {
+        gui.window_flags = gui.window_flags & ~GUI_WINDOW_NO_ACTIVATE
+    } else {
+        gui.window_flags = gui.window_flags | GUI_WINDOW_NO_ACTIVATE
+    }
+    if gui_desktop.backend == GUI_WAYLAND && gui_desktop.wl_layer_surface != 0 && gui_desktop.wl_layer_version >= 4 {
+        var mode u32 = interactive ? u32(2) : u32(0)
+        var keyboard [3]u32 = {0, 0, mode}
+        var commit [2]u32
+        return gui_wl_request(gui_desktop.wl_layer_surface, 4, keyboard) && gui_wl_request(gui_desktop.wl_surface, 6, commit)
+    }
+    return true
+}
+
+func gui_request_redraw() {
+    if gui.wake_delay <= 0 || gui.wake_delay > 16 {
+        gui.wake_delay = 16
+    }
+}

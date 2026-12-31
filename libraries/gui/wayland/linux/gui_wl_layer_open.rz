@@ -36,6 +36,7 @@ func gui_wl_layer_open(title string) bool {
         if !gui_wl_register_shortcut(trigger) {
             return false
         }
+        _ = gui_wl_hypr_bind()
     }
     var end int = time_monotonic_ns() + 3000000000
     for !gui.quit && !gui_desktop.wl_ready && time_monotonic_ns() < end {

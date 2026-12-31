@@ -97,6 +97,9 @@ func gui_mouse_button_down(btn i32) bool {
     if btn < 0 || btn >= 32 {
         return false
     }
+    if btn == GUI_MOUSE_LEFT && gui.mouse_down {
+        return true
+    }
     return (gui_input_ext.mouse_buttons & (u32(1) << btn)) != 0
 }
 
@@ -104,7 +107,14 @@ func gui_mouse_button_clicked(btn i32) bool {
     if btn < 0 || btn >= 32 {
         return false
     }
+    if btn == GUI_MOUSE_LEFT && gui.pressed {
+        return true
+    }
     return (gui_input_ext.mouse_clicked & (u32(1) << btn)) != 0
+}
+
+func gui_hotkey_pressed() bool {
+    return gui.hotkey_triggered
 }
 
 func gui_note_mouse_button(btn i32, down bool) {

@@ -79,6 +79,8 @@ type GuiState struct {
     key_bits [4]u32
     hotkey_key i32
     hotkey_modifiers u32
+    hotkey_custom bool
+    hotkey_triggered bool
     hidden bool
     transparent bool
     click_through bool
