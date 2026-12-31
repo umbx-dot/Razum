@@ -21,7 +21,7 @@ func gui_wl_event() bool {
         gui.quit = true
     } else if object == 1 && opcode == 1 && size >= 12 && words[2] == gui_desktop.wl_frame_id {
         gui_desktop.wl_frame_available = true
-        redraw = gui_desktop.wl_present_pending && !gui.hidden
+        redraw = (gui_desktop.wl_present_pending || gui.wake_delay > 0) && !gui.hidden
     } else if object == gui_desktop.wl_barrier && opcode == 0 {
         gui_desktop.wl_barrier = 0
     } else if object == gui_desktop.wl_registry && opcode == 0 && size >= 24 && words[3] > 0 && words[3] <= u32(size - 20) {

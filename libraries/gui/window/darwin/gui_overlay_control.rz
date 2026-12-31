@@ -29,7 +29,7 @@ func gui_set_overlay_keyboard(interactive bool) bool {
 }
 
 func gui_request_redraw() {
-    if gui.wake_delay <= 0 || gui.wake_delay > 16 {
-        gui.wake_delay = 16
+    if gui.wake_delay <= 0 || gui.wake_delay > 4 {
+        gui.wake_delay = 4
     }
 }
