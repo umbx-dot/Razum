@@ -1,0 +1,228 @@
+import (
+    gui.state
+    gui.wire
+    linux
+    text
+)
+
+func gui_wl_hypr_query(command string, reply []char) i32 {
+    var runtime [96]char
+    var sig [96]char
+    if environment_value("XDG_RUNTIME_DIR", runtime) <= 0 || environment_value("HYPRLAND_INSTANCE_SIGNATURE", sig) <= 0 {
+        return 0
+    }
+    var path [108]char
+    copy(path, runtime)
+    concat(path, "/hypr/")
+    concat(path, sig)
+    concat(path, "/.socket.sock")
+    var fd int = gui_connect(path)
+    if fd < 0 {
+        return 0
+    }
+    var total int = length(command)
+    var sent int = 0
+    for sent < total {
+        var n int = system_call(SYS_WRITE, fd, int(&command[sent]), total - sent, 0)
+        if n <= 0 {
+            break
+        }
+        sent += n
+    }
+    var got i32 = 0
+    if sent == total {
+        var cap i32 = i32(reply.length) - 1
+        for got < cap {
+            var n2 int = system_call(SYS_READ, fd, int(&reply[got]), cap - got, 0)
+            if n2 <= 0 {
+                break
+            }
+            got += i32(n2)
+        }
+    }
+    if reply.length > 0 {
+        reply[got] = "\0"
+    }
+    system_call(SYS_CLOSE, fd, 0, 0, 0)
+    return got
+}
+
+func gui_wl_find_sub(buf []char, from i32, limit i32, needle string) i32 {
+    var nlen i32 = i32(length(needle))
+    if nlen <= 0 || from < 0 || limit - from < nlen {
+        return -1
+    }
+    for i := from; i <= limit - nlen; i++ {
+        var ok bool = true
+        for j := i32(0); j < nlen; j++ {
+            if buf[i + j] != needle[j] {
+                ok = false
+                break
+            }
+        }
+        if ok {
+            return i32(i)
+        }
+    }
+    return -1
+}
+
+func gui_wl_json_int(buf []char, from i32, limit i32, key string, found *bool) i32 {
+    var pos i32 = gui_wl_find_sub(buf, from, limit, key)
+    if pos < 0 {
+        *found = false
+        return 0
+    }
+    var i i32 = pos + i32(length(key))
+    for i < limit && (buf[i] == " " || buf[i] == "\t" || buf[i] == ":" || buf[i] == "\n" || buf[i] == "\r") {
+        i++
+    }
+    var neg bool = false
+    if i < limit && buf[i] == "-" {
+        neg = true
+        i++
+    }
+    var val i32 = 0
+    var digits i32 = 0
+    for i < limit && buf[i] >= "0" && buf[i] <= "9" {
+        val = val * 10 + i32(buf[i]) - 48
+        digits++
+        i++
+    }
+    *found = digits > 0
+    return neg ? -val : val
+}
+
+func gui_wl_json_str(buf []char, from i32, limit i32, key string, out []char) bool {
+    var pos i32 = gui_wl_find_sub(buf, from, limit, key)
+    if pos < 0 {
+        return false
+    }
+    var i i32 = pos + i32(length(key))
+    for i < limit && buf[i] != "\"" {
+        i++
+    }
+    if i >= limit {
+        return false
+    }
+    i++
+    var k i32 = 0
+    for i < limit && buf[i] != "\"" && k < i32(out.length) - 1 {
+        out[k] = buf[i]
+        k++
+        i++
+    }
+    out[k] = "\0"
+    return k > 0
+}
+
+func gui_wl_find_client_monitor(target string) i32 {
+    if length(target) <= 0 {
+        return -1
+    }
+    var buf [32768]char
+    var n i32 = gui_wl_hypr_query("j/clients", buf)
+    if n <= 0 {
+        return -1
+    }
+    var hit i32 = gui_wl_find_sub(buf, 0, n, target)
+    if hit < 0 {
+        return -1
+    }
+    var obj_start i32 = hit
+    var depth i32 = 0
+    for obj_start > 0 {
+        if buf[obj_start] == "}" {
+            depth++
+        } else if buf[obj_start] == "{" {
+            if depth == 0 {
+                break
+            }
+            depth--
+        }
+        obj_start--
+    }
+    var ok bool = false
+    var mid i32 = gui_wl_json_int(buf, obj_start, hit + 256 < n ? hit + 256 : n, "\"monitor\":", &ok)
+    return ok ? mid : -1
+}
+
+func gui_wl_hypr_resolve_monitor(out []char) bool {
+    out[0] = "\0"
+    if gui.target_monitor[0] != "\0" {
+        copy(out, gui.target_monitor)
+        return true
+    }
+    var want_id i32 = gui.target_window[0] != "\0" ? gui_wl_find_client_monitor(gui.target_window) : -1
+    var buf [16384]char
+    var n i32 = gui_wl_hypr_query("j/monitors", buf)
+    if n <= 0 {
+        return false
+    }
+    var pos i32 = 0
+    for pos < n {
+        for pos < n && buf[pos] != "{" {
+            pos++
+        }
+        if pos >= n {
+            break
+        }
+        var obj_start i32 = pos
+        var depth i32 = 0
+        var in_str bool = false
+        for pos < n {
+            var ch char = buf[pos]
+            if ch == "\"" && (pos == 0 || buf[pos - 1] != "\\") {
+                in_str = !in_str
+            } else if !in_str {
+                if ch == "{" {
+                    depth++
+                } else if ch == "}" {
+                    depth--
+                    if depth == 0 {
+                        pos++
+                        break
+                    }
+                }
+            }
+            pos++
+        }
+        var end i32 = pos
+        var ok_id bool = false
+        var mid i32 = gui_wl_json_int(buf, obj_start, end, "\"id\":", &ok_id)
+        var name [32]char
+        if ok_id && gui_wl_json_str(buf, obj_start, end, "\"name\":", name) {
+            if want_id >= 0 && mid == want_id {
+                copy(out, name)
+                return true
+            }
+            if want_id < 0 {
+                var ok_x bool = false
+                var ok_y bool = false
+                var mx i32 = gui_wl_json_int(buf, obj_start, end, "\"x\":", &ok_x)
+                var my i32 = gui_wl_json_int(buf, obj_start, end, "\"y\":", &ok_y)
+                if ok_x && ok_y && mx == 0 && my == 0 {
+                    copy(out, name)
+                    return true
+                }
+            }
+        }
+    }
+    return false
+}
+
+func gui_wl_pick_output() u32 {
+    if gui_desktop.wl_output_count <= 0 {
+        return 0
+    }
+    var mon_name [32]char
+    if !gui_wl_hypr_resolve_monitor(mon_name) {
+        return 0
+    }
+    for i := i32(0); i < gui_desktop.wl_output_count; i++ {
+        if equals(gui_desktop.wl_output_names[i], mon_name) {
+            return gui_desktop.wl_outputs[i]
+        }
+    }
+    return 0
+}

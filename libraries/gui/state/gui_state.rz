@@ -81,6 +81,8 @@ type GuiState struct {
     hotkey_modifiers u32
     hotkey_custom bool
     hotkey_triggered bool
+    target_monitor [32]char
+    target_window [64]char
     hidden bool
     transparent bool
     click_through bool

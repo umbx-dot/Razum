@@ -2,7 +2,16 @@ import (
     gui.state
     gui.wayland
     gui.x11
+    text
 )
+
+func gui_set_overlay_monitor(name string) {
+    copy(gui.target_monitor, name)
+}
+
+func gui_set_overlay_target_window(name string) {
+    copy(gui.target_window, name)
+}
 
 func gui_set_overlay_hotkey(key i32, modifiers u32, custom bool) bool {
     gui.hotkey_key = key

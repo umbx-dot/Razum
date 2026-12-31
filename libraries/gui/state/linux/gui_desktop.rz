@@ -68,6 +68,9 @@ type GuiDesktop struct {
     overlay_input_count i32
     overlay_input_rects [16]GuiInputRect
     wl_output u32
+    wl_outputs [8]u32
+    wl_output_names [8][32]char
+    wl_output_count i32
     wl_shm u32
     wl_seat u32
     wl_shell u32

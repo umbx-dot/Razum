@@ -34,8 +34,18 @@ func gui_wl_event() bool {
             gui_desktop.wl_subcompositor = gui_wl_bind(words[2], name, 1)
         } else if equals(name, "wp_viewporter") && gui_desktop.wl_viewporter == 0 {
             gui_desktop.wl_viewporter = gui_wl_bind(words[2], name, 1)
-        } else if equals(name, "wl_output") && gui_desktop.wl_output == 0 {
-            gui_desktop.wl_output = gui_wl_bind(words[2], name, 1)
+        } else if equals(name, "wl_output") {
+            var ov u32 = words[4 + (words[3] + 3) / 4]
+            var bind_v u32 = ov >= 4 ? 4 : ov
+            var oid u32 = gui_wl_bind(words[2], name, bind_v)
+            if gui_desktop.wl_output == 0 {
+                gui_desktop.wl_output = oid
+            }
+            if oid != 0 && gui_desktop.wl_output_count < 8 {
+                gui_desktop.wl_outputs[gui_desktop.wl_output_count] = oid
+                gui_desktop.wl_output_names[gui_desktop.wl_output_count][0] = "\0"
+                gui_desktop.wl_output_count++
+            }
         } else if equals(name, "wl_shm") && gui_desktop.wl_shm == 0 {
             gui_desktop.wl_shm = gui_wl_bind(words[2], name, 1)
         } else if equals(name, "wl_seat") && gui_desktop.wl_seat == 0 {
@@ -124,6 +134,21 @@ func gui_wl_event() bool {
         }
     } else if object == gui_desktop.wl_window && opcode == 1 {
         gui.quit = true
+    } else if opcode == 4 && size >= 16 && words[2] > 0 && words[2] <= u32(size - 12) {
+        for i := i32(0); i < gui_desktop.wl_output_count; i++ {
+            if object == gui_desktop.wl_outputs[i] {
+                var oname *char = (*char)(&words[3])
+                var nlen i32 = i32(words[2]) - 1
+                if nlen > 31 {
+                    nlen = 31
+                }
+                for k := i32(0); k < nlen; k++ {
+                    gui_desktop.wl_output_names[i][k] = oname[k]
+                }
+                gui_desktop.wl_output_names[i][nlen] = "\0"
+                break
+            }
+        }
     } else if opcode == 0 {
         for i := i32(0); i < gui_desktop.wl_buffers.length; i++ {
             if object == gui_desktop.wl_buffers[i].id {

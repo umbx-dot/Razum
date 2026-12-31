@@ -9,7 +9,7 @@ func gui_wl_layer_create() bool {
     words[0] = gui_desktop.wl_layer_shell
     words[2] = gui_desktop.wl_layer_surface
     words[3] = gui_desktop.wl_surface
-    words[4] = 0
+    words[4] = gui_wl_pick_output()
     words[5] = 3
     var bytes *byte = (*byte)(&words[0])
     var at i32 = gui_wl_put_text(bytes, 24, "razum-overlay")

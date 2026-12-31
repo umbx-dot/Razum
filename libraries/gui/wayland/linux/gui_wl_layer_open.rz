@@ -9,6 +9,19 @@ func gui_wl_layer_open(title string) bool {
     if !gui_wl_connect() || gui_desktop.wl_layer_shell == 0 {
         return false
     }
+    if gui_desktop.wl_output_count > 0 {
+        gui_desktop.wl_barrier = gui_desktop.wl_next
+        gui_desktop.wl_next++
+        var osync [3]u32 = {0, 0, gui_desktop.wl_barrier}
+        if gui_wl_request(1, 0, osync) {
+            var oend int = time_monotonic_ns() + 1000000000
+            for !gui.quit && gui_desktop.wl_barrier != 0 && time_monotonic_ns() < oend {
+                if gui_poll_event(20) > 0 {
+                    gui_wl_event()
+                }
+            }
+        }
+    }
     if gui.hotkey_key != 0 && gui_desktop.wl_shortcut_manager == 0 {
         return false
     }
