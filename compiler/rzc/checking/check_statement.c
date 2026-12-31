@@ -564,7 +564,13 @@ void check_block_statements(Checker *checker, Statement *statement) {
                 }
                 changed = true;
             }
-            if (child->kind == STATEMENT_DECLARATION || was_multi) {
+            bool keep_in_block = child->kind == STATEMENT_DECLARATION || was_multi ||
+                                 (child->kind == STATEMENT_ASSIGNMENT &&
+                                  child->assignment.target != NULL &&
+                                  child->assignment.target->type == TYPE_STRING &&
+                                  child->assignment.value != NULL &&
+                                  owned_string(child->assignment.value->shape));
+            if (keep_in_block) {
                 for (int item = 0; item < pending.count; item++) {
                     arena_list_push(&rebuilt, pending.items[item]);
                 }
