@@ -6,25 +6,47 @@ import (
     time
 )
 
+func gui_wl_connect_fallback() int {
+    var uid [32]char
+    if environment_value("SUDO_UID", uid) <= 0 {
+        copy(uid, "1000")
+    }
+    var names [3]string = {"wayland-1", "wayland-0", "wayland-2"}
+    for i := i32(0); i < 3; i++ {
+        var path [108]char
+        copy(path, "/run/user/")
+        concat(path, uid)
+        concat(path, "/")
+        concat(path, names[i])
+        var fd int = gui_connect(path)
+        if fd >= 0 {
+            return fd
+        }
+    }
+    return -1
+}
+
 func gui_wl_connect() bool {
     var display [108]char
-    if environment_value("WAYLAND_DISPLAY", display) <= 0 {
-        return false
-    }
-    var path [108]char
-    if display[0] == "/" {
-        copy(path, display)
-    } else {
-        if environment_value("XDG_RUNTIME_DIR", path) <= 0 || length(path) + 1 + length(display) >= path.length {
-            return false
+    var fd int = -1
+    if environment_value("WAYLAND_DISPLAY", display) > 0 {
+        var path [108]char
+        if display[0] == "/" {
+            copy(path, display)
+            fd = gui_connect(path)
+        } else if environment_value("XDG_RUNTIME_DIR", path) > 0 && length(path) + 1 + length(display) < path.length {
+            concat(path, "/")
+            concat(path, display)
+            fd = gui_connect(path)
         }
-        concat(path, "/")
-        concat(path, display)
     }
-    gui_desktop.socket = gui_connect(path)
-    if gui_desktop.socket < 0 {
+    if fd < 0 {
+        fd = gui_wl_connect_fallback()
+    }
+    if fd < 0 {
         return false
     }
+    gui_desktop.socket = fd
     gui_desktop.wl_registry = 2
     gui_desktop.wl_barrier = 3
     gui_desktop.wl_next = 4

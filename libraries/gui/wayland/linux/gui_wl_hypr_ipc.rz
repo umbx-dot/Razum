@@ -5,17 +5,69 @@ import (
     text
 )
 
-func gui_wl_hypr_send(command string, reply []char) bool {
+func gui_wl_hypr_socket_path(out []char) bool {
+    out[0] = "\0"
     var runtime [96]char
     var sig [96]char
-    if environment_value("XDG_RUNTIME_DIR", runtime) <= 0 || environment_value("HYPRLAND_INSTANCE_SIGNATURE", sig) <= 0 {
+    if environment_value("XDG_RUNTIME_DIR", runtime) > 0 && environment_value("HYPRLAND_INSTANCE_SIGNATURE", sig) > 0 {
+        copy(out, runtime)
+        concat(out, "/hypr/")
+        concat(out, sig)
+        concat(out, "/.socket.sock")
+        return true
+    }
+    var uid [32]char
+    if environment_value("SUDO_UID", uid) <= 0 {
+        copy(uid, "1000")
+    }
+    var base [96]char
+    copy(base, "/run/user/")
+    concat(base, uid)
+    concat(base, "/hypr")
+    var dfd int = system_call(SYS_OPENAT, AT_FDCWD, int(&base[0]), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0)
+    if dfd < 0 {
         return false
     }
+    var dents [4096]char
+    var found bool = false
+    for !found {
+        var got int = system_call(SYS_GETDENTS64, dfd, int(&dents[0]), dents.length, 0)
+        if got <= 0 {
+            break
+        }
+        var at int = 0
+        for at < got {
+            var reclen int = LINUX_BIG_ENDIAN ? int(byte(dents[at + 16])) << 8 | int(byte(dents[at + 17])) : int(byte(dents[at + 16])) | int(byte(dents[at + 17])) << 8
+            if reclen <= 0 {
+                break
+            }
+            var name *char = &dents[at + 19]
+            if name[0] != "." && name[0] != "\0" {
+                var cand [108]char
+                copy(cand, base)
+                concat(cand, "/")
+                concat(cand, string(name))
+                concat(cand, "/.socket.sock")
+                var test_fd int = gui_connect(cand)
+                if test_fd >= 0 {
+                    system_call(SYS_CLOSE, test_fd, 0, 0, 0)
+                    copy(out, cand)
+                    found = true
+                    break
+                }
+            }
+            at += reclen
+        }
+    }
+    system_call(SYS_CLOSE, dfd, 0, 0, 0)
+    return found
+}
+
+func gui_wl_hypr_send(command string, reply []char) bool {
     var path [108]char
-    copy(path, runtime)
-    concat(path, "/hypr/")
-    concat(path, sig)
-    concat(path, "/.socket.sock")
+    if !gui_wl_hypr_socket_path(path) {
+        return false
+    }
     var fd int = gui_connect(path)
     if fd < 0 {
         return false

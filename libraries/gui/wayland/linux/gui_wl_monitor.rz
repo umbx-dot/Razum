@@ -6,16 +6,10 @@ import (
 )
 
 func gui_wl_hypr_query(command string, reply []char) i32 {
-    var runtime [96]char
-    var sig [96]char
-    if environment_value("XDG_RUNTIME_DIR", runtime) <= 0 || environment_value("HYPRLAND_INSTANCE_SIGNATURE", sig) <= 0 {
+    var path [108]char
+    if !gui_wl_hypr_socket_path(path) {
         return 0
     }
-    var path [108]char
-    copy(path, runtime)
-    concat(path, "/hypr/")
-    concat(path, sig)
-    concat(path, "/.socket.sock")
     var fd int = gui_connect(path)
     if fd < 0 {
         return 0
