@@ -11,6 +11,7 @@ func gui_render() {
     gui_fill_pixels((*u32)(gui.pixels), gui.buffer_width * gui.buffer_height, gui.transparent ? 0 : gui.theme.background)
     var area GuiClip = {0, 0, gui.buffer_width, gui.buffer_height}
     gui_clip = area
+    gui_clip_depth = 0
     for i := i32(0); i < gui.command_count; i++ {
         var cmd *GuiCommand = &gui.commands[i]
         if cmd.kind == GUI_FILL || cmd.kind == GUI_CIRCLE || cmd.kind == GUI_STROKE {
@@ -31,16 +32,31 @@ func gui_render() {
         } else if cmd.kind == GUI_TEXT {
             gui_text_layout(cmd.font, cmd.text_start, cmd.text_length, cmd.wrap ? cmd.width : 0, i32(cmd.x), i32(cmd.y), cmd.color, true)
         } else if cmd.kind == GUI_CLIP {
+            if gui_clip_depth < 16 {
+                gui_clip_stack[gui_clip_depth] = gui_clip
+                gui_clip_depth++
+            }
             var left i32 = i32(cmd.x)
             var top i32 = i32(cmd.y)
             var right i32 = i32(cmd.x + cmd.width)
             var bottom i32 = i32(cmd.y + cmd.height)
-            gui_clip.left = left > 0 ? left : 0
-            gui_clip.top = top > 0 ? top : 0
-            gui_clip.right = right < area.right ? right : area.right
-            gui_clip.bottom = bottom < area.bottom ? bottom : area.bottom
+            gui_clip.left = left > gui_clip.left ? left : gui_clip.left
+            gui_clip.top = top > gui_clip.top ? top : gui_clip.top
+            gui_clip.right = right < gui_clip.right ? right : gui_clip.right
+            gui_clip.bottom = bottom < gui_clip.bottom ? bottom : gui_clip.bottom
+            if gui_clip.right < gui_clip.left {
+                gui_clip.right = gui_clip.left
+            }
+            if gui_clip.bottom < gui_clip.top {
+                gui_clip.bottom = gui_clip.top
+            }
         } else if cmd.kind == GUI_UNCLIP {
-            gui_clip = area
+            if gui_clip_depth > 0 {
+                gui_clip_depth--
+                gui_clip = gui_clip_stack[gui_clip_depth]
+            } else {
+                gui_clip = area
+            }
         }
     }
 }

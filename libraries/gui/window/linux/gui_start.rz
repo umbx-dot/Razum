@@ -1,6 +1,7 @@
 import (
     gui.state
     gui.theme
+    gui.typography
     time
 )
 
@@ -18,8 +19,12 @@ func gui_start() bool {
     gui.last_counter = time_monotonic_ns()
     gui.line_heights[GUI_BODY] = 18
     gui.line_heights[GUI_STRONG] = 18
-    gui.line_heights[GUI_SMALL] = 14
+    gui.line_heights[GUI_SMALL] = 15
     gui.line_heights[GUI_HEADING] = 24
     gui_set_dark(false)
-    return gui.commands != nil && gui.text != nil && gui.hover != nil && gui.motion != nil
+    if gui.commands == nil || gui.text == nil || gui.hover == nil || gui.motion == nil {
+        return false
+    }
+    gui_load_default_font()
+    return true
 }

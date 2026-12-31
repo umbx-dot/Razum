@@ -11,14 +11,15 @@ func gui_font_cached_glyph(role i32, codepoint i32) *GuiFontGlyph {
     *cached = empty
     cached.key = key
     var metric i32 = glyph < gui_font_face.metric_count ? glyph : gui_font_face.metric_count - 1
-    var advance float = gui_font_u16(gui_font_face.data, gui_font_face.metrics.offset + metric * 4) * gui_font_scales[role]
+    var bold bool = role == 1
+    var advance float = gui_font_u16(gui_font_face.data, gui_font_face.metrics.offset + metric * 4) * gui_font_scales[role] + (bold ? 0.55 : 0.0)
     cached.advance = advance < 256 ? advance : 256
     gui_font_outline.count = 0
     gui_font_outline.glyphs = 0
     gui_font_outline.valid = true
     var scale float = gui_font_scales[role]
     var transform GuiFontTransform = {scale, 0, 0, -scale, 0, 0}
-    if !gui_font_glyph_outline(gui_font_outline, glyph, transform, 0) || !gui_font_mask(gui_font_outline, cached) {
+    if !gui_font_glyph_outline(gui_font_outline, glyph, transform, 0) || !gui_font_mask(gui_font_outline, cached, bold) {
         free(cached.pixels)
         cached.pixels = nil
         cached.width = -1

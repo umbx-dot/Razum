@@ -2,7 +2,7 @@ import (
     math.real
 )
 
-func gui_font_mask(outline *GuiFontOutline, glyph *GuiFontGlyph) bool {
+func gui_font_mask(outline *GuiFontOutline, glyph *GuiFontGlyph, bold bool) bool {
     if outline.count == 0 {
         return true
     }
@@ -22,9 +22,10 @@ func gui_font_mask(outline *GuiFontOutline, glyph *GuiFontGlyph) bool {
         top = top < min_y ? top : min_y
         bottom = bottom > max_y ? bottom : max_y
     }
+    var pad_r float = bold ? 1.0 : 0.0
     glyph.left = i32(floor(left))
     glyph.top = i32(floor(top))
-    glyph.width = i32(ceil(right)) - glyph.left
+    glyph.width = i32(ceil(right + pad_r)) - glyph.left
     glyph.height = i32(ceil(bottom)) - glyph.top
     if glyph.width <= 0 || glyph.height <= 0 {
         return true
@@ -36,6 +37,7 @@ func gui_font_mask(outline *GuiFontOutline, glyph *GuiFontGlyph) bool {
     if glyph.pixels == nil {
         return false
     }
+    var extra_sub i32 = bold ? 2 : 0
     for row := i32(0); row < glyph.height * 4; row++ {
         var y float = glyph.top + (float(row) + 0.5) * 0.25
         var count i32 = gui_font_crossings(outline, y)
@@ -52,13 +54,15 @@ func gui_font_mask(outline *GuiFontOutline, glyph *GuiFontGlyph) bool {
             winding += outline.crossings[i].step
             if winding == 0 && x > begin {
                 var start i32 = i32(ceil((begin - glyph.left) * 4 - 0.5))
-                var stop i32 = i32(ceil((x - glyph.left) * 4 - 0.5))
+                var stop i32 = i32(ceil((x - glyph.left) * 4 - 0.5)) + extra_sub
                 start = start < 0 ? 0 : start
                 stop = stop > glyph.width * 4 ? glyph.width * 4 : stop
                 var base i32 = row / 4 * glyph.width
                 for subpixel := i32(start); subpixel < stop; subpixel++ {
                     var pixel i32 = base + subpixel / 4
-                    glyph.pixels[pixel] = byte(glyph.pixels[pixel] + 1)
+                    if glyph.pixels[pixel] < 16 {
+                        glyph.pixels[pixel] = byte(glyph.pixels[pixel] + 1)
+                    }
                 }
             }
         }

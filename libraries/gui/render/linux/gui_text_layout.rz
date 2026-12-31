@@ -16,11 +16,28 @@ func gui_text_layout(font i32, start i32, length i32, max_width float, x i32, y 
     var row i32 = 0
     for i := i32(0); i < length; i++ {
         var character u16 = gui.text[start + i]
-        if character == 10 || column == columns {
+        if character == 10 {
             widest = column > widest ? column : widest
             column = 0
             row++
-            if character == 10 || character == 32 {
+            continue
+        }
+        if character != 32 && column > 0 && max_width > 0 && (i == 0 || gui.text[start + i - 1] == 32 || gui.text[start + i - 1] == 10) {
+            var wlen i32 = 0
+            for j := i; j < length && gui.text[start + j] != 32 && gui.text[start + j] != 10; j++ {
+                wlen++
+            }
+            if wlen > 0 && column + wlen > columns && wlen <= columns {
+                widest = column > widest ? column : widest
+                column = 0
+                row++
+            }
+        }
+        if column == columns {
+            widest = column > widest ? column : widest
+            column = 0
+            row++
+            if character == 32 {
                 continue
             }
         }

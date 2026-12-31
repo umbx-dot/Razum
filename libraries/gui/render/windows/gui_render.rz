@@ -10,6 +10,11 @@ func gui_render() {
     if graphics == 0 {
         return
     }
+    var clip_stack [16]RectF
+    var clip_has [16]bool
+    var clip_depth i32 = 0
+    var cur_clip RectF
+    var has_clip bool = false
     GdipGraphicsClear(graphics, gui.transparent ? u32(0) : gui.theme.background)
     for i := i32(0); i < gui.command_count; i++ {
         var command *GuiCommand = &gui.commands[i]
@@ -77,9 +82,51 @@ func gui_render() {
             GdipSetSolidFillColor(gui.brush, command.color)
             GdipDrawString(graphics, &gui.text[command.text_start], command.text_length, gui.fonts[command.font], layout, command.wrap ? gui.wrap_format : gui.format, gui.brush)
         } else if kind == GUI_CLIP {
-            GdipSetClipRect(graphics, x, y, width, height, 0)
+            if clip_depth < 16 {
+                clip_stack[clip_depth] = cur_clip
+                clip_has[clip_depth] = has_clip
+                clip_depth++
+            }
+            var nx f32 = x
+            var ny f32 = y
+            var nr f32 = x + width
+            var nb f32 = y + height
+            if has_clip {
+                if cur_clip.x > nx {
+                    nx = cur_clip.x
+                }
+                if cur_clip.y > ny {
+                    ny = cur_clip.y
+                }
+                var cr f32 = cur_clip.x + cur_clip.width
+                var cb f32 = cur_clip.y + cur_clip.height
+                if cr < nr {
+                    nr = cr
+                }
+                if cb < nb {
+                    nb = cb
+                }
+            }
+            cur_clip.x = nx
+            cur_clip.y = ny
+            cur_clip.width = nr > nx ? nr - nx : f32(0)
+            cur_clip.height = nb > ny ? nb - ny : f32(0)
+            has_clip = true
+            GdipSetClipRect(graphics, cur_clip.x, cur_clip.y, cur_clip.width, cur_clip.height, 0)
         } else if kind == GUI_UNCLIP {
-            GdipResetClip(graphics)
+            if clip_depth > 0 {
+                clip_depth--
+                cur_clip = clip_stack[clip_depth]
+                has_clip = clip_has[clip_depth]
+                if has_clip {
+                    GdipSetClipRect(graphics, cur_clip.x, cur_clip.y, cur_clip.width, cur_clip.height, 0)
+                } else {
+                    GdipResetClip(graphics)
+                }
+            } else {
+                has_clip = false
+                GdipResetClip(graphics)
+            }
         }
     }
 }

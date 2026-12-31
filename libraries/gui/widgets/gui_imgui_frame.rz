@@ -1,0 +1,128 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.editing
+)
+
+func gui_draw_bevel_rect(x float, y float, w float, h float, fill u32, border u32) {
+    if w < 1.0 || h < 1.0 {
+        return
+    }
+    gui_fill(x, y, w, h, 0, u32(4278190080))
+    if w >= 2.0 && h >= 2.0 {
+        gui_fill(x + 1.0, y + 1.0, w - 2.0, h - 2.0, 0, border)
+    }
+    if w >= 4.0 && h >= 4.0 {
+        gui_fill(x + 2.0, y + 2.0, w - 4.0, h - 4.0, 0, fill)
+    }
+}
+
+func gui_draw_arrow_down(cx float, cy float, half_w float, color u32) {
+    var rows i32 = i32(half_w)
+    if rows < 2 {
+        rows = 2
+    }
+    var top float = cy - float(rows) * 0.5
+    for r := i32(0); r < rows; r++ {
+        var span float = float(rows - r) * 2.0 - 1.0
+        gui_fill(cx - span * 0.5, top + float(r), span, 1.0, 0, color)
+    }
+}
+
+func gui_draw_arrow_up(cx float, cy float, half_w float, color u32) {
+    var rows i32 = i32(half_w)
+    if rows < 2 {
+        rows = 2
+    }
+    var top float = cy - float(rows) * 0.5
+    for r := i32(0); r < rows; r++ {
+        var span float = float(r + 1) * 2.0 - 1.0
+        gui_fill(cx - span * 0.5, top + float(r), span, 1.0, 0, color)
+    }
+}
+
+func gui_draw_text_clipped(x float, y float, w float, h float, font i32, text string, color u32) {
+    if text.length <= 0 || w <= 2.0 || h <= 2.0 {
+        return
+    }
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    if length <= 0 {
+        return
+    }
+    var line float = gui.line_heights[font]
+    var ty float = y + (h - line) * 0.5
+    gui_push(GUI_CLIP, x, y, w, h, 0)
+    gui_text_at(x, ty, font, start, length, color)
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+}
+
+func gui_draw_text_wrapped(x float, y float, max_w float, max_h float, font i32, text string, color u32) float {
+    if text.length <= 0 || max_w <= 4.0 || max_h <= 2.0 {
+        return 0.0
+    }
+    var start i32 = gui.text_used
+    var length i32 = gui_wide(text, -1)
+    if length <= 0 {
+        return 0.0
+    }
+    _ = gui_measure(font, start, length, max_w)
+    var total_h float = gui.measured_height
+    gui_push(GUI_CLIP, x, y, max_w, max_h, 0)
+    var idx i32 = gui_push(GUI_TEXT, x, y, max_w, max_h, color)
+    gui.commands[idx].font = font
+    gui.commands[idx].text_start = start
+    gui.commands[idx].text_length = length
+    gui.commands[idx].wrap = true
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+    return total_h
+}
+
+func gui_fieldset_begin(x float, y float, w float, h float, title string, fill u32, border u32, title_color u32) {
+    var top float = y + 6.0
+    var bh float = h - 6.0
+    if bh < 12.0 {
+        bh = 12.0
+    }
+    var black u32 = u32(4278190080)
+    gui_fill(x + 2.0, top + 2.0, w - 4.0, bh - 4.0, 0, fill)
+    gui_fill(x, top, 1.0, bh, 0, black)
+    gui_fill(x + w - 1.0, top, 1.0, bh, 0, black)
+    gui_fill(x, top + bh - 1.0, w, 1.0, 0, black)
+    gui_fill(x + 1.0, top + 1.0, 1.0, bh - 2.0, 0, border)
+    gui_fill(x + w - 2.0, top + 1.0, 1.0, bh - 2.0, 0, border)
+    gui_fill(x + 1.0, top + bh - 2.0, w - 2.0, 1.0, 0, border)
+    var tw float = title.length > 0 ? gui_measure_text(GUI_SMALL, title) : 0.0
+    if tw > 0.0 {
+        var gap_l float = 10.0
+        var gap_r float = gap_l + tw + 10.0
+        if gap_r > w - 8.0 {
+            gap_r = w - 8.0
+        }
+        gui_fill(x, top, gap_l, 1.0, 0, black)
+        gui_fill(x + 1.0, top + 1.0, gap_l - 1.0, 1.0, 0, border)
+        gui_fill(x + gap_r, top, w - gap_r, 1.0, 0, black)
+        gui_fill(x + gap_r, top + 1.0, w - gap_r - 1.0, 1.0, 0, border)
+        var line float = gui.line_heights[GUI_SMALL]
+        var ty float = top - line * 0.5 + 1.0
+        gui_push(GUI_CLIP, x + gap_l + 2.0, y - 2.0, gap_r - gap_l - 4.0, line + 4.0, 0)
+        gui_draw_text(x + gap_l + 5.0, ty, GUI_SMALL, title, title_color)
+        gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+    } else {
+        gui_fill(x, top, w, 1.0, 0, black)
+        gui_fill(x + 1.0, top + 1.0, w - 2.0, 1.0, 0, border)
+    }
+    gui_push(GUI_CLIP, x + 3.0, top + 6.0, w - 6.0, bh - 9.0, 0)
+}
+
+func gui_fieldset_end() {
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+}
+
+func gui_window_frame(x float, y float, w float, h float, fill u32, border u32, accent u32) {
+    gui_draw_bevel_rect(x, y, w, h, fill, border)
+    gui_fill(x + 2.0, y + 2.0, w - 4.0, 2.0, 0, accent)
+}

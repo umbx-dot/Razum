@@ -1,0 +1,197 @@
+import (
+    gui.state
+    gui.theme
+    gui.typography
+    gui.draw
+    gui.input
+    gui.editing
+)
+
+func gui_ui_hit(x float, y float, w float, h float) bool {
+    return gui.mouse_x >= x && gui.mouse_x < x + w && gui.mouse_y >= y && gui.mouse_y < y + h
+}
+
+func gui_ui_checkbox(x float, y float, w float, label string, value *bool, accent u32, bg u32, hover_bg u32, border u32, text_on u32, text_off u32) bool {
+    var row_h float = 18.0
+    var box float = 13.0
+    var hov bool = gui_ui_hit(x, y, w, row_h)
+    if hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var clicked bool = hov && gui_mouse_button_clicked(GUI_MOUSE_LEFT)
+    var by float = y + (row_h - box) * 0.5
+    var fill u32 = hov ? hover_bg : bg
+    gui_draw_bevel_rect(x, by, box, box, fill, border)
+    if *value {
+        gui_fill(x + 3.0, by + 3.0, box - 6.0, box - 6.0, 0, accent)
+        gui_fill(x + 3.0, by + 3.0, box - 6.0, 1.0, 0, gui_mix(accent, u32(4294967295), 0.25))
+    }
+    var col u32 = *value || hov ? text_on : text_off
+    var lw float = w - box - 7.0
+    if lw > 4.0 && label.length > 0 {
+        gui_draw_text_clipped(x + box + 7.0, y, lw, row_h, GUI_SMALL, label, col)
+    }
+    if clicked {
+        *value = !*value
+        return true
+    }
+    return false
+}
+
+func gui_ui_button(x float, y float, w float, h float, label string, enabled bool, selected bool, accent u32, bg u32, hover_bg u32, border u32, text_on u32, text_off u32) bool {
+    var hov bool = enabled && gui_ui_hit(x, y, w, h)
+    if hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var fill u32 = bg
+    var bcol u32 = border
+    if selected {
+        fill = gui_mix(bg, accent, 0.28)
+        bcol = gui_mix(border, accent, 0.65)
+    } else if hov {
+        fill = hover_bg
+        bcol = gui_mix(border, text_on, 0.20)
+    }
+    gui_draw_bevel_rect(x, y, w, h, fill, bcol)
+    if selected {
+        gui_fill(x + 2.0, y + 2.0, w - 4.0, 1.0, 0, accent)
+    }
+    var tcol u32 = enabled ? (selected || hov ? text_on : text_off) : gui_fade(text_off, 0.55)
+    var tw float = gui_measure_text(GUI_SMALL, label)
+    var line float = gui.line_heights[GUI_SMALL]
+    var tx float = x + (w - tw) * 0.5
+    if tx < x + 4.0 {
+        tx = x + 4.0
+    }
+    gui_push(GUI_CLIP, x + 3.0, y + 1.0, w - 6.0, h - 2.0, 0)
+    gui_draw_text(tx, y + (h - line) * 0.5, GUI_SMALL, label, tcol)
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+    return hov && gui_mouse_button_clicked(GUI_MOUSE_LEFT)
+}
+
+func gui_ui_swatch(x float, y float, size float, color_argb u32, border u32, hover_border u32) bool {
+    var hov bool = gui_ui_hit(x - 1.0, y - 1.0, size + 2.0, size + 2.0)
+    if hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var bcol u32 = hov ? hover_border : border
+    gui_draw_bevel_rect(x, y, size, size, u32(4281545523), bcol)
+    if size >= 6.0 {
+        var mid float = (size - 4.0) * 0.5
+        gui_fill(x + 2.0, y + 2.0, mid, mid, 0, u32(4283782485))
+        gui_fill(x + 2.0 + mid, y + 2.0 + mid, mid, mid, 0, u32(4283782485))
+        gui_fill(x + 2.0, y + 2.0, size - 4.0, size - 4.0, 0, color_argb)
+    }
+    return hov && gui_mouse_button_clicked(GUI_MOUSE_LEFT)
+}
+
+func gui_ui_stepper_slider(ctrl_id i32, active_id *i32, x float, y float, w float, value *f32, min_v f32, max_v f32, step f32, val_text string, accent u32, bg u32, hover_bg u32, border u32, text_on u32, text_off u32) bool {
+    var h float = 16.0
+    var btn_w float = 16.0
+    var gap float = 3.0
+    var track_x float = x + btn_w + gap
+    var track_w float = w - (btn_w + gap) * 2.0
+    if track_w < 32.0 {
+        track_w = 32.0
+    }
+    var changed bool = false
+    if gui_ui_button(x, y, btn_w, h, "-", *value > min_v, false, accent, bg, hover_bg, border, text_on, text_off) {
+        var nv f32 = *value - step
+        if nv < min_v {
+            nv = min_v
+        }
+        if nv != *value {
+            *value = nv
+            changed = true
+        }
+    }
+    if gui_ui_button(track_x + track_w + gap, y, btn_w, h, "+", *value < max_v, false, accent, bg, hover_bg, border, text_on, text_off) {
+        var nv2 f32 = *value + step
+        if nv2 > max_v {
+            nv2 = max_v
+        }
+        if nv2 != *value {
+            *value = nv2
+            changed = true
+        }
+    }
+    var hov bool = gui_ui_hit(track_x, y, track_w, h)
+    if hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    if hov && gui_mouse_button_clicked(GUI_MOUSE_LEFT) {
+        *active_id = ctrl_id
+    }
+    if *active_id == ctrl_id {
+        if gui_mouse_button_down(GUI_MOUSE_LEFT) {
+            var frac float = (gui.mouse_x - track_x - 2.0) / (track_w - 4.0)
+            if frac < 0.0 {
+                frac = 0.0
+            }
+            if frac > 1.0 {
+                frac = 1.0
+            }
+            var raw float = float(min_v) + frac * (float(max_v) - float(min_v))
+            if step > 0.0 {
+                var steps float = float(i32((raw - float(min_v)) / float(step) + 0.5))
+                raw = float(min_v) + steps * float(step)
+            }
+            var clamped f32 = f32(raw)
+            if clamped < min_v {
+                clamped = min_v
+            }
+            if clamped > max_v {
+                clamped = max_v
+            }
+            if clamped != *value {
+                *value = clamped
+                changed = true
+            }
+        } else {
+            *active_id = 0
+        }
+    }
+    var bcol u32 = hov || *active_id == ctrl_id ? gui_mix(border, accent, 0.5) : border
+    gui_draw_bevel_rect(track_x, y, track_w, h, bg, bcol)
+    var frac2 float = max_v > min_v ? float(*value - min_v) / float(max_v - min_v) : 0.0
+    if frac2 < 0.0 {
+        frac2 = 0.0
+    }
+    if frac2 > 1.0 {
+        frac2 = 1.0
+    }
+    var fill_w float = (track_w - 4.0) * frac2
+    if fill_w >= 1.0 {
+        gui_fill(track_x + 2.0, y + 2.0, fill_w, h - 4.0, 0, gui_mix(bg, accent, 0.72))
+        gui_fill(track_x + 2.0, y + 2.0, fill_w, 1.0, 0, gui_mix(accent, u32(4294967295), 0.18))
+    }
+    var vw float = gui_measure_text(GUI_SMALL, val_text)
+    var line float = gui.line_heights[GUI_SMALL]
+    gui_push(GUI_CLIP, track_x + 2.0, y + 1.0, track_w - 4.0, h - 2.0, 0)
+    gui_draw_text(track_x + (track_w - vw) * 0.5, y + (h - line) * 0.5, GUI_SMALL, val_text, text_on)
+    gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+    return changed
+}
+
+func gui_ui_combo(x float, y float, w float, h float, selected_label string, open *bool, accent u32, bg u32, hover_bg u32, border u32, text_color u32, arrow_color u32) bool {
+    var hov bool = gui_ui_hit(x, y, w, h)
+    if hov {
+        gui.cursor = GUI_CURSOR_HAND
+    }
+    var fill u32 = hov || *open ? hover_bg : bg
+    var bcol u32 = *open ? gui_mix(border, accent, 0.6) : (hov ? gui_mix(border, text_color, 0.2) : border)
+    gui_draw_bevel_rect(x, y, w, h, fill, bcol)
+    gui_draw_text_clipped(x + 8.0, y, w - 24.0, h, GUI_SMALL, selected_label, text_color)
+    var ax float = x + w - 11.0
+    var ay float = y + h * 0.5 + 0.5
+    if *open {
+        gui_draw_arrow_up(ax, ay, 4.0, arrow_color)
+    } else {
+        gui_draw_arrow_down(ax, ay, 4.0, arrow_color)
+    }
+    if hov && gui_mouse_button_clicked(GUI_MOUSE_LEFT) {
+        *open = !*open
+        return true
+    }
+    return false
+}

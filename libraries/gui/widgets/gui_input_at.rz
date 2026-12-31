@@ -13,8 +13,12 @@ func gui_input_at(text []char, placeholder string, x float, y float, width float
         return false
     }
     var id i32 = gui_next_id()
-    var padding float = height <= 22 ? 6.0 : 12.0
-    var radius float = height <= 22 ? 0.0 : 8.0
+    var compact bool = height <= 24.0
+    var font i32 = compact ? GUI_SMALL : GUI_BODY
+    var prev_edit_font i32 = gui_edit_font
+    gui_edit_font = font
+    var padding float = compact ? 7.0 : 12.0
+    var radius float = compact ? 0.0 : 8.0
     var inner float = width - 2 * padding
     var hovered bool = gui_hovered(id, x, y, width, height)
     if hovered {
@@ -43,12 +47,16 @@ func gui_input_at(text []char, placeholder string, x float, y float, width float
     if focus > 0.01 && radius > 0 {
         gui_stroke(x - 3, y - 3, width + 6, height + 6, 11, 3, gui_fade(gui.theme.accent, 0.29999999999999999 * focus))
     }
-    gui_fill(x, y, width, height, radius, gui.theme.surface)
     var border u32 = gui_mix(gui_mix(gui.theme.border, gui.theme.muted, 0.5 * hover), gui.theme.accent, focus)
-    gui_stroke(x, y, width, height, radius, 1, border)
-    var line float = gui.line_heights[GUI_BODY]
+    if compact {
+        gui_draw_bevel_rect(x, y, width, height, gui.theme.surface, border)
+    } else {
+        gui_fill(x, y, width, height, radius, gui.theme.surface)
+        gui_stroke(x, y, width, height, radius, 1, border)
+    }
+    var line float = gui.line_heights[font]
     var text_y float = y + (height - line) / 2
-    gui_push(GUI_CLIP, x + 1, y, width - 2, height, 0)
+    gui_push(GUI_CLIP, x + 2, y + 1, width - 4, height - 2, 0)
     if focused && gui.caret != gui.selection_anchor {
         var caret_x float = gui_prefix_width(text, gui.caret)
         var anchor_x float = gui_prefix_width(text, gui.selection_anchor)
@@ -59,16 +67,17 @@ func gui_input_at(text []char, placeholder string, x float, y float, width float
     var start i32 = gui.text_used
     var size i32 = gui_wide(text, -1)
     if size > 0 {
-        gui_text_at(x + padding - shift, text_y, GUI_BODY, start, size, gui.theme.text)
+        gui_text_at(x + padding - shift, text_y, font, start, size, gui.theme.text)
     } else {
         start = gui.text_used
         size = gui_wide(placeholder, -1)
-        gui_text_at(x + padding, text_y, GUI_BODY, start, size, gui.theme.muted)
+        gui_text_at(x + padding, text_y, font, start, size, gui.theme.muted)
     }
     if focused && gui.caret == gui.selection_anchor && int((gui.time - gui.caret_since) * 1000) % 1060 < 530 {
         var caret_x float = x + padding - shift + gui_prefix_width(text, gui.caret)
         gui_fill(caret_x, text_y + 1, 1.5, line - 2, 0, gui.theme.text)
     }
     gui_push(GUI_UNCLIP, 0, 0, 0, 0, 0)
+    gui_edit_font = prev_edit_font
     return changed
 }

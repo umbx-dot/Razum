@@ -3,41 +3,86 @@ import (
     gui.font
 )
 
+func gui_decode_cp(start i32, length i32, index *i32) i32 {
+    var i i32 = *index
+    var cp i32 = gui.text[start + i]
+    if cp >= 55296 && cp <= 56319 && i + 1 < length {
+        var trail i32 = gui.text[start + i + 1]
+        if trail >= 56320 && trail <= 57343 {
+            cp = ((cp - 55296) << 10) + trail - 56320 + 65536
+            *index = i + 1
+        }
+    }
+    return cp
+}
+
+func gui_word_width(role i32, start i32, length i32, from i32) float {
+    var w float = 0.0
+    var j i32 = from
+    for j < length {
+        var cp i32 = gui_decode_cp(start, length, &j)
+        if cp == 32 || cp == 9 || cp == 10 || cp == 13 {
+            break
+        }
+        var g *GuiFontGlyph = gui_font_cached_glyph(role, cp)
+        w += g.advance
+        j++
+    }
+    return w
+}
+
 func gui_loaded_text_layout(role i32, start i32, length i32, max_width float, x i32, y i32, color u32, draw bool) float {
-    var widest float = 0
-    var position float = 0
+    var widest float = 0.0
+    var position float = 0.0
     var row i32 = 0
     var line_height i32 = i32(gui.line_heights[role])
     var baseline i32 = gui_font_baselines[role]
-    for index := i32(0); index < length; index++ {
-        var codepoint i32 = gui.text[start + index]
-        if codepoint >= 55296 && codepoint <= 56319 && index + 1 < length {
-            var trail i32 = gui.text[start + index + 1]
-            if trail >= 56320 && trail <= 57343 {
-                codepoint = (codepoint - 55296 << 10) + trail - 56320 + 65536
-                index++
-            }
-        }
+    var at_word_start bool = true
+    var index i32 = 0
+    for index < length {
+        var peek_idx i32 = index
+        var codepoint i32 = gui_decode_cp(start, length, &index)
+        index++
         if codepoint == 13 {
             continue
         }
         if codepoint == 10 {
             widest = widest > position ? widest : position
-            position = 0
+            position = 0.0
             row++
+            at_word_start = true
             continue
         }
-        var glyph *GuiFontGlyph = gui_font_cached_glyph(role, codepoint == 9 ? 32 : codepoint)
-        var advance float = glyph.advance * (codepoint == 9 ? 4 : 1)
-        if max_width > 0 && position != 0 && position + advance > max_width {
-            widest = widest > position ? widest : position
-            position = 0
-            row++
-            if codepoint == 32 || codepoint == 9 {
-                continue
+        if codepoint == 32 || codepoint == 9 {
+            var sp *GuiFontGlyph = gui_font_cached_glyph(role, 32)
+            var adv float = sp.advance * (codepoint == 9 ? 4 : 1)
+            if max_width > 0.0 && position > 0.0 && position + adv > max_width {
+                widest = widest > position ? widest : position
+                position = 0.0
+                row++
+            } else {
+                position += adv
+            }
+            at_word_start = true
+            continue
+        }
+        if max_width > 0.0 && at_word_start && position > 0.0 {
+            var ww float = gui_word_width(role, start, length, peek_idx)
+            if position + ww > max_width && ww <= max_width {
+                widest = widest > position ? widest : position
+                position = 0.0
+                row++
             }
         }
-        if draw && codepoint != 9 {
+        at_word_start = false
+        var glyph *GuiFontGlyph = gui_font_cached_glyph(role, codepoint)
+        var advance float = glyph.advance
+        if max_width > 0.0 && position > 0.0 && position + advance > max_width {
+            widest = widest > position ? widest : position
+            position = 0.0
+            row++
+        }
+        if draw {
             if glyph.width < 0 {
                 gui_glyph(x + i32(position + 0.5), y + row * line_height + 1, u16(63), role, color)
             } else {

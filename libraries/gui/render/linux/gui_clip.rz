@@ -6,3 +6,5 @@ type GuiClip struct {
 }
 
 var gui_clip GuiClip
+var gui_clip_stack [16]GuiClip
+var gui_clip_depth i32 = 0

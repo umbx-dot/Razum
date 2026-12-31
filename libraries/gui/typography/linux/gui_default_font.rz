@@ -1,0 +1,41 @@
+func gui_load_default_font() {
+    if gui_set_font("/usr/share/fonts/noto/NotoSans-Regular.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/TTF/DejaVuSans.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/liberation/LiberationSans-Regular.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/share/fonts/gnu-free/FreeSans.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/usr/local/share/fonts/dejavu/DejaVuSans.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/System/Library/Fonts/Supplemental/Arial.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/System/Library/Fonts/SFNS.ttf", 13.5) {
+        return
+    }
+    if gui_set_font("/system/fonts/Roboto-Regular.ttf", 13.5) {
+        return
+    }
+}
